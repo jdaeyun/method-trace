@@ -1,4 +1,5 @@
 """Test the OpenAlex sampler with a made-up OpenAlex (no network)."""
+import re
 import sys
 import urllib.parse
 from pathlib import Path
@@ -145,7 +146,8 @@ from openpyxl import load_workbook  # noqa: E402
 
 PAPER = b"""<article><front><article-meta><title-group><article-title>A review</article-title>
 </title-group><abstract><p>We used thematic synthesis.</p></abstract></article-meta></front>
-<body><sec><title>Methods</title><p>Data were coded in NVivo. A thematic synthesis followed.</p></sec>
+<body><sec><title>Methods</title><p>Data were coded in NVivo. A thematic synthesis followed.
+Quantitative studies were not eligible.</p></sec>
 <sec><title>Results</title><p>Three themes.</p></sec></body></article>"""
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
@@ -163,6 +165,9 @@ with tempfile.TemporaryDirectory() as tmp:
           rows[0]["ts_sentences"].splitlines() == ["(abstract) We used thematic synthesis.",
                                                    "(methods) A thematic synthesis followed."],
           rows[0]["ts_sentences"])
+    check("Methods sentences with a material hint",
+          rows[0]["material_sentences"] == "Quantitative studies were not eligible.",
+          rows[0]["material_sentences"])
     ws = load_workbook(tmp / "out" / "fulltext_screening.xlsx")["Full text"]
     links = [ws.cell(row=r, column=7).value for r in (2, 3)]
     check("link to the page, or a note when there is no XML",
@@ -173,6 +178,33 @@ with tempfile.TemporaryDirectory() as tmp:
     check("columns for the full-text decisions",
           headers[-5:] == ["synthesised_data", "name_strength", "main_analysis", "body_check",
                            "inclusion_basis"], headers[-5:])
+    check("material hint column after ts_sentences",
+          headers.index("material_sentences") == headers.index("ts_sentences") + 1, headers)
+    build_stage2(stage1, tmp / "xml", tmp / "out", config, light=True)
+    book = load_workbook(tmp / "out" / "light_screening.xlsx")
+    ws = book["Full text"]
+    headers = [c.value for c in ws[1]]
+    check("light check: two questions only",
+          headers[11:] == ["include", "exclude_reason", "name_where", "synthesised_data",
+                           "main_analysis", "notes"], headers)
+    check("light check: computed main_analysis",
+          str(ws.cell(row=2, column=headers.index("main_analysis") + 1).value).startswith("=IF("))
+    check("light check: dropdowns only for its own columns",
+          len(ws.data_validations.dataValidation) == 4, len(ws.data_validations.dataValidation))
+    check("light check: its own guide",
+          book["How to screen"]["A1"].value.startswith("Light full-text check"))
+    check("full workbook kept", (tmp / "out" / "fulltext_screening.xlsx").exists())
+
+# Material hint (pattern D, decision by the user)
+material = re.compile(config["hints"]["material"], re.IGNORECASE)
+for text, want in [("Mixed-methods studies were included.", True),
+                   ("We searched grey literature.", True),
+                   ("Eligibility was assessed by two reviewers.", True),
+                   ("All study designs were considered.", True),
+                   ("Types of evidence: qualitative studies.", True),
+                   ("We included qualitative studies only.", False),
+                   ("Themes were quantified.", False)]:
+    check(f"material hint: {text}", bool(material.search(text)) == want)
 
 # Dropdown lists: Excel allows 255 characters
 check("reason list fits in a dropdown", len(list_formula(config["exclude_reasons"])) <= 255)

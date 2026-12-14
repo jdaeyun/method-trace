@@ -415,6 +415,18 @@ Keep the `fulltext` folder next to `fulltext_screening.xlsx`, so the links
 in the workbook work. Papers without open access XML get a link to
 PubMed Central only.
 
+The workbook also lists the Methods sentences with a material hint
+(words such as quantitative, mixed methods, grey literature,
+eligibility: hint `material` in `screening.yaml`), which point to where
+the included material is described. For a whole frame, a light
+full-text check asks two questions only (do the Methods call the
+review's own method thematic synthesis; what was synthesised), and
+papers marked unclear get the full screening:
+
+    python corpus/make_fulltext_screening.py corpus_data/screening.xlsx corpus_data/xml/ corpus_data/stage2 --light
+
+This writes `light_screening.xlsx` next to the same `fulltext` folder.
+
 After the full-text screening, split the included papers into a tuning
 set (the first 20 in the random order) and an evaluation set (the rest),
 and make the reference-standard workbook for the tuning set:

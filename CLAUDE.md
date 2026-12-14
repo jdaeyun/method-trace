@@ -97,8 +97,11 @@ paper x item table that others can analyse in their own way.
   fetch_aws.py (PMC AWS bucket, all files of an article), media_text.py
   (figures by OCR, supplements; for checking only), order_frame.py
   (fixed random order per year), make_screening.py (with automatic
-  exclusion rules that only exclude), make_fulltext_screening.py,
-  make_split.py. Usage in README.md.
+  exclusion rules that only exclude), make_fulltext_screening.py
+  (full screening, or `--light`: the light full-text check of a whole
+  frame, two questions, decision by the user; column
+  material_sentences from hint `material`, pattern agreed with the
+  user), make_split.py. Usage in README.md.
 - `src/matcher.py`: searches a list of sentences and writes a CSV. One row per
   sentence and item; if an item matches twice in a sentence, the matches are
   joined with "; ". If the matches point to different stages (or uses), the

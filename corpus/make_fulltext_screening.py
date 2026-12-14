@@ -2,7 +2,7 @@
 with the full text of each paper.
 
 Usage:
-    python corpus/make_fulltext_screening.py STAGE1.xlsx XML_FOLDER OUT_FOLDER
+    python corpus/make_fulltext_screening.py STAGE1.xlsx XML_FOLDER OUT_FOLDER [--light]
 
 STAGE1.xlsx is the title and abstract screening workbook (from
 make_screening.py), filled in. Papers marked yes or unclear there go to
@@ -12,7 +12,15 @@ the second stage. For each of them OUT_FOLDER gets:
 - one row in fulltext_screening.xlsx, with a link to that file, a link to
   the paper on PubMed Central (also for papers without open access XML:
   PMC shows them on its website), the Methods text, and every sentence
-  that names thematic synthesis (with its part of the paper).
+  that names thematic synthesis (with its part of the paper), and the
+  Methods sentences with a material hint (words that suggest material
+  other than qualitative research: hint "material" in screening.yaml).
+
+With --light the workbook is light_screening.xlsx, for the light
+full-text check of a whole frame (decision by the user, December 2026):
+two questions only (does the Methods call the review's own method
+thematic synthesis; what was synthesised). Papers marked unclear there
+get the full screening.
 
 The person screening fills in the yellow columns. Keep OUT_FOLDER in
 corpus_data/ (Git ignores it): it holds text of papers.
@@ -53,7 +61,8 @@ COLUMNS = [  # (header, width, filled by the screener)
     ("rank", 6, False), ("pmcid", 13, False), ("year", 6, False),
     ("title", 45, False), ("stage1_include", 9, False), ("stage1_notes", 35, False),
     ("full_text_file", 16, False), ("pmc_link", 14, False),
-    ("ts_sentences", 60, False), ("methods_text", 80, False),
+    ("ts_sentences", 60, False), ("material_sentences", 60, False),
+    ("methods_text", 80, False),
     ("include", 10, True), ("exclude_reason", 24, True),
     ("method_name_as_written", 22, True), ("name_where", 18, True),
     ("notes", 40, True),
@@ -69,6 +78,14 @@ COLUMNS = [  # (header, width, filled by the screener)
 ]
 SYNTHESISED_DATA = ["qualitative_only", "qualitative_part_of_mixed", "non_qualitative_included"]
 NAME_STRENGTH = ["stated", "hedged"]
+# The light check (decision by the user, December 2026): two questions.
+LIGHT_COLUMNS = [c for c in COLUMNS if c[0] in (
+    "rank", "pmcid", "year", "title", "stage1_include", "stage1_notes", "full_text_file",
+    "pmc_link", "ts_sentences", "material_sentences", "methods_text", "include",
+    "exclude_reason", "name_where", "synthesised_data", "main_analysis", "notes")]
+LIGHT_COLUMNS.sort(key=lambda c: c[0] == "notes")   # notes last
+WRAPPED = ("title", "stage1_notes", "ts_sentences", "material_sentences", "methods_text",
+           "notes", "body_check")
 
 
 def norm(value):
@@ -167,8 +184,98 @@ def ts_sentences(sentences, pattern):
     return "\n".join(lines)[:CELL_MAX]
 
 
-def build(stage1_rows, xml_folder, out_folder, config):
+def material_sentences(sentences, pattern):
+    """Methods sentences with a material hint."""
+    lines = [s["sentence"] for s in sentences
+             if s["part"] == "methods" and not s["is_heading"] and pattern.search(s["sentence"])]
+    return "\n".join(lines)[:CELL_MAX]
+
+
+def guide_lines(config, light):
+    criteria = config["criteria"]
+    if light:
+        intro = [
+            ("Light full-text check for the MethodTrace corpus", TITLE),
+            ("For screening a whole frame quickly (about 3 minutes a paper). Read "
+             "methods_text and the two hint columns; open the full text (full_text_file "
+             "or pmc_link) only when they do not settle it. Answer two questions.", FONT),
+            ("1. Do the Methods call the review's own synthesis method thematic synthesis "
+             "(not framework thematic synthesis)? include = yes / no / unclear; "
+             "exclude_reason when no; name_where = where the method is named. Mark "
+             "unclear when the method is named only outside the Methods (rules (a) and "
+             "(b) of the criteria need the full screening), or when you cannot decide in "
+             "a few minutes. Unclear papers get the full screening.", FONT),
+            ("2. For included papers, synthesised_data = what the thematic synthesis was "
+             "applied to (qualitative_only; qualitative_part_of_mixed = only the "
+             "qualitative part of a mixed-methods review; non_qualitative_included = "
+             "quantitative or mixed-methods studies synthesised together with the "
+             "qualitative ones). main_analysis is computed.", FONT),
+            ("ts_sentences lists every sentence that names thematic synthesis, with its "
+             "part of the paper. material_sentences lists Methods sentences with words "
+             "such as quantitative, mixed methods, grey literature, eligibility, study "
+             "designs: they point to where the included material is described. They are "
+             "hints only; decide from the paper.", FONT),
+            ("This check is compared with the full screening of the random sample.", FONT),
+        ]
+        example = ("Example row: include = yes, name_where = methods and abstract, "
+                   "synthesised_data = qualitative_only.")
+    else:
+        intro = [
+            ("Full-text screening (stage 2) for the MethodTrace corpus", TITLE),
+            ("Papers marked yes or unclear at the title and abstract stage. Read the "
+             "full text: the full_text_file link opens the paper's text (from the open "
+             "access XML, \"thematic synthesis\" marked in yellow); pmc_link opens it on "
+             "PubMed Central (also for papers without a full_text_file). Keep the "
+             "fulltext folder next to this workbook so the links work.", FONT),
+            ("ts_sentences lists every sentence that names thematic synthesis, with its "
+             "part of the paper. material_sentences lists Methods sentences with words "
+             "that suggest material other than qualitative research. methods_text is "
+             "the Methods part (headings in brackets). These help; decide from the "
+             "paper.", FONT),
+            ("Fill in the yellow columns: include (yes / no / unclear), exclude_reason "
+             "(when no), method_name_as_written (how the paper names its synthesis "
+             "method), name_where (where it says so), notes.", FONT),
+            ("method_name_as_written and name_where are recorded for every paper, also "
+             "excluded ones, so that two open questions can be decided afterwards: do "
+             "\"framework thematic synthesis\" reviews count, and does naming the method "
+             "only in the abstract count?", FONT),
+            ("For included papers: synthesised_data = what the thematic synthesis was "
+             "applied to (qualitative_only; qualitative_part_of_mixed = only the "
+             "qualitative part of a mixed-methods review; non_qualitative_included = "
+             "quantitative or mixed-methods studies synthesised together with the "
+             "qualitative ones). "
+             "name_strength = stated, or hedged (\"similar to\", \"a form of\", \"tools "
+             "of\", \"aligned with\"; \"adapted\" counts as stated). main_analysis is "
+             "computed: include = yes and not non_qualitative_included.", FONT),
+            ("Excluded (criteria 0.3.0): thematic synthesis applied to material that is "
+             "not qualitative research (trial process data, policy documents, "
+             "guidelines, opinion, grey literature); a review combined with the "
+             "authors' own primary data; framework thematic synthesis (for now); not "
+             "in English. If the method is named only outside the Methods, read the "
+             "full text and write in body_check what it shows.", FONT),
+            ("inclusion_basis (criteria 0.4.0): methods_name if the Methods call the "
+             "method thematic synthesis. If it is named only elsewhere, include only if "
+             "the Methods (a) cite Thomas & Harden (2008) as the source of the analysis "
+             "(outside_methods_citation) or (b) describe descriptive themes developed "
+             "into analytical themes (outside_methods_procedure; line-by-line coding "
+             "alone is not enough), or both (outside_methods_both). Otherwise exclude.",
+             FONT),
+        ]
+        example = ("Example row: include = yes, method_name_as_written = thematic synthesis, "
+                   "name_where = methods and abstract, notes = \"Thomas & Harden cited in "
+                   "Data synthesis\".")
+    return intro + [
+        ("Include", BOLD), (criteria["include"], FONT), ("Exclude", BOLD),
+        *[("- " + e, FONT) for e in criteria["exclude"]],
+        (example, FONT),
+        (f"Criteria version {config['version']} (corpus/screening.yaml).", FONT),
+    ]
+
+
+def build(stage1_rows, xml_folder, out_folder, config, light=False):
     pattern = re.compile(config["hints"]["thematic_synthesis"], re.IGNORECASE)
+    material = re.compile(config["hints"]["material"], re.IGNORECASE)
+    columns = LIGHT_COLUMNS if light else COLUMNS
     texts = out_folder / "fulltext"
     texts.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -177,65 +284,22 @@ def build(stage1_rows, xml_folder, out_folder, config):
         path = xml_folder / f"{pmcid}.xml"
         row = dict(rank=r.get("rank"), pmcid=pmcid, year=r.get("year"), title=r.get("title"),
                    stage1_include=norm(r.get("include")), stage1_notes=r.get("notes") or "",
-                   full_text_file="", ts_sentences="", methods_text="")
+                   full_text_file="", ts_sentences="", material_sentences="",
+                   methods_text="")
         if path.exists():
             sentences = extract_sentences_xml(path)
             (texts / f"{pmcid}.html").write_text(to_html(r, sentences, pattern),
                                                  encoding="utf-8")
             row.update(full_text_file=f"fulltext/{pmcid}.html",
                        ts_sentences=ts_sentences(sentences, pattern),
+                       material_sentences=material_sentences(sentences, material),
                        methods_text=methods_text(sentences))
         rows.append(row)
 
     wb = Workbook()
     guide = wb.active
     guide.title = "How to screen"
-    criteria = config["criteria"]
-    lines = [
-        ("Full-text screening (stage 2) for the MethodTrace corpus", TITLE),
-        ("Papers marked yes or unclear at the title and abstract stage. Read the "
-         "full text: the full_text_file link opens the paper's text (from the open "
-         "access XML, \"thematic synthesis\" marked in yellow); pmc_link opens it on "
-         "PubMed Central (also for papers without a full_text_file). Keep the "
-         "fulltext folder next to this workbook so the links work.", FONT),
-        ("ts_sentences lists every sentence that names thematic synthesis, with its "
-         "part of the paper. methods_text is the Methods part (headings in brackets). "
-         "These help; decide from the paper.", FONT),
-        ("Fill in the yellow columns: include (yes / no / unclear), exclude_reason "
-         "(when no), method_name_as_written (how the paper names its synthesis "
-         "method), name_where (where it says so), notes.", FONT),
-        ("method_name_as_written and name_where are recorded for every paper, also "
-         "excluded ones, so that two open questions can be decided afterwards: do "
-         "\"framework thematic synthesis\" reviews count, and does naming the method "
-         "only in the abstract count?", FONT),
-        ("For included papers: synthesised_data = what the thematic synthesis was "
-         "applied to (qualitative_only; qualitative_part_of_mixed = only the "
-         "qualitative part of a mixed-methods review; non_qualitative_included = "
-         "quantitative or mixed-methods studies synthesised together with the "
-         "qualitative ones). "
-         "name_strength = stated, or hedged (\"similar to\", \"a form of\", \"tools "
-         "of\", \"aligned with\"; \"adapted\" counts as stated). main_analysis is "
-         "computed: include = yes and not non_qualitative_included.", FONT),
-        ("Excluded (criteria 0.3.0): thematic synthesis applied to material that is "
-         "not qualitative research (trial process data, policy documents, "
-         "guidelines, opinion, grey literature); a review combined with the "
-         "authors' own primary data; framework thematic synthesis (for now); not "
-         "in English. If the method is named only outside the Methods, read the "
-         "full text and write in body_check what it shows.", FONT),
-        ("inclusion_basis (criteria 0.4.0): methods_name if the Methods call the "
-         "method thematic synthesis. If it is named only elsewhere, include only if "
-         "the Methods (a) cite Thomas & Harden (2008) as the source of the analysis "
-         "(outside_methods_citation) or (b) describe descriptive themes developed "
-         "into analytical themes (outside_methods_procedure; line-by-line coding "
-         "alone is not enough), or both (outside_methods_both). Otherwise exclude.",
-         FONT),
-        ("Include", BOLD), (criteria["include"], FONT), ("Exclude", BOLD),
-        *[("- " + e, FONT) for e in criteria["exclude"]],
-        ("Example row: include = yes, method_name_as_written = thematic synthesis, "
-         "name_where = methods and abstract, notes = \"Thomas & Harden cited in "
-         "Data synthesis\".", FONT),
-        (f"Criteria version {config['version']} (corpus/screening.yaml).", FONT),
-    ]
+    lines = guide_lines(config, light)
     for i, (text, font) in enumerate(lines, 1):
         cell = guide.cell(row=i, column=1, value=text)
         cell.font, cell.alignment = font, WRAP
@@ -243,17 +307,15 @@ def build(stage1_rows, xml_folder, out_folder, config):
 
     ws = wb.create_sheet("Full text")
     col_letter = {h: ws.cell(row=1, column=i).column_letter
-                  for i, (h, _, _) in enumerate(COLUMNS, 1)}
-    for col, (header, width, _) in enumerate(COLUMNS, 1):
+                  for i, (h, _, _) in enumerate(columns, 1)}
+    for col, (header, width, _) in enumerate(columns, 1):
         cell = ws.cell(row=1, column=col, value=header)
         cell.font, cell.fill, cell.alignment = BOLD, FILL_HEAD, WRAP
         ws.column_dimensions[cell.column_letter].width = width
     for r, row in enumerate(rows, 2):
-        for col, (header, _, filled) in enumerate(COLUMNS, 1):
+        for col, (header, _, filled) in enumerate(columns, 1):
             cell = ws.cell(row=r, column=col)
-            cell.font, cell.alignment = FONT, (WRAP if header in (
-                "title", "stage1_notes", "ts_sentences", "methods_text", "notes",
-                "body_check") else TOP)
+            cell.font, cell.alignment = FONT, (WRAP if header in WRAPPED else TOP)
             if header == "full_text_file" and row["full_text_file"]:
                 cell.value = "open full text"
                 cell.hyperlink = row["full_text_file"]
@@ -276,7 +338,7 @@ def build(stage1_rows, xml_folder, out_folder, config):
                 cell.fill = FILL_INPUT
         ws.row_dimensions[r].height = 120
     last = max(len(rows) + 1, 2)   # an empty list still gets valid ranges
-    col_of = {h: ws.cell(row=1, column=i).column_letter for i, (h, _, _) in enumerate(COLUMNS, 1)}
+    col_of = {h: ws.cell(row=1, column=i).column_letter for i, (h, _, _) in enumerate(columns, 1)}
     for header, values in [("include", ["yes", "no", "unclear"]),
                            ("exclude_reason", config["exclude_reasons"]),
                            ("method_name_as_written", NAME_FORMS),
@@ -284,12 +346,14 @@ def build(stage1_rows, xml_folder, out_folder, config):
                            ("synthesised_data", SYNTHESISED_DATA),
                            ("name_strength", NAME_STRENGTH),
                            ("inclusion_basis", config["inclusion_basis"])]:
+        if header not in col_of:
+            continue
         dv = DataValidation(type="list", formula1=list_formula(values, wb),
                             allow_blank=True, showErrorMessage=header != "method_name_as_written")
         ws.add_data_validation(dv)
         dv.add(f"{col_of[header]}2:{col_of[header]}{last}")
     ws.freeze_panes = "E2"
-    ws.auto_filter.ref = f"A1:{ws.cell(row=1, column=len(COLUMNS)).column_letter}{last}"
+    ws.auto_filter.ref = f"A1:{ws.cell(row=1, column=len(columns)).column_letter}{last}"
 
     summary = wb.create_sheet("Summary")
     inc = f"'Full text'!{col_of['include']}2:{col_of['include']}{last}"
@@ -304,7 +368,7 @@ def build(stage1_rows, xml_folder, out_folder, config):
         summary.cell(row=i, column=1, value=label).font = FONT
         summary.cell(row=i, column=2, value=formula).font = FONT
     summary.column_dimensions["A"].width = 40
-    wb.save(out_folder / "fulltext_screening.xlsx")
+    wb.save(out_folder / ("light_screening.xlsx" if light else "fulltext_screening.xlsx"))
     return rows
 
 
@@ -313,10 +377,14 @@ def main(argv=None):
     parser.add_argument("stage1", type=Path)
     parser.add_argument("xml_folder", type=Path)
     parser.add_argument("out_folder", type=Path)
+    parser.add_argument("--light", action="store_true",
+                        help="light full-text check: two questions (light_screening.xlsx)")
     args = parser.parse_args(argv)
-    rows = build(read_stage1(args.stage1), args.xml_folder, args.out_folder, load_config())
+    rows = build(read_stage1(args.stage1), args.xml_folder, args.out_folder, load_config(),
+                 light=args.light)
     with_text = sum(bool(r["full_text_file"]) for r in rows)
-    print(f"{len(rows)} papers for full-text screening ({with_text} with a full text file) "
+    kind = "the light full-text check" if args.light else "full-text screening"
+    print(f"{len(rows)} papers for {kind} ({with_text} with a full text file) "
           f"in {args.out_folder}")
     return 0
 

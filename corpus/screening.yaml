@@ -87,6 +87,11 @@ hints:
   mixed_methods: '\bmixed[\s-]+methods?\b|\bmulti-?method\b'
   review: '\b(systematic\s+review|review|synthesis|meta-?synthesis|meta-?ethnography|evidence\s+synthesis)\b'
   protocol: '\bprotocol\b'
+  # Material hint for the light full-text check (decision by the user,
+  # December 2026, pattern D): words that suggest the review may have
+  # synthesised material other than qualitative research. A hint for the
+  # person screening, not a criterion; searched in the Methods only.
+  material: '\bquantitative\b|\bmixed[\s-]+methods?\b|\bmulti-?method\b|\bgr[ae]y\s+literature\b|\binclusion\s+criteri|\beligib\w*|\b(study|studies)\s+designs?\b|\btypes?\s+of\s+(studies|evidence|literature|publications?)\b'
 
 # Automatic exclusion (decision by the user, December 2026, criteria
 # 0.6.0). These rules only exclude; they never include. A paper that no

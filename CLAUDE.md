@@ -390,7 +390,12 @@ paper x item table that others can analyse in their own way.
 - List changes in CHANGELOG.md.
 
 ## Tests
-- Run all with `python tests/run_all.py` (Python 3.9-3.13). Test
+- Run all with `python tests/run_all.py` (Python 3.9-3.13). GitHub
+  Actions (.github/workflows/tests.yml) runs them on every push to main
+  and every pull request: Python 3.9-3.13, the lock versions, the lowest
+  versions of requirements.txt, and the installed command on Linux,
+  macOS and Windows. Keep requirements.txt lower bounds and the
+  "lowest versions" job in step. Test
   sentences are made up; the test PDF and XML are made at run time.
 - A change to the rules is checked on the annotated papers and on
   unannotated papers (new false hits, lost hits) before it is kept,

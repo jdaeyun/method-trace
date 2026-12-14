@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+### Continuous integration
+- GitHub Actions (`.github/workflows/tests.yml`) on every push to main
+  and every pull request: the tests on Python 3.9-3.13; the tests with
+  the exact versions of the evaluations (requirements-lock.txt) and with
+  the lowest versions allowed by requirements.txt; and the installed
+  command (`pip install .`) on Linux, macOS and Windows.
+- The test runner reads the tests' output as UTF-8 (Windows consoles).
+
 ### Evaluation scripts
 - `evaluation/run_sets.py`: runs batch and compare.py on the check sets
   named in a YAML file (`evaluation/sets.example.yaml`), with a summary

@@ -1,4 +1,5 @@
 """Run every test in this folder: python tests/run_all.py"""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -6,7 +7,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 failed = []
 for test in sorted(HERE.glob("test_*.py")):
-    result = subprocess.run([sys.executable, str(test)], capture_output=True, text=True)
+    # UTF-8 both ways, so test names with non-ASCII characters also work
+    # where the console encoding is not UTF-8 (Windows)
+    result = subprocess.run([sys.executable, str(test)], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace",
+                            env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     last = (result.stdout.strip().splitlines() or ["(no output)"])[-1]
     print(f"{test.name:24} {last}")
     if result.returncode != 0:

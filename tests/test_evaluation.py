@@ -66,7 +66,10 @@ with tempfile.TemporaryDirectory() as tmp:
 
     sets, pairs, profile = load_sets(tmp / "sets_v1.yaml")
     check("sets file read relative to its folder",
-          sets["annotated"]["input"] == tmp / "v1" and sets["plain"]["workbook"] is None
+          # resolved: temporary folders are links on macOS (/var ->
+          # /private/var) and short names on Windows
+          sets["annotated"]["input"].resolve() == (tmp / "v1").resolve()
+          and sets["plain"]["workbook"] is None
           and pairs == [("plain", "annotated")] and profile.name == "thematic_synthesis.yaml",
           (sets, pairs, profile))
     (tmp / "bad.yaml").write_text("sets:\n  x: {workbook: a.xlsx}\n", encoding="utf-8")

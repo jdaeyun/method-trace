@@ -1,0 +1,123 @@
+"""Tests for evaluation/ (run_sets.py, diff_runs.py, pdf_vs_xml.py), with
+made-up papers and a made-up workbook."""
+import contextlib
+import io
+import sys
+import tempfile
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "evaluation"))
+sys.path.insert(0, str(ROOT / "annotation"))
+from diff_runs import cell_changes, row_changes  # noqa: E402
+from make_workbook import make_workbook  # noqa: E402
+from pdf_vs_xml import compare_pair  # noqa: E402
+from run_sets import load_sets, main as run_main  # noqa: E402
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(bool(ok))
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+def paper(methods):
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<article><body>
+  <sec sec-type="methods"><title>Methods</title><p>{methods}</p></sec>
+  <sec sec-type="results"><title>Results</title><p>We found three themes.</p></sec>
+</body></article>
+"""
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    # two versions of the "same" set, as if a rule had changed
+    for version, text in [("v1", "The review was registered with PROSPERO. Findings were "
+                                 "coded line by line in NVivo 12."),
+                          ("v2", "The review was registered with PROSPERO. NVivo was not "
+                                 "used.")]:
+        (tmp / version).mkdir()
+        (tmp / version / "paper_a.xml").write_text(paper(text), encoding="utf-8")
+        (tmp / version / "paper_b.xml").write_text(paper("Coding was done by hand."),
+                                                   encoding="utf-8")
+    book = tmp / "book.xlsx"
+    make_workbook(book, ["paper_a", "paper_b"])
+    wb = load_workbook(book)
+    ws = wb["Records"]
+    filled = {("paper_a", "registration"): ("yes", None),
+              ("paper_a", "tool_analysis"): ("yes", "stated"),
+              ("paper_b", "registration"): ("no", None),
+              ("paper_b", "tool_analysis"): ("no", None)}
+    for r in range(2, ws.max_row + 1):
+        key = (ws.cell(row=r, column=1).value, ws.cell(row=r, column=2).value)
+        if key in filled:
+            ws.cell(row=r, column=5, value=filled[key][0])
+            ws.cell(row=r, column=7, value=filled[key][1])
+    wb.save(book)
+    for version in ("v1", "v2"):
+        (tmp / f"sets_{version}.yaml").write_text(
+            f"sets:\n  annotated: {{input: {version}, workbook: book.xlsx}}\n"
+            f"  plain: {{input: {version}}}\n"
+            f"pdf_xml_pairs:\n  - [plain, annotated]\n", encoding="utf-8")
+
+    sets, pairs, profile = load_sets(tmp / "sets_v1.yaml")
+    check("sets file read relative to its folder",
+          sets["annotated"]["input"] == tmp / "v1" and sets["plain"]["workbook"] is None
+          and pairs == [("plain", "annotated")] and profile.name == "thematic_synthesis.yaml",
+          (sets, pairs, profile))
+    (tmp / "bad.yaml").write_text("sets:\n  x: {workbook: a.xlsx}\n", encoding="utf-8")
+    try:
+        load_sets(tmp / "bad.yaml")
+        check("a set without input refused", False)
+    except SystemExit as e:
+        check("a set without input refused", "needs an 'input'" in str(e), e)
+
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        run_main([str(tmp / "sets_v1.yaml"), "--out", str(tmp / "run1")])
+        run_main([str(tmp / "sets_v2.yaml"), "--out", str(tmp / "run2")])
+    summary = (tmp / "run1" / "summary.csv").read_text(encoding="utf-8-sig")
+    check("run: batch and compare for the annotated set, batch only for the other",
+          (tmp / "run1" / "annotated.results.csv").is_file()
+          and not (tmp / "run1" / "plain.results.csv").exists()
+          and "annotated,2,0,yes" in summary and "plain,2,0,no" in summary, summary)
+    check("run_info written", '"tool_version"' in
+          (tmp / "run1" / "run_info.json").read_text(encoding="utf-8"))
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            run_main([str(tmp / "sets_v1.yaml"), "--out", str(tmp / "run1")])
+        check("a used run folder refused without --overwrite", False)
+    except SystemExit as e:
+        check("a used run folder refused without --overwrite", "not empty" in str(e), e)
+    (tmp / "other").mkdir()
+    (tmp / "other" / "keep.txt").write_text("x", encoding="utf-8")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            run_main([str(tmp / "sets_v1.yaml"), "--out", str(tmp / "other"), "--overwrite"])
+        check("--overwrite only replaces a run folder", False)
+    except SystemExit:
+        check("--overwrite only replaces a run folder",
+              (tmp / "other" / "keep.txt").exists())
+
+    cells = cell_changes(tmp / "run1", tmp / "run2", "annotated")
+    check("cell change with the disagreement before and after",
+          ("annotated", "paper_a", "tool_analysis", "1", "0", "-", "FN") in cells, cells)
+    check("no change on the other paper", all(c[1] == "paper_a" for c in cells), cells)
+    plain = cell_changes(tmp / "run1", tmp / "run2", "plain")
+    check("sets without a workbook: no disagreement column",
+          plain and all(c[5] == "" and c[6] == "" for c in plain), plain)
+    rows = row_changes(tmp / "run1", tmp / "run2", "annotated", "tools")
+    check("row changes: a gone row and a new negated row",
+          any(r[2] == "NVivo" and r[4] is None for r in rows)
+          and any(r[2] == "NVivo" and r[3] is None and r[4][2] == "True" for r in rows), rows)
+    counts, one_input = compare_pair(tmp / "run1", "plain", "annotated")
+    check("pdf_vs_xml counts (same input: all cells in both)",
+          counts["papers"] == 2 and counts["pdf_only"] == counts["xml_only"] == 0
+          and counts["both"] > 0 and not one_input, counts)
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

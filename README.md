@@ -363,6 +363,29 @@ Later, make the workbook for the evaluation set from the same split
 
     python corpus/make_split.py --from-split corpus_data/split.csv --set evaluation --workbook annotation_data/evaluation.xlsx
 
+### Check a rule change on your check sets
+
+`evaluation/` repeats the checks used to develop the rules: run the tool
+on every check set, compare the annotated sets with their workbooks, and
+list what changed between two runs. Copy `evaluation/sets.example.yaml`
+next to your papers and workbooks (outside the repository) and fill in
+the paths; then:
+
+    python evaluation/run_sets.py my_sets.yaml --out runs/before
+    (change a rule)
+    python evaluation/run_sets.py my_sets.yaml --out runs/after
+    python evaluation/diff_runs.py runs/before runs/after --rows
+    python evaluation/pdf_vs_xml.py runs/after my_sets.yaml
+
+`run_sets.py` writes, for each set, the batch output and (for annotated
+sets) compare.py's results and disagreements, plus `summary.csv` and
+`run_info.json` (versions, git commit, the sets file and its SHA-256).
+`diff_runs.py` lists every paper x item cell that changed, with the
+disagreement with the reference standard before and after (FP, FN, "-"
+for agreement), and with `--rows` the hit rows whose use, use basis or
+negation changed. Keep a change only if it removes errors on the
+annotated sets and the changes on unannotated sets read as correct.
+
 Search a text file with one sentence per line:
 
     python src/matcher.py config/profiles/thematic_synthesis.yaml sentences.txt hits.csv

@@ -337,6 +337,12 @@ paper x item table that others can analyse in their own way.
   reference standard). The tool keeps hits in figures cited by kept
   sentences (`include_cited_floats: [figure]`); tables are not kept,
   because tables cited from Methods often list the included studies.
+- `evaluation/` (not packaged): run_sets.py (batch + compare.py on the
+  sets of a YAML file; summary.csv, run_info.json; a used run folder is
+  replaced only with --overwrite and only if it has run_info.json),
+  diff_runs.py (changed cells with FP / FN before and after; --rows),
+  pdf_vs_xml.py. The sets file with real paths stays outside the
+  repository. This is how rule changes are checked (see Tests).
 - `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
   (changes in CHANGELOG.md)
 - `tests/`: about 170 test sentences (`python tests/test_matcher.py`), a PDF test,
@@ -387,5 +393,6 @@ paper x item table that others can analyse in their own way.
 - Run all with `python tests/run_all.py` (Python 3.9-3.13). Test
   sentences are made up; the test PDF and XML are made at run time.
 - A change to the rules is checked on the annotated papers and on
-  unannotated papers (new false hits, lost hits) before it is kept;
+  unannotated papers (new false hits, lost hits) before it is kept,
+  with evaluation/run_sets.py and diff_runs.py;
   changes are proposed and tested one at a time.

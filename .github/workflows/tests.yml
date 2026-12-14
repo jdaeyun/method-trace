@@ -17,7 +17,8 @@ concurrency:
 jobs:
   # every supported Python, newest allowed versions of the dependencies
   tests:
-    runs-on: ubuntu-latest
+    # Python 3.9 is not built for the newest Ubuntu runner
+    runs-on: ${{ matrix.python == '3.9' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -36,7 +37,7 @@ jobs:
   # evaluations (requirements-lock.txt) and the lowest versions allowed
   # by requirements.txt
   pinned:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.python == '3.9' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:

@@ -14,7 +14,8 @@ abstract: >-
 authors:
   - family-names: Jeong
     given-names: Dae Yun
-version: 0.1.0
+    orcid: "https://orcid.org/0009-0004-0432-4675"
+version: 0.1.1
 date-released: "2026-12-14"
 license: MIT
 repository-code: "https://github.com/jdaeyun/method-trace"

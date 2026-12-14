@@ -120,9 +120,10 @@ often each item's 1 / 0 agrees with a person who read the paper.
   their numbers are not reported as the tool's accuracy. The next
   evaluation is on a new sample of papers from 2021-2025, not used for
   tuning, with the plan (sample, items, cut-offs, when to use separate
-  Se and Sp for different years) fixed before the papers are read. The
-  results will be published with that evaluation; until then the tool
-  reports raw results only.
+  Se and Sp for different years) fixed before the papers are read and
+  preregistered on the Open Science Framework (OSF); the link will be
+  added here. The results will be published with that evaluation;
+  until then the tool reports raw results only.
 
 To repeat the development checks on your own annotated papers, see
 "Check a rule change on your check sets" below.

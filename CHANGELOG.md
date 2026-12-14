@@ -14,7 +14,8 @@ versions.
   walk-through of batch, workbook, compare and map
   (`examples/README.md`). `tests/test_examples.py` runs the walk-through.
 - README: "Try it" and "Evaluation" sections (how the tool is evaluated;
-  no accuracy numbers until the evaluation on new papers).
+  no accuracy numbers until the evaluation on new papers). The plan of
+  the evaluation on new papers will be preregistered on OSF.
 
 ## 0.1.1 - 2026-12-14
 

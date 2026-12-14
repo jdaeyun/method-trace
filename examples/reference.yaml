@@ -1,0 +1,47 @@
+# Made-up reference values for the four example papers: what a person
+# who read each paper would record in the workbook. Items not listed are
+# "no". Tool items (tool_*) take the use basis instead of "yes": stated
+# (the use is in the same sentence) or context (heading or nearby
+# sentences). fill_workbook.py writes these values into a workbook made
+# by `methodtrace workbook`, as if a person had filled it in.
+
+example_a:
+  tool_reference_management: stated     # EndNote X9
+  tool_screening: stated                # Rayyan
+  tool_analysis: stated                 # NVivo 12 "for coding"
+  stage_1: yes
+  stage_2: yes
+  stage_3: yes
+  guideline_entreq: yes
+  registration: yes
+  appraisal_tool_named: yes             # CASP
+  appraisal_not_excluded: yes
+  confidence_cerqual: yes
+  data_all_findings_text: yes
+  check_selection_independent: yes
+  check_selection_discussed: yes
+  check_selection_third_person: yes
+  check_analysis_independent: yes
+  q_going_beyond: yes
+
+example_b:
+  tool_screening: stated                # Covidence
+  tool_data_extraction: stated          # Excel
+  tool_analysis: stated                 # coded by hand
+  other_braun_clarke: yes
+  # "We did not use GRADE-CERQual": confidence_cerqual stays "no"
+
+example_c:
+  other_meta_ethnography: yes
+  flag_meta_ethnography_terms: yes
+  data_author_interpretations: yes      # second-order constructs
+  check_analysis_checked: yes
+  check_analysis_discussed: yes
+  q_reflexivity: yes
+
+example_d:
+  # The Methods heading has an unusual name ("Our way of working"), so
+  # the tool does not see a Methods part: these three are missed.
+  tool_analysis: stated                 # ATLAS.ti
+  stage_1: yes
+  stage_2: yes

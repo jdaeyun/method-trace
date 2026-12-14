@@ -343,6 +343,12 @@ paper x item table that others can analyse in their own way.
   diff_runs.py (changed cells with FP / FN before and after; --rows),
   pdf_vs_xml.py. The sets file with real paths stays outside the
   repository. This is how rule changes are checked (see Tests).
+- `examples/`: four made-up papers (XML, written for the example; the
+  only XML files not ignored by .gitignore), made-up reference values
+  (`reference.yaml`), `fill_workbook.py` (fills a workbook with them)
+  and a walk-through (`examples/README.md`). `tests/test_examples.py`
+  runs it and checks the expected hits and the example_d misses; a rule
+  change that alters these needs the test and README updated.
 - `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
   (changes in CHANGELOG.md)
 - `tests/`: about 170 test sentences (`python tests/test_matcher.py`), a PDF test,

@@ -7,6 +7,9 @@ annotation_data/
 *.xlsx
 corpus_data/
 *.xml
+# made-up example papers (written for the example, not real studies)
+!examples/papers/
+!examples/papers/*.xml
 *.nxml
 CLAUDE.local.md
 docs/notes/

@@ -18,6 +18,8 @@ authors:
 version: 0.1.1
 date-released: "2026-12-14"
 license: MIT
+# the DOI for all versions (Zenodo concept DOI); each version has its own
+doi: 10.5281/zenodo.25194295
 repository-code: "https://github.com/jdaeyun/method-trace"
 keywords:
   - meta-research

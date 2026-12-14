@@ -1,6 +1,7 @@
 """Test the methodtrace command (src/cli.py), run from the repository, and
 that every module also imports as a package (as pipx / pip install it)."""
 import importlib
+import os
 import subprocess
 import sys
 import types
@@ -18,7 +19,8 @@ def check(name, ok, detail=""):
 
 
 def cli(*args):
-    r = subprocess.run(CLI + list(args), capture_output=True, text=True)
+    r = subprocess.run(CLI + list(args), capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     return r.returncode, r.stdout + r.stderr
 
 

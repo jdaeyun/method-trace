@@ -1,0 +1,90 @@
+# Runs the tests on every push to main and on every pull request.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # every supported Python, newest allowed versions of the dependencies
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: python tests/run_all.py
+
+  # the versions the claims rest on: the exact versions of the
+  # evaluations (requirements-lock.txt) and the lowest versions allowed
+  # by requirements.txt
+  pinned:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: evaluation versions
+            python: "3.13"
+            install: -r requirements-lock.txt
+          - name: lowest versions
+            python: "3.9"
+            install: PyYAML==6.0.1 openpyxl==3.1.0 pypdfium2==5.0.0
+    name: pinned (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install ${{ matrix.install }}
+      - run: python -m pip list
+      - run: python tests/run_all.py
+
+  # the installed command (pip / pipx install .) on Linux, macOS and Windows
+  install:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install ".[annotation]"
+      - name: run the command on a made-up paper
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          methodtrace profiles
+          cat > paper.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <article><body>
+            <sec sec-type="methods"><title>Methods</title>
+              <p>Findings were coded line by line in NVivo 12.</p></sec>
+          </body></article>
+          XML
+          methodtrace run thematic_synthesis paper.xml hits.csv
+          grep -q NVivo hits.csv
+          methodtrace batch thematic_synthesis paper.xml --out batch_out
+          grep -q NVivo batch_out/paper_items.csv
+      - name: all tests (from the repository)
+        run: python tests/run_all.py

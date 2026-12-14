@@ -1,5 +1,7 @@
 # MethodTrace
 
+[![tests](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml/badge.svg)](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml)
+
 MethodTrace is a rule-based tool. It finds where research papers report
 their methods, tools and procedures. The rules are kept in plain YAML files,
 so you can read and change them without changing the code.
@@ -122,6 +124,9 @@ Run the tests:
 `run_all.py` runs every `tests/test_*.py` file (each can also be run on
 its own). `test_consistency.py` checks that every `match` in
 `annotation/items.yaml` names an item or use that is in the profile.
+GitHub Actions runs the same tests on every pull request (Python
+3.9-3.13, the exact and the lowest dependency versions, and the
+installed command on Linux, macOS and Windows).
 
 Find hits in one PDF:
 

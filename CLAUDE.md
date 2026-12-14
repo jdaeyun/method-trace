@@ -14,9 +14,11 @@ Perfect accuracy for single papers is not needed. The tool writes a
 paper x item table that others can analyse in their own way.
 
 ## Principles
-- The goal is automatic judgement. Switch an item to automatic judgement only
-  when its recall and precision reach the target. For other items, show the
-  evidence sentences and let a person decide.
+- The tool draws a rough map; close reading stays with people. Each result
+  comes with its evidence sentences as a starting point for that reading.
+  Switch an item to automatic judgement only when its recall and precision
+  reach the target; for other items, show the evidence sentences and let a
+  person decide.
 - Always output the evidence sentences (with context) next to each result,
   so a person can check it later.
 - Deterministic. Do not use an LLM in the core. If the tool cannot decide,

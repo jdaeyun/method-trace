@@ -7,9 +7,17 @@ MethodTrace is a rule-based tool. It finds where research papers report
 their methods, tools and procedures. The rules are kept in plain YAML files,
 so you can read and change them without changing the code.
 
-The long-term goal is to decide automatically whether each item is reported.
-We will only do this for an item after we have measured its recall and
-precision and found them good enough.
+MethodTrace draws a rough map of how papers report their methods: for
+each paper and item, whether the item is reported and where, across many
+papers. With each result it gives the sentences it found, with context,
+as a starting point for close reading, not as a substitute for it. What
+authors actually did, and how they interpreted their data, needs a
+researcher to read the papers.
+
+For some items, the tool's yes / no may be used without a person's check.
+We allow this for an item only after we have measured its recall and
+precision and found them good enough. For the other items, the sentences
+are shown and a person decides.
 
 > **Status (version 0.1.1): experimental. Performance on new papers has not
 > been measured yet.** Two evaluations were done on papers from 2010-2020

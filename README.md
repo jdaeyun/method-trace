@@ -1,6 +1,7 @@
 # MethodTrace
 
 [![tests](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml/badge.svg)](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25194295.svg)](https://doi.org/10.5281/zenodo.25194295)
 
 MethodTrace is a rule-based tool. It finds where research papers report
 their methods, tools and procedures. The rules are kept in plain YAML files,
@@ -10,7 +11,7 @@ The long-term goal is to decide automatically whether each item is reported.
 We will only do this for an item after we have measured its recall and
 precision and found them good enough.
 
-> **Status: version 0.1.0, experimental. Performance on new papers has not
+> **Status (version 0.1.1): experimental. Performance on new papers has not
 > been measured yet.** Two evaluations were done on papers from 2010-2020
 > (26 and 100 papers, each with a tool frozen before the comparison), and
 > the rules were then revised on those papers. All 145 annotated papers are
@@ -402,8 +403,11 @@ copied from papers, to this repository.
 ## How to cite
 
 Cite the version you used. `CITATION.cff` has the citation data (GitHub
-shows it as "Cite this repository"); each GitHub release is archived on
-Zenodo with its own DOI. Results depend on the tool version and on the
+shows it as "Cite this repository"). Each GitHub release is archived on
+Zenodo with its own DOI; the DOI
+[10.5281/zenodo.25194295](https://doi.org/10.5281/zenodo.25194295)
+stands for all versions and leads to the newest. To cite one version,
+use the DOI of that version on its Zenodo page. Results depend on the tool version and on the
 profile version, which every output row records (`tool_version`,
 `profile_version`): report both.
 

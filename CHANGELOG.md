@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
+## Unreleased
+
+- Zenodo DOI for all versions (10.5281/zenodo.25194295) in
+  `CITATION.cff` and the README.
+
 ## 0.1.1 - 2026-12-14
 
 No change to the rules or the output: the profile, the items and the

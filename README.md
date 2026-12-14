@@ -76,6 +76,57 @@ text (a few simple rules move rows that look like table rows). Use
 
 First profile: thematic synthesis (Thomas & Harden 2008).
 
+## Try it
+
+[examples/](examples/README.md) has four made-up papers (written for the
+example, not real studies) and made-up reference values. Its README
+walks through the whole flow: run the tool on the papers, fill in a
+reference-standard workbook, compare, and make the map. One paper shows
+a known limit (a Methods heading with an unusual name, so its methods
+are missed).
+
+## Evaluation
+
+The tool is judged item by item, not as a whole: what matters is how
+often each item's 1 / 0 agrees with a person who read the paper.
+
+- **Reference standard.** A person reads each paper in the sample and
+  records, for every item, whether the Methods report it (a workbook
+  made by `methodtrace workbook`, one row per paper and item, with the
+  evidence). For tool items the person also records where the use was
+  given (`stated` or `context`) and does not guess a use the paper does
+  not give. The tool is frozen before the comparison.
+- **Measures.** For each item: sensitivity (Se, recall), specificity
+  (Sp) and positive predictive value (PPV, precision), with
+  `methodtrace compare`. Disagreements are listed one by one, with the
+  evidence sentences, so each can be traced to its cause.
+- **Tiers.** An item is judged by the tool alone (`auto`) only with
+  Se >= 0.90, Sp >= 0.95 and at least 30 reference positives; it is
+  used in the map with a correction (`map`) with Se >= 0.65,
+  Sp >= 0.95 and at least 20 positives. Items with fewer than 20
+  positives or 20 negatives are `not_estimable`, and a few items are
+  always decided by a person (`person`). The cut-offs and minimum
+  counts were fixed before the frozen tool was compared with the second
+  evaluation sample, and stay fixed for the next one.
+- **Correction.** For `auto` and `map` items the map corrects the raw
+  rate for the measured Se and Sp (Rogan-Gladen), with intervals that
+  include the uncertainty of Se and Sp (Monte Carlo) and, with
+  `--reference`, papers counted by their reference value. Details at
+  `src/make_map.py` below.
+- **Tuning and evaluation papers are kept apart.** The rules were
+  developed on papers from 2010-2020. Two evaluations on them (26 and
+  100 papers) were done with a frozen tool, but the rules were revised
+  afterwards, so all 145 annotated papers are now tuning papers and
+  their numbers are not reported as the tool's accuracy. The next
+  evaluation is on a new sample of papers from 2021-2025, not used for
+  tuning, with the plan (sample, items, cut-offs, when to use separate
+  Se and Sp for different years) fixed before the papers are read. The
+  results will be published with that evaluation; until then the tool
+  reports raw results only.
+
+To repeat the development checks on your own annotated papers, see
+"Check a rule change on your check sets" below.
+
 ## How to use it
 
 You need Python 3.9 or newer. Tested with Python 3.9.25, 3.10.20,

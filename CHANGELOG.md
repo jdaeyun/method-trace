@@ -9,6 +9,12 @@ versions.
 
 - Zenodo DOI for all versions (10.5281/zenodo.25194295) in
   `CITATION.cff` and the README.
+- `examples/`: four made-up example papers (written for the example,
+  not real studies), made-up reference values, `fill_workbook.py` and a
+  walk-through of batch, workbook, compare and map
+  (`examples/README.md`). `tests/test_examples.py` runs the walk-through.
+- README: "Try it" and "Evaluation" sections (how the tool is evaluated;
+  no accuracy numbers until the evaluation on new papers).
 
 ## 0.1.1 - 2026-12-14
 

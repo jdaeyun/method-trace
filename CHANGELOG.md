@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+### Citation
+- `CITATION.cff` (citation data; Zenodo archives each GitHub release
+  with a DOI). A test keeps its version equal to `src/version.py`, and
+  CI checks that the file is valid.
+
 ### Continuous integration
 - GitHub Actions (`.github/workflows/tests.yml`) on every push to main
   and every pull request: the tests on Python 3.9-3.13; the tests with

@@ -388,6 +388,12 @@ paper x item table that others can analyse in their own way.
   `annotation/items.yaml` and `corpus/screening.yaml` carry their own
   `version`. Every output row has `tool_version` and `profile_version`.
 - List changes in CHANGELOG.md.
+- A release: set the new version in `src/version.py` and in
+  `CITATION.cff` (`version`, `date-released`; tests/test_consistency.py
+  checks they match), move "Unreleased" in CHANGELOG.md to the version,
+  merge, then make a GitHub release with tag vX.Y.Z. Zenodo archives
+  each release and gives it a DOI (the concept DOI covers all
+  versions); add the DOI to CITATION.cff and the README once known.
 
 ## Tests
 - Run all with `python tests/run_all.py` (Python 3.9-3.13). GitHub

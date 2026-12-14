@@ -1,0 +1,329 @@
+"""Test the map script (src/make_map.py) with a made-up paper x item table."""
+import csv
+import random
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from make_map import (accuracy_of, cooccurrence, corrected, combined_interval,  # noqa: E402
+                      item_columns, make_map, tier, wilson)
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    ok = bool(ok)
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+def close(a, b, tol=1e-3):
+    return a is not None and abs(a - b) < tol
+
+
+# Wilson interval: 10 of 50 -> 0.112 to 0.330 (standard value)
+low, high = wilson(10, 50)
+check("Wilson interval", close(low, 0.1124) and close(high, 0.3304), (low, high))
+check("Wilson with 0 papers", wilson(0, 0) == (None, None))
+
+# Rogan-Gladen
+check("correction: raw 0.30, Se 0.80, Sp 0.95 -> 0.3333", close(corrected(0.30, 0.80, 0.95), 0.3333))
+check("correction is kept at 0 (raw below 1 - Sp)", corrected(0.02, 0.80, 0.95) == 0.0)
+check("correction is kept at 1", corrected(0.99, 0.80, 0.95) == 1.0)
+check("no correction when Se + Sp <= 1", corrected(0.3, 0.5, 0.5) is None)
+
+# tiers (decisions in the evaluation notes)
+acc = lambda tp, fn, tn, fp: dict(TP=tp, FN=fn, TN=tn, FP=fp)  # noqa: E731
+check("auto: Se 0.94, Sp 0.98, 32 positives", tier(acc(30, 2, 49, 1))[0] == "auto")
+check("map: Se 0.94 with 25 positives (< 30)", tier(acc(24, 1, 49, 1))[0] == "map")
+check("map: Se 0.70", tier(acc(28, 12, 49, 1))[0] == "map")
+check("person: Sp 0.90", tier(acc(30, 0, 45, 5))[0] == "person")
+check("not_estimable: 19 positives", tier(acc(19, 0, 50, 0))[0] == "not_estimable")
+check("not_estimable: 19 negatives", tier(acc(50, 0, 19, 0))[0] == "not_estimable")
+check("not_measured without accuracy", tier(None)[0] == "not_measured")
+check("person_decides: person even at the auto cut-offs",
+      tier(acc(30, 2, 49, 1), person_decides=True)[0] == "person")
+
+# accuracy file from compare.py: strict rows go to ITEM_strict, summary lines skipped
+rows = [dict(item_id="tool_x", mode="lenient", TP="1", FP="0", FN="0", TN="5"),
+        dict(item_id="tool_x", mode="strict", TP="1", FP="0", FN="1", TN="5"),
+        dict(item_id="100 papers compared.", mode="", TP="", FP="", FN="", TN="")]
+check("accuracy columns", sorted(accuracy_of(rows)) == ["tool_x", "tool_x_strict"])
+# a summary line whose missing-paper ids fall in the count columns
+rows.append(dict(item_id="5 papers compared. Papers without a hits file (left out): 1",
+                 mode=" 2", TP=" 3", FP=" 4", FN=" 5", TN=" 6"))
+check("summary line with numbers is not a result row",
+      sorted(accuracy_of(rows)) == ["tool_x", "tool_x_strict"], accuracy_of(rows))
+from make_map import load_accuracy  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    wrong = Path(tmp) / "disagreements.csv"
+    wrong.write_text("paper_id,item_id,mode,kind,workbook_note,tool_rows\np1,stage_3,all,FP,,x\n",
+                     encoding="utf-8")
+    try:
+        load_accuracy(wrong)
+        check("a file without accuracy rows is refused", False)
+    except SystemExit as e:
+        check("a file without accuracy rows is refused", "no accuracy rows" in str(e), e)
+
+# Monte Carlo interval: repeats with the same seed, contains the estimate
+a = acc(45, 5, 90, 2)
+i1 = combined_interval((0, 0, 30, 100), a, random.Random("s"), 2000)
+i2 = combined_interval((0, 0, 30, 100), a, random.Random("s"), 2000)
+point = corrected(0.30, 0.9, 90 / 92)
+check("interval repeats with the same seed", i1 == i2)
+check("interval contains the estimate", i1[0] < point < i1[1], (i1, point))
+check("interval wider than the raw Wilson interval",
+      i1[1] - i1[0] > wilson(30, 100)[1] - wilson(30, 100)[0], i1)
+
+# columns: lenient by default, strict replaces the tool column with --strict
+table = [dict(paper_id="p", tool_x="1", tool_x_strict="0", stage_1="1")]
+check("lenient columns", item_columns(table) == ["tool_x", "stage_1"])
+check("strict columns", item_columns(table, strict=True) == ["tool_x_strict", "stage_1"])
+
+# co-occurrence counts; papers with an empty cell left out of that pair
+table = [dict(paper_id=f"p{i}", a=a_, b=b_) for i, (a_, b_) in
+         enumerate([("1", "1"), ("1", "1"), ("1", "0"), ("0", "1"), ("0", "0"), ("", "1")])]
+pair = cooccurrence(table, ["a", "b"])[0]
+check("co-occurrence counts",
+      (pair["papers"], pair["both"], pair["a_only"], pair["b_only"], pair["neither"])
+      == (5, 2, 1, 1, 1), pair)
+check("conditional shares", pair["b_given_a"] == "0.6667" and pair["jaccard"] == "0.5000", pair)
+check("phi", pair["phi"] == "0.1667", pair)
+
+# pair correction: a true table seen through known errors is recovered
+from make_map import corrected_pair, cooccurrence as cooc  # noqa: E402
+true = [0.30, 0.10, 0.20, 0.40]          # both, A only, B only, neither
+se_a, sp_a, se_b, sp_b = 0.9, 0.95, 0.8, 0.97
+pa = {(1, 1): se_a, (0, 1): 1 - se_a, (1, 0): 1 - sp_a, (0, 0): sp_a}   # (obs, true)
+pb = {(1, 1): se_b, (0, 1): 1 - se_b, (1, 0): 1 - sp_b, (0, 0): sp_b}
+cells = [(1, 1), (1, 0), (0, 1), (0, 0)]
+observed = [sum(pa[(oa, ta)] * pb[(ob, tb)] * true[cells.index((ta, tb))]
+                for ta, tb in cells) for oa, ob in cells]
+back = corrected_pair(observed, se_a, sp_a, se_b, sp_b)
+check("pair correction recovers the true table",
+      all(abs(x - y) < 1e-9 for x, y in zip(back, true)), back)
+check("pair correction: perfect accuracy changes nothing",
+      all(abs(x - y) < 1e-12 for x, y in
+          zip(corrected_pair([0.1, 0.2, 0.3, 0.4], 1, 1, 1, 1), [0.1, 0.2, 0.3, 0.4])))
+# a table whose plain inversion has a negative cell: the margins stay the
+# single corrected rates (as in rates.csv), no cell is negative
+low = [0.01, 0.01, 0.30, 0.68]          # A seen in 2% of papers, below 1 - Sp
+fixed = corrected_pair(low, 0.9, 0.97, 0.9, 0.97)
+check("pair correction: no negative cell, margins = single corrected rates",
+      min(fixed) >= 0 and abs(fixed[0] + fixed[1] - corrected(0.02, 0.9, 0.97)) < 1e-12
+      and abs(fixed[0] + fixed[2] - corrected(0.31, 0.9, 0.97)) < 1e-12
+      and abs(sum(fixed) - 1) < 1e-12, fixed)
+check("pair correction: no answer when Se + Sp <= 1", corrected_pair(observed, 0.5, 0.5, 1, 1) is None)
+tab = [dict(paper_id=f"p{i}", a=str(int(i % 2 == 0)), b=str(int(i % 3 == 0)), c=str(int(i < 5)))
+       for i in range(60)]
+good, weak = dict(TP=40, FN=1, TN=58, FP=1), dict(TP=10, FN=1, TN=80, FP=1)
+rows = {(r["item_a"], r["item_b"]): r for r in cooc(tab, ["a", "b", "c"],
+                                                    dict(a=good, b=good, c=weak), draws=300)}
+check("pair of auto items corrected, with an interval",
+      rows[("a", "b")]["corrected_share_both"] and rows[("a", "b")]["corrected_phi_ci_low"],
+      rows[("a", "b")])
+check("pair with a not-estimable item not corrected",
+      not rows[("a", "c")]["corrected_share_both"] and "not in tier" in rows[("a", "c")]["note"],
+      rows[("a", "c")])
+
+# an item never found: corrected phi not defined, so no interval either
+zero = [dict(paper_id=f"p{i}", a=str(int(i % 2 == 0)), b="0") for i in range(60)]
+z = cooc(zero, ["a", "b"], dict(a=good, b=good), draws=300)[0]
+check("undefined corrected phi has no interval",
+      z["corrected_phi"] == "" and z["corrected_phi_ci_low"] == "" and "not defined" in z["note"], z)
+from make_map import heatmap_svg  # noqa: E402
+long_names = ["check_selection_agreement_statistic_strict", "b", "c"]
+svg = heatmap_svg(long_names, [], "t")
+h = int(svg.split("height='")[1].split("'")[0])
+check("heat map tall enough for long turned labels", h >= 60 + 3 * 18 + 42 * 6.2 * 0.87 + 40, h)
+import re as _re  # noqa: E402
+for corr in (False, True):
+    svg = heatmap_svg(["a", "b"], [], "t", corrected=corr)
+    w = int(svg.split("width='")[1].split("'")[0])
+    xs = [float(x) for x in _re.findall(r"<text x='([\d.]+)'", svg)]
+    check(f"small heat map wide enough for its legend (corrected={corr})", max(xs) + 100 < w,
+          (w, max(xs)))
+empty = [dict(paper_id="p1", a="", b="1")]
+e = cooc(empty, ["a", "b"], dict(a=good, b=good), draws=10)[0]
+# a rare item: phi not defined in some draws, and the note says so
+import io as _io, contextlib as _cl  # noqa: E401,E402
+rare = ([dict(paper_id=f"p{i}", a=str(int(i % 2 == 0)), b=str(int(i < 10))) for i in range(500)])
+pr = cooc(rare, ["a", "b"], dict(a=good, b=dict(TP=40, FN=2, TN=69, FP=1)), draws=1000)[0]
+check("draws with phi not defined are counted in the note",
+      "phi not defined in" in pr["note"], pr["note"])
+with tempfile.TemporaryDirectory() as tmp:
+    small = Path(tmp) / "small.csv"
+    small.write_text("item_id,mode,n,TP,FP,FN,TN\nstage_3,all,40,20,1,0,19\n", encoding="utf-8")
+    err = _io.StringIO()
+    with _cl.redirect_stderr(err):
+        load_accuracy(small)
+    check("a small evaluation sample gives a warning", "assume" in err.getvalue(), err.getvalue())
+check("pair with no paper: note says so", e["papers"] == 0 and "no paper" in e["note"], e)
+
+# whole run, grouped by a papers file column and by an item column
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    rng = random.Random(1)
+    with open(tmp / "table.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["paper_id", "stage_3", "other_braun_clarke"])
+        for i in range(60):
+            w.writerow([f"p{i}", int(rng.random() < 0.6), int(i % 3 == 0)])
+        w.writerow(["broken", "", ""])
+    with open(tmp / "papers.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["pmcid", "year"])
+        for i in range(60):
+            w.writerow([f"p{i}", 2016 + i % 2])
+    with open(tmp / "acc.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["item_id", "mode", "TP", "FP", "FN", "TN"])
+        w.writerow(["stage_3", "all", 40, 1, 2, 57])
+        w.writerow(["other_braun_clarke", "all", 9, 0, 0, 91])
+    rates, pairs = make_map(tmp / "table.csv", tmp / "out", tmp / "acc.csv", tmp / "papers.csv",
+                            ["year", "other_braun_clarke"], id_column="pmcid", draws=500)
+    by = {(r["column"], r["group_by"], r["group"]): r for r in rates}
+    s3 = by[("stage_3", "all", "all")]
+    check("unread paper left out", s3["papers"] == 60, s3)
+    check("auto item gets a corrected rate and interval",
+          s3["tier"] == "auto" and s3["corrected_rate"] and s3["corrected_ci_low"], s3)
+    bc = by[("other_braun_clarke", "all", "all")]
+    check("not_estimable item: raw rate only, note says why",
+          bc["tier"] == "not_estimable" and not bc["corrected_rate"]
+          and "too few" in bc["note"], bc)
+    from make_map import rates as rates_of  # noqa: E402
+    empty = rates_of([{"paper_id": "p1", "stage_3": ""}], ["stage_3"],
+                     {("all", "all"): ["p1"]}, {"stage_3": {"TP": 40, "FP": 1, "FN": 2, "TN": 57}},
+                     draws=10)[0]
+    check("no paper with a value: note says so", empty["papers"] == 0
+          and "no paper" in empty["note"], empty)
+    check("groups from the papers file", ("stage_3", "year", "2016") in by
+          and by[("stage_3", "year", "2016")]["papers"] == 30)
+    check("groups from an item column", ("stage_3", "other_braun_clarke", "1") in by
+          and by[("stage_3", "other_braun_clarke", "1")]["papers"] == 20)
+    svg = (tmp / "out" / "cooccurrence.svg").read_text(encoding="utf-8")
+    check("heat map with tooltips", svg.startswith("<svg") and "<title>" in svg)
+    check("corrected heat map written with accuracy",
+          (tmp / "out" / "cooccurrence_corrected.svg").exists())
+    again, _ = make_map(tmp / "table.csv", tmp / "out2", tmp / "acc.csv", tmp / "papers.csv",
+                        ["year", "other_braun_clarke"], id_column="pmcid", draws=500)
+    check("same numbers on a second run", again == rates)
+    (tmp / "items.yaml").write_text("items:\n  - id: stage_3\n    person_decides: true\n",
+                                    encoding="utf-8")
+    pd, pp = make_map(tmp / "table.csv", tmp / "out3", tmp / "acc.csv", tmp / "papers.csv",
+                      [], id_column="pmcid", draws=200, items_path=tmp / "items.yaml")
+    s3 = pd[0]
+    check("person_decides item: tier person, raw rate only, note says why",
+          s3["tier"] == "person" and not s3["corrected_rate"] and "person_decides" in s3["note"], s3)
+    check("person_decides item: co-occurrence not corrected",
+          not pp[0]["corrected_share_both"] and pp[0]["tier_a"] == "person", pp[0])
+    import make_map as mm
+    ids = mm.person_items(mm.DEFAULT_ITEMS)
+    check("items file: check_analysis_checked and q_reflexivity are person_decides",
+          {"check_analysis_checked", "q_reflexivity"} <= ids, ids)
+
+# Papers with a reference value are counted by it, the others corrected
+# (review, December 2026: tuning papers must not be corrected with an Se
+# they do not have)
+from make_map import combined, differences, fmt, groups_of as _groups, rates as _rates  # noqa: E402
+check("combined: no reference papers = Rogan-Gladen",
+      abs(combined(0, 0, 0.5, 100, 0.9, 0.95) - corrected(0.5, 0.9, 0.95)) < 1e-12)
+check("combined: all papers known = their reference rate", combined(7, 10, 0.0, 0, 0.9, 0.95) == 0.7)
+check("combined: weighted by numbers",
+      abs(combined(5, 10, 0.5, 30, 0.9, 0.95) - (5 + 30 * corrected(0.5, 0.9, 0.95)) / 40) < 1e-12)
+tab2 = [dict(paper_id=f"p{i}", stage_3=str(int(i % 5 < 3))) for i in range(200)]
+ref2 = {f"p{i}": dict(paper_id=f"p{i}", stage_3="1") for i in range(20)}
+acc2 = dict(stage_3=dict(TP=40, FN=2, TN=57, FP=1))
+meta2 = {f"p{i}": dict(paper_id=f"p{i}", period="early" if i < 100 else "late")
+         for i in range(200)}
+g2 = _groups(tab2, meta2, ["period"])
+r_ref = {(r["group"]): r for r in _rates(tab2, ["stage_3"], g2, acc2, draws=300, reference=ref2)}
+check("rates: reference papers counted and noted",
+      r_ref["all"]["reference_papers"] == 20 and "20 papers counted" in r_ref["all"]["note"],
+      r_ref["all"])
+r_plain = {(r["group"]): r for r in _rates(tab2, ["stage_3"], g2, acc2, draws=300)}
+check("rates: without reference the old numbers",
+      r_plain["all"]["corrected_rate"] == fmt(corrected(0.6, 40 / 42, 57 / 58))
+      and r_plain["all"]["reference_papers"] == "", r_plain["all"])
+# group differences with shared Se / Sp draws
+tab3 = [dict(paper_id=f"p{i}", stage_3=str(int((i % 10) < (4 if i < 300 else 6))))
+        for i in range(600)]
+meta3 = {f"p{i}": dict(paper_id=f"p{i}", period="1" if i < 300 else "2") for i in range(600)}
+acc3 = dict(stage_3=dict(TP=36, FN=4, TN=57, FP=3))
+g3 = _groups(tab3, meta3, ["period"])
+d = differences(tab3, ["stage_3"], g3, acc3, draws=2000)[0]
+r3 = {r["group"]: r for r in _rates(tab3, ["stage_3"], g3, acc3, draws=2000)}
+naive = (float(r3["2"]["corrected_ci_high"]) - float(r3["1"]["corrected_ci_low"])) - \
+        (float(r3["2"]["corrected_ci_low"]) - float(r3["1"]["corrected_ci_high"]))
+check("difference: point = rate 2 - rate 1",
+      abs(float(d["difference"]) - (float(r3["2"]["corrected_rate"])
+                                    - float(r3["1"]["corrected_rate"]))) < 2e-4, d)
+# naive / sqrt(2): the width if the two rates' errors were independent
+check("difference: shared draws give a narrower interval than independent rates would",
+      float(d["ci_high"]) - float(d["ci_low"]) < 0.85 * naive / 2 ** 0.5
+      and float(d["ci_low"]) < float(d["difference"]) < float(d["ci_high"]), (d, naive))
+
+# phi heat map: diverging scale; length groups; co-occurrence by group
+from make_map import BLUE_ARM, MIDPOINT, RED_ARM, add_length_groups, phi_color  # noqa: E402
+check("phi colors: blue for positive, red for negative, grey near 0",
+      phi_color(0.5, 0.5) == BLUE_ARM[-1] and phi_color(-0.1, 0.5) in RED_ARM
+      and phi_color(0.001, 0.5) == MIDPOINT)
+ph_pairs = cooc(tab, ["a", "b", "c"])
+svg_phi = heatmap_svg(["a", "b", "c"], ph_pairs, "t", measure="phi")
+check("phi heat map uses the diverging scale",
+      any(c in svg_phi for c in BLUE_ARM + RED_ARM) and "independent" in svg_phi)
+meta_len = {f"p{i}": dict(paper_id=f"p{i}", methods_words=str(100 * i)) for i in range(1, 10)}
+meta_len["z"] = dict(paper_id="z", methods_words="0", error="")
+meta_len["e"] = dict(paper_id="e", methods_words="0", error="no text found")
+add_length_groups(meta_len)
+check("methods_length in thirds; no Methods and unread papers apart",
+      [meta_len[f"p{i}"]["methods_length"] for i in range(1, 10)]
+      == ["1 short"] * 3 + ["2 medium"] * 3 + ["3 long"] * 3
+      and meta_len["z"]["methods_length"] == "0 no methods"
+      and meta_len["e"]["methods_length"] == "", meta_len)
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    with open(tmp / "t.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["paper_id", "stage_3", "stage_1"])
+        for i in range(30):
+            w.writerow([f"p{i}", int(i % 2 == 0), int(i % 3 == 0)])
+    with open(tmp / "p.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["paper_id", "methods_words"])
+        for i in range(30):
+            w.writerow([f"p{i}", 50 * i + 50])
+    make_map(tmp / "t.csv", tmp / "o", papers_path=tmp / "p.csv",
+             cooccurrence_by=["methods_length"], draws=50)
+    rows = list(csv.DictReader(open(tmp / "o" / "cooccurrence_by.csv", encoding="utf-8-sig")))
+    check("co-occurrence within length groups",
+          sorted({r["group"] for r in rows}) == ["1 short", "2 medium", "3 long"]
+          and sum(int(r["papers"]) for r in rows) == 30, rows)
+    check("phi heat map written", (tmp / "o" / "cooccurrence_phi.svg").exists())
+
+# reference values are a sample too (superpopulation, sixth review): all
+# papers known still gives an interval around their rate
+_ki = combined_interval((7, 10, 0, 0), acc(45, 5, 90, 2), random.Random("k"), 2000)
+check("combined interval: known papers drawn too",
+      _ki[0] < 0.7 < _ki[1] and _ki[1] - _ki[0] > 0.3, _ki)
+
+# --reference ids are linked like compare.read_hits; none in common stops
+from make_map import link_reference  # noqa: E402
+import contextlib  # noqa: E402
+import io  # noqa: E402
+_err = io.StringIO()
+with contextlib.redirect_stderr(_err):
+    _ln = link_reference([{"paper_id": "PMC1"}, {"paper_id": "PMC2"}, {"paper_id": "PMC9"}],
+                         ["PMC1", "run-PMC2", "PMC3"], "ref.csv")
+check("reference ids: exact and suffix linked, others warned",
+      set(_ln) == {"PMC1", "run-PMC2"} and "1 of 3 papers" in _err.getvalue(), (_ln, _err.getvalue()))
+try:
+    link_reference([{"paper_id": "X1"}], ["PMC1"], "ref.csv")
+    check("reference ids: none in common stops", False)
+except SystemExit as e:
+    check("reference ids: none in common stops", "no paper id" in str(e), str(e))
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

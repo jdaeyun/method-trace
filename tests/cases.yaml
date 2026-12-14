@@ -1,0 +1,323 @@
+# items: items that must match (empty means nothing may match)
+# stage, negation, rows (number of rows), uses (use of each tool): optional
+- {s: ["We used NVivo 12 for line-by-line coding."], items: [NVivo, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
+- {s: ["Line by line coding was done in ATLAS.ti."], items: [ATLAS.ti, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
+- {s: ["Descriptive themes were developed using MAXQDA."], items: [MAXQDA, "Stage 2: descriptive themes"], stage: stage_2_descriptive}
+- {s: ["Analytical themes were drafted on a whiteboard."], items: [Manual, "Stage 3: analytical themes"], stage: stage_3_analytical}
+- {s: ["Text was coded manually."], items: [Manual]}
+- {s: ["In the first stage of synthesis, we used Dedoose."], items: [Dedoose, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
+- {s: ["In step one of screening, we used Excel."], items: [Excel / Spreadsheet], stage: unassigned}
+- {s: ["NVivo was not used."], items: [NVivo], negation: true}
+- {s: ["Studies were managed in EPPI-Reviewer."], items: [EPPI-Reviewer], stage: unassigned}
+- {s: ["We followed Thomas and Harden [12]."], items: ["Thomas & Harden"]}
+- {s: ["Reporting followed the ENTREQ statement."], items: [ENTREQ]}
+- {s: ["A coding tree is provided in the supplement."], items: [Codebook / Coding tree]}
+- {s: ["We developed third-order constructs."], items: [Going beyond, Meta-ethnography terms used]}
+- {s: ["We then developed analytical themes.", "These were mapped in a thematic map."], items: [Thematic map / Model, "Stage 3: analytical themes"], stage: stage_3_analytical}
+- {s: ["Free codes were entered into NVivo; descriptive themes were charted in Excel."], items: [NVivo, Excel / Spreadsheet, "Stage 1: line-by-line coding", "Stage 2: descriptive themes"], stages: {NVivo: stage_1_line_by_line, Excel / Spreadsheet: stage_2_descriptive}}
+- {s: ["Our nurses excel at communication."], items: []}
+- {s: ["Data were charted in a Spreadsheet."], items: [Excel / Spreadsheet]}
+- {s: ["Transcripts were typed in Microsoft Word."], items: [Word]}
+- {s: ["The microsoft word count was low."], items: []}
+- {s: ["Participants chose their words carefully."], items: []}
+- {s: ["The post item was removed from the survey."], items: []}
+- {s: ["Care was delivered line managers permitting."], items: []}
+- {s: ["The study was conducted in phase one hospitals."], items: []}
+- {s: ["We used NVivo 12 (NVivo) and Excel spreadsheets."], items: [NVivo, Excel / Spreadsheet], rows: 2}
+- {s: ["Records were screened in Covidence after removing duplicates in EndNote X9."], items: [Covidence, EndNote], uses: {Covidence: screening, EndNote: reference_management}}
+- {s: ["See the endnote for details."], items: []}
+- {s: ["Codes were listed in Google Sheets."], items: [Excel / Spreadsheet]}
+- {s: ["The third stage of synthesis went beyond the primary studies."], items: [Going beyond, "Stage 3: analytical themes"], stage: stage_3_analytical}
+- {s: ["Free codes were then grouped into descriptive themes."], items: ["Stage 1: line-by-line coding", "Stage 2: descriptive themes"], rows: 2}
+- {s: ["NVivo 12 was used to code the data."], items: [NVivo], uses: {NVivo: analysis}}
+- {s: ["Titles and abstracts were screened in Rayyan."], items: [Rayyan], uses: {Rayyan: screening}}
+- {s: ["References were managed in Zotero."], items: [Zotero], uses: {Zotero: reference_management}}
+- {s: ["Quality was appraised with a form in Excel."], items: [Excel / Spreadsheet], uses: {Excel / Spreadsheet: quality_appraisal}}
+# Excel reaches "extracted" directly and "coded" only across "and" (review of v0.25)
+- {s: ["Data were extracted into Excel and coded in NVivo."], items: [Excel / Spreadsheet, NVivo], uses: {Excel / Spreadsheet: data_extraction, NVivo: analysis}}
+- {s: ["Two reviewers screened all records.", "We used Covidence."], items: [Covidence], uses: {Covidence: screening}}
+- {s: ["We used Covidence."], items: [Covidence], uses: {Covidence: unspecified}, bases: {Covidence: unspecified}}
+- {s: ["Records were screened in Covidence."], items: [Covidence], uses: {Covidence: screening}, bases: {Covidence: stated}}
+- {s: ["Two reviewers screened all records.", "We used Covidence."], items: [Covidence], bases: {Covidence: context}}
+- {s: ["Data were extracted into Excel and coded in NVivo."], items: [Excel / Spreadsheet, NVivo], bases: {Excel / Spreadsheet: stated, NVivo: stated}}
+- {s: ["Data were managed in NVivo."], items: [NVivo], uses: {NVivo: unspecified}, bases: {NVivo: unspecified}}
+- {s: ["NVivo was used to organise the data."], items: [NVivo], uses: {NVivo: unspecified}, bases: {NVivo: unspecified}}
+- {s: ["NVivo was used to facilitate the synthesis."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
+- {s: ["Software supported data analysis; we used NVivo 12."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
+- {s: ["References were managed in EndNote."], items: [EndNote], uses: {EndNote: reference_management}, bases: {EndNote: stated}}
+- {s: ["Descriptive themes were developed.", "Data were managed in NVivo."], items: [NVivo, "Stage 2: descriptive themes"], uses: {NVivo: analysis}, bases: {NVivo: context}}
+- {s: ["Data were managed in NVivo and screened in Rayyan."], items: [NVivo, Rayyan], uses: {NVivo: unassigned, Rayyan: screening}, bases: {NVivo: conflict}}
+- {s: ["We used NVivo 12 to manage and analyse data."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
+- {s: ["NVivo was used to manage data and support thematic analysis."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
+- {s: ["Two reviewers screened the records.", "NVivo was used to manage data and support thematic analysis."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
+- {s: ["NVivo was used to manage the data, and we screened records in Rayyan."], items: [NVivo, Rayyan], uses: {NVivo: unspecified, Rayyan: screening}}
+- {s: ["Records were screened in pairs.", "We used Covidence."], sections: [Introduction, Methods], items: [Covidence], uses: {Covidence: unspecified}, bases: {Covidence: unspecified}}
+- {s: ["Records were screened in pairs.", "We used Covidence."], sections: [Methods, Methods], items: [Covidence], uses: {Covidence: screening}, bases: {Covidence: context}}
+- {s: ["Codes were listed in EXCEL and Google sheets."], items: [Excel / Spreadsheet]}
+- {s: ["We aimed to excel at reporting."], items: []}
+- {s: ["Data were managed using NVivo to aid analysis."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
+- {s: ["Duplicates were removed before screening using Covidence."], items: [Covidence], uses: {Covidence: reference_management|screening}, bases: {Covidence: stated}}
+- {s: ["Two reviewers screened and extracted data using Excel."], items: [Excel / Spreadsheet], uses: {Excel / Spreadsheet: data_extraction|screening}}
+- {s: ["Records were screened in Covidence after removing duplicates in EndNote X9."], items: [Covidence, EndNote], uses: {Covidence: screening, EndNote: reference_management}}
+- {s: ["Confidence in each finding was assessed with GRADE-CERQual."], items: [GRADE-CERQual]}
+- {s: ["We did not use the CERQual approach."], items: [GRADE-CERQual], negation: true}
+- {s: ["The codes formed a hierarchical tree structure."], items: [Codebook / Coding tree]}
+# Steps in one clause that are not joined: the nearest step (code review, v0.15)
+- {s: ["Extracted data were coded in NVivo."], items: [NVivo], uses: {NVivo: analysis}}
+- {s: ["Full-text articles were imported into NVivo for thematic synthesis."], items: [NVivo], uses: {NVivo: analysis}}
+- {s: ["After screening, we used NVivo for coding."], items: [NVivo], uses: {NVivo: analysis}}
+- {s: ["Duplicates were identified and removed prior to abstract screening using Covidence."], items: [Covidence], uses: {Covidence: reference_management|screening}}
+- {s: ["Data were extracted and coded in NVivo."], items: [NVivo], uses: {NVivo: analysis|data_extraction}}
+# A generic word does not join a step across a clause break; after_generic only in the tool's clause
+- {s: ["NVivo was used to manage data; analysis was done by hand."], items: [NVivo, Manual], uses: {NVivo: unspecified, Manual: analysis}, bases: {NVivo: unspecified}}
+# A heading is not a sentence around the hit: the next sentence wins over it
+- {s: ["Data analysis", "We used Rayyan.", "Two reviewers screened titles."], sections: [Data analysis, Data analysis, Data analysis], headings: [true, false, false], items: [Rayyan], uses: {Rayyan: screening}, bases: {Rayyan: context}}
+- {s: ["Data analysis", "We used Rayyan."], sections: [Data analysis, Data analysis], headings: [true, false], items: [Rayyan], uses: {Rayyan: analysis}, bases: {Rayyan: context}}
+# Tuning set fixes (profile 0.7.0), made-up sentences
+- {s: ["We coded each line of the findings."], items: ["Stage 1: line-by-line coding"]}
+- {s: ["Codes were grouped into ‘descriptive’ themes and then ‘analytical’ themes."], items: ["Stage 2: descriptive themes", "Stage 3: analytical themes"]}
+- {s: ["We developed descriptive and analytical themes."], items: ["Stage 2: descriptive themes", "Stage 3: analytical themes"]}
+- {s: ["Initial line-by-line coding was used, and codes were merged until no new codes were found."], items: ["Stage 1: line-by-line coding"], negation: false}
+- {s: ["Coding was done on paper rather than in NVivo."], items: [Manual, NVivo]}
+- {s: ["Coding was done on paper rather than in software."], items: [Manual], negation: false}
+- {s: ["We did not keep a coding frame."], items: [Codebook / Coding tree], negation: true}
+- {s: ["The coding scheme was refined twice."], items: [Codebook / Coding tree]}
+- {s: ["Links between themes were drawn by concept mapping."], items: [Thematic map / Model]}
+- {s: ["A conceptual framework from earlier work guided the coding."], items: []}
+- {s: ["We built lines of argument from first-order constructs."], items: [Meta-ethnography terms used, Participant quotes]}  # profile 0.1.0: first-order constructs = participants' accounts
+# Record keeping (profile 0.8.0), made-up sentences
+- {s: ["A reflexive journal was kept in MAXQDA."], items: [MAXQDA, Reflexivity], uses: {MAXQDA: record_keeping}}
+- {s: ["We used Dedoose to keep track of decisions about the quality appraisal."], items: [Dedoose], uses: {Dedoose: record_keeping}}
+- {s: ["NVivo was used to code the findings and to keep an audit trail."], items: [NVivo], uses: {NVivo: analysis|record_keeping}}
+- {s: ["EPPI-Reviewer was used to manage studies and keep track of decisions."], items: [EPPI-Reviewer], uses: {EPPI-Reviewer: record_keeping}}
+- {s: ["Codes were kept in NVivo; logistic problems were few."], items: [NVivo], uses: {NVivo: analysis}}
+# Review of v0.25, made-up sentences
+- {s: ["Duplicates were removed and records screened before NVivo was used for coding."], items: [NVivo], uses: {NVivo: analysis}}
+- {s: ["Screening and quality appraisal were completed, and NVivo was used to code the findings."], items: [NVivo], uses: {NVivo: analysis}}
+- {s: ["NVivo was used to keep an audit trail and to code the findings."], items: [NVivo], uses: {NVivo: analysis|record_keeping}}
+- {s: ["Data were managed in NVivo, screening in Rayyan."], items: [NVivo, Rayyan], uses: {NVivo: unassigned, Rayyan: screening}}
+- {s: ["After screening; NVivo was used to manage data."], items: [NVivo], uses: {NVivo: unspecified}}
+- {s: ["NVivo was used to manage data; NVivo was also used for coding."], items: [NVivo], uses: {NVivo: analysis}}
+- {s: ["Excel was used for screening; Excel was also used for data extraction."], items: [Excel / Spreadsheet], uses: {Excel / Spreadsheet: data_extraction|screening}}
+- {s: ["Codes were organised in NVivo; it was not used for screening."], items: [NVivo], negation: false}
+- {s: ["Thematic maps and conceptual models were drawn."], items: [Thematic map / Model]}
+- {s: ["Two codebooks and coding matrices were made."], items: [Codebook / Coding tree]}
+- {s: ["Quality appraisal is not only hard but also contested in NVivo."], items: [NVivo], negation: false}
+# Evaluation round 1 fixes (profile 0.9.0), made-up sentences
+- {s: ["Records were stored in Reference Manager 12."], items: [Reference Manager], uses: {Reference Manager: reference_management}}
+- {s: ["Study details were entered into an excel spreadsheet."], items: [Excel / Spreadsheet]}
+- {s: ["We examined each line of the findings."], items: ["Stage 1: line-by-line coding"]}
+- {s: ["Two reviewers applied open codes to the text."], items: ["Stage 1: line-by-line coding"]}
+- {s: ["Descriptive and draft analytical themes were then developed."], items: ["Stage 2: descriptive themes", "Stage 3: analytical themes"]}
+- {s: ["Codes were grouped into descriptive sub-themes."], items: ["Stage 2: descriptive themes"]}
+- {s: ["Interpretive themes were developed by the team."], items: ["Stage 3: analytical themes"]}
+- {s: ["A coding manual was kept."], items: [Codebook / Coding tree]}
+- {s: ["The themes were drawn as a conceptual map."], items: [Thematic map / Model]}
+- {s: ["This yields ‘third-order’ concepts not found in any single paper."], items: [Going beyond, Meta-ethnography terms used], negation: false}
+- {s: ["Line-by-line coding produced free codes without a hierarchy."], items: ["Stage 1: line-by-line coding"], negation: false}
+- {s: ["Coding and grouping of themes were done by hand and no software was used."], items: [Manual], negation: false}
+- {s: ["NVivo was not used."], items: [NVivo], negation: true}
+- {s: ["Abstracts identified were extracted to an EndNote database."], items: [EndNote], uses: {EndNote: reference_management}}
+- {s: ["All screening decisions were documented using EPPI-Reviewer."], items: [EPPI-Reviewer], uses: {EPPI-Reviewer: record_keeping}}
+- {s: ["The findings of each study were extracted verbatim and imported into NVivo."], items: [NVivo, All results / findings text], uses: {NVivo: analysis}, bases: {NVivo: context}}  # 0.11.0 (definition a): findings taken into software are analysis
+- {s: ["Full-text articles were imported into EndNote."], items: [EndNote], uses: {EndNote: screening}}
+# profile 0.9.1
+- {s: ["Initially open coding was used in an inductive approach."], items: [Inductive]}
+- {s: ["Data were extracted and entered into an excel spread sheet by one reviewer."], items: [Excel / Spreadsheet], uses: {"Excel / Spreadsheet": data_extraction}}
+- {s: ["Studies judged to have met the inclusion criteria were independently reviewed and coded by two reviewers by hand."], items: [Manual, Independent], uses: {Manual: analysis, Independent: analysis}}
+# profile 0.9.2 (decisions by the user)
+- {s: ["Diagramming was employed to explore links between the themes.", "We used NVivo."], items: ["Thematic map / Model", NVivo]}
+- {s: ["Two reviewers created a rich picture of how the themes co-exist."], items: ["Thematic map / Model"]}
+- {s: ["The analytic themes were then developed to build a conceptual-level model of care."], items: ["Thematic map / Model", "Stage 3: analytical themes"]}
+- {s: ["The PRISMA flow diagram shows the selection of studies."], items: [PRISMA]}
+- {s: ["Line-by-line coding was done.", "The findings were extracted verbatim and imported into NVivo 9."], items: ["Stage 1: line-by-line coding", NVivo, All results / findings text], uses: {NVivo: analysis}, bases: {NVivo: context}}
+- {s: ["The text of each study was imported into NVivo 10."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: context}}  # 0.11.0 (definition a)
+- {s: ["Participant and setting details were stored as case attributes in NVivo."], items: [NVivo], uses: {NVivo: data_extraction}}
+- {s: ["Findings were extracted into Excel."], items: [Excel / Spreadsheet], uses: {"Excel / Spreadsheet": data_extraction}}
+- {s: ["In phase 1, study details were extracted onto a template.", "In phase 2, the findings were imported into NVivo.", "Three reviewers coded this text."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: context}}
+# profile 0.10.0: registration, appraisal, other methods (decisions by the user)
+- {s: ["The protocol was registered with PROSPERO (CRD42014012345)."], items: [PROSPERO, Registered or published protocol]}
+- {s: ["The review was registered on the Open Science Framework."], items: [OSF, Registered or published protocol]}
+- {s: ["Study quality was appraised using the CASP checklist for qualitative research."], items: [CASP]}
+- {s: ["We used the JBI Critical Appraisal Checklist and the MMAT for mixed methods studies."], items: [JBI, MMAT]}
+- {s: ["Quality was assessed with the criteria of Hawker et al. [12]."], items: [Hawker et al., Other cited criteria]}
+- {s: ["No studies were excluded on the basis of quality."], items: [Excluded on quality, Not excluded on quality]}
+- {s: ["Two low quality studies were excluded from the synthesis."], items: [Excluded on quality]}
+- {s: ["Studies were excluded on the basis of poor methodological quality."], items: [Excluded on quality]}
+- {s: ["A sensitivity analysis was carried out without the lower quality studies."], items: [Sensitivity analysis]}
+- {s: ["We followed the six phases of Braun and Clarke."], items: [Braun & Clarke]}
+- {s: ["We used a best fit framework synthesis approach."], items: [Framework synthesis / analysis]}
+- {s: ["The meta-aggregative approach of the JBI was not used."], items: [Meta-aggregation, JBI], negation: true}
+- {s: ["We chose thematic synthesis rather than meta-ethnography or critical interpretive synthesis."], items: [Meta-ethnography, Critical interpretive synthesis]}
+- {s: ["A narrative synthesis was used for the quantitative studies."], items: [Narrative synthesis]}
+- {s: ["Codes were compared using techniques from grounded theory."], items: [Grounded theory]}
+- {s: ["We used directed content analysis (Hsieh and Shannon)."], items: [Content analysis]}
+- {s: ["Inclusion and exclusion criteria for quality assessment"], items: []}
+- {s: ["The review was registered with the EPPI-Centre at the University of London."], items: [Registered or published protocol]}
+- {s: ["Quality was assessed using the EPPI-Centre criteria."], items: [EPPI-Centre criteria]}
+- {s: ["Three studies (Noyes, 2006, Wallace et al., 2007) were eligible."], items: []}
+- {s: ["Twelve papers were deemed to be of poor quality against the CASP criteria and were excluded from further review."], items: [CASP, Excluded on quality]}
+# profile 0.10.1 (tuning papers, new items)
+- {s: ["We assessed the studies using an adaptation of quality criteria for qualitative research [26,30]."], items: [Other cited criteria]}
+- {s: ["Quality of the studies was based on criteria established by Mays and Pope."], items: [Mays & Pope, Other cited criteria]}
+# 0.1.0: a superscript citation glued to a word (PDF) counts like "[18]"; a version number does not
+- {s: ["Study quality was assessed with a critical appraisal checklist for qualitative studies18 by two of us."], items: [Other cited criteria]}
+- {s: ["Study quality was assessed with a critical appraisal checklist for qualitative studies,18,19 by two of us."], items: [Other cited criteria]}
+- {s: ["Study quality was assessed with a critical appraisal checklist for qualitative studies, version 2, by two of us."], items: []}
+- {s: ["Study quality was assessed with the appraisal checklist (see Fig.1)."], items: []}
+- {s: ["Study quality was assessed with the appraisal checklist in Table2."], items: []}
+- {s: ["Gough's Weight of Evidence framework was used to assess paper quality."], items: [Weight of Evidence (Gough)]}
+- {s: ["We excluded studies from the synthesis if they were rated low on both dimensions."], items: [Excluded on quality]}
+- {s: ["Studies were included if they used qualitative methods; and were deemed of sufficient quality."], items: [Excluded on quality]}
+- {s: ["Studies were not excluded or weighted on the basis of the quality of reporting assessment."], items: [Excluded on quality, Not excluded on quality]}
+- {s: ["The assessment was not used to exclude studies."], items: [Not excluded on quality]}
+- {s: ["No studies were excluded as a result of the quality assessment."], items: [Excluded on quality, Not excluded on quality]}
+- {s: ["We found it difficult to exclude studies on the basis of methodological quality."], items: [Not excluded on quality]}
+- {s: ["We decided to err on the side of inclusion."], items: [Not excluded on quality]}
+- {s: ["Any design was considered, including phenomenology, grounded theory, or ethnography."], items: []}
+- {s: ["Idea webbing (Arai et al., 2007; Popay et al., 2007) was used."], items: [Narrative synthesis]}
+# profile 0.10.2 (evaluation-26 papers, now tuning for the new items)
+- {s: ["Papers with a low overall score were excluded from all analyses."], items: [Excluded on quality]}
+- {s: ["One paper was excluded following CASP appraisal."], items: [CASP, Excluded on quality]}
+- {s: ["We excluded ten studies because they were appraised as having serious methodological limitations."], items: [Excluded on quality]}
+- {s: ["The aim was not to exclude studies on grounds of quality."], items: [Not excluded on quality]}
+- {s: ["Quality appraisal was used for transparency, not as a means of excluding papers."], items: [Not excluded on quality]}
+- {s: ["Quality was used to understand the strength of the evidence rather than to exclude studies."], items: [Not excluded on quality]}
+- {s: ["We examined how much influence the lowest quality studies had on the syntheses."], items: [Sensitivity analysis]}
+- {s: ["Lower quality studies were given less weight in the discussion."], items: [Sensitivity analysis]}
+- {s: ["A sensitivity analysis of the pooled effect sizes was done."], items: []}
+- {s: ["We used Framework methods of data management (Ritchie and Lewis)."], items: [Framework synthesis / analysis]}
+- {s: ["Studies using qualitative analysis (for instance, thematic analysis, and grounded theory) were included."], items: []}
+- {s: ["No papers were excluded based on quality, but lower quality studies were given less weight in the discussion."], items: [Excluded on quality, Not excluded on quality, Sensitivity analysis]}
+- {s: ["Studies of weak quality were not included in the initial analysis but were revisited after analysis of high quality studies."], items: [Sensitivity analysis], negation: false}
+# profile 0.11.0 (post-evaluation revision 2; made-up sentences)
+- {s: ["Quotations were entered into HyperRESEARCH for coding."], items: [HyperRESEARCH], uses: {HyperRESEARCH: analysis}}
+- {s: ["The findings of each study were copied verbatim and uploaded into Dedoose."], items: [Dedoose, All results / findings text], uses: {Dedoose: analysis}, bases: {Dedoose: context}}
+- {s: ["We extracted data from the results sections into NVivo and coded it inductively."], items: [Inductive, NVivo, All results / findings text], uses: {NVivo: analysis}, bases: {NVivo: stated}}
+- {s: ["We used DistillerSR to organize the search, screen titles and abstracts, and extract data."], items: [DistillerSR], uses: {DistillerSR: data_extraction|reference_management|screening}}
+- {s: ["EndNote was used to manage citations."], items: [EndNote], uses: {EndNote: reference_management}}
+- {s: ["Full-text PDFs were imported into NVivo and the findings were coded."], items: [NVivo], uses: {NVivo: analysis}}
+- {s: ["Thematic synthesis draws on meta-ethnography and grounded theory."], items: [Meta-ethnography, Grounded theory]}
+- {s: ["Studies using phenomenology, grounded theory or ethnography were included."], items: []}
+- {s: ["Meta-ethnography was unsuitable for these thin data."], items: []}
+- {s: ["Texts were coded until no new codes were derived (Braun & Clarke, 2006)."], items: [Braun & Clarke], negation: false}
+- {s: ["We followed the Enhancing Transparency in Reporting the Synthesis of Qualitative Research statement."], items: [ENTREQ]}
+- {s: ["No articles were excluded on quality."], items: [Not excluded on quality]}
+- {s: ["All studies were included in the synthesis regardless of their quality."], items: [Not excluded on quality]}
+- {s: ["Only moderate-to-high quality studies were included."], items: [Excluded on quality]}
+- {s: ["The Cochrane Library and PROSPERO were also searched for ongoing reviews."], items: []}
+- {s: ["The protocol is registered with PROSPERO (CRD42019000001)."], items: [PROSPERO, Registered or published protocol]}
+- {s: ["We registered and published a peer-reviewed protocol."], items: [Registered or published protocol]}
+- {s: ["The team found it a nice checklist of questions."], items: []}
+- {s: ["The colours were prismatic and the outlook prosperous."], items: []}
+- {s: ["Links among themes were mapped into a thematic schema."], items: [Thematic map / Model]}
+- {s: ["A bank of codes was developed and revised."], items: [Codebook / Coding tree]}
+- {s: ["Each line of text was coded according to its meaning."], items: ["Stage 1: line-by-line coding"]}
+- {s: ["Initial codes were clustered into categories."], items: ["Stage 2: descriptive themes"]}
+- {s: ["We then went “beyond” the original data to generate new interpretations."], items: [Going beyond, "Stage 3: analytical themes"]}
+- {s: ["PRISMA flow diagram of the study selection."], items: [PRISMA]}
+- {s: ["Quality was appraised with the Letts criteria."], items: [Letts et al.]}
+# profile 0.11.1 (revision 2b): ordinals that name the review's own stages (made-up sentences)
+- {s: ["In the third stage, we performed a thematic synthesis of the studies."], items: []}
+- {s: ["The review had two stages: Stage 1 (mapping) and Stage 2 (focused synthesis)."], items: []}
+- {s: ["The papers included in Stage 2 gave six overarching themes."], items: []}
+- {s: ["In the second stage of the synthesis, codes were grouped."], items: ["Stage 2: descriptive themes"]}
+# profile 0.12.0 (changes taken from the external proposals; made-up sentences)
+- {s: ["EROS is a web-based software designed to help reviewers and incorporating quality assessment."], items: []}
+- {s: ["Study quality was not assessed because the CASP checklist does not suit these designs."], items: []}
+- {s: ["We used the appraisal checklist developed by NICE for qualitative studies."], items: [NICE checklist]}
+- {s: ["The WoE framework was used to judge each study."], items: [Weight of Evidence (Gough)]}
+- {s: ["A review published in 2012 found few such studies."], items: []}
+- {s: ["This review was not registered on PROSPERO."], items: []}
+- {s: ["The protocol was not registered."], items: []}
+- {s: ["The protocol for this review was published previously."], items: [Registered or published protocol]}
+# profile 0.1.0: what was synthesised (decision by the user, December 2026), made-up sentences
+- {s: ["All text labelled as results or findings was extracted from each study."], items: [All results / findings text]}
+- {s: ["The entire results section of each paper was coded."], items: [All results / findings text]}
+- {s: ["Data under the findings heading of each study were entered into the software."], items: [All results / findings text]}
+- {s: ["Participants' quotes and the authors' interpretations were both extracted."], items: [Participant quotes, Authors' interpretations]}
+- {s: ["We extracted direct quotations from the primary studies."], items: [Participant quotes]}
+- {s: ["Only second-order constructs were synthesised."], items: [Authors' interpretations, Meta-ethnography terms used]}
+- {s: ["The themes and interpretations of the study authors were coded."], items: [Authors' interpretations]}
+- {s: ["The findings of the review are reported in the results section."], items: []}
+- {s: ["Study characteristics were extracted into a table."], items: []}
+# 0.1.0: external review, December 2026 (made-up sentences)
+- {s: ["Records were stored in EndNoteX9."], items: [EndNote]}
+- {s: ["Two reviewers coded the findings and the themes were analysed manually."], items: [Manual]}
+- {s: ["Studies used qualitative analysis (e.g. thematic analysis, grounded theory, framework analysis, content analysis)."], items: []}
+- {s: ["The included reviews were appraised with AMSTAR 2."], items: [AMSTAR]}
+- {s: ["Cohort studies were assessed with the Newcastle-Ottawa Scale."], items: [Newcastle-Ottawa Scale]}
+- {s: ["Quality was rated with the QATSDD."], items: [QATSDD]}
+# 0.1.0: checking by several people and q markers (made-up sentences)
+- {s: ["Two reviewers independently screened all titles and abstracts."], items: [Independent], uses: {Independent: selection}}
+- {s: ["Two authors independently coded the findings of each study."], items: [Independent], uses: {Independent: analysis}}
+- {s: ["Disagreements about eligibility were resolved by discussion."], items: [Discussed], uses: {Discussed: selection}}
+- {s: ["The team met regularly to agree on the descriptive themes."], items: ["Stage 2: descriptive themes", Discussed], uses: {Discussed: analysis}}
+- {s: ["A third reviewer settled any disagreement about inclusion."], items: [Third person], uses: {Third person: selection}}
+- {s: ["Where the two reviewers disagreed about quality, another author was consulted."], items: [Third person], uses: {Third person: selection}}
+- {s: ["Disagreements about inclusion were resolved by a third reviewer; disagreements about coding were arbitrated by the senior author."], items: [Third person], uses: {Third person: "analysis|selection"}}   # two entries of one item, each at its own stage (review 0.1.0)
+- {s: ["Another author wrote the first draft."], items: []}
+- {s: ["Each study was analysed independent of the others, as discussed above."], items: []}
+- {s: ["No consensus exists on how to appraise qualitative studies."], items: []}
+- {s: ["Lower quality studies were given less weight in the discussion of the findings."], items: [Sensitivity analysis]}
+- {s: ["Several themes emerged from the codes."], items: [Themes emerged]}
+- {s: ["We allowed the themes to emerge from the data."], items: [Themes emerged]}
+- {s: ["We searched for emerging evidence on telehealth."], items: []}
+- {s: ["We reflected on how our clinical backgrounds may have influenced the interpretation."], items: [Reflexivity]}
+- {s: ["Positionality statements were written by each author."], items: [Reflexivity]}
+- {s: ["This review was based on a pre-agreed protocol."], items: []}
+- {s: ["Such themes can be explored individually and together."], items: []}
+- {s: ["Each author individually assessed the quality of each study."], items: [Independent], uses: {Independent: selection}}
+- {s: ["Stigma has rarely been discussed in the social science literature."], items: []}
+- {s: ["Where they could not reach consensus, a third author was consulted."], items: [Discussed, Third person]}
+# 0.1.0: for checking, the section heading names the stage before the sentences around it
+- {s: ["Each study was coded twice.", "Two reviewers worked independently on each study."], sections: [Quality appraisal, Quality appraisal], items: [Independent], uses: {Independent: selection}, bases: {Independent: context}}
+- {s: ["Records were screened in pairs.", "We used Covidence."], sections: [Data synthesis, Data synthesis], items: [Covidence], uses: {Covidence: screening}, bases: {Covidence: context}}
+- {s: ["Each study was coded twice.", "Two reviewers worked independently on each study."], sections: [Data extraction and synthesis, Data extraction and synthesis], items: [Independent], uses: {Independent: analysis}, bases: {Independent: context}}
+- {s: ["A third independent reviewer resolved any disagreements about inclusion."], items: [Third person], uses: {Third person: selection}}
+- {s: ["Studies or commentaries that solely discuss theories were excluded."], items: []}
+# 0.1.0: B items (made-up sentences)
+- {s: ["One reviewer screened all records and a second reviewer checked a 10% sample."], items: [Checked], uses: {Checked: selection}}
+- {s: ["Codes developed by the first author were verified by the second author."], items: [Checked], uses: {Checked: analysis}}
+- {s: ["Quality was assessed with a validated tool."], items: []}
+- {s: ["Agreement between reviewers at title and abstract screening was 92%."], items: [Agreement statistic], uses: {Agreement statistic: selection}}
+- {s: ["Inter-rater reliability of the quality ratings was high (kappa = 0.81)."], items: [Agreement statistic], uses: {Agreement statistic: selection}}
+- {s: ["Kappa was not calculated because all screening decisions were discussed."], items: [Agreement statistic, Discussed], uses: {Agreement statistic: selection}}
+- {s: ["The review questions were set aside so that the codes came from the findings."], items: [Inductive]}
+- {s: ["Coding was done without a priori codes."], items: [Inductive]}
+- {s: ["The analysis was deductive rather than inductive."], items: [Inductive], negation: true}   # review 0.1.0: only the "without a priori" entry ignores negation
+- {s: ["Studies not reporting inductively derived data were excluded."], items: [Inductive], negation: true}
+- {s: ["We did not start from a framework but coded without any a priori codes."], items: [Inductive], negation: false}
+- {s: ["The analytical themes went beyond the content of the original studies."], items: ["Stage 3: analytical themes", Going beyond]}
+- {s: ["This produced new explanations of why carers stop."], items: [Going beyond]}
+- {s: ["Reference lists of included studies were checked for further studies."], items: []}
+- {s: ["Text was coded into existing concepts, and new concepts were created when needed."], items: []}
+- {s: ["The second author reviewed the extracted data and any discrepancies were discussed."], items: [Checked, Discussed], uses: {Checked: selection, Discussed: selection}}
+- {s: ["A random 20% of titles and abstracts were screened by a second reviewer."], items: [Checked], uses: {Checked: selection}}
+# a heading that names two stages, and no stage nearby: the tool cannot
+# decide (unassigned, conflict), not "the paper does not say" (review 0.1.0)
+- {s: ["Study selection and data analysis", "The team met weekly."], sections: [Study selection and data analysis, Study selection and data analysis], headings: [true, false], items: [Discussed], uses: {Discussed: unassigned}, bases: {Discussed: conflict}}
+# writing the manuscript and CRediT role lists (authors' contributions) are
+# not checking (0.1.0)
+- {s: ["All authors read and agreed to the published version of the manuscript."], items: []}
+- {s: ["Conceptualization, AB; validation, AB and CD; formal analysis, AB; writing - review and editing, CD."], items: []}
+- {s: ["After each stage the reviewers compared their themes and agreed on the final versions."], items: [Discussed]}
+# a study type, not a discussion between reviewers (0.1.0)
+- {s: ["Exclusion criteria were review or discussion articles."], items: []}
+- {s: ["Two reviewers discussed articles where decisions were unclear."], items: [Discussed]}
+# who did a step: steps with an agent phrase between them are not joined
+# (scope_rules.agent_breaks; review 0.1.0)
+- {s: ["Records were screened by one author and coded independently by two authors."], items: [Independent], uses: {Independent: analysis}}
+- {s: ["Records were screened by one reviewer and coded in NVivo."], items: [NVivo], uses: {NVivo: analysis}}
+- {s: ["Data were extracted and analysed independently by two reviewers."], items: [Independent], uses: {Independent: "analysis|selection"}}
+# Negation stops at ", and" / ", but" / ", so" between two clauses
+# (negation_breaks, fifth review follow-up); not in a list of names
+- {s: ["Grey literature was not searched, and EndNote was used to manage references."], items: [EndNote], negation: false, uses: {EndNote: reference_management}}
+- {s: ["Studies were not excluded, but NVivo was used for coding."], items: [NVivo], negation: false}
+- {s: ["The licence was not renewed, so coding was done by hand."], items: [Manual], negation: false}
+- {s: ["Disagreements were resolved by discussion, and where no agreement was reached a third reviewer decided."], items: [Discussed, Third person], negation: false}
+- {s: ["We did not use NVivo, Atlas.ti, and MAXQDA."], items: [NVivo, ATLAS.ti, MAXQDA], negation: true}
+- {s: ["NVivo, Atlas.ti, and MAXQDA were not used."], items: [NVivo, ATLAS.ti, MAXQDA], negation: true}
+- {s: ["The analysis was repeated, and no new codes emerged."], items: [Themes emerged], negation: true}
+- {s: ["No language limits were applied and Covidence was used for screening."], items: [Covidence], negation: false}
+- {s: ["Meta-analysis was not possible and a narrative synthesis was used."], items: [Narrative synthesis], negation: false}

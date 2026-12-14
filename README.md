@@ -1,0 +1,376 @@
+# MethodTrace
+
+MethodTrace is a rule-based tool. It finds where research papers report
+their methods, tools and procedures. The rules are kept in plain YAML files,
+so you can read and change them without changing the code.
+
+The long-term goal is to decide automatically whether each item is reported.
+We will only do this for an item after we have measured its recall and
+precision and found them good enough.
+
+> **Status: version 0.1.0, experimental. Performance on new papers has not
+> been measured yet.** Two evaluations were done on papers from 2010-2020
+> (26 and 100 papers, each with a tool frozen before the comparison), and
+> the rules were then revised on those papers. All 145 annotated papers are
+> now tuning papers, so their numbers are optimistic. An evaluation on new
+> papers (2021-2025) is planned.
+> Until the accuracy is measured on new papers, a person must check every
+> result, the 1 / 0 judgements of `batch` included, against the evidence
+> sentences. "No hit" does not mean "not reported".
+> Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## What it can do now
+
+- Read the text of one paper and split it into sentences: a PDF (with page
+  numbers) or a JATS XML file (as from PubMed Central; sections come from
+  the XML, so no guessing)
+- Search the sentences with a YAML profile: tools, guidelines, citations,
+  outputs, and the stages of the method
+- Suggest what each tool was used for (reference management, screening,
+  data extraction, quality appraisal, analysis, record keeping such as an
+  audit trail or a reflexive journal). `unspecified` means the
+  paper does not say ("Data were managed in NVivo"); `unassigned` means the
+  tool cannot decide. The `use_basis` column says where the use came from:
+  `stated` (in the same sentence), `context` (heading or nearby sentences),
+  `unspecified`, or `conflict`
+- Find checking by several people (independent work, checking by a
+  second person, discussion, a third person who settles disagreements,
+  agreement statistics), with the stage it belongs to (selection or
+  analysis), and markers of the analysis approach ("themes emerged",
+  inductive analysis, going beyond the primary studies, reflexivity)
+- Keep only hits in the Methods part of the paper (change this with
+  `include_parts` in the profile, or keep all with `--all-parts`)
+- Suggest the analysis stage for each hit, or `unassigned` when it cannot decide
+- Mark hits that may be negated (for example, "NVivo was not used")
+- Keep two sentences before and after each hit as context
+- Find the part (Introduction, Methods, ...) and section of each sentence
+  from lines that look like headings, numbered ("2 | METHODS") or not
+- In PDFs, find tables, figures and their captions from the layout of the
+  page (character boxes, sizes, drawings) and take them out of the
+  running text, as in XML: table rows and text inside figures go to
+  `tables_figures` under their caption, so a table of included studies
+  gives no Methods hits, and a figure cited from the Methods is kept
+- In PDFs, use fonts to tell headings from text: a numbered list item or
+  the start of a sentence set in the running-text font is not a heading,
+  and a heading over two lines is joined
+- Write a CSV file with empty columns for your own judgement and notes
+- Run many papers at once and write a paper x item table: for each paper
+  and item, whether the tool found the item (1 / 0), with the evidence
+  sentences in a long table next to it
+
+Not yet: supplements, OCR for scanned PDFs, table cells as columns,
+reliable section detection. The paper x item table says what the tool found; which items
+can be counted as "reported" without a person's check depends on each
+item's measured error, which has not been measured on new papers yet.
+
+Known limits of PDF reading: running headers and page numbers are removed
+only when they repeat; two-column pages are read in the order stored in
+the PDF; a hyphen at the end of a line is kept or dropped by simple rules,
+which are sometimes wrong; section names are a guess; a table without a
+caption on its page, or whose caption comes after it, stays in the running
+text (a few simple rules move rows that look like table rows). Use
+`--sentences` to see what was read.
+
+First profile: thematic synthesis (Thomas & Harden 2008).
+
+## How to use it
+
+You need Python 3.9 or newer. Tested with Python 3.9.25, 3.10.20,
+3.11.18, 3.12.3 and 3.13.18 on Linux (all tests pass), with the lowest
+versions in `requirements.txt` (PyYAML 6.0.1, openpyxl 3.1.0, pypdfium2
+5.0.0) and with current ones. pypdfium2 4.x is not supported (it marks
+hyphens at line ends differently).
+
+### Install as a command (pipx)
+
+[pipx](https://pipx.pypa.io/) installs MethodTrace in its own environment
+and gives one command, `methodtrace`. From a copy of this repository:
+
+    pipx install .
+
+or, with the reference-standard workbook commands (they need openpyxl):
+
+    pipx install ".[annotation]"
+
+Then:
+
+    methodtrace --version
+    methodtrace profiles
+    methodtrace run thematic_synthesis paper.pdf hits.csv
+    methodtrace batch thematic_synthesis papers/ --out results/
+    methodtrace map results/paper_item_table.csv --out map/
+    methodtrace workbook standard.xlsx paper1.pdf paper2.pdf
+    methodtrace compare standard.xlsx results/hits/*.csv
+
+A profile can be named (`thematic_synthesis`, bundled) or given as a
+YAML file. Each command takes the options described below (`methodtrace
+COMMAND --help`). `pip install .` works the same way in a virtual
+environment.
+
+### Run from the repository
+
+    python -m pip install -r requirements.txt
+
+To repeat the reported evaluations exactly, install the versions in
+`requirements-lock.txt` instead. The scripts below (`python src/run.py`
+and so on) are the same code as the `methodtrace` commands.
+
+Run the tests:
+
+    python tests/run_all.py
+
+`run_all.py` runs every `tests/test_*.py` file (each can also be run on
+its own). `test_consistency.py` checks that every `match` in
+`annotation/items.yaml` names an item or use that is in the profile.
+
+Find hits in one PDF:
+
+    python src/run.py config/profiles/thematic_synthesis.yaml paper.pdf hits.csv --sentences sentences.csv
+
+Output folders are made if they do not exist. `hits.csv` has one row per
+hit; the columns `tool_version` and `profile_version` say which versions
+made it (`python src/run.py --version` prints the tool version). `sentences.csv` has every sentence read
+from the PDF, so you can check the reading.
+
+The same command reads JATS XML (files ending in .xml or .nxml):
+
+    python src/run.py config/profiles/thematic_synthesis.yaml paper.nxml hits.csv
+
+XML has no page numbers, so the page column is empty. Headings inside a
+structured abstract do not count as the Methods part.
+
+Citations are found by name ("Thomas and Harden, 2008") and through the
+reference list: in papers with numbered references ("[37]" or a
+superscript), a citation of the number of Thomas & Harden (2008) counts
+as a citation of it; in author-year XML papers, a citation that links to
+that entry of the reference list counts too, however it is written.
+Author-year PDFs are searched by name only. Hits in figures
+cited from the Methods ("see Figure 1") are kept too.
+
+Run many papers at once (files or folders; `--recursive` also reads
+subfolders):
+
+    python src/batch.py config/profiles/thematic_synthesis.yaml papers/ --out results/
+
+The output folder gets:
+
+- `hits/PAPER_ID.csv`: the hits of each paper, as `run.py` writes them;
+- `papers.csv`: one row per paper: input type, number of sentences,
+  whether a Methods part was found, words in the Methods part, number of
+  hits, versions, and the error if the file could not be read (the batch
+  goes on);
+- `paper_items.csv`: one row per paper, item and mode, with `found`
+  (yes / no) and the evidence sentences (with part and section), so a
+  person can check each result;
+- `paper_item_table.csv`: one row per paper and one column per item, 1
+  (found) or 0 (not found); empty if the paper could not be read. Tool
+  items have a second column `ITEM_strict` that counts only a use stated
+  in the same sentence.
+- `item_tiers.csv`: the tier of each item: `auto` (the tool's judgement
+  may be used for single papers), `map` (corrected rates only),
+  `person` (a person decides), `not_estimable` (too few reference
+  cases), or `not_measured`. Give `--accuracy RESULTS.csv` (the output
+  of `annotation/compare.py` on an evaluation sample) to get tiers with
+  Se, Sp and PPV; items marked `person_decides` in the items file are
+  always `person`. `paper_items.csv` repeats the tier on each row.
+  `--accuracy` cannot be used with `--all-parts` (the error was measured
+  on Methods hits). Use an empty output folder: a `hits/` folder with
+  files of other papers is refused, since compare.py would read them.
+
+The items and the hits that count for each are in `annotation/items.yaml`
+(`match`; use `--items` for another file). An item is found if at least
+one hit matches it and is not marked as a possible negation. This is the
+rule used to compare the tool with the reference standard
+(`annotation/compare.py` uses the same code, `src/judge.py`), so the
+measured error of each item applies to this table. Items without a
+`match` (draft items) are left to a person and are not in the table. A PDF and an XML of the same paper get the same id: run them
+in separate batches.
+
+Make the map from a paper x item table: reporting rates (overall and by
+group), rates corrected for each item's measured error, and how often
+items are reported together:
+
+    python src/make_map.py results/paper_item_table.csv --out map/ \
+        --accuracy evaluation_results.csv --papers papers_info.csv --by year
+
+- `--accuracy`: the output of `annotation/compare.py` on an evaluation
+  sample (not on tuning papers). It gives each item's sensitivity (Se)
+  and specificity (Sp) and its tier: `auto` (Se >= 0.90, Sp >= 0.95, at
+  least 30 reference positives), `map` (Se >= 0.65, Sp >= 0.95, at
+  least 20 positives), `not_estimable` (fewer than 20 positives or 20
+  negatives) or `person`. Items in `auto` and `map` get a corrected rate
+  (Rogan-Gladen) with a 95% interval that includes the uncertainty of Se
+  and Sp (Monte Carlo with a fixed seed, so the numbers repeat). Other
+  items get the raw rate only: a person has to decide them. PPV (the
+  share of the tool's "found" that were right in the evaluation sample)
+  is given next to Se and Sp; it depends on how common the item was
+  there. `item_tiers.csv` lists the tier of every item. Items
+  marked `person_decides: true` in the items file (check_analysis_checked,
+  q_reflexivity) are always `person`, whatever their accuracy (`--items`
+  for another items file).
+- `--papers` (with `--id-column` if the id column is not `paper_id`) and
+  `--by`: rates for each value of a column, e.g. year, period, field or
+  journal. A column of the table works too: `--by other_braun_clarke`
+  gives rates in papers that cite Braun & Clarke and in those that do
+  not.
+- `--strict`: tool items counted strictly (use stated in the same
+  sentence) instead of leniently.
+
+The output: `rates.csv`, `cooccurrence.csv` (for each pair of items:
+papers with both, one or neither, conditional shares, Jaccard, phi) and
+`cooccurrence.svg` (heat map; hover a cell for its counts). With
+`--accuracy`, pairs of items that are both in tier `auto` or `map` also
+get corrected co-occurrence (share with both, conditional shares, phi,
+with 95% intervals) and a second heat map,
+`cooccurrence_corrected.svg`; other pairs are left uncorrected (hatched).
+With `--reference REFERENCE.csv` (from `annotation/compare.py ...
+--reference-table REFERENCE.csv`), papers that have a reference value
+are counted by it and only the others are corrected (the intervals
+treat the reference papers as a sample too, so they are for the
+papers behind the table, like the Wilson intervals); use it when the
+mapped papers include annotated (above all tuning) papers. Its ids are
+linked to the table as in compare.py; no paper in common stops, and
+papers not linked are counted in a warning. With `--by`,
+`differences.csv` gives each group's corrected rate minus the first
+group's, with an interval in which both groups share the same Se and
+Sp: compare periods with it, not by whether two rate intervals overlap.
+The `ppv` column is the evaluation sample's PPV in every group.
+`cooccurrence_phi.svg` shows phi on a diverging scale (blue: together
+more often than if independent; red: less), which does not follow each
+item's own rate as the share of both does. `--cooccurrence-by
+methods_length` (with a batch `papers.csv` as `--papers`) gives the
+co-occurrence within thirds of the Methods word count (papers with no
+Methods part are "0 no methods", unread papers are left out), since long
+Methods report more of everything. Pairs with an item a person decides
+are not corrected: run `make_map` on the reference table of a random
+sample for them. `--by` with an item column corrects only the rated
+item; for two items in tier `auto` / `map` use `corrected_b_given_a` in
+`cooccurrence.csv`. The tier
+rules assume an evaluation sample of about 80-100 papers (a warning is
+printed for a smaller one).
+The pair correction assumes that the tool's errors on two items are
+independent given whether each item is truly reported; check this on
+the evaluation sample with `annotation/compare.py ... --pair-errors
+pairs.csv` (errors on both items of a pair, observed and expected). The
+corrected rates assume that Se and Sp measured on the evaluation sample
+hold for the mapped papers and for every group. Tool items are counted
+leniently by default.
+
+Make a workbook to record the reference standard by hand (one row per
+paper and item; the items are in `annotation/items.yaml`):
+
+    python annotation/make_workbook.py annotation_data/standard.xlsx paper1.pdf paper2.pdf
+
+Filled workbooks hold your judgements and notes about papers. Keep them in
+`annotation_data/`, which is not uploaded to Git.
+
+Compare a filled workbook with the tool's hits (one hits.csv per paper,
+named or with paper_id ending in the paper id):
+
+    python annotation/compare.py annotation_data/standard.xlsx hits/*.csv --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
+
+This prints, for each item, true and false positives and negatives, recall
+and precision (tool items twice: lenient and strict; the disagreements file
+has a `mode` column). `--results` writes the same table to a CSV: give
+that file to `batch` / `map --accuracy` (not the disagreements file; a
+file without accuracy rows is refused). With `--papers papers.csv` (the
+batch run's), papers the batch could not read are left out, as in the
+map; without it their empty hits files count as "not found". Rows the tool marks `negation_suspected` do not count
+as found (add `--keep-negated` to count them). "Yes " or "YES" in the
+workbook count as yes; other values are listed as warnings. When items.yaml
+changes, move a filled workbook to the new items without losing your work:
+
+    python annotation/upgrade_workbook.py annotation_data/standard.xlsx annotation_data/standard_new.xlsx
+
+If an item with filled rows was removed from items.yaml, nothing is
+written and the rows are listed; add `--drop` once you have dealt with them.
+
+Draw a random sample of papers that cite Thomas & Harden (2008) from
+OpenAlex (needs network access to api.openalex.org; standard library only):
+
+    python corpus/sample_openalex.py --n 20 --seed 1 --pmc-only --out corpus_data/sample1.csv
+
+The same seed gives the same sample while OpenAlex's data stay the same.
+The script also writes `sample1.meta.json` with the query, the date and
+the counts; keep it. `--pmc-only` keeps papers with a PubMed Central id
+(XML can be downloaded; about a quarter of citing papers). `--exclude
+earlier.csv` leaves out papers from an earlier sample, so the tuning and
+evaluation sets do not overlap. `--filter` adds OpenAlex filters (for
+example `publication_year:2010-2025`). Citing a paper is not using its
+method: screen the list by hand (columns `include` and `exclude_reason`).
+The CSV holds abstracts, so keep it in `corpus_data/`, which is not
+uploaded to Git. Optional environment variables: `OPENALEX_API_KEY`,
+`OPENALEX_MAILTO`.
+
+Download the full-text XML of a sample from Europe PMC (open access
+subset only; slow, often 10-40 seconds per paper; files already there are
+skipped, so you can run it again):
+
+    python corpus/fetch_xml.py corpus_data/sample1.csv corpus_data/xml/
+
+Or get every file of each article (XML, PDF, figures, supplementary
+files) from the PMC Article Datasets on AWS (open S3 bucket
+`pmc-oa-opendata`, no account needed; the latest version of each
+article; IDS.txt has one PMC id per line):
+
+    python corpus/fetch_aws.py IDS.txt corpus_data/aws_media
+
+Read the text of the figures (OCR), table images and supplementary files
+of one article folder. This needs two outside programs, run as separate
+processes and not part of MethodTrace: LibreOffice (for .doc, .xls,
+.rtf) and Tesseract (for images). The OCR text is rough: use it to find
+where something is reported, not as exact text.
+
+    python corpus/media_text.py corpus_data/aws_media/PMC1234567 corpus_data/aws_media_text/PMC1234567.csv
+
+For a sample stratified by year, put the frame in a fixed random order
+within each year (screen in this order until each year has enough
+included papers; the order cannot be overwritten):
+
+    python corpus/order_frame.py corpus_data/frame.csv corpus_data/order.csv --seed 2016 --require aws=yes
+
+Make a workbook to screen the sample against the eligibility criteria in
+`corpus/screening.yaml` (with word-search hints such as "says thematic
+synthesis in the Methods"; the hints decide nothing). The column
+auto_exclude shows papers excluded by the automatic rules in
+`screening.yaml` (protocol or scoping review in the title, or "thematic
+synthesis" nowhere in a full text that could be read); these rules only
+exclude, and their miss rate should be checked on a random sample:
+
+    python corpus/make_screening.py corpus_data/sample1.csv corpus_data/xml/ corpus_data/screening.xlsx
+
+After the title and abstract screening, make the full-text screening
+workbook (papers marked yes or unclear) and one readable HTML page per
+paper, made from its XML, with "thematic synthesis" marked:
+
+    python corpus/make_fulltext_screening.py corpus_data/screening.xlsx corpus_data/xml/ corpus_data/stage2
+
+Keep the `fulltext` folder next to `fulltext_screening.xlsx`, so the links
+in the workbook work. Papers without open access XML get a link to
+PubMed Central only.
+
+After the full-text screening, split the included papers into a tuning
+set (the first 20 in the random order) and an evaluation set (the rest),
+and make the reference-standard workbook for the tuning set:
+
+    python corpus/make_split.py corpus_data/stage2/fulltext_screening.xlsx corpus_data/split.csv --workbook annotation_data/tuning.xlsx
+
+The split is fixed once written: the script will not overwrite it. A paper
+excluded later leaves its set, and no other paper moves in.
+
+Later, make the workbook for the evaluation set from the same split
+(papers marked in the column excluded_after_split are left out):
+
+    python corpus/make_split.py --from-split corpus_data/split.csv --set evaluation --workbook annotation_data/evaluation.xlsx
+
+Search a text file with one sentence per line:
+
+    python src/matcher.py config/profiles/thematic_synthesis.yaml sentences.txt hits.csv
+
+The test sentences were written by us. The test PDF and the test XML are
+made-up papers, made when the tests run. Please do not add papers, or text
+copied from papers, to this repository.
+
+## License
+
+MIT

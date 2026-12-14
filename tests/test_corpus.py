@@ -1,0 +1,262 @@
+"""Test the OpenAlex sampler with a made-up OpenAlex (no network)."""
+import sys
+import urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "corpus"))
+from sample_openalex import (abstract_text, pmcid_of, row_of, sample,  # noqa: E402
+                             without_key)
+import fetch_xml  # noqa: E402
+from make_screening import hints_for, list_formula, load_config  # noqa: E402
+import tempfile  # noqa: E402
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+# Abstract from an inverted index
+check("abstract rebuilt", abstract_text({"We": [0], "used": [1], "NVivo": [2, 4], "and": [3]})
+      == "We used NVivo and NVivo")
+check("no abstract", abstract_text(None) == "")
+
+# PMC ids in both forms
+check("PMC id from number URL",
+      pmcid_of({"pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9730209"}) == "PMC9730209")
+check("PMC id already with PMC", pmcid_of({"pmcid": "PMC123"}) == "PMC123")
+check("no PMC id", pmcid_of({}) == "")
+
+# One row
+work = {"id": "https://openalex.org/W1", "doi": "https://doi.org/10.1/x",
+        "ids": {"pmid": "https://pubmed.ncbi.nlm.nih.gov/55",
+                "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/77"},
+        "title": "A  thematic\nsynthesis", "publication_year": 2020, "type": "review",
+        "primary_location": {"source": {"display_name": "J"}, "pdf_url": None},
+        "open_access": {"is_oa": True}}
+row = row_of(1, work)
+check("row ids", (row["openalex_id"], row["doi"], row["pmid"], row["pmcid"])
+      == ("W1", "10.1/x", "55", "PMC77"), row)
+check("row title spaces", row["title"] == "A thematic synthesis", row["title"])
+check("row XML link", row["europepmc_xml_url"].endswith("/PMC77/fullTextXML"))
+check("screening columns empty", row["include"] == row["exclude_reason"] == "")
+check("no PMC links without PMC id", row_of(1, {"id": "W2"})["pmc_url"] == "")
+
+# Paging: OpenAlex pages of 200, and a work may come twice across pages
+calls = []
+
+
+def fake_fetch(url):
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+    calls.append(query)
+    if "cursor" in query:                  # all works, two pages
+        cursor = query["cursor"][0]
+        if cursor == "*":
+            return {"meta": {"next_cursor": "c2"}, "results": [{"id": f"W{i}"} for i in range(5)]}
+        return {"meta": {"next_cursor": None}, "results": [{"id": f"W{i}"} for i in range(5, 8)]}
+    page, size = int(query["page"][0]), int(query["per-page"][0])
+    total = int(query["sample"][0])
+    ids = list(range(total))
+    if total > 250:
+        ids[250] = 10                      # W10 comes twice: one work fewer
+    chunk = ids[(page - 1) * size: page * size]
+    return {"meta": {"count": total}, "results": [{"id": f"W{i}"} for i in chunk]}
+
+
+url, works = sample("cites:W9", 450, "3", fetch=fake_fetch, total=3000)
+check("a few extra drawn", calls[0]["sample"] == ["472"] and calls[0]["seed"] == ["3"], calls[0])
+check("450 different works despite a repeat",
+      len(works) == 450 and len({w["id"] for w in works}) == 450)
+check("three pages asked", [int(c["page"][0]) for c in calls] == [1, 2, 3], len(calls))
+calls.clear()
+_, few = sample("x", 5, "1", fetch=fake_fetch, total=3000)
+check("small sample: one page", len(calls) == 1 and len(few) == 5, calls)
+calls.clear()
+sample("x", 5, "1", fetch=fake_fetch, total=6)
+check("sample not larger than the population", calls[0]["sample"] == ["6"], calls)
+calls.clear()
+_, everything = sample("x", 8, "7", fetch=fake_fetch, total=8)
+_, again = sample("x", 8, "7", fetch=fake_fetch, total=8)
+check("n covers the population: all works, cursor paging",
+      sorted(w["id"] for w in everything) == sorted(f"W{i}" for i in range(8))
+      and "cursor" in calls[0])
+check("same seed, same order", [w["id"] for w in everything] == [w["id"] for w in again])
+_, other = sample("x", 8, "8", fetch=fake_fetch, total=8)
+check("other seed, other order", [w["id"] for w in everything] != [w["id"] for w in other])
+check("api key left out of the record",
+      without_key("https://x/works?filter=a:b&api_key=k%2By&mailto=m%40x.org&seed=1")
+      == "https://x/works?filter=a:b&seed=1")
+
+# Download: only open access papers are fetched; others are logged
+ARTICLE = b"<article><body><p>Text.</p></body></article>"
+fetched = []
+
+
+def fake_search(url):
+    return {"resultList": {"result": [{"pmcid": "PMC1", "isOpenAccess": "Y"},
+                                      {"pmcid": "PMC2", "isOpenAccess": "N"},
+                                      {"pmcid": "PMC4", "isOpenAccess": "Y"}]}}
+
+
+def fake_download(url):
+    fetched.append(url)
+    return ("saved", ARTICLE) if "PMC1" in url else ("saved", b"<html>error</html>")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    (folder / "PMC5.xml").write_bytes(ARTICLE)
+    rows = [{"pmcid": p, "openalex_id": f"W{i}"}
+            for i, p in enumerate(["PMC1", "PMC2", "PMC3", "PMC4", "PMC5", ""])]
+    log = fetch_xml.fetch_all(rows, folder, fetch=fake_download, search=fake_search, pause=0)
+    status = [e["status"] for e in log]
+    check("fetch statuses", status == ["saved", "not_open_access", "not_found",
+                                       "not_available", "exists", "no_pmcid"], status)
+    check("only open access downloaded", len(fetched) == 2, fetched)
+    check("non-article answer not saved", not (folder / "PMC4.xml").exists())
+
+# Screening hints
+config = load_config()
+sentences = [
+    {"part": "title", "sentence": "Living with X: a systematic review"},
+    {"part": "abstract", "sentence": "We reviewed qualitative studies."},
+    {"part": "methods", "sentence": "Findings were analysed using thematic synthesis."},
+    {"part": "references", "sentence": "Thomas J. Methods for the thematic synthesis."}]
+hints = hints_for({"title": "Living with X: a systematic review", "abstract": ""},
+                  sentences, config["hints"])
+check("hint: not in title/abstract", hints["hint_ts_title_abstract"] == "no", hints)
+check("hint: one Methods sentence", hints["hint_ts_methods"] == 1, hints)
+check("hint: references not counted", hints["hint_ts_anywhere"] == 1, hints)
+check("hint: first sentence shown",
+      hints["first_methods_sentence_ts"].startswith("Findings were"), hints)
+nofull = hints_for({"title": "A scoping review protocol", "abstract": "thematic synthesis"},
+                   None, config["hints"])
+check("hint without full text",
+      (nofull["full_text"], nofull["hint_ts_title_abstract"], nofull["hint_scoping"],
+       nofull["hint_protocol"], nofull["hint_ts_methods"]) == ("no", "yes", "yes", "yes", ""),
+      nofull)
+
+# Full-text screening: pages and workbook (made-up paper)
+from make_fulltext_screening import build as build_stage2  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
+
+PAPER = b"""<article><front><article-meta><title-group><article-title>A review</article-title>
+</title-group><abstract><p>We used thematic synthesis.</p></abstract></article-meta></front>
+<body><sec><title>Methods</title><p>Data were coded in NVivo. A thematic synthesis followed.</p></sec>
+<sec><title>Results</title><p>Three themes.</p></sec></body></article>"""
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "xml").mkdir()
+    (tmp / "xml" / "PMC9.xml").write_bytes(PAPER)
+    stage1 = [{"pmcid": "PMC9", "rank": 1, "year": 2012, "title": "A review", "include": "Yes"},
+              {"pmcid": "PMC8", "rank": 2, "year": 2013, "title": "No XML", "include": "unclear"}]
+    rows = build_stage2(stage1, tmp / "xml", tmp / "out", config)
+    page = (tmp / "out" / "fulltext" / "PMC9.html").read_text(encoding="utf-8")
+    check("full text page with marks", page.count("<mark>") == 2 and "<h2>methods</h2>" in page)
+    check("methods text with heading",
+          rows[0]["methods_text"].startswith("[Methods]") and "NVivo" in rows[0]["methods_text"],
+          rows[0]["methods_text"])
+    check("sentences naming the method, with their part",
+          rows[0]["ts_sentences"].splitlines() == ["(abstract) We used thematic synthesis.",
+                                                   "(methods) A thematic synthesis followed."],
+          rows[0]["ts_sentences"])
+    ws = load_workbook(tmp / "out" / "fulltext_screening.xlsx")["Full text"]
+    links = [ws.cell(row=r, column=7).value for r in (2, 3)]
+    check("link to the page, or a note when there is no XML",
+          links == ["open full text", "no open access XML"], links)
+    check("PMC link for every paper",
+          all(ws.cell(row=r, column=8).hyperlink is not None for r in (2, 3)))
+    headers = [c.value for c in ws[1]]
+    check("columns for the full-text decisions",
+          headers[-5:] == ["synthesised_data", "name_strength", "main_analysis", "body_check",
+                           "inclusion_basis"], headers[-5:])
+
+# Dropdown lists: Excel allows 255 characters
+check("reason list fits in a dropdown", len(list_formula(config["exclude_reasons"])) <= 255)
+try:
+    list_formula(["x" * 300])
+    check("too long a dropdown list stops", False)
+except ValueError:
+    check("too long a dropdown list stops", True)
+from openpyxl import Workbook  # noqa: E402
+book = Workbook()
+ref = list_formula(["x" * 30] * 10, book)
+check("a long list goes to a hidden Lists sheet",
+      ref == "Lists!$A$1:$A$10" and book["Lists"].sheet_state == "hidden"
+      and book["Lists"]["A10"].value == "x" * 30, ref)
+check("a second long list gets the next column", list_formula(["y" * 30] * 10, book)
+      == "Lists!$B$1:$B$10")
+check("inclusion basis values", "outside_methods_citation" in config["inclusion_basis"])
+check("new reasons in the criteria",
+      {"ts_on_non_qualitative_material", "combined_with_primary_data",
+       "framework_thematic_synthesis", "not_english"} <= set(config["exclude_reasons"]))
+
+# Tuning / evaluation split
+from make_split import split  # noqa: E402
+made = split([{"rank": r} for r in (2, 5, 9, 11)], 2)
+check("split: first ranks are tuning",
+      [m["set"] for m in made] == ["tuning", "tuning", "evaluation", "evaluation"], made)
+import tempfile  # noqa: E402
+from make_split import from_split  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    path = Path(d) / "split.csv"
+    path.write_text("rank,pmcid,set,excluded_after_split\n2,PMC1,tuning,\n5,PMC2,evaluation,\n"
+                    "9,PMC3,evaluation,criteria 0.4.0\n11,PMC4,evaluation,\n", encoding="utf-8")
+    got = [r["pmcid"] for r in from_split(path, "evaluation")]
+check("from_split: one set, without papers excluded later", got == ["PMC2", "PMC4"], got)
+with tempfile.TemporaryDirectory() as d:
+    path = Path(d) / "split.csv"
+    path.write_text("rank,pmcid,set\n2,PMC1,evaluation\n", encoding="utf-8-sig")
+    rows = from_split(path, "evaluation")
+from make_split import note_of  # noqa: E402
+check("split saved by Excel (BOM) read", rows and note_of(rows[0]).startswith("Rank 2"), rows)
+
+# Fixed random order within each year
+from order_frame import order  # noqa: E402
+frame = [{"openalex_id": f"W{i}", "year": str(2016 + i % 2)} for i in range(10)]
+a, b = order(frame, "7"), order(list(reversed(frame)), "7")
+check("order does not depend on input order", [r["openalex_id"] for r in a] == [r["openalex_id"] for r in b])
+check("rank restarts each year", [r["rank"] for r in a] == [1, 2, 3, 4, 5] * 2
+      and [r["year"] for r in a] == ["2016"] * 5 + ["2017"] * 5)
+check("another seed, another order", [r["openalex_id"] for r in order(frame, "8")] != [r["openalex_id"] for r in a])
+
+# Automatic exclusion: rules only exclude
+from make_screening import auto_exclude  # noqa: E402
+cfg = load_config()
+body = [{"part": "methods", "sentence": "We screened studies and coded them."}] * 40
+ts = [{"part": "methods", "sentence": "We used thematic synthesis."}]
+check("auto: protocol title", auto_exclude({"title": "Patient views: a systematic review protocol"}, None, cfg) == "protocol")
+check("auto: protocol adherence is not a protocol",
+      auto_exclude({"title": "Adherence to treatment protocols in care homes: a review"}, body + ts, cfg) == "")
+check("auto: scoping review title", "scoping_review" in auto_exclude({"title": "A scoping review of X"}, None, cfg))
+check("auto: no thematic synthesis anywhere", auto_exclude({"title": "A review"}, body, cfg) == "no_thematic_synthesis")
+check("auto: named only in the abstract keeps the paper",
+      auto_exclude({"title": "A review", "abstract": "A thematic synthesis was done."}, body, cfg) == "")
+check("auto: unread full text is not excluded", auto_exclude({"title": "A review"}, None, cfg) == "")
+check("auto: short text is not excluded", auto_exclude({"title": "A review"}, body[:5], cfg) == "")
+check("auto: a reference title does not count",
+      auto_exclude({"title": "A review"}, body + [{"part": "references", "sentence": "Thomas J. Thematic synthesis."}], cfg)
+      == "no_thematic_synthesis")
+
+# An empty sample still makes a workbook
+from make_screening import build  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    try:
+        build([], Path(d), load_config(), Path(d) / "empty.xlsx")
+        ok = (Path(d) / "empty.xlsx").exists()
+    except Exception as error:  # noqa: BLE001
+        ok = error
+check("empty screening workbook", ok is True, ok)
+with tempfile.TemporaryDirectory() as d:
+    try:
+        build_stage2([], Path(d), Path(d) / "out", load_config())
+        ok = True
+    except Exception as error:  # noqa: BLE001
+        ok = error
+check("empty full-text screening workbook", ok is True, ok)
+
+print(f"\n{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

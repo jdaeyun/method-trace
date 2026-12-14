@@ -1,0 +1,201 @@
+"""Test the judgement rule (src/judge.py) and the batch run (src/batch.py)
+with made-up papers (no real paper is stored)."""
+import csv
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from batch import batch, find_papers, methods_words, paper_ids  # noqa: E402
+from judge import column_name, found_rows, judge, judged_items  # noqa: E402
+
+PROFILE = ROOT / "config/profiles/thematic_synthesis.yaml"
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+# --- the rule ------------------------------------------------------------
+ITEMS = [
+    dict(id="tool_analysis", status="active", match=dict(dimension="tools", use="analysis")),
+    dict(id="tool_use_unspecified", status="active",
+         match=dict(dimension="tools", use="unspecified")),
+    dict(id="cerqual", status="active",
+         match=dict(dimension="assessments", item="GRADE-CERQual")),
+    dict(id="registration", status="active", match=dict(dimension="registration")),
+    dict(id="old", status="retired", match=dict(dimension="tools", use="analysis")),
+    dict(id="person", status="active"),
+]
+
+
+def row(dimension, item, use="", basis="", negated=False):
+    return dict(dimension=dimension, item=item, use=use, use_basis=basis,
+                negation_suspected=negated, sentence="s", part="methods", section="")
+
+
+rows = [row("tools", "NVivo", "analysis", "context"),
+        row("tools", "Covidence", "reference_management|screening", "stated"),
+        row("assessments", "GRADE-CERQual", negated=True),
+        row("registration", "PROSPERO")]
+judged = {column_name(i, m): bool(f) for i, m, f in judge(rows, ITEMS)}
+check("judged items: active with a match only",
+      [i["id"] for i in judged_items(ITEMS)]
+      == ["tool_analysis", "tool_use_unspecified", "cerqual", "registration"])
+check("tool item: lenient found, strict not (use from context)",
+      judged["tool_analysis"] and not judged["tool_analysis_strict"], judged)
+check("tool_use_unspecified has one judgement (not a tool use)",
+      "tool_use_unspecified_strict" not in judged, judged)
+check("negated row does not count", judged["cerqual"] is False, judged)
+check("negated row counts with keep_negated",
+      bool(found_rows(rows, ITEMS[2], "all", keep_negated=True)))
+check("dimension alone matches any item", judged["registration"], judged)
+check("several uses: each counts",
+      bool(found_rows(rows, dict(id="x", match=dict(dimension="tools", use="screening")),
+                      "strict")))
+check("CSV value 'True' is a negation",
+      not found_rows([dict(row("registration", "PROSPERO"), negation_suspected="True")],
+                     ITEMS[3], "all"))
+
+# --- the batch -----------------------------------------------------------
+PAPER = """<?xml version="1.0" encoding="UTF-8"?>
+<article><front><article-meta>
+  <title-group><article-title>A made-up review</article-title></title-group>
+</article-meta></front>
+<body>
+  <sec sec-type="intro"><title>Background</title>
+    <p>Many reviews use NVivo for coding.</p></sec>
+  <sec sec-type="methods"><title>Methods</title>
+    <p>The review was registered with PROSPERO. We did not use GRADE-CERQual.</p>
+    <p>Findings were coded line by line in NVivo 12.</p></sec>
+  <sec sec-type="results"><title>Results</title><p>We found three themes.</p></sec>
+</body></article>
+"""
+NO_METHODS = """<?xml version="1.0"?>
+<article><body><sec><title>Introduction</title><p>Text only.</p></sec></body></article>
+"""
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "in" / "sub").mkdir(parents=True)
+    (tmp / "in" / "paper_a.xml").write_text(PAPER, encoding="utf-8")
+    (tmp / "in" / "paper_b.nxml").write_text(NO_METHODS, encoding="utf-8")
+    (tmp / "in" / "broken.xml").write_text("<article><body>", encoding="utf-8")
+    (tmp / "in" / "notes.txt").write_text("not a paper", encoding="utf-8")
+    (tmp / "in" / "sub" / "paper_c.xml").write_text(PAPER, encoding="utf-8")
+
+    papers = find_papers([tmp / "in"])
+    check("folder: papers only, sorted, no subfolders",
+          [p.name for p in papers] == ["broken.xml", "paper_a.xml", "paper_b.nxml"],
+          [p.name for p in papers])
+    check("--recursive reads subfolders",
+          "paper_c.xml" in [p.name for p in find_papers([tmp / "in"], recursive=True)])
+    (tmp / "dup").mkdir()
+    (tmp / "dup" / "paper_a.pdf").write_bytes(b"%PDF")
+    try:
+        paper_ids(papers + [tmp / "dup" / "paper_a.pdf"])
+        check("two files with one id are refused", False)
+    except SystemExit:
+        check("two files with one id are refused", True)
+    try:
+        paper_ids([tmp / "in" / "paper_a.xml", tmp / "dup" / "PAPER_A.pdf"])
+        check("ids that differ only in case are refused", False)
+    except SystemExit:
+        check("ids that differ only in case are refused", True)
+    check("a file named twice is read once",
+          [p.name for p in find_papers([tmp / "in" / "paper_a.xml", tmp / "in"])]
+          == ["paper_a.xml", "broken.xml", "paper_b.nxml"])
+
+    out = tmp / "out"
+    batch(PROFILE, papers, out, log=None)
+    read = lambda name: list(csv.DictReader(open(out / name, encoding="utf-8-sig")))  # noqa: E731
+    papers_csv = {r["paper_id"]: r for r in read("papers.csv")}
+    table = {r["paper_id"]: r for r in read("paper_item_table.csv")}
+    long = {(r["paper_id"], r["item_id"], r["mode"]): r for r in read("paper_items.csv")}
+
+    check("one hits file per paper",
+          sorted(p.name for p in (out / "hits").iterdir())
+          == ["broken.csv", "paper_a.csv", "paper_b.csv"])
+    check("broken file: error, empty table row, batch goes on",
+          papers_csv["broken"]["error"].startswith("not readable as XML")
+          and set(v for k, v in table["broken"].items() if k != "paper_id") == {""},
+          papers_csv["broken"])
+    check("paper without Methods is flagged", papers_csv["paper_b"]["methods_found"] == "no")
+
+    a = table["paper_a"]
+    check("tool analysis found (lenient and strict)",
+          a["tool_analysis"] == "1" and a["tool_analysis_strict"] == "1", a)
+    check("registration found", a["registration"] == "1", a)
+    check("negated CERQual not found", a["confidence_cerqual"] == "0", a)
+    check("NVivo in the introduction is not counted for paper_b",
+          table["paper_b"]["tool_analysis"] == "0", table["paper_b"])
+    ev = long[("paper_a", "tool_analysis", "lenient")]["evidence"]
+    check("evidence names part, section and sentence",
+          ev.startswith("[methods | Methods] NVivo (analysis): Findings were coded"), ev)
+    check("draft items are not in the table; active checking items are, once (no strict)",
+          "check_analysis_third_person" not in a and "q_position" not in a
+          and "check_selection_independent" in a
+          and "check_selection_independent_strict" not in a, list(a))
+    check("Methods words: Methods part only, headings left out",
+          papers_csv["paper_a"]["methods_words"] == "20", papers_csv["paper_a"])
+    check("versions on every row",
+          all(r["tool_version"] and r["items_version"] for r in read("paper_items.csv")))
+
+    tiers = {r["column"]: r for r in read("item_tiers.csv")}
+    check("tiers without accuracy: not_measured, person_decides items person",
+          tiers["tool_analysis"]["tier"] == "not_measured"
+          and tiers["check_analysis_checked"]["tier"] == "person"
+          and long[("paper_a", "check_analysis_checked", "all")]["tier"] == "person", tiers)
+    with open(tmp / "acc.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["item_id", "mode", "TP", "FP", "FN", "TN"])
+        w.writerow(["tool_analysis", "lenient", 40, 2, 1, 57])
+    batch(PROFILE, papers, tmp / "out2", log=None, accuracy_path=tmp / "acc.csv")
+    t2 = {r["column"]: r for r in csv.DictReader(open(tmp / "out2" / "item_tiers.csv",
+                                                       encoding="utf-8-sig"))}
+    check("tiers with accuracy: tier, Se, Sp and PPV",
+          t2["tool_analysis"]["tier"] == "auto" and t2["tool_analysis"]["ppv"] == "0.9524"
+          and t2["tool_analysis_strict"]["tier"] == "not_measured", t2["tool_analysis"])
+    # review 6: no tiers for --all-parts hits; old hits files of other
+    # papers in the output folder stop the run; all_parts in papers.csv
+    try:
+        batch(PROFILE, papers, tmp / "out3", log=None, all_parts=True,
+              accuracy_path=tmp / "acc.csv")
+        check("--accuracy with --all-parts refused", False)
+    except SystemExit as e:
+        check("--accuracy with --all-parts refused", "--all-parts" in str(e), e)
+    (tmp / "out2" / "hits" / "old_paper.csv").write_text("x\n", encoding="utf-8")
+    try:
+        batch(PROFILE, papers, tmp / "out2", log=None)
+        check("old hits files of other papers refused", False)
+    except SystemExit as e:
+        check("old hits files of other papers refused", "old_paper" in str(e), e)
+    batch(PROFILE, papers, tmp / "out4", log=None, all_parts=True)
+    ap_rows = list(csv.DictReader(open(tmp / "out4" / "papers.csv", encoding="utf-8-sig")))
+    check("papers.csv says all_parts", all(r["all_parts"] == "yes" for r in ap_rows), ap_rows)
+
+check("methods_words counts hyphenated words once",
+      methods_words([dict(part="methods", sentence="Line-by-line coding was done.")]) == 4)
+
+
+# Any other error is written in papers.csv and the batch goes on
+import batch as batch_module  # noqa: E402
+from matcher import load_profile  # noqa: E402
+real_run = batch_module.run
+batch_module.run = lambda *a, **k: (_ for _ in ()).throw(ValueError("made-up bug"))
+try:
+    _, _, err = batch_module.read_one(load_profile(PROFILE), "x.pdf", False)
+    check("an unexpected error is returned, not raised", err == "error while reading: ValueError: made-up bug", err)
+    try:
+        batch_module.read_one(load_profile(PROFILE), "x.pdf", False, stop_on_error=True)
+        check("stop_on_error raises", False)
+    except ValueError:
+        check("stop_on_error raises", True)
+finally:
+    batch_module.run = real_run
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

@@ -1,0 +1,369 @@
+"""Test the JATS XML reader with a made-up paper (no real paper is stored)."""
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from run import run  # noqa: E402
+from xml_text import extract_sentences_xml  # noqa: E402
+
+PAPER = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Archiving and Interchange DTD v1.2 20190208//EN" "JATS-archivearticle1.dtd">
+<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" article-type="review-article">
+<front><article-meta>
+  <title-group><article-title>A made-up review of NVivo use</article-title></title-group>
+  <abstract>
+    <sec><title>Background</title><p>Reviews rarely report tools.</p></sec>
+    <sec><title>Methods</title><p>We used NVivo for a thematic synthesis.</p></sec>
+  </abstract>
+  <kwd-group><kwd>Thematic synthesis</kwd><kwd>NVivo</kwd></kwd-group>
+</article-meta></front>
+<body>
+  <sec sec-type="intro"><title>Background</title>
+    <p>NVivo is common in primary studies <xref ref-type="bibr" rid="r1">[1]</xref>. We followed Thomas and Harden <xref ref-type="bibr" rid="r2">[2]</xref>.</p>
+  </sec>
+  <sec><title>Review approach</title>
+    <sec><title>Searching</title>
+      <p>Records were screened in Rayyan.<xref ref-type="bibr" rid="r3">3</xref> Two reviewers took part.</p>
+    </sec>
+    <sec><title>Stage 1: line-by-line coding</title>
+      <p>We used NVivo 12 for line-by-line coding of the findings.
+        <table-wrap id="t1"><label>Table 1</label><caption><p>Codes kept in Excel.</p></caption>
+          <table><tr><th>Code</th><th>Tool</th></tr><tr><td>Hope</td><td>NVivo</td></tr></table>
+        </table-wrap>
+      Codes were then <italic>discussed</italic> by the team.</p>
+      <list><list-item><p>Some findings were coded by hand.</p></list-item></list>
+    </sec>
+  </sec>
+  <sec sec-type="results"><title>Findings</title>
+    <p>The codebook had 40 codes.</p>
+  </sec>
+</body>
+<back>
+  <ack><p>We thank the NVivo user group.</p></ack>
+  <sec><title>Availability of data and materials</title><p>Data were analysed in NVivo.</p></sec>
+  <ref-list><title>References</title>
+    <ref id="r1"><mixed-citation>Doe J. Using NVivo. 2019.</mixed-citation></ref>
+  </ref-list>
+</back>
+</article>
+"""
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "made-up.nxml"
+    path.write_text(PAPER, encoding="utf-8")
+    items = extract_sentences_xml(path)
+    by_sentence = {x["sentence"]: x for x in items}
+
+    def part_of(text):
+        return by_sentence.get(text, {}).get("part")
+
+    check("title", part_of("A made-up review of NVivo use") == "title")
+    check("structured abstract stays abstract",
+          part_of("We used NVivo for a thematic synthesis.") == "abstract"
+          and part_of("Methods") == "abstract")
+    check("keywords", part_of("Thematic synthesis; NVivo") == "keywords")
+    check("sec-type intro", part_of("We followed Thomas and Harden [2].") == "introduction",
+          [x for x in items if "Harden" in x["sentence"]])
+    check("top-level section with another name is other", part_of("Review approach") == "other")
+    check("methods-like subsection starts methods",
+          part_of("Records were screened in Rayyan.[3]") == "methods", items)
+    check("superscript citation ends the sentence",
+          "Two reviewers took part." in by_sentence)
+    check("table text is not in the paragraph",
+          "Codes were then discussed by the team." in by_sentence
+          and not any("Codes kept in Excel" in x["sentence"] and x["part"] != "tables_figures"
+                      for x in items), [x["sentence"] for x in items])
+    check("table caption and rows", part_of("Codes kept in Excel.") == "tables_figures"
+          and part_of("Hope | NVivo") == "tables_figures")
+    check("list items are read", part_of("Some findings were coded by hand.") == "methods")
+    check("section is the latest heading",
+          by_sentence["We used NVivo 12 for line-by-line coding of the findings."]["section"]
+          == "Stage 1: line-by-line coding")
+    check("results", part_of("The codebook had 40 codes.") == "results")
+    check("back matter does not become methods",
+          part_of("Data were analysed in NVivo.") == "back_matter"
+          and part_of("We thank the NVivo user group.") == "back_matter")
+    check("references", part_of("1. Doe J. Using NVivo. 2019.") == "references")
+    check("no page numbers", all(x["page"] == "" for x in items))
+
+    # The whole run: only hits in the methods (and unknown) parts are kept
+    profile = ROOT / "config/profiles/thematic_synthesis.yaml"
+    _, rows = run(profile, path)
+    tools = sorted((r["item"], r["use"], r["use_basis"]) for r in rows if r["dimension"] == "tools")
+    check("tool hits from methods only", tools == [
+        ("Manual", "analysis", "stated"),
+        ("NVivo", "analysis", "stated"),
+        ("Rayyan", "screening", "stated")], tools)
+    stages = sorted(r["item"] for r in rows if r["dimension"] == "stages")
+    check("stage 1 found", "Stage 1: line-by-line coding" in stages, stages)
+    _, all_rows = run(profile, path, all_parts=True)
+    check("all_parts keeps the others", len(all_rows) > len(rows))
+    # searching only the kept sentences (v0.37, for speed) gives the same
+    # rows as searching all and filtering afterwards
+    from matcher import cited_floats, keep_parts, load_profile as lp  # noqa: E402
+    prof = lp(profile)
+    sents = [x["sentence"] for x in items]
+    prts = [x["part"] for x in items]
+    filtered = keep_parts(all_rows, prof, cited_floats(sents, prts, prof))
+    check("kept-sentence search = search all, then filter", filtered == rows,
+          (len(filtered), len(rows)))
+    # a table of contents line does not cite a figure (dots or ellipses)
+    toc = cited_floats(["Figure 1 PRISMA flow diagram ........ 17",
+                        "Figure 2 Themes …… 18", "Figure 3 shows the themes."],
+                       ["methods"] * 3, prof)
+    from matcher import float_labels  # noqa: E402
+    for text, want in [("See Figures A1–A3.", {"A1", "A2", "A3"}),
+                       ("See Figures A1–3.", {"A1", "A2", "A3"}),
+                       ("Figures S2–4 and Table 1", {"S2", "S3", "S4"}),
+                       ("Figures 1 to 3", {"1", "2", "3"})]:
+        got = {x for k, x in float_labels(text) if k == "figure"}
+        check(f"figure labels in {text!r}", got == want, got)
+    check("table of contents lines are not citations", {lab[1] for lab in toc} == {"3"}, toc)
+
+# Europe PMC style: back matter inside the body, marked with sec-type
+EUROPE_PMC = """<article><front><article-meta><title-group><article-title>T</article-title></title-group></article-meta></front>
+<body>
+  <sec><title>Methods</title><p>Codes were stored in NVivo.</p></sec>
+  <sec><title>Competing interests</title><p>None with NVivo.</p></sec>
+  <sec sec-type="ack"><title>Thanks</title><p>We thank the Rayyan team.</p></sec>
+  <sec sec-type="ref-list"><title>References</title>
+    <ref-list><ref id="r1"><mixed-citation>Roe R. Rayyan in reviews. 2020.</mixed-citation></ref></ref-list>
+  </sec>
+</body></article>
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "europe-pmc.xml"
+    path.write_text(EUROPE_PMC, encoding="utf-8")
+    parts = {x["sentence"]: x["part"] for x in extract_sentences_xml(path)}
+    check("Europe PMC: competing interests is back matter",
+          parts.get("None with NVivo.") == "back_matter", parts)
+    check("Europe PMC: sec-type ack is back matter",
+          parts.get("We thank the Rayyan team.") == "back_matter", parts)
+    check("Europe PMC: references inside the body",
+          parts.get("Roe R. Rayyan in reviews. 2020.") == "references", parts)
+
+# A publisher file with a default namespace, and a caption with two
+# paragraphs and no space between them
+NAMESPACED = """<article xmlns="http://jats.nlm.nih.gov/ns/archiving/1.3/"><front><article-meta>
+<title-group><article-title>Namespaced</article-title></title-group></article-meta></front>
+<body><sec><title>Methods</title><p>We used NVivo for coding.</p>
+<table-wrap><label>Table 2</label><caption><p>First line.</p><p>Second line.</p></caption></table-wrap>
+</sec></body></article>
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "namespaced.xml"
+    path.write_text(NAMESPACED, encoding="utf-8")
+    parts = {x["sentence"]: x["part"] for x in extract_sentences_xml(path)}
+    check("default namespace: body is read",
+          parts.get("We used NVivo for coding.") == "methods", parts)
+    check("default namespace: title is read", parts.get("Namespaced") == "title", parts)
+    check("paragraphs in a caption are separate sentences",
+          parts.get("First line.") == "tables_figures"
+          and parts.get("Second line.") == "tables_figures", parts)
+
+# Numbered citations in XML: references without labels, cited as "[3]"
+NUMBERED = """<article><body>
+<sec><title>Methods</title><p>We used thematic synthesis <xref ref-type="bibr" rid="B3">[3]</xref>. Records were screened <xref ref-type="bibr" rid="B1">[1]</xref>.</p></sec>
+<sec><title>Discussion</title><p>Others <xref ref-type="bibr" rid="B2">[2]</xref> agree.</p></sec>
+</body><back><ref-list>
+<ref id="B1"><mixed-citation>Doe J. Screening. 2019.</mixed-citation></ref>
+<ref id="B2"><mixed-citation>Roe R. Agreement. 2020.</mixed-citation></ref>
+<ref id="B3"><mixed-citation>Thomas J, Harden A. Methods for the thematic synthesis of qualitative research in systematic reviews. 2008.</mixed-citation></ref>
+<ref id="B4"><mixed-citation>Poe P. Four. 2018.</mixed-citation></ref>
+<ref id="B5"><mixed-citation>Moe M. Five. 2017.</mixed-citation></ref>
+</ref-list></back></article>
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "numbered.xml"
+    path.write_text(NUMBERED, encoding="utf-8")
+    refs = [x["sentence"] for x in extract_sentences_xml(path) if x["part"] == "references"]
+    check("XML references get their number", "3. Thomas J, Harden A. Methods for the thematic "
+          "synthesis of qualitative research in systematic reviews. 2008." in refs, refs)
+    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    cites = [(r["sentence"], r["rule"]) for r in rows if r["dimension"] == "citations"]
+    check("XML: citation by number found in Methods",
+          cites == [("We used thematic synthesis [3].", "numbered_reference:3")], cites)
+
+# NCBI efetch wrapper, a "Summary" subsection inside Methods, a superscript
+# citation after a space, references without ids (code review, v0.15)
+WRAPPED = """<pmc-articleset><article><front><article-meta><title-group>
+<article-title>Wrapped</article-title></title-group></article-meta></front><body>
+<sec><title>Methods</title>
+<sec><title>Searching</title><p>We searched three databases.</p></sec>
+<sec><title>Summary</title><p>The search was broad.</p></sec>
+<sec><title>Synthesis</title><p>We used thematic synthesis <sup><xref ref-type="bibr" rid="R3">3</xref></sup>. Codes were made in NVivo12.</p></sec>
+</sec>
+<sec><title>Results</title><p>Ten studies.</p></sec>
+</body><back><ref-list>
+<ref><mixed-citation>Doe J. One. 2019.</mixed-citation></ref>
+<ref><mixed-citation>Roe R. Two. 2020.</mixed-citation></ref>
+<ref id="R3"><mixed-citation>Thomas J, Harden A. Methods for the thematic synthesis of qualitative research in systematic reviews. 2008.</mixed-citation></ref>
+<ref><mixed-citation>Poe P. Four. 2018.</mixed-citation></ref>
+<ref><mixed-citation>Moe M. Five. 2017.</mixed-citation></ref>
+</ref-list></back></article></pmc-articleset>
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "wrapped.xml"
+    path.write_text(WRAPPED, encoding="utf-8")
+    items = extract_sentences_xml(path)
+    parts = {x["sentence"]: x["part"] for x in items}
+    check("pmc-articleset wrapper: body read", parts.get("We searched three databases.") == "methods",
+          items)
+    check("a Summary subsection stays in Methods",
+          parts.get("The search was broad.") == "methods"
+          and parts.get("Codes were made in NVivo12.") == "methods", parts)
+    check("Results still found", parts.get("Ten studies.") == "results", parts)
+    refs = [x["sentence"] for x in items if x["part"] == "references" and not x["is_heading"]]
+    check("references without id numbered by position",
+          [r[:3] for r in refs] == ["1. ", "2. ", "3. ", "4. ", "5. "], refs)
+    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    cites = [(r["sentence"], r["rule"], r["stage"] != "", r["negation_suspected"])
+             for r in rows if r["dimension"] == "citations"]
+    check("superscript after a space found as [3]",
+          [c[:2] for c in cites] == [("We used thematic synthesis [3].", "numbered_reference:3")],
+          cites)
+
+# Review of v0.25: ranges written as two <xref>s; a back-matter subsection
+# inside the Methods; "(e.g." is not a sentence end
+RANGES = """<?xml version="1.0" encoding="UTF-8"?>
+<article><front><article-meta><title-group><article-title>T</article-title></title-group>
+</article-meta></front><body>
+<sec sec-type="methods"><title>Methods</title>
+  <p>We used thematic synthesis [<xref ref-type="bibr" rid="b1">1</xref>&#x2013;<xref ref-type="bibr" rid="b5">5</xref>].
+     Records were screened in Rayyan.<xref ref-type="bibr" rid="b1">1</xref>,<xref ref-type="bibr" rid="b2">2</xref> Two reviewers took part.<xref ref-type="bibr" rid="b1">1</xref> <xref ref-type="bibr" rid="b2">2</xref> They met weekly.</p>
+  <sec sec-type="supplementary-material"><title>Additional file</title><p>A checklist.</p></sec>
+  <sec><title>Data synthesis</title><p>Coding was done in software (e.g. NVivo).</p></sec>
+</sec>
+<sec sec-type="results"><title>Results</title><p>Ten studies.</p></sec>
+</body><back><ref-list><title>References</title>
+<ref id="b1"><label>1</label><mixed-citation>Doe J. One. 2019.</mixed-citation></ref>
+<ref id="b2"><label>2</label><mixed-citation>Roe R. Two. 2019.</mixed-citation></ref>
+<ref id="b3"><label>3</label><mixed-citation>Thomas J, Harden A. Methods for the thematic synthesis of qualitative research in systematic reviews. 2008.</mixed-citation></ref>
+<ref id="b4"><label>4</label><mixed-citation>Poe P. Four. 2018.</mixed-citation></ref>
+<ref id="b5"><label>5</label><mixed-citation>Moe M. Five. 2017.</mixed-citation></ref>
+</ref-list></back></article>
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "ranges.xml"
+    path.write_text(RANGES, encoding="utf-8")
+    items = extract_sentences_xml(path)
+    parts = {x["sentence"]: x["part"] for x in items}
+    check("range in two xrefs joined", "We used thematic synthesis [1–5]." in parts, list(parts))
+    check("list of xrefs after a period ends the sentence",
+          "Records were screened in Rayyan.[1,2]" in parts, list(parts))
+    check("citations with only a space between joined, sentence ends after them",
+          "Two reviewers took part.[1,2]" in parts and "They met weekly." in parts, list(parts))
+    check("back-matter subsection does not end the Methods",
+          parts.get("Coding was done in software (e.g. NVivo).") == "methods"
+          and parts.get("A checklist.") == "back_matter", parts)
+    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    cites = [r["sentence"] for r in rows if r["dimension"] == "citations"]
+    check("Thomas & Harden found inside a range [1–5]",
+          cites == ["We used thematic synthesis [1–5]."], cites)
+
+# v0.38: a "methods" subsection inside the Results stays Results;
+# citation numbers with only a space between ("102 103")
+RESULTS_SUB = """<article><front><article-meta><title-group><article-title>T</article-title></title-group></article-meta></front>
+<body>
+  <sec sec-type="methods"><title>Methods</title><p>Codes were stored in NVivo.</p></sec>
+  <sec sec-type="results"><title>Results</title>
+    <sec sec-type="methods"><title>Data synthesis</title><p>Five themes were found.</p></sec>
+  </sec>
+  <sec><title>Discussion</title><p>We used thematic synthesis.<xref ref-type="bibr" rid="r1">1 2</xref> It worked.</p></sec>
+</body>
+<back><ref-list><ref id="r1"><label>1</label><mixed-citation>Doe J. A.</mixed-citation></ref>
+<ref id="r2"><label>2</label><mixed-citation>Roe R. B.</mixed-citation></ref></ref-list></back></article>"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "results_sub.xml"
+    path.write_text(RESULTS_SUB, encoding="utf-8")
+    items = extract_sentences_xml(path)
+    parts = {x["sentence"]: x["part"] for x in items}
+    check("methods subsection of the Results stays results",
+          parts.get("Five themes were found.") == "results", parts)
+    check("'1 2' in one xref becomes [1,2]",
+          "We used thematic synthesis.[1,2]" in parts, list(parts))
+
+# v0.39: author-year citation resolved through <xref rid> -> <ref id>
+AUTHOR_YEAR = """<article><front><article-meta><title-group><article-title>T</article-title></title-group></article-meta></front>
+<body>
+  <sec sec-type="methods"><title>Methods</title>
+  <p>We followed the approach of <xref ref-type="bibr" rid="b1">the EPPI team (2008)</xref>. Two authors coded.</p>
+  <p>We read widely <xref ref-type="bibr" rid="b2">(Roe, 2010)</xref>.</p></sec>
+</body>
+<back><ref-list>
+<ref id="b1"><mixed-citation>Thomas J, Harden A. Methods for the thematic synthesis of qualitative research in systematic reviews. BMC Med Res Methodol 2008.</mixed-citation></ref>
+<ref id="b2"><mixed-citation>Roe R. Something else. 2010.</mixed-citation></ref>
+</ref-list></back></article>"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "author_year.xml"
+    path.write_text(AUTHOR_YEAR, encoding="utf-8")
+    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    th = [(r["sentence"], r["rule"]) for r in rows if r["item"] == "Thomas & Harden"]
+    check("author-year citation found by xref id",
+          th == [("We followed the approach of the EPPI team (2008).", "xml_reference:b1")], th)
+    check("other author-year citations give no row",
+          not [r for r in rows if r["dimension"] == "citations" and "Roe" in r["sentence"]], rows)
+
+# An author-year citation that is only a year ("<xref>2008</xref>") goes
+# to the sentence it stands in, not to an earlier sentence of the same
+# paragraph with the same year in its text (a search date)
+YEAR_ONLY = AUTHOR_YEAR.replace(
+    '<p>We followed the approach of <xref ref-type="bibr" rid="b1">the EPPI team (2008)</xref>. Two authors coded.</p>',
+    '<p>We did not search before 2008. We followed the EPPI team (<xref ref-type="bibr" rid="b1">2008</xref>). '
+    'Two authors coded (<xref ref-type="bibr" rid="b1">2008</xref>).</p>')
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "year_only.xml"
+    path.write_text(YEAR_ONLY, encoding="utf-8")
+    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    th = sorted((r["sentence"], r["negation_suspected"]) for r in rows if r["item"] == "Thomas & Harden")
+    check("year-only xref: the citing sentences, not the search date",
+          th == [("Two authors coded (2008).", False), ("We followed the EPPI team (2008).", False)], th)
+
+# 0.1.0: checking hits are kept in the authors' contributions (decision by
+# the user); other dimensions are not, nor other back matter
+CONTRIB = """<article><front><article-meta><title-group><article-title>T</article-title></title-group></article-meta></front>
+<body><sec sec-type="methods"><title>Methods</title><p>We searched three databases.</p></sec></body>
+<back><sec><title>Authors' contributions</title><p>AB and CD independently screened the studies in Rayyan. All authors read and approved the final manuscript.</p></sec>
+<ack><title>Acknowledgements</title><p>We thank EF, who independently checked the data.</p></ack></back></article>"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "contrib.xml"
+    path.write_text(CONTRIB, encoding="utf-8")
+    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    got = sorted((r["dimension"], r["item"], r["use"]) for r in rows)
+    check("contributions: checking hit kept, tool hit and acknowledgements left out",
+          got == [("checking", "Independent", "selection")], got)
+
+# Contributions in Declarations notes, in a nested fn-group, and in a
+# footnote without paragraphs (review, December 2026)
+for name, back, front in [
+        ("Declarations notes",
+         '<back><sec><title>Declarations</title><notes notes-type="author-contribution">'
+         "<title>Authors' contributions</title><p>AB and CD independently screened the studies."
+         "</p></notes></sec></back>", ""),
+        ("nested fn-group",
+         '<back><notes><fn-group><fn fn-type="con"><p>AB and CD independently screened the studies.'
+         "</p></fn></fn-group></notes></back>", ""),
+        ("footnote text without p", "",
+         '<author-notes><fn fn-type="con">AB and CD independently screened the studies.</fn>'
+         "</author-notes>")]:
+    doc = CONTRIB.replace("<article-meta>", "<article-meta>" + front, 1)
+    doc = doc[:doc.index("<back>")] + back + "</article>"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "contrib2.xml"
+        path.write_text(doc, encoding="utf-8")
+        _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+        got = sorted((r["item"], r["use"]) for r in rows if r["dimension"] == "checking")
+        check(f"contributions read: {name}", got == [("Independent", "selection")], got)
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

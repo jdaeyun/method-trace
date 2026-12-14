@@ -1,0 +1,734 @@
+profile_name: "Thematic Synthesis (Thomas & Harden 2008)"
+# 0.1.0 is the first release; before it the profile was numbered up to
+# 0.12.0 (see CHANGELOG.md)
+version: "0.1.0"
+
+# Write a row for each sentence that reports a stage (dimension "stages")
+stages_as_items: true
+
+# Keep hits only from these parts of a paper. Parts: abstract, keywords,
+# introduction, methods, results, discussion, back_matter, references,
+# tables_figures, unknown (before the first common heading).
+# Text files with one sentence per line have no parts and are not filtered.
+include_parts: [methods, unknown]
+
+# Also keep hits of a dimension in sections whose title matches its
+# pattern, whatever the part (decision by the user, 0.1.0): checking by
+# several people is often reported only in the authors' contributions
+# ("AB and CD screened the studies independently"), more so with CRediT
+# statements. Also numbered ("5. Authors' contributions"), "CRediT author
+# statement" and "Author roles". Not "Contributor information"
+# (affiliations).
+dimension_sections:
+  checking: '^(\d+(\.\d+)*\.?\s*\|?\s*)?\W*(authors?[\x27\u2019]?s?[\x27\u2019]?\s+(contributions?|roles?)|contributions?\s+of\s+(the\s+)?authors?|contributorship|credit\s+author(ship)?)\b'
+
+# Also keep hits in figures (or tables) that a kept sentence cites
+# ("see Figure 1"). Tables are left out here: tables cited from the Methods
+# often list the included studies and the tools those studies used.
+include_cited_floats: [figure]
+
+stages:
+  - id: stage_1_line_by_line
+    name: "Stage 1: line-by-line coding"
+    exact_patterns:
+      - '\bline[\s\-‐‑–]*by[\s\-‐‑–]*line\b'
+      - '\bfree[\s-]+cod(e|es|ed|ing)\b'
+      - '\binitial\s+line\s+cod(e|es|ing)\b'
+      - '\bcod(e|ed|ing)\s+each\s+line\b'
+      # evaluation round 1 (profile 0.9.0): "examined each line", "open codes";
+      # only the noun "open codes" (0.9.1): "open coding" alone was coded no
+      # in two tuning papers
+      - '\b(examin|read|inspect)\w*\s+each\s+line\b'
+      - '\bopen\s+codes\b'
+      # post-evaluation revision 2 (round 2 papers): "the coding of text",
+      # "each line of text ... was coded"
+      - '\bcoding\s+of\s+(the\s+)?text\b'
+      - '\beach\s+line\s+of\s+(the\s+)?text\b'
+    ordinal_patterns:
+      - '\b(stage|step|phase)\s*(1|one|i)\b'
+      - '\bfirst\s+(stage|step|phase)\b'
+  - id: stage_2_descriptive
+    name: "Stage 2: descriptive themes"
+    exact_patterns:
+      # quotes allowed ("'descriptive' themes"), and "descriptive and
+      # analytical themes"
+      # (0.9.0: "descriptive and draft analytical themes", "descriptive sub-themes")
+      - '\bdescriptive[\u2018\u2019\u201C\u201D"'']?\s+(and\s+(\w+\s+)?[\u2018\u2019\u201C\u201D"'']?analytic(al)?[\u2018\u2019\u201C\u201D"'']?\s+)?(sub-?)?(themes?|categor(y|ies))\b'
+      - '\bgroup(ing|ed)\s+(the\s+)?free\s+codes\b'
+      - '\bfree\s+codes\s+(were|was)\s+(then\s+)?grouped\b'
+      # revision 2: "grouping the descriptive codes into organising codes",
+      # "initial codes were clustered into categories"
+      - '\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b'
+      - '\bcodes\s+(were|was)\s+(then\s+)?(grouped|clustered)\s+(together\s+)?into\b'
+    ordinal_patterns:
+      - '\b(stage|step|phase)\s*(2|two|ii)\b'
+      - '\bsecond\s+(stage|step|phase)\b'
+  - id: stage_3_analytical
+    name: "Stage 3: analytical themes"
+    exact_patterns:
+      # "interpretive themes" count (decision by the user, evaluation round 1)
+      # revision 2: one word between ("analytical overarching themes")
+      - '\b(analytic(al)?|interpret(ive|ative))[\u2018\u2019\u201C\u201D"'']?\s+([\w-]+\s+)?(sub-?)?themes?\b'
+      # revision 2: "go beyond" in quotation marks, and beyond the data,
+      # findings, themes or interpretations, not only the studies
+      - '\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"'']?\s+[\u2018\u2019\u201C\u201D"'']?beyond[\u2018\u2019\u201C\u201D"'']?\s+(the\s+)?([\w-]+\s+){0,3}(studies|data|findings|themes|interpretations|content)\b'
+      - '\bhigher[\s-]+(order|level)\s+(\w+\s+)?themes?\b'
+    ordinal_patterns:
+      - '\b(stage|step|phase)\s*(3|three|iii)\b'
+      - '\bthird\s+(stage|step|phase)\b'
+
+# Ordinal words (e.g. "step 1") count only when the same sentence has one of these words
+# Revision 2b (after round 2): not "synthesis", and not "thematic" in
+# "thematic synthesis" (the name of the whole method): "Stage 2 (focused
+# synthesis)" and "In the third stage, we performed a thematic synthesis"
+# name the review's own stages, not the stages of thematic synthesis
+# "the first stage of (the) synthesis / analysis" still counts
+ordinal_context: '\b(cod(e|es|ed|ing)|themes?|thematic(?!\s+synthes))\b|\b(stage|step|phase)\s+(\w+\s+)?of\s+(the\s+)?(data\s+|thematic\s+)?(synthes\w*|analys\w*)'
+# An ordinal that names a set of studies ("the 33 papers included in
+# Stage 2") is not a stage of the analysis
+ordinal_unless: '\b(included|identified|selected|retained)\s+(in|at|during)\s+(the\s+)?((first|second|third)\s+)?(stage|phase|step)\b'
+
+scope_rules:
+  lookback_sentences: 2
+  lookahead_sentences: 1
+  allow_heading_scope: true
+  clause_delimiters: [";", ", whereas ", ", while ", ", and then ", " followed by "]
+  # One tool, several steps: a tool gets all the steps in its clause only if
+  # the step words are joined by one of these words, at most
+  # coordination_window words apart, with the tool name not between them
+  # ("duplicates were removed prior to screening using Covidence"). Steps
+  # that are not joined ("Extracted data were coded in NVivo", "Full-text
+  # articles were imported into NVivo for synthesis") give the nearest step.
+  use_coordinators: ['\band\b', '\bor\b', '\bas\s+well\s+as\b', '\bbefore\b',
+                     '\bprior\s+to\b', '\bthen\b', '\bplus\b', '&', ',']
+  coordination_window: 8
+  # A phrase that says who did a step, between two step words: they are
+  # not joined ("Records were screened by one reviewer and coded in NVivo":
+  # NVivo is analysis only; "screened by one author and coded
+  # independently by two authors": independent analysis only)
+  agent_breaks: '\bby\s+(one|a|an|the|two|three|four|both|all|each|another|other|a\s+single|a\s+second|the\s+first|the\s+second|a\s+third)\s+(\w+\s+)?(reviewers?|authors?|researchers?|coders?|raters?|investigators?|assessors?|team\s+members?|members\s+of\s+the\s+team)\b'
+  # A negation word counts only if at most this many words separate it from
+  # the match ("whether or not a finding ... translates" does not negate a
+  # citation at the end of the sentence; "no new codes" does not negate
+  # "line-by-line coding" earlier in the clause).
+  negation_window: 5
+  # A negation word does not reach past these, if the text on both sides
+  # is a clause (has a word in negation_break_clause): "Grey literature
+  # was not searched, and EndNote was used" (EndNote not negated); "We did
+  # not use NVivo, Atlas.ti, and MAXQDA" (all negated). Separate from
+  # clause_delimiters, so the use of a tool does not change. " and "
+  # without a comma: "No language limits were applied and Covidence was
+  # used" (no cell changed on the check sets; kept by the user).
+  negation_breaks: [", and ", ", but ", ", so ", " and "]
+  negation_break_clause: '\b(was|were|is|are|been|had|has|have|did|does|do|could|would|will|should|can|may|might|must|we|they|it|\w{3,}ed)\b'
+  # A generic use word ("support", "facilitate") followed by a specific one
+  # within this many words counts as that specific use ("to support the
+  # analysis" is analysis). See tool_uses.
+  generic_window: 2
+
+# A sentence that says what a software package is designed to do, not
+# what the review used it for ("EROS is a web-based software designed
+# specifically to help ... and incorporating quality assessment"): no tool
+# rows from it (0.12.0)
+tool_definition_pattern: '\bis\s+a\s+(?:web-based\s+|free\s+|online\s+)?(?:[\w-]+\s+){0,2}(?:software|program|programme|tool|platform)\s+(?:designed|developed|created|built)\b'
+
+# What a tool was used for. For each tool hit, the nearest of these words
+# decides the use: first in the same clause, then the same sentence, then
+# the sentences around it, then the section heading. If two uses are
+# equally near, the use is "unassigned" (the tool cannot decide). If no
+# use word is found at all, the use is "unspecified" (the paper does not
+# say). The use_basis column says where the use came from: stated, context,
+# unspecified or conflict. Only dimensions in use_dimensions get a use.
+use_dimensions: [tools, checking]
+# A dimension can take its use from its own word list instead of
+# tool_uses (0.1.0): checking by several people is placed at the
+# selection or the analysis stage (items.yaml, decision by the user)
+use_vocabularies:
+  checking: checking_stages
+# Word lists whose section heading comes before the sentences around the
+# hit (stages of the review are usually the section headings)
+use_heading_first: [checking_stages]
+tool_uses:
+  - id: reference_management
+    patterns:
+      - '\b(de-?)?duplicat\w*'
+      - '\b(reference|citation)\s+manag\w*'
+      - '\bbibliograph\w*'
+      - '\b(references|records|citations|search\s+results)\s+(were|was)\s+(imported|exported|stored|managed)'
+      # "Abstracts identified were extracted to an EndNote database" (0.9.0;
+      # a longer use phrase wins over a use word inside it)
+      - '\b(abstracts|records|citations|references|titles|searches|search\s+results)\s+(identified\s+)?(were|was)\s+(\w+\s+)?(imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b'
+      # revision 2: "used to manage citations", "to organize the search"
+      - '\b(manag|organi[sz])(e|ed|es|ing)\s+(the\s+|all\s+)?(references|citations|records|search(es)?|search\s+results|bibliograph\w*)\b'
+  - id: screening
+    patterns:
+      - '\bscreen(s|ed|ing)?\b'
+      - '\btitles?\s+and\s+abstracts?\b'
+      - '\bfull[\s-]?texts?\b'
+      - '\beligib\w*'
+      # "studies that met the inclusion criteria were coded" describes the
+      # studies, not a screening step (0.9.1)
+      - '(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\binclusion\s+criteria\b'
+      - '\bselection\b'
+  - id: data_extraction
+    patterns:
+      - '\bextract\w*'
+      - '\bdata\s+charting\b'
+      - '\bchart(ed|ing)\s+(the\s+)?data\b'
+      # study characteristics stored as NVivo case attributes (0.9.2)
+      - '\b(case|source)\s+(attributes?|classifications?)\b'
+  - id: quality_appraisal
+    patterns:
+      - '\bapprais\w*'
+      - '\bquality\s+assessment\b'
+      - '\brisk\s+of\s+bias\b'
+  - id: analysis
+    patterns:
+      - '\banaly[sz]\w*'
+      - '\bcod(e|es|ed|ing)\b'
+      - '\bthem(e|es|atic)\b'
+      - '\bsynthes\w*'
+  # Taking the findings (or the text) of the studies into a tool names no
+  # step by itself (decision by the user, 0.9.2): the step comes from the
+  # sentences around it (coding there: analysis, use_basis context);
+  # nothing there: unspecified. The phrase also hides the use words inside
+  # it ("extracted verbatim and imported into NVivo" is not data extraction).
+  - id: import_findings
+    neutral: true
+    # coding in any sentence around it wins over a nearer extraction word
+    context_prefers: analysis
+    # revision 2 (definition a, decision by the user): findings taken into
+    # software are analysis. Also quotations, themes, "These were
+    # entered", "copied ... and uploaded into". If no sentence around it
+    # names a step, the use is still analysis (default_use), use_basis
+    # context. (Until 0.10.2 the default was unspecified.)
+    default_use: analysis
+    patterns:
+      - '\b(findings|results|quot(es|ations)|(?<!full[\s-])text|themes|interpretations|these|they)\b[^.;]{0,120}?\b(were|was)\s+(then\s+)?[^.;]{0,50}?\b(imported|entered|transferred|uploaded|loaded|copied|inputted|input)\s+(\w+\s+){0,2}(into|in|to|onto)\b'
+  # revision 2: findings "extracted into" a tool, or "extracted data from
+  # the results sections into ...": analysis if coding is named around it,
+  # otherwise data extraction (default_use)
+  - id: extract_findings
+    neutral: true
+    context_prefers: analysis
+    default_use: data_extraction
+    patterns:
+      - '\b(findings|results|quot(es|ations)|(?<!full[\s-])text|themes|interpretations|these\s+data)\b[^.;]{0,120}?\b(were|was)\s+(then\s+)?([\w-]+\s+){0,3}(extracted|exported)\s+(\w+\s+){0,2}(into|in|to|onto|using|with)\b'
+      - '\b(extract|export)\w*\s+[^.;]{0,50}?\b(findings|results|quot\w+|text|themes)\b[^.;]{0,80}?\b(into|onto)\b'
+  # revision 2: full texts imported into software name no step by
+  # themselves ("Full-text PDFs were imported into NVivo and coded"):
+  # the step comes from the words around them
+  - id: import_full_texts
+    neutral: true
+    context_prefers: analysis
+    # alone ("Full-text articles were imported into EndNote"): screening
+    default_use: screening
+    patterns:
+      - '\b(full[\s-]?texts?|(all\s+)?(selected|included)\s+(articles|papers|studies|publications))\b[^.;]{0,80}?\b(were|was)\s+(then\s+)?([\w-]+\s+){0,2}(imported|uploaded|entered|loaded)\s+(in)?to\b'
+  # revision 2: "After data extraction, ..." at the start of a sentence
+  # says when, not what the tool did
+  - id: time_phrase
+    neutral: true
+    patterns:
+      - '^\W*(after|following|once)\s+(the\s+)?(data\s+extraction|extraction|screening|quality\s+appraisal|appraisal)\b'
+  # Keeping a record of the work: tracking decisions or studies, logs,
+  # audit trails, reflexive journals (profile 0.8.0, decision by the user).
+  # Not a step of the review, but a stated use. "Memo" is left out: memos
+  # are often part of the analysis.
+  - id: record_keeping
+    # step words up to this many words after a record-keeping word, in a
+    # phrase that starts with "of", "on", "about" or "for", are what was
+    # recorded ("keep track of ... the quality assessment process"), not uses
+    # of their own; "and to ..." starts a new phrase
+    object_window: 6
+    object_lead: '(of|on|about|for)\b'
+    object_stop: '\b(and|or)\s+(to|for|in|with|by)\b'
+    patterns:
+      - '\bkeep(s|ing)?\s+(a\s+)?track\b'
+      - '\bkept\s+(a\s+)?track\b'
+      - '\btrack(ed|ing)?\s+(of\s+)?(decisions|changes|progress)\b'
+      - '\b(log|logs|logbook|logbooks)\b'
+      - '\baudit\s+trails?\b'
+      - '\b(reflexive|reflective|research(er)?|field)\s+(journals?|diar(y|ies)|notes)\b'
+      - '\bdecision\s+(records?|trails?)\b'
+      # "all decisions were documented using EPPI-Reviewer" (decision by the
+      # user, evaluation round 1: record keeping, not screening)
+      - '\bdocumented\s+(using|in|with|on|by\s+means\s+of)\b'
+  # Words that name no step of the review. If one of these is the nearest
+  # use word, the paper does not say what the tool was used for: the use is
+  # "unspecified" (unless sentences around it or the heading name a use; then
+  # use_basis is "context"). "References were managed" is still reference
+  # management: a generic word inside a specific use word does not count.
+  - id: unspecified
+    generic: true
+    patterns:
+      - '\bmanag(e|ed|es|ing|ement)\b'
+      - '\borgani[sz](e|ed|es|ing|ation)\b'
+      - '\bstor(e|ed|es|ing|age)\b'
+      - '\bsupport(ed|s|ing)?\b'
+      - '\bfacilitat\w*'
+      - '\bassist(ed|s|ing|ance)?\b'
+      - '\baid(ed|s)?\b'
+      - '\bhandl(e|ed|es|ing)\b'
+
+# The stage of a check by several people (dimension checking; 0.1.0,
+# decision by the user: two stages). Selection = screening, data
+# extraction and quality appraisal; analysis = coding, developing themes,
+# synthesis, writing the findings and assessing confidence (CERQual).
+# Same rules as tool_uses: the nearest word wins (clause, sentence,
+# sentences around it, heading); a tie is unassigned.
+checking_stages:
+  - id: selection
+    patterns:
+      - '\bscreen(s|ed|ing|ings)?\b'
+      - '\btitles?\b'
+      - '\babstracts?\b'
+      - '\bfull[\s-]?texts?\b'
+      - '\beligib\w*'
+      # not "studies that met the inclusion criteria were coded" (as tool_uses)
+      - '(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\b(inclusion|exclusion)\b'
+      - '\bselect(ed|ion|ing)?\b'
+      - '\bextract\w*'
+      - '\bdata\s+charting\b'
+      - '\bapprais\w*'
+      - '\b(methodological\s+)?quality\b'
+      - '\brisk\s+of\s+bias\b'
+      - '\brigou?r\b'
+      - '\b(CASP|MMAT|COREQ|checklists?)\b'
+  - id: analysis
+    patterns:
+      - '\banaly[sz]\w*'
+      - '\bcod(e|es|ed|ing|ers?)\b'
+      - '\bcodebooks?\b'
+      - '\bthem(e|es|atic)\b'
+      - '\bsynthes\w*'
+      - '\bcategor\w*'
+      - '\binterpret\w*'
+      - '\b(GRADE-?)?CERQual\b'
+
+# If this appears in the same clause as a match, mark "negation suspected"
+# ("not only ... but also" is not a negation)
+negation_pattern: '\b(not(?!\s+only\b)|no|never|without|neither|nor|rather\s+than|instead\s+of)\b'
+# These negate only what comes after them ("on paper rather than using
+# software": "on paper" is not negated)
+negation_following_only: '(rather\s+than|instead\s+of)'
+# A negation word after the match counts only right after one of these
+# words ("NVivo was not used"), not in "concepts not found in any single
+# study" or "coded by hand and no software was used" (profile 0.9.0)
+negation_after_needs: '\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might)\s+$'
+
+# Patterns ignore case unless an item has case_sensitive: true
+dimensions:
+  # Software and other tools, for any step of the review. What each was used
+  # for is in the "use" column (see tool_uses above).
+  tools:
+    # "N-Vivo" (revision 2)
+    - {name: NVivo, pattern: '\bN-?Vivo(\s*\d+(\.\d+)?)?\b'}
+    - {name: ATLAS.ti, pattern: '\bATLAS\.?\s?ti\b'}
+    - {name: MAXQDA, pattern: '\bMAXQDA\b'}
+    - {name: Dedoose, pattern: '\bDedoose\b'}
+    - {name: EPPI-Reviewer, pattern: '\bEPPI[-\s]?Reviewer\b'}
+    - {name: Manual, pattern: '\b(manual(ly)?\s+cod(ed|ing)|cod(ed|ing)\s+(manually|by\s+hand)|sticky\s+notes|post-?it|pen\s+and\s+paper|whiteboard|(cod(ed|ing)|completed|done|conducted|carried\s+out)\s+on\s+paper|(cod(ed|ing)|analy[sz](ed|ing|is)|organi[sz](ed|ation|ing))\b[^.;]{0,60}?\bby\s+hand|manual(ly)?\s+(colou?r[\s-]?cod\w*|analy[sz]\w*|synthes\w*)|(analy[sz]ed|synthesi[sz]ed)\s+manually)\b'}
+    - {name: Excel / Spreadsheet, pattern: '\b(Excel|EXCEL|excel\s+(spread\s?)?(sheets?|files?|workbooks?|templates?|databases?)|[Ss]pread\s?sheets?|SPREAD\s?SHEETS?|Google\s+[Ss]heets|GOOGLE\s+SHEETS)\b', case_sensitive: true}
+    - {name: Word, pattern: '\b(Microsoft|MICROSOFT|MS)[\s-]+(Word|WORD)\b', case_sensitive: true}
+    - {name: Covidence, pattern: '\bCovidence\b'}
+    - {name: Rayyan, pattern: '\bRayyan\b'}
+    - {name: EndNote, pattern: '\b(End[Nn]ote|ENDNOTE)(X?\d+)?\b', case_sensitive: true}
+    - {name: Zotero, pattern: '\bZotero\b'}
+    - {name: Mendeley, pattern: '\bMendeley\b'}
+    - {name: RefWorks, pattern: '\bRef\s?Works\b'}
+    - {name: Reference Manager, pattern: '\bReference\s+Manager\b', case_sensitive: true}
+    - {name: DistillerSR, pattern: '\bDistiller\s?SR\b'}
+    - {name: Abstrackr, pattern: '\bAbstrackr\b'}
+    - {name: ASReview, pattern: '\bASReview\b'}
+    # revision 2: names missed in round 2, and the user's list of tools
+    # seen since 2016 (RevMan and SPSS left out: quantitative part).
+    # Names that are also words need a strict form.
+    - {name: HyperRESEARCH, pattern: '\bHyper\s?RESEARCH\b'}
+    - {name: EROS, pattern: '\b(EROS|Early\s+Review\s+Organi[sz]ing\s+Software)\b', case_sensitive: true}
+    - {name: Papers (app), pattern: '\b(Papers\s+(for\s+Mac|app|\d)|ReadCube(\s+Papers)?)\b', case_sensitive: true}
+    - {name: QDA Miner, pattern: '\bQDA\s?Miner\b'}
+    - {name: Quirkos, pattern: '\bQuirkos\b'}
+    - {name: Taguette, pattern: '\bTaguette\b'}
+    - {name: QualCoder, pattern: '\bQualCoder\b'}
+    - {name: RQDA, pattern: '\bRQDA\b'}
+    - {name: f4analyse, pattern: '\bf4\s?(analyse|analysis)\b'}
+    - {name: Delve (software), pattern: '\bDelve\s+(software|tool|platform|\(|qualitative)', case_sensitive: true}
+    - {name: JBI SUMARI, pattern: '\bSUMARI\b'}
+    - {name: CADIMA, pattern: '\bCADIMA\b'}
+    - {name: REDCap, pattern: '\bREDCap\b'}
+    - {name: Google Forms / Docs, pattern: '\bGoogle\s+(Forms?|Docs?|Drive)\b'}
+    - {name: Microsoft Access, pattern: '\b(M(icro)?S(oft)?\s+Access|Microsoft\s+Access)\b', case_sensitive: true}
+    - {name: Airtable, pattern: '\bAirtable\b'}
+    - {name: SRA (Systematic Review Accelerator), pattern: '\b(Systematic\s+Review\s+Accelerator|SRA[\s-]+(Deduplicator|dedupe|Helper|tools?))\b'}
+    - {name: Deduklick, pattern: '\bDeduklick\b'}
+    - {name: Nested Knowledge, pattern: '\bNested\s+Knowledge\b'}
+    - {name: Sysrev, pattern: '\bSysrev\b'}
+    - {name: PICO Portal, pattern: '\bPICO\s?Portal\b'}
+    - {name: Colandr, pattern: '\bColandr\b'}
+    - {name: SWIFT-Active Screener, pattern: '\bSWIFT[\s-]+(Active\s+Screener|Review)\b'}
+    - {name: RobotAnalyst, pattern: '\bRobot\s?Analyst\b'}
+    - {name: iSoQ, pattern: '\biSoQ\b'}
+    - {name: Miro, pattern: '\bMiro\s+(board|whiteboard|software|platform|\()|\bon\s+Miro\b|\busing\s+Miro\b', case_sensitive: true}
+    - {name: Padlet, pattern: '\bPadlet\b'}
+    - {name: Jamboard, pattern: '\bJamboard\b'}
+    - {name: Notion (software), pattern: '\bNotion\s+(software|workspace|database|app|\()|\b(using|in)\s+Notion\b', case_sensitive: true}
+    - {name: Citavi, pattern: '\bCitavi\b'}
+    - {name: Paperpile, pattern: '\bPaperpile\b'}
+    - {name: JabRef, pattern: '\bJabRef\b'}
+    - {name: Sciwheel, pattern: '\bSciwheel\b'}
+    - {name: LLM chatbot, pattern: '\b(ChatGPT|GPT-?[34](\.\d)?o?|Claude\s+(\d|AI|Sonnet|Opus|Haiku)|Gemini\s+(\d|Pro|AI|Advanced)|Bard\s+\(Google|Copilot\s+\(Microsoft)', case_sensitive: true}
+    - {name: Elicit, pattern: '\bElicit\s+(\(|AI|tool|software|platform)|\b(using|via|with)\s+Elicit\b', case_sensitive: true}
+    - {name: Consensus (AI), pattern: '\bConsensus\s+(AI|app|\(https?|\.app)', case_sensitive: true}
+    - {name: Connected Papers, pattern: '\bConnected\s+Papers\b', case_sensitive: true}
+    - {name: ResearchRabbit, pattern: '\bResearch\s?Rabbit\b'}
+    - {name: Litmaps, pattern: '\bLitmaps?\b', case_sensitive: true}
+  guidelines:
+    # revision 2: the name written in full. Not by citation number: the
+    # ENTREQ paper is also cited for other things (quality, metasynthesis)
+    - name: ENTREQ
+      pattern: '\b(ENTREQ|Enhanc(e|ing|ed)\s+Transparency\s+(in|of)\s+(the\s+)?Reporting\s+(of\s+)?(the\s+)?Synthesis\s+of\s+Qualitative\s+Research)\b'
+    # PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited
+    # (profile 0.10.0, decision by the user: some reviews cite only PRISMA)
+    - name: PRISMA
+      # revision 2: final \b ("prismatic"); not PRISMA named only by
+      # analogy, nor a PICO(S) framework cited to a PRISMA paper
+      pattern: '\b(PRISMA(-\w+)?|Preferred\s+Reporting\s+Items\s+for\s+Systematic\s+Reviews?)\b'
+      reference_pattern: '\b(PRISMA|Preferred\s+reporting\s+items\s+for\s+systematic\s+review)'
+      unless: '\banalogous\s+to\b|\bPICOS?\s+(framework|format|criteria|tool|model)\b(?![^.;]*\bPRISMA\b)'
+  # Protocol registration (profile 0.10.0, decision by the user)
+  registration:
+    # revision 2: final \b ("prosperous"); not PROSPERO searched for
+    # ongoing reviews
+    - name: PROSPERO
+      pattern: '\b(PROSPERO|CRD\s?42\d{6,})\b'
+      # 0.12.0: "this review was not registered" is no registration (items:
+      # registration says the protocol was registered or published)
+      unless: '\bPROSPERO\b[^.;]{0,60}?\b(were|was)\s+(also\s+)?searched\b|\bsearch(ed|ing)?\b[^.;]{0,60}?\bPROSPERO\b(?![^.;]{0,40}?\b(CRD|regist))|\b(this\s+)?(review|protocol)\s+(was|is|has)\s+not\s+(been\s+)?registered\b'
+    - {name: OSF, pattern: '\b(OSF|Open\s+Science\s+Framework|osf\.io)\b'}
+    - {name: Other registry, pattern: '\b(INPLASY|Research\s+Registry|researchregistry)\b'}
+    # revision 2: "registered and published a peer-reviewed protocol"
+    # 0.12.0: "review ... published" matched "a review published in 2012"
+    # and "REVIEW published: 12 May 2015": only a review "registered";
+    # "protocol (for this review) ... registered / published" allowed; not
+    # "not registered / published"
+    - name: Registered or published protocol
+      pattern: '\b(protocol\s+(?:[\w-]+\s+){0,5}?(was\s+|is\s+|has\s+been\s+)?(prospectively\s+|previously\s+)?(registered|published)|review\s+(was\s+|is\s+|has\s+been\s+)?(prospectively\s+|previously\s+)?registered|(registered|published)\s+protocol|(registered|published)\s+(and\s+(registered|published)\s+)?(a|the|our)\s+([\w-]+\s+){0,2}protocol|registration\s+(number|no\.?|ID))\b'
+      unless: '\bnot\s+(been\s+)?(prospectively\s+)?(registered|published)\b'
+  # Checklists or criteria used to appraise the included studies (profile
+  # 0.10.0, decision by the user). Named, or cited by number where the
+  # reference list has the work. GRADE-CERQual is in assessments.
+  appraisal_tools:
+    - name: CASP
+      pattern: '\b(CASP|Critical\s+Appraisal\s+Skills\s+Program(me)?)\b'
+      # 0.12.0: "study quality was not assessed because ... CASP" is no use
+      unless: '\b(study\s+|methodological\s+)?quality\s+(was|were)\s+not\s+(assessed|appraised|evaluated)\b'
+    - name: JBI
+      pattern: '\b(JBI|QARI|Joanna\s+Briggs|Qualitative\s+Findings\s+Critical\s+Appraisal\s+Scale)\b'
+      reference_pattern: '\bBalancing\s+the\s+evidence:\s+incorporating\s+the\s+synthesis\s+of\s+qualitative\s+data'
+    - name: MMAT
+      pattern: '\b(MMAT|Mixed\s+Methods\s+Appraisal\s+Tool)\b'
+    - name: COREQ
+      pattern: '\b(COREQ|Consolidated\s+criteria\s+for\s+reporting\s+qualitative\s+research)\b'
+      reference_pattern: '\bConsolidated\s+criteria\s+for\s+reporting\s+qualitative\s+research'
+    - name: SRQR
+      pattern: '\b(SRQR|Standards\s+for\s+Reporting\s+Qualitative\s+Research)\b'
+    - name: Hawker et al.
+      pattern: '\bHawker\b'
+      reference_pattern: '\bAppraising\s+the\s+evidence:\s+reviewing\s+disparate\s+data\s+systematically'
+    - name: Kmet et al. (QualSyst)
+      pattern: '\b(Kmet|QualSyst)\b'
+      reference_pattern: '\bStandard\s+quality\s+assessment\s+criteria\s+for\s+evaluating\s+primary\s+research\s+papers'
+    - name: Wallace et al.
+      # the 2004 criteria; "Wallace et al., 2007" can be an included study
+      pattern: '\bWallace\s+(et\s+al\.?|and|&)[^.;]{0,25}?\b2004\b'
+      reference_pattern: '\bMeeting\s+the\s+challenge:\s+developing\s+systematic\s+reviewing\s+in\s+social\s+policy'
+    # revision 2: case matters ("a nice checklist"); the name in full
+    - name: NICE checklist
+      pattern: '\b(NICE|National\s+Institute\s+for\s+(Health\s+and\s+)?(Clinical|Care)\s+Excellence|National\s+Institute\s+for\s+Health\s+and\s+Care\s+Excellence)\b[^.;]{0,60}?\b([Cc]hecklists?|[Qq]uality\s+[Aa]ppraisal|[Aa]ppraisal\s+[Gg]uidance|[Mm]ethodology\s+[Cc]hecklist|[Qq]uality\s+[Aa]ssessment)\b|\b([Cc]hecklists?|[Qq]uality\s+[Aa]ppraisal|[Aa]ppraisal\s+[Gg]uidance|[Mm]ethodology\s+[Cc]hecklist|[Qq]uality\s+[Aa]ssessment)\b[^.;]{0,60}?\b(NICE|National\s+Institute\s+for\s+(Health\s+and\s+)?(Clinical|Care)\s+Excellence)\b'
+      # 0.12.0: also the other order ("checklist developed by NICE")
+      case_sensitive: true
+    # only near quality words: "registered with the EPPI-Centre" is not appraisal
+    - name: EPPI-Centre criteria
+      pattern: '\bEPPI[-\s]?Centre\b[^.;]{0,40}?\b(quality|criteria|apprais\w*|tool|checklist|framework\s+for\s+(the\s+)?(validity|quality))|\b(quality|criteria|apprais\w*|tool|checklist)\b[^.;]{0,40}?\bEPPI[-\s]?Centre\b'
+    - name: Spencer et al. (Quality in qualitative evaluation)
+      pattern: '\b(Quality\s+in\s+Qualitative\s+Evaluation|Spencer\s+(et\s+al|and|&)\s*\.?\s*\(?\s*2003)'
+      reference_pattern: '\bQuality\s+in\s+qualitative\s+evaluation'
+    - name: Walsh & Downe
+      pattern: '\bWalsh\s+(and|&)\s+Downe\b'
+      reference_pattern: '\bAppraising\s+the\s+quality\s+of\s+qualitative\s+research'
+    - name: Weight of Evidence (Gough)
+      # 0.12.0: case matters for "WoE" (not the word "woe")
+      pattern: '\b([Ww]eight\s+of\s+[Ee]vidence|WoE)\b'
+      case_sensitive: true
+      reference_pattern: '\b[Ww]eight\s+of\s+evidence:\s+a\s+framework\s+for\s+the\s+appraisal'
+    - name: Mays & Pope
+      pattern: '\bMays\s+(and|&)\s+Pope\b'
+      reference_pattern: '\b(Assessing\s+quality\s+in\s+qualitative\s+research|Qualitative\s+research\s+in\s+health\s+care:\s+assessing\s+quality)'
+    # Any other source: an appraisal word, then criteria / checklist / tool
+    # ..., then a citation or a named author ("an adaptation of quality
+    # criteria [26,30]", "criteria established by Mays and Pope",
+    # "the 12 criteria suggested by Thomas and Harden [34]") (0.10.1)
+    # A superscript citation glued to a word in a PDF ("checklist for
+    # qualitative studies18 was used") counts like "[18]", but not
+    # "Fig.1", "Table2", "Stage2", "Phase2", "Step2" (0.1.0)
+    - name: Other cited criteria
+      case_sensitive: true
+      pattern: '\b([Qq]uality|QUALITY|[Aa]pprais\w*|[Rr]igou?r|[Vv]alidity)\b[^.;]{0,60}?\b([Cc]riteria|[Cc]hecklists?|[Tt]ools?|[Ff]rameworks?|[Ss]cales?|[Ii]nstruments?|[Pp]rompts?|[Gg]uidelines?|[Ss]tandards?)\b[^;]{0,60}?(\[\d|\b(?![Ff]igs?\.?\d|[Tt]ables?\d|[Ss]tages?\d|[Pp]hases?\d|[Ss]teps?\d)[A-Za-z]*[a-z]{2}[.,]?\d{1,3}(?:[,\u2013-]\d{1,3})*(?=[\s.,;:)]|$)|\(\s*[A-Z][\w\u2019''-]+[^()]{0,40}?\d{4}|\b(by|of|from)\s+[A-Z][\w\u2019''-]+(\s+(et\s+al|and|&)|\s*\[\d))'
+    - name: Long et al. (HCPRDU)
+      pattern: '\bHCPRDU\b'
+      reference_pattern: '\bHCPRDU\s+evaluation\s+tool'
+    # revision 2: tools missed in round 2
+    - name: Letts et al.
+      pattern: '\bLetts\b'
+      reference_pattern: '\bGuidelines\s+for\s+critical\s+review\s+form:?\s+qualitative\s+studies'
+    - name: GATE
+      pattern: '\b(GATE\s+(checklists?|frame|tool)|Graphic(al)?\s+Appraisal\s+Tool\s+for\s+Epidemiolog\w*)\b'
+      case_sensitive: true
+      reference_pattern: '\bThe\s+GATE\s+frame'
+    - name: EPHPP
+      pattern: '\b(EPHPP|Effective\s+Public\s+Health\s+Practice\s+Project)\b'
+    - name: Malterud
+      pattern: '\bMalterud\W{0,3}s?\b[^.;]{0,40}?\b(checklist|criteria|guidelines)\b|\b(checklist|criteria|guidelines)\b[^.;]{0,30}?\bMalterud\b'
+    - name: QuaRT
+      pattern: '\b(QuaRT|Quality\s+of\s+Reporting\s+Tool)\b'
+      case_sensitive: true
+    - name: RAMESES
+      pattern: '\bRAMESES\b'
+    - name: Parry & Land
+      pattern: '\bParry\s+(and|&)\s+Land\b'
+    - name: Cochrane checklist or tool
+      pattern: '\bCochrane\b[^.;]{0,60}?\b(checklists?|risk\s+of\s+bias\s+(assessment\s+)?tool|appraisal\s+tool)\b'
+    # external review (0.1.0): tools for quantitative studies and
+    # for included reviews, found in unannotated 2016-2020 papers
+    - {name: AMSTAR, pattern: '\bAMSTAR(\s*-?\s*2)?\b', case_sensitive: true}
+    - {name: Newcastle-Ottawa Scale, pattern: '\b(Newcastle[\s-]+Ottawa|NOS)\b', case_sensitive: true}
+    - {name: QATSDD, pattern: '\b(QATSDD|Quality\s+Assessment\s+Tool\s+for\s+Studies\s+(with|of)\s+Diverse\s+Designs)\b'}
+    - name: Dixon-Woods et al. prompts
+      pattern: '\bDixon-?Woods\b[^.;]{0,30}?\b2004\b'
+      reference_pattern: '\bThe\s+problem\s+of\s+appraising\s+qualitative\s+research'
+  # How the appraisal was used (profile 0.10.0, decision by the user;
+  # expected to be "evidence shown, a person decides")
+  appraisal_use:
+    # profile 0.10.1 (tuning papers): "rated low ... excluded", "included
+    # if ... of sufficient quality", "the quality", "as a result of"; not
+    # when the sentence says excluding was difficult or not agreed
+    - name: Excluded on quality
+      # revision 2: not background ("the appropriateness of excluding ...
+      # has been questioned")
+      unless: '\b(difficult|not\s+possible|no\s+consensus|not\s+appropriate|err\s+on\s+the\s+side\s+of\s+inclusion|questioned|debated|controvers\w*)\b'
+      pattern: '\b(excluded|excluding|exclude|removed|rejected)\b[^.;]{0,60}?\b(on\s+the\s+(basis|grounds)\s+of|based\s+(up)?on|because\s+of|due\s+to|as\s+a\s+result\s+of|according\s+to|for)\s+(the\s+|their\s+|its\s+|methodological\s+|poor\s+|low\s+|insufficient\s+|study\s+)*(quality|rigou?r|apprais\w*|validity\s+assessment)\b|\b(low|poor)[\s-]+quality\b[^.;]{0,60}?\b(were|was)\s+(\w+\s+)?(excluded|removed|rejected)\b|\bexclud\w*\b[^.;]{0,60}?\b(if|when|where)\b[^.;]{0,40}?\b(rated|scored|judged|assessed|deemed|graded)\s+(as\s+)?(low|poor|weak|inadequate|insufficient)\b|\b(included|include)\b[^.]{0,250}?\b(deemed|judged|rated|assessed)\s+(to\s+be\s+)?(of\s+)?(sufficient|adequate|high|acceptable)\s+quality\b|\b(low|poor|weak)\b[^.;]{0,40}?\b(scores?|ratings?|rated|quality)\b[^.;]{0,40}?\b(were|was)\s+(\w+\s+)?(excluded|removed|rejected)\b|\bexcluded\s+(following|after)\b[^.;]{0,30}?\b(apprais\w*|quality\s+assessment|CASP)|\bexclud\w*\b[^.;]{0,80}?\bquality\s+(rating|score|grade)|\bexclud\w*\b[^.;]{0,80}?\b(appraised|assessed|judged|rated)\s+as\s+(having\s+)?(serious|major|significant|fatal|low|poor)'
+    # revision 2 (round 2 papers): "only moderate-to-high quality studies
+    # were included", cut-off scores, "scored lower than 50% ... excluded",
+    # "only included articles scoring 4 or higher". Only near an appraisal
+    # word (sentence, sentences around it, or heading).
+    - name: Excluded on quality
+      near: '\b(quality|apprais\w*|rigou?r|CASP|checklists?|scor(e|es|ed|ing))\b'
+      unless: '\b(questioned|debated|controvers\w*)\b'
+      pattern: '\bonly\s+(the\s+)?([\w-]+[\s-]+){0,4}quality\s+(studies|papers|articles|reports)\s+(were|was|would\s+be)\s+included\b|\bonly\s+(from\s+)?(the\s+)?(studies|papers|articles)\s+(with|of)\s+(sufficient|adequate|high|acceptable)\b[^.;]{0,40}?\bquality\b|\bcut-?off\s+(score|point|value)s?\b[^.;]{0,100}?\b(excluded|only\b[^.;]{0,40}?\bincluded)|\bfail(ed|ing)?\s+to\s+meet\b[^.;]{0,40}?\b(cut-?off|threshold)|\b(scor(ed|ing)|rated)\s+(lower|less|below)\s+(than\s+)?\b[^.;]{0,60}?\bexclud\w*|\bonly\s+(included|include)\s+([\w-]+\s+){0,2}(studies|papers|articles)\s+(scoring|that\s+scored|rated)\b|\b(from|on)\s+(the\s+)?(studies|papers|articles)\s+(with|of)\s+(sufficient|adequate|high|acceptable)\b[^.;]{0,30}?\bquality\s+only\b'
+    # "No studies were excluded on the basis of quality": the negation is
+    # part of the item, so it is not checked
+    - name: Not excluded on quality
+      ignore_negation: true
+      pattern: '\b(no|none\s+of\s+the|not)\b[^.;]{0,40}?\b(excluded|exclude|excluding|removed)\b[^.;]{0,60}?\b(on\s+(the\s+)?(basis|grounds)\s+of|based\s+(up)?on|because\s+of|due\s+to|as\s+a\s+result\s+of|according\s+to|for)\s+(the\s+|their\s+|its\s+|this\s+)?([\w-]+\s+){0,2}(quality|rigou?r|apprais\w*|assessment|evaluation)\b|\b(quality|apprais\w*|assessment)\b[^.;]{0,60}?\bnot\s+(be\s+)?(used\s+)?(to\s+)?exclud\w*|\b(difficult|not\s+possible|no\s+consensus|not\s+appropriate)\b[^.;]{0,60}?\bexclud\w*[^.;]{0,60}?\b(quality|rigou?r)\b|\berr\s+on\s+the\s+side\s+of\s+inclusion\b|\bnot\s+(as\s+a\s+means\s+of|in\s+order\s+to|to|for)\s+exclud\w*|\brather\s+than\s+(to\s+)?exclud\w*'
+    # revision 2 (round 2 papers; 18 missed): "all studies were included
+    # (regardless of quality)", "no articles were excluded on quality",
+    # "not based on the CASP score", "not used to discard", "weaker
+    # studies were still included". Only near an appraisal word.
+    - name: Not excluded on quality
+      ignore_negation: true
+      unless: '\bonly\s+(included|include)\b'
+      near: '\b(quality|apprais\w*|rigou?r|CASP|checklists?|scor(e|es|ed|ing))\b'
+      pattern: '\b(all|every)\s+(of\s+the\s+)?([\w-]+\s+){0,2}(studies|study|papers?|articles?|findings|reports)\b[^.;]{0,40}?\b(were|was|would\s+be)\s+(\w+\s+)?(included|retained|kept)\b|\binclude[ds]?\s+all\s+(of\s+)?(the\s+)?([\w-]+\s+){0,2}(studies|papers|articles|findings)\b|\b(no|none\s+of\s+the|not\s+any)\s+([\w-]+\s+){0,2}(studies|study|papers?|articles?)\s+(with\s+[\w\s]{0,20}?)?(were|was)\s+(\w+\s+)?(excluded|removed|discarded|rejected)\b|\b(regardless|irrespective)\s+of\s+(their\s+|the\s+|study\s+|methodological\s+)?quality\b|\bnot\s+(be\s+)?used\s+to\s+(exclude|discard|remove|reject)\b|\bnot\s+(use|used)\s+(\w+\s+){0,3}(for|as\s+a\s+(basis|criterion)\s+for)\s+(the\s+)?exclu\w*|\b(did|do|does)\s+not\s+(want\s+to\s+|wish\s+to\s+)?exclude\b|\b(weaker|lower[\s-]quality|poor(er)?[\s-]quality|low[\s-]quality)\s+([\w-]+\s+)?(studies|papers|articles)\s+(were|was)\s+(still\s+|also\s+)?included\b|\bnot\s+excluded\b[^.;]{0,40}?\b(based\s+on|on\s+the\s+basis\s+of|because\s+of)\s+(the\s+|their\s+)?([\w-]+\s+){0,2}(scores?|ratings?|quality)\b|\b(no|none\s+of\s+the|not)\b[^.;]{0,40}?\bexcluded\s+on\s+quality\b|\bno\s+(quality\s+)?(threshold|cut-?off)\s+(score\s+)?(was|were)\s+(implemented|applied|used|set)\b|\ball\s+(the\s+)?([\w-]+\s+)?(studies|papers|articles)\s+(were|was)\s+(deemed\s+|judged\s+|considered\s+|found\s+)?(to\s+be\s+)?of\s+(sufficient|adequate|acceptable|good)\s+quality\b'
+    - name: Sensitivity analysis
+      # also weighting, influence or contribution of lower-quality studies (0.10.2); not a quantitative or economic analysis
+      unless: '\b(cost|costs|economic|meta-?analys\w*|pooled|effect\s+sizes?)\b'
+      pattern: '\bsensitivity\s+analys[ie]s\b|\b(influence|impact|contribution)\b[^.;]{0,60}?\b(low(er|est)?|poor(er|est)?|weak(er|est)?)[\s-]+quality\b|\b(impact|influence|effect)\s+of\s+(the\s+)?(study\s+|methodological\s+)?quality\s+on\b|\brelative\s+contribution\b[^.;]{0,120}?\b(low(er|est)?|poor(er|est)?|weak(er|est)?)[\s-]+quality\b|\b(low(er|est)?|poor(er|est)?|weak(er|est)?|high(er|est)?)[\s-]+quality\b[^.;]{0,60}?\b(less|more|greater|lower)\s+weight\b|\b(less|more|greater|lower)\s+weight\b[^.;]{0,80}?\bquality\b|\bcautio\w+\b[^.;]{0,80}?\b(low(er|est)?|poor(er|est)?|weak(er|est)?)[\s-]+quality\b|\b(revisited|re-?introduced|added\s+back)\b[^.;]{0,60}?\b(after|following)\b[^.;]{0,40}?\b(high(er)?|better)[\s-]+quality\b|\bless\s+emphasis\b[^.;]{0,80}?\b(rigou?r|quality)\b|\b(explor|examin|assess|check)(ed|ing)\s+whether\b[^.;]{0,80}?\b(depend\w*|rel(y|ied|ies))\b[^.;]{0,50}?\bon\b[^.;]{0,60}?\b(low[\s-]quality|poor(ly)?|inadequately|weak)'
+  citations:
+    # reference_pattern: how the work looks in a numbered reference list.
+    # In papers with numbered references (Vancouver style: "[37]" or a
+    # superscript), a citation of that number counts as a citation of the
+    # work. In author-year XML, a citation whose <xref rid> points to a
+    # reference entry that matches it counts too; author-year PDFs use
+    # pattern only.
+    - name: "Thomas & Harden"
+      pattern: '\bThomas\s+(and|&)\s+Harden\b'
+      reference_pattern: '\bthematic\s+synthesis\s+of\s+qualitative\s+research\s+in\s+systematic\s+reviews\b'
+      # "Thomas 2008" without Harden counts only if the reference list has
+      # the work (matched by reference_pattern) (profile 0.9.0)
+      pattern_if_listed: '\bThomas\s*(\(\s*)?(et\s+al\.?\s*)?,?\s*\(?2008[a-z]?\b'
+  outputs:
+    # revision 2: "bank of codes", "coding dictionary / list / system /
+    # structure", "list of codes" ("thematic framework" was tried: false
+    # hits in the 2010-2015 papers); not in inclusion
+    # criteria ("studies which solely used coding frameworks")
+    - name: Codebook / Coding tree
+      pattern: '\b(code[\s-]?books?|coding\s+(trees?|frameworks?|frames?|matrix|matrices|schemes?|manuals?|dictionar(y|ies)|lists?|systems?|structures?)|(hierarchical\s+)?tree\s+(structures?|forms?)|bank[\u201C\u201D"'']?\s+of\s+codes|code\s+banks?|lists?\s+of\s+codes)\b'
+      unless: '\b(excluded|included)\s+(studies|papers|articles)\s+(which|that)\b'
+    # 0.9.2 (decision by the user): diagrams of the themes, "rich picture",
+    # "build/develop a ... model". Not a flow diagram (PRISMA); "model" alone
+    # is too common.
+    # revision 2: "thematic schema", "thematic mapping", "visualise the
+    # themes"; not a PRISMA flow diagram caption
+    - {name: Thematic map / Model, unless: '\b(PRISMA|Preferred\s+Reporting\s+Items|flow\s*(chart|diagram))\b', pattern: '\b(thematic\s+(maps?|mapping|networks?|schemas?|schemata)|visuali[sz](e|ed|es|ing|ation)\s+(of\s+)?(the\s+)?([\w-]+\s+){0,2}(themes|relationships|links)|conceptual\s+(models?|maps?)|concept\s+map(s|ping)?|(?<!flow\s)(?<!flow-)(?<!PRISMA\s)diagram(s|med|ming|matic|matical|matically)?|rich\s+pictures?|models?\s+structures?|(build|builds|built|building|develop|develops|developed|developing|construct|constructs|constructed|constructing|create|creates|created|creating)\s+(a|an|the|our)\s+([\w-]+\s+){0,2}models?)\b'}
+  assessments:
+    # Confidence in the findings of the synthesis
+    - {name: GRADE-CERQual, pattern: '\b((GRADE[\s-]?)?CERQual|Confidence\s+in\s+the\s+Evidence\s+from\s+Reviews\s+of\s+Qualitative\s+research)\b'}
+  # Other synthesis or analysis methods named, or their key sources cited
+  # (profile 0.10.0, decision by the user): the border with thematic
+  # synthesis. "Also names or cites", not "mixes": a person decides what
+  # the paper did with it.
+  other_methods:
+    # revision 2: a method named in a list of study designs or search
+    # terms (3 or more of these words) is not a method of the review;
+    # nor a method named only as rejected (definition c)
+    - name: Braun & Clarke
+      pattern: '\bBraun\s+(and|&)\s+Clarke\b'
+      unless_list: &design_list
+        pattern: '\b(phenomenolog\w*|(?<!meta-)(?<!meta)ethnograph\w*|grounded\s+theory|content\s+analys[ie]s|thematic\s+analys[ie]s|narrative\s+(analys[ie]s|inquiry)|discourse\s+analys[ie]s|case\s+stud(y|ies)|action\s+research|interviews?|focus\s+groups?|observation\w*|qualitative\s+(research|methods?|description|descriptive))\b'
+        min: 3
+      reference_pattern: '\b(Using\s+thematic\s+analysis\s+in\s+psychology|Reflecting\s+on\s+reflexive\s+thematic\s+analysis|One\s+size\s+fits\s+all\?\s+What\s+counts\s+as\s+quality\s+practice|Successful\s+qualitative\s+research:\s+a\s+practical\s+guide|Thematic\s+analysis:\s+a\s+practical\s+guide|To\s+saturate\s+or\s+not\s+to\s+saturate)'
+    - name: Meta-ethnography
+      pattern: '\b(meta-?ethnograph\w*|Noblit\s+(and|&)\s+Hare|Noblit\b[^.;()]{0,25}?\b1988)\b'
+      unless: '\b(unsuitable|not\s+suitable|inappropriate|not\s+appropriate|rejected|was\s+not\s+chosen)\b'
+      unless_list: *design_list
+      reference_pattern: '\bMeta-?ethnography:\s+synthesi[sz]ing\s+qualitative\s+studies'
+    - name: Framework synthesis / analysis
+      # external review (0.1.0): not in a list of study designs or
+      # analysis methods of the included studies, as the other methods
+      unless_list: *design_list
+      pattern: '\b(best[\s-]+fit\s+framework|framework\s+(synthes[ie]s|analys[ie]s|methods?|approach(es)?)|Ritchie\s+(and|&)\s+(Spencer|Lewis))\b'
+      reference_pattern: '\b(best\s+fit\W{0,2}\s+framework\s+synthesis|Innovations\s+in\s+framework\s+synthesis|Qualitative\s+data\s+analysis\s+for\s+applied\s+policy\s+research|Using\s+the\s+framework\s+method\s+for\s+the\s+analysis)'
+    - name: Meta-aggregation
+      # not a citation of the JBI guidance for the appraisal checklist,
+      # data extraction or PICo, unless the sentence names meta-aggregation
+      # (items.yaml not_if; external review, December 2026)
+      unless: '^(?!.*\bmeta-?aggregat).*\b(apprais\w*|checklists?|critical\s+assessment|quality\s+(assessment|of\s+(the\s+)?(included\s+)?(studies|articles|papers))|data\s+extraction|PICo)\b'
+      pattern: '\bmeta-?aggregat\w*'
+      reference_pattern: '\b(meta-?aggregat\w*|Qualitative\s+research\s+synthesis:\s+methodological\s+guidance)'
+    - name: Critical interpretive synthesis
+      pattern: '\bcritical\s+interpretive\s+synthesis\b'
+      reference_pattern: '\bcritical\s+interpretive\s+synthesis'
+    - name: Narrative synthesis
+      # revision 2: "synthesised narratively", "narrative summary /
+      # analysis / format" (not "narrative review")
+      pattern: '\b(narrative\s+(synthes[ie]s|summar(y|ies)|analys[ie]s|format)|synthesi[sz]ed\s+narratively|narratively\s+synthesi[sz]ed|Popay\s+et\s+al\.?,?\s*\(?\s*(2006|2007)|Arai\s+et\s+al)\b'
+      unless_list: *design_list
+      reference_pattern: '\bconduct\s+of\s+narrative\s+synthesis'
+    - name: Meta-synthesis / meta-summary (Sandelowski & Barroso)
+      pattern: '\b(meta-?summar\w*|Sandelowski\s+(and|&)\s+Barroso)\b'
+      reference_pattern: '\bHandbook\s+for\s+synthesi[sz]ing\s+qualitative\s+research'
+    - name: Content analysis
+      pattern: '\b(content\s+analys[ie]s|Hsieh\s+(and|&)\s+Shannon|Elo\s+(and|&)\s+Kyng\w*)\b'
+      reference_pattern: '\b(Three\s+approaches\s+to\s+qualitative\s+content\s+analysis|The\s+qualitative\s+content\s+analysis\s+process)'
+      unless_list: *design_list
+    - name: Grounded theory
+      # not a list of the designs of included studies ("phenomenology,
+      # grounded theory, or ethnography") (0.10.1). Revision 2 (definition
+      # b): grounded theory named in the lineage of thematic synthesis
+      # ("draws on meta-ethnography and grounded theory") counts, so the
+      # old rule against "ethnography and grounded theory" is gone; design
+      # lists are caught by the list rule; not a method used by the
+      # included studies ("two studies used grounded theory")
+      unless: '(e\.g\.|for\s+instance|for\s+example|such\s+as)[^.;)]{0,80}?grounded\s+theory|\b(studies|authors)\s+(\w+\s+){0,4}(used|employed|adopted|applied)\s+grounded\s+theory'
+      unless_list: *design_list
+      pattern: '\b(grounded\s+theory|Glaser\s+(and|&)\s+Strauss|Strauss\s+(and|&)\s+Corbin|Charmaz)\b'
+      reference_pattern: '\b(The\s+discovery\s+of\s+grounded\s+theory|Basics\s+of\s+qualitative\s+research|Constructing\s+grounded\s+theory)'
+  # What was synthesised (draft, profile 0.1.0; decision by the
+  # user, December 2026): evidence for a person first. Categories:
+  # all results / findings text; participant quotes only; authors'
+  # interpretations only; quotes and interpretations; not stated (see
+  # annotation/items.yaml, group synthesised_data).
+  synthesised_data:
+    - name: All results / findings text
+      pattern: '\b(text|data)\s+(labell?ed\s+as|headed|under)\s+(the\s+)?(heading\s+|headings\s+)?[\x27\u2018\u201c"]?(results?|findings)\b|\b(all|any|whole|entire|full)\b[^.;]{0,40}?\b(text|data|sections?|content|material)\b[^.;]{0,50}?\b(labell?ed|headed|under|in|within|from|reported\s+(in|as))\b[^.;]{0,30}?\b(results?|findings)\b|\b(results|findings)\s+sections?\b[^.;]{0,80}?\b(extracted|imported|entered|copied|uploaded|coded|transferred)\b|\b(extracted|imported|entered|copied|uploaded|coded|transferred)\b[^.;]{0,80}?\b(results|findings)\s+sections?\b|\b(results|findings)\b[^.;]{0,40}?\b(were|was)\s+(\w+\s+){0,3}(extracted|imported|entered|copied|uploaded|transferred)\s+verbatim\b|\bverbatim\b[^.;]{0,40}?\b(results|findings)\b'
+    - name: Participant quotes
+      pattern: '\bparticipants?[\x27\u2019]?\s+(quot\w+|own\s+words|voices)\b|\b(direct|verbatim)\s+(quot\w+|extracts|excerpts|comments)\b|\bquot(es|ations)\s+(from|of|by)\s+(the\s+)?(study\s+)?participants\b|\bfirst[- ]order\s+(constructs?|data|interpretations?)\b'
+    - name: Authors' interpretations
+      pattern: '\b(study\s+|primary\s+|original\s+)?authors?[\x27\u2019]?\s+(own\s+)?(interpretations?|observations|analys[ie]s|descriptions|themes|concepts|explanations)\b|\bsecond[- ]order\s+(constructs?|interpretations?|data)\b|\binterpretations?\s+(of|by)\s+the\s+(study\s+|primary\s+|original\s+)?(authors|researchers)\b'
+
+  # Checking by several people (0.1.0; items.yaml check_*, decision by
+  # the user): what was done, by stage. The stage is the use
+  # (checking_stages): selection or analysis. Evidence for a person until
+  # measured on the 2021-2025 sample.
+  checking:
+    # "two reviewers independently screened", "in duplicate", "double
+    # coded"; not "independent of", "independent studies"
+    - name: Independent
+      # not a third independent reviewer who settles disagreements (Third person)
+      pattern: '\bindependently\b|(?<!third\s)(?<!fourth\s)\bindependent\s+(?!third\b)(reviewers?|researchers?|authors?|raters?|coders?|investigators?|assessors?|team\s+members?|members?|review|reviewing|screening|coding|assessments?|appraisals?|extraction)\b|\bin\s+(duplicate|parallel)\b|\b(double|dual)[\s-]+(screen|review|cod|extract|rat|apprais)\w*|\b(assessed|screened|coded|rated|appraised|reviewed|extracted|read)\s+(\w+\s+){0,3}individually\b|\bindividually\s+(assessed|screened|coded|rated|appraised|reviewed|extracted|read)\b|\bblind(ly|ed)?\s+(screen|review|analys|apprais|cod|assess|rat)\w*|\b(two|three|both|each)\b[^.;]{0,60}?\bseparately\b'
+    # the team discussed, met, reached consensus; not "as discussed above"
+    - name: Discussed
+      # not the paper's Discussion section ("less weight in the discussion")
+      pattern: '(?<!as\s)(?<!be\s)(?<!in\sthe\s)(?<!into\sthe\s)(?<!within\sthe\s)\bdiscuss(ed|ion|ions|ing)?\b(?!\s*/|\s+(above|below|later|elsewhere|in\s+(the\s+)?(discussion|introduction|next|previous|following|limitations)|sections?|papers?|chapters?))|\bconsensus\b|\b(reach|reached|reaching|came\s+to|come\s+to|arrive[ds]?\s+at|by)\s+(an?\s+|mutual\s+)?agreement\b|(?<!pre-)(?<!pre)\b(agreed|reconciled|reconciling|deliberat(ed|ion|ions|ing))\b|\bpeer\s+debrief\w*|\b(team|reviewers|authors|researchers|coders)\s+(\w+\s+){0,2}met\b|\b(team|regular|frequent|weekly|monthly|consensus|research)\s+meetings?\b'
+      # not the literature or the included studies discussing something
+      unless: '\b(no|little|lack\s+of)\s+consensus\s+(exists|on|about|regarding)\b|\b(studies|papers|articles|literature|commentaries|reports)\s+(\w+\s+){0,4}discuss(ed|ing|es)?\b|\bdiscussion\s+(articles?|pieces?|documents?)\b|\bfindings\s+and\s+discussion\b|\bdiscussed\s+in\s+(the\s+)?(\w+\s+){0,2}literature\b|\b(read|reviewed|revised|approved|agreed\s+to)\s+(and\s+\w+\s+)?(the|this)\s+(final|published|submitted|current)\s+(version|manuscript|draft)|\b(final|published)\s+version\s+of\s+the\s+(manuscript|paper|article)|\baccountable\s+for\b|\b(the|this)\s+manuscript\b|\b(initial|first)\s+draft\s+of\s+the\s+(manuscript|paper|article|study|review)\b|\b(results|findings|introduction)\s+(\w+\s+){0,2}and\s+(the\s+)?discussion\b|\b(data\s+curation|formal\s+analysis|project\s+administration|funding\s+acquisition|writing\s*[-–—,]\s*(original|review))\b'
+    # a further person settled disagreements: third / senior reviewer,
+    # arbiter
+    - name: Third person
+      pattern: '\barbit(er|ers|rat\w*)\b|\badjudicat\w*'
+      ignore_negation: true
+    # a third / senior person counts near a disagreement (not "verified by
+    # a third author", "the first and third authors coded")
+    - name: Third person
+      pattern: '(?<!first\sand\s)(?<!second\sand\s)\b(third|fourth|senior|last)\s+(\w+\s+)?(reviewers?|authors?|researchers?|investigators?|team\s+members?|members?|persons?|raters?|coders?|assessors?)\b'
+      near: '\b(disagree\w*|discrepanc\w*|conflicts?|disput\w*|unresolved|uncertain\w*|differences?|resol(ve|ved|ving|ution)|consensus|not\s+(be\s+)?(agree\w*|reached)|final\s+decision)\b'
+      # "where they could not reach consensus, a third author was consulted"
+      ignore_negation: true
+    # "another reviewer was consulted" counts only near a disagreement
+    - name: Third person
+      pattern: '\b(another|an\s+additional|a\s+further|other|wider|whole|rest\s+of\s+the)\s+(\w+\s+)?(reviewers?|authors?|researchers?|investigators?|team(\s+members?)?|members?|persons?)\b'
+      near: '\b(disagree\w*|discrepanc\w*|conflicts?|disput\w*|unresolved|uncertain\w*|differences?\s+of\s+opinion)\b'
+      ignore_negation: true
+    # one person did the step and another checked it: "checked by a
+    # second reviewer", "verified", "cross-checked", "a 10% sample was
+    # screened by a second reviewer"; not a validated tool or checklist.
+    # (Requiring a person with every check verb was tried: recall fell
+    # much more than precision rose.)
+    - name: Checked
+      pattern: '\b(cross|double|re)[\s-]?check(ed|ing|s)?\b|\bchecked\b|\bverif(ied|y|ying|ication)\b|(?<!a\s)(?<!pre-)\bvalidat(ed|e|es|ing|ion)\b(?!\s+(\w+\s+)?(tools?|instruments?|checklists?|scales?|questionnaires?|measures?|criteria|appraisal))|\bre-?(appli(ed|cation)|apply|apprais\w*|assess\w*|screen\w*|cod(ed|ing))\b|\baudit(ed|ing)\b|\bco-?screen\w*|\b(reviewed|scrutini[sz]ed|commented\s+on|supervised|overseen|confirmed)\s+by\b|\b(a\s+)?(second|another)\s+(\w+\s+)?(reviewer|researcher|author|coder|rater|investigator)\b[^.;]{0,60}?\b(screened|coded|reviewed|extracted|assessed|rated|appraised|read)\b|\b\d+(\.\d+)?\s?%[^.;]{0,80}?\b(by|with)\s+(a|an|the)\s+(second|third|another|other|independent)\s+(\w+\s+)?(reviewer|researcher|author|coder|rater|investigator|team\s+member)s?\b|\b(random\s+)?(sample|subset|proportion)\s+of\b[^.;]{0,60}?\b(checked|screened|coded|assessed|rated|reviewed|appraised|extracted)\b[^.;]{0,30}?\bby\b|\ba\s+check\s+of\b'
+      # not checks of the search (reference lists, search filters) or
+      # "respondent validation" as a quality criterion; not the writing of
+      # the manuscript or a CRediT role list ("Validation, AB"), which
+      # come with the authors' contributions (as for Discussed). (Testing it only
+      # in the clause of the check was tried: no effect, as clauses split
+      # only at ";" and a few joining words.)
+      unless: '\b(reference\s+lists?|search\s+(strateg(y|ies)|strings?|filters?|terms|results)|the\s+search|searching|databases?|tables\s+of\s+contents|librarians?|(respondent|member)\s+validation)\b|\b(read|reviewed|revised|approved|agreed\s+to)\s+(and\s+\w+\s+)?(the|this)\s+(final|published|submitted|current)\s+(version|manuscript|draft)|\b(final|published)\s+version\s+of\s+the\s+(manuscript|paper|article)|\baccountable\s+for\b|\b(the|this)\s+manuscript\b|\b(initial|first)\s+draft\s+of\s+the\s+(manuscript|paper|article|study|review)\b|\b(results|findings|introduction)\s+(\w+\s+){0,2}and\s+(the\s+)?discussion\b|\b(data\s+curation|formal\s+analysis|project\s+administration|funding\s+acquisition|writing\s*[-–—,]\s*(original|review))\b'
+    # agreement as a number (kappa, % agreement, ICC), or why it was not
+    # calculated (so a negation is kept)
+    - name: Agreement statistic
+      pattern: '\bkappa\b|\u03ba|\bICC\b|\bintra-?class\s+correlation|\b(inter|intra)[\s-]?(rater|reviewer|coder|observer|assessor|annotator)\s+(agreement|reliability)\b|\d\s?%\s+(\w+\s+){0,2}(agreement|concordance)\b|\bagreement\b[^.;]{0,60}?\d(\.\d+)?\s?%|\bagree(d|ment)\s+on\s+\d+\s*(/|of|out\s+of)\s*\d+|\b(percent(age)?|proportion|rate)\s+of\s+agreement\b|\bagreement\s+rate\b|\bKrippendorff'
+      ignore_negation: true
+
+  # Big Q / small q markers (0.1.0; items.yaml q_*): markers in the
+  # report only. Evidence for a person until measured.
+  q_markers:
+    # "themes emerged", "emergent themes", "codes emerged from the data";
+    # not "emerging evidence / research / literature"
+    - name: Themes emerged
+      pattern: '\b(themes?|sub-?themes?|codes?|concepts?|categor(y|ies)|patterns?|analys[ie]s|findings|insights?|constructs?|ideas)\b[^.;]{0,50}?\bemerg(e|ed|es|ing)\b|\bemerg(ed|ing|ent)\s+([\w-]+\s+){0,2}(themes?|sub-?themes?|codes?|concepts?|categor(y|ies)|patterns?|analys[ie]s|insights?)\b|\b(allow|allowed|allowing|let)\b[^.;]{0,30}?\bto\s+emerge\b'
+    # reflexivity, positionality, the reviewers' backgrounds and views
+    - name: Reflexivity
+      pattern: '\breflexivity\b|\breflexively\b|\breflexive\s+(journals?|logs?|notes|diar(y|ies)|team|approach|stance|practices?|discussions?|questions?|accounts?|process|blogs?|statements?|memos?|thinking|reflection)\b|\bpositionality\b|\b(our|the\s+(authors|reviewers|researchers|team)[\x27\u2019]?s?)\s+(own\s+)?(\w+\s+)?(backgrounds?|preconceptions?|assumptions|positions?|perspectives|experiences?|beliefs)\b[^.;]{0,80}?\b(influenc\w*|shap\w*|affect\w*|impact\w*|interpret\w*|bias\w*)\b|\b(authors?|reviewers?|researchers?|coders?)[\x27\u2019]?s?\s+(\w+\s+){0,2}(backgrounds?|disciplines|disciplinary\s+backgrounds?)\b'
+      # reflexivity as a criterion of an appraisal checklist (CASP, COREQ)
+      # (not the authors of the primary studies: "labels used by the authors
+      # in the primary studies")
+      unless: '\b(CASP|COREQ|JBI|checklists?|criteria|criterion|domains?|apprais\w*|quality)\b|\b(primary|included|original)\s+(stud(y|ies)|papers?|articles?)\b|\b(study|original)\s+authors\b'
+    # inductive analysis, a prior framework or the questions set aside
+    # ("without a priori codes", "data-driven"); a hybrid counts
+    # two entries: "not inductive" or "deductive rather than inductive" is
+    # a negation; "without a priori codes" has its negation in the item
+    - name: Inductive
+      pattern: '\binductiv(e|ely)\b|\b(set|setting|put|putting)\s+(\w+\s+){0,4}aside\b|\bdata[\s-]driven\b'
+    - name: Inductive
+      pattern: '\bwithout\s+(an?\s+|any\s+)?(a\s+priori|pre-?(determined|defined|existing|formulated|conceived)|predetermined|prior)\s+(\w+\s+)?(codes?|framework|frameworks|categories|structures?|themes|assumptions|theor(y|ies)|models?)\b'
+      ignore_negation: true
+    # going beyond the primary studies, new concepts or theory, more
+    # abstract themes (overlaps stage 3)
+    - name: Going beyond
+      # not "new concepts were created" while coding, "data abstraction",
+      # "higher order themes" (stage 3 has those)
+      pattern: '\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"\x27]?\s+[\u2018\u2019\u201C\u201D"\x27]?beyond\b|\b(new|novel|original)\s+(\w+\s+)?(explanations?|hypothes[ie]s|theor(y|ies)|interpretations?|insights?|understandings?|knowledge|meanings?|lines?\s+of\s+argument)\b|\b(new|novel)\s+(interpretive|interpretative|theoretical|conceptual|analytical)\s+(constructs?|concepts?|models?|frameworks?)\b|\bhigher[\s-](level|order)\s+(of\s+)?(understanding|interpretations?|concepts?|constructs?|explanations?|insights?|abstraction)\b|\blevels?\s+of\s+abstraction\b|\bmore\s+abstract\b|\bthird[\s-]order\b'
+
+  flags:
+    - {name: Meta-ethnography terms used, pattern: '\b((first|second|third)[\s-]order[\u2018\u2019\u201C\u201D"'']?\s+(constructs?|interpretations?|concepts?)|reciprocal\s+translation|lines?[\s-]of[\s-]argument)\b'}

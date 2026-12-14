@@ -1,0 +1,7 @@
+# Lowest versions tested (December 2026); newer versions should work.
+# pypdfium2 is held below 6: its 4.x line marked line-end hyphens
+# differently, and a new major version may change PDF reading again.
+# The exact versions used for the evaluations are in requirements-lock.txt.
+PyYAML>=6.0.1
+openpyxl>=3.1.0
+pypdfium2>=5.0,<6

@@ -1,0 +1,156 @@
+"""Find hits in the main text of one paper and write them to a CSV file.
+The paper can be a PDF or a JATS XML file (.xml or .nxml, as from PubMed
+Central).
+
+Usage:
+    python src/run.py PROFILE.yaml PAPER.pdf HITS.csv [--sentences SENTENCES.csv] [--all-parts]
+    python src/run.py PROFILE.yaml PAPER.nxml HITS.csv
+
+--sentences also writes every extracted sentence, so you can check how
+well the text was read.
+"""
+import argparse
+import csv
+import sys
+from pathlib import Path
+
+import xml.etree.ElementTree as ET
+
+if __package__:                 # installed (pipx / pip): methodtrace.run
+    from .citations import citation_rows
+    from .matcher import cited_floats, keep_parts, kept_indices, load_profile, search, write_csv
+    from .pdf_text import file_sha256
+    from .version import __version__
+    from .xml_text import extract_sentences_xml
+else:                           # run as a script: python src/run.py
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from citations import citation_rows  # noqa: E402
+    from matcher import (cited_floats, keep_parts, kept_indices, load_profile,  # noqa: E402
+                         search, write_csv)
+    from pdf_text import file_sha256  # noqa: E402
+    from version import __version__  # noqa: E402
+    from xml_text import extract_sentences_xml  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+# bundled profiles: config/profiles/ in the repository, methodtrace/profiles/
+# when installed with pipx / pip
+PROFILE_FOLDERS = (HERE.parent / "config" / "profiles", HERE / "profiles")
+
+
+def bundled_profiles():
+    return sorted({p.stem for folder in PROFILE_FOLDERS if folder.is_dir()
+                   for p in folder.glob("*.yaml")})
+
+
+def resolve_profile(name):
+    """A profile file: the path given, or the name of a bundled profile
+    ("thematic_synthesis")."""
+    path = Path(name)
+    if path.is_file():
+        return path
+    for folder in PROFILE_FOLDERS:
+        candidate = folder / f"{name}.yaml"
+        if candidate.is_file():
+            return candidate
+    raise SystemExit(f"Profile not found: {name}. Give a YAML file or one of: "
+                     f"{', '.join(bundled_profiles()) or 'none'}.")
+
+XML_SUFFIXES = {".xml", ".nxml"}
+
+
+def read_paper(path):
+    """Sentences of a paper: JATS XML by file name ending, PDF otherwise."""
+    if Path(path).suffix.lower() in XML_SUFFIXES:
+        return extract_sentences_xml(path)
+    # pypdfium2 is needed only for PDFs: XML runs work without it
+    if __package__:
+        from .pdf_text import extract_sentences
+    else:
+        from pdf_text import extract_sentences
+    return extract_sentences(path)
+
+
+def run(profile_path, pdf_path, all_parts=False):
+    """Return (all sentences, hits). Hits are only from the parts of the paper
+    listed in the profile (include_parts), unless all_parts is True.
+    profile_path may also be a profile already loaded (batch runs)."""
+    profile = (profile_path if isinstance(profile_path, dict)
+               else load_profile(resolve_profile(profile_path)))
+    items = read_paper(pdf_path)
+    pdf_path = Path(pdf_path)
+    sentences = [x["sentence"] for x in items]
+    parts = [x["part"] for x in items]
+    columns = dict(pages=[x["page"] for x in items],
+                   sections=[x["section"] for x in items])
+    headings = [bool(x.get("is_heading")) for x in items]
+    meta = dict(paper_id=pdf_path.stem, file=pdf_path.name,
+                file_sha256=file_sha256(pdf_path))
+    # Search only the sentences whose rows would be kept (for speed; all
+    # sentences are still context). The output is the same.
+    cited = cited_floats(sentences, parts, profile)
+    keep = None if all_parts else kept_indices(parts, columns["sections"], profile, cited)
+    rows = search(sentences, profile, parts=parts, headings=headings, keep=keep,
+                  **columns, **meta)
+    # citations by number, in papers with a numbered reference list
+    by_number, _ = citation_rows(sentences, parts, profile, existing=rows,
+                                 headings=headings, keep=keep,
+                                 ref_ids=[x.get("ref_id", "") for x in items],
+                                 xml_cites=[x.get("cited_rids", []) for x in items],
+                                 **columns, **meta)
+    rows += by_number
+    if all_parts:
+        return items, rows
+    return items, keep_parts(rows, profile, cited)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Find hits in one paper (PDF or JATS XML).")
+    ap.add_argument("--version", action="version", version=f"MethodTrace {__version__}")
+    ap.add_argument("profile", help="profile YAML file, or the name of a bundled profile "
+                    "(e.g. thematic_synthesis)")
+    ap.add_argument("pdf")
+    ap.add_argument("hits_csv")
+    ap.add_argument("--sentences", help="also write all extracted sentences to this CSV")
+    ap.add_argument("--all-parts", action="store_true",
+                    help="keep hits from every part of the paper, not only include_parts")
+    args = ap.parse_args(argv)
+
+    try:
+        items, rows = run(args.profile, args.pdf, args.all_parts)
+    except ET.ParseError as e:
+        sys.exit(f"Could not read {args.pdf} as XML ({e}).")
+    except Exception as e:
+        if type(e).__name__ != "PdfiumError":
+            raise
+        sys.exit(f"Could not open {args.pdf} as a PDF ({e}). "
+                 "It may be damaged or password-protected.")
+    # output folders are made if they do not exist
+    for path in (args.hits_csv, args.sentences):
+        if path:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+    # utf-8-sig: Excel opens the CSV without broken characters
+    with open(args.hits_csv, "w", encoding="utf-8-sig", newline="") as out:
+        write_csv(rows, out)
+    if args.sentences:
+        with open(args.sentences, "w", encoding="utf-8-sig", newline="") as out:
+            w = csv.DictWriter(out, fieldnames=["page", "part", "section", "is_heading", "sentence"],
+                               extrasaction="ignore")
+            w.writeheader()
+            w.writerows(items)
+    pages = max((x["page"] for x in items if x["page"] != ""), default=0)
+    if pages:
+        print(f"{len(items)} sentences, {len(rows)} hits. Last page with text: {pages}.")
+    else:
+        print(f"{len(items)} sentences, {len(rows)} hits.")
+    if not items:
+        print("No text found. A PDF may be a scan (OCR is not supported yet); "
+              "an XML file may have no body text.")
+    elif not any(x["part"] == "methods" for x in items):
+        # In a PDF the title page is always "unknown", so test for methods
+        print("Warning: no Methods part found (check the part column with "
+              "--sentences, or use --all-parts). Only hits before the first "
+              "heading (part unknown) were kept.")
+
+
+if __name__ == "__main__":
+    main()

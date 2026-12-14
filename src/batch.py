@@ -1,0 +1,287 @@
+"""Run the tool on many papers and write a paper x item table.
+
+Usage:
+    python src/batch.py PROFILE.yaml INPUT [INPUT ...] --out OUT_FOLDER
+        [--items annotation/items.yaml] [--accuracy RESULTS.csv] [--recursive] [--sentences] [--all-parts]
+
+INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
+--recursive, also its subfolders). The output folder gets:
+
+- hits/PAPER_ID.csv: the hits of each paper (as src/run.py writes them).
+- papers.csv: one row per paper: file, input type, number of sentences,
+  whether a Methods part was found, the number of words in the Methods
+  part, the number of hits, the versions, and the error if the paper
+  could not be read.
+- paper_items.csv: one row per paper, item and mode, with found (yes / no),
+  the number of hit rows and the evidence (each hit sentence with its
+  part and section), so a person can check every judgement.
+- paper_item_table.csv: one row per paper, one column per item: 1 (found),
+  0 (not found), empty (the paper could not be read). Tool items have a
+  second column ITEM_strict (use stated in the same sentence).
+- item_tiers.csv: one row per table column: its tier (auto: the tool's
+  judgement may be used for single papers; map: corrected rates only;
+  person: a person decides; not_estimable: too few reference cases;
+  not_measured: no --accuracy given), with Se, Sp and PPV from
+  --accuracy. Items marked person_decides in the items file are always
+  "person". paper_items.csv repeats the tier on every row.
+
+The judgement rule is in src/judge.py: it is the rule the tool was
+measured with against the reference standard. "found" is what the tool
+found, not a final "reported": use each item's measured error (and a
+person's check for items below the target) before counting it as
+reported.
+
+The output holds sentences from the papers: keep it out of public
+repositories unless the licences of the papers allow it.
+"""
+import argparse
+import csv
+import re
+import sys
+import time
+from pathlib import Path
+
+import xml.etree.ElementTree as ET
+import yaml
+
+HERE = Path(__file__).resolve().parent
+if __package__:                 # installed (pipx / pip): methodtrace.batch
+    from .judge import column_name, judge, judged_items, modes
+    from .make_map import item_tiers, load_accuracy
+    from .matcher import load_profile, write_csv
+    from .pdf_text import file_sha256
+    from .run import XML_SUFFIXES, resolve_profile, run
+    from .version import __version__
+else:                           # run as a script: python src/batch.py
+    sys.path.insert(0, str(HERE))
+    from judge import column_name, judge, judged_items, modes  # noqa: E402
+    from make_map import item_tiers, load_accuracy  # noqa: E402
+    from matcher import load_profile, write_csv  # noqa: E402
+    from pdf_text import file_sha256  # noqa: E402
+    from run import XML_SUFFIXES, resolve_profile, run  # noqa: E402
+    from version import __version__  # noqa: E402
+
+SUFFIXES = XML_SUFFIXES | {".pdf"}
+# items file: annotation/items.yaml next to src/ (from the repository), or
+# methodtrace/annotation/items.yaml (installed with pipx / pip)
+DEFAULT_ITEMS = next((p for p in (HERE.parent / "annotation" / "items.yaml",
+                                  HERE / "annotation" / "items.yaml") if p.exists()),
+                     HERE.parent / "annotation" / "items.yaml")
+
+PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
+                 "methods_words", "hits", "error", "all_parts", "tool_version",
+                 "profile_version", "items_version", "file_sha256"]
+ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "tier", "hit_rows", "evidence",
+                "tool_version", "profile_version", "items_version"]
+TIER_COLUMNS = ["column", "item_id", "tier", "se", "sp", "ppv", "ref_positives",
+                "ref_negatives", "person_decides"]
+WORD = re.compile(r"\w+(?:[-'’]\w+)*")
+
+
+def find_papers(inputs, recursive=False):
+    """Paper files from files and folders, in a fixed (sorted) order. A
+    file named twice (on its own and in its folder) is read once."""
+    papers = []
+    for name in inputs:
+        path = Path(name)
+        if path.is_dir():
+            found = path.rglob("*") if recursive else path.iterdir()
+            papers += sorted(p for p in found if p.is_file() and p.suffix.lower() in SUFFIXES)
+        elif path.is_file():
+            papers.append(path)
+        else:
+            raise SystemExit(f"Not found: {name}")
+    unique, seen = [], set()
+    for p in papers:
+        key = p.resolve()
+        if key not in seen:
+            seen.add(key)
+            unique.append(p)
+    return unique
+
+
+def paper_ids(papers):
+    """{path: paper id}. The id is the file name without its ending (as in
+    run.py). Raises if two files would get the same id (e.g. a.pdf and
+    a.xml), since their rows could not be told apart. Ids that differ
+    only in case (a.pdf, A.pdf) count as the same: their hits files
+    would be one file on Windows and macOS."""
+    ids, seen = {}, {}
+    for p in papers:
+        pid = p.stem
+        if pid.lower() in seen:
+            raise SystemExit(f"Two papers with the same id {pid!r}: {seen[pid.lower()]} and {p}. "
+                             "Run PDF and XML files in separate batches, or rename one.")
+        seen[pid.lower()] = p
+        ids[p] = pid
+    return ids
+
+
+def methods_words(sentences):
+    """Words in the Methods part, headings left out."""
+    return sum(len(WORD.findall(x["sentence"])) for x in sentences
+               if x["part"] == "methods" and not x.get("is_heading"))
+
+
+def evidence(rows):
+    """Hit sentences of one judgement, one per line, with where they are."""
+    seen, out = set(), []
+    for r in rows:
+        key = (r.get("page"), r["sentence"])
+        if key in seen:
+            continue
+        seen.add(key)
+        where = r.get("part") or ""
+        if r.get("section"):
+            where += f" | {r['section']}"
+        if r.get("page") not in (None, ""):
+            where += f" | p{r['page']}"
+        use = f" ({r['use']})" if r.get("use") else ""
+        out.append(f"[{where}] {r['item']}{use}: {r['sentence']}")
+    return "\n".join(out)
+
+
+def read_one(profile, path, all_parts, stop_on_error=False):
+    """(sentences, rows, error). Errors are returned, so the batch goes on
+    and the tables are still written: a file that is not XML or a damaged
+    PDF, and also any other error (its type and message; it may be a bug,
+    so it is kept apart from unreadable files). stop_on_error raises any
+    error other than an unreadable file (for debugging)."""
+    try:
+        sentences, rows = run(profile, path, all_parts)
+        return sentences, rows, ""
+    except ET.ParseError as e:
+        return [], [], f"not readable as XML: {e}".replace("\n", " ")
+    except Exception as e:                       # noqa: BLE001
+        if type(e).__name__ == "PdfiumError":
+            return [], [], f"not readable as PDF: {e}".replace("\n", " ")
+        if stop_on_error:
+            raise
+        return [], [], f"error while reading: {type(e).__name__}: {e}".replace("\n", " ")
+
+
+def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
+          sentences_too=False, log=print, accuracy_path=None, stop_on_error=False):
+    if all_parts and accuracy_path:
+        # the accuracy was measured on hits from include_parts only
+        raise SystemExit("--accuracy cannot be used with --all-parts: the measured error "
+                         "is for hits from the Methods part only")
+    profile = load_profile(resolve_profile(profile_path))
+    with open(items_path, encoding="utf-8") as f:
+        items_file = yaml.safe_load(f)
+    items = judged_items(items_file["items"])
+    versions = dict(tool_version=__version__,
+                    profile_version=str(profile.get("version", "")),
+                    items_version=str(items_file.get("version", "")))
+    ids = paper_ids(papers)
+    out = Path(out)
+    # hits files of papers not in this run (an output folder used again)
+    # would be read by compare.py as papers of this run
+    old = sorted(p.stem for p in (out / "hits").glob("*.csv")
+                 if p.stem not in set(ids.values())) if (out / "hits").is_dir() else []
+    if old:
+        raise SystemExit(f"{out / 'hits'} has hits files of papers not in this run "
+                         f"({', '.join(old[:5])}{' ...' if len(old) > 5 else ''}). "
+                         f"Use an empty output folder.")
+    (out / "hits").mkdir(parents=True, exist_ok=True)
+    if sentences_too:
+        (out / "sentences").mkdir(parents=True, exist_ok=True)
+
+    paper_rows, item_rows, table = [], [], []
+    columns = [column_name(i, m) for i in items for m in modes(i)]
+    # tiers: from the measured accuracy (compare.py results on an
+    # evaluation sample), and person_decides in the items file
+    accuracy = load_accuracy(accuracy_path) if accuracy_path else None
+    person = {i["id"] for i in items_file["items"] if i.get("person_decides")}
+    tiers = item_tiers(columns, accuracy, person)
+    tier_of = {t["column"]: t["tier"] for t in tiers}
+    start = time.time()
+    for n, path in enumerate(papers, 1):
+        pid = ids[path]
+        sentences, rows, error = read_one(profile, path, all_parts, stop_on_error)
+        with open(out / "hits" / f"{pid}.csv", "w", encoding="utf-8-sig", newline="") as f:
+            write_csv(rows, f)
+        if sentences_too:
+            with open(out / "sentences" / f"{pid}.csv", "w", encoding="utf-8-sig",
+                      newline="") as f:
+                w = csv.DictWriter(f, fieldnames=["page", "part", "section", "is_heading",
+                                                  "sentence"], extrasaction="ignore")
+                w.writeheader()
+                w.writerows(sentences)
+        if not error and not sentences:
+            error = "no text found (a scanned PDF, or XML without body text)"
+        methods = any(x["part"] == "methods" for x in sentences)
+        paper_rows.append(dict(
+            paper_id=pid, file=str(path),
+            input_type="xml" if path.suffix.lower() in XML_SUFFIXES else "pdf",
+            sentences=len(sentences), methods_found="yes" if methods else "no",
+            methods_words=methods_words(sentences), hits=len(rows), error=error,
+            all_parts="yes" if all_parts else "no", file_sha256=file_sha256(path), **versions))
+        line = dict(paper_id=pid)
+        for item, mode, found in judge(rows, items):
+            col = column_name(item, mode)
+            if error:
+                line[col] = ""
+                continue
+            line[col] = 1 if found else 0
+            item_rows.append(dict(paper_id=pid, item_id=item["id"], mode=mode,
+                                  found="yes" if found else "no", tier=tier_of[col],
+                                  hit_rows=len(found),
+                                  evidence=evidence(found), **versions))
+        table.append(line)
+        if log and (n % 25 == 0 or n == len(papers)):
+            log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
+
+    _write(out / "papers.csv", PAPER_COLUMNS, paper_rows)
+    _write(out / "paper_items.csv", ITEM_COLUMNS, item_rows)
+    _write(out / "paper_item_table.csv", ["paper_id"] + columns, table)
+    _write(out / "item_tiers.csv", TIER_COLUMNS, tiers)
+    return paper_rows, item_rows, table
+
+
+def _write(path, columns, rows):
+    # utf-8-sig: Excel opens the CSV without broken characters
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=columns)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Run the tool on many papers and write a paper x item table.")
+    ap.add_argument("--version", action="version", version=f"MethodTrace {__version__}")
+    ap.add_argument("profile", help="profile YAML file, or the name of a bundled profile "
+                    "(e.g. thematic_synthesis)")
+    ap.add_argument("inputs", nargs="+", help="paper files (.pdf, .xml, .nxml) or folders")
+    ap.add_argument("--out", required=True, help="output folder")
+    ap.add_argument("--items", default=str(DEFAULT_ITEMS),
+                    help="items file with the match of each item (default: %(default)s)")
+    ap.add_argument("--accuracy",
+                    help="annotation/compare.py results on an evaluation sample: gives each "
+                         "item its tier (auto, map, person, not_estimable) in item_tiers.csv "
+                         "and paper_items.csv")
+    ap.add_argument("--recursive", action="store_true", help="also read subfolders")
+    ap.add_argument("--sentences", action="store_true",
+                    help="also write every extracted sentence (OUT/sentences/)")
+    ap.add_argument("--all-parts", action="store_true",
+                    help="keep hits from every part of the paper, not only include_parts")
+    ap.add_argument("--stop-on-error", action="store_true",
+                    help="stop at the first error that is not an unreadable file "
+                         "(default: write it in papers.csv and go on)")
+    args = ap.parse_args(argv)
+    papers = find_papers(args.inputs, args.recursive)
+    if not papers:
+        raise SystemExit("No .pdf, .xml or .nxml files found.")
+    paper_rows, _, _ = batch(args.profile, papers, args.out, args.items, args.all_parts,
+                             args.sentences, accuracy_path=args.accuracy,
+                             stop_on_error=args.stop_on_error)
+    errors = sum(bool(r["error"]) for r in paper_rows)
+    no_methods = sum(r["methods_found"] == "no" and not r["error"] for r in paper_rows)
+    print(f"{len(paper_rows)} papers, {errors} not read, {no_methods} without a Methods "
+          f"part (check these: their hits come only from the part before the first "
+          f"heading). Output in {args.out}.")
+
+
+if __name__ == "__main__":
+    main()

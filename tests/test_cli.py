@@ -1,0 +1,79 @@
+"""Test the methodtrace command (src/cli.py), run from the repository, and
+that every module also imports as a package (as pipx / pip install it)."""
+import importlib
+import subprocess
+import sys
+import types
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = [sys.executable, str(ROOT / "src" / "cli.py")]
+checks = []
+
+
+def check(name, ok, detail=""):
+    ok = bool(ok)
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+def cli(*args):
+    r = subprocess.run(CLI + list(args), capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+
+
+sys.path.insert(0, str(ROOT / "src"))
+from version import __version__  # noqa: E402
+
+code, out = cli("--version")
+check("--version", code == 0 and __version__ in out, out)
+code, out = cli("profiles")
+check("bundled profiles listed", code == 0 and "thematic_synthesis" in out, out)
+code, out = cli()
+check("help without a command", code == 0 and "methodtrace batch" in out, out)
+code, out = cli("nothing")
+check("unknown command refused", code != 0 and "Unknown command" in out, out)
+code, out = cli("run", "no_such_profile", "x.xml", "x.csv")
+check("unknown profile named", code != 0 and "Profile not found" in out, out)
+code, out = cli("batch", "--help")
+check("subcommand help", code == 0 and "--recursive" in out, out)
+
+# Import every module the way the installed package does: the package
+# "methodtrace" is the src folder, "methodtrace.annotation" the annotation
+# folder (as in pyproject.toml), so relative imports must work.
+for name in [m for m in list(sys.modules) if m.startswith("methodtrace")]:
+    del sys.modules[name]
+pkg = types.ModuleType("methodtrace")
+pkg.__path__ = [str(ROOT / "src")]
+sys.modules["methodtrace"] = pkg
+sub = types.ModuleType("methodtrace.annotation")
+sub.__path__ = [str(ROOT / "annotation")]
+sys.modules["methodtrace.annotation"] = sub
+modules = ["version", "matcher", "pdf_text", "pdf_layout", "xml_text", "citations", "judge", "run", "batch",
+           "make_map", "cli"]
+failed = []
+for m in modules:
+    try:
+        importlib.import_module(f"methodtrace.{m}")
+    except Exception as e:  # noqa: BLE001
+        failed.append(f"{m}: {e}")
+check("all modules import as a package", not failed, failed)
+try:
+    import openpyxl  # noqa: F401
+    have_openpyxl = True
+except ImportError:
+    have_openpyxl = False
+if have_openpyxl:
+    failed = []
+    for m in ("compare", "make_workbook", "upgrade_workbook"):
+        try:
+            importlib.import_module(f"methodtrace.annotation.{m}")
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{m}: {e}")
+    check("annotation scripts import as a package", not failed, failed)
+run_mod = sys.modules["methodtrace.run"]
+check("bundled profile found by name in package mode",
+      run_mod.resolve_profile("thematic_synthesis").name == "thematic_synthesis.yaml")
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

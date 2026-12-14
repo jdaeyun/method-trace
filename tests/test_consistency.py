@@ -1,0 +1,44 @@
+"""Check that annotation/items.yaml and the profile agree: every `match` in
+items.yaml must name a dimension, item or use that exists in the profile.
+Run after changing either file."""
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from matcher import load_profile  # noqa: E402
+
+profile = load_profile(ROOT / "config/profiles/thematic_synthesis.yaml")
+items = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))["items"]
+
+dimensions = {d: {i["name"] for i in its} for d, its in profile["dimensions"].items()}
+if profile.get("stages_as_items"):
+    dimensions["stages"] = {s.get("name", s["id"]) for s in profile.get("stages", [])}
+def uses_of(dimension):
+    """The use ids of a dimension: its own word list or tool_uses."""
+    vocab = profile.get("use_vocabularies", {}).get(dimension, "tool_uses")
+    return {u["id"] for u in profile.get(vocab, [])}
+
+checks = []
+for item in items:
+    match = item.get("match")
+    if not match:
+        continue
+    problems = []
+    if match.get("dimension") not in dimensions:
+        problems.append(f"dimension {match.get('dimension')!r} is not in the profile")
+    elif "item" in match and match["item"] not in dimensions[match["dimension"]]:
+        problems.append(f"item {match['item']!r} is not in dimension {match['dimension']!r}")
+    if "use" in match:
+        if match["dimension"] not in profile.get("use_dimensions", []):
+            problems.append(f"dimension {match['dimension']!r} has no uses")
+        if match["use"] not in uses_of(match["dimension"]):
+            problems.append(f"use {match['use']!r} is not a use of {match['dimension']!r}")
+    checks.append(not problems)
+    print(("ok  " if not problems else "NG  ") + item["id"]
+          + ("" if not problems else "\n    " + "; ".join(problems)))
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

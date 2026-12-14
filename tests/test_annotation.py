@@ -1,0 +1,327 @@
+"""Checks for the reference standard items and the workbook maker."""
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+from openpyxl import load_workbook
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "annotation"))
+from make_workbook import make_workbook  # noqa: E402
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(ok)
+    if not ok:
+        print(f"NG {name} {detail}")
+
+
+items = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))["items"]
+ids = [i["id"] for i in items]
+check("item ids are unique", len(ids) == len(set(ids)), ids)
+for item in items:
+    missing = [f for f in ("id", "group", "label", "reported_if", "not_if", "tool_output",
+                           "status") if f not in item]
+    check(f"item {item.get('id')} has all fields", not missing, missing)
+    check(f"item {item.get('id')} status", item.get("status") in ("active", "draft", "retired"))
+    if item.get("group") == "q_markers":
+        check(f"item {item.get('id')} orientation",
+              item.get("orientation") in ("small_q", "big_q", "procedure"))
+
+with tempfile.TemporaryDirectory() as tmp:
+    out = Path(tmp) / "test.xlsx"
+    n = make_workbook(out, ["paper-a", "paper-b"])
+    wb = load_workbook(out)
+    active = [i for i in items if i["status"] != "retired"]
+    check("rows = papers x items (retired items left out)", n == 2 * len(active), n)
+    check("sheets", wb.sheetnames == ["How to use", "Items", "Papers", "Records", "Summary"],
+          wb.sheetnames)
+    guide = [c.value for c in wb["How to use"]["A"]]
+    check("How to use says Authors' contributions count for checking items",
+          "Authors' contributions" in guide, guide)
+    records = wb["Records"]
+    check("first record", [records["A2"].value, records["B2"].value] == ["paper-a", ids[0]])
+    check("last record", [records.cell(row=n + 1, column=1).value,
+                          records.cell(row=n + 1, column=2).value] == ["paper-b", ids[-1]])
+    check("use_basis column", records["G1"].value == "use_basis", records["G1"].value)
+    lists = {dv.formula1: str(dv.sqref) for dv in records.data_validations.dataValidation}
+    check("use_basis choices", lists.get('"stated,context"', "").startswith("G2"), lists)
+    check("analysis_step column after comment", records["L1"].value == "analysis_step",
+          records["L1"].value)
+    check("outside_methods column last", records["M1"].value == "outside_methods",
+          records["M1"].value)
+    check("analysis_step choices",
+          any(f.startswith('"coding,') and q.startswith("L2") for f, q in lists.items()), lists)
+    summary = wb["Summary"]
+    row = ids.index("tool_analysis") + 2
+    check("strict count for tool items", "stated" in str(summary.cell(row=row, column=8).value))
+    row = ids.index("stage_1") + 2
+    check("no strict count for other items", summary.cell(row=row, column=8).value is None)
+
+# compare.py and upgrade_workbook.py, with made-up records and hits
+import csv  # noqa: E402
+
+from compare import compare, read_hits, read_records  # noqa: E402
+from upgrade_workbook import DroppedRows, upgrade  # noqa: E402
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    book = tmp / "filled.xlsx"
+    make_workbook(book, ["paper-a", "paper-b"])
+    wb = load_workbook(book)
+    ws = wb["Records"]
+    filled = {("paper-a", "tool_screening"): ("yes", "stated"),
+              ("paper-b", "tool_screening"): ("no", None),
+              ("paper-a", "stage_1"): ("yes", None),
+              ("paper-b", "stage_1"): ("yes", None),
+              ("paper-a", "registration"): ("n/a", None),
+              ("paper-a", "guideline_entreq"): ("Yes ", None),
+              ("paper-b", "guideline_entreq"): ("maybe", None),
+              ("paper-a", "confidence_cerqual"): ("no", None)}
+    for r in range(2, ws.max_row + 1):
+        key = (ws.cell(row=r, column=1).value, ws.cell(row=r, column=2).value)
+        if key in filled:
+            ws.cell(row=r, column=5, value=filled[key][0])
+            ws.cell(row=r, column=7, value=filled[key][1])
+    wb.save(book)
+
+    def hits_file(name, rows):
+        path = tmp / f"{name}.csv"
+        with open(path, "w", encoding="utf-8-sig", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=["paper_id", "dimension", "item", "use",
+                                              "use_basis", "part", "sentence",
+                                              "negation_suspected"])
+            w.writeheader()
+            for row in rows:
+                w.writerow({**dict(paper_id=name, part="methods", sentence="s", use="",
+                                   use_basis=""), **row})
+        return path
+
+    a = hits_file("x-paper-a", [
+        dict(dimension="tools", item="Covidence", use="reference_management|screening",
+             use_basis="stated"),
+        dict(dimension="citations", item="Thomas & Harden"),
+        dict(dimension="guidelines", item="ENTREQ"),
+        dict(dimension="assessments", item="GRADE-CERQual", negation_suspected="True")])
+    b = hits_file("paper-b", [dict(dimension="tools", item="Rayyan", use="screening",
+                                   use_basis="stated")])
+    warnings = []
+    records = read_records(book, warnings)
+    check("reported read without case or spaces",
+          records[("paper-a", "guideline_entreq")]["reported"] == "yes")
+    check("value not allowed: warning, left out",
+          records[("paper-b", "guideline_entreq")]["reported"] is None and len(warnings) == 1,
+          warnings)
+    hits = read_hits([a, b], ["paper-a", "paper-b"])
+    try:
+        read_hits([a, b, hits_file("y-paper-b", [])], ["paper-a", "paper-b"])
+        check("two hits files for one paper refused", False)
+    except SystemExit:
+        check("two hits files for one paper refused", True)
+    check("hits files linked to papers (also with a prefix)", sorted(hits) == ["paper-a", "paper-b"])
+    exact = read_hits([hits_file("paper-1", []), hits_file("sub-paper-1", [])],
+                      ["paper-1", "sub-paper-1"])
+    check("an exact id is taken before a prefixed one", sorted(exact) == ["paper-1", "sub-paper-1"],
+          exact)
+    try:
+        make_workbook(tmp / "dup.xlsx", ["a", "A"])
+        check("same paper id twice refused in a workbook", False)
+    except ValueError:
+        check("same paper id twice refused in a workbook", True)
+    results, dis = compare(records, hits, items)
+    res = {(r["item_id"], r["mode"]): r for r in results}
+    check("tool with several uses matches each use",
+          res[("tool_screening", "lenient")]["TP"] == 1)
+    check("false positive counted", res[("tool_screening", "lenient")]["FP"] == 1
+          and res[("tool_screening", "lenient")]["precision"] == "0.50")
+    check("missed stage counted", res[("stage_1", "all")]["FN"] == 2
+          and res[("stage_1", "all")]["recall"] == "0.00")
+    check("n/a rows left out", res[("registration", "all")]["n"] == 0)
+    check("retired item not scored", ("cites_thomas_harden", "all") not in res)
+    check("disagreements listed, strict ones too",
+          sorted((d["item_id"], d["mode"]) for d in dis) == [
+              ("stage_1", "all"), ("stage_1", "all"),
+              ("tool_screening", "lenient"), ("tool_screening", "strict")], dis)
+    check("negated row is not found", res[("confidence_cerqual", "all")]["TN"] == 1, res.get(("confidence_cerqual", "all")))
+    _, dis2 = compare(records, hits, items, keep_negated=True)
+    check("--keep-negated counts it", any(d["item_id"] == "confidence_cerqual" for d in dis2))
+    check("ENTREQ 'Yes ' counted", res[("guideline_entreq", "all")]["TP"] == 1)
+    from compare import missing_use_basis  # noqa: E402
+    gaps = missing_use_basis({("p", "tool_analysis"): {"reported": "yes", "use_basis": None},
+                              ("p", "tool_screening"): {"reported": "yes", "use_basis": "stated"},
+                              ("p", "stage_1"): {"reported": "yes", "use_basis": None},
+                              ("p", "check_selection_independent"): {"reported": "yes",
+                                                                    "use_basis": None}}, items)
+    check("tool item yes without use_basis warned", len(gaps) == 1 and "tool_analysis" in gaps[0],
+          gaps)
+    # The command itself, with --pair-errors and --out (review, December 2026:
+    # the by_reference column made the CSV writer fail)
+    import contextlib  # noqa: E402
+    import io  # noqa: E402
+    from compare import main as compare_main  # noqa: E402
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        compare_main([str(book), str(a), str(b), "--pair-errors", str(tmp / "pairs.csv"),
+                      "--out", str(tmp / "dis.csv"), "--results", str(tmp / "results.csv"),
+                      "--reference-table", str(tmp / "ref.csv")])
+    with open(tmp / "pairs.csv", encoding="utf-8-sig") as f:
+        header = next(csv.reader(f))
+    check("compare --pair-errors writes its CSV, by_reference included",
+          header[-1] == "by_reference", header)
+    from make_map import load_accuracy  # noqa: E402
+    with contextlib.redirect_stderr(io.StringIO()):     # small sample: a warning
+        readable = bool(load_accuracy(tmp / "results.csv"))
+    check("compare --results gives a file that --accuracy reads", readable)
+    with open(tmp / "ref.csv", encoding="utf-8-sig") as f:
+        ref = {r["paper_id"]: r for r in csv.DictReader(f)}
+    check("reference table: one row per paper, reference values as 1 / 0 / empty",
+          sorted(ref) == ["paper-a", "paper-b"]
+          and ref["paper-a"]["guideline_entreq"] in ("1", "0")
+          and ref["paper-b"]["guideline_entreq"] == ""
+          and all(v in ("0", "1", "") for r in ref.values() for k, v in r.items()
+                  if k != "paper_id"), ref)
+    # --papers: a paper the batch could not read is left out (review 6)
+    (tmp / "papers.csv").write_text("paper_id,error\nrun-paper-a,no text found\npaper-b,\n",
+                                    encoding="utf-8")
+    _out = io.StringIO()
+    with contextlib.redirect_stdout(_out), contextlib.redirect_stderr(io.StringIO()):
+        compare_main([str(book), str(a), str(b), "--papers", str(tmp / "papers.csv")])
+    check("compare --papers leaves out unreadable papers",
+          "1 papers compared" in _out.getvalue()
+          and "could not read (left out): paper-a" in _out.getvalue(), _out.getvalue()[-300:])
+
+    # upgrade: change one definition and add one item
+    spec = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
+    spec["items"][0]["reported_if"] = "Changed wording."
+    spec["items"].append(dict(id="new_item", group="flags", label="New", reported_if="x",
+                              not_if="", tool_output="none", status="draft"))
+    new_items = tmp / "items.yaml"
+    new_items.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    new_book = tmp / "upgraded.xlsx"
+    copied, changed, added, _ = upgrade(book, new_book, items_path=new_items)
+    check("upgrade copies filled rows", copied == 8, copied)
+    check("upgrade finds the new item", added == ["new_item"], added)
+    check("upgrade finds the changed definition", changed == [spec["items"][0]["id"]], changed)
+    try:
+        upgrade(book, book, items_path=new_items)
+        check("same file refused", False)
+    except ValueError:
+        check("same file refused", True)
+    try:
+        upgrade(book, tmp / "new.csv", items_path=new_items)
+        check("NEW that is not .xlsx refused", False)
+    except ValueError:
+        check("NEW that is not .xlsx refused", not (tmp / "new.csv").exists())
+    # remove an item that has a filled row
+    spec2 = dict(spec, items=[i for i in spec["items"] if i["id"] != "stage_1"])
+    fewer = tmp / "fewer.yaml"
+    fewer.write_text(yaml.safe_dump(spec2), encoding="utf-8")
+    try:
+        upgrade(book, tmp / "x.xlsx", items_path=fewer)
+        check("filled rows of a removed item stop the upgrade", False)
+    except DroppedRows as e:
+        check("filled rows of a removed item stop the upgrade",
+              sorted(e.args[0]) == [("paper-a", "stage_1"), ("paper-b", "stage_1")], e.args)
+    *_, dropped = upgrade(book, tmp / "x.xlsx", items_path=fewer, drop=True)
+    check("--drop drops them", len(dropped) == 2)
+    # rename an item that has filled rows: rows move, with a note
+    spec3 = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
+    for i in spec3["items"]:
+        if i["id"] == "stage_1":
+            i["id"], i["renamed_from"] = "stage_one", ["stage_1"]
+    renamed = tmp / "renamed.yaml"
+    renamed.write_text(yaml.safe_dump(spec3), encoding="utf-8")
+    copied3, _, added3, dropped3 = upgrade(book, tmp / "r.xlsx", items_path=renamed)
+    check("renamed item: not dropped, not new", not dropped3 and "stage_one" not in added3,
+          (dropped3, added3))
+    rr = load_workbook(tmp / "r.xlsx")["Records"]
+    moved = [(rr.cell(row=r, column=5).value, rr.cell(row=r, column=11).value)
+             for r in range(2, rr.max_row + 1) if rr.cell(row=r, column=2).value == "stage_one"]
+    check("renamed item: filled rows moved with a note",
+          sum(1 for v, c in moved if v and c and "Moved from stage_1" in c) == 2, moved)
+    # two old ids for one item: an empty row of the first does not block
+    # the filled row of the second (review 0.1.0)
+    old_rr = load_workbook(book)["Records"]
+    order, filled = [], set()
+    for r in range(2, old_rr.max_row + 1):
+        iid = old_rr.cell(row=r, column=2).value
+        if iid not in order:
+            order.append(iid)
+        if any(old_rr.cell(row=r, column=c).value not in (None, "") for c in range(5, 12)):
+            filled.add(iid)
+    empty_first = next(i for i in order[:order.index("stage_1")] if i not in filled)
+    spec4 = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
+    spec4["items"] = [i for i in spec4["items"] if i["id"] != empty_first]
+    for i in spec4["items"]:
+        if i["id"] == "stage_1":
+            i["id"], i["renamed_from"] = "stage_one", [empty_first, "stage_1"]
+    two = tmp / "two.yaml"
+    two.write_text(yaml.safe_dump(spec4), encoding="utf-8")
+    upgrade(book, tmp / "two.xlsx", items_path=two)
+    rr = load_workbook(tmp / "two.xlsx")["Records"]
+    moved = [rr.cell(row=r, column=5).value for r in range(2, rr.max_row + 1)
+             if rr.cell(row=r, column=2).value == "stage_one"]
+    check("renamed from two old ids: the filled one moves", all(moved) and len(moved) == 2,
+          (empty_first, moved))
+    # retired items: only those the old workbook has are kept
+    spec5 = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
+    for i in spec5["items"]:
+        if i["id"] == "stage_1":
+            i["status"] = "retired"
+    ret = tmp / "ret.yaml"
+    ret.write_text(yaml.safe_dump(spec5), encoding="utf-8")
+    upgrade(book, tmp / "ret.xlsx", items_path=ret)
+    ids = {r[1] for r in load_workbook(tmp / "ret.xlsx")["Records"].iter_rows(min_row=2, values_only=True)}
+    check("retired item in the old workbook kept, other retired items not",
+          "stage_1" in ids and "cites_thomas_harden" not in ids, sorted(ids)[:5])
+    up = load_workbook(new_book)["Records"]
+    vals = {(up.cell(row=r, column=1).value, up.cell(row=r, column=2).value):
+            up.cell(row=r, column=5).value for r in range(2, up.max_row + 1)}
+    check("upgraded values kept", vals[("paper-a", "registration")] == "n/a"
+          and vals[("paper-b", "new_item")] is None)
+
+# pair errors (check of the independence behind the corrected co-occurrence)
+from compare import pair_errors  # noqa: E402
+
+ITEMS2 = [dict(id="x", status="active", match=dict(dimension="d", item="X")),
+          dict(id="y", status="active", match=dict(dimension="d", item="Y"))]
+recs = {}
+hits2 = {}
+for k in range(10):
+    p = f"p{k}"
+    recs[(p, "x")] = dict(reported="yes")
+    recs[(p, "y")] = dict(reported="yes")
+    # the tool misses both items in p0 and p1, only x in p2
+    rows = [] if k < 2 else [dict(dimension="d", item="Y", sentence="s")] if k == 2 else \
+        [dict(dimension="d", item="X", sentence="s"), dict(dimension="d", item="Y", sentence="s")]
+    hits2[p] = rows
+pe = pair_errors(recs, hits2, ITEMS2)
+check("pair errors counted",
+      len(pe) == 1 and (pe[0]["errors_a"], pe[0]["errors_b"], pe[0]["errors_both"]) == (3, 2, 2),
+      pe)
+check("expected and chance", pe[0]["expected_both"] == "0.60" and pe[0]["p_at_least"] == "0.067",
+      pe)
+
+# pair errors are judged within reference groups: 50 papers yes / yes and
+# 50 no / no, Se 0.70 for both items, Sp 1.00; 5 papers missed by both.
+# Pooled, 15 x 15 / 100 = 2.25 would be expected and 5 would look
+# dependent; within the yes / yes group 15 x 15 / 50 = 4.5 are expected.
+recs, hits3 = {}, {}
+for k in range(100):
+    p, yes = f"q{k}", k < 50
+    recs[(p, "x")] = recs[(p, "y")] = dict(reported="yes" if yes else "no")
+    miss_x = yes and (k < 15)
+    miss_y = yes and (k < 5 or 15 <= k < 25)
+    hits3[p] = ([dict(dimension="d", item="X", sentence="s")] if yes and not miss_x else []) + \
+        ([dict(dimension="d", item="Y", sentence="s")] if yes and not miss_y else [])
+pe = pair_errors(recs, hits3, ITEMS2)[0]
+check("pair errors: expected within reference groups",
+      (pe["errors_a"], pe["errors_b"], pe["errors_both"], pe["expected_both"]) == (15, 15, 5, "4.50"),
+      pe)
+check("pair errors: no sign of dependence within groups", float(pe["p_at_least"]) > 0.3, pe)
+check("pair errors: groups listed", pe["by_reference"].startswith("11: 50 papers, 15/15/5"), pe)
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

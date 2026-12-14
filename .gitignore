@@ -1,0 +1,17 @@
+inputs/
+outputs/
+*.pdf
+*.csv
+__pycache__/
+annotation_data/
+*.xlsx
+corpus_data/
+*.xml
+*.nxml
+CLAUDE.local.md
+docs/notes/
+
+# packaging (pip / pipx builds)
+build/
+dist/
+*.egg-info/

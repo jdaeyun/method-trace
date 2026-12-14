@@ -1,0 +1,383 @@
+"""Tests for reading a PDF. The PDF is made here from our own sentences,
+in a temporary folder, and deleted afterwards."""
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+from make_pdf import make_pdf  # noqa: E402
+from pdf_text import Vocabulary, split_sentences  # noqa: E402
+from run import run  # noqa: E402
+
+PAGES = [
+    ["Journal of Made-Up Tests", "Keywords", "synthesis; coding",
+     "Introduction",
+     "Many reviews do not report their tools (Smith et al. 2020). NVivo is",
+     "often named in reviews that cite Thomas and Harden.",
+     "Methods",
+     "Stage 1: line-by-line coding",
+     "We used NVivo 12 for line-by-line cod-",
+     "ing of the included studies. Codes were then grouped",
+     "into descriptive themes in a spread-",
+     "sheet. NVivo 12 (NVivo) also held the patient-",
+     "Doe et al. Page 1"],
+    ["Journal of Made-Up Tests",
+     "navigator notes. Analytical themes were developed by the team, e.g. through",
+     "discussion. We followed Thomas and Harden.4",
+     "Team meetings",
+     "We met every week.",
+     "Results", "We report the themes for each patient and navigator. The analysis continued",
+     "Doe et al. Page 2"],
+    ["Journal of Made-Up Tests",
+     "across pages without a break. A codebook is in the supplement.",
+     "References",
+     "Thomas J, Harden A. Methods for the thematic synthesis. 2008.",
+     "Using NVivo in reviews. 2019.",
+     "Table 1",
+     "Tools used in the included studies: NVivo.",
+     "Doe et al. Page 3"],
+]
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(ok)
+    if not ok:
+        print(f"NG {name} {detail}")
+
+
+check("split: abbreviations",
+      [s for _, s in split_sentences("We used e.g. NVivo (Smith et al. 2020). Then we stopped.")]
+      == ["We used e.g. NVivo (Smith et al. 2020).", "Then we stopped."])
+check("split: superscript citation",
+      [s for _, s in split_sentences("Data went into Dedoose.35 We then met. It was 3.5 Hz.")]
+      == ["Data went into Dedoose.35", "We then met.", "It was 3.5 Hz."])
+check("split: a bracketed citation after a question does not start a sentence",
+      [s for _, s in split_sentences("Were methods described?) [34]. Next one.")]
+      == ["Were methods described?) [34].", "Next one."])
+check("split: abbreviation after a bracket (review of v0.25)",
+      [s for _, s in split_sentences("Coding was done in software (e.g. NVivo). See the steps (Fig. 1) for details.")]
+      == ["Coding was done in software (e.g. NVivo).", "See the steps (Fig. 1) for details."])
+
+vocab = Vocabulary(["We used self-report and patient data. The navigator helped. qualitative "
+                    "as previously agreed, while applying it"])
+for left, right, keep in [("Qual", "itative", False), ("esti", "mates", False),
+                          ("patient", "navigator", True), ("HIV", "related", True),
+                          ("household", "based", True), ("Hallum", "Montes", True),
+                          ("self", "report", True), ("self", "care", True),
+                          ("previously", "validated", True), ("apply", "ing", False)]:
+    check(f"hyphen {left}|{right}", vocab.keep_hyphen(left, right) == keep)
+
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "test-paper.pdf"
+    make_pdf(pdf, PAGES)
+    profile_path = ROOT / "config/profiles/thematic_synthesis.yaml"
+    items, rows = run(profile_path, pdf)
+    _, all_rows = run(profile_path, pdf, all_parts=True)
+
+text = [x["sentence"] for x in items]
+check("running header removed", not any("Made-Up" in s for s in text), text)
+check("footer removed, also when glued to a word",
+      not any("Page" in s or "Doe" in s for s in text), text)
+check("headings found",
+      [x["sentence"] for x in items if x["is_heading"]]
+      == ["Keywords", "Introduction", "Methods", "Stage 1: line-by-line coding",
+          "Team meetings", "Results", "References"],
+      [x["sentence"] for x in items if x["is_heading"]])
+check("parts", [(x["part"], x["sentence"][:12]) for x in items if x["is_heading"]]
+      == [("keywords", "Keywords"), ("introduction", "Introduction"), ("methods", "Methods"),
+          ("methods", "Stage 1: lin"), ("methods", "Team meeting"), ("results", "Results"),
+          ("references", "References")],
+      [(x["part"], x["sentence"]) for x in items if x["is_heading"]])
+check("hyphen at line end joined",
+      "We used NVivo 12 for line-by-line coding of the included studies." in text, text)
+check("broken word joined", "Codes were then grouped into descriptive themes in a spreadsheet."
+      in text, text)
+check("real hyphen kept across pages",
+      any(x["sentence"] == "NVivo 12 (NVivo) also held the patient-navigator notes."
+          and x["page"] == 1 for x in items), text)
+check("sentence across pages",
+      any(x["sentence"] == "The analysis continued across pages without a break."
+          and x["page"] == 2 for x in items), items)
+check("table after references has its own section",
+      any(x["section"] == "Table 1" and "Tools used" in x["sentence"] for x in items), items)
+
+def summary(rs):
+    return sorted((r["item"], r["page"], r["part"], r["section"], r["stage"], r["match"])
+                  for r in rs)
+
+
+S1, S2, S3 = ("Stage 1: line-by-line coding", "Stage 2: descriptive themes",
+              "Stage 3: analytical themes")
+STAGE1 = "Stage 1: line-by-line coding"  # the subsection heading in the test paper
+expected = sorted([
+    (S1, 1, "methods", STAGE1, "stage_1_line_by_line", "Stage 1; line-by-line"),  # the heading
+    (S1, 1, "methods", STAGE1, "stage_1_line_by_line", "line-by-line"),
+    ("NVivo", 1, "methods", STAGE1, "stage_1_line_by_line", "NVivo 12"),
+    (S2, 1, "methods", STAGE1, "stage_2_descriptive", "Codes were then grouped into; descriptive themes"),
+    ("Excel / Spreadsheet", 1, "methods", STAGE1, "stage_2_descriptive", "spreadsheet"),
+    ("NVivo", 1, "methods", STAGE1, "stage_2_descriptive", "NVivo 12; NVivo"),
+    (S3, 2, "methods", STAGE1, "stage_3_analytical", "Analytical themes"),
+    ("Thomas & Harden", 2, "methods", STAGE1, "stage_3_analytical", "Thomas and Harden"),
+    # checking by several people (0.1.0): the sentence and the heading
+    ("Discussed", 2, "methods", STAGE1, "stage_3_analytical", "discussion"),
+    ("Discussed", 2, "methods", "Team meetings", "unassigned", "Team meetings"),
+])
+check("hits (methods only)", summary(rows) == expected, "\n".join(map(str, summary(rows))))
+dropped = sorted(set(summary(all_rows)) - set(expected))
+check("hits outside methods are dropped, and kept with all_parts",
+      [(d[0], d[2]) for d in dropped]
+      == sorted([("NVivo", "introduction"), ("Thomas & Harden", "introduction"),
+                 ("Codebook / Coding tree", "results"), ("NVivo", "references"),
+                 ("NVivo", "tables_figures")]),
+      "\n".join(map(str, dropped)))
+check("tool uses", sorted((r["item"], r["use"]) for r in rows if r["dimension"] == "tools")
+      == [("Excel / Spreadsheet", "analysis"), ("NVivo", "analysis"), ("NVivo", "analysis")],
+      sorted((r["item"], r["use"], r["use_rule"]) for r in rows if r["dimension"] == "tools"))
+check("every tool row has a use basis",
+      all(r["use_basis"] in ("stated", "context", "unspecified", "conflict")
+          for r in all_rows if r["dimension"] == "tools"))
+check("file info", all(r["paper_id"] == "test-paper" and len(r["file_sha256"]) == 64
+                       for r in rows))
+
+# A paper with unnumbered headings and a numbered list of stages in the
+# Methods, a word left alone on a line, and a table column "Methods" that
+# repeats on three pages (code review, v0.15)
+TABLE = ["Study | Methods | Country", "Doe 2019 | Interviews | UK"]
+PAGES2 = [
+    ["Introduction", "Reviews use many tools.", "Methods",
+     "We followed the three stages of thematic synthesis.",
+     "1. Line-by-line coding", "We coded the findings in NVivo 12.",
+     "2. Development of descriptive themes", "Codes were grouped into themes.",
+     "Table 1"] + TABLE + ["The table lists the included studies."],
+    ["3. Generation of analytical themes",
+     "Analytical themes went beyond the", "findings", "of the primary studies.",
+     "Table 2"] + TABLE + ["Rayyan was used to screen the records.",
+                           "The THEMA-", "TIC SYNTHESIS team met weekly.", "End of page."],
+    ["Results", "We found twelve studies.", "Table 3"] + TABLE + ["The results follow."],
+]
+with tempfile.TemporaryDirectory() as tmp:
+    pdf2 = Path(tmp) / "list-paper.pdf"
+    make_pdf(pdf2, PAGES2)
+    items2, rows2 = run(ROOT / "config/profiles/thematic_synthesis.yaml", pdf2)
+part2 = {x["sentence"]: x["part"] for x in items2}
+check("numbered list in Methods stays Methods",
+      part2.get("We coded the findings in NVivo 12.") == "methods"
+      and part2.get("Codes were grouped into themes.") == "methods", items2)
+check("a lone common word does not start a part",
+      any(x["part"] == "methods" and "beyond the findings of the primary" in x["sentence"]
+          for x in items2), items2)
+check("words repeated in the body are kept",
+      [x["sentence"] for x in items2 if x["is_heading"] and x["sentence"] == "Methods"]
+      == ["Methods"] and part2.get("Rayyan was used to screen the records.") == "methods",
+      items2)
+check("Results heading still found", part2.get("We found twelve studies.") == "results", items2)
+check("Methods hits kept", {"NVivo", "Rayyan"} <= {r["item"] for r in rows2},
+      sorted({r["item"] for r in rows2}))
+vocab2 = Vocabulary(["thematic synthesis was used"])
+check("hyphen THEMA|TIC joined in capitals", not vocab2.keep_hyphen("THEMA", "TIC"))
+
+# v0.38: letter-spaced headings, "2 Methods", brackets with "Ltd."
+from pdf_text import common_part, numbered_heading, unspace_heading  # noqa: E402
+check("letter-spaced heading joined", unspace_heading("A B S T R A C T") == "ABSTRACT"
+      and common_part("R E S U L T S") == "results")
+check("mixed-case line not changed", unspace_heading("Data synthesis") == "Data synthesis")
+check("'2 Methods' is a heading", numbered_heading("2 Methods", 1) == ([2], "Methods"))
+check("'7 Holl and Burnett' after section 3 is not", numbered_heading("7 Holl and Burnett", 3) is None)
+check("no split inside brackets after 'Ltd.'",
+      [s for _, s in split_sentences("Coded in NVivo (QSR International Pty Ltd. Version 12). Two authors met.")]
+      == ["Coded in NVivo (QSR International Pty Ltd. Version 12).", "Two authors met."])
+
+# 0.1.0 (external review, December 2026)
+from pdf_text import section_part  # noqa: E402
+check("numbered question is not a heading", numbered_heading("2. What helps people stay?", 1) is None)
+check("numbered common heading after a long list resets the count",
+      numbered_heading("3 | RESULTS", 7) == ([3], "RESULTS"))
+check("numbered other heading after a long list is still not taken",
+      numbered_heading("3 | Holl and Burnett", 7) is None)
+check("methods-like heading after keywords starts methods",
+      section_part("Search strategy", "keywords", None) == "methods")
+check("Summary inside the Methods stays in the Methods",
+      section_part("Summary", "methods", None) == "methods"
+      and section_part("Summary", "unknown", None) == "abstract")
+from pdf_text import join_heading_lines  # noqa: E402
+H = {"key": ("Bold", 10.0), "styled": True}
+joined, _ = join_heading_lines([(2, "2.1 | SEARCH STRATEGY AND"), (2, "SUMMARY"),
+                                (2, "We searched three databases for papers.")],
+                               [H, H, {"key": ("Reg", 10.0), "styled": False}])
+check("a heading line that runs on joins a part name",
+      joined[0] == (2, "2.1 | SEARCH STRATEGY AND SUMMARY"), joined)
+joined, _ = join_heading_lines([(2, "2.1 | SEARCH STRATEGY"), (2, "RESULTS")], [H, H])
+check("a part name after a complete heading line is not joined", len(joined) == 2, joined)
+
+# 0.1.0: table text in the running text (made-up rows)
+from pdf_text import mark_table_text  # noqa: E402
+table_rows = [{"part": "methods", "section": "Data extraction", "is_heading": False, "sentence": s}
+              for s in ("Smith 12 34 RCT UK NVivo was used.", "Norway 16 - FG NVivo", "We used NVivo 12 - QSR.",
+                        "Table 2 (continued) Study Country Design Participants Findings",
+                        "In 2019 and 2020 two reviewers coded 12 studies in NVivo.",
+                        "Table 2 lists the included studies.")]
+mark_table_text(table_rows)
+check("table-like sentences moved to tables_figures, prose kept",
+      [r["part"] for r in table_rows] == ["tables_figures", "tables_figures", "methods", "tables_figures", "methods", "methods"],
+      table_rows)
+
+# Review (December 2026): edge cases of the table rule
+from pdf_text import table_continued_like, table_row_like  # noqa: E402
+for text in ("2.1 - STAGE 1: LINE-BY-LINE CODING", "2.3 - DATA SYNTHESIS", "2.4 \u2013 STUDY SELECTION",
+             "CASP \u2013 2 reviewers appraised 15 studies independently.",
+             "MMAT - 2 authors independently assessed all 12 studies."):
+    check(f"not a table row: {text}", not table_row_like(text))
+for text in ("Stage 1: line-by-line coding (continued)", "2.4 Data synthesis (continued)"):
+    check(f"not a continued table: {text}", not table_continued_like(text))
+moved = [dict(part="methods", section="Quality appraisal", is_heading=True,
+              sentence="Quality appraisal"),
+         dict(part="methods", section="Norway 16 - FG", is_heading=True, sentence="Norway 16 - FG"),
+         dict(part="methods", section="Norway 16 - FG", is_heading=False,
+              sentence="Two reviewers appraised the studies independently."),
+         dict(part="methods", section="2.3 Data synthesis", is_heading=True,
+              sentence="2.3 Data synthesis"),
+         dict(part="methods", section="2.3 Data synthesis", is_heading=False,
+              sentence="Codes were grouped.")]
+mark_table_text(moved)
+check("a table row read as a heading is moved, and the text after it gets the section back",
+      [(r["part"], r["section"], r["is_heading"]) for r in moved] == [
+          ("methods", "Quality appraisal", True),
+          ("tables_figures", "Table text (PDF)", False),
+          ("methods", "Quality appraisal", False),
+          ("methods", "2.3 Data synthesis", True),
+          ("methods", "2.3 Data synthesis", False)], moved)
+
+# Review (December 2026): other names of the contributions section
+import yaml  # noqa: E402
+from matcher import rx  # noqa: E402
+contrib = yaml.safe_load((Path(__file__).resolve().parent.parent / "config/profiles/thematic_synthesis.yaml")
+                         .read_text(encoding="utf-8"))["dimension_sections"]["checking"]
+for title in ("5. Authors' contributions", "6 | AUTHOR CONTRIBUTIONS", "CRediT author statement",
+              "CRediT authorship contribution statement", "Author roles",
+              "Contributions of the authors"):
+    check(f"contributions section: {title}", bool(rx(contrib).search(title))
+          and section_part(title, "discussion", None) == "back_matter"
+          if not title[0].isdigit() else bool(rx(contrib).search(title)))
+check("not contributions: Contributor information",
+      not rx(contrib).search("Contributor information"))
+
+# Tables, figures and captions found by layout (pdf_layout)
+from make_pdf import make_layout_pdf  # noqa: E402
+BODY = [
+    "We searched four databases and screened the records in Rayyan.",
+    "The included studies are listed in Table 1 and the stages are in",
+    "Figure 1, which shows how the codes were grouped into themes.",
+]
+LAYOUT = [[("text", 72, 780, 12, "Methods")]
+          + [("text", 72, 760 - 14 * k, 10, t) for k, t in enumerate(BODY)]
+          + [("text", 72, 700, 8, "Table 1. Characteristics of the included studies"),
+             ("text", 72, 688, 8, "Study"), ("text", 200, 688, 8, "Country"),
+             ("text", 300, 688, 8, "Analysis"),
+             ("text", 72, 678, 8, "Doe 2019"), ("text", 200, 678, 8, "UK"),
+             ("text", 300, 678, 8, "Grounded theory"),
+             ("text", 72, 650, 10, "Two reviewers coded the studies independently and met"),
+             ("text", 72, 636, 10, "weekly to discuss the codes until they agreed on all of them."),
+             ("rect", 70, 520, 300, 90),
+             ("text", 90, 580, 8, "Coded line by line in EPPI-Reviewer"),
+             ("text", 90, 560, 8, "Descriptive themes"),
+             ("text", 72, 505, 8, "Figure 1. Stages of the synthesis"),
+             ("text", 72, 480, 10, "The analytical themes were discussed by the whole team."),
+             ("text", 72, 466, 10, "Table 1 shows that most studies used interviews with staff.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    lpdf = Path(tmp) / "layout.pdf"
+    make_layout_pdf(lpdf, LAYOUT)
+    from pdf_text import extract_sentences  # noqa: E402
+    lrows = extract_sentences(lpdf)
+    litems, lhits = run(ROOT / "config/profiles/thematic_synthesis.yaml", lpdf)
+where = {r["sentence"]: (r["part"], r["section"]) for r in lrows}
+check("table caption and rows leave the Methods",
+      where.get("Doe 2019 UK Grounded theory", ("",))[0] == "tables_figures"
+      and where.get("Table 1.", ("", ""))[1].startswith("Table 1."), lrows)
+check("running text after the table stays in the Methods",
+      where.get("Two reviewers coded the studies independently and met weekly to discuss "
+                "the codes until they agreed on all of them.", ("",))[0] == "methods", lrows)
+check("text inside a figure goes to the figure's caption",
+      where.get("Coded line by line in EPPI-Reviewer", ("", ""))
+      == ("tables_figures", "Figure 1. Stages of the synthesis"), lrows)
+check("'Table 1 shows ...' is not a caption",
+      where.get("Table 1 shows that most studies used interviews with staff.", ("",))[0]
+      == "methods", lrows)
+check("table text gives no Methods hit; the cited figure's text is kept",
+      "Grounded theory" not in {r["item"] for r in lhits}
+      and any(r["item"] == "EPPI-Reviewer" and r["part"] == "tables_figures" for r in lhits),
+      sorted((r["item"], r["part"]) for r in lhits))
+
+# Headings by font (pdf_layout styles): a numbered line set in the
+# running-text font is a list item; a heading over two lines is joined
+FONTS = [[("text", 72, 780, 10, "1. Introduction", "bold"),
+          ("text", 72, 766, 10, "Qualitative evidence syntheses are used more and more in health care."),
+          ("text", 72, 752, 10, "We set out to review how nurses experience the handover of patients."),
+          ("text", 72, 730, 10, "2. Methods", "bold"),
+          ("text", 72, 716, 10, "The review followed the three stages of a thematic synthesis study."),
+          ("text", 72, 702, 10, "3. Coding the included studies"),
+          ("text", 72, 688, 10, "The findings of each study were coded line by line in NVivo 12 by"),
+          ("text", 72, 674, 10, "two reviewers, who then met to compare the codes and the themes."),
+          ("text", 72, 652, 10, "3. RESULTS OF THE SEARCH AND", "bold"),
+          ("text", 72, 638, 10, "THE INCLUDED STUDIES", "bold"),
+          ("text", 72, 624, 10, "We found twelve studies from six countries, most of them in hospitals.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    fpdf = Path(tmp) / "fonts.pdf"
+    make_layout_pdf(fpdf, FONTS)
+    frows = extract_sentences(fpdf)
+fwhere = {r["sentence"]: r for r in frows}
+coded = [r for r in frows if "findings of each study were coded" in r["sentence"]]
+check("a numbered line in the running-text font is not a heading",
+      bool(coded) and coded[0]["part"] == "methods" and coded[0]["section"] == "2. Methods",
+      [(r["part"], r["section"], r["sentence"]) for r in frows])
+check("a heading over two lines in the heading font is joined",
+      bool(fwhere.get("3. RESULTS OF THE SEARCH AND THE INCLUDED STUDIES", {}).get("is_heading"))
+      and fwhere["We found twelve studies from six countries, most of them in hospitals."]["section"]
+      == "3. RESULTS OF THE SEARCH AND THE INCLUDED STUDIES",
+      [(r["part"], r["sentence"]) for r in frows if r["is_heading"]])
+
+# The paper's part-heading style: a part name in another style, inside a
+# part and before that part's own heading, is a subsection
+LONG = "The included studies were read several times by the two authors of this review."
+STYLES = [[("text", 72, 780, 12, "Introduction", "bold"),
+           ("text", 72, 764, 10, LONG),
+           ("text", 72, 740, 12, "Methods", "bold"),
+           ("text", 72, 724, 10, LONG),
+           ("text", 72, 702, 10, "Results"),
+           ("text", 72, 688, 10, "The findings were coded line by line in NVivo 12 by both of us."),
+           ("text", 72, 674, 10, LONG)],
+          [("text", 72, 780, 12, "Results", "bold"),
+           ("text", 72, 764, 10, LONG),
+           ("text", 72, 740, 12, "Discussion", "bold"),
+           ("text", 72, 724, 10, LONG)]]
+with tempfile.TemporaryDirectory() as tmp:
+    spdf = Path(tmp) / "styles.pdf"
+    make_layout_pdf(spdf, STYLES)
+    srows = extract_sentences(spdf)
+nvivo = [r for r in srows if "NVivo" in r["sentence"]]
+check("a part name in another style before the part's own heading is a subsection",
+      bool(nvivo) and nvivo[0]["part"] == "methods" and nvivo[0]["section"] == "Results"
+      and [r["part"] for r in srows if r["sentence"] == "Results" and r["page"] == 2] == ["results"],
+      [(r["page"], r["part"], r["section"], r["sentence"][:30]) for r in srows])
+
+# An abstract without an "Abstract" heading: labels in the text on page 1
+from pdf_text import mark_unheaded_abstract  # noqa: E402
+ab = [dict(page=1, part="unknown", is_heading=False, sentence=t) for t in (
+    "A Review of Reviews", "Background.", "Many patients wait too long.", "Methods.",
+    "We searched five databases.", "Results.", "We found ten studies.", "Conclusions.",
+    "Waiting is common.", "It harms patients.", "Waiting times are long in many countries.",
+    "One study found this.", "Another did not.")]
+mark_unheaded_abstract(ab)
+check("an abstract without a heading: from the first label to 3 sentences after the last",
+      [r["part"] for r in ab] == ["unknown"] + ["abstract"] * 10 + ["unknown"] * 2,
+      [r["part"] for r in ab])
+one = [dict(page=1, part="unknown", is_heading=False, sentence=t)
+       for t in ("Methods: we searched.", "Methods: we coded.", "More text.")]
+mark_unheaded_abstract(one)
+check("one kind of label is not an abstract", all(r["part"] == "unknown" for r in one))
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

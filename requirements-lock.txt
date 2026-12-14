@@ -1,0 +1,6 @@
+# Exact versions used for the evaluations (round 1, round 2) and the
+# reference-standard comparisons, Python 3.13. Install these to repeat
+# the reported numbers: python -m pip install -r requirements-lock.txt
+PyYAML==6.0.3
+openpyxl==3.1.5
+pypdfium2==5.14.0

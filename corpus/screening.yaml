@@ -1,0 +1,104 @@
+# Eligibility criteria and screening hints for the corpus.
+# The criteria are decisions by the user (December 2026). The hints are
+# simple word searches that help a person screen; they decide nothing.
+# 0.1.0 is the first release (before it: up to 0.6.0)
+version: "0.1.0"
+
+criteria:
+  include: >-
+    A qualitative evidence synthesis (a review that synthesises findings of
+    qualitative studies) that calls its own synthesis method "thematic
+    synthesis". A mixed-methods review counts if its qualitative part is
+    called thematic synthesis.
+  exclude:
+    - Scoping reviews.
+    - Primary studies (interviews, focus groups and so on), even if they
+      cite Thomas & Harden.
+    - Reviews that do not call their method thematic synthesis (for example
+      meta-ethnography, framework synthesis, narrative synthesis, or
+      "thematic analysis" only).
+    - Editorials, commentaries, method papers and guidance (for example
+      ENTREQ).
+    - Protocols (they say what a review will do, not how it was reported;
+      decision by the user, December 2026).
+    - Reviews that apply thematic synthesis to material that is not
+      qualitative research (decision by the user, December 2026), for
+      example process evaluation data from trials that are mostly
+      quantitative, policy documents, guidelines, opinion pieces, or grey
+      literature.
+    - Reviews whose thematic synthesis is combined with the authors' own
+      primary data (for example a review plus a staff survey).
+    - Framework thematic synthesis (thematic framework synthesis), excluded
+      for now; check the full text to see which method was used.
+    - Papers not in English.
+  name_in_body: >-
+    Decision by the user (criteria 0.4.0, December 2026). "Methods" here
+    means the part that says how the review was done, wherever it is
+    placed (a method paragraph at the start of the Results counts). If the
+    method is called thematic synthesis only outside the Methods (abstract,
+    introduction, results, discussion), the paper is included only if its
+    Methods (a) cite Thomas & Harden (2008) as the source of the analysis
+    the review did (in the sentence that describes the analysis; a citation
+    in another context does not count; other papers by the same group,
+    such as Lucas et al. 2007, do not count), or (b) describe the steps
+    proper to thematic synthesis: descriptive themes developed into
+    analytical themes (stage 2 or 3; line-by-line coding alone is not
+    enough, as other methods use it too). It is excluded if its Methods
+    clearly use another method as the main one (for example narrative
+    synthesis, or thematic analysis after Braun & Clarke), or if neither
+    (a) nor (b) holds (reason not_called_thematic_synthesis). Record the
+    basis in the column inclusion_basis. Because (a) and (b) are also
+    items the tool measures, the map gets a sensitivity analysis without
+    the papers included this way.
+  sample_frame: >-
+    Works in OpenAlex that cite Thomas & Harden (2008) and have a PubMed
+    Central id. Development corpus: published 2010-2015, full text from
+    Europe PMC (open access subset only), all works screened. Evaluation
+    round 2 (criteria 0.5.0, December 2026): published 2016-2020, full
+    text from the PMC Article Datasets on AWS; works are screened year by
+    year in a fixed random order (column rank, corpus/order_frame.py, seed
+    2016) until 20 papers of that year are included; rank order must be
+    kept (do not skip papers). The criteria are the same as in 0.4.0.
+
+inclusion_basis:
+  - methods_name                  # the Methods call the method thematic synthesis
+  - outside_methods_citation      # named elsewhere only; rule (a)
+  - outside_methods_procedure     # named elsewhere only; rule (b)
+  - outside_methods_both          # named elsewhere only; rules (a) and (b)
+
+exclude_reasons:
+  - not_evidence_synthesis
+  - no_qualitative_synthesis
+  - not_called_thematic_synthesis
+  - scoping_review
+  - protocol
+  - ts_on_non_qualitative_material
+  - combined_with_primary_data
+  - framework_thematic_synthesis
+  - not_english
+  - editorial_or_method_paper
+  - no_full_text
+  - other
+
+# Hints. Patterns ignore case.
+hints:
+  thematic_synthesis: '\bthematic(al)?\s+(meta-?)?synthes[ie]s\b'
+  scoping: '\bscoping\s+(review|study|exercise)\b'
+  mixed_methods: '\bmixed[\s-]+methods?\b|\bmulti-?method\b'
+  review: '\b(systematic\s+review|review|synthesis|meta-?synthesis|meta-?ethnography|evidence\s+synthesis)\b'
+  protocol: '\bprotocol\b'
+
+# Automatic exclusion (decision by the user, December 2026, criteria
+# 0.6.0). These rules only exclude; they never include. A paper that no
+# rule excludes is screened by a person. A rule that needs the full text
+# is not used when the full text could not be read (fewer than
+# min_body_sentences sentences outside title, abstract and references).
+# Measure the miss rate on a random sample of excluded papers.
+auto_exclude:
+  min_body_sentences: 30
+  title_rules:
+    protocol: '\b(study|review|research|trial)\s+protocol\b|\bprotocols?\s+(for|of)\b|^\s*protocol\b|:\s*(an?\s+|the\s+)?protocol\b|\bprotocol\s*$'
+    scoping_review: '\bscoping\s+reviews?\b'
+  full_text_rules:
+    no_thematic_synthesis: thematic_synthesis   # the hint pattern found nowhere (title, abstract, full text; references left out)
+

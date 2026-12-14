@@ -1,0 +1,552 @@
+# Items for the reference standard ("gold standard").
+# A person reads each paper and records, for each item, whether it is
+# reported. We compare these records with the tool's output to measure
+# recall and precision.
+#
+# Scope: only the part of the paper that says how the review was done
+# (usually Methods), and figures and tables that this part cites (e.g. a
+# figure of the analysis steps). Checking items also count the Authors'
+# contributions section when it says who did a step. "Methods" means the
+# section headed as such (decision by the user, evaluation round 1): if an
+# item is reported only outside it (e.g. the synthesis described under a
+# Results heading), record reported = no and outside_methods = yes, so the
+# effect of this scope can be counted. Ignore the abstract, introduction,
+# results, discussion, reference list and tables of included studies.
+#
+# reported: yes, no, unclear, or n/a. n/a means the item cannot apply to
+# this paper (e.g. "cites Thomas & Harden" for Thomas & Harden 2008
+# itself). n/a rows are left out of all counts.
+#
+# Fields:
+#   id           short name, used in the records
+#   group        tools, stages, citations, guidelines, registration,
+#                appraisal, other_methods, outputs, assessments, flags,
+#                synthesised_data, checking, q_markers
+#   label        what the item is
+#   reported_if  when to record "yes"
+#   not_if       cases that do not count
+#   tool_output  which rows of the tool's hits.csv match this item (in words)
+#   match        the same, for annotation/compare.py: dimension, and item or
+#                use (dimension alone: any item of it). A tool row with several uses ("reference_management|
+#                screening") matches each of them.
+#   status       active (the tool looks for it), draft (not in the tool yet) or
+#                retired (kept for old workbooks; not scored, not in new ones)
+#   orientation  q_markers only: small_q, big_q, or procedure
+#   stage        checking only: selection or analysis
+#   person_decides  true: the tool shows the evidence, a person decides;
+#                the map never puts the item in tier auto or map, whatever
+#                its measured accuracy (decision by the user)
+#   renamed_from earlier ids of this item; upgrade_workbook.py moves their
+#                filled rows here and asks you to check them
+#
+# Tool items: record "yes" only if the paper shows what the tool was used
+# for, and say how in the use_basis column of the workbook:
+#   stated   the sentence that names the tool also names the step
+#   context  only the section heading or the sentences around it show the step
+# Do not guess. If you would have to guess the step, the tool belongs to
+# tool_use_unspecified instead. One tool can be used for several steps
+# ("duplicates were removed before screening using Covidence"): record it
+# under each of them.
+
+# 0.1.0 is the first release (before it: up to 0.7.0; workbooks made
+# before the release show the old numbers, e.g. 0.6.1)
+version: "0.1.0"
+
+items:
+  # --- Tools, by what they were used for ---
+  - id: tool_reference_management
+    group: tools
+    label: Tool for managing references or removing duplicates
+    reported_if: The paper names software used to store references or remove duplicates (e.g. EndNote, Zotero).
+    not_if: The paper only says duplicates were removed, without naming software.
+    tool_output: dimension tools, use reference_management
+    match: {dimension: tools, use: reference_management}
+    status: active
+  - id: tool_screening
+    group: tools
+    label: Tool for screening records
+    reported_if: The paper names software used to screen titles, abstracts or full texts (e.g. Covidence, Rayyan, a spreadsheet).
+    not_if: The paper only describes screening, without naming software.
+    tool_output: dimension tools, use screening
+    match: {dimension: tools, use: screening}
+    status: active
+  - id: tool_data_extraction
+    group: tools
+    label: Tool for data extraction
+    reported_if: The paper names software or a spreadsheet used to extract or chart data from the included studies (study details such as design, participants, context). Taking the findings text into software to code it is analysis (tool_analysis), not data extraction. Exception (items 0.5.5) - the paper says study characteristics (participants, setting and so on) were extracted as NVivo case attributes (or classifications); then record it here as well.
+    not_if: A data extraction form is mentioned, but not the software it was made in.
+    tool_output: dimension tools, use data_extraction
+    match: {dimension: tools, use: data_extraction}
+    status: active
+  - id: tool_quality_appraisal
+    group: tools
+    label: Tool for recording quality appraisal
+    reported_if: The paper names software used to record or manage the appraisal.
+    not_if: Only the appraisal checklist is named (e.g. CASP). A checklist is not software.
+    tool_output: dimension tools, use quality_appraisal
+    match: {dimension: tools, use: quality_appraisal}
+    status: active
+  - id: tool_analysis
+    group: tools
+    label: Tool for coding or analysis
+    reported_if: The paper names software or a manual method used to code or analyse the findings (e.g. NVivo, coding by hand). Taking the findings (or the text, or the results) of the studies into software counts here when the sentences around it describe coding or thematic analysis ("findings were extracted verbatim and imported into NVivo", then coded) - use_basis context, or stated if the same sentence says so. Not data extraction (items 0.5.5). Definition a (items 0.7.0, decision by the user after evaluation round 2) - taking the findings into analysis software is analysis in itself, even if the paper says "extracted into"; use_basis context unless the same sentence names the coding.
+    not_if: The paper says software was "used for the review" or "to manage the data" without saying for which step (record it under tool_use_unspecified).
+    tool_output: dimension tools, use analysis
+    match: {dimension: tools, use: analysis}
+    status: active
+  - id: tool_record_keeping
+    group: tools
+    label: Tool for keeping a record of the work
+    reported_if: The paper names software used to keep a record of the review process, such as keeping track of studies or decisions, documenting decisions, a log, an audit trail or a reflexive journal (e.g. "kept a log of reflexive questions within NVivo"; "all screening decisions were documented using EPPI-Reviewer").
+    not_if: Software only "used to manage the data" (record it under tool_use_unspecified). Documenting screening decisions in software is record keeping, not tool_screening, unless the paper says the screening itself was done in it. Keeping track of studies does not by itself mean the software was used to extract data or appraise quality; record those only if the paper says the step was done in it.
+    tool_output: dimension tools, use record_keeping
+    match: {dimension: tools, use: record_keeping}
+    status: active
+  - id: tool_use_unspecified
+    group: tools
+    label: Tool named, but not what it was used for
+    reported_if: The paper names a tool but does not say for which step it was used, not even in the heading or the sentences around it (e.g. "Data were managed in NVivo", "We used Covidence"). Also the text or findings of the studies imported into software with no analysis or extraction described in that sentence or the sentences around it (items 0.5.5).
+    not_if: The step can be seen from the heading or the sentences around it (then record the tool under that step, with use_basis context).
+    tool_output: dimension tools, use unspecified (use_basis unspecified)
+    match: {dimension: tools, use: unspecified}
+    status: active
+
+  # --- Stages of thematic synthesis (Thomas & Harden 2008) ---
+  - id: stage_1
+    group: stages
+    label: "Stage 1: line-by-line coding"
+    reported_if: The paper describes coding the findings line by line, or free codes.
+    not_if: The paper only says the data were "coded", with no sign of line-by-line or free coding.
+    tool_output: 'dimension stages, item "Stage 1: line-by-line coding"'
+    match: {dimension: stages, item: "Stage 1: line-by-line coding"}
+    status: active
+  - id: stage_2
+    group: stages
+    label: "Stage 2: descriptive themes"
+    reported_if: The paper describes grouping codes into descriptive themes.
+    not_if: The paper only says themes were developed, without the descriptive stage.
+    tool_output: 'dimension stages, item "Stage 2: descriptive themes"'
+    match: {dimension: stages, item: "Stage 2: descriptive themes"}
+    status: active
+  - id: stage_3
+    group: stages
+    label: "Stage 3: analytical themes"
+    reported_if: The paper describes developing analytical themes that go beyond the included studies. "Interpretive themes" count, and so does a description of the method's steps that includes this stage, even if written in general terms with a citation ("this involves ... going beyond the original studies").
+    not_if: The paper only lists themes in the results.
+    tool_output: 'dimension stages, item "Stage 3: analytical themes"'
+    match: {dimension: stages, item: "Stage 3: analytical themes"}
+    status: active
+
+  # --- Citations, guidelines, outputs, flags ---
+  - id: cites_thomas_harden
+    group: citations
+    label: Cites Thomas & Harden (2008) for the method
+    reported_if: The methods cite Thomas and Harden, by name or by reference number ("[37]", a superscript).
+    not_if: The citation is only in the introduction or discussion. Use n/a for Thomas & Harden (2008) itself.
+    tool_output: dimension citations, item "Thomas & Harden"
+    match: {dimension: citations, item: "Thomas & Harden"}
+    # retired (decision by the user, after evaluation round 2): the corpus
+    # is built from papers that cite Thomas & Harden 2008, so this is a
+    # condition of the sample frame, not a finding. Kept so that old
+    # workbooks still read; not scored, not in new workbooks.
+    status: retired
+  - id: guideline_entreq
+    group: guidelines
+    label: ENTREQ reporting guideline
+    reported_if: The paper says it followed or reported according to ENTREQ.
+    not_if: ""
+    tool_output: dimension guidelines, item ENTREQ
+    match: {dimension: guidelines, item: "ENTREQ"}
+    status: active
+  - id: output_codebook
+    group: outputs
+    label: Codebook or coding framework
+    reported_if: The paper says a codebook, coding tree or coding framework was made or used.
+    not_if: ""
+    tool_output: dimension outputs, item "Codebook / Coding tree"
+    match: {dimension: outputs, item: "Codebook / Coding tree"}
+    status: active
+  - id: output_thematic_map
+    group: outputs
+    label: Thematic map or model
+    reported_if: The paper says a thematic map, network, conceptual model or another diagram or model of how the themes relate was made by the review (e.g. "diagramming was used to explore links between themes", a "rich picture", "analytic themes were developed to build a model", a figure of themes with linking arrows) (items 0.5.5).
+    not_if: A figure of the search results (PRISMA flow diagram) only, or a model taken from elsewhere (an existing framework or theory) and not built by the review.
+    tool_output: dimension outputs, item "Thematic map / Model"
+    match: {dimension: outputs, item: "Thematic map / Model"}
+    status: active
+  - id: confidence_cerqual
+    group: assessments
+    label: GRADE-CERQual (confidence in the findings)
+    reported_if: The paper says confidence in the review findings was assessed with GRADE-CERQual (or CERQual).
+    not_if: CERQual is named only as something not done, or only in the discussion.
+    tool_output: dimension assessments, item GRADE-CERQual
+    match: {dimension: assessments, item: "GRADE-CERQual"}
+    status: active
+  - id: flag_meta_ethnography_terms
+    group: flags
+    label: Meta-ethnography terms used
+    reported_if: "The methods use terms from meta-ethnography (first-, second- or third-order constructs, reciprocal translation, line of argument). First / second-order constructs count (decision by the user, December 2026)."
+    not_if: "\"First / second order themes\": these are thematic synthesis words (probably misused), not meta-ethnography terms (definition d, items 0.7.0)."
+    tool_output: dimension flags, item "Meta-ethnography terms used"
+    match: {dimension: flags, item: "Meta-ethnography terms used"}
+    status: active
+
+  # --- Added in items 0.6.0 (decisions by the user, December 2026) ---
+  - id: guideline_prisma
+    group: guidelines
+    label: "PRISMA named or cited"
+    reported_if: "The methods name PRISMA (the statement, checklist, flow diagram, or a variant such as PRISMA-P or PRISMA-ScR) or cite it by name or number."
+    not_if: "PRISMA only in the abstract, discussion or the figure itself with no mention in the methods text (but a flow diagram cited from the methods counts)."
+    tool_output: "dimension guidelines, item PRISMA"
+    match: {dimension: guidelines, item: "PRISMA"}
+    status: active
+  - id: registration
+    group: registration
+    label: "Protocol registered or published"
+    reported_if: "The paper says the review protocol was registered (PROSPERO, a CRD42 number, OSF, INPLASY, Research Registry, or another registry) or published."
+    not_if: "Registration only in the abstract or the back matter (record no, outside_methods yes); a protocol that is only mentioned as planned to be written."
+    tool_output: "any row of dimension registration"
+    match: {dimension: registration}
+    status: active
+  - id: appraisal_tool_named
+    group: appraisal
+    label: "Quality appraisal checklist or criteria named"
+    reported_if: "The paper names, or cites, the checklist or criteria used to appraise the included studies (e.g. CASP, JBI, MMAT, COREQ or SRQR used for appraisal, Hawker et al., Kmet et al., Wallace et al., NICE checklist, EPPI-Centre criteria, Spencer et al., Walsh & Downe, Dixon-Woods et al.). Write the names in evidence_note."
+    not_if: "Appraisal said to be done with no checklist or criteria named; criteria made by the reviewers with no source; COREQ or SRQR named only as the reporting guideline of this review; GRADE-CERQual (see confidence_cerqual)."
+    tool_output: "any row of dimension appraisal_tools"
+    match: {dimension: appraisal_tools}
+    status: active
+  - id: appraisal_excluded
+    group: appraisal
+    label: "Studies excluded on quality"
+    reported_if: "The paper says studies were excluded because of their quality or rigour (after appraisal)."
+    not_if: "Exclusion for other reasons; a plan to exclude that the paper says was not used."
+    tool_output: "dimension appraisal_use, item \"Excluded on quality\""
+    match: {dimension: appraisal_use, item: "Excluded on quality"}
+    status: active
+  - id: appraisal_not_excluded
+    group: appraisal
+    label: "Studies not excluded on quality"
+    reported_if: "The paper says no studies were excluded on quality, or that the appraisal was not used to exclude studies."
+    not_if: "The paper says nothing about using the appraisal (record no; the map counts 'description only' as neither of the two)."
+    tool_output: "dimension appraisal_use, item \"Not excluded on quality\""
+    match: {dimension: appraisal_use, item: "Not excluded on quality"}
+    status: active
+  - id: appraisal_sensitivity
+    group: appraisal
+    label: "Sensitivity analysis on quality"
+    reported_if: "The paper says the synthesis was checked with and without lower-quality studies (a sensitivity analysis on quality), or that quality was used to weight the contribution of studies to the synthesis (say which in the comment)."
+    not_if: "A sensitivity analysis of a quantitative meta-analysis only."
+    tool_output: "dimension appraisal_use, item \"Sensitivity analysis\""
+    match: {dimension: appraisal_use, item: "Sensitivity analysis"}
+    status: active
+  - id: other_braun_clarke
+    group: other_methods
+    label: "Cites Braun & Clarke"
+    reported_if: "The methods cite Braun & Clarke (thematic analysis: 2006 or later works), by name or number."
+    not_if: "Cited only in the introduction or discussion."
+    tool_output: "dimension other_methods, item \"Braun & Clarke\""
+    match: {dimension: other_methods, item: "Braun & Clarke"}
+    status: active
+  - id: other_meta_ethnography
+    group: other_methods
+    label: "Names meta-ethnography or cites Noblit & Hare"
+    reported_if: "The methods name meta-ethnography or cite Noblit & Hare (1988), for any purpose (method used, borrowed from, or compared with). The terms (third-order constructs and so on) are flag_meta_ethnography_terms."
+    not_if: "Only in the introduction or discussion; included studies that were meta-ethnographies (e.g. in a table of studies); named only as a method that was not chosen (\"meta-ethnography was unsuitable\"; definition c, items 0.7.0)."
+    tool_output: "dimension other_methods, item \"Meta-ethnography\""
+    match: {dimension: other_methods, item: "Meta-ethnography"}
+    status: active
+  - id: other_framework
+    group: other_methods
+    label: "Names framework synthesis or analysis (incl. best fit)"
+    reported_if: "The methods name framework synthesis, best fit framework synthesis, framework analysis / method / approach, or cite their sources (Carroll et al.; Oliver, Brunton et al.; Ritchie & Spencer; Gale et al.)."
+    not_if: "A conceptual or theoretical framework used without naming the framework method."
+    tool_output: "dimension other_methods, item \"Framework synthesis / analysis\""
+    match: {dimension: other_methods, item: "Framework synthesis / analysis"}
+    status: active
+  - id: other_meta_aggregation
+    group: other_methods
+    label: "Names meta-aggregation (JBI)"
+    reported_if: "The methods name meta-aggregation (meta-aggregative approach) or cite its JBI guidance (Hannes & Lockwood; Lockwood et al.)."
+    not_if: "JBI named only as the appraisal checklist (that is appraisal_tool_named)."
+    tool_output: "dimension other_methods, item \"Meta-aggregation\""
+    match: {dimension: other_methods, item: "Meta-aggregation"}
+    status: active
+  - id: other_cis
+    group: other_methods
+    label: "Names critical interpretive synthesis"
+    reported_if: "The methods name critical interpretive synthesis or cite its source paper, Dixon-Woods et al. 2006 (BMC Medical Research Methodology, \"Conducting a critical interpretive synthesis of the literature on access to healthcare by vulnerable groups\"), for any purpose."
+    not_if: "Other papers by Dixon-Woods et al. (e.g. 2006 Qualitative Research, \"How can systematic reviews incorporate qualitative research? A critical perspective\"; 2004 appraisal prompts) (items 0.6.1, decision by the user)."
+    tool_output: "dimension other_methods, item \"Critical interpretive synthesis\""
+    match: {dimension: other_methods, item: "Critical interpretive synthesis"}
+    status: active
+  - id: other_narrative_synthesis
+    group: other_methods
+    label: "Names narrative synthesis"
+    reported_if: "The methods name narrative synthesis or cite Popay et al. (2006), for any part of the review (also the quantitative part of a mixed-methods review: say so in the comment)."
+    not_if: ""
+    tool_output: "dimension other_methods, item \"Narrative synthesis\""
+    match: {dimension: other_methods, item: "Narrative synthesis"}
+    status: active
+  - id: other_meta_summary
+    group: other_methods
+    label: "Names meta-summary or cites Sandelowski & Barroso"
+    reported_if: "The methods name qualitative meta-summary or cite Sandelowski & Barroso (2007, Handbook)."
+    not_if: "The word metasynthesis used as a general name for qualitative synthesis."
+    tool_output: "dimension other_methods, item \"Meta-synthesis / meta-summary (Sandelowski & Barroso)\""
+    match: {dimension: other_methods, item: "Meta-synthesis / meta-summary (Sandelowski & Barroso)"}
+    status: active
+  - id: other_content_analysis
+    group: other_methods
+    label: "Names content analysis"
+    reported_if: "The methods name content analysis (of any kind) or cite Hsieh & Shannon or Elo & Kyngas."
+    not_if: "Content analysis done in the included studies."
+    tool_output: "dimension other_methods, item \"Content analysis\""
+    match: {dimension: other_methods, item: "Content analysis"}
+    status: active
+  - id: other_grounded_theory
+    group: other_methods
+    label: "Names grounded theory"
+    reported_if: "The methods name grounded theory or cite its sources (Glaser & Strauss; Strauss & Corbin; Charmaz), for any purpose, as for other_meta_ethnography: also in the lineage of thematic synthesis (\"draws on meta-ethnography and grounded theory\"; definition b, items 0.7.0)."
+    not_if: "Grounded theory used in the included studies; constant comparison alone (not named as grounded theory)."
+    tool_output: "dimension other_methods, item \"Grounded theory\""
+    match: {dimension: other_methods, item: "Grounded theory"}
+    status: active
+
+  # --- What was synthesised (decision by the user, December 2026) ---
+  # Categories agreed: (1) all results / findings text, (2) participant
+  # quotes only, (3) authors' interpretations only, (4) quotes and
+  # interpretations, (5) not stated. Recorded as three yes / no items:
+  # (1) = data_all_findings_text yes; otherwise (4) = quotes and
+  # interpretations yes, (2) = quotes only, (3) = interpretations only,
+  # (5) = all three no. The tool shows evidence; tiers come from the
+  # evaluation (annotated from the 2021-2025 sample on; older workbooks
+  # do not have these rows and are not scored on them).
+  - id: data_all_findings_text
+    group: synthesised_data
+    label: Synthesised all results / findings text of the included studies
+    reported_if: "The methods say that all text (or all data) under the results or findings of the included studies was extracted, coded or synthesised (\"all text labelled as results or findings\", \"the results sections were imported into NVivo\", \"findings were extracted verbatim\")."
+    not_if: "Only some findings (e.g. those about one topic) without saying that all results text was taken; study characteristics; the review's own results."
+    tool_output: "dimension synthesised_data, item \"All results / findings text\""
+    match: {dimension: synthesised_data, item: "All results / findings text"}
+    status: active
+  - id: data_participant_quotes
+    group: synthesised_data
+    label: Synthesised participant quotes (first-order data)
+    reported_if: "The methods say that participants' quotes (first-order data, participants' own words) from the included studies were extracted or synthesised."
+    not_if: "Quotes as an inclusion criterion only (\"studies had to present quotes\"); quotes used only to illustrate the review's own findings."
+    tool_output: "dimension synthesised_data, item \"Participant quotes\""
+    match: {dimension: synthesised_data, item: "Participant quotes"}
+    status: active
+  - id: data_author_interpretations
+    group: synthesised_data
+    label: "Synthesised the study authors' interpretations (second-order data)"
+    reported_if: "The methods say that the authors' interpretations, observations, themes or concepts in the included studies (second-order data) were extracted or synthesised."
+    not_if: "The review authors' own interpretation (third order); \"authors\" meaning the review team."
+    tool_output: "dimension synthesised_data, item \"Authors' interpretations\""
+    match: {dimension: synthesised_data, item: "Authors' interpretations"}
+    status: active
+
+  # --- Checking by several people (0.1.0: eight items in the tool, the rest draft) ---
+  # Decision by the user (December 2026): record what was done, by stage. Two stages only. The purpose (accuracy or
+  # interpretation) is recorded under q_consensus_accuracy and
+  # q_interpretation. The stage may come from the heading or the sentences
+  # around ("Disagreements were resolved by discussion" under Screening).
+  # Authors' contributions count when they say who did a step (checking
+  # items only; decision by the user, December 2026; stated in the
+  # workbook's How to use sheet). The tool leaves the back matter out
+  # (include_parts), so when these items enter the tool they need their
+  # own parts (Methods + Authors' contributions).
+  # Planned checks (a protocol: "will be screened by two reviewers") count,
+  # as for the other items: the tool reads words and cannot tell "will be"
+  # from "were" (decision by the user, items 0.5.1).
+  # For check_analysis_* items with yes, fill the column analysis_step
+  # (coding, descriptive_themes, analytical_themes, confidence, several,
+  # not_stated). CERQual and similar assessments are part of the analysis
+  # (step confidence). Whether to split the analysis items by step is
+  # decided later, from these records (decision by the user, items 0.5.2).
+
+  # Selection = screening, data extraction and quality appraisal.
+  - id: check_selection_independent
+    group: checking
+    stage: selection
+    label: Two or more people did a selection step independently
+    reported_if: Selection = screening, data extraction and quality appraisal. Two or more people did the step independently or in duplicate ("two reviewers independently screened"), for all or some studies.
+    not_if: Several people are named but the paper does not say they worked independently (record under check_selection_discussed or check_selection_checked if that fits). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: dimension checking, item "Independent", use selection (0.1.0)
+    match: {dimension: checking, item: "Independent", use: selection}
+    status: active
+  - id: check_selection_checked
+    group: checking
+    stage: selection
+    label: One person did a selection step and another checked it
+    reported_if: Selection = screening, data extraction and quality appraisal. Another person checked, verified, re-applied or audited the work of the first, for all or a sample of studies ("25% were checked by a second reviewer"). Write in the comment whether it was all or a sample.
+    not_if: Two people worked independently and then compared (record under independent). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: dimension checking, item "Checked", use selection (0.1.0)
+    match: {dimension: checking, item: "Checked", use: selection}
+    status: active
+  - id: check_selection_discussed
+    group: checking
+    stage: selection
+    label: The team discussed or agreed during selection
+    reported_if: Selection = screening, data extraction and quality appraisal. Reviewers or the team discussed the work, met, agreed or reached consensus, or resolved disagreements by discussion.
+    not_if: Only one person is mentioned. "No consensus exists" about methods in general. Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: dimension checking, item "Discussed", use selection (0.1.0)
+    match: {dimension: checking, item: "Discussed", use: selection}
+    status: active
+  - id: check_selection_third_person
+    group: checking
+    stage: selection
+    label: A third person resolved disagreements during selection
+    reported_if: Selection = screening, data extraction and quality appraisal. A further person (third reviewer, senior author, the wider team as arbiter) decided or was available to decide when the others disagreed.
+    not_if: The further person only took part in discussion, with no role in settling disagreements (record under discussed). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: dimension checking, item "Third person", use selection (0.1.0)
+    match: {dimension: checking, item: "Third person", use: selection}
+    status: active
+  - id: check_selection_agreement_statistic
+    group: checking
+    stage: selection
+    label: Agreement between people measured during selection
+    reported_if: Selection = screening, data extraction and quality appraisal. The paper reports agreement as a number (kappa, percent agreement, ICC) or explains why it was not calculated. Write in the comment which of the two (number, or reason for no number).
+    not_if: Agreement is mentioned only in words ("reached agreement"; record under discussed). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: dimension checking, item "Agreement statistic", use selection (0.1.0)
+    match: {dimension: checking, item: "Agreement statistic", use: selection}
+    status: active
+  - id: check_selection_outside
+    group: checking
+    stage: selection
+    label: People outside the review team took part in selection
+    reported_if: Selection = screening, data extraction and quality appraisal. People outside the review team (patients, the public, practitioners, an advisory or steering group, experts) did a selection step or commented on it (e.g. helped screen or appraise studies).
+    not_if: Outside advice only on the protocol, the question or the search (neither stage; note it in the paper notes). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: none yet
+    status: draft
+
+  # Analysis = coding, developing themes, synthesis, writing the findings, and assessing confidence in the findings (e.g. CERQual).
+  - id: check_analysis_independent
+    group: checking
+    stage: analysis
+    label: Two or more people did an analysis step independently
+    reported_if: Analysis = coding, developing themes, synthesis, writing the findings, and assessing confidence in the findings (e.g. CERQual). Two or more people did the step independently or in duplicate ("two reviewers independently coded"), for all or some studies.
+    not_if: Several people are named but the paper does not say they worked independently (record under check_analysis_discussed or check_analysis_checked if that fits). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    renamed_from: [q_multiple_coders]
+    tool_output: dimension checking, item "Independent", use analysis (0.1.0)
+    match: {dimension: checking, item: "Independent", use: analysis}
+    status: active
+  - id: check_analysis_checked
+    group: checking
+    stage: analysis
+    label: One person did an analysis step and another checked it
+    reported_if: Analysis = coding, developing themes, synthesis, writing the findings, and assessing confidence in the findings (e.g. CERQual). Another person checked, verified, re-applied or audited the work of the first, for all or a sample of studies ("25% were checked by a second reviewer"). Write in the comment whether it was all or a sample.
+    not_if: Two people worked independently and then compared (record under independent). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: dimension checking, item "Checked", use analysis (0.1.0)
+    match: {dimension: checking, item: "Checked", use: analysis}
+    status: active
+    person_decides: true   # decision by the user (0.1.0): evidence for a person, whatever its accuracy
+  - id: check_analysis_discussed
+    group: checking
+    stage: analysis
+    label: The team discussed or agreed during analysis
+    reported_if: Analysis = coding, developing themes, synthesis, writing the findings, and assessing confidence in the findings (e.g. CERQual). Reviewers or the team discussed the work, met, agreed or reached consensus, or resolved disagreements by discussion.
+    not_if: Only one person is mentioned. "No consensus exists" about methods in general. Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: dimension checking, item "Discussed", use analysis (0.1.0)
+    match: {dimension: checking, item: "Discussed", use: analysis}
+    status: active
+  - id: check_analysis_third_person
+    group: checking
+    stage: analysis
+    label: A third person resolved disagreements during analysis
+    reported_if: Analysis = coding, developing themes, synthesis, writing the findings, and assessing confidence in the findings (e.g. CERQual). A further person (third reviewer, senior author, the wider team as arbiter) decided or was available to decide when the others disagreed.
+    not_if: The further person only took part in discussion, with no role in settling disagreements (record under discussed). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: none yet
+    status: draft
+  - id: check_analysis_agreement_statistic
+    group: checking
+    stage: analysis
+    label: Agreement between people measured during analysis
+    reported_if: Analysis = coding, developing themes, synthesis, writing the findings, and assessing confidence in the findings (e.g. CERQual). The paper reports agreement as a number (kappa, percent agreement, ICC) or explains why it was not calculated. Write in the comment which of the two (number, or reason for no number).
+    not_if: Agreement is mentioned only in words ("reached agreement"; record under discussed). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    renamed_from: [q_reliability]
+    tool_output: none yet
+    status: draft
+  - id: check_analysis_outside
+    group: checking
+    stage: analysis
+    label: People outside the review team took part in analysis
+    reported_if: Analysis = coding, developing themes, synthesis, writing the findings, and assessing confidence in the findings (e.g. CERQual). People outside the review team (patients, the public, practitioners, an advisory or steering group, experts) did an analysis step or commented on it (e.g. themes or findings shown to them, member checking of the synthesis).
+    not_if: Outside advice only on the protocol, the question or the search (neither stage; note it in the paper notes). Also excluded are cases where the check is inside an included study (e.g. the primary study used member checking), or the stage cannot be told even from the heading or the sentences around it (record the paper as unclear and say why).
+    tool_output: none yet
+    status: draft
+
+  # --- Big Q / small q markers (0.1.0: four items in the tool, the rest draft) ---
+  # Markers in the report only. They do not measure what the authors did
+  # or believed. Big Q and small q are treated as two separate dimensions:
+  # a paper can show both (Thomas & Harden 2008 does), one, or neither.
+  # orientation: small_q or big_q. What was done by several people is in
+  # the checking group above (its meaning depends on the purpose).
+  # Definitions to be checked against the literature before they go into
+  # the tool.
+
+  # small q
+  - id: q_consensus_accuracy
+    group: q_markers
+    orientation: small_q
+    label: Checking at the analysis stage for accuracy or to reduce bias
+    reported_if: Checking by several people at the analysis stage (any check_analysis_* item) is described as a way to reduce bias, ensure accuracy, consistency or reliability, or confirm correct coding.
+    not_if: Discussion is described as a way to develop, deepen or challenge interpretation (record that under q_interpretation; if the paper gives both purposes, record both). Checking with no stated purpose is recorded only under its check_analysis_* item. Checking at the selection stage does not count.
+    tool_output: none yet
+    status: draft
+  - id: q_themes_emerged
+    group: q_markers
+    orientation: small_q
+    label: Themes "emerged"
+    reported_if: The methods say themes emerged from, or were found in, the data.
+    not_if: The word is used for something else (e.g. "emerging evidence", "emerging methods").
+    tool_output: dimension q_markers, item "Themes emerged" (0.1.0)
+    match: {dimension: q_markers, item: "Themes emerged"}
+    status: active
+
+  # Big Q
+  - id: q_interpretation
+    group: q_markers
+    orientation: big_q
+    label: Analysis described as the reviewers' interpretation
+    reported_if: The analysis is described as depending on the reviewers' interpretation, judgement, insight or inference (e.g. "reviewers inferred", "dependent on the judgement of the reviewers"), or discussion is used to develop interpretation.
+    not_if: '"Interpretation" is only something to check for consistency (e.g. "check consistency of interpretation").'
+    tool_output: none yet
+    status: draft
+  - id: q_going_beyond
+    group: q_markers
+    orientation: big_q
+    label: Going beyond the primary studies
+    reported_if: The paper says the synthesis went beyond the primary studies, or produced new concepts, explanations, hypotheses or theory, or made themes more abstract.
+    not_if: The paper only lists or summarises the themes of the primary studies. (Overlaps with stage_3; record both.)
+    tool_output: dimension q_markers, item "Going beyond" (0.1.0)
+    match: {dimension: q_markers, item: "Going beyond"}
+    status: active
+  - id: q_inductive
+    group: q_markers
+    orientation: big_q
+    label: Inductive analysis, with prior framework set aside
+    reported_if: The analysis is described as inductive, or the reviewers set aside a prior framework or the review questions to start from the findings.
+    not_if: '"Inductive" only names the type of codes, with a fixed codebook applied. A hybrid (inductive and deductive) approach counts: write "hybrid" in comment.'
+    tool_output: dimension q_markers, item "Inductive" (0.1.0)
+    match: {dimension: q_markers, item: "Inductive"}
+    status: active
+  - id: q_reflexivity
+    group: q_markers
+    orientation: big_q
+    label: Reflexivity
+    reported_if: The paper reports the reviewers' reflexivity, positionality, or how their views shaped the analysis.
+    not_if: Reflexivity is only listed as a limitation, with no content.
+    tool_output: dimension q_markers, item "Reflexivity" (0.1.0)
+    match: {dimension: q_markers, item: "Reflexivity"}
+    status: active
+    person_decides: true   # decision by the user (0.1.0): evidence only
+  - id: q_position
+    group: q_markers
+    orientation: big_q
+    label: Philosophical or theoretical position
+    reported_if: The paper states its philosophical or theoretical position (e.g. constructionist, interpretivist, critical realist).
+    not_if: Only the name of the method is given.
+    tool_output: none yet
+    status: draft

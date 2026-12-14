@@ -1,0 +1,76 @@
+"""The `methodtrace` command (installed with pipx or pip).
+
+    methodtrace run PROFILE PAPER HITS.csv [--sentences S.csv] [--all-parts]
+    methodtrace batch PROFILE INPUT [INPUT ...] --out FOLDER [...]
+    methodtrace map TABLE.csv --out FOLDER [...]
+    methodtrace workbook OUT.xlsx PAPER [PAPER ...]   (reference standard)
+    methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]
+    methodtrace compare WORKBOOK.xlsx HITS.csv [...] [--out D.csv] [--results R.csv]
+    methodtrace profiles        (list the bundled profiles)
+    methodtrace --version
+
+Each subcommand takes the same options as src/run.py, src/batch.py,
+src/make_map.py and the annotation/ scripts (see `methodtrace COMMAND
+--help`). The workbook commands need openpyxl: install with
+`pipx install "methodtrace[annotation] @ ..."` or `pip install openpyxl`. PROFILE is a YAML
+file or the name of a bundled profile, e.g. thematic_synthesis.
+"""
+import sys
+
+if __package__:
+    from . import batch, make_map, run
+    from .version import __version__
+else:                                   # python src/cli.py
+    import batch
+    import make_map
+    import run
+    from version import __version__
+
+COMMANDS = {"run": run.main, "batch": batch.main, "map": make_map.main}
+# annotation scripts (they need openpyxl, so they are imported only when used)
+ANNOTATION = {"compare": ("compare", lambda m, a: m.main(a)),
+              "workbook": ("make_workbook", lambda m, a: m.main(a)),
+              "upgrade-workbook": ("upgrade_workbook", lambda m, a: m.main(a))}
+
+
+def annotation_module(name):
+    import importlib
+    try:
+        if __package__:
+            return importlib.import_module(f"{__package__}.annotation.{name}")
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "annotation"))
+        return importlib.import_module(name)
+    except ModuleNotFoundError as e:
+        if e.name == "openpyxl":
+            sys.exit("This command needs openpyxl: pip install openpyxl "
+                     "(or install MethodTrace with the [annotation] extra).")
+        raise
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return
+    if argv[0] == "--version":
+        print(f"MethodTrace {__version__}")
+        return
+    if argv[0] == "profiles":
+        print("\n".join(run.bundled_profiles()) or "No bundled profiles found.")
+        return
+    if argv[0] in ANNOTATION:
+        module, call = ANNOTATION[argv[0]]
+        sys.argv = [f"methodtrace {argv[0]}"] + argv[1:]
+        call(annotation_module(module), argv[1:])
+        return
+    command = COMMANDS.get(argv[0])
+    if command is None:
+        sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, map, workbook, "
+                 "upgrade-workbook, compare, profiles (methodtrace --help).")
+    sys.argv = [f"methodtrace {argv[0]}"] + argv[1:]
+    command(argv[1:])
+
+
+if __name__ == "__main__":
+    main()

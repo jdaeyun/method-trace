@@ -1,0 +1,391 @@
+# MethodTrace: notes for Claude
+
+Write all project files in plain English.
+
+## What MethodTrace is
+A rule-based tool for meta-research on how papers report their methods.
+The first profile is for qualitative evidence syntheses that use
+thematic synthesis (Thomas & Harden 2008). For each paper and item, the
+tool says whether the item is reported and shows where (the evidence
+sentences with context). Each item needs a measured error rate (recall
+and precision against a reference standard made by hand), so that
+totals over many papers can be corrected and the error reported.
+Perfect accuracy for single papers is not needed. The tool writes a
+paper x item table that others can analyse in their own way.
+
+## Principles
+- The goal is automatic judgement. Switch an item to automatic judgement only
+  when its recall and precision reach the target. For other items, show the
+  evidence sentences and let a person decide.
+- Always output the evidence sentences (with context) next to each result,
+  so a person can check it later.
+- Deterministic. Do not use an LLM in the core. If the tool cannot decide,
+  output `unassigned`.
+- Keep method-specific words out of the code. Put them in YAML dictionaries.
+  The design should work for other methods, not only qualitative research.
+- Validate with thematic synthesis first. Until validation is done, say
+  clearly that performance has not been measured.
+- Keep the MIT license. Do not add AGPL or GPL parts (for example PyMuPDF,
+  Poppler, or code from rtransparency).
+- Do not commit paper PDFs, text copied from papers, or extraction results.
+  Write our own test sentences.
+
+## Decision: Python is the main version
+- Why: we must repeat validation many times (batch runs, scoring, dictionary
+  fixes); it must handle thousands of papers; results must be reproducible;
+  and Python has better PDF text extraction.
+- PDF extraction candidates: pypdfium2 (Apache/BSD), pdfplumber (MIT).
+  Section detection candidate: GROBID (Apache-2.0, runs as a separate server).
+- Distribution: installable with pipx (`pipx install .`), one command
+  `methodtrace`. Do not require Docker.
+- A browser version may be added later as an easy entry point. So write
+  dictionary regexes that work in both Python and JavaScript. Avoid inline
+  flags such as `(?-i:...)`. Patterns ignore case by default; set
+  `case_sensitive: true` on an item when case matters.
+
+## Decisions on scope (made by the user)
+- The stages of the method are items of their own (dimension `stages`), not
+  only labels on tool hits. Set with `stages_as_items: true` in the profile.
+  A heading that names a stage ("Stage 1: line-by-line coding") also counts.
+- Tools for the whole review are in scope, not only analysis tools. Reason: in
+  meta-ethnographies, authors often report screening tools but not analysis
+  tools. Tools are grouped by what they were used for, not by their name:
+  all tools are in one dimension `tools`, and the `use` column says what each
+  was used for (reference_management, screening, data_extraction,
+  quality_appraisal, analysis, record_keeping, unspecified, or unassigned). Use words are in
+  the profile (`tool_uses`). The nearest use word wins, counted in words:
+  same clause > same sentence > sentences around it > section heading. A tie
+  is `unassigned`, with the candidates in `use_candidates`. Sentences around
+  it count only if they are in the same section (or part, if there are no
+  sections): the first sentence of Methods does not look back into the
+  Introduction. The same holds for stages.
+- Vague tool reports (decision by the user): keep apart "the paper does not
+  say" and "the tool cannot decide".
+  - `unspecified` = the paper does not say. Generic words that name no step
+    (manage, organise, store, support, facilitate, assist, aid, handle) are
+    a use marked `generic: true` in the profile. If one is the nearest word,
+    or no use word is found, the use is `unspecified`, unless the heading or
+    nearby sentences name a step. A generic word followed within
+    `generic_window` (2) words by a step ("to facilitate the synthesis",
+    "to manage and analyse data") counts as that step. "References were
+    managed" stays reference management.
+  - If a generic word is nearest but a step is named further away in the
+    same clause or sentence ("used to manage data and support thematic
+    analysis"), the step counts (rule `after_generic`), but only if no other
+    tool is named in the sentence. A tie between a generic word and one
+    step counts as the step under the same condition ("managed using NVivo
+    to aid analysis", rule `tie_with_generic`).
+  - `unassigned` = the tool cannot decide (a tie between steps, or a step
+    that may belong to another tool: "Data were managed in NVivo and
+    screened in Rayyan" gives NVivo `unassigned`).
+  - Column `use_basis`: stated (same sentence), context (heading or nearby
+    sentences), unspecified, conflict. Tool rates can be counted strict
+    (stated only) or lenient (stated + context).
+  - Reference standard: tool items get a use_basis (stated / context);
+    annotators do not guess; tools with no step go to item
+    tool_use_unspecified. The Summary sheet shows strict and lenient counts.
+- "spreadsheet" counts (item `Excel / Spreadsheet`, in `tools`).
+- Only the Methods part counts. Citations in the background (Introduction etc.)
+  are left out. Set with `include_parts: [methods, unknown]` in the profile.
+  Exception (decision by the user, 0.1.0): checking by several people is
+  also read in the authors' contributions (`dimension_sections`).
+
+## Code overview
+- Corpus scripts: sample_openalex.py, fetch_xml.py (Europe PMC),
+  fetch_aws.py (PMC AWS bucket, all files of an article), media_text.py
+  (figures by OCR, supplements; for checking only), order_frame.py
+  (fixed random order per year), make_screening.py (with automatic
+  exclusion rules that only exclude), make_fulltext_screening.py,
+  make_split.py. Usage in README.md.
+- `src/matcher.py`: searches a list of sentences and writes a CSV. One row per
+  sentence and item; if an item matches twice in a sentence, the matches are
+  joined with "; ". If the matches point to different stages (or uses), the
+  row is `unassigned` with rule `multiple_matches:conflict`. Stage items come
+  from the `stages` list in the profile. `assign_use` gives tools their use.
+  `keep_parts` filters rows by part.
+- `src/pdf_text.py`: reads the text layer of a PDF with pypdfium2 and splits it
+  into sentences with page numbers.
+  - Removes page numbers and lines that repeat on many pages (headers,
+    footers), also when pdfium glues a footer to a word broken at a line end.
+    "Many" is a little under half the pages (at least 3), so odd/even page
+    headers are caught.
+  - `BREAK` is written as the escape "\ufffe" in the source, so an editor
+    cannot silently change the character.
+  - Line-end hyphens: pdfium marks them with U+FFFE. Keep or drop the hyphen
+    using the paper's own words (see `Vocabulary`), plus a few general English
+    rules (capital or all-caps parts, prefixes like self-, suffixes like -based,
+    an "-ly" adverb the paper uses + a word of 4+ letters: previously-validated).
+  - A small number right after a period is a superscript citation and ends
+    the sentence ("Dedoose.35 Synthesis of findings").
+  - Each sentence has a `part` and a `section` (the latest heading, which may
+    be a subsection). Parts: abstract, keywords, introduction, methods,
+    results, discussion, back_matter, references, tables_figures, other, or
+    unknown before the first heading that sets a part (see `section_part`):
+    - Common heading names (`PARTS`) start their part, numbered or not.
+    - Numbered headings ("2 | METHOD", "2.4 | Screening", "1. Method") count
+      only if the numbers go up in order, so numbered lists are not headings.
+      A new numbered top-level section with another name is "methods" if its
+      title is methods-like (`METHODS_LIKE`), else "other". A numbered
+      line ending with "?" is a list item. A numbered common heading
+      ("3 | RESULTS") is taken even if a list before it pushed the count
+      too far, and the count starts again from it.
+    - In the introduction, keywords (or before any part), a methods-like subheading
+      starts the methods part. This covers Methods headings with other names.
+    - "References" starts the reference list only in the second half of the
+      paper (a table column called "Reference" once cut a paper short).
+    - After the reference list, "Table N" / "Figure N" start their own section.
+    - Tables, figures and captions by layout (`src/pdf_layout.py`,
+      decision by the user to support PDF fully): characters with their
+      boxes from pdfium, matched to pdfium's own page text (so the text
+      is the same as before when nothing is found). Running-text size =
+      the largest size with >= 15% of characters in long lines.
+      Captions ("Table N", "Figure N", "Fig. N" + ".", ":", "|", capital,
+      "continued" or line end, at the start of a block; "Table 1 shows"
+      is not one). Table = lines after a table caption in reading order
+      until the running text resumes (two prose lines, a prose line that
+      ends a sentence, "...:" + prose), a common heading of running-text
+      size ("Results", "3 RESULTS"), a numbered heading with a dot or
+      "|", a "Box N" line (boxes stay running text, as in XML) or the
+      next caption. Figure =
+      text inside drawings / pictures on a page with a figure caption
+      (not text boxes: >= 3 prose lines or a "Box N" line; not page
+      backgrounds). Blocks (cells): a gap > 1 height and > 2.5 x the
+      line's smallest space, or > 3 heights (justified text is one
+      block). Running headers are never taken. Rows: part
+      tables_figures, section = caption's first line, so cited figures
+      are kept as in XML. About 0.3 s per PDF (was 0.07).
+    - Headings by font (pdf_layout `line_style`): each line's font
+      (first and last letter, pdfium font name) and size; running-text
+      style = most characters in long lines of running-text size.
+      Used only if >= 2 lines named like a body part are in another
+      style (`heading_style`). Then a running-text-style line is not
+      a heading if it is a top-level numbered line that is not a part
+      name (a list item) or a guessed heading of >= 6 words
+      (`PLAIN_HEADING_WORDS`); shorter lines keep the old rules (some
+      papers set subheadings in the running-text font). Two or three
+      heading lines in the same style are joined (`join_heading_lines`:
+      capitals, a first line ending with "of" etc., or a second line
+      starting small; < 100 characters, so numbered_heading still
+      accepts it; a part name as second line only after a first line
+      that runs on: "... AND" / "SUMMARY"). "Summary" inside the body
+      keeps the part. Part-heading style checked per paper
+      (`part_heading_lines`): the style shared by headings of >= 3
+      different parts on >= 2 pages; a part name in another style is a
+      subsection (part unchanged) if a part-style heading comes before
+      it and the same part's part-style heading after it. Fonts differ
+      a lot between papers: a looser form lost Methods hits.
+    - Lists without full stops (`list_break`): a list item ("2.", a
+      bullet) or a capitalised line after an item starts a new
+      sentence if its first word would have fitted at the end of the
+      line before (pdf_layout `line_room`: room = the right edge of
+      lines starting near the same left edge, upper quartile, minus
+      the line's end and one line height; lead = first word's width).
+    - Characters are matched to pdfium's page text as UTF-16 units (a
+      character outside the BMP is two), with a bounded look-ahead, so
+      one odd character cannot shift the boxes of the rest of a page.
+    - A table of contents line ("Figure 1 ......", "……") does not
+      cite a figure (matcher `cited_floats`). A caption's own label
+      ("Figure 2", "Figure A1") decides whether it is kept.
+    - An abstract without an "Abstract" heading (`mark_unheaded_abstract`):
+      on page 1, before any part, two or more different labels at the
+      start of sentences ("Background.", "Methods:") make part abstract
+      from the first label to at most 3 sentences after the last one
+      (an introduction without a heading may follow), stopping at a
+      heading, "Keywords" or the end of the page.
+    - Table text inside the running text (`mark_table_text`): a sentence
+      that starts like a table row (two numbers or "-" cells and a
+      capital abbreviation in the first six words, no small-letter word
+      in the first four; a dash right after the first word is a
+      separator) or "Table N (continued)" + column headings goes to
+      tables_figures, section "Table text (PDF)". Numbered headings are
+      never moved; after a row read as a heading, the next sentences
+      get back the section before it. Narrow on purpose; many table
+      rows are still read as text.
+- `src/xml_text.py`: reads JATS XML (PubMed Central and publishers) with the
+  standard library only, and gives the same output as pdf_text (page is
+  empty). Tags are matched without their namespace, so publisher files with
+  a default namespace work. Block elements (p, title, caption, cells) get a
+  space around their text, so "</p><p>" does not join two sentences. Parts come from the XML: sec-type if given, else the section
+  title (same rules as for PDF: common names, methods-like names). A
+  top-level section with another name is "other"; a methods-like
+  subsection in introduction / other / unknown starts methods. Headings in
+  the abstract and the back matter do not change the part. Article title
+  is part "title". Tables and figures (also those inside a paragraph) go
+  to tables_figures: caption, then one row per table row. References: one
+  row per reference. Europe PMC puts the back matter in the body with
+  sec-type (ack, contrib-info, ref-list): handled. Tested with made-up
+  papers (`tests/test_xml.py`) and one real file (Thomas & Harden 2008 from
+  Europe PMC). XML now comes from Europe PMC (www.ebi.ac.uk) or the PMC
+  AWS bucket, both reachable from the cloud environment.
+- `src/run.py` (was run_pdf.py): one PDF or XML file (.xml, .nxml) -> hits CSV (and, with `--sentences`, all
+  sentences). Only hits in `include_parts` are written; `--all-parts` keeps all.
+- `src/batch.py`: many papers (files or folders) -> OUT/hits/*.csv,
+  papers.csv (errors, Methods found, Methods words, all_parts), paper_items.csv
+  (found yes/no with evidence sentences) and paper_item_table.csv
+  (paper x item, 1/0; ITEM_strict for tool items; empty if the paper
+  could not be read). The items and their `match` come from
+  annotation/items.yaml (`--items`). Same id twice (a.pdf, a.xml) is
+  refused, also when only the case differs; a file named twice is read
+  once. An output folder with hits files of other papers is refused;
+  --accuracy with --all-parts is refused. An error in one paper is
+  written in papers.csv and the batch goes on (`--stop-on-error` to stop). The profile is read once
+  (run.run takes a loaded profile).
+- `src/judge.py`: hits -> found for each item: at least one matching
+  row not marked negation_suspected; tool items lenient and strict
+  (use_basis stated). annotation/compare.py imports it, so the table and
+  the measured error use one rule. Only active items with a `match`.
+- `src/make_map.py`: paper_item_table.csv -> rates.csv (raw + Wilson CI;
+  tier from compare.py results on an evaluation sample; Rogan-Gladen
+  corrected rate with Monte Carlo CI for tiers auto / map, Jeffreys beta
+  draws, seed per item and group), rates by `--by` columns (of
+  `--papers` or of the table), cooccurrence.csv and cooccurrence.svg
+  (heat map, own SVG, no plotting library). Tier cut-offs are constants
+  at the top (user decisions). Tool items lenient by default (decision
+  by the user). Co-occurrence corrected for pairs of auto / map items
+  (decision by the user): the 2x2 table is inverted through each item's
+  error matrix, assuming errors independent given the true values;
+  share of both kept within its Frechet bounds, margins = the corrected
+  rates; Monte Carlo CI (Dirichlet for the table, Jeffreys beta for
+  Se / Sp; draws with phi undefined counted in the note);
+  cooccurrence_corrected.svg. `--reference` (compare.py
+  --reference-table): papers with a reference value counted by it, the
+  others corrected (`combined`); their share is drawn from its Jeffreys
+  beta in the intervals (superpopulation, decision by the user).
+  differences.csv: group minus first
+  group with shared Se / Sp draws. A warning if the accuracy file has
+  fewer than 80 papers (MIN_SAMPLE). cooccurrence_phi(_corrected).svg: phi on
+  a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
+  (cooccurrence_by.csv); methods_length added from methods_words.
+  `compare.py --pair-errors` checks the independence on a reference
+  standard, within the four groups of reference values (A yes / no x
+  B yes / no), since the assumption is independence given the true
+  values.
+- What was synthesised (decision by the user, December 2026): dimension
+  `synthesised_data` in the profile, three yes/no items in items.yaml
+  that encode the agreed five categories (all findings text; quotes
+  only; interpretations only; both; not stated). Annotated from the
+  2021-2025 sample on.
+- Packaging (pipx / pip): pyproject.toml maps src/ to the package
+  `methodtrace`, config/profiles/ to methodtrace.profiles and
+  annotation/ to methodtrace.annotation (items.yaml as data). Modules
+  import relatively when `__package__` is set, plainly as scripts, so
+  both ways keep working; `tests/test_cli.py` imports every module as a
+  package. `src/cli.py` is the `methodtrace` command (run, batch, map,
+  profiles; workbook, upgrade-workbook, compare need openpyxl, extra
+  `annotation`). A new module must follow the same import pattern.
+- `src/citations.py`: citations found through the reference list
+  (decision by the user: numbered references are supported too, so that
+  citations are found in every style; author-year citations are mostly
+  found by the name patterns, e.g. "Thomas and Harden, 2008").
+  Numbered (Vancouver) papers: rebuilds the numbered reference list
+  (numbers 1, 2, 3 ... in order; the next number may be glued to the end
+  of the entry before it in a PDF), finds the entry that matches a
+  citation item's `reference_pattern`, and adds a row (rule
+  `numbered_reference:N`) for each sentence that cites N as "[N]" or as a
+  superscript glued to the text ("synthesis,30") or after "ref." /
+  "refs." ("based on refs. 12–14"). Not decimals ("0.82"),
+  not page numbers ("p75"). In XML without reference labels, references
+  are numbered by their place in the list when the in-text citations are
+  numbers. Author-year (APA, Harvard) papers in XML (v0.39): the
+  citation's `<xref rid>` points to the `<ref id>`; if that entry matches
+  `reference_pattern`, a row is added (rule `xml_reference:ID`), which
+  finds citations written differently from the name pattern. xml_text
+  marks each citation's place while building the text (private-use
+  characters, removed after), so it goes to the sentence it stands in. Author-year
+  PDFs: only the name patterns.
+- Checking by several people and q markers (0.1.0; decision by the user
+  to promote these drafts): dimension `checking` (Independent, Checked,
+  Discussed, Third person, Agreement statistic) and `q_markers` (Themes
+  emerged, Inductive, Going beyond, Reflexivity). A checking hit gets its stage (selection / analysis) as
+  its `use`, from its own word list (`use_vocabularies: {checking:
+  checking_stages}`), with the heading before the sentences around it
+  (`use_heading_first`). `named` (other items in the sentence) is now
+  per dimension, so checking hits do not change tool uses; the "other
+  tool in the sentence" rule (other_tools) applies to tool_uses only. Items
+  matched by item and use are judged once (no strict column).
+  Authors' contributions are read for checking only (decision by the
+  user): profile `dimension_sections: {checking: <section title
+  pattern>}` keeps a dimension's hits in those sections whatever the
+  part (keep_parts / kept_indices); xml_text reads `<fn fn-type="con">`
+  (front or back, in any fn-group, text in paragraphs or not) as
+  back_matter section "Author contributions", and a `<notes>` / `<app>`
+  with its own title as a section of that title.
+  Other checking / q items stay draft. check_analysis_checked and
+  q_reflexivity have `person_decides: true` in items.yaml (decision by
+  the user): make_map puts them in tier person whatever their accuracy.
+- An item listed twice in a dimension (same name, other conditions or
+  negation rule): the matches of all its entries make one row per
+  sentence; `ignore_negation` is per entry. Citation numbers: only
+  tool names (dimensions whose word list is tool_uses) are masked first.
+- A heading that names two stages is skipped when `use_heading_first`;
+  if nothing else decides, the use is `unassigned` (conflict).
+- Negation (`negated`): a negation word in the clause, near the match
+  (`negation_window`); it does not reach past `negation_breaks` (", and",
+  ", but", ", so", " and ") when both sides are clauses
+  (`negation_break_clause`), so "not searched, and EndNote was used"
+  keeps EndNote. Separate from clause_delimiters, so uses do not change
+  (sixth review). " and " without a comma changed no cell on the check
+  sets; kept by the user.
+- Steps of different people (decision by the user): `scope_rules.agent_breaks`
+  (agent phrases such as "by one reviewer") between two step cues stops
+  them being joined.
+- One tool, several steps (decision by the user): if a tool's clause names
+  several steps and no other tool is in the sentence, use is all of them
+  joined with "|" (rule `same_clause:all_uses`), e.g. Covidence
+  "reference_management|screening".
+- Figures cited from the Methods (decision by the user: in scope for the
+  reference standard). The tool keeps hits in figures cited by kept
+  sentences (`include_cited_floats: [figure]`); tables are not kept,
+  because tables cited from Methods often list the included studies.
+- `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
+  (changes in CHANGELOG.md)
+- `tests/`: about 170 test sentences (`python tests/test_matcher.py`), a PDF test,
+  an XML test, a citation test, annotation, corpus and consistency tests;
+  run them all with `python tests/run_all.py`. The test PDF is made at run time by
+  `tests/make_pdf.py`, so no PDF is stored in the repository.
+- Known PDF reading issues: "re-engagement" and "navigator-provider" lose their
+  hyphen; title, authors and affiliations on page 1 are mixed together;
+  inline headings ("Theme 1: ... The first theme") are not split off; an
+  abstract with "Methods" on its own line would count as the Methods part.
+  Papers whose Methods heading has an unusual name ("Review approach") stay in
+  the part before it, so their hits are dropped. Check with `--all-parts`.
+- Known dictionary issue: "free codes were grouped into descriptive themes"
+  gives stage 1 and stage 2 rows, and tool hits in it are `unassigned`.
+- Known use errors: "exported to EndNote, and duplicates were removed and
+  then imported into Covidence" gives Covidence `reference_management`
+  (it was the screening tool; the section heading says Screening). "The
+  spreadsheet will also include categories relevant to data synthesis" gives
+  `analysis` (it was the extraction spreadsheet).
+- If a numbered heading is missed, later numbered sections are missed too
+  (the order breaks). They stay in the part before them.
+- Patterns are compiled once (`rx` is cached), for batch runs.
+- Ideas from a code review, not done yet:
+  - A structured abstract with "Methods" as a heading line in a PDF still
+    counts as the Methods part. A simple rule ("stay in the abstract until
+    Introduction") fails because structured abstracts often start with
+    "Background". Needs a better idea (e.g. a heading name seen twice); the
+    XML reader does not have this problem.
+- Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
+  for checking); PDF tables without a caption on their page.
+- "found" in the batch output is what the tool found. Which items may be
+  counted as reported without a person's check depends on each item's
+  measured error: batch.py --accuracy (compare.py results) writes
+  item_tiers.csv (tier, Se, Sp, PPV) and a tier column in
+  paper_items.csv (decision by the user); without it the tier is
+  not_measured, or person for person_decides items. A given accuracy
+  file without result rows is refused (`compare.py --results` writes
+  one). make_map writes the
+  same item_tiers.csv and PPV next to Se / Sp (decision by the user).
+
+## Versions
+- The code version is in `src/version.py` (one place). The profile,
+  `annotation/items.yaml` and `corpus/screening.yaml` carry their own
+  `version`. Every output row has `tool_version` and `profile_version`.
+- List changes in CHANGELOG.md.
+
+## Tests
+- Run all with `python tests/run_all.py` (Python 3.9-3.13). Test
+  sentences are made up; the test PDF and XML are made at run time.
+- A change to the rules is checked on the annotated papers and on
+  unannotated papers (new false hits, lost hits) before it is kept;
+  changes are proposed and tested one at a time.

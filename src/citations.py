@@ -1,0 +1,229 @@
+"""Citations by number (Vancouver style), and author-year citations in
+XML through their <xref rid>.
+
+In papers with numbered references, the text cites a work only by its
+number ("thematic synthesis [37]", "thematic synthesis,30"). The name of
+the work is only in the reference list. This module:
+1. rebuilds the numbered reference list from the sentences in the
+   "references" part (entries must be numbered 1, 2, 3, ... in order);
+2. finds the numbers whose entry matches a citation item's
+   `reference_pattern` in the profile;
+3. adds a row for each sentence outside the reference list that cites one
+   of those numbers.
+Papers with author-year references have no numbered list. Their
+citations are found by the item's `pattern`; in XML, also through the
+citation's <xref rid>: if the <ref id> it points to matches
+`reference_pattern`, a row is added (rule `xml_reference:ID`, v0.39).
+In an author-year PDF only `pattern` is used.
+"""
+import re
+
+if __package__:
+    from .matcher import in_list, near_ok, _clause_at, _row, assign_stage, clauses, negated, rx
+else:
+    from matcher import in_list, near_ok, _clause_at, _row, assign_stage, clauses, negated, rx
+
+# Numbers in square brackets: "[37]", "[12, 37]", "[30-38]", "[[39], p326]"
+BRACKETS = re.compile(r"\[\s*(\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*)\s*\]")
+# Superscript numbers glued to the text before them: "synthesis,30 an",
+# "forma.28", "clinicians.8–10"
+# (after a word of two or more letters, or after punctuation; not "p75",
+# a page number, not decimals such as "0.82" or "2.0", not "2008;8:45",
+# not "Fig.1"). Tool names with a version ("NVivo12") are masked first,
+# see cited_numbers.
+# (v0.38: not after "Table", "Stage", "Phase", "Step", "Fig", "p.", "pp.",
+# "v.", "ICD", "DSM", "SF": "Stage2", "ICD10", "SF36" are not citations)
+GLUED = re.compile(r"(?:(?<=[A-Za-z]{2})|(?<=[)\]’'\".,;:]))(?<!\d[.,;:])(?<!Fig\.)(?<!Figs\.)"
+                   r"(?<!Fig)(?<!Figs)(?<!Table)(?<!Stage)(?<!Phase)(?<!Step)"
+                   r"(?<!\bp\.)(?<!\bpp\.)(?<!\bv\.)(?<!ICD)(?<!DSM)(?<!SF)"
+                   r"(\d{1,3}(?:[,–-]\d{1,3})*)(?=[\s.,;:)]|$)")
+# Numbers after "ref." / "refs." ("based on refs. 12–14", "(ref. 23,
+# p.195)"); not a grant number ("ref. 10/145/01") or a decimal (0.1.0)
+WORDS = re.compile(r"\b[Rr]efs?\.\s*(\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*)(?![/.]?\d)(?!/)(?!\s*[,;–-]\s*\d)")
+MIN_ENTRIES = 5   # fewer numbered entries than this: not a numbered list
+
+
+# What an entry starts with after its label: a capital letter (an author's
+# name or a title), a number ("111th Congress"), a bracket or quote, or a
+# name particle ("van Manen", "dos Santos")
+ENTRY_START = (r"(?=[A-Z0-9\u00C0-\u00DE\[(\"“'‘]|"
+               r"(?:van|von|de|da|di|du|del|der|den|des|dos|das|do|le|la|ten|ter|op|al|el|af|zu|bin|ibn)\b)")
+
+
+def _marker(n):
+    """The label of entry n: "37. Doe", "37 Doe" or "[37] Doe", at the start
+    of the text or after a space, and followed by the start of an entry, so
+    a number inside a title ("Stages 2 and 3 of coding") is not a label."""
+    return re.compile(r"(?:^|(?<=\s))(?:\[" + str(n) + r"\]|" + str(n) + r"\.(?!\d)|"
+                      + str(n) + r"(?=\s))\s*" + ENTRY_START)
+
+
+def numbered_entries(ref_sentences):
+    """{number: entry text} if the reference list is numbered, else {}.
+    Entries must be numbered 1, 2, 3, ... in order. The next number may be
+    anywhere in a sentence, because the PDF reader sometimes glues it to the
+    end of the entry before ("... 2019. https://osf.io/x/ 29.")."""
+    # One entry per sentence (XML, and some PDFs): each starts with its label
+    rows = [s.strip() for s in ref_sentences if s.strip()]
+    rows = [r for r in rows if not re.fullmatch(r"(?i)references|bibliography", r)]
+    if len(rows) >= MIN_ENTRIES and all(_marker(k).match(r) for k, r in enumerate(rows, 1)):
+        return {k: r[_marker(k).match(r).end():].strip() for k, r in enumerate(rows, 1)}
+    entries, current = {}, 0
+    text = " ".join(rows)
+    pos = 0
+    starts = []                           # (number, start of label, end of label)
+    while True:
+        m = _marker(current + 1).search(text, pos)
+        if not m:
+            break
+        current += 1
+        starts.append((current, m.start(), m.end()))
+        pos = m.end()
+    for k, (n, _, end) in enumerate(starts):
+        stop = starts[k + 1][1] if k + 1 < len(starts) else len(text)
+        entries[n] = text[end:stop].strip()
+    return entries if len(entries) >= MIN_ENTRIES else {}
+
+
+def expand(group):
+    """"12, 30-32" -> {12, 30, 31, 32}"""
+    out = set()
+    for part in re.split(r"\s*[,;]\s*", group):
+        m = re.fullmatch(r"(\d+)\s*[–-]\s*(\d+)", part)
+        if m:
+            a, b = int(m.group(1)), int(m.group(2))
+            if a <= b <= a + 50:
+                out.update(range(a, b + 1))
+        elif part.isdigit():
+            out.add(int(part))
+    return out
+
+
+def cited_numbers(sentence, mask=()):
+    """Reference numbers cited in a sentence. Text matching a pattern in
+    mask (tool names such as "NVivo12") is blanked out first."""
+    for pattern in mask:
+        sentence = pattern.sub(lambda m: " " * len(m.group(0)), sentence)
+    out = set()
+    for pattern in (BRACKETS, GLUED, WORDS):
+        for m in pattern.finditer(sentence):
+            out |= expand(m.group(1))
+    return out
+
+
+def citation_position(sentence, numbers, mask=()):
+    """(start, end) of the first citation of one of these numbers (a range
+    such as "[30-38]" counts for 37). The whole citation counts, so its
+    numbers are not counted as words between it and a negation."""
+    for pattern in mask:
+        sentence = pattern.sub(lambda m: " " * len(m.group(0)), sentence)
+    found = [m.span() for pattern in (BRACKETS, GLUED, WORDS) for m in pattern.finditer(sentence)
+             if expand(m.group(1)) & set(numbers)]
+    return min(found, default=(0, 1))
+
+
+def citation_rows(sentences, parts, profile, pages=None, sections=None, existing=(),
+                  headings=None, keep=None, ref_ids=None, xml_cites=None, **meta):
+    """Rows for citations by number, and (XML only) for author-year
+    citations whose <xref rid> points to a matching <ref id> (v0.39; the
+    name patterns already find most author-year citations, this adds the
+    ones written differently). existing: rows already found by name;
+    a sentence that already has a row for the item gets no second row.
+    keep: as in search(), only sentences with these indices get rows.
+    ref_ids: one per sentence, the id of a reference entry (or "").
+    xml_cites: one per sentence, a list of (rids, citation text, offset
+    in the sentence).
+    Returns (rows, {item name: [numbers]})."""
+    if not parts:
+        return [], {}
+    entries = numbered_entries([s for s, p in zip(sentences, parts) if p == "references"])
+    by_rid = {rid: s for s, p, rid in zip(sentences, parts, ref_ids or [""] * len(parts))
+              if p == "references" and rid}
+    if not xml_cites or not any(xml_cites):
+        by_rid = {}
+    if not entries and not by_rid:
+        return [], {}
+    have = {(r["sentence"], r["item"]) for r in existing}
+    # only tool names are masked ("NVivo12"); other use dimensions
+    # (checking: "Both authors coded") have long patterns that would hide
+    # a citation such as "[3]"
+    vocab = profile.get("use_vocabularies", {})
+    mask = [rx(item["pattern"], item.get("case_sensitive", False))
+            for d in profile.get("use_dimensions", [])
+            if vocab.get(d, "tool_uses") == "tool_uses"
+            for item in profile["dimensions"].get(d, [])]
+    delimiters = profile["scope_rules"].get("clause_delimiters", [])
+    blocks = list(zip(parts, sections)) if parts and sections else sections or parts
+    rows, numbers = [], {}
+    done = set()                          # (sentence index, item name) with a row
+    cache = {}                            # sentence index -> cited numbers
+
+    def cited(i):
+        if i not in cache:
+            cache[i] = cited_numbers(sentences[i], mask)
+        return cache[i]
+    for dimension, items in profile["dimensions"].items():
+        for item in items:
+            pattern = item.get("reference_pattern")
+            if not pattern:
+                continue
+            pat = rx(pattern, item.get("case_sensitive", False))
+            wanted = {n for n, text in entries.items() if pat.search(text)}
+            wanted_rids = {rid for rid, text in by_rid.items() if pat.search(text)}
+            if not wanted and not wanted_rids:
+                continue
+            if wanted:
+                numbers[item["name"]] = sorted(wanted)
+            for i, sent in enumerate(sentences):
+                if (parts[i] == "references" or (sent, item["name"]) in have
+                        or (i, item["name"]) in done
+                        or (keep is not None and i not in keep)):
+                    continue
+                # as in search(): a sentence that matches unless gives no row
+                if item.get("unless") and rx(item["unless"]).search(sent):
+                    continue
+                if in_list(item, sent):
+                    continue
+                hit = cited(i) & wanted if wanted else set()
+                labels, rids = [], []
+                if not hit and wanted_rids:
+                    for cite in xml_cites[i]:
+                        cite_rids, label = cite[0], cite[1]
+                        matched = [r for r in cite_rids if r in wanted_rids]
+                        if matched:
+                            labels.append(label)
+                            rids += matched
+                            if len(labels) == 1:
+                                # where the citation stands (offset from
+                                # xml_text), else its first occurrence
+                                first = cite[2] if len(cite) > 2 else sent.find(label)
+                if not hit and not labels:
+                    continue
+                sec = sections[i] if sections else ""
+                if not near_ok(item, sentences, i, profile, blocks, headings, sec):
+                    continue
+                # stage and negation as for a match by name: the clause
+                # with the first citation
+                if hit:
+                    pos, end = citation_position(sent, hit, mask)
+                    match = "; ".join(f"[{n}]" for n in sorted(hit))
+                    rule = "numbered_reference:" + "|".join(map(str, sorted(hit)))
+                else:
+                    pos = max(first, 0)
+                    end = pos + len(labels[0])
+                    match = "; ".join(dict.fromkeys(labels))
+                    rule = "xml_reference:" + "|".join(sorted(set(rids)))
+                spans = clauses(sent, delimiters)
+                clause = _clause_at(sent, spans, pos)
+                stage, candidates, _ = assign_stage(sentences, i, clause, sec,
+                                                    profile, blocks, headings)
+                rows.append(_row(
+                    sentences, i, profile, meta, pages, parts, sec,
+                    dimension=dimension, item=item["name"], match=match,
+                    stage=stage, stage_candidates=candidates,
+                    negation_suspected=(not item.get("ignore_negation")
+                                        and negated(sent, spans, pos, end, profile)),
+                    rule=rule))
+                # an item listed twice in the profile gives one row
+                done.add((i, item["name"]))
+    return rows, numbers

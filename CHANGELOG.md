@@ -1,0 +1,430 @@
+# Changelog
+
+All notable changes to MethodTrace are listed here. Version numbers
+follow [Semantic Versioning](https://semver.org/): while the version
+starts with 0, rules and output columns may still change between
+versions.
+
+## 0.1.0 - first release
+
+First public version. Experimental: performance on new papers has not
+been measured yet (see "Evaluation status" below).
+
+### What it does
+- Reads one paper, PDF (pypdfium2) or JATS XML (PubMed Central and
+  publishers), splits it into sentences, and finds the part (Abstract,
+  Introduction, Methods, Results, ...) and section of each sentence.
+- Searches the sentences with a YAML profile and writes one CSV row per
+  sentence and item, with two sentences of context before and after, the
+  rule that matched, and empty columns for a person's judgement.
+- First profile: thematic synthesis (Thomas & Harden 2008), with items
+  for the stages of the method, tools (with what each tool was used for),
+  reporting guidelines, registration, quality appraisal, outputs such as
+  codebooks and thematic maps, other synthesis methods, and citations.
+- Tools: the `use` column (reference management, screening, data
+  extraction, quality appraisal, analysis, record keeping, `unspecified`,
+  `unassigned`) and the `use_basis` column (stated, context, unspecified,
+  conflict), for strict and lenient counts.
+- Citations by name, by number in papers with numbered references, and
+  through `<xref rid>` in author-year XML papers.
+- Negation is flagged (`negation_suspected`), not hidden.
+- Reference-standard tools: workbooks for annotation
+  (`annotation/make_workbook.py`, `upgrade_workbook.py`) and a comparison
+  that prints recall and precision per item (`annotation/compare.py`).
+- Corpus tools: sampling from OpenAlex, downloads from Europe PMC and
+  the PMC AWS bucket, screening workbooks, a fixed tuning / evaluation
+  split.
+- Every output row carries `tool_version` and `profile_version`.
+
+### Batch runs, the map and installation
+- `src/batch.py`: runs many papers (files or folders) in one command and
+  writes per-paper hits, `papers.csv` (reading problems, Methods word
+  count), `paper_items.csv` (found yes / no with evidence sentences) and
+  `paper_item_table.csv` (paper x item, 1 / 0; strict columns for tool
+  items). A file that cannot be read is recorded and the batch goes on.
+  The profile is read once, so a batch is faster than one run per paper.
+- `src/judge.py`: the rule that turns hits into "found" for each item.
+  `annotation/compare.py` uses it, so the table and the evaluation
+  use one rule.
+- `src/make_map.py`: the map from a paper x item table: raw rates with
+  Wilson intervals; tiers from the measured Se / Sp (auto, map,
+  not_estimable, person; the cut-offs decided for the evaluation);
+  corrected rates (Rogan-Gladen) with Monte Carlo intervals for items in
+  the auto and map tiers; rates by group (`--papers`, `--by`, also by an
+  item column); co-occurrence of items (CSV and an SVG heat map).
+- Corrected co-occurrence in `make_map.py` for pairs of items in tier
+  auto or map (errors assumed independent between items given the true
+  values), with Monte Carlo intervals and a second heat map;
+  `compare.py --pair-errors` checks that assumption on an evaluation
+  sample.
+- What was synthesised (dimension `synthesised_data`; items
+  `data_all_findings_text`, `data_participant_quotes`,
+  `data_author_interpretations`): all results / findings text,
+  participant quotes, authors' interpretations. Not annotated yet:
+  evidence for a person until measured on the 2021-2025 sample.
+- Installable with pipx or pip (`pyproject.toml`): one command,
+  `methodtrace`, with `run`, `batch`, `map`, `profiles`, and (with the
+  `annotation` extra, which adds openpyxl) `workbook`,
+  `upgrade-workbook` and `compare`. The bundled profile can be named
+  (`thematic_synthesis`) instead of given as a path. The scripts in
+  `src/` and `annotation/` can also be run directly.
+
+### Checking by several people and four q markers
+Twelve reference-standard items that were drafts now have rules in the
+profile. Evidence for a person until measured on the 2021-2025 sample.
+- Dimension `checking`: Independent ("two reviewers independently
+  screened", "in duplicate", "double coded"), Discussed ("resolved by
+  discussion", "consensus", "the team met"), Third person ("a third
+  reviewer", "arbitration"; "another reviewer" only near a
+  disagreement), Checked ("checked by a second reviewer", "verified",
+  "a 20% sample was screened by a second reviewer"), Agreement statistic
+  (kappa, % agreement, ICC, or why it was not calculated). The stage of the check (selection or analysis) is given
+  in the `use` column from its own word list (`checking_stages`), with
+  the same nearest-word rules as tool uses, except that the section
+  heading comes before the sentences around the hit
+  (`use_heading_first`).
+- Items: check_selection_independent, check_selection_checked,
+  check_selection_discussed, check_selection_third_person,
+  check_selection_agreement_statistic, check_analysis_independent,
+  check_analysis_checked, check_analysis_discussed (matched by item and
+  stage; judged once, no strict column). Two checks in one sentence share
+  their stages (the "other tool in the sentence" rule is for tools
+  only).
+- Dimension `q_markers`: "Themes emerged" (q_themes_emerged),
+  "Inductive" (q_inductive), "Going beyond" (q_going_beyond) and
+  "Reflexivity" (q_reflexivity; not as a criterion of an appraisal
+  checklist, nor the authors of the primary studies).
+- check_analysis_checked and q_reflexivity are marked
+  `person_decides: true` in items.yaml (decision by the user): the map
+  (`make_map.py`, new option `--items`) puts them in tier `person`,
+  whatever their measured accuracy.
+- Profile options: `use_vocabularies` (a dimension's own word list for
+  the use) and `use_heading_first`. Tool uses are unchanged.
+
+### Rule changes from the last review
+From an external review (December 2026). Each change was tested alone
+on the annotated and on unannotated papers; no result on the annotated
+papers changed.
+- PDF headings: a numbered line ending with "?" is a list item, not a
+  heading; a numbered common heading ("3 | RESULTS") is taken even
+  when a numbered list before it pushed the count too far, and the
+  count starts again from it; a methods-like heading right after the
+  keywords starts the Methods part.
+- Meta-aggregation: not counted when the JBI guidance is cited for the
+  appraisal checklist, data extraction or PICo (unless the sentence
+  names meta-aggregation).
+- EndNote written with its version glued on ("EndNoteX9").
+- Framework synthesis / analysis: not counted in a list of study
+  designs or analysis methods (as the other methods).
+- Manual: "analysed manually", "manual analysis / synthesis", "manual
+  colour coding".
+- Appraisal tools: AMSTAR / AMSTAR 2, Newcastle-Ottawa Scale, QATSDD,
+  "Cochrane risk of bias assessment tool".
+
+### Fixes from a second review
+From a second external review (December 2026), each change tested
+alone; results on the annotated papers changed only where noted.
+- Citations: only tool names are masked before citation numbers are
+  read ("NVivo12"); the checking patterns had hidden citations such as
+  "Both authors coded [3] the studies".
+- compare.py: the "use_basis empty" warning uses the tool-item rule of
+  judge.py, so checking items no longer get it.
+- compare.py --pair-errors: errors on two items are compared within the
+  four groups of reference values (A yes / no x B yes / no), as the
+  corrected co-occurrence assumes independence given the true values;
+  pooled over the groups, two items whose errors differ between yes and
+  no papers looked dependent. New column `by_reference`.
+- An item listed twice in the profile (two entries with the same name):
+  the matches of both entries make the row, so "resolved by a third
+  reviewer ...; coding arbitrated by ..." gives both stages. Negation is
+  now set per entry.
+- Inductive: "not inductive" and "deductive rather than inductive" are
+  negations; only "without a priori codes" keeps its negation.
+- Reflexivity: not the authors of the primary studies ("labels used by
+  the authors in the primary studies ... disciplinary backgrounds"; one
+  annotated disagreement less).
+- Checking stage from a heading that names both stages, with no stage
+  near the hit: `unassigned` (conflict), not `unspecified`.
+- `methodtrace workbook` and `upgrade-workbook` use argparse: `--help`
+  works, `--items` can be given, OUT must be .xlsx.
+- upgrade_workbook: a retired item is kept only if the old workbook has
+  it (before: all retired items if it had one); for an item renamed from
+  several old ids, an empty old row no longer blocks a filled one.
+- make_map: no interval for a corrected phi that is not defined; the
+  heat map leaves room for long turned labels.
+- Authors' contributions are read for checking by several people
+  (decision by the user; CRediT statements are common in recent
+  papers): profile option `dimension_sections` keeps hits of a
+  dimension in sections whose title matches its pattern, whatever the
+  part ("Authors' contributions", "Contributions of authors",
+  "Contributorship", "CRediT authorship contribution statement"; not
+  "Contributor information"). The XML reader reads contribution
+  footnotes (`<fn fn-type="con">`, also in the front matter) as a back
+  matter section "Author contributions". Discussed and Checked leave out
+  the writing of the manuscript ("read and agreed to the published
+  version", "accountable for", "results and discussion") and CRediT
+  role lists ("validation, AB; formal analysis, CD").
+- Tiers in the batch output (decision by the user): `batch.py
+  --accuracy RESULTS.csv` writes item_tiers.csv (tier, Se, Sp, PPV,
+  reference counts, person_decides) and a `tier` column in
+  paper_items.csv. make_map gives PPV next to Se and Sp (decision by the
+  user) and writes item_tiers.csv too.
+- Discussed: not "discussion articles / pieces / documents" (a study
+  type in eligibility criteria).
+- pyproject.toml: the `exclude-package-data` line for the annotation
+  scripts is gone (they were packaged anyway).
+- Steps done by different people are not joined (decision by the
+  user): profile `scope_rules.agent_breaks` is a pattern of agent
+  phrases ("by one reviewer", "by two authors"); two step cues with such
+  a phrase between them are not joined into one use ("screened by one
+  reviewer and coded independently by two" gives analysis only for
+  "independently"). No change on the annotated or unannotated papers.
+- PDF: table text read as running text is moved to `tables_figures`
+  (section "Table text (PDF)"), so it leaves the Methods. Two narrow
+  signs: a sentence that starts like a table row (two or more numbers
+  or empty cells "-" and a short capital abbreviation among its first
+  six words, no word starting with a small letter among the first
+  three), or "Table N (continued)" followed by column headings. A short
+  row read as a heading is moved too. PDF evaluation papers: 49 -> 47
+  disagreements (two false hits from a table of included studies); no
+  other annotated change; on 150 unannotated PDFs only table rows moved.
+- From a third review: `compare.py --pair-errors` no longer fails when
+  writing its CSV (the `by_reference` column was missing from the
+  header; now tested through the command). Table text: a table row read
+  as a heading gives the sentences after it back the section before it
+  (so stages and uses still come from the real heading); numbered
+  headings are never moved; a dash right after the first word is a
+  separator, not an empty cell ("2.3 - DATA SYNTHESIS", "CASP - 2
+  reviewers ..."); "(continued)" counts only with "Table N"; a word
+  starting with a small letter among the first four words (was three)
+  stops a row. Contributions sections: numbered titles ("5. Authors'
+  contributions", "6 | AUTHOR CONTRIBUTIONS"), "CRediT author
+  statement", "Author roles", "Contributions of the authors" (also as
+  PDF / XML back matter headings). No annotated result changed.
+
+### PDF tables, figures and captions by layout
+
+- New module `src/pdf_layout.py` (decision by the user: full PDF
+  support). It reads each character's box and size from pdfium and
+  finds captions ("Table 2.", "Figure 1:", "Fig. 3", "Table 1
+  continued"), the table after each table caption (up to where the
+  running text starts again) and the text inside the drawings and
+  pictures of a page with a figure caption. These lines leave the
+  running text and come back as rows in `tables_figures` with the
+  caption's first line as the section, as in the XML reader: a table of
+  included studies gives no Methods hits, and a figure cited from the
+  Methods is kept (also text inside it, which the XML does not have).
+  Boxes ("Box 1") stay running text. When nothing is found the text is
+  exactly the same as before (checked on 194 PDFs).
+- A table of contents line ("Figure 1 ........") no longer counts as a
+  citation of the figure.
+- Results (tuning numbers): PDF evaluation papers e26 47 -> 42
+  disagreements, t19 29 -> 27; XML results unchanged. PDF vs XML on
+  the same 194 papers (cells found in only one of them): 106 -> 83.
+  No Methods hit was lost where the XML has it. Reading a PDF takes
+  about 0.3 s (was 0.07 s).
+
+### Fixes from a sixth review
+- Negation no longer reaches past ", and", ", but", ", so" or " and " when both
+  sides are clauses (`scope_rules.negation_breaks`,
+  `negation_break_clause`): "Grey literature was not searched, and
+  EndNote was used" now finds EndNote. A list of names ("We did not use
+  NVivo, Atlas.ti, and MAXQDA") stays negated. Uses do not change.
+- `make_map --reference`: paper ids are linked as in compare.py (the
+  same id, or a batch id ending with "-" + the id); no paper in common
+  stops, papers not linked give a warning.
+- `make_map --reference`: the intervals now also draw the share of the
+  papers with a reference value (Jeffreys beta), so they are for the
+  papers behind the frame, like the Wilson intervals of the raw rates.
+  Point estimates are unchanged.
+- `compare.py --papers papers.csv`: papers the batch could not read are
+  left out, as in the map.
+- `batch.py` refuses `--accuracy` with `--all-parts`; papers.csv has a
+  new column `all_parts`, and make_map refuses `--accuracy` for such a
+  run. batch stops if the output folder has hits files of other papers.
+- methods_length: papers without a Methods part ("0 no methods") and
+  unread papers are left out of the thirds.
+- Removed the unused `make_map.corrected_interval`.
+
+### The map: changes from a fifth review (statistics)
+- `map --reference REFERENCE.csv` (new `compare --reference-table`):
+  papers with a reference value are counted by it, the others corrected
+  (Rogan-Gladen), weighted by their numbers. Tuning papers in the map
+  are no longer corrected with the Se of new papers.
+- `differences.csv` (with `--by`): group minus first group, with an
+  interval from shared Se / Sp draws (non-differential error), for
+  comparing periods.
+- Corrected co-occurrence: the share of both is kept within its Frechet
+  bounds, so no cell is negative and the margins equal the corrected
+  rates of rates.csv (before, negative cells were set to 0 and the
+  table rescaled, which moved the margins).
+- Draws where phi is not defined (an item's corrected rate 0 or 1) are
+  counted in the note; before they were left out silently.
+- A warning when the accuracy file comes from fewer than 80 papers (the
+  tier counts assume an evaluation sample of about 80-100).
+- `cooccurrence_phi.svg` (and `_corrected`): phi on a diverging scale
+  (blue / grey / red, arms with matched lightness steps).
+- `--cooccurrence-by COLUMN`: co-occurrence within groups
+  (`cooccurrence_by.csv`); a batch papers.csv adds `methods_length`
+  (thirds of the Methods word count) to check associations within
+  Methods length.
+- Docs: co-occurrence of items a person decides comes from the reference
+  table of a random sample; `--by ITEM` corrects only the rated item.
+- `compare --pair-errors` docstring: shared errors where both reference
+  values agree push the corrected co-occurrence up, where they differ
+  down.
+
+### Fixes from a fifth review (software)
+No annotated result changed (one new hit row in round 2, in an
+authors' contributions note, for a cell that was already found).
+- XML author-year citations: each `<xref>` is placed by its position in
+  the text, so a citation that is only a year ("Sandelowski and Barroso
+  (<xref>2007</xref>)") goes to its own sentence, not to an earlier
+  sentence of the paragraph that mentions the same year (a search date),
+  and its clause and negation are read where it stands.
+- XML authors' contributions are read in more layouts: a `<notes>` with
+  its own title (Declarations > "Authors' contributions"; notes-type
+  author-contribution), a `<fn-group>` inside `<notes>` or a section,
+  and a `<fn fn-type="con">` with its text written straight in it.
+- Figure ranges with letters: "Figures A1–A3" and "Figures A1–3" are A1
+  to A3 (not figures 1 to 3 of the main text).
+- PDF: a two-line heading whose first line runs on ("2.1 | SEARCH
+  STRATEGY AND" / "SUMMARY") is joined even if the second line is a part
+  name; "Summary" (or "Abstract") inside the body keeps the part, as in
+  the XML reader.
+- PDF layout: a line ending with a superscript citation ("below.12")
+  ends a sentence (tables stop there).
+- `upgrade-workbook` refuses a NEW file that is not .xlsx (it crashed
+  after writing it). `workbook` refuses the same paper id twice.
+  `compare` links a hits file to the exact paper id before trying a
+  prefix ("sub-paper-1" vs "paper-1").
+- `compare --results FILE` writes the results table as a CSV for
+  `batch` / `map --accuracy`. A file with no accuracy rows (e.g. the
+  disagreements file) is refused instead of being silently ignored;
+  summary lines are never read as result rows.
+- make_map: the heat map is wide enough for its title and legend with
+  few items; a pair with no paper says so in the note.
+- An item listed twice in a profile with `pattern_if_listed` on one entry
+  only no longer fails (KeyError); citations give one row for it.
+- Full-text screening workbook with no papers no longer fails.
+- Docs: README (check the 1 / 0 judgements too until accuracy is
+  measured), citations.py and profile comments on author-year XML.
+
+### PDF reading: lists, and fixes from a fourth code review
+- Lists without full stops in a PDF: a new item ("2. ...", "• ...")
+  or a capitalised line after an item starts a new sentence when the
+  first word of the line would have fitted at the end of the line
+  before it (the break was meant). Needs the layout (pdf_layout
+  `line_room`: room left at the end of each line, against the right
+  edge of lines that start near the same left edge). Tuning numbers:
+  no cell changed; 20 rows in 194 PDFs lost text glued from footers or
+  the next item.
+- Characters outside the Basic Multilingual Plane (two UTF-16 units in
+  pdfium's page text) no longer shift the match between pdfium's text
+  and the character boxes; in two papers the rest of the page lost its
+  boxes (fonts, captions, tables). Now every character is matched.
+- A numbered heading with "|" ("2.3 | Data synthesis") or starting with
+  a digit ("3 RESULTS") ends a table in a PDF.
+- "Fig.1", "Table2", "Stage2" and "version 2" are not superscript
+  citations in the "Other cited criteria" pattern.
+- A caption's own label decides whether the figure is kept ("Figure 2
+  ... as in Figure 1" is figure 2); labels such as "Figure A1" are read.
+- Two heading lines are joined only if the first looks like the start of
+  a heading (numbered, capitals, or short with a capital), not after a
+  line-end hyphen.
+- "ref. 12-13/2" is not a citation; "refs. 3; 6" is.
+- A table of contents with "……" leaders does not cite a figure.
+- batch: an unexpected error in one paper is written in papers.csv and
+  the batch goes on (`--stop-on-error` to stop); a file named twice is
+  read once; ids that differ only in case are refused (one hits file on
+  Windows and macOS).
+- make_map: a group with no paper for an auto / map item says so in the
+  note.
+- Speed: `line_room` uses the lines sorted by left edge (one long PDF
+  11 s -> 3.4 s).
+
+### PDF reading: four causes of PDF vs XML differences
+
+Found by comparing the XML and PDF results cell by cell on the same 44
+annotated papers (11 cells differed).
+- Superscript citations glued to a word ("checklist for qualitative
+  studies18") count like "[18]" in the "Other cited criteria" pattern
+  (profile).
+- Citations written as "refs. 12–14" or "(ref. 23, p.195)" are found by
+  number (citations.py `WORDS`; not "ref. 10/145/01", not decimals).
+- Line-end hyphens: an adverb ending in "-ly" that the paper uses, then
+  a word of four letters or more, keeps the hyphen ("previously-
+  validated", "commonly-occurring", "early-onset"; the only three cases
+  in 194 PDFs).
+- An abstract without an "Abstract" heading (labels such as
+  "Background." / "Methods:" in the text on page 1, two or more
+  different labels): part abstract from the first label to at most
+  three sentences after the last one, stopping at a heading,
+  "Keywords" or the end of page 1.
+- Results (tuning numbers): XML unchanged; PDF e26 40 -> 38, t19 27 ->
+  27 (the hyphen fix gives the PDF the same false hit as the XML: +1;
+  the abstract fix removes one: -1). PDF vs XML on 194 papers: PDF only
+  33 -> 31, XML only 19 -> 16; every changed cell now agrees with the
+  XML.
+
+### PDF headings by font
+
+- `src/pdf_layout.py` also gives each line its font (name from pdfium)
+  and size; the running-text style is the font and size of most
+  characters in long lines. Fonts are used only when at least two lines
+  named like a body part ("Methods", "2 | RESULTS") are set in another
+  style than the running text.
+- Then a line in the running-text style is not a heading if it is a
+  top-level numbered line that is not a part name ("2. Caregivers ...",
+  a numbered list item) or a guessed heading of six words or more (the
+  start of a sentence). Shorter lines keep the old rules, because some
+  papers set subheadings in the running-text font.
+- A heading over two lines in the same heading style is joined ("2 |
+  CHALLENGES ENCOUNTERED" + "IN APPLYING EXISTING METHODS"), if the
+  lines are in capitals, the first ends with a word such as "of", or the
+  second starts with a small letter (up to 100 characters).
+- The paper's part-heading style, checked for each paper: the font and
+  size shared by headings of at least three different parts
+  ("Introduction", "Methods", "Discussion") on more than one page. A
+  part name in another style ("Results" in italics inside the Methods)
+  is a subsection, not a new part, if it comes after a heading in the
+  part style and before the part's own heading in the part style. If
+  the part headings do not share one style, nothing changes. (A first
+  form, "the most common style of the part names", lost Methods hits in
+  4 papers, and the labels of a structured abstract on page 1 can share
+  a style: hence three parts, two pages, before and after.)
+- Results (tuning numbers): XML results unchanged; PDF e26 42 -> 40
+  disagreements (two cells found: "Limitations" subsections had ended
+  the Methods), t19 27. PDF vs XML on the same 194 papers: cells found
+  only in the XML 50 -> 19, only in the PDF 33 -> 33; no cell lost
+  where the XML has it.
+
+### Versions in this release
+The code, the profile (`config/profiles/thematic_synthesis.yaml`), the
+reference-standard items (`annotation/items.yaml`) and the screening
+criteria (`corpus/screening.yaml`) are all 0.1.0. Before the release they
+were numbered separately: 0.1.0 is tool v0.39 (plus the batch, map and
+installation work and the last review changes above), profile 0.12.0,
+items 0.7.0 (plus the three synthesised-data items) and screening
+criteria 0.6.0 of the development notes. Workbooks
+made before the release show the old item numbers (e.g. 0.6.1).
+
+### Evaluation status
+- Evaluation round 1: 26 papers (2010-2015), tool v0.26 frozen.
+- Evaluation round 2: 100 papers (2016-2020), tool v0.34 frozen, blind.
+  These blind numbers are the primary results so far; they will be
+  reported with the software paper.
+- After each round the rules were revised on the same papers
+  (post-evaluation revisions 1, 2, 2b and 2c). All 145 annotated papers
+  are now tuning papers, and numbers on them are optimistic.
+- Next: an evaluation on a new sample of papers from 2021-2025.
+
+### Requirements
+Python 3.9 or newer (tested 3.9-3.13 on Linux), PyYAML, openpyxl and
+pypdfium2 5.x (`requirements.txt`). The exact versions used for the
+evaluations are in `requirements-lock.txt`.
+
+### Development history before the release
+Development versions v0.1 to v0.39 (December 2026) were not released.
+Their detailed history is kept in the authors' development notes and
+will be summarised with the software paper.

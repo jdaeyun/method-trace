@@ -1,0 +1,831 @@
+"""Turn the text layer of a PDF into a list of sentences with page numbers.
+
+The rules are simple and deterministic. They do not use OCR, so pages
+without a text layer give no sentences. Section names are a guess based
+on short lines that look like headings.
+"""
+import hashlib
+import re
+from collections import Counter
+
+
+# pdfium puts this character where a line ended with a hyphen, and joins
+# the two lines. The hyphen may be real ("self-management") or only a
+# break inside a word ("qual-itative").
+BREAK = "\ufffe"  # written as an escape so editors cannot change it
+
+# Words that end with a period but do not end a sentence
+ABBREVIATIONS = {
+    "al", "e.g", "i.e", "eg", "ie", "cf", "vs", "etc", "fig", "figs", "no",
+    "nos", "vol", "pp", "p", "ed", "eds", "approx", "dr", "prof", "st",
+    "table", "ref", "refs", "suppl", "appx", "ch", "sec",
+    # v0.38: company names and versions in brackets, months, titles
+    "ltd", "inc", "corp", "co", "reg", "ver", "dept", "univ",
+    "jan", "feb", "mar", "apr", "aug", "sept", "oct", "nov", "dec",
+    "mr", "ms", "mrs",
+}
+REFERENCE_TITLES = re.compile(
+    r"^(references|bibliography|reference\s+list|literature\s+cited|works\s+cited)$", re.I)
+# Section names found in most papers, and the part of the paper each one
+# starts. A line with only one of these is always a heading, even if the
+# line before did not end a sentence. Other headings are subsections: they
+# change the section but not the part (see section_part for exceptions).
+PARTS = [
+    ("abstract", r"abstract|summary"),
+    ("keywords", r"keywords?|key\s*words"),
+    ("introduction", r"background|introduction"),
+    ("methods", r"methods?|methodology|materials?\s+and\s+methods|"
+                r"methods\s+and\s+(analysis|design|materials)|patients\s+and\s+methods"),
+    ("results", r"results|findings|(results|findings)\s+and\s+discussion"),
+    ("discussion", r"discussion|conclusions?|limitations|strengths\s+and\s+limitations"),
+    ("back_matter", r"acknowledge?ments?|funding|supplementary\s+materials?|"
+                    r"supporting\s+information|appendix|appendices|"
+                    r"competing\s+interests?|conflicts?\s+of\s+interests?|declarations?|"
+                    r"authors?['’]?\s+contributions?|abbreviations|"
+                    # 0.1.0 review: other names of the contributions section
+                    r"contributions?\s+of\s+(the\s+)?authors?|contributorship|authors?\s+roles?|"
+                    r"credit\s+author(ship)?(\s+contributions?)?(\s+statement)?|"
+                    r"pre-publication\s+history|contributor\s+information|"
+                    r"availability\s+of\s+data(\s+and\s+materials)?|"
+                    r"ethics\s+approval(\s+and\s+consent\s+to\s+participate)?|"
+                    r"consent\s+for\s+publication|"
+                    # v0.38: Cochrane reviews
+                    r"differences\s+between\s+protocol\s+and\s+review"),
+]
+COMMON_TITLES = re.compile(
+    r"^(" + "|".join(f"(?P<{name}>{rx})" for name, rx in PARTS) + r")$", re.I)
+# Headings that describe how a study was done. Used for numbered sections
+# with other names, and for papers whose Methods heading has another name.
+METHODS_LIKE = re.compile(
+    r"\b(methods?|methodology|(study|review|research)\s+design|search(es|ing)?|"
+    r"selection|screening|eligibility|inclusion\s+criteria|apprais\w*|"
+    r"quality\s+assessment|risk\s+of\s+bias|"
+    r"data\s+(extraction|collection|analysis|synthesis)|procedures?|sampling|"
+    r"reflexivity)\b", re.I)
+# A top-level section about the analysis ("Thematic synthesis") right after
+# the Methods is still Methods (post-evaluation revision 2)
+ANALYSIS_LIKE = re.compile(r"\b(synthes[ie]s|analys[ie]s)\b", re.I)
+
+
+# One letter-spaced word ("A B S T R A C T", "R E S U L T S")
+_SPACED_WORD = re.compile(r"^[A-Z](?: [A-Z])*$")
+
+
+def unspace_heading(line):
+    """Join letter-spaced all-caps headings ("A B S T R A C T" -> "ABSTRACT";
+    words are split by two or more spaces). Other lines are returned
+    stripped. (v0.38)"""
+    s = line.strip()
+    if len(s) < 5 or any(ch.islower() for ch in s):
+        return s
+    words = [w.strip() for w in re.split(r"\s*\xa0\s*| {2,}", s) if w.strip()]
+    if words and all(_SPACED_WORD.match(w) for w in words):
+        joined = [w.replace(" ", "") for w in words]
+        if any(len(w) >= 3 for w in joined):
+            return " ".join(joined)
+    return s
+
+
+def top_level_part(title, part):
+    """Part after a top-level heading that is not a common name.
+    Methods-like names start the methods part, except after the Results or
+    Discussion have started ("Quality assessment" as a Results section);
+    an analysis name ("Thematic synthesis") keeps the methods part going;
+    anything else is "other"."""
+    title = unspace_heading(title)
+    if METHODS_LIKE.search(title):
+        return part if part in ("results", "discussion") else "methods"
+    if part == "methods" and ANALYSIS_LIKE.search(title):
+        return "methods"
+    return "other"
+
+
+# Numbered headings: "2 | METHODS", "2.4 | Screening", "1. Method", "2.4 Screening"
+NUMBERED = re.compile(
+    r"^(?P<num>\d{1,2}(?:\.\d{1,2})*)(?P<sep>\.?\s*\|\s*|\.\s*|\s+)(?P<title>[A-Z].*)$")
+
+
+def common_part(title):
+    """The part a common heading title starts, or None."""
+    m = COMMON_TITLES.match(unspace_heading(title))
+    if not m:
+        return None
+    return next(name for name, _ in PARTS if m.group(name))
+
+
+BODY_PARTS = {"introduction", "methods", "results", "discussion"}
+
+
+def common_heading(title, buffer, next_line):
+    """A line with only a common name ("Methods", "FINDINGS") is a heading if
+    it starts with a capital letter and, in the middle of a sentence, the
+    next line starts with a capital letter or a number too. So a word left
+    alone on a line by a column break ("...we report the / findings / of")
+    does not start a new part."""
+    if not common_part(title) or not title[:1].isupper():
+        return False
+    if not buffer or ENDS_SENTENCE.search(buffer):
+        return True
+    return next_line is None or bool(re.match(r"[A-Z0-9]", next_line))
+
+
+def heading_part(line):
+    """The part a common heading line starts (numbered or not), or None."""
+    m = NUMBERED.match(line)
+    return common_part(m.group("title") if m else line)
+
+
+# Words a heading does not end with ("Department of Sexual and")
+NOT_HEADING_END = {"and", "or", "of", "the", "a", "an", "in", "on", "for", "to",
+                   "with", "by", "from", "at", "as", "&",
+                   # v0.38: a line that ends with these runs on ("took
+                   # place into" / "Excel")
+                   "into", "via", "using", "through", "within", "between", "that",
+                   "which", "were", "was", "are", "is", "be", "been", "have", "has",
+                   "had", "not", "than", "but", "their", "our", "this", "these",
+                   "those", "each", "such"}
+# Start of a table or figure caption
+CAPTION = re.compile(r"^(Table|TABLE|Figure|FIGURE|Fig\.)\s*([A-Z]?\d+)\b")
+# A small number right after the period is a citation in superscript ("Dedoose.35")
+# (or, in XML, a number in brackets: "Rayyan.[3] Two reviewers")
+SUPERSCRIPT = (r"(?:(?<=[A-Za-z)][.!?])(?:\d{1,3}(?:[,–-]\d{1,3})*"
+               r"|\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]))?")
+# A citation in brackets ("described? [34].") does not start a sentence
+SENTENCE_END = re.compile(r"[.!?][\"')\]’”]*" + SUPERSCRIPT +
+                          r"\s+(?!\[\d)(?=[\"'(\[‘“]?[A-Z0-9])")
+ENDS_SENTENCE = re.compile(r"[.!?:][\"')\]’”]*" + SUPERSCRIPT + r"$")
+# First parts of words that are usually written with a hyphen
+HYPHEN_PREFIXES = {"self", "non", "meta", "semi", "multi", "cross", "quasi", "well"}
+# Second parts of words that are usually written with a hyphen
+HYPHEN_SUFFIXES = {"based", "related", "focused", "enabled", "specific", "level",
+                   "term", "scale", "wide", "oriented", "centred", "centered", "led",
+                   "driven", "informed", "reported", "making", "like", "free"}
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+# Hyphen-like characters that dictionaries should see as "-": hyphen
+# U+2010, non-breaking hyphen U+2011, minus sign U+2212. En and em dashes
+# are kept (they join number ranges and clauses).
+HYPHENS = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2212": "-"})
+
+
+def normalise_hyphens(text):
+    return text.translate(HYPHENS)
+
+
+def _norm(line):
+    return re.sub(r"\d+", "#", line.strip().lower())
+
+
+EDGE_LINES = 3   # lines at the top and the bottom of a page that may be headers
+
+
+def edge(lines):
+    filled = [ln for ln in lines if ln]
+    return filled[:EDGE_LINES] + filled[-EDGE_LINES:]
+
+
+def repeated_lines(split):
+    """Normalised lines that repeat at the top or bottom of many pages
+    (running headers and footers). split: the lines of each page."""
+    if len(split) < 3:
+        return set()
+
+    def candidates(ln):
+        # the whole line, and any text after a break mark (a glued footer)
+        yield ln
+        yield from ln.split(BREAK)[1:]
+    counts = Counter(n for lines in split
+                     for n in {_norm(c) for ln in edge(lines) for c in candidates(ln)})
+    # Odd and even pages often have different headers, and the first
+    # page often has none: a 10-page paper may show each header on only
+    # 4 pages (3, 5, 7, 9). So a little under half the pages is enough.
+    return {n for n, c in counts.items() if c >= max(3, (len(split) - 1) // 2)}
+
+
+def repeated_test(split):
+    """A function: line -> True if it is a running header or footer (or
+    a page number)."""
+    repeated = repeated_lines([[ln.strip() for ln in lines] for lines in split])
+    return lambda ln: bool(re.fullmatch(r"\d{1,4}", ln.strip())) or _norm(ln) in repeated
+
+
+def page_lines(pages, repeated=None, styles=None):
+    """Split pages into lines. Drop page numbers and lines that repeat on
+    many pages (running headers and footers). Only the first and last
+    EDGE_LINES lines of each page are counted and dropped: in a short paper
+    a table column or a heading word ("Methods") may repeat in the body
+    text, and must stay. repeated: the set of repeated lines, if it was
+    found before (from the pages before tables and figures were taken
+    out). styles: for each page, the style of each line (pdf_layout);
+    with it, the styles of the kept lines are returned too."""
+    split = [[ln.strip() for ln in re.split(r"\r\n|\r|\n", p)] for p in pages]
+    if repeated is None:
+        repeated = repeated_lines(split)
+    result, result_styles = [], []
+    for n, lines in enumerate(split):
+        keep, keep_styles = [], []
+        filled = [k for k, ln in enumerate(lines) if ln]
+        edges = set(filled[:EDGE_LINES] + filled[-EDGE_LINES:])
+        for k, ln in enumerate(lines):
+            # pdfium can glue a footer to a line that ends with a hyphen:
+            # "duration of patient<BREAK>Roland et al. Page 9"
+            pos = ln.find(BREAK)
+            while pos >= 0:
+                if _norm(ln[pos + 1:]) in repeated:
+                    ln = ln[:pos + 1]
+                    break
+                pos = ln.find(BREAK, pos + 1)
+            if ln and not re.fullmatch(r"\d{1,4}", ln) and (
+                    k not in edges or _norm(ln) not in repeated):
+                keep.append(ln)
+                if styles is not None:
+                    page_styles = styles[n]
+                    keep_styles.append(page_styles[k] if k < len(page_styles) else NO_STYLE)
+        result.append(keep)
+        result_styles.append(keep_styles)
+    return (result, result_styles) if styles is not None else result
+
+
+class Vocabulary:
+    """Words used in the paper. Used to decide if a hyphen at a line end
+    is part of the word."""
+
+    def __init__(self, pages):
+        text = "\n".join(pages)
+        clean = re.sub(r"\S*" + BREAK + r"\S*", " ", text)  # drop broken words
+        clean = re.sub(r"\S*-\s*[\r\n]+\S*", " ", clean)     # and words broken by a plain hyphen
+        self.hyphenated = set()
+        for m in re.finditer(r"[A-Za-z]+(?:-[A-Za-z]+)+", clean):
+            parts = m.group(0).lower().split("-")
+            self.hyphenated.update(f"{x}-{y}" for x, y in zip(parts, parts[1:]))
+        self.words = {w.lower() for w in re.findall(r"[A-Za-z]+", clean)}
+
+    def keep_hyphen(self, left, right, in_compound=False):
+        """left and right are the letters before and after the break.
+        in_compound: the word before the break already has a hyphen."""
+        a, b = left.lower(), right.lower()
+        if not a or not b:
+            return bool(a or b)
+        if left.isupper() and right.isupper() and a + b in self.words:
+            return False                               # THEMA-TIC in a heading
+        if right[0].isupper():
+            return True                                # Hallum-Montes
+        if len(left) >= 2 and left.isupper():
+            return True                                # HIV-related
+        if f"{a}-{b}" in self.hyphenated:
+            return True                                # used with a hyphen elsewhere
+        if a + b in self.words:
+            return False                               # used as one word elsewhere
+        if in_compound:
+            return True                                # line-by-line
+        if b in HYPHEN_SUFFIXES:
+            return True                                # household-based
+        if a.endswith("ly") and len(a) >= 5 and len(b) >= 4 and a in self.words:
+            return True                                # previously-validated
+        if len(a) >= 3 and len(b) >= 3 and a in self.words and b in self.words:
+            return True                                # patient-clinician
+        return a in HYPHEN_PREFIXES                    # self-management
+
+
+def join_break(left, right, vocab):
+    """Join two pieces of text split at a line-end hyphen."""
+    a = re.search(r"[A-Za-z]*$", left).group(0)
+    b = re.match(r"[A-Za-z]*", right).group(0)
+    in_compound = "-" in re.search(r"\S*$", left).group(0)
+    return left + ("-" if vocab.keep_hyphen(a, b, in_compound) else "") + right
+
+
+def resolve_breaks(line, vocab):
+    """Resolve the BREAK marks that pdfium put inside a line."""
+    while BREAK in line:
+        left, right = line.split(BREAK, 1)
+        line = join_break(left, right, vocab)
+    return line
+
+
+def is_heading(line, next_line):
+    """A short line, without end punctuation, followed by a capital letter."""
+    unspaced = unspace_heading(line)
+    if (common_part(unspaced) and line[:1].isupper()) or REFERENCE_TITLES.match(unspaced):
+        return True
+    words = line.split()
+    return (0 < len(words) <= 8 and len(line) <= 60
+            and line[0].isupper() and not re.search(r"[.,;:?!\-]$", line)
+            and words[-1].lower() not in NOT_HEADING_END
+            and next_line is not None and next_line[:1].isupper())
+
+
+def numbered_heading(line, top):
+    """If line is a numbered heading that fits the numbering so far, return
+    (numbers, title). top is the number of the last top-level section, or
+    None. The numbers must go up one by one (1, 2, 3; 2.1 under 2), so a
+    numbered list in the text is not taken as a heading."""
+    m = NUMBERED.match(line)
+    if not m:
+        return None
+    nums = [int(x) for x in m.group("num").split(".")]
+    title = m.group("title").strip()
+    if m.group("sep").strip() == "" and len(nums) == 1:
+        # "7 Holl and Burnett" is a table row; "2 Methods" (Springer style)
+        # is a heading if the title is a common or methods-like name, or
+        # the next top-level number with a short title (v0.38)
+        if not (common_part(title) or METHODS_LIKE.search(title)
+                or (top is not None and nums[0] == top + 1 and len(title.split()) <= 8)):
+            return None
+    # a question ends a numbered list item, not a heading ("2. What helps?")
+    if len(title.split()) > 14 or len(title) > 100 or re.search(r"[.,;?]$", title):
+        return None
+    if len(nums) == 1:
+        ok = nums[0] == 1 if top is None else nums[0] in (top, top + 1)
+        # a common name ("2 | METHODS") is a heading even when a numbered
+        # list before it pushed the count too far; the count starts again
+        # from it
+        if not ok and top is not None and nums[0] < top and common_part(title):
+            ok = True
+    else:
+        ok = nums[0] == top
+    return (nums, title) if ok else None
+
+
+def in_open_bracket(segment):
+    """True if segment ends inside a parenthesis opened at most 120
+    characters before its end ("(QSR International Pty Ltd. Version 12)").
+    The limit keeps a bracket that is never closed from joining many
+    sentences. (v0.38)"""
+    depth, last_open = 0, -1
+    for idx, ch in enumerate(segment):
+        if ch == "(":
+            if depth == 0:
+                last_open = idx
+            depth += 1
+        elif ch == ")" and depth > 0:
+            depth -= 1
+    return depth > 0 and (len(segment) - last_open) <= 120
+
+
+def split_sentences(text):
+    """Return a list of (start offset, sentence)."""
+    sentences, start = [], 0
+    for m in SENTENCE_END.finditer(text):
+        segment = text[start:m.start()]
+        if in_open_bracket(segment):
+            continue
+        before = segment.split()
+        # "(e.g." and "(Fig." are abbreviations too
+        last = before[-1].lower().lstrip("(\"'[‘“").rstrip(".") if before else ""
+        if last in ABBREVIATIONS or re.fullmatch(r"[a-z]", last):
+            continue
+        sentences.append((start, text[start:m.end()].strip()))
+        start = m.end()
+    if text[start:].strip():
+        sentences.append((start, text[start:].strip()))
+    return sentences
+
+
+def section_part(title, part, top_level_number):
+    """The part of the paper after a heading with this title.
+    - Common names start their part ("Methods", "3 | RESULTS").
+    - A new numbered top-level section with another name is "methods" if the
+      name is about methods ("2. Search strategy"), else "other".
+    - A methods-like subheading in the introduction (or before any common
+      heading) starts the methods part ("Review approach" papers).
+    - "Summary" (or "Abstract") inside the body keeps the part.
+    """
+    common = common_part(title)
+    if common == "abstract" and part in BODY_PARTS:
+        # "Summary" inside the body is a subsection, not the abstract (as
+        # in the XML reader)
+        return part
+    if common:
+        return common
+    if top_level_number:
+        return top_level_part(title, part)
+    if part in ("unknown", "keywords", "introduction") and METHODS_LIKE.search(unspace_heading(title)):
+        return "methods"
+    return part
+
+
+def extract_sentences(path):
+    """Return a list of dicts: page, part, section, sentence, is_heading.
+    part is the top-level part of the paper (introduction, methods, ...),
+    "other" for a numbered section that is not one of these, or "unknown"
+    before the first heading that sets a part."""
+    out = []
+    section = ""
+    part = "unknown"
+    in_references = False
+    top = None  # number of the last numbered top-level section
+    list_top = None  # number of the last item of a numbered list of subsections
+    pages, floats, repeated, styles = read_pages_and_floats(path)
+    vocab = Vocabulary(pages)
+    flat, flat_styles = [], []
+    kept, kept_styles = page_lines(pages, repeated, styles)
+    for n, (lines, line_styles) in enumerate(zip(kept, kept_styles), 1):
+        for ln, st in zip(lines, line_styles):
+            # Resolve marks inside the line; keep one at the very end,
+            # which joins this line to the next.
+            end = BREAK if ln.endswith(BREAK) else ""
+            flat.append((n, resolve_breaks(ln[:-1] if end else ln, vocab) + end))
+            flat_styles.append(st)
+    styled = heading_style(flat, flat_styles)
+    if styled:
+        flat, flat_styles = join_heading_lines(flat, flat_styles)
+    part_lines = part_heading_lines(flat, flat_styles) if styled else {}
+    buffer, marks = "", []  # marks: (offset in buffer, page) where each line starts
+    buffer_marker = False  # a line in the buffer starts with a list marker
+
+    def flush():
+        nonlocal buffer, marks
+        buffer = normalise_hyphens(buffer.replace(BREAK, "-"))
+        for offset, s in split_sentences(buffer):
+            page = [pg for off, pg in marks if off <= offset][-1]
+            out.append({"page": page, "part": part, "section": section,
+                        "sentence": s, "is_heading": False})
+        buffer, marks = "", []
+
+    for i, (page, line) in enumerate(flat):
+        next_line = flat[i + 1][1] if i + 1 < len(flat) else None
+        style = flat_styles[i]
+        if in_references:
+            if CAPTION.match(line):
+                # Tables and figures printed after the reference list
+                flush()
+                section = CAPTION.match(line).group(0)
+                part = "tables_figures"
+        else:
+            numbered = numbered_heading(line, top)
+            list_heading = False
+            if top is None and part in BODY_PARTS:
+                listed = numbered_heading(line, list_top) if list_top else numbered
+                if listed and len(listed[0]) == 1 and not common_part(listed[1]):
+                    numbered = listed
+                else:
+                    numbered = numbered if numbered and common_part(numbered[1]) else None
+            if (numbered and top is None and part in BODY_PARTS
+                    and not common_part(numbered[1])):
+                # The paper's own headings are not numbered (the part was
+                # set by an unnumbered heading): "1. Line-by-line coding"
+                # inside the Methods is a numbered list of subsections. It
+                # changes the section, not the part or the numbering.
+                list_heading = True
+            title = numbered[1] if numbered else line
+            # With fonts: a line set like the running text is not a
+            # heading if it is a top-level numbered line ("2. Caregivers
+            # ...": a numbered list item) or a guessed heading of six
+            # words or more (the start of a sentence). Shorter lines keep
+            # the old rules: some papers set subheadings in the
+            # running-text font ("Search Strategy").
+            plain = styled and style["styled"] is False
+            plain_numbered = (plain and bool(numbered) and len(numbered[0]) == 1
+                              and not common_part(numbered[1]))
+            plain_long = plain and len(line.split()) >= PLAIN_HEADING_WORDS
+            # The reference list is in the second half of the paper. This
+            # also stops a table column called "References" from ending
+            # the paper early.
+            is_refs = bool(REFERENCE_TITLES.match(unspace_heading(title))) and page > len(pages) / 2
+            if is_refs or (not plain_numbered and (numbered or common_heading(title, buffer, next_line) or (
+                    not plain_long and (not buffer or ENDS_SENTENCE.search(buffer))
+                    and is_heading(line, next_line)
+                    and not REFERENCE_TITLES.match(unspace_heading(line))))):
+                flush()
+                section = normalise_hyphens(line)
+                if is_refs:
+                    in_references, part = True, "references"
+                elif list_heading:
+                    list_top = numbered[0][0]
+                else:
+                    list_top = None
+                    new_top = numbered and len(numbered[0]) == 1 and numbered[0][0] != top
+                    if numbered and len(numbered[0]) == 1:
+                        top = numbered[0][0]
+                    named = common_part(title)
+                    if (not (new_top and numbered) and named in BODY_PARTS
+                            and part in BODY_PARTS | {"abstract"}
+                            and i not in part_lines.get(named, ())
+                            and any(k > i for k in part_lines.get(named, ()))
+                            and any(k < i for ks in part_lines.values() for k in ks)):
+                        # A part name set in another style than the
+                        # paper's part headings, after a part heading
+                        # and before that part's own heading in the part
+                        # style: a subsection ("Results" of the search
+                        # inside the Methods)
+                        pass
+                    else:
+                        part = section_part(title, part, new_top)
+                out.append({"page": page, "part": part, "section": section,
+                            "sentence": normalise_hyphens(line), "is_heading": True})
+                continue
+        if (buffer and list_break(flat, flat_styles, i, buffer_marker)):
+            # A list item without a full stop ends here: the next item,
+            # or the running text after the list
+            flush()
+        if not buffer:
+            buffer_marker = False
+        if LIST_MARKER.match(line):
+            buffer_marker = True
+        if buffer.endswith(BREAK) or (buffer.endswith("-") and line[:1].islower()):
+            # A word broken at the end of a line
+            left = buffer[:-1]
+            joined = join_break(left, line, vocab)
+            marks.append((len(joined) - len(line), page))
+            buffer = joined
+        else:
+            if buffer:
+                buffer += " "
+            marks.append((len(buffer), page))
+            buffer += line
+    flush()
+    mark_unheaded_abstract(out)
+    mark_table_text(out)
+    out.extend(float_rows(floats, vocab))
+    return out
+
+
+# A list marker at the start of a line: "2. A well described", "• Two"
+LIST_MARKER = re.compile(r"^(\d{1,2}[.)]|[\u2022\u25aa\u25cf\u25e6\u25b8\u25a0\u2013])\s+\S")
+
+
+def list_break(flat, styles, i, in_item):
+    """Does line i start a new sentence after a list item without a full
+    stop? Only with layout (pdf_layout line_room: the first word of
+    line i would have fitted at the end of line i - 1, so the break was
+    meant):
+    line i is the next item (starts with a marker), or line i starts
+    with a capital letter after an item (the running text after the
+    list). in_item: a line of the buffer so far starts with a marker."""
+    if i == 0 or flat[i - 1][0] != flat[i][0] or "room" not in styles[i - 1] or "lead" not in styles[i]:
+        return False
+    # the first word of line i would have fitted at the end of line i - 1
+    if styles[i - 1]["room"] <= styles[i]["lead"]:
+        return False
+    before = flat[i - 1][1]
+    if ENDS_SENTENCE.search(before) or before.endswith(BREAK):
+        return False
+    line = flat[i][1]
+    if LIST_MARKER.match(line):
+        return in_item
+    return in_item and line[:1].isupper()
+
+
+# Labels of a structured abstract written inside the text, with a period
+# or colon ("Background. Tuberculosis remains ...", "Methods: We searched")
+ABSTRACT_LABEL = re.compile(
+    r"^(Background|Objectives?|Aims?|Purpose|Context|Introduction|Methods?|Design|"
+    r"Data sources|Review methods|Results|Findings|Conclusions?|Implications)\s*[.:](\s|$)")
+
+
+ABSTRACT_AFTER_LABEL = 3  # sentences after the last label
+
+
+def mark_unheaded_abstract(rows):
+    """An abstract without an "Abstract" heading (Hindawi and others): on
+    the first page, before any heading that sets a part, sentences that
+    start with two or more different abstract labels ("Background.",
+    "Methods.") are an abstract: part "unknown" becomes "abstract" from
+    the first label to at most ABSTRACT_AFTER_LABEL sentences after the
+    last one (the end of its section is not marked; an introduction
+    without a heading may follow), stopping at a heading, "Keywords" or
+    the end of the page."""
+    labels, first, last = set(), None, None
+    for k, r in enumerate(rows):
+        if r["part"] != "unknown" or r["page"] != 1:
+            break
+        m = ABSTRACT_LABEL.match(r["sentence"])
+        if m and not r["is_heading"]:
+            labels.add(m.group(1).lower().rstrip("s"))
+            first = k if first is None else first
+            last = k
+    if len(labels) < 2:
+        return
+    for k in range(first, len(rows)):
+        r = rows[k]
+        if (r["part"] != "unknown" or r["page"] != 1 or r["is_heading"]
+                or k > last + ABSTRACT_AFTER_LABEL or r["sentence"].lower().startswith("keywords")):
+            break
+        r["part"] = "abstract"
+
+
+def read_pages_and_floats(path):
+    """The text of each page without its tables and figures (pdf_layout),
+    the tables and figures, and the running headers and footers."""
+    try:
+        from .pdf_layout import read_layout
+    except ImportError:
+        from pdf_layout import read_layout
+    found = {}
+
+    def repeated_of(split):
+        found["set"] = repeated_lines(split)
+        return lambda ln: bool(re.fullmatch(r"\d{1,4}", ln)) or _norm(ln) in found["set"]
+
+    def heading_text(text):
+        m = NUMBERED.match(text)
+        title = m.group("title").strip() if m else text  # "3 | RESULTS", "3 RESULTS"
+        return bool(common_part(text) or common_part(title)
+                    or REFERENCE_TITLES.match(unspace_heading(text)))
+
+    texts, floats, styles = read_layout(path, repeated_of, heading_text)
+    return texts, floats, found["set"], styles
+
+
+NO_STYLE = {"key": None, "styled": None}
+HEADING_LENGTH = 60  # characters: a longer line is not a part heading
+PLAIN_HEADING_WORDS = 6  # a guessed heading this long in the running-text style is text
+
+
+def heading_style(flat, styles):
+    """Whether fonts can be used for headings: at least two lines named
+    like a part of the body ("Methods", "2 | RESULTS") are set in a style
+    other than the running text (another font or size). Only then is a
+    line in the running-text style never taken as a heading."""
+    count = 0
+    for (_, line), st in zip(flat, styles):
+        m = NUMBERED.match(line)
+        title = m.group("title") if m else line
+        if (len(line) <= HEADING_LENGTH and st["styled"]
+                and common_part(title) in BODY_PARTS):
+            count += 1
+    return count >= 2
+
+
+PART_STYLE_PARTS = 3  # distinct parts whose headings share the part style
+
+
+def part_heading_lines(flat, styles):
+    """The paper's part-heading style, checked for this paper: the style
+    (font and size) shared by headings of at least three different parts
+    ("Introduction", "Methods", "Discussion") on more than one page.
+    Returns, for each part, the indices of the lines that name it in
+    that style; empty if the part headings do not share one style."""
+    candidates = []
+    for k, ((_, line), st) in enumerate(zip(flat, styles)):
+        m = NUMBERED.match(line)
+        title = (m.group("title") if m else line).strip()
+        named = common_part(title)
+        if (st["key"] and len(line) <= HEADING_LENGTH and title[:1].isupper()
+                and named in BODY_PARTS | {"abstract"}):
+            candidates.append((k, st["key"], named))
+    best, best_parts = None, set()
+    for _, key, _ in candidates:
+        parts = {named for _, other, named in candidates if same_style(key, other)}
+        if len(parts) > len(best_parts):
+            best, best_parts = key, parts
+    pages = {flat[k][0] for k, key, _ in candidates if same_style(key, best)}
+    if len(best_parts) < PART_STYLE_PARTS or len(pages) < 2:
+        # also not when all are on one page: the labels of a structured
+        # abstract share a style, the part headings may have another
+        return {}
+    lines = {}
+    for k, key, named in candidates:
+        if same_style(key, best):
+            lines.setdefault(named, set()).add(k)
+    return lines
+
+
+def same_style(a, b):
+    """Same font, and sizes within 5% (sizes are rounded and differ a
+    little between lines set in the same style)."""
+    return bool(a and b and a[0] == b[0] and abs(a[1] - b[1]) <= 0.05 * max(a[1], b[1]))
+
+
+def join_heading_lines(flat, styles):
+    """Join a heading that runs over two or three lines in the same
+    style ("2 | CHALLENGES ENCOUNTERED" / "IN APPLYING EXISTING
+    METHODS"). The next line joins if it has the same style, is not a
+    heading of its own (numbered, or named like a part) and either both
+    lines are in capitals, the first ends with a word such as "of" or
+    "the", or the next starts with a small letter. The first line must
+    look like the start of a heading (numbered, in capitals, or short
+    and starting with a capital) and must not end with a line-end
+    hyphen (italic quotes and affiliations are set in other fonts too)."""
+    out, out_styles = [], []
+    for (page, line), st in zip(flat, styles):
+        if out:
+            (prev_page, prev), prev_st = out[-1], out_styles[-1]
+            m = NUMBERED.match(prev)
+            prev_title = m.group("title") if m else prev
+            words = prev.split()
+            if (prev_page == page and st["styled"] and prev_st["styled"]
+                    and same_style(st["key"], prev_st["key"]) and len(prev) <= 2 * HEADING_LENGTH
+                    and not ENDS_SENTENCE.search(prev) and not common_part(prev_title)
+                    and not prev.endswith((BREAK, "-"))
+                    and (m or prev.isupper()
+                         or (prev[:1].isupper() and len(words) <= 8 and len(prev) <= HEADING_LENGTH))
+                    and not NUMBERED.match(line)
+                    # "2.1 | SEARCH STRATEGY AND" + "SUMMARY": the first
+                    # line runs on, so a part name may follow
+                    and (not common_part(line) or (words and words[-1].lower() in NOT_HEADING_END))
+                    and not CAPTION.match(line)
+                    and ((prev.isupper() and line.isupper())
+                         or (words and words[-1].lower() in NOT_HEADING_END)
+                         or line[:1].islower())
+                    and len(prev) + len(line) < 100
+                    and prev.count(" ") + line.count(" ") < 13):
+                # (a joined heading stays short enough for numbered_heading)
+                out[-1] = (page, prev + " " + line)
+                if "room" in st:
+                    # the room at the end of the joined heading is the last line's
+                    out_styles[-1] = dict(prev_st, room=st["room"])
+                continue
+        out.append((page, line))
+        out_styles.append(st)
+    return out, out_styles
+
+
+def float_rows(floats, vocab):
+    """Rows for the tables and figures found in the running text: the
+    caption (split into sentences), then one row per line of the table
+    or figure. Part tables_figures; the section is the caption's first
+    line, so a figure cited from the Methods is found by its label."""
+    rows = []
+    for fl in floats:
+        section = normalise_hyphens(resolve_breaks(fl["label"].replace(BREAK, "-"), vocab))
+        caption = normalise_hyphens(resolve_breaks(fl["caption"], vocab).replace(BREAK, "-"))
+        texts = [s for _, s in split_sentences(caption)]
+        texts += [normalise_hyphens(resolve_breaks(t, vocab).replace(BREAK, "-"))
+                  for t in fl["lines"]]
+        rows += [{"page": fl["page"], "part": "tables_figures", "section": section,
+                  "sentence": t, "is_heading": False} for t in texts if t.strip()]
+    return rows
+
+
+# Table text in the running text (PDF only). pdfium reads a table that
+# sits in a column of text as lines of the body, so table rows end up
+# in the Methods. Two simple signs, kept narrow: a sentence that starts
+# like a table row (two or more numbers or empty cells "-" and a short
+# capital abbreviation among its first six words, and no word starting
+# with a small letter among the first four), or a "Table N
+# continued" line followed by column headings. A dash right after the
+# first word is a separator ("CASP - 2 reviewers", "2.1 - DATA
+# SYNTHESIS"), not an empty cell; a numbered heading is not a row.
+TABLE_NUMBER = re.compile(r"^(<|>|\u2264|\u2265)?\d+([.,]\d+)?([\u2013-]\d+)?%?$")
+TABLE_YEAR = re.compile(r"^(19|20)\d\d$")
+TABLE_ABBR = re.compile(r"^[A-Z]{2,5}$")
+TABLE_EMPTY = {"-", "\u2013", "\u2014"}
+TABLE_NOT_ABBR = {"AND", "OR", "NOT", "FOR", "OF", "THE", "IN"}
+TABLE_CONTINUED = re.compile(r"\bTable\s+[A-Z]?\d+\s*\(?continued\b\)?|"
+                             r"\(continued\)\s*Table\s+[A-Z]?\d+\b", re.I)
+TABLE_TEXT_SECTION = "Table text (PDF)"
+
+
+def table_row_like(sentence):
+    words = [w.strip(",;()") for w in sentence.split()[:6]]
+    if any(w[:1].islower() for w in words[:4]):
+        return False
+    numbers = sum((bool(TABLE_NUMBER.match(w)) and not TABLE_YEAR.match(w))
+                  or (w in TABLE_EMPTY and i != 1) for i, w in enumerate(words))
+    return numbers >= 2 and any(TABLE_ABBR.match(w) and w not in TABLE_NOT_ABBR
+                                for w in words)
+
+
+def table_continued_like(sentence):
+    m = TABLE_CONTINUED.search(sentence)
+    if not m:
+        return False
+    after = sentence[m.end():].split()[:6]
+    return not after or sum(w[:1].isupper() for w in after) >= 4
+
+
+def mark_table_text(rows):
+    """Move sentences that look like table text out of the body parts
+    (and out of "unknown") into tables_figures. A short row can be read
+    as a heading; it is moved too, and the sentences after it get back
+    the section before it (so a stage or use is still read from the
+    real heading)."""
+    section = None  # the section before a heading that was a table row
+    wrong = None  # that heading
+    for r in rows:
+        if wrong is not None and r["section"] == wrong:
+            r["section"] = section
+        elif r["is_heading"]:
+            wrong = None
+        if r["part"] not in BODY_PARTS | {"unknown", "other"}:
+            continue
+        text = r["sentence"]
+        if r["is_heading"] and NUMBERED.match(text):
+            continue
+        if table_row_like(text) or table_continued_like(text):
+            if r["is_heading"]:
+                if wrong is None:
+                    section = previous_section(rows, r)
+                wrong = r["section"]
+            r["part"] = "tables_figures"
+            r["section"] = TABLE_TEXT_SECTION
+            r["is_heading"] = False
+
+
+def previous_section(rows, row):
+    """The section of the row just before this one (empty at the start)."""
+    i = next(n for n, r in enumerate(rows) if r is row)
+    for r in reversed(rows[:i]):
+        if r["section"] != TABLE_TEXT_SECTION:
+            return r["section"]
+    return ""

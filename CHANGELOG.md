@@ -5,7 +5,12 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
-## Unreleased
+## 0.1.1 - 2026-12-14
+
+No change to the rules or the output: the profile, the items and the
+screening criteria stay at 0.1.0, and every result of 0.1.0 is the same
+(only `tool_version` in the output rows is now 0.1.1). First release
+archived on Zenodo.
 
 ### Citation
 - `CITATION.cff` (citation data; Zenodo archives each GitHub release

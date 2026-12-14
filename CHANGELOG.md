@@ -19,6 +19,13 @@ versions.
 - README and CLAUDE.md: the aim is stated as a rough map, with the
   evidence sentences as a starting point for close reading; automatic
   yes / no only for items whose accuracy has been measured.
+- Screening: hint `material` in `corpus/screening.yaml` (words that
+  suggest material other than qualitative research; a hint, not a
+  criterion). The full-text screening workbook has a new column
+  `material_sentences` (Methods sentences with the hint).
+  `make_fulltext_screening.py --light` writes `light_screening.xlsx`
+  for a light full-text check of a whole frame: two questions
+  (thematic synthesis named in the Methods; what was synthesised).
 
 ## 0.1.1 - 2026-12-14
 

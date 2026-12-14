@@ -16,6 +16,9 @@ versions.
 - README: "Try it" and "Evaluation" sections (how the tool is evaluated;
   no accuracy numbers until the evaluation on new papers). The plan of
   the evaluation on new papers will be preregistered on OSF.
+- README and CLAUDE.md: the aim is stated as a rough map, with the
+  evidence sentences as a starting point for close reading; automatic
+  yes / no only for items whose accuracy has been measured.
 
 ## 0.1.1 - 2026-12-14
 

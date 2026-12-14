@@ -1,0 +1,25 @@
+# Check sets for evaluation/run_sets.py. Copy this file next to your
+# papers and workbooks (outside the repository: paper files, workbooks
+# and outputs are not committed) and change the paths. Paths are read
+# relative to the folder of this file.
+
+# profile: ../method-trace/config/profiles/thematic_synthesis.yaml   # default: the repository's
+
+sets:
+  # annotated sets: papers + the filled reference-standard workbook
+  round2:
+    input: check_sets/r2                 # folder of .xml / .nxml / .pdf files
+    workbook: eval_round2/reference_standard_round2.xlsx
+  round2_pdf:
+    input: check_sets/r2_pdf
+    workbook: eval_round2/reference_standard_round2.xlsx
+  # unannotated sets: no workbook; read the changes by hand
+  unannotated:
+    input: check_sets/unann
+  unannotated_pdf:
+    input: check_sets/unann_pdf
+
+# PDF and XML sets of the same papers (for evaluation/pdf_vs_xml.py)
+pdf_xml_pairs:
+  - [round2_pdf, round2]
+  - [unannotated_pdf, unannotated]

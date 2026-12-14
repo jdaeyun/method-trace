@@ -5,6 +5,17 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
+## Unreleased
+
+### Evaluation scripts
+- `evaluation/run_sets.py`: runs batch and compare.py on the check sets
+  named in a YAML file (`evaluation/sets.example.yaml`), with a summary
+  and the versions used (`run_info.json`).
+- `evaluation/diff_runs.py`: cells and hit rows changed between two
+  runs, with the disagreement with the reference standard before and
+  after. `evaluation/pdf_vs_xml.py`: PDF against XML input on the same
+  papers.
+
 ## 0.1.0 - first release
 
 First public version. Experimental: performance on new papers has not

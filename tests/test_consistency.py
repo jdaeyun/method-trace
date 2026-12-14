@@ -40,5 +40,16 @@ for item in items:
     print(("ok  " if not problems else "NG  ") + item["id"]
           + ("" if not problems else "\n    " + "; ".join(problems)))
 
+# CITATION.cff names the same version as the code (a release updates both)
+import re  # noqa: E402
+citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+code_version = re.search(r'__version__\s*=\s*"(.+?)"',
+                         (ROOT / "src/version.py").read_text(encoding="utf-8")).group(1)
+ok = str(citation.get("version")) == code_version and citation.get("license") == "MIT"
+checks.append(ok)
+print(("ok  " if ok else "NG  ") + "CITATION.cff version and license"
+      + ("" if ok else f"\n    CITATION.cff {citation.get('version')!r}, "
+                       f"src/version.py {code_version!r}"))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

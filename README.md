@@ -399,6 +399,14 @@ The test sentences were written by us. The test PDF and the test XML are
 made-up papers, made when the tests run. Please do not add papers, or text
 copied from papers, to this repository.
 
+## How to cite
+
+Cite the version you used. `CITATION.cff` has the citation data (GitHub
+shows it as "Cite this repository"); each GitHub release is archived on
+Zenodo with its own DOI. Results depend on the tool version and on the
+profile version, which every output row records (`tool_version`,
+`profile_version`): report both.
+
 ## License
 
 MIT

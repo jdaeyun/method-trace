@@ -82,7 +82,15 @@ caption on its page, or whose caption comes after it, stays in the running
 text (a few simple rules move rows that look like table rows). Use
 `--sentences` to see what was read.
 
-First profile: thematic synthesis (Thomas & Harden 2008).
+First profile: thematic synthesis (Thomas & Harden 2008). The rules
+are in a YAML profile and `annotation/items.yaml`; to read them, see the
+[rule book](docs/rulebook.md): for each item, the definition a person
+uses next to what the tool counts (its patterns split into their
+alternatives, its conditions, and the notes on why). It is made from the
+two files (`methodtrace rulebook`), so it always shows the rules in use;
+make it again after changing them:
+
+    methodtrace rulebook thematic_synthesis --out docs/rulebook.md
 
 ## Try it
 
@@ -163,6 +171,7 @@ Then:
     methodtrace batch thematic_synthesis papers/ --out results/
     methodtrace map results/paper_item_table.csv --out map/
     methodtrace export results/ --html review.html
+    methodtrace rulebook thematic_synthesis --out rulebook.md
     methodtrace workbook standard.xlsx paper1.pdf paper2.pdf
     methodtrace compare standard.xlsx results/hits/*.csv
 

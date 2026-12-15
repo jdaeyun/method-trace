@@ -90,6 +90,8 @@ jobs:
           methodtrace export batch_out --out review.json --html review.html
           grep -q methodtrace-review review.json
           grep -q embedded-data review.html
+          methodtrace rulebook thematic_synthesis --out rulebook.md
+          grep -q "Stage 1: line-by-line coding" rulebook.md
       - name: all tests (from the repository)
         run: python tests/run_all.py
 

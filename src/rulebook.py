@@ -1,0 +1,443 @@
+"""Write the rules of a profile as a rule book that people can read.
+
+Usage:
+    python src/rulebook.py [PROFILE] [--items annotation/items.yaml] [--out RULEBOOK.md]
+
+PROFILE is a YAML file or the name of a bundled profile (default:
+thematic_synthesis). Without --out the rule book is printed.
+
+The rule book is made from the profile and the items file only: it
+changes nothing. For each item it gives the definition a person uses
+(reported if, not if) and what the tool counts: the patterns, split into
+their alternatives, with the conditions around them (not when, only
+near, the reference list) and the notes written above them in the
+profile. The patterns stay regular expressions; the notes say in words
+what they are for.
+
+docs/rulebook.md is this output for the bundled profile;
+tests/test_rulebook.py checks that it is up to date.
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+if __package__:                 # installed (pipx / pip): methodtrace.rulebook
+    from .batch import DEFAULT_ITEMS
+    from .run import resolve_profile
+    from .version import __version__
+else:                           # run as a script: python src/rulebook.py
+    sys.path.insert(0, str(HERE))
+    from batch import DEFAULT_ITEMS  # noqa: E402
+    from run import resolve_profile  # noqa: E402
+    from version import __version__  # noqa: E402
+
+# word lists of the profile that are lists of {id, patterns}
+VOCABULARIES = ("tool_uses", "checking_stages")
+GROUP_TITLES = {
+    "tools": "Tools, by what they were used for",
+    "stages": "Stages of the method",
+    "citations": "Citations",
+    "guidelines": "Reporting guidelines",
+    "registration": "Registration",
+    "appraisal": "Quality appraisal",
+    "other_methods": "Other methods named or cited",
+    "outputs": "Outputs of the analysis",
+    "assessments": "Confidence in the findings",
+    "flags": "Flags",
+    "synthesised_data": "What was synthesised",
+    "checking": "Checking by several people",
+    "q_markers": "Big Q / small q markers",
+}
+
+
+# --- notes: the comments written in the profile ---
+
+KEY = re.compile(r"([A-Za-z_]\w*)\s*:(\s|$)")
+
+
+def profile_notes(text):
+    """The comments of a profile file, keyed by the path of the line they
+    stand above: ("include_parts",), ("dimensions", "tools", 3) for the
+    fourth tool, ("dimensions", "checking", 1, "unless") for a key inside
+    an entry, ("tool_uses", 0, "patterns", 2) for a pattern. A comment
+    inside an entry, above a key or a list item, belongs to that key or
+    item. The path comes from the indentation of the lines."""
+    notes, pending, stack, counters = {}, [], [], {}
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            pending.append(stripped.lstrip("#").strip())
+            continue
+        if not stripped:
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        parent = tuple(element for _, element in stack)
+        if stripped.startswith("- ") or stripped == "-":
+            index = counters.get(parent, -1) + 1
+            counters[parent] = index
+            stack.append((indent, index))
+            path = parent + (index,)
+            m = KEY.match(stripped[2:])
+            if m:   # "- name: X": the keys after it are two spaces further in
+                stack.append((indent + 2, m.group(1)))
+        else:
+            m = KEY.match(stripped)
+            if not m:
+                pending.clear()
+                continue
+            stack.append((indent, m.group(1)))
+            path = parent + (m.group(1),)
+        if pending:
+            notes.setdefault(path, []).extend(pending)
+            pending.clear()
+    return notes
+
+
+def joined(lines):
+    """Comment lines as one paragraph."""
+    return " ".join(lines or []).strip()
+
+
+# --- patterns ---
+
+def alternatives(pattern):
+    """The top-level alternatives of a regular expression (split at "|"
+    outside brackets and groups), so a long pattern reads as a list."""
+    parts, depth, in_class, escape, start = [], 0, False, False, 0
+    for i, ch in enumerate(pattern):
+        if escape:
+            escape = False
+        elif ch == "\\":
+            escape = True
+        elif in_class:
+            if ch == "]":
+                in_class = False
+        elif ch == "[":
+            in_class = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "|" and depth == 0:
+            parts.append(pattern[start:i])
+            start = i + 1
+    parts.append(pattern[start:])
+    # a pattern that is one group "\b(a|b|c)\b": split inside it
+    if len(parts) == 1:
+        m = re.fullmatch(r"(\\b)?\((?!\?)(.*)\)(\\b)?", pattern)
+        if m and _balanced(m.group(2)):
+            inner = alternatives(m.group(2))
+            if len(inner) > 1:
+                lead, tail = m.group(1) or "", m.group(3) or ""
+                return [f"{lead}{p}{tail}" for p in inner]
+    return parts
+
+
+def _balanced(text):
+    depth, in_class, escape = 0, False, False
+    for ch in text:
+        if escape:
+            escape = False
+        elif ch == "\\":
+            escape = True
+        elif in_class:
+            in_class = ch != "]"
+        elif ch == "[":
+            in_class = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
+def code(text):
+    """Inline code that survives backticks and "|" in the pattern."""
+    text = str(text)
+    fence = "``" if "`" in text else "`"
+    pad = " " if fence == "``" else ""
+    return f"{fence}{pad}{text}{pad}{fence}"
+
+
+def pattern_block(pattern, note=None, indent=""):
+    """A pattern as a list: one line, or its alternatives under "Any of",
+    with the note written above it in the profile."""
+    alts = alternatives(pattern)
+    tail = f" ({joined(note)})" if note else ""
+    if len(alts) == 1:
+        return [f"{indent}- {code(alts[0])}{tail}"]
+    return [f"{indent}- Any of{tail}:"] + [f"{indent}  - {code(a)}" for a in alts]
+
+
+def patterns_block(patterns, notes, path, indent=""):
+    out = []
+    for k, pattern in enumerate(patterns or []):
+        out += pattern_block(pattern, notes.get(path + (k,)), indent)
+    return out
+
+
+# --- the rule book ---
+
+CONDITIONS = (
+    ("pattern_if_listed", "Also, only if the reference list has the work"),
+    ("reference_pattern", "Also a citation of the reference-list entry that "
+                          "matches (numbered references; author-year XML)"),
+    ("unless", "Not counted when the sentence has"),
+    ("near", "Counted only if the sentence, the sentences around it or the "
+             "heading have"),
+)
+
+
+def entry_lines(entry, notes, path, indent="  "):
+    """One dimension entry: what matches, and its conditions."""
+    case = "case matters" if entry.get("case_sensitive") else "case ignored"
+    out = [f"{indent}- Matches ({case}):"]
+    out += pattern_block(entry["pattern"], notes.get(path + ("pattern",)), indent + "  ")
+    for key, text in CONDITIONS:
+        if entry.get(key):
+            out.append(f"{indent}- {text}:")
+            out += pattern_block(entry[key], notes.get(path + (key,)), indent + "  ")
+    if entry.get("unless_list"):
+        rule = entry["unless_list"]
+        out.append(f"{indent}- Not counted in a list that names "
+                   f"{rule.get('min', 3)} or more of:")
+        out += pattern_block(rule["pattern"], None, indent + "  ")
+    out.append(f"{indent}- Negation: " + (
+        "not checked (the negation is part of the item)."
+        if entry.get("ignore_negation") else
+        "a negation near the match leaves the row out (see `negation_pattern`)."))
+    return out
+
+
+def vocab_lines(profile, notes, vocab, use_id):
+    for j, use in enumerate(profile.get(vocab) or []):
+        if use["id"] != use_id:
+            continue
+        out = []
+        if notes.get((vocab, j)):
+            out += [joined(notes[(vocab, j)]), ""]
+        kinds = [k for k in ("generic", "neutral") if use.get(k)]
+        if kinds:
+            out.append(f"- Kind: {', '.join(kinds)}.")
+        for key, text in (("default_use", "If nothing around it names a step"),
+                          ("context_prefers", "Preferred step in the sentences around it")):
+            if use.get(key):
+                out.append(f"- {text}: {code(use[key])}.")
+        for key in ("object_window", "object_lead", "object_stop"):
+            if key in use:
+                note = notes.get((vocab, j, key))
+                out.append(f"- {code(key)}: {code(use[key])}"
+                           + (f" ({joined(note)})" if note else ""))
+        out.append(f"- Use words ({code(vocab)}), any of:")
+        out += patterns_block(use.get("patterns"), notes, (vocab, j, "patterns"), "  ")
+        return out
+    return [f"No word list {code(use_id)} in {code(vocab)}."]
+
+
+def stage_lines(profile, notes, name):
+    for j, stage in enumerate(profile.get("stages") or []):
+        if stage["name"] != name:
+            continue
+        out = []
+        if notes.get(("stages", j)):
+            out += [joined(notes[("stages", j)]), ""]
+        out.append("- Matches (case ignored), any of:")
+        out += patterns_block(stage.get("exact_patterns"), notes,
+                              ("stages", j, "exact_patterns"), "  ")
+        if stage.get("ordinal_patterns"):
+            out.append("- Also a numbered stage, if the sentence has a word of "
+                       "`ordinal_context` and none of `ordinal_unless` "
+                       "(see General rules), any of:")
+            out += patterns_block(stage["ordinal_patterns"], notes,
+                                  ("stages", j, "ordinal_patterns"), "  ")
+        return out
+    return [f"No stage named {code(name)} in the profile."]
+
+
+def item_lines(item, profile, notes):
+    out = [f"### {item['label']}", "",
+           f"Id {code(item['id'])}; status {item.get('status', '')}"
+           + ("; a person decides (never counted automatically)"
+              if item.get("person_decides") else "") + ".", ""]
+    for key, title in (("reported_if", "Reported if"), ("not_if", "Not if")):
+        if item.get(key):
+            out += [f"**{title}:** {item[key]}", ""]
+    match = item.get("match")
+    if item.get("status") != "active" or not match:
+        return out + ["The tool does not look for this item yet.", ""]
+    dimension = match["dimension"]
+    out += [f"**What the tool counts** (dimension {code(dimension)}"
+            + (f", item {code(match['item'])}" if match.get("item") else "")
+            + (f", use {code(match['use'])}" if match.get("use") else "") + "):", ""]
+    if dimension == "stages":
+        return out + stage_lines(profile, notes, match["item"]) + [""]
+    entries = (profile.get("dimensions") or {}).get(dimension) or []
+    if dimension == "tools":
+        out += [f"Any tool (see Tools) whose use is {code(match['use'])}.", ""]
+    elif match.get("item"):
+        chosen = [(i, e) for i, e in enumerate(entries) if e.get("name") == match["item"]]
+        if not chosen:
+            out += ["Nothing in the profile matches this item.", ""]
+        for n, (i, entry) in enumerate(chosen, 1):
+            path = ("dimensions", dimension, i)
+            head = "Entry" if len(chosen) == 1 else f"Entry {n} of {len(chosen)}"
+            out.append(f"{head}" + (f": {joined(notes[path])}" if notes.get(path) else ":"))
+            out.append("")
+            out += entry_lines(entry, notes, path, "")
+            out.append("")
+    else:
+        out += [f"Any entry of the dimension (see {code(dimension)} under "
+                "Other dimensions): " + ", ".join(e["name"] for e in entries) + ".", ""]
+    if match.get("use"):
+        vocab = (profile.get("use_vocabularies") or {}).get(dimension, "tool_uses")
+        if dimension != "tools":
+            out += [f"Counted when the stage of the row is {code(match['use'])}:", ""]
+        out += vocab_lines(profile, notes, vocab, match["use"]) + [""]
+    return out
+
+
+def general_lines(profile, notes):
+    out = ["## General rules", "",
+           "These apply to every item.", ""]
+    for key in profile:
+        if key in ("profile_name", "version", "dimensions", "stages", *VOCABULARIES):
+            continue
+        out += [f"### {code(key)}", ""]
+        if notes.get((key,)):
+            out += [joined(notes[(key,)]), ""]
+        value = profile[key]
+        if isinstance(value, dict):
+            for k, v in value.items():
+                out += _value_lines(k, v, notes.get((key, k)))
+        else:
+            out += _value_lines(None, value, None)
+        out.append("")
+    return out
+
+
+def _value_lines(name, value, note):
+    head = f"- {code(name)}" if name else "-"
+    tail = f" ({joined(note)})" if note else ""
+    if isinstance(value, str) and len(value) > 40:
+        return [f"{head}{tail}, any of:"] + [f"  - {code(a)}" for a in alternatives(value)]
+    if isinstance(value, list):
+        return [f"{head}{tail}: " + ", ".join(code(v) for v in value)]
+    if isinstance(value, dict):
+        return [f"{head}{tail}: " + ", ".join(f"{k} = {code(v)}" for k, v in value.items())]
+    return [f"{head}{tail}: {code(value)}"]
+
+
+def tool_lines(profile, notes):
+    out = ["## Tools", "",
+           "A tool row gets its use from the use words (see the items under "
+           "Tools): the nearest use word wins, in the same clause, then the "
+           "same sentence, then the sentences around it, then the heading. "
+           "The names of tools:", ""]
+    for i, entry in enumerate((profile.get("dimensions") or {}).get("tools") or []):
+        note = notes.get(("dimensions", "tools", i))
+        case = " (case matters)" if entry.get("case_sensitive") else ""
+        out.append(f"- **{entry['name']}**{case}" + (f": {joined(note)}" if note else ""))
+        out += [f"  - {code(a)}" for a in alternatives(entry["pattern"])]
+    return out + [""]
+
+
+def other_dimensions(profile, notes, items):
+    """Dimensions whose items are judged all together (no item names)."""
+    whole = [(i.get("match") or {}).get("dimension") for i in items
+             if (i.get("match") or {}) and not i["match"].get("item")
+             and not i["match"].get("use")]
+    out = ["## Other dimensions", ""]
+    for dimension in whole:
+        out += [f"### {code(dimension)}", ""]
+        if notes.get(("dimensions", dimension)):
+            out += [joined(notes[("dimensions", dimension)]), ""]
+        for i, entry in enumerate(profile["dimensions"].get(dimension) or []):
+            path = ("dimensions", dimension, i)
+            out.append(f"**{entry['name']}**" + (f": {joined(notes[path])}"
+                                                 if notes.get(path) else ""))
+            out.append("")
+            out += entry_lines(entry, notes, path, "")
+            out.append("")
+    return out
+
+
+def other_uses(profile, notes, items):
+    """Use words that no item refers to (generic and neutral ones)."""
+    used = {(i.get("match") or {}).get("use") for i in items}
+    out = ["## Other use words", "",
+           "Words that decide no item themselves but change the use of a "
+           "tool (or the stage of a check).", ""]
+    for vocab in VOCABULARIES:
+        for use in profile.get(vocab) or []:
+            if use["id"] in used:
+                continue
+            out += [f"### {code(vocab)}: {code(use['id'])}", ""]
+            out += vocab_lines(profile, notes, vocab, use["id"]) + [""]
+    return out
+
+
+def rulebook(profile_path, items_path):
+    text = Path(profile_path).read_text(encoding="utf-8")
+    profile = yaml.safe_load(text)
+    notes = profile_notes(text)
+    with open(items_path, encoding="utf-8") as f:
+        items_file = yaml.safe_load(f)
+    items = items_file["items"]
+    out = [f"# Rule book: {profile.get('profile_name', Path(profile_path).stem)}", "",
+           f"Profile version {profile.get('version', '?')}, items version "
+           f"{items_file.get('version', '?')}. Made with `methodtrace rulebook` "
+           f"from {code(Path(profile_path).name)} and {code(Path(items_path).name)}; "
+           "do not edit by hand (change the profile or the items and make it "
+           "again).", "",
+           "How to read it: for each item, *Reported if* and *Not if* are the "
+           "definition a person uses; *What the tool counts* is the rule the "
+           "tool follows. Patterns are regular expressions, split into their "
+           "alternatives: `\\b` is a word edge, `\\s+` one or more spaces, "
+           "`\\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` "
+           "up to 60 characters within the sentence. A row is counted only in "
+           "the parts of the paper listed in `include_parts` (see General "
+           "rules).", ""]
+    groups = []
+    for item in items:
+        if item.get("status") == "retired":
+            continue
+        if item["group"] not in groups:
+            groups.append(item["group"])
+    for group in groups:
+        out += [f"## {GROUP_TITLES.get(group, group)}", ""]
+        for item in items:
+            if item["group"] == group and item.get("status") != "retired":
+                out += item_lines(item, profile, notes)
+    out += tool_lines(profile, notes)
+    out += other_dimensions(profile, notes, items)
+    out += other_uses(profile, notes, items)
+    out += general_lines(profile, notes)
+    while out and not out[-1]:
+        out.pop()
+    return "\n".join(re.sub(r"[ \t]+$", "", line) for line in out) + "\n"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Write the rules of a profile as a rule book.")
+    ap.add_argument("profile", nargs="?", default="thematic_synthesis",
+                    help="profile YAML or bundled profile name (default: thematic_synthesis)")
+    ap.add_argument("--items", default=str(DEFAULT_ITEMS), help="items file (items.yaml)")
+    ap.add_argument("--out", help="write the rule book here (Markdown); default: print it")
+    args = ap.parse_args(argv)
+    book = rulebook(resolve_profile(args.profile), args.items)
+    if args.out:
+        Path(args.out).write_text(book, encoding="utf-8", newline="\n")
+    else:
+        sys.stdout.write(book)
+
+
+if __name__ == "__main__":
+    main()

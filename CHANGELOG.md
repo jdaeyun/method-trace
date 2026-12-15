@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- `methodtrace rulebook` (`src/rulebook.py`): the rules of a profile as
+  a rule book people can read, with each item's definition next to what
+  the tool counts and the notes from the profile. `docs/rulebook.md` is
+  the rule book of the bundled profile; a test checks it is up to date.
+  No change to the rules.
 - PDF: labels of a structured abstract set as headings ("Methods" in
   bold over the abstract's methods) stay in the abstract when the
   paper's part-heading style is found and the same part's own heading

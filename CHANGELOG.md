@@ -7,6 +7,10 @@ versions.
 
 ## Unreleased
 
+- Versions: the code and the profile are now 0.2.0.dev0 (the rules
+  changed since 0.1.1; output rows say so). items.yaml (comments only)
+  and the screening criteria keep 0.1.0. CITATION.cff keeps 0.1.1, the
+  last release.
 - Seventh external review, software part (no row changed on the check
   sets):
   - Phrases: optional words may follow each other or end a phrase

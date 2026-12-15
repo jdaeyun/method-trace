@@ -455,6 +455,12 @@ paper x item table that others can analyse in their own way.
   `annotation/items.yaml` and `corpus/screening.yaml` carry their own
   `version`. Every output row has `tool_version` and `profile_version`.
 - List changes in CHANGELOG.md.
+- Between releases (decision by the user, December 2026): the code and
+  any YAML file whose rules changed carry a development version of the
+  next release ("0.2.0.dev0"), so output made from main is not taken
+  for the last release; CITATION.cff keeps the last release
+  (tests/test_consistency.py allows this). A file that changed only in
+  comments keeps its version.
 - A release: set the new version in `src/version.py` and in
   `CITATION.cff` (`version`, `date-released`; tests/test_consistency.py
   checks they match), move "Unreleased" in CHANGELOG.md to the version,

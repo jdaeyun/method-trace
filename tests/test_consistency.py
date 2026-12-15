@@ -46,12 +46,22 @@ checks.append(not unmatched)
 print(("ok  " if not unmatched else "NG  ") + "every active item has a match"
       + ("" if not unmatched else f"\n    {unmatched}"))
 
-# CITATION.cff names the same version as the code (a release updates both)
+# CITATION.cff names the same version as the code (a release updates both).
+# Between releases the code is a development version of the next release
+# ("0.2.0.dev0"), and CITATION.cff still names the last release.
 import re  # noqa: E402
 citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
 code_version = re.search(r'__version__\s*=\s*"(.+?)"',
                          (ROOT / "src/version.py").read_text(encoding="utf-8")).group(1)
-ok = str(citation.get("version")) == code_version and citation.get("license") == "MIT"
+def numbers(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+dev = re.fullmatch(r"(\d+\.\d+\.\d+)\.dev\d+", code_version)
+cited = str(citation.get("version"))
+ok = (cited == code_version or (dev is not None and re.fullmatch(r"\d+\.\d+\.\d+", cited)
+                                 and numbers(dev.group(1)) > numbers(cited))) \
+    and citation.get("license") == "MIT"
 checks.append(ok)
 print(("ok  " if ok else "NG  ") + "CITATION.cff version and license"
       + ("" if ok else f"\n    CITATION.cff {citation.get('version')!r}, "

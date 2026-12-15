@@ -92,6 +92,27 @@ make it again after changing them:
 
     methodtrace rulebook thematic_synthesis --out docs/rulebook.md
 
+Rules can also be written as phrases instead of regular expressions.
+An entry of the profile lists them under `phrases` (and `unless_phrases`,
+`near_phrases`; `phrases` in stages and in the use word lists); they
+are turned into patterns when the profile is read:
+
+    - name: Card sorting
+      phrases: ["card sort*", "[the] pile sort*"]
+      unless_phrases: ["card sort* ... survey"]
+
+In a phrase, a space stands for spaces or hyphens ("line by line" also
+finds "line-by-line"), `cod*` for any ending (code, codes, coding),
+`screened/screening` for either word, `[the]` for a word that may be
+missing, and `...` for up to 5 words between (`...2` for up to 2), in
+the same sentence. A phrase starts and ends at a word edge. Try phrases
+before adding them:
+
+    methodtrace phrase "card sort*" "[the] pile sort*" --try "We used card sorting."
+
+The rules in the bundled profile are still regular expressions; a rule
+rewritten as phrases is a change to the rules, checked like any other.
+
 ## Try it
 
 [examples/](examples/README.md) has four made-up papers (written for the
@@ -172,6 +193,7 @@ Then:
     methodtrace map results/paper_item_table.csv --out map/
     methodtrace export results/ --html review.html
     methodtrace rulebook thematic_synthesis --out rulebook.md
+    methodtrace phrase "free cod*" --try "Free codes were made."
     methodtrace workbook standard.xlsx paper1.pdf paper2.pdf
     methodtrace compare standard.xlsx results/hits/*.csv
 

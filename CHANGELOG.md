@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- Phrases (`src/phrases.py`): profile entries can list `phrases`
+  (and `unless_phrases`, `near_phrases`) instead of regular expressions;
+  they are turned into patterns when the profile is read. `methodtrace
+  phrase` shows the pattern of a phrase and tries it on sentences. The
+  bundled profile is unchanged (no phrases yet), so no result changes.
 - `methodtrace rulebook` (`src/rulebook.py`): the rules of a profile as
   a rule book people can read, with each item's definition next to what
   the tool counts and the notes from the profile. `docs/rulebook.md` is

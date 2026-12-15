@@ -5,6 +5,7 @@
     methodtrace map TABLE.csv --out FOLDER [...]
     methodtrace export BATCH_FOLDER --out REVIEW.json [--html REVIEW.html]
     methodtrace rulebook [PROFILE] [--out RULEBOOK.md]
+    methodtrace phrase PHRASE [PHRASE ...] [--try SENTENCE]   (phrases -> patterns)
     methodtrace workbook OUT.xlsx PAPER [PAPER ...]   (reference standard)
     methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]
     methodtrace compare WORKBOOK.xlsx HITS.csv [...] [--out D.csv] [--results R.csv]
@@ -12,7 +13,7 @@
     methodtrace --version
 
 Each subcommand takes the same options as src/run.py, src/batch.py,
-src/make_map.py, src/export_json.py, src/rulebook.py and the annotation/ scripts (see `methodtrace COMMAND
+src/make_map.py, src/export_json.py, src/rulebook.py, src/phrases.py and the annotation/ scripts (see `methodtrace COMMAND
 --help`). The workbook commands need openpyxl: install with
 `pipx install "methodtrace[annotation] @ ..."` or `pip install openpyxl`. PROFILE is a YAML
 file or the name of a bundled profile, e.g. thematic_synthesis.
@@ -20,18 +21,20 @@ file or the name of a bundled profile, e.g. thematic_synthesis.
 import sys
 
 if __package__:
-    from . import batch, export_json, make_map, rulebook, run
+    from . import batch, export_json, make_map, phrases, rulebook, run
     from .version import __version__
 else:                                   # python src/cli.py
     import batch
     import export_json
     import make_map
+    import phrases
     import rulebook
     import run
     from version import __version__
 
 COMMANDS = {"run": run.main, "batch": batch.main, "map": make_map.main,
-            "export": export_json.main, "rulebook": rulebook.main}
+            "export": export_json.main, "rulebook": rulebook.main,
+            "phrase": phrases.main}
 # annotation scripts (they need openpyxl, so they are imported only when used)
 ANNOTATION = {"compare": ("compare", lambda m, a: m.main(a)),
               "workbook": ("make_workbook", lambda m, a: m.main(a)),
@@ -71,7 +74,7 @@ def main(argv=None):
         return
     command = COMMANDS.get(argv[0])
     if command is None:
-        sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, map, export, rulebook, workbook, "
+        sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, map, export, rulebook, phrase, workbook, "
                  "upgrade-workbook, compare, profiles (methodtrace --help).")
     sys.argv = [f"methodtrace {argv[0]}"] + argv[1:]
     command(argv[1:])

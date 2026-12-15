@@ -8,8 +8,10 @@ import sys
 import yaml
 
 if __package__:                 # installed (pipx / pip): methodtrace.matcher
+    from .phrases import PhraseError, expand_phrases
     from .version import __version__
 else:                           # run as a script from src/
+    from phrases import PhraseError, expand_phrases
     from version import __version__
 
 COLUMNS = ["paper_id", "file", "page", "part", "section", "dimension", "item", "match", "use",
@@ -25,8 +27,13 @@ def rx(pattern, case_sensitive=False):
 
 
 def load_profile(path):
+    """A profile, with its phrases turned into patterns (src/phrases.py)."""
     with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        profile = yaml.safe_load(f)
+    try:
+        return expand_phrases(profile)
+    except PhraseError as e:
+        raise SystemExit(f"{path}: {e}") from None
 
 
 def clauses(sentence, delimiters):

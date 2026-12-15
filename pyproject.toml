@@ -28,16 +28,19 @@ methodtrace = "methodtrace.cli:main"
 [tool.setuptools]
 # The code stays in src/ (run as scripts: python src/run.py ...); installed,
 # it is the package methodtrace, with the bundled profiles and items file.
-packages = ["methodtrace", "methodtrace.profiles", "methodtrace.annotation"]
+packages = ["methodtrace", "methodtrace.profiles", "methodtrace.annotation",
+            "methodtrace.viewer"]
 
 [tool.setuptools.package-dir]
 "methodtrace" = "src"
 "methodtrace.profiles" = "config/profiles"
 "methodtrace.annotation" = "annotation"
+"methodtrace.viewer" = "viewer"
 
 [tool.setuptools.package-data]
 "methodtrace.profiles" = ["*.yaml"]
 "methodtrace.annotation" = ["items.yaml"]
+"methodtrace.viewer" = ["index.html"]
 
 [tool.setuptools.dynamic]
 version = { attr = "methodtrace.version.__version__" }

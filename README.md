@@ -162,6 +162,7 @@ Then:
     methodtrace run thematic_synthesis paper.pdf hits.csv
     methodtrace batch thematic_synthesis papers/ --out results/
     methodtrace map results/paper_item_table.csv --out map/
+    methodtrace export results/ --html review.html
     methodtrace workbook standard.xlsx paper1.pdf paper2.pdf
     methodtrace compare standard.xlsx results/hits/*.csv
 
@@ -251,6 +252,24 @@ rule used to compare the tool with the reference standard
 measured error of each item applies to this table. Items without a
 `match` (draft items) are left to a person and are not in the table. A PDF and an XML of the same paper get the same id: run them
 in separate batches.
+
+Read the results closely in a browser: write the batch output as one
+JSON file, or as one HTML page with the viewer and the data inside it
+(it opens by double-click; nothing is uploaded):
+
+    python src/export_json.py results/ --out review.json --html review.html
+
+The viewer (`viewer/index.html`, one file, no libraries) shows, by paper
+or by item, the tool's judgement, the item's definition, and the
+sentences behind it with the matched words marked and the sentences
+before and after. Rows not counted because a negation was suspected are
+shown apart. A person can record a check (agree, disagree, unsure, a
+note) for each paper and item; checks stay in that browser and are
+exported as CSV. `viewer/index.html` also opens a JSON file written with
+`--out`. The JSON (format `methodtrace-review`, `schema_version` 1) is
+described in `src/export_json.py`; other programs can read it too. Both
+files hold sentences from the papers: share them only as the papers'
+licences allow.
 
 Make the map from a paper x item table: reporting rates (overall and by
 group), rates corrected for each item's measured error, and how often

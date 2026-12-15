@@ -32,6 +32,18 @@ versions.
   for a light full-text check of a whole frame: two questions
   (thematic synthesis named in the Methods; what was synthesised).
 
+- `methodtrace export` (`src/export_json.py`): a batch output folder as
+  one JSON file for close reading (format `methodtrace-review`, schema
+  version 1), and with `--html` one HTML page with the viewer and the
+  data inside it. No change to the rules or to the other outputs.
+- `viewer/index.html`: a browser viewer for that JSON (by paper / by
+  item, definitions, evidence sentences with the matched words marked
+  and their context, rows left out for a suspected negation, and a
+  person's check per paper and item, exported as CSV). Packaged with
+  the command.
+- Dictionary regexes no longer need to work in JavaScript (CLAUDE.md):
+  matching stays in Python.
+
 ## 0.1.1 - 2026-12-14
 
 No change to the rules or the output: the profile, the items and the

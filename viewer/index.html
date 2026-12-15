@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MethodTrace viewer</title>
+<!--
+  MethodTrace viewer (MIT licence). Opens a JSON file written by
+  `methodtrace export` (src/export_json.py) and shows, for each paper and
+  item, the tool's judgement with the evidence sentences, so a person can
+  read them closely and record their own check. Everything runs in the
+  browser: the file is not uploaded anywhere. Checks are kept in this
+  browser (localStorage) until exported as CSV.
+-->
+<style>
+:root {
+  --bg: #ffffff; --panel: #f6f7f9; --line: #dfe2e6; --text: #1a1a1a; --muted: #5f6670;
+  --accent: #1b64be; --mark: #fff0a8; --found: #1d7a35; --found-bg: #e3f3e7;
+  --not: #5f6670; --not-bg: #eef0f2; --warn: #8a5300; --warn-bg: #fdf0d8;
+  --focus: #1b64be;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17191c; --panel: #1f2226; --line: #33373d; --text: #eceef0; --muted: #a2a8b0;
+    --accent: #6aabf1; --mark: #5c4d00; --found: #7fd193; --found-bg: #1f3a27;
+    --not: #a2a8b0; --not-bg: #2a2e33; --warn: #f2b35c; --warn-bg: #3d2f17;
+    --focus: #6aabf1;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+       color: var(--text); background: var(--bg); }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 16px;
+         border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 16px; margin: 0 8px 0 0; }
+header .meta { color: var(--muted); font-size: 12px; }
+button, select, input[type=search], textarea {
+  font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 10px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.tabs button[aria-selected=true] { background: var(--accent); color: #fff; border-color: var(--accent); }
+main { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 54px); }
+aside { border-right: 1px solid var(--line); padding: 10px; overflow-y: auto;
+        max-height: calc(100vh - 54px); position: sticky; top: 0; }
+aside input[type=search] { width: 100%; margin-bottom: 8px; }
+aside ul { list-style: none; margin: 0; padding: 0; }
+aside li button { width: 100%; text-align: left; border: none; border-radius: 6px;
+                  padding: 6px 8px; display: flex; justify-content: space-between; gap: 8px; }
+aside li button[aria-current=true] { background: var(--not-bg); font-weight: 600; }
+aside li .count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+section.content { padding: 14px 20px 60px; max-width: 980px; }
+.drop { margin: 40px auto; max-width: 560px; border: 2px dashed var(--line); border-radius: 10px;
+        padding: 30px; text-align: center; color: var(--muted); }
+.drop.over { border-color: var(--accent); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 14px; }
+.controls label { color: var(--muted); font-size: 13px; }
+h2 { font-size: 18px; margin: 4px 0; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+     margin: 22px 0 6px; }
+.paperinfo { color: var(--muted); font-size: 13px; }
+.paperinfo .warn { color: var(--warn); }
+details.item { border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; background: var(--bg); }
+details.item > summary { list-style: none; cursor: pointer; padding: 8px 12px; display: flex;
+                         gap: 10px; align-items: center; flex-wrap: wrap; }
+details.item > summary::-webkit-details-marker { display: none; }
+details.item > summary::before { content: "\25B8"; color: var(--muted); }
+details.item[open] > summary::before { content: "\25BE"; }
+.label { flex: 1 1 260px; }
+.chip { font-size: 12px; border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+.chip.found { color: var(--found); background: var(--found-bg); }
+.chip.not { color: var(--not); background: var(--not-bg); }
+.chip.neg { color: var(--warn); background: var(--warn-bg); }
+.chip.tier { color: var(--muted); border: 1px solid var(--line); }
+.chip.check { color: var(--accent); border: 1px solid var(--accent); }
+.chip.check:empty, [hidden] { display: none !important; }
+.body { padding: 4px 14px 12px 30px; }
+.definition { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.definition b { color: var(--text); font-weight: 600; }
+.ev { border-left: 3px solid var(--line); padding: 4px 0 4px 10px; margin: 10px 0; }
+.ev.counted { border-left-color: var(--found); }
+.ev.negated { border-left-color: var(--warn); }
+.ev .where { font-size: 12px; color: var(--muted); }
+.ev .ctx { color: var(--muted); }
+.ev mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
+.ev .how { font-size: 12px; color: var(--muted); }
+.check { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px;
+         padding-top: 8px; border-top: 1px dashed var(--line); }
+.check button[aria-pressed=true] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.check textarea { flex: 1 1 260px; min-height: 30px; font-size: 13px; }
+.empty { color: var(--muted); font-style: italic; }
+.note { font-size: 12px; color: var(--muted); margin-top: 30px; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; } aside { position: static; max-height: 40vh; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>MethodTrace viewer</h1>
+  <label><input type="file" id="file" accept=".json,application/json" hidden>
+    <button type="button" id="open">Open JSON…</button></label>
+  <div class="tabs" role="tablist" aria-label="View">
+    <button type="button" role="tab" id="tab-paper" aria-selected="true">By paper</button>
+    <button type="button" role="tab" id="tab-item" aria-selected="false">By item</button>
+  </div>
+  <button type="button" id="export" disabled>Export checks (CSV)</button>
+  <span class="meta" id="meta">No file open. The file stays in this browser; nothing is uploaded.</span>
+</header>
+<main>
+  <aside id="side" aria-label="List"></aside>
+  <section class="content" id="content" aria-live="polite">
+    <div class="drop" id="drop">
+      <p><b>Open a JSON file written by <code>methodtrace export</code></b></p>
+      <p>or drop it here.</p>
+      <p>The tool's results are a starting point for close reading: each one shows the
+        sentences it is based on. Record your own check under each item.</p>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const state = { data: null, view: "paper", paper: 0, item: 0, strict: false, show: "all",
+                query: "", checks: {}, key: "" };
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false)
+    e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+};
+
+// ---------- loading ----------
+$("open").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", (e) => e.target.files[0] && load(e.target.files[0]));
+const drop = $("drop");
+document.addEventListener("dragover", (e) => { e.preventDefault(); drop && drop.classList.add("over"); });
+document.addEventListener("dragleave", () => drop && drop.classList.remove("over"));
+document.addEventListener("drop", (e) => {
+  e.preventDefault();
+  if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]);
+});
+
+function load(file) { file.text().then((text) => loadText(text, file.name)); }
+function loadText(text, name) {
+  {
+    let data;
+    try { data = JSON.parse(text); } catch (err) { return fail("This file is not JSON."); }
+    if (data.format !== "methodtrace-review") return fail("This JSON was not written by methodtrace export.");
+    if (data.schema_version > 1) return fail("This file is from a newer MethodTrace (schema " +
+      data.schema_version + "). Update the viewer.");
+    state.data = data;
+    state.itemsById = Object.fromEntries(data.items.map((i) => [i.id, i]));
+    state.key = "methodtrace-checks:" + [data.versions.tool, data.versions.profile,
+      data.papers.length, data.papers.map((p) => p.id).join(",")].join("|");
+    try { state.checks = JSON.parse(localStorage.getItem(state.key) || "{}"); }
+    catch (err) { state.checks = {}; }
+    state.paper = 0; state.item = 0;
+    $("meta").textContent = `${name}: ${data.papers.length} papers, ${data.items.length} items · ` +
+      `tool ${data.versions.tool}, profile ${data.versions.profile}, items ${data.versions.items}`;
+    $("export").disabled = false;
+    render();
+  }
+}
+function fail(msg) { $("content").replaceChildren(el("p", { class: "empty" }, msg)); }
+
+// ---------- checks ----------
+const checkKey = (paperId, itemId) => paperId + "\u0001" + itemId;
+function setCheck(paperId, itemId, field, value) {
+  const k = checkKey(paperId, itemId);
+  const c = state.checks[k] || {};
+  c[field] = value;
+  if (!c.verdict && !c.note) delete state.checks[k]; else state.checks[k] = c;
+  try { localStorage.setItem(state.key, JSON.stringify(state.checks)); } catch (err) { /* full */ }
+}
+$("export").addEventListener("click", () => {
+  const d = state.data, rows = [["paper_id", "item_id", "mode", "tool_found", "check", "note"]];
+  for (const p of d.papers) for (const r of p.results) {
+    const c = state.checks[checkKey(p.id, r.item_id)];
+    if (!c || r.mode === "strict") continue;
+    rows.push([p.id, r.item_id, r.mode, r.found ? "yes" : "no", c.verdict || "", c.note || ""]);
+  }
+  const csv = rows.map((r) => r.map((v) => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v)
+    .join(",")).join("\n");
+  const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })),
+                      download: "methodtrace_checks.csv" });
+  document.body.append(a); a.click(); a.remove();
+});
+
+// ---------- tabs ----------
+for (const [id, view] of [["tab-paper", "paper"], ["tab-item", "item"]])
+  $(id).addEventListener("click", () => {
+    state.view = view;
+    $("tab-paper").setAttribute("aria-selected", view === "paper");
+    $("tab-item").setAttribute("aria-selected", view === "item");
+    if (state.data) render();
+  });
+
+// ---------- helpers ----------
+function results(paper) {
+  // one result per item: strict for tool items when asked, else lenient / all
+  const out = new Map();
+  for (const r of paper.results) {
+    const want = state.strict ? "strict" : "lenient";
+    if (r.mode === "all" || r.mode === want) out.set(r.item_id, r);
+  }
+  return [...out.values()];
+}
+function marked(sentence, spans) {
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  for (const [s, e] of spans || []) {
+    if (s < last) continue;
+    frag.append(sentence.slice(last, s), el("mark", {}, sentence.slice(s, e)));
+    last = e;
+  }
+  frag.append(sentence.slice(last));
+  return frag;
+}
+function evidenceCard(ev, kind) {
+  const where = [ev.part, ev.section, ev.page !== "" && ev.page != null ? "p. " + ev.page : ""]
+    .filter(Boolean).join(" · ");
+  const how = [ev.item && "matched: " + ev.item,
+               ev.use && "use: " + ev.use + (ev.use_basis ? " (" + ev.use_basis + ")" : ""),
+               ev.negation_suspected && "negation suspected: not counted"].filter(Boolean).join(" · ");
+  return el("div", { class: "ev " + kind },
+    el("div", { class: "where" }, where),
+    el("div", {},
+      ev.context_before ? el("span", { class: "ctx" }, ev.context_before + " ") : null,
+      el("span", {}, marked(ev.sentence, ev.spans)),
+      ev.context_after ? el("span", { class: "ctx" }, " " + ev.context_after) : null),
+    how ? el("div", { class: "how" }, how) : null);
+}
+function statusChip(r) {
+  if (r.found) return el("span", { class: "chip found" }, "found");
+  if (r.negated_evidence.length) return el("span", { class: "chip neg" }, "negated only");
+  return el("span", { class: "chip not" }, "not found");
+}
+function checkBox(paper, r) {
+  const c = state.checks[checkKey(paper.id, r.item_id)] || {};
+  const wrap = el("div", { class: "check" }, el("span", { class: "how" }, "Your check:"));
+  for (const v of ["agree", "disagree", "unsure"]) {
+    const b = el("button", { type: "button", "aria-pressed": c.verdict === v }, v);
+    b.addEventListener("click", () => {
+      const now = (state.checks[checkKey(paper.id, r.item_id)] || {}).verdict === v ? "" : v;
+      setCheck(paper.id, r.item_id, "verdict", now);
+      for (const x of wrap.querySelectorAll("button")) x.setAttribute("aria-pressed", x.textContent === now);
+      refreshCheckChip(wrap, now);
+    });
+    wrap.append(b);
+  }
+  const t = el("textarea", { "aria-label": "Note", placeholder: "Note (what you read, where)" });
+  t.value = c.note || "";
+  t.addEventListener("input", () => setCheck(paper.id, r.item_id, "note", t.value));
+  wrap.append(t);
+  return wrap;
+}
+function refreshCheckChip(wrap, verdict) {
+  const chip = wrap.closest("details").querySelector(".chip.check");
+  if (chip) chip.textContent = verdict ? "checked: " + verdict : "";
+  if (chip) chip.hidden = !verdict;
+}
+function itemBlock(paper, r, withPaperTitle) {
+  const item = state.itemsById[r.item_id];
+  const c = state.checks[checkKey(paper.id, r.item_id)] || {};
+  const evs = r.evidence.map((i) => evidenceCard(paper.evidence[i], "counted"))
+    .concat(r.negated_evidence.map((i) => evidenceCard(paper.evidence[i], "negated")));
+  const det = el("details", { class: "item" },
+    el("summary", {},
+      el("span", { class: "label" }, withPaperTitle ? paper.id : item.label),
+      statusChip(r),
+      el("span", { class: "chip tier", title: "Tier: how far the tool's judgement may be used" },
+         item.person_decides ? "person decides" : r.tier.replace(/_/g, " ")),
+      el("span", { class: "chip check", hidden: !c.verdict }, c.verdict ? "checked: " + c.verdict : "")),
+    el("div", { class: "body" },
+      withPaperTitle ? null : el("p", { class: "definition" },
+        el("b", {}, "Reported if: "), item.reported_if || "–", el("br"),
+        el("b", {}, "Not if: "), item.not_if || "–"),
+      evs.length ? evs : el("p", { class: "empty" },
+        "No sentence matched. The item may still be reported in words the tool does not know: read the Methods."),
+      checkBox(paper, r)));
+  return det;
+}
+function controls(extra) {
+  const show = el("select", { "aria-label": "Show" },
+    ...[["all", "All items"], ["found", "Found"], ["not", "Not found"], ["unchecked", "Not checked yet"]]
+      .map(([v, t]) => el("option", { value: v, selected: state.show === v }, t)));
+  show.addEventListener("change", () => { state.show = show.value; render(); });
+  const strict = el("input", { type: "checkbox", id: "strict", checked: state.strict });
+  strict.addEventListener("change", () => { state.strict = strict.checked; render(); });
+  return el("div", { class: "controls" }, extra, el("label", {}, "Show ", show),
+    el("label", { title: "Tool items: count a tool only when its use is stated in the same sentence" },
+       strict, " Strict tool uses"));
+}
+function keep(paper, r) {
+  if (state.show === "found") return r.found;
+  if (state.show === "not") return !r.found;
+  if (state.show === "unchecked") return !(state.checks[checkKey(paper.id, r.item_id)] || {}).verdict;
+  return true;
+}
+
+// ---------- views ----------
+function render() { state.view === "paper" ? renderPaper() : renderItem(); }
+
+function sideList(entries, current, onPick) {
+  const search = el("input", { type: "search", placeholder: "Filter…", "aria-label": "Filter the list",
+                               value: state.query });
+  const list = el("ul");
+  const fill = () => {
+    const q = search.value.toLowerCase();
+    list.replaceChildren(...entries.filter((x) => x.name.toLowerCase().includes(q)).map((x) => {
+      const b = el("button", { type: "button", "aria-current": x.index === current },
+                   el("span", {}, x.name), el("span", { class: "count" }, x.count));
+      b.addEventListener("click", () => { state.query = search.value; onPick(x.index); });
+      return el("li", {}, b);
+    }));
+  };
+  search.addEventListener("input", fill);
+  fill();
+  $("side").replaceChildren(search, list);
+}
+
+function renderPaper() {
+  const d = state.data;
+  sideList(d.papers.map((p, i) => ({ index: i, name: p.id,
+    count: p.error ? "not read" : results(p).filter((r) => r.found).length + " found" })),
+    state.paper, (i) => { state.paper = i; render(); });
+  const p = d.papers[state.paper];
+  const info = el("div", { class: "paperinfo" }, p.file, " · ",
+    p.methods_found ? `Methods found (${p.methods_words ?? "?"} words)` :
+      el("span", { class: "warn" }, "No Methods part found: hits come from the text before the first heading"));
+  const out = [el("h2", {}, p.id), info];
+  if (p.error) {
+    out.push(el("p", { class: "warn" }, "Not read: " + p.error));
+  } else {
+    out.push(controls());
+    const groups = new Map();
+    for (const r of results(p)) {
+      if (!keep(p, r)) continue;
+      const g = state.itemsById[r.item_id].group || "other";
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(itemBlock(p, r, false));
+    }
+    if (!groups.size) out.push(el("p", { class: "empty" }, "No item to show with this filter."));
+    for (const [g, blocks] of groups) out.push(el("h3", {}, g.replace(/_/g, " ")), ...blocks);
+  }
+  out.push(el("p", { class: "note" }, "Found = the tool found matching sentences. Whether an item may be ",
+    "counted as reported without a person's check depends on its measured accuracy (the tier)."));
+  $("content").replaceChildren(...out);
+}
+
+function renderItem() {
+  const d = state.data;
+  sideList(d.items.map((it, i) => ({ index: i, name: it.label,
+    count: d.papers.filter((p) => results(p).some((r) => r.item_id === it.id && r.found)).length +
+      "/" + d.papers.filter((p) => !p.error).length })),
+    state.item, (i) => { state.item = i; render(); });
+  const it = d.items[state.item];
+  const out = [el("h2", {}, it.label),
+    el("p", { class: "definition" }, el("b", {}, "Reported if: "), it.reported_if || "–", el("br"),
+       el("b", {}, "Not if: "), it.not_if || "–"),
+    controls()];
+  let n = 0;
+  for (const p of d.papers) {
+    if (p.error) continue;
+    const r = results(p).find((x) => x.item_id === it.id);
+    if (!r || !keep(p, r)) continue;
+    out.push(itemBlock(p, r, true));
+    n++;
+  }
+  if (!n) out.push(el("p", { class: "empty" }, "No paper to show with this filter."));
+  $("content").replaceChildren(...out);
+}
+
+// a file written by `methodtrace export --html` carries its data
+const embedded = document.getElementById("embedded-data");
+if (embedded) loadText(embedded.textContent, "embedded data");
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+"""Test src/rulebook.py (the rule book made from the profile and the
+items) and that docs/rulebook.md is up to date."""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+PROFILE = ROOT / "config" / "profiles" / "thematic_synthesis.yaml"
+ITEMS = ROOT / "annotation" / "items.yaml"
+checks = []
+
+
+def check(name, ok, detail=""):
+    ok = bool(ok)
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+sys.path.insert(0, str(ROOT / "src"))
+from rulebook import alternatives, profile_notes, rulebook  # noqa: E402
+
+check("alternatives at the top level",
+      alternatives(r"\bfoo\b|\bbar(s|z)\b") == [r"\bfoo\b", r"\bbar(s|z)\b"])
+check("one group is split inside, keeping the word edges",
+      alternatives(r"\b(foo|ba[|]r)\b") == [r"\bfoo\b", r"\bba[|]r\b"])
+check("not split inside brackets, escapes or two groups",
+      alternatives(r"[a|b]\|c") == [r"[a|b]\|c"]
+      and alternatives(r"(a|b)(c|d)") == [r"(a|b)(c|d)"])
+
+# every pattern of the profile: each alternative is a valid pattern, and
+# together they match what the whole pattern matches (on made-up text)
+profile = yaml.safe_load(PROFILE.read_text(encoding="utf-8"))
+patterns = []
+
+
+def collect(value):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k in ("pattern", "unless", "near", "reference_pattern", "pattern_if_listed") \
+                    and isinstance(v, str):
+                patterns.append(v)
+            else:
+                collect(v)
+    elif isinstance(value, list):
+        for v in value:
+            collect(v)
+
+
+collect(profile)
+for vocab in ("tool_uses", "checking_stages"):
+    for use in profile[vocab]:
+        patterns += use.get("patterns") or []
+for stage in profile["stages"]:
+    patterns += stage["exact_patterns"] + stage.get("ordinal_patterns", [])
+broken = []
+for p in patterns:
+    try:
+        for a in alternatives(p):
+            re.compile(a)
+    except re.error as e:
+        broken.append((p[:60], str(e)))
+check(f"all {len(patterns)} profile patterns split into valid alternatives", not broken, broken[:3])
+TEXTS = ["Two reviewers independently screened titles and abstracts in Covidence.",
+         "Line-by-line coding was done in NVivo 12; free codes were grouped into "
+         "descriptive themes.", "Studies were excluded on the basis of quality.",
+         "We followed ENTREQ and PRISMA; the review was registered with PROSPERO."]
+differ = [p[:60] for p in patterns for t in TEXTS
+          if bool(re.search(p, t, re.I)) != any(re.search(a, t, re.I) for a in alternatives(p))]
+check("alternatives match where the whole pattern matches", not differ, differ[:3])
+
+notes = profile_notes(PROFILE.read_text(encoding="utf-8"))
+check("a note above a dimension entry is found",
+      any("independently screened" in n for n in notes.get(("dimensions", "checking", 0), [])),
+      notes.get(("dimensions", "checking", 0)))
+check("a note above a key inside an entry is found",
+      any("not background" in n for n in notes.get(("dimensions", "appraisal_use", 0, "unless"), [])))
+check("a note above a pattern of a word list is found",
+      any("open codes" in n for n in notes.get(("stages", 0, "exact_patterns", 4), [])))
+
+book = rulebook(PROFILE, ITEMS)
+items = yaml.safe_load(ITEMS.read_text(encoding="utf-8"))["items"]
+missing = [i["label"] for i in items if i.get("status") != "retired" and f"### {i['label']}" not in book]
+check("every item that is not retired has a section", not missing, missing)
+check("every active item finds its rules", "Nothing in the profile matches" not in book
+      and "No word list" not in book and "No stage named" not in book)
+check("retired items are left out", "cites_thomas_harden" not in book)
+
+saved = (ROOT / "docs" / "rulebook.md").read_text(encoding="utf-8")
+check("docs/rulebook.md is up to date (python src/rulebook.py --out docs/rulebook.md)",
+      saved == book)
+
+with tempfile.TemporaryDirectory() as tmp:
+    out = Path(tmp) / "book.md"
+    r = subprocess.run([sys.executable, str(ROOT / "src" / "cli.py"), "rulebook",
+                        "thematic_synthesis", "--out", str(out)], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace",
+                       env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    check("methodtrace rulebook writes the same rule book",
+          r.returncode == 0 and out.read_text(encoding="utf-8") == book, r.stderr[-500:])
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

@@ -36,8 +36,10 @@ paper x item table that others can analyse in their own way.
 - Why: we must repeat validation many times (batch runs, scoring, dictionary
   fixes); it must handle thousands of papers; results must be reproducible;
   and Python has better PDF text extraction.
-- PDF extraction candidates: pypdfium2 (Apache/BSD), pdfplumber (MIT).
-  Section detection candidate: GROBID (Apache-2.0, runs as a separate server).
+- PDF extraction: pypdfium2 (Apache/BSD). GROBID (section detection)
+  and spaCy (parsing for tool uses) were tried in December 2026 and made
+  the results worse on the check sets than our own rules: neither is
+  used (decision by the user).
 - Distribution: installable with pipx (`pipx install .`), one command
   `methodtrace`. Do not require Docker.
 - Matching runs in Python only (decision by the user, December 2026):
@@ -258,6 +260,17 @@ paper x item table that others can analyse in their own way.
   JSON is put in with textContent only (never innerHTML): it comes from
   papers. `tests/test_export.py` checks the JSON and the embedded page;
   look at the page in a browser after changing it.
+- `src/rulebook.py` (`methodtrace rulebook`): profile + items.yaml ->
+  a Markdown rule book for people (docs/rulebook.md for the bundled
+  profile). Per item: label, reported_if / not_if, and what the tool
+  counts (patterns split into top-level alternatives, unless / near /
+  reference_pattern / unless_list, negation), with the comments of the
+  profile as notes. Notes are found by the indentation path of the line
+  below them (`profile_notes`): keep the profile's two-space layout and
+  write a comment right above the entry, key or pattern it explains.
+  tests/test_rulebook.py fails if docs/rulebook.md is not up to date:
+  after changing the profile or items.yaml, run
+  `python src/rulebook.py --out docs/rulebook.md`.
 - `src/judge.py`: hits -> found for each item: at least one matching
   row not marked negation_suspected; tool items lenient and strict
   (use_basis stated). annotation/compare.py imports it, so the table and

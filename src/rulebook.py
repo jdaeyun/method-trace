@@ -434,7 +434,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     book = rulebook(resolve_profile(args.profile), args.items)
     if args.out:
-        Path(args.out).write_text(book, encoding="utf-8", newline="\n")
+        with open(args.out, "w", encoding="utf-8", newline="\n") as f:   # not write_text: 3.9
+            f.write(book)
     else:
         sys.stdout.write(book)
 

@@ -40,10 +40,11 @@ paper x item table that others can analyse in their own way.
   Section detection candidate: GROBID (Apache-2.0, runs as a separate server).
 - Distribution: installable with pipx (`pipx install .`), one command
   `methodtrace`. Do not require Docker.
-- A browser version may be added later as an easy entry point. So write
-  dictionary regexes that work in both Python and JavaScript. Avoid inline
-  flags such as `(?-i:...)`. Patterns ignore case by default; set
-  `case_sensitive: true` on an item when case matters.
+- Matching runs in Python only (decision by the user, December 2026):
+  the browser viewer reads the exported JSON and does not match, so
+  dictionary regexes need not work in JavaScript any more. Patterns
+  ignore case by default; set `case_sensitive: true` on an item when
+  case matters.
 
 ## Decisions on scope (made by the user)
 - The stages of the method are items of their own (dimension `stages`), not
@@ -235,6 +236,23 @@ paper x item table that others can analyse in their own way.
   --accuracy with --all-parts is refused. An error in one paper is
   written in papers.csv and the batch goes on (`--stop-on-error` to stop). The profile is read once
   (run.run takes a loaded profile).
+- `src/export_json.py` (`methodtrace export`): a batch output folder ->
+  one JSON file (format `methodtrace-review`, `schema_version` 1; layout
+  in its docstring) and / or, with --html, the viewer with the data
+  inside (`<script id="embedded-data" type="application/json">`, "</"
+  escaped). Judgements are made again from the hits with judge.py, so
+  they equal paper_item_table.csv; each points to its hit rows, and
+  matching rows not counted for a suspected negation are listed apart
+  (negated_evidence). spans = offsets of the `match` texts in the
+  sentence. A change to the layout needs a new schema_version, and the
+  viewer must refuse versions it does not know.
+- `viewer/index.html`: the browser viewer (one static file, no
+  libraries, MIT; packaged as methodtrace.viewer). By paper / by item,
+  definitions, evidence with marks and context, tier, a person's check
+  per paper and item (localStorage, exported as CSV). Text from the
+  JSON is put in with textContent only (never innerHTML): it comes from
+  papers. `tests/test_export.py` checks the JSON and the embedded page;
+  look at the page in a browser after changing it.
 - `src/judge.py`: hits -> found for each item: at least one matching
   row not marked negation_suspected; tool items lenient and strict
   (use_basis stated). annotation/compare.py imports it, so the table and

@@ -87,6 +87,9 @@ jobs:
           grep -q NVivo hits.csv
           methodtrace batch thematic_synthesis paper.xml --out batch_out
           grep -q NVivo batch_out/paper_items.csv
+          methodtrace export batch_out --out review.json --html review.html
+          grep -q methodtrace-review review.json
+          grep -q embedded-data review.html
       - name: all tests (from the repository)
         run: python tests/run_all.py
 

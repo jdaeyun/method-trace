@@ -1,0 +1,190 @@
+"""Write the output of a batch run as one JSON file, for reading in the
+browser viewer (viewer/index.html) or in other programs.
+
+Usage:
+    python src/export_json.py BATCH_FOLDER --out review.json [--items annotation/items.yaml]
+    python src/export_json.py BATCH_FOLDER --html review.html
+
+--html writes the viewer with the data inside it: one file that opens in
+a browser by itself (no server, nothing uploaded).
+
+BATCH_FOLDER is the output folder of src/batch.py (papers.csv,
+item_tiers.csv, hits/). The judgement is made again from the hits with
+the rule of src/judge.py, so it is the same as in paper_item_table.csv,
+and each judgement points to the hit rows behind it.
+
+The JSON (format "methodtrace-review", schema_version 1):
+
+    {"format": "methodtrace-review", "schema_version": 1,
+     "versions": {"tool": ..., "profile": ..., "items": ...},
+     "items": [{"id", "label", "group", "reported_if", "not_if",
+                "person_decides", "modes": [{"mode", "column", "tier"}]}],
+     "papers": [{"id", "file", "input_type", "methods_found",
+                 "methods_words", "error",
+                 "evidence": [{"id", "dimension", "item", "match",
+                               "spans": [[start, end], ...], "use",
+                               "use_basis", "use_rule", "rule",
+                               "negation_suspected", "part", "section",
+                               "page", "context_before", "sentence",
+                               "context_after"}],
+                 "results": [{"item_id", "mode", "column", "found",
+                              "tier", "evidence": [ids],
+                              "negated_evidence": [ids]}]}]}
+
+spans are character offsets of the matched words in "sentence" (end not
+included). negated_evidence lists rows that match the item but were not
+counted because a negation was suspected; a person may want to read them.
+
+The JSON holds sentences from the papers: keep it out of public
+repositories unless the licences of the papers allow it.
+"""
+import argparse
+import csv
+import json
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+if __package__:                 # installed (pipx / pip): methodtrace.export_json
+    from .batch import DEFAULT_ITEMS
+    from .judge import column_name, found_rows, judged_items, modes
+    from .version import __version__
+else:                           # run as a script: python src/export_json.py
+    sys.path.insert(0, str(HERE))
+    from batch import DEFAULT_ITEMS  # noqa: E402
+    from judge import column_name, found_rows, judged_items, modes  # noqa: E402
+    from version import __version__  # noqa: E402
+
+FORMAT, SCHEMA_VERSION = "methodtrace-review", 1
+# the browser viewer: viewer/ next to src/ (repository), or
+# methodtrace/viewer/ (installed with pipx / pip)
+VIEWER = next((p for p in (HERE.parent / "viewer" / "index.html",
+                           HERE / "viewer" / "index.html") if p.exists()),
+              HERE.parent / "viewer" / "index.html")
+
+
+def read_csv(path):
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def spans(sentence, match):
+    """Character offsets of each matched text in the sentence (case
+    ignored); overlapping spans are merged."""
+    found = []
+    for text in {m.strip() for m in (match or "").split(";") if m.strip()}:
+        for m in re.finditer(re.escape(text), sentence, re.IGNORECASE):
+            found.append([m.start(), m.end()])
+    merged = []
+    for s, e in sorted(found):
+        if merged and s <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([s, e])
+    return merged
+
+
+def is_true(value):
+    return str(value).strip().lower() in ("true", "1", "yes")
+
+
+def export(folder, items_path=DEFAULT_ITEMS):
+    folder = Path(folder)
+    with open(items_path, encoding="utf-8") as f:
+        items_file = yaml.safe_load(f)
+    items = judged_items(items_file["items"])
+    tiers = {}
+    if (folder / "item_tiers.csv").exists():
+        tiers = {r["column"]: r["tier"] for r in read_csv(folder / "item_tiers.csv")}
+    papers_csv = read_csv(folder / "papers.csv")
+    versions = {"tool": papers_csv[0]["tool_version"] if papers_csv else __version__,
+                "profile": papers_csv[0].get("profile_version", "") if papers_csv else "",
+                "items": str(items_file.get("version", ""))}
+    out_items = [{
+        "id": i["id"], "label": i.get("label", i["id"]), "group": i.get("group", ""),
+        "reported_if": i.get("reported_if", ""), "not_if": i.get("not_if", ""),
+        "person_decides": bool(i.get("person_decides")),
+        "modes": [{"mode": m, "column": column_name(i, m),
+                   "tier": tiers.get(column_name(i, m), "not_measured")} for m in modes(i)],
+    } for i in items]
+
+    out_papers = []
+    for p in papers_csv:
+        pid = p["paper_id"]
+        hits_path = folder / "hits" / f"{pid}.csv"
+        rows = read_csv(hits_path) if hits_path.exists() else []
+        evidence = []
+        for n, r in enumerate(rows):
+            r["_id"] = n
+            evidence.append({
+                "id": n, "dimension": r.get("dimension", ""), "item": r.get("item", ""),
+                "match": r.get("match", ""), "spans": spans(r.get("sentence", ""), r.get("match")),
+                "use": r.get("use", ""), "use_basis": r.get("use_basis", ""),
+                "use_rule": r.get("use_rule", ""), "rule": r.get("rule", ""),
+                "negation_suspected": is_true(r.get("negation_suspected")),
+                "part": r.get("part", ""), "section": r.get("section", ""),
+                "page": r.get("page", ""), "context_before": r.get("context_before", ""),
+                "sentence": r.get("sentence", ""), "context_after": r.get("context_after", ""),
+            })
+        results = []
+        if not p.get("error"):
+            for item in items:
+                for mode in modes(item):
+                    counted = found_rows(rows, item, mode)
+                    every = found_rows(rows, item, mode, keep_negated=True)
+                    counted_ids = {r["_id"] for r in counted}
+                    results.append({
+                        "item_id": item["id"], "mode": mode, "column": column_name(item, mode),
+                        "found": bool(counted), "tier": tiers.get(column_name(item, mode),
+                                                                  "not_measured"),
+                        "evidence": sorted(counted_ids),
+                        "negated_evidence": sorted(r["_id"] for r in every
+                                                   if r["_id"] not in counted_ids),
+                    })
+        out_papers.append({
+            "id": pid, "file": p.get("file", ""), "input_type": p.get("input_type", ""),
+            "methods_found": p.get("methods_found", "") == "yes",
+            "methods_words": int(p["methods_words"]) if str(p.get("methods_words", "")).isdigit()
+            else None,
+            "error": p.get("error", ""), "evidence": evidence, "results": results,
+        })
+    return {"format": FORMAT, "schema_version": SCHEMA_VERSION, "versions": versions,
+            "items": out_items, "papers": out_papers}
+
+
+def html_page(data):
+    """The viewer page with the data in a <script type="application/json">."""
+    page = VIEWER.read_text(encoding="utf-8")
+    text = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    block = f'<script id="embedded-data" type="application/json">{text}</script>\n'
+    return page.replace("<script>", block + "<script>", 1)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("folder", type=Path, help="output folder of a batch run")
+    parser.add_argument("--out", type=Path, help="JSON file to write")
+    parser.add_argument("--html", type=Path,
+                        help="also (or instead) write the viewer with the data inside, as one HTML file")
+    parser.add_argument("--items", type=Path, default=DEFAULT_ITEMS)
+    args = parser.parse_args(argv)
+    if not (args.folder / "papers.csv").exists():
+        sys.exit(f"{args.folder} has no papers.csv: give the output folder of a batch run.")
+    if not args.out and not args.html:
+        parser.error("give --out (JSON), --html (viewer with the data), or both")
+    data = export(args.folder, args.items)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+    if args.html:
+        args.html.write_text(html_page(data), encoding="utf-8")
+    written = " and ".join(str(p) for p in (args.out, args.html) if p)
+    print(f"{len(data['papers'])} papers, {len(data['items'])} items -> {written}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

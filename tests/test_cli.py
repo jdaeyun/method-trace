@@ -52,6 +52,7 @@ sub = types.ModuleType("methodtrace.annotation")
 sub.__path__ = [str(ROOT / "annotation")]
 sys.modules["methodtrace.annotation"] = sub
 modules = ["version", "matcher", "pdf_text", "pdf_layout", "xml_text", "citations", "judge", "run", "batch",
+           "export_json",
            "make_map", "cli"]
 failed = []
 for m in modules:

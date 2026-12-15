@@ -387,7 +387,7 @@ dimensions:
     # revision 2: the name written in full. Not by citation number: the
     # ENTREQ paper is also cited for other things (quality, metasynthesis)
     - name: ENTREQ
-      pattern: '\b(ENTREQ|Enhanc(e|ing|ed)\s+Transparency\s+(in|of)\s+(the\s+)?Reporting\s+(of\s+)?(the\s+)?Synthesis\s+of\s+Qualitative\s+Research)\b'
+      phrases: ["ENTREQ", "Enhance/Enhancing/Enhanced Transparency in/of [the] Reporting [of] [the] Synthesis of Qualitative Research"]
     # PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited
     # (profile 0.10.0, decision by the user: some reviews cite only PRISMA)
     - name: PRISMA
@@ -405,8 +405,8 @@ dimensions:
       # 0.12.0: "this review was not registered" is no registration (items:
       # registration says the protocol was registered or published)
       unless: '\bPROSPERO\b[^.;]{0,60}?\b(were|was)\s+(also\s+)?searched\b|\bsearch(ed|ing)?\b[^.;]{0,60}?\bPROSPERO\b(?![^.;]{0,40}?\b(CRD|regist))|\b(this\s+)?(review|protocol)\s+(was|is|has)\s+not\s+(been\s+)?registered\b'
-    - {name: OSF, pattern: '\b(OSF|Open\s+Science\s+Framework|osf\.io)\b'}
-    - {name: Other registry, pattern: '\b(INPLASY|Research\s+Registry|researchregistry)\b'}
+    - {name: OSF, phrases: ["OSF", "Open Science Framework", "osf.io"]}
+    - {name: Other registry, phrases: ["INPLASY", "Research Registry", "researchregistry"]}
     # revision 2: "registered and published a peer-reviewed protocol"
     # 0.12.0: "review ... published" matched "a review published in 2012"
     # and "REVIEW published: 12 May 2015": only a review "registered";
@@ -420,24 +420,24 @@ dimensions:
   # reference list has the work. GRADE-CERQual is in assessments.
   appraisal_tools:
     - name: CASP
-      pattern: '\b(CASP|Critical\s+Appraisal\s+Skills\s+Program(me)?)\b'
+      phrases: ["CASP", "Critical Appraisal Skills Program/Programme"]
       # 0.12.0: "study quality was not assessed because ... CASP" is no use
       unless: '\b(study\s+|methodological\s+)?quality\s+(was|were)\s+not\s+(assessed|appraised|evaluated)\b'
     - name: JBI
-      pattern: '\b(JBI|QARI|Joanna\s+Briggs|Qualitative\s+Findings\s+Critical\s+Appraisal\s+Scale)\b'
+      phrases: ["JBI", "QARI", "Joanna Briggs", "Qualitative Findings Critical Appraisal Scale"]
       reference_pattern: '\bBalancing\s+the\s+evidence:\s+incorporating\s+the\s+synthesis\s+of\s+qualitative\s+data'
     - name: MMAT
-      pattern: '\b(MMAT|Mixed\s+Methods\s+Appraisal\s+Tool)\b'
+      phrases: ["MMAT", "Mixed Methods Appraisal Tool"]
     - name: COREQ
-      pattern: '\b(COREQ|Consolidated\s+criteria\s+for\s+reporting\s+qualitative\s+research)\b'
+      phrases: ["COREQ", "Consolidated criteria for reporting qualitative research"]
       reference_pattern: '\bConsolidated\s+criteria\s+for\s+reporting\s+qualitative\s+research'
     - name: SRQR
-      pattern: '\b(SRQR|Standards\s+for\s+Reporting\s+Qualitative\s+Research)\b'
+      phrases: ["SRQR", "Standards for Reporting Qualitative Research"]
     - name: Hawker et al.
-      pattern: '\bHawker\b'
+      phrases: ["Hawker"]
       reference_pattern: '\bAppraising\s+the\s+evidence:\s+reviewing\s+disparate\s+data\s+systematically'
     - name: Kmet et al. (QualSyst)
-      pattern: '\b(Kmet|QualSyst)\b'
+      phrases: ["Kmet", "QualSyst"]
       reference_pattern: '\bStandard\s+quality\s+assessment\s+criteria\s+for\s+evaluating\s+primary\s+research\s+papers'
     - name: Wallace et al.
       # the 2004 criteria; "Wallace et al., 2007" can be an included study
@@ -455,7 +455,7 @@ dimensions:
       pattern: '\b(Quality\s+in\s+Qualitative\s+Evaluation|Spencer\s+(et\s+al|and|&)\s*\.?\s*\(?\s*2003)'
       reference_pattern: '\bQuality\s+in\s+qualitative\s+evaluation'
     - name: Walsh & Downe
-      pattern: '\bWalsh\s+(and|&)\s+Downe\b'
+      phrases: ["Walsh and/& Downe"]
       reference_pattern: '\bAppraising\s+the\s+quality\s+of\s+qualitative\s+research'
     - name: Weight of Evidence (Gough)
       # 0.12.0: case matters for "WoE" (not the word "woe")
@@ -463,7 +463,7 @@ dimensions:
       case_sensitive: true
       reference_pattern: '\b[Ww]eight\s+of\s+evidence:\s+a\s+framework\s+for\s+the\s+appraisal'
     - name: Mays & Pope
-      pattern: '\bMays\s+(and|&)\s+Pope\b'
+      phrases: ["Mays and/& Pope"]
       reference_pattern: '\b(Assessing\s+quality\s+in\s+qualitative\s+research|Qualitative\s+research\s+in\s+health\s+care:\s+assessing\s+quality)'
     # Any other source: an appraisal word, then criteria / checklist / tool
     # ..., then a citation or a named author ("an adaptation of quality
@@ -476,34 +476,34 @@ dimensions:
       case_sensitive: true
       pattern: '\b([Qq]uality|QUALITY|[Aa]pprais\w*|[Rr]igou?r|[Vv]alidity)\b[^.;]{0,60}?\b([Cc]riteria|[Cc]hecklists?|[Tt]ools?|[Ff]rameworks?|[Ss]cales?|[Ii]nstruments?|[Pp]rompts?|[Gg]uidelines?|[Ss]tandards?)\b[^;]{0,60}?(\[\d|\b(?![Ff]igs?\.?\d|[Tt]ables?\d|[Ss]tages?\d|[Pp]hases?\d|[Ss]teps?\d)[A-Za-z]*[a-z]{2}[.,]?\d{1,3}(?:[,\u2013-]\d{1,3})*(?=[\s.,;:)]|$)|\(\s*[A-Z][\w\u2019''-]+[^()]{0,40}?\d{4}|\b(by|of|from)\s+[A-Z][\w\u2019''-]+(\s+(et\s+al|and|&)|\s*\[\d))'
     - name: Long et al. (HCPRDU)
-      pattern: '\bHCPRDU\b'
+      phrases: ["HCPRDU"]
       reference_pattern: '\bHCPRDU\s+evaluation\s+tool'
     # revision 2: tools missed in round 2
     - name: Letts et al.
-      pattern: '\bLetts\b'
+      phrases: ["Letts"]
       reference_pattern: '\bGuidelines\s+for\s+critical\s+review\s+form:?\s+qualitative\s+studies'
     - name: GATE
       pattern: '\b(GATE\s+(checklists?|frame|tool)|Graphic(al)?\s+Appraisal\s+Tool\s+for\s+Epidemiolog\w*)\b'
       case_sensitive: true
       reference_pattern: '\bThe\s+GATE\s+frame'
     - name: EPHPP
-      pattern: '\b(EPHPP|Effective\s+Public\s+Health\s+Practice\s+Project)\b'
+      phrases: ["EPHPP", "Effective Public Health Practice Project"]
     - name: Malterud
       pattern: '\bMalterud\W{0,3}s?\b[^.;]{0,40}?\b(checklist|criteria|guidelines)\b|\b(checklist|criteria|guidelines)\b[^.;]{0,30}?\bMalterud\b'
     - name: QuaRT
-      pattern: '\b(QuaRT|Quality\s+of\s+Reporting\s+Tool)\b'
+      phrases: ["QuaRT", "Quality of Reporting Tool"]
       case_sensitive: true
     - name: RAMESES
-      pattern: '\bRAMESES\b'
+      phrases: ["RAMESES"]
     - name: Parry & Land
-      pattern: '\bParry\s+(and|&)\s+Land\b'
+      phrases: ["Parry and/& Land"]
     - name: Cochrane checklist or tool
       pattern: '\bCochrane\b[^.;]{0,60}?\b(checklists?|risk\s+of\s+bias\s+(assessment\s+)?tool|appraisal\s+tool)\b'
     # external review (0.1.0): tools for quantitative studies and
     # for included reviews, found in unannotated 2016-2020 papers
     - {name: AMSTAR, pattern: '\bAMSTAR(\s*-?\s*2)?\b', case_sensitive: true}
-    - {name: Newcastle-Ottawa Scale, pattern: '\b(Newcastle[\s-]+Ottawa|NOS)\b', case_sensitive: true}
-    - {name: QATSDD, pattern: '\b(QATSDD|Quality\s+Assessment\s+Tool\s+for\s+Studies\s+(with|of)\s+Diverse\s+Designs)\b'}
+    - {name: Newcastle-Ottawa Scale, phrases: ["Newcastle Ottawa", "NOS"], case_sensitive: true}
+    - {name: QATSDD, phrases: ["QATSDD", "Quality Assessment Tool for Studies with/of Diverse Designs"]}
     - name: Dixon-Woods et al. prompts
       pattern: '\bDixon-?Woods\b[^.;]{0,30}?\b2004\b'
       reference_pattern: '\bThe\s+problem\s+of\s+appraising\s+qualitative\s+research'
@@ -573,7 +573,7 @@ dimensions:
     - {name: Thematic map / Model, unless: '\b(PRISMA|Preferred\s+Reporting\s+Items|flow\s*(chart|diagram))\b', pattern: '\b(thematic\s+(maps?|mapping|networks?|schemas?|schemata)|visuali[sz](e|ed|es|ing|ation)\s+(of\s+)?(the\s+)?([\w-]+\s+){0,2}(themes|relationships|links)|conceptual\s+(models?|maps?)|concept\s+map(s|ping)?|(?<!flow\s)(?<!flow-)(?<!PRISMA\s)diagram(s|med|ming|matic|matical|matically)?|rich\s+pictures?|models?\s+structures?|(build|builds|built|building|develop|develops|developed|developing|construct|constructs|constructed|constructing|create|creates|created|creating)\s+(a|an|the|our)\s+([\w-]+\s+){0,2}models?)\b'}
   assessments:
     # Confidence in the findings of the synthesis
-    - {name: GRADE-CERQual, pattern: '\b((GRADE[\s-]?)?CERQual|Confidence\s+in\s+the\s+Evidence\s+from\s+Reviews\s+of\s+Qualitative\s+research)\b'}
+    - {name: GRADE-CERQual, phrases: ["[GRADE] CERQual", "GRADECERQual", "Confidence in the Evidence from Reviews of Qualitative research"]}
   # Other synthesis or analysis methods named, or their key sources cited
   # (profile 0.10.0, decision by the user): the border with thematic
   # synthesis. "Also names or cites", not "mixes": a person decides what
@@ -583,7 +583,7 @@ dimensions:
     # terms (3 or more of these words) is not a method of the review;
     # nor a method named only as rejected (definition c)
     - name: Braun & Clarke
-      pattern: '\bBraun\s+(and|&)\s+Clarke\b'
+      phrases: ["Braun and/& Clarke"]
       unless_list: &design_list
         pattern: '\b(phenomenolog\w*|(?<!meta-)(?<!meta)ethnograph\w*|grounded\s+theory|content\s+analys[ie]s|thematic\s+analys[ie]s|narrative\s+(analys[ie]s|inquiry)|discourse\s+analys[ie]s|case\s+stud(y|ies)|action\s+research|interviews?|focus\s+groups?|observation\w*|qualitative\s+(research|methods?|description|descriptive))\b'
         min: 3
@@ -604,10 +604,10 @@ dimensions:
       # data extraction or PICo, unless the sentence names meta-aggregation
       # (items.yaml not_if; external review, December 2026)
       unless: '^(?!.*\bmeta-?aggregat).*\b(apprais\w*|checklists?|critical\s+assessment|quality\s+(assessment|of\s+(the\s+)?(included\s+)?(studies|articles|papers))|data\s+extraction|PICo)\b'
-      pattern: '\bmeta-?aggregat\w*'
+      phrases: ["metaaggregat*", "meta aggregat*"]
       reference_pattern: '\b(meta-?aggregat\w*|Qualitative\s+research\s+synthesis:\s+methodological\s+guidance)'
     - name: Critical interpretive synthesis
-      pattern: '\bcritical\s+interpretive\s+synthesis\b'
+      phrases: ["critical interpretive synthesis"]
       reference_pattern: '\bcritical\s+interpretive\s+synthesis'
     - name: Narrative synthesis
       # revision 2: "synthesised narratively", "narrative summary /
@@ -616,10 +616,10 @@ dimensions:
       unless_list: *design_list
       reference_pattern: '\bconduct\s+of\s+narrative\s+synthesis'
     - name: Meta-synthesis / meta-summary (Sandelowski & Barroso)
-      pattern: '\b(meta-?summar\w*|Sandelowski\s+(and|&)\s+Barroso)\b'
+      phrases: ["metasummar*", "meta summar*", "Sandelowski and/& Barroso"]
       reference_pattern: '\bHandbook\s+for\s+synthesi[sz]ing\s+qualitative\s+research'
     - name: Content analysis
-      pattern: '\b(content\s+analys[ie]s|Hsieh\s+(and|&)\s+Shannon|Elo\s+(and|&)\s+Kyng\w*)\b'
+      phrases: ["content analysis/analyses", "Hsieh and/& Shannon", "Elo and/& Kyng*"]
       reference_pattern: '\b(Three\s+approaches\s+to\s+qualitative\s+content\s+analysis|The\s+qualitative\s+content\s+analysis\s+process)'
       unless_list: *design_list
     - name: Grounded theory
@@ -632,7 +632,7 @@ dimensions:
       # included studies ("two studies used grounded theory")
       unless: '(e\.g\.|for\s+instance|for\s+example|such\s+as)[^.;)]{0,80}?grounded\s+theory|\b(studies|authors)\s+(\w+\s+){0,4}(used|employed|adopted|applied)\s+grounded\s+theory'
       unless_list: *design_list
-      pattern: '\b(grounded\s+theory|Glaser\s+(and|&)\s+Strauss|Strauss\s+(and|&)\s+Corbin|Charmaz)\b'
+      phrases: ["grounded theory", "Glaser and/& Strauss", "Strauss and/& Corbin", "Charmaz"]
       reference_pattern: '\b(The\s+discovery\s+of\s+grounded\s+theory|Basics\s+of\s+qualitative\s+research|Constructing\s+grounded\s+theory)'
   # What was synthesised (draft, profile 0.1.0; decision by the
   # user, December 2026): evidence for a person first. Categories:

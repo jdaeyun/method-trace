@@ -10,8 +10,15 @@ versions.
 - Phrases (`src/phrases.py`): profile entries can list `phrases`
   (and `unless_phrases`, `near_phrases`) instead of regular expressions;
   they are turned into patterns when the profile is read. `methodtrace
-  phrase` shows the pattern of a phrase and tries it on sentences. The
-  bundled profile is unchanged (no phrases yet), so no result changes.
+  phrase` shows the pattern of a phrase and tries it on sentences.
+- Profile: plain names written as phrases (45 tool names; 27 entries
+  of guidelines, registries, appraisal tools, CERQual and other
+  methods). Rules with context, versions or mixed case stay regular
+  expressions. On the check sets (tuning papers, 818 papers with the
+  unannotated sets) no paper x item cell changed; a space in a name now
+  also matches a hyphen or a dash, so 5 rows were added
+  ("mixed-methods appraisal tool", "Grounded-theory") and some matches
+  are now whole ("GRADE–CERQual", "Newcastle–Ottawa").
 - `methodtrace rulebook` (`src/rulebook.py`): the rules of a profile as
   a rule book people can read, with each item's definition next to what
   the tool counts and the notes from the profile. `docs/rulebook.md` is

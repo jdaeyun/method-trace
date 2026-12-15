@@ -380,6 +380,14 @@ paper x item table that others can analyse in their own way.
   keeps EndNote. Separate from clause_delimiters, so uses do not change
   (sixth review). " and " without a comma changed no cell on the check
   sets; kept by the user.
+  A match inside round or square brackets is negated only by a word
+  inside them (citations: "no new codes were derived (Braun & Clarke,
+  2006)"). `scope_rules.bracket_isolates_negation: false` lets the
+  clause around the brackets reach in, for profiles that name a measure
+  in brackets after a negated sentence ("Heterogeneity was not assessed
+  (I2)"; proposed by the user for a meta-analysis profile). The bundled
+  profile keeps true: false wrongly negated 8 citation rows on the check
+  sets (3 cells).
 - Steps of different people (decision by the user): `scope_rules.agent_breaks`
   (agent phrases such as "by one reviewer") between two step cues stops
   them being joined.

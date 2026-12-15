@@ -154,8 +154,12 @@ def negated(sent, spans, start, end, profile):
     window = profile["scope_rules"].get("negation_window")
     cs, ce = next(((s, e) for s, e in spans if s <= start < e), (0, len(sent)))
     # a match inside parentheses or brackets (a citation such as "(Braun &
-    # Clarke, 2006)") is negated only by a word inside them
-    inner = enclosing_brackets(sent, start, end)
+    # Clarke, 2006)") is negated only by a word inside them, unless the
+    # profile sets scope_rules.bracket_isolates_negation: false (a measure
+    # named in brackets after a negated sentence: "Heterogeneity was not
+    # assessed (I2)")
+    isolate = profile["scope_rules"].get("bracket_isolates_negation", True)
+    inner = enclosing_brackets(sent, start, end) if isolate else None
     if inner:
         cs, ce = inner
     else:

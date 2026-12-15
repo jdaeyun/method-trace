@@ -116,6 +116,12 @@ scope_rules:
   # citation at the end of the sentence; "no new codes" does not negate
   # "line-by-line coding" earlier in the clause).
   negation_window: 5
+  # A match inside round or square brackets is negated only by a word
+  # inside them: "Texts were coded until no new codes were derived (Braun
+  # & Clarke, 2006)" does not negate the citation. Set to false where a
+  # negated sentence names its subject in brackets ("Heterogeneity was not
+  # assessed (I2)"); then the clause around the brackets counts too.
+  bracket_isolates_negation: true
   # A negation word does not reach past these, if the text on both sides
   # is a clause (has a word in negation_break_clause): "Grey literature
   # was not searched, and EndNote was used" (EndNote not negated); "We did

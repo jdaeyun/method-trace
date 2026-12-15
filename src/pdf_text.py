@@ -508,6 +508,15 @@ def extract_sentences(path):
                         top = numbered[0][0]
                     named = common_part(title)
                     if (not (new_top and numbered) and named in BODY_PARTS
+                            and (part == "abstract" or (part == "unknown" and page == 1))
+                            and any(k > i for k in part_lines.get(named, ()))):
+                        # In the abstract, or on page 1 before any part:
+                        # a part name with that part's own heading in the
+                        # part-heading style later is a label of a
+                        # structured abstract ("Methods" set in bold over
+                        # the abstract's methods)
+                        part = "abstract"
+                    elif (not (new_top and numbered) and named in BODY_PARTS
                             and part in BODY_PARTS | {"abstract"}
                             and i not in part_lines.get(named, ())
                             and any(k > i for k in part_lines.get(named, ()))

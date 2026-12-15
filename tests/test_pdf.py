@@ -363,6 +363,32 @@ check("a part name in another style before the part's own heading is a subsectio
       and [r["part"] for r in srows if r["sentence"] == "Results" and r["page"] == 2] == ["results"],
       [(r["page"], r["part"], r["section"], r["sentence"][:30]) for r in srows])
 
+# A structured abstract on page 1 with its labels set as headings in
+# another style than the part headings: the labels stay in the abstract
+ABSTRACT = [[("text", 72, 780, 10, "Background", "bold"),
+             ("text", 72, 766, 10, LONG),
+             ("text", 72, 744, 10, "Methods", "bold"),
+             ("text", 72, 730, 10, "The findings were coded line by line in NVivo 12 by both of us."),
+             ("text", 72, 708, 10, "Results", "bold"),
+             ("text", 72, 694, 10, LONG),
+             ("text", 72, 664, 12, "Introduction", "bold"),
+             ("text", 72, 648, 10, LONG)],
+            [("text", 72, 780, 12, "Methods", "bold"),
+             ("text", 72, 764, 10, "We searched five databases and screened the records in Rayyan."),
+             ("text", 72, 740, 12, "Results", "bold"),
+             ("text", 72, 724, 10, LONG),
+             ("text", 72, 700, 12, "Discussion", "bold"),
+             ("text", 72, 684, 10, LONG)]]
+with tempfile.TemporaryDirectory() as tmp:
+    apdf = Path(tmp) / "abstract.pdf"
+    make_layout_pdf(apdf, ABSTRACT)
+    arows = extract_sentences(apdf)
+apart = {r["sentence"][:20]: r["part"] for r in arows if not r["is_heading"]}
+check("labels of a structured abstract set as headings stay in the abstract",
+      apart.get("The findings were co") == "abstract"
+      and apart.get("We searched five dat") == "methods",
+      [(r["page"], r["part"], r["section"], r["sentence"][:30]) for r in arows])
+
 # An abstract without an "Abstract" heading: labels in the text on page 1
 from pdf_text import mark_unheaded_abstract  # noqa: E402
 ab = [dict(page=1, part="unknown", is_heading=False, sentence=t) for t in (

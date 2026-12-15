@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- Negation: a numbered citation in square brackets ("not
+  straightforward [29]") is a bracket of its own, so a negation outside
+  it no longer marks it, as for author-year citations in round brackets
+  (decision by the user, seventh review). Citations glued to the text
+  ("derived,2") are unchanged. On the check sets 19 rows lost the
+  negation flag; 2 cells of unannotated papers changed from 0 to 1; no
+  annotated cell changed.
 - Versions: the code and the profile are now 0.2.0.dev0 (the rules
   changed since 0.1.1; output rows say so). items.yaml (comments only)
   and the screening criteria keep 0.1.0. CITATION.cff keeps 0.1.1, the

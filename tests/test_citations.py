@@ -51,10 +51,19 @@ rows, _ = citation_rows(sentences, parts, profile,
                         existing=[{"sentence": "We used thematic synthesis [3].",
                                    "item": "Thomas & Harden"}])
 check("no second row if the name was already found", rows == [], rows)
-rows, _ = citation_rows(["[1, 2, 3, 4, 5] was not used."] + REFS,
+rows, _ = citation_rows(["Thematic synthesis,1,2,3,4,5 was not used."] + REFS,
                         ["methods"] + ["references"] * len(REFS), profile)
 check("negation after a long citation: the numbers are not words between",
       [r["negation_suspected"] for r in rows] == [True], rows)
+# A citation in square brackets is a bracket of its own: a negation
+# outside does not reach it, as for "(Braun & Clarke, 2006)" (decision by
+# the user, December 2026). A citation glued to the text is not in
+# brackets, so the clause around it counts.
+for text, negated in [("No new codes were found [3].", False), ("We did not use [3].", False),
+                      ("We did not use thematic synthesis,3 as planned.", True)]:
+    rows, _ = citation_rows([text] + REFS, ["methods"] + ["references"] * len(REFS), profile)
+    check(f"negation of the citation in {text!r}: {negated}",
+          [r["negation_suspected"] for r in rows] == [negated], rows)
 # An item listed twice (the second entry without pattern_if_listed):
 # no KeyError, and one citation row per sentence
 import copy  # noqa: E402
@@ -120,7 +129,8 @@ check("lowercase name particle starts an entry",
 mask = [rx(i["pattern"], i.get("case_sensitive", False)) for i in profile["dimensions"]["tools"]]
 for text in ["Codes were made in NVivo12.", "as in Fig.1, the", "BMC Med Res Methodol 2008;8:45."]:
     check(f"not a citation: {text!r}", cited_numbers(text, mask) == set(), cited_numbers(text, mask))
-rows, _ = citation_rows(["Stage 3 of the synthesis followed [3].", "We did not use [3]."] + REFS,
+rows, _ = citation_rows(["Stage 3 of the synthesis followed [3].",
+                         "We did not use thematic synthesis,3 here."] + REFS,
                         ["methods", "methods"] + ["references"] * len(REFS), profile)
 check("citation rows have a stage and a negation flag",
       [(r["stage"], r["negation_suspected"]) for r in rows]

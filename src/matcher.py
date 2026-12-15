@@ -221,7 +221,9 @@ def negation_part(sent, cs, ce, start, end, profile):
 
 def enclosing_brackets(sent, start, end):
     """(start, end) of the innermost round or square brackets around
-    sent[start:end], or None."""
+    sent[start:end], or None. A match that is itself a whole bracket (a
+    numbered citation "[2]", an XML citation "(Braun et al., 2006)")
+    counts as inside it (decision by the user, December 2026)."""
     pairs = {")": "(", "]": "["}
     stack = []
     for k, ch in enumerate(sent):
@@ -229,7 +231,7 @@ def enclosing_brackets(sent, start, end):
             stack.append((ch, k))
         elif ch in pairs and stack and stack[-1][0] == pairs[ch]:
             _, open_at = stack.pop()
-            if open_at < start and end <= k:
+            if (open_at < start and end <= k) or (open_at == start and end == k + 1):
                 return open_at + 1, k
     return None
 

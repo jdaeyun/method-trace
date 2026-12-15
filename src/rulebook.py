@@ -26,13 +26,13 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.rulebook
-    from .batch import DEFAULT_ITEMS
+    from .paths import DEFAULT_ITEMS
     from .phrases import to_regex
     from .run import resolve_profile
     from .version import __version__
 else:                           # run as a script: python src/rulebook.py
     sys.path.insert(0, str(HERE))
-    from batch import DEFAULT_ITEMS  # noqa: E402
+    from paths import DEFAULT_ITEMS  # noqa: E402
     from phrases import to_regex  # noqa: E402
     from run import resolve_profile  # noqa: E402
     from version import __version__  # noqa: E402
@@ -460,6 +460,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     book = rulebook(resolve_profile(args.profile), args.items)
     if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         with open(args.out, "w", encoding="utf-8", newline="\n") as f:   # not write_text: 3.9
             f.write(book)
     else:

@@ -40,6 +40,12 @@ for item in items:
     print(("ok  " if not problems else "NG  ") + item["id"]
           + ("" if not problems else "\n    " + "; ".join(problems)))
 
+# an active item without a match would be left out of the table quietly
+unmatched = [i["id"] for i in items if i.get("status") == "active" and not i.get("match")]
+checks.append(not unmatched)
+print(("ok  " if not unmatched else "NG  ") + "every active item has a match"
+      + ("" if not unmatched else f"\n    {unmatched}"))
+
 # CITATION.cff names the same version as the code (a release updates both)
 import re  # noqa: E402
 citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))

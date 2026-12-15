@@ -280,10 +280,14 @@ paper x item table that others can analyse in their own way.
   removes the phrase keys, so the matcher is unchanged; a profile
   without phrases is read exactly as before. Syntax: space = spaces or
   hyphens, `word*` any ending, `a/b` any one, `[word]` optional, `...`
-  up to 5 words in the sentence (`...N`), word edges at both ends.
+  up to 5 words in the sentence (`...N`, only between two words that
+  must be there), word edges at both ends.
   Rewriting an existing regex as phrases is a rule change: test it on
   the check sets like any other. The rule book shows phrases as written
   with their pattern.
+- `src/paths.py`: where the bundled profiles and items.yaml are (the
+  repository or the installed package); standard library only, so any
+  module can import it.
 - `src/judge.py`: hits -> found for each item: at least one matching
   row not marked negation_suspected; tool items lenient and strict
   (use_basis stated). annotation/compare.py imports it, so the table and

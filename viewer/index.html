@@ -60,7 +60,7 @@ h2 { font-size: 18px; margin: 4px 0; }
 h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
      margin: 22px 0 6px; }
 .paperinfo { color: var(--muted); font-size: 13px; }
-.paperinfo .warn { color: var(--warn); }
+.paperinfo .warn, p.warn { color: var(--warn); }
 details.item { border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; background: var(--bg); }
 details.item > summary { list-style: none; cursor: pointer; padding: 8px 12px; display: flex;
                          gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -151,8 +151,10 @@ function loadText(text, name) {
     let data;
     try { data = JSON.parse(text); } catch (err) { return fail("This file is not JSON."); }
     if (data.format !== "methodtrace-review") return fail("This JSON was not written by methodtrace export.");
-    if (data.schema_version > 1) return fail("This file is from a newer MethodTrace (schema " +
-      data.schema_version + "). Update the viewer.");
+    if (data.schema_version !== 1) return fail(data.schema_version > 1 ?
+      "This file is from a newer MethodTrace (schema " + data.schema_version + "). Update the viewer." :
+      "This file has no schema version this viewer knows.");
+    if (!Array.isArray(data.papers) || !data.papers.length) return fail("This file has no papers.");
     state.data = data;
     state.itemsById = Object.fromEntries(data.items.map((i) => [i.id, i]));
     state.key = "methodtrace-checks:" + [data.versions.tool, data.versions.profile,
@@ -169,9 +171,11 @@ function loadText(text, name) {
 function fail(msg) { $("content").replaceChildren(el("p", { class: "empty" }, msg)); }
 
 // ---------- checks ----------
-const checkKey = (paperId, itemId) => paperId + "\u0001" + itemId;
-function setCheck(paperId, itemId, field, value) {
-  const k = checkKey(paperId, itemId);
+// a check agrees or not with one result: strict results of tool items have
+// their own (keys saved before strict checks existed stay lenient / all)
+const checkKey = (paperId, r) => paperId + "\u0001" + r.item_id + (r.mode === "strict" ? "\u0001strict" : "");
+function setCheck(paperId, r, field, value) {
+  const k = checkKey(paperId, r);
   const c = state.checks[k] || {};
   c[field] = value;
   if (!c.verdict && !c.note) delete state.checks[k]; else state.checks[k] = c;
@@ -180,11 +184,11 @@ function setCheck(paperId, itemId, field, value) {
 $("export").addEventListener("click", () => {
   const d = state.data, rows = [["paper_id", "item_id", "mode", "tool_found", "check", "note"]];
   for (const p of d.papers) for (const r of p.results) {
-    const c = state.checks[checkKey(p.id, r.item_id)];
-    if (!c || r.mode === "strict") continue;
+    const c = state.checks[checkKey(p.id, r)];
+    if (!c) continue;
     rows.push([p.id, r.item_id, r.mode, r.found ? "yes" : "no", c.verdict || "", c.note || ""]);
   }
-  const csv = rows.map((r) => r.map((v) => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v)
+  const csv = rows.map((r) => r.map((v) => /[",\r\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v)
     .join(",")).join("\n");
   const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })),
                       download: "methodtrace_checks.csv" });
@@ -241,13 +245,13 @@ function statusChip(r) {
   return el("span", { class: "chip not" }, "not found");
 }
 function checkBox(paper, r) {
-  const c = state.checks[checkKey(paper.id, r.item_id)] || {};
+  const c = state.checks[checkKey(paper.id, r)] || {};
   const wrap = el("div", { class: "check" }, el("span", { class: "how" }, "Your check:"));
   for (const v of ["agree", "disagree", "unsure"]) {
     const b = el("button", { type: "button", "aria-pressed": c.verdict === v }, v);
     b.addEventListener("click", () => {
-      const now = (state.checks[checkKey(paper.id, r.item_id)] || {}).verdict === v ? "" : v;
-      setCheck(paper.id, r.item_id, "verdict", now);
+      const now = (state.checks[checkKey(paper.id, r)] || {}).verdict === v ? "" : v;
+      setCheck(paper.id, r, "verdict", now);
       for (const x of wrap.querySelectorAll("button")) x.setAttribute("aria-pressed", x.textContent === now);
       refreshCheckChip(wrap, now);
     });
@@ -255,7 +259,7 @@ function checkBox(paper, r) {
   }
   const t = el("textarea", { "aria-label": "Note", placeholder: "Note (what you read, where)" });
   t.value = c.note || "";
-  t.addEventListener("input", () => setCheck(paper.id, r.item_id, "note", t.value));
+  t.addEventListener("input", () => setCheck(paper.id, r, "note", t.value));
   wrap.append(t);
   return wrap;
 }
@@ -266,7 +270,7 @@ function refreshCheckChip(wrap, verdict) {
 }
 function itemBlock(paper, r, withPaperTitle) {
   const item = state.itemsById[r.item_id];
-  const c = state.checks[checkKey(paper.id, r.item_id)] || {};
+  const c = state.checks[checkKey(paper.id, r)] || {};
   const evs = r.evidence.map((i) => evidenceCard(paper.evidence[i], "counted"))
     .concat(r.negated_evidence.map((i) => evidenceCard(paper.evidence[i], "negated")));
   const det = el("details", { class: "item" },
@@ -299,7 +303,7 @@ function controls(extra) {
 function keep(paper, r) {
   if (state.show === "found") return r.found;
   if (state.show === "not") return !r.found;
-  if (state.show === "unchecked") return !(state.checks[checkKey(paper.id, r.item_id)] || {}).verdict;
+  if (state.show === "unchecked") return !(state.checks[checkKey(paper.id, r)] || {}).verdict;
   return true;
 }
 

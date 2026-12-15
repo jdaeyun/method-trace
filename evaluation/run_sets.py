@@ -58,8 +58,10 @@ def load_sets(path):
         if len(pair) != 2 or any(p not in sets for p in pair):
             raise SystemExit(f"{path}: pdf_xml_pairs entry {pair!r}: two set names")
         pairs.append(tuple(pair))
-    profile = data.get("profile")
-    profile = base / profile if profile else ROOT / "config/profiles/thematic_synthesis.yaml"
+    # a YAML file (relative to the sets file) or a bundled profile name
+    profile = str(data.get("profile") or "thematic_synthesis")
+    bundled = ROOT / "config" / "profiles" / f"{profile}.yaml"
+    profile = base / profile if (base / profile).is_file() or not bundled.is_file() else bundled
     return sets, pairs, profile
 
 

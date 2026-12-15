@@ -49,12 +49,12 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.export_json
-    from .batch import DEFAULT_ITEMS
+    from .paths import DEFAULT_ITEMS
     from .judge import column_name, found_rows, judged_items, modes
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
     sys.path.insert(0, str(HERE))
-    from batch import DEFAULT_ITEMS  # noqa: E402
+    from paths import DEFAULT_ITEMS  # noqa: E402
     from judge import column_name, found_rows, judged_items, modes  # noqa: E402
     from version import __version__  # noqa: E402
 
@@ -73,10 +73,14 @@ def read_csv(path):
 
 def spans(sentence, match):
     """Character offsets of each matched text in the sentence (case
-    ignored); overlapping spans are merged."""
+    ignored); overlapping spans are merged. A text that starts (ends) with
+    a letter or digit is not marked inside a longer word ("NOS" in
+    "diagnoses")."""
     found = []
     for text in {m.strip() for m in (match or "").split(";") if m.strip()}:
-        for m in re.finditer(re.escape(text), sentence, re.IGNORECASE):
+        lead = r"(?<!\w)" if re.match(r"\w", text) else ""
+        tail = r"(?!\w)" if re.search(r"\w$", text) else ""
+        for m in re.finditer(lead + re.escape(text) + tail, sentence, re.IGNORECASE):
             found.append([m.start(), m.end()])
     merged = []
     for s, e in sorted(found):
@@ -176,6 +180,9 @@ def main(argv=None):
     if not args.out and not args.html:
         parser.error("give --out (JSON), --html (viewer with the data), or both")
     data = export(args.folder, args.items)
+    for path in (args.out, args.html):
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)

@@ -197,5 +197,16 @@ try:
 finally:
     batch_module.run = real_run
 
+from batch import evidence  # noqa: E402
+two_tools = [dict(item=name, use="analysis", page="", part="methods", section="Synthesis",
+                  sentence="Codes were made in NVivo and Excel.") for name in ("NVivo", "Excel")]
+lines = evidence(two_tools).splitlines()
+check("evidence: one line per hit row (two tools in one sentence)",
+      len(lines) == 2 and "NVivo (analysis)" in lines[0] and "Excel (analysis)" in lines[1], lines)
+same = [dict(item="NVivo", use="", page="", part="methods", section=s, sentence="NVivo was used.")
+        for s in ("Screening", "Synthesis")]
+check("evidence: the same short sentence in two sections is shown twice",
+      len(evidence(same).splitlines()) == 2, evidence(same))
+check("evidence: a hit row repeated is shown once", len(evidence(same[:1] * 2).splitlines()) == 1)
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

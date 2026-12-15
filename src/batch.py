@@ -50,6 +50,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .make_map import item_tiers, load_accuracy
     from .matcher import load_profile, write_csv
     from .pdf_text import file_sha256
+    from .paths import DEFAULT_ITEMS
     from .run import XML_SUFFIXES, resolve_profile, run
     from .version import __version__
 else:                           # run as a script: python src/batch.py
@@ -58,15 +59,11 @@ else:                           # run as a script: python src/batch.py
     from make_map import item_tiers, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
+    from paths import DEFAULT_ITEMS  # noqa: E402
     from run import XML_SUFFIXES, resolve_profile, run  # noqa: E402
     from version import __version__  # noqa: E402
 
 SUFFIXES = XML_SUFFIXES | {".pdf"}
-# items file: annotation/items.yaml next to src/ (from the repository), or
-# methodtrace/annotation/items.yaml (installed with pipx / pip)
-DEFAULT_ITEMS = next((p for p in (HERE.parent / "annotation" / "items.yaml",
-                                  HERE / "annotation" / "items.yaml") if p.exists()),
-                     HERE.parent / "annotation" / "items.yaml")
 
 PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
                  "methods_words", "hits", "error", "all_parts", "tool_version",
@@ -124,10 +121,12 @@ def methods_words(sentences):
 
 
 def evidence(rows):
-    """Hit sentences of one judgement, one per line, with where they are."""
+    """Hit sentences of one judgement, one per line, with where they are
+    (one line per hit row: the same sentence twice only for another item,
+    use or section)."""
     seen, out = set(), []
     for r in rows:
-        key = (r.get("page"), r["sentence"])
+        key = (r.get("page"), r.get("section"), r["item"], r.get("use"), r["sentence"])
         if key in seen:
             continue
         seen.add(key)

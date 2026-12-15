@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 if __package__:                 # installed (pipx / pip): methodtrace.run
     from .citations import citation_rows
     from .matcher import cited_floats, keep_parts, kept_indices, load_profile, search, write_csv
+    from .paths import PROFILE_FOLDERS
     from .pdf_text import file_sha256
     from .version import __version__
     from .xml_text import extract_sentences_xml
@@ -27,14 +28,11 @@ else:                           # run as a script: python src/run.py
     from citations import citation_rows  # noqa: E402
     from matcher import (cited_floats, keep_parts, kept_indices, load_profile,  # noqa: E402
                          search, write_csv)
+    from paths import PROFILE_FOLDERS  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
     from version import __version__  # noqa: E402
     from xml_text import extract_sentences_xml  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
-# bundled profiles: config/profiles/ in the repository, methodtrace/profiles/
-# when installed with pipx / pip
-PROFILE_FOLDERS = (HERE.parent / "config" / "profiles", HERE / "profiles")
 
 
 def bundled_profiles():

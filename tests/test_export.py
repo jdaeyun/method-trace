@@ -34,6 +34,8 @@ check("spans of two matches, case ignored",
 check("overlapping spans merged",
       spans("analytical themes", "analytical themes; themes") == [[0, 17]])
 check("no match, no span", spans("Nothing here.", "") == [])
+check("a short name is not marked inside a longer word",
+      spans("Diagnoses were appraised with the NOS.", "NOS") == [[34, 37]])
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
@@ -45,8 +47,9 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out = run(ROOT / "src" / "cli.py", "export", tmp / "nothing", "--out", tmp / "x.json")
     check("export of a folder without papers.csv refused", code != 0, out)
     code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "r.json",
-                    "--html", tmp / "r.html")
-    check("export writes JSON and HTML", code == 0, out)
+                    "--html", tmp / "new" / "r.html")
+    check("export writes JSON and HTML (making a new folder)",
+          code == 0 and (tmp / "new" / "r.html").exists(), out)
     data = json.loads((tmp / "r.json").read_text(encoding="utf-8"))
     check("format and schema version",
           data["format"] == "methodtrace-review" and data["schema_version"] == 1)
@@ -75,7 +78,7 @@ with tempfile.TemporaryDirectory() as tmp:
           and b["evidence"][cerqual["negated_evidence"][0]]["negation_suspected"], cerqual)
     check("items carry their definitions",
           all(i["label"] and "reported_if" in i for i in data["items"]))
-    page = (tmp / "r.html").read_text(encoding="utf-8")
+    page = (tmp / "new" / "r.html").read_text(encoding="utf-8")
     check("viewer page carries the data",
           '<script id="embedded-data" type="application/json">' in page
           and "methodtrace-review" in page)

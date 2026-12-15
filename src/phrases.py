@@ -38,7 +38,7 @@ import copy
 import re
 import sys
 
-SEPARATOR = r"[\s\-‐‑–]+"
+SEPARATOR = r"[\s\-\u2010\u2011\u2013]+"   # spaces, hyphens, dashes (ASCII escapes)
 GAP_WORD = r"[^\s.;]+" + SEPARATOR
 DEFAULT_GAP = 5
 GAP = re.compile(r"\.\.\.(\d*)")
@@ -173,6 +173,8 @@ def main(argv=None):
     ap.add_argument("--case-sensitive", action="store_true", help="do not ignore case")
     args = ap.parse_args(argv)
     flags = 0 if args.case_sensitive else re.IGNORECASE
+    if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a character
+        sys.stdout.reconfigure(errors="backslashreplace")
     for phrase in args.phrase:
         try:
             regex = to_regex(phrase)

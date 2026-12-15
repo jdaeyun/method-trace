@@ -23,6 +23,11 @@ versions.
   patterns; numbered stages, quotation marks, counts and
   "line-by-line", which PDF text may write as "lineby-line", stay
   regular expressions). No cell or row changed on the check sets.
+- Profile: plain use words of `tool_uses` and `checking_stages` written
+  as phrases (rules with look-behinds, context or a start-of-sentence
+  anchor stay regular expressions). On the check sets one unannotated
+  paper changed: "reference-management software" is now a use word, so
+  two tools get reference management instead of unspecified.
 - `methodtrace rulebook` (`src/rulebook.py`): the rules of a profile as
   a rule book people can read, with each item's definition next to what
   the tool counts and the notes from the profile. `docs/rulebook.md` is

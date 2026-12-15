@@ -168,14 +168,14 @@ Id `stage_1`; status active.
 **What the tool counts** (dimension `stages`, item `Stage 1: line-by-line coding`):
 
 - Matches (case ignored), any of:
-  - `\bline[\s\-‐‑–]*by[\s\-‐‑–]*line\b`
-  - `\bfree[\s-]+cod(e|es|ed|ing)\b`
-  - `\binitial\s+line\s+cod(e|es|ing)\b`
-  - `\bcod(e|ed|ing)\s+each\s+line\b`
-  - `\b(examin|read|inspect)\w*\s+each\s+line\b` (evaluation round 1 (profile 0.9.0): "examined each line", "open codes"; only the noun "open codes" (0.9.1): "open coding" alone was coded no in two tuning papers)
-  - `\bopen\s+codes\b`
-  - `\bcoding\s+of\s+(the\s+)?text\b` (post-evaluation revision 2 (round 2 papers): "the coding of text", "each line of text ... was coded")
-  - `\beach\s+line\s+of\s+(the\s+)?text\b`
+  - `\bline[\s\-‐‑–]*by[\s\-‐‑–]*line\b` (a regex, not a phrase: PDF text may lose one separator ("lineby-line"))
+  - phrase `free code/codes/coded/coding` = `\bfree[\s\-\u2010\u2011\u2013]+(?:code|codes|coded|coding)\b`
+  - phrase `initial line code/codes/coding` = `\binitial[\s\-\u2010\u2011\u2013]+line[\s\-\u2010\u2011\u2013]+(?:code|codes|coding)\b`
+  - phrase `code/coded/coding each line` = `\b(?:code|coded|coding)[\s\-\u2010\u2011\u2013]+each[\s\-\u2010\u2011\u2013]+line\b`
+  - phrase `examin*/read*/inspect* each line` = `\b(?:examin\w*|read\w*|inspect\w*)[\s\-\u2010\u2011\u2013]+each[\s\-\u2010\u2011\u2013]+line\b` (evaluation round 1 (profile 0.9.0): "examined each line", "open codes"; only the noun "open codes" (0.9.1): "open coding" alone was coded no in two tuning papers)
+  - phrase `open codes` = `\bopen[\s\-\u2010\u2011\u2013]+codes\b`
+  - phrase `coding of [the] text` = `\bcoding[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?text\b` (post-evaluation revision 2 (round 2 papers): "the coding of text", "each line of text ... was coded")
+  - phrase `each line of [the] text` = `\beach[\s\-\u2010\u2011\u2013]+line[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?text\b`
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(1|one|i)\b`
   - `\bfirst\s+(stage|step|phase)\b`
@@ -192,10 +192,10 @@ Id `stage_2`; status active.
 
 - Matches (case ignored), any of:
   - `\bdescriptive[\u2018\u2019\u201C\u201D"']?\s+(and\s+(\w+\s+)?[\u2018\u2019\u201C\u201D"']?analytic(al)?[\u2018\u2019\u201C\u201D"']?\s+)?(sub-?)?(themes?|categor(y|ies))\b` (quotes allowed ("'descriptive' themes"), and "descriptive and analytical themes" (0.9.0: "descriptive and draft analytical themes", "descriptive sub-themes"))
-  - `\bgroup(ing|ed)\s+(the\s+)?free\s+codes\b`
-  - `\bfree\s+codes\s+(were|was)\s+(then\s+)?grouped\b`
-  - `\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b` (revision 2: "grouping the descriptive codes into organising codes", "initial codes were clustered into categories")
-  - `\bcodes\s+(were|was)\s+(then\s+)?(grouped|clustered)\s+(together\s+)?into\b`
+  - `\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b` (revision 2: "grouping the descriptive codes into organising codes")
+  - phrase `grouping/grouped [the] free codes` = `\b(?:grouping|grouped)[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?free[\s\-\u2010\u2011\u2013]+codes\b`
+  - phrase `free codes were/was [then] grouped` = `\bfree[\s\-\u2010\u2011\u2013]+codes[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:then[\s\-\u2010\u2011\u2013]+)?grouped\b`
+  - phrase `codes were/was [then] grouped/clustered [together] into` = `\bcodes[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:then[\s\-\u2010\u2011\u2013]+)?(?:grouped|clustered)[\s\-\u2010\u2011\u2013]+(?:together[\s\-\u2010\u2011\u2013]+)?into\b` (revision 2: "initial codes were clustered into categories")
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(2|two|ii)\b`
   - `\bsecond\s+(stage|step|phase)\b`
@@ -213,7 +213,7 @@ Id `stage_3`; status active.
 - Matches (case ignored), any of:
   - `\b(analytic(al)?|interpret(ive|ative))[\u2018\u2019\u201C\u201D"']?\s+([\w-]+\s+)?(sub-?)?themes?\b` ("interpretive themes" count (decision by the user, evaluation round 1) revision 2: one word between ("analytical overarching themes"))
   - `\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"']?\s+[\u2018\u2019\u201C\u201D"']?beyond[\u2018\u2019\u201C\u201D"']?\s+(the\s+)?([\w-]+\s+){0,3}(studies|data|findings|themes|interpretations|content)\b` (revision 2: "go beyond" in quotation marks, and beyond the data, findings, themes or interpretations, not only the studies)
-  - `\bhigher[\s-]+(order|level)\s+(\w+\s+)?themes?\b`
+  - phrase `higher order/level ...1 theme/themes` = `\bhigher[\s\-\u2010\u2011\u2013]+(?:order|level)[\s\-\u2010\u2011\u2013]+(?:[^\s.;]+[\s\-\u2010\u2011\u2013]+){0,1}?(?:theme|themes)\b`
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(3|three|iii)\b`
   - `\bthird\s+(stage|step|phase)\b`

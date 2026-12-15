@@ -31,19 +31,21 @@ stages:
   - id: stage_1_line_by_line
     name: "Stage 1: line-by-line coding"
     exact_patterns:
+      # a regex, not a phrase: PDF text may lose one separator ("lineby-line")
       - '\bline[\s\-‐‑–]*by[\s\-‐‑–]*line\b'
-      - '\bfree[\s-]+cod(e|es|ed|ing)\b'
-      - '\binitial\s+line\s+cod(e|es|ing)\b'
-      - '\bcod(e|ed|ing)\s+each\s+line\b'
+    phrases:
+      - "free code/codes/coded/coding"
+      - "initial line code/codes/coding"
+      - "code/coded/coding each line"
       # evaluation round 1 (profile 0.9.0): "examined each line", "open codes";
       # only the noun "open codes" (0.9.1): "open coding" alone was coded no
       # in two tuning papers
-      - '\b(examin|read|inspect)\w*\s+each\s+line\b'
-      - '\bopen\s+codes\b'
+      - "examin*/read*/inspect* each line"
+      - "open codes"
       # post-evaluation revision 2 (round 2 papers): "the coding of text",
       # "each line of text ... was coded"
-      - '\bcoding\s+of\s+(the\s+)?text\b'
-      - '\beach\s+line\s+of\s+(the\s+)?text\b'
+      - "coding of [the] text"
+      - "each line of [the] text"
     ordinal_patterns:
       - '\b(stage|step|phase)\s*(1|one|i)\b'
       - '\bfirst\s+(stage|step|phase)\b'
@@ -54,12 +56,13 @@ stages:
       # analytical themes"
       # (0.9.0: "descriptive and draft analytical themes", "descriptive sub-themes")
       - '\bdescriptive[\u2018\u2019\u201C\u201D"'']?\s+(and\s+(\w+\s+)?[\u2018\u2019\u201C\u201D"'']?analytic(al)?[\u2018\u2019\u201C\u201D"'']?\s+)?(sub-?)?(themes?|categor(y|ies))\b'
-      - '\bgroup(ing|ed)\s+(the\s+)?free\s+codes\b'
-      - '\bfree\s+codes\s+(were|was)\s+(then\s+)?grouped\b'
-      # revision 2: "grouping the descriptive codes into organising codes",
-      # "initial codes were clustered into categories"
+      # revision 2: "grouping the descriptive codes into organising codes"
       - '\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b'
-      - '\bcodes\s+(were|was)\s+(then\s+)?(grouped|clustered)\s+(together\s+)?into\b'
+    phrases:
+      - "grouping/grouped [the] free codes"
+      - "free codes were/was [then] grouped"
+      # revision 2: "initial codes were clustered into categories"
+      - "codes were/was [then] grouped/clustered [together] into"
     ordinal_patterns:
       - '\b(stage|step|phase)\s*(2|two|ii)\b'
       - '\bsecond\s+(stage|step|phase)\b'
@@ -72,7 +75,8 @@ stages:
       # revision 2: "go beyond" in quotation marks, and beyond the data,
       # findings, themes or interpretations, not only the studies
       - '\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"'']?\s+[\u2018\u2019\u201C\u201D"'']?beyond[\u2018\u2019\u201C\u201D"'']?\s+(the\s+)?([\w-]+\s+){0,3}(studies|data|findings|themes|interpretations|content)\b'
-      - '\bhigher[\s-]+(order|level)\s+(\w+\s+)?themes?\b'
+    phrases:
+      - "higher order/level ...1 theme/themes"
     ordinal_patterns:
       - '\b(stage|step|phase)\s*(3|three|iii)\b'
       - '\bthird\s+(stage|step|phase)\b'

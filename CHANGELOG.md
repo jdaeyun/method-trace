@@ -19,6 +19,10 @@ versions.
   also matches a hyphen or a dash, so 5 rows were added
   ("mixed-methods appraisal tool", "Grounded-theory") and some matches
   are now whole ("GRADE–CERQual", "Newcastle–Ottawa").
+- Profile: plain stage words written as phrases (11 of 17 stage
+  patterns; numbered stages, quotation marks, counts and
+  "line-by-line", which PDF text may write as "lineby-line", stay
+  regular expressions). No cell or row changed on the check sets.
 - `methodtrace rulebook` (`src/rulebook.py`): the rules of a profile as
   a rule book people can read, with each item's definition next to what
   the tool counts and the notes from the profile. `docs/rulebook.md` is

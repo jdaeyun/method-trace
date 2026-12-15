@@ -80,7 +80,9 @@ check("a note above a dimension entry is found",
 check("a note above a key inside an entry is found",
       any("not background" in n for n in notes.get(("dimensions", "appraisal_use", 0, "unless"), [])))
 check("a note above a pattern of a word list is found",
-      any("open codes" in n for n in notes.get(("stages", 0, "exact_patterns", 4), [])))
+      any("PDF text may lose" in n for n in notes.get(("stages", 0, "exact_patterns", 0), [])))
+check("a note above a phrase is found",
+      any("open codes" in n for n in notes.get(("stages", 0, "phrases", 3), [])))
 
 book = rulebook(PROFILE, ITEMS)
 items = yaml.safe_load(ITEMS.read_text(encoding="utf-8"))["items"]

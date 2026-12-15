@@ -19,12 +19,15 @@ Id `tool_reference_management`; status active.
 Any tool (see Tools) whose use is `reference_management`.
 
 - Use words (`tool_uses`), any of:
-  - `\b(de-?)?duplicat\w*`
-  - `\b(reference|citation)\s+manag\w*`
-  - `\bbibliograph\w*`
-  - `\b(references|records|citations|search\s+results)\s+(were|was)\s+(imported|exported|stored|managed)`
-  - `\b(abstracts|records|citations|references|titles|searches|search\s+results)\s+(identified\s+)?(were|was)\s+(\w+\s+)?(imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b` ("Abstracts identified were extracted to an EndNote database" (0.9.0; a longer use phrase wins over a use word inside it))
-  - `\b(manag|organi[sz])(e|ed|es|ing)\s+(the\s+|all\s+)?(references|citations|records|search(es)?|search\s+results|bibliograph\w*)\b` (revision 2: "used to manage citations", "to organize the search")
+  - phrase `duplicat*/deduplicat*/de-duplicat*` = `\b(?:duplicat\w*|deduplicat\w*|de\-duplicat\w*)\b`
+  - phrase `reference/citation manag*` = `\b(?:reference|citation)[\s\-\u2010\u2011\u2013]+manag\w*\b`
+  - phrase `bibliograph*` = `\bbibliograph\w*\b`
+  - phrase `references/records/citations were/was imported/exported/stored/managed` = `\b(?:references|records|citations)[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed)\b`
+  - phrase `search results were/was imported/exported/stored/managed` = `\bsearch[\s\-\u2010\u2011\u2013]+results[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed)\b`
+  - phrase `abstracts/records/citations/references/titles/searches [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded` = `\b(?:abstracts|records|citations|references|titles|searches)[\s\-\u2010\u2011\u2013]+(?:identified[\s\-\u2010\u2011\u2013]+)?(?:were|was)[\s\-\u2010\u2011\u2013]+(?:[^\s.;]+[\s\-\u2010\u2011\u2013]+){0,1}?(?:imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b` ("Abstracts identified were extracted to an EndNote database" (0.9.0; a longer use phrase wins over a use word inside it))
+  - phrase `search results [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded` = `\bsearch[\s\-\u2010\u2011\u2013]+results[\s\-\u2010\u2011\u2013]+(?:identified[\s\-\u2010\u2011\u2013]+)?(?:were|was)[\s\-\u2010\u2011\u2013]+(?:[^\s.;]+[\s\-\u2010\u2011\u2013]+){0,1}?(?:imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b`
+  - phrase `manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] references/citations/records/search/searches/bibliograph*` = `\b(?:manage|managed|manages|managing|organise|organised|organises|organising|organize|organized|organizes|organizing)[\s\-\u2010\u2011\u2013]+(?:(?:the|all)[\s\-\u2010\u2011\u2013]+)?(?:references|citations|records|search|searches|bibliograph\w*)\b` (revision 2: "used to manage citations", "to organize the search")
+  - phrase `manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] search results` = `\b(?:manage|managed|manages|managing|organise|organised|organises|organising|organize|organized|organizes|organizing)[\s\-\u2010\u2011\u2013]+(?:(?:the|all)[\s\-\u2010\u2011\u2013]+)?search[\s\-\u2010\u2011\u2013]+results\b`
 
 ### Tool for screening records
 
@@ -39,12 +42,13 @@ Id `tool_screening`; status active.
 Any tool (see Tools) whose use is `screening`.
 
 - Use words (`tool_uses`), any of:
-  - `\bscreen(s|ed|ing)?\b`
-  - `\btitles?\s+and\s+abstracts?\b`
-  - `\bfull[\s-]?texts?\b`
-  - `\beligib\w*`
   - `(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\binclusion\s+criteria\b` ("studies that met the inclusion criteria were coded" describes the studies, not a screening step (0.9.1))
-  - `\bselection\b`
+  - phrase `screen/screens/screened/screening` = `\b(?:screen|screens|screened|screening)\b`
+  - phrase `title/titles and abstract/abstracts` = `\b(?:title|titles)[\s\-\u2010\u2011\u2013]+and[\s\-\u2010\u2011\u2013]+(?:abstract|abstracts)\b`
+  - phrase `full text/texts` = `\bfull[\s\-\u2010\u2011\u2013]+(?:text|texts)\b`
+  - phrase `fulltext/fulltexts` = `\b(?:fulltext|fulltexts)\b`
+  - phrase `eligib*` = `\beligib\w*\b`
+  - phrase `selection` = `\bselection\b`
 
 ### Tool for data extraction
 
@@ -59,10 +63,10 @@ Id `tool_data_extraction`; status active.
 Any tool (see Tools) whose use is `data_extraction`.
 
 - Use words (`tool_uses`), any of:
-  - `\bextract\w*`
-  - `\bdata\s+charting\b`
-  - `\bchart(ed|ing)\s+(the\s+)?data\b`
-  - `\b(case|source)\s+(attributes?|classifications?)\b` (study characteristics stored as NVivo case attributes (0.9.2))
+  - phrase `extract*` = `\bextract\w*\b`
+  - phrase `data charting` = `\bdata[\s\-\u2010\u2011\u2013]+charting\b`
+  - phrase `charted/charting [the] data` = `\b(?:charted|charting)[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?data\b`
+  - phrase `case/source attribute/attributes/classification/classifications` = `\b(?:case|source)[\s\-\u2010\u2011\u2013]+(?:attribute|attributes|classification|classifications)\b` (study characteristics stored as NVivo case attributes (0.9.2))
 
 ### Tool for recording quality appraisal
 
@@ -77,9 +81,9 @@ Id `tool_quality_appraisal`; status active.
 Any tool (see Tools) whose use is `quality_appraisal`.
 
 - Use words (`tool_uses`), any of:
-  - `\bapprais\w*`
-  - `\bquality\s+assessment\b`
-  - `\brisk\s+of\s+bias\b`
+  - phrase `apprais*` = `\bapprais\w*\b`
+  - phrase `quality assessment` = `\bquality[\s\-\u2010\u2011\u2013]+assessment\b`
+  - phrase `risk of bias` = `\brisk[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+bias\b`
 
 ### Tool for coding or analysis
 
@@ -94,10 +98,10 @@ Id `tool_analysis`; status active.
 Any tool (see Tools) whose use is `analysis`.
 
 - Use words (`tool_uses`), any of:
-  - `\banaly[sz]\w*`
-  - `\bcod(e|es|ed|ing)\b`
-  - `\bthem(e|es|atic)\b`
-  - `\bsynthes\w*`
+  - phrase `analys*/analyz*` = `\b(?:analys\w*|analyz\w*)\b`
+  - phrase `code/codes/coded/coding` = `\b(?:code|codes|coded|coding)\b`
+  - phrase `theme/themes/thematic` = `\b(?:theme|themes|thematic)\b`
+  - phrase `synthes*` = `\bsynthes\w*\b`
 
 ### Tool for keeping a record of the work
 
@@ -117,18 +121,15 @@ Keeping a record of the work: tracking decisions or studies, logs, audit trails,
 - `object_lead`: `(of|on|about|for)\b`
 - `object_stop`: `\b(and|or)\s+(to|for|in|with|by)\b`
 - Use words (`tool_uses`), any of:
-  - `\bkeep(s|ing)?\s+(a\s+)?track\b`
-  - `\bkept\s+(a\s+)?track\b`
-  - `\btrack(ed|ing)?\s+(of\s+)?(decisions|changes|progress)\b`
-  - Any of:
-    - `\blog\b`
-    - `\blogs\b`
-    - `\blogbook\b`
-    - `\blogbooks\b`
-  - `\baudit\s+trails?\b`
-  - `\b(reflexive|reflective|research(er)?|field)\s+(journals?|diar(y|ies)|notes)\b`
-  - `\bdecision\s+(records?|trails?)\b`
-  - `\bdocumented\s+(using|in|with|on|by\s+means\s+of)\b` ("all decisions were documented using EPPI-Reviewer" (decision by the user, evaluation round 1: record keeping, not screening))
+  - phrase `keep/keeps/keeping [a] track` = `\b(?:keep|keeps|keeping)[\s\-\u2010\u2011\u2013]+(?:a[\s\-\u2010\u2011\u2013]+)?track\b`
+  - phrase `kept [a] track` = `\bkept[\s\-\u2010\u2011\u2013]+(?:a[\s\-\u2010\u2011\u2013]+)?track\b`
+  - phrase `track/tracked/tracking [of] decisions/changes/progress` = `\b(?:track|tracked|tracking)[\s\-\u2010\u2011\u2013]+(?:of[\s\-\u2010\u2011\u2013]+)?(?:decisions|changes|progress)\b`
+  - phrase `log/logs/logbook/logbooks` = `\b(?:log|logs|logbook|logbooks)\b`
+  - phrase `audit trail/trails` = `\baudit[\s\-\u2010\u2011\u2013]+(?:trail|trails)\b`
+  - phrase `reflexive/reflective/research/researcher/field journal/journals/diary/diaries/notes` = `\b(?:reflexive|reflective|research|researcher|field)[\s\-\u2010\u2011\u2013]+(?:journal|journals|diary|diaries|notes)\b`
+  - phrase `decision record/records/trail/trails` = `\bdecision[\s\-\u2010\u2011\u2013]+(?:record|records|trail|trails)\b`
+  - phrase `documented using/in/with/on` = `\bdocumented[\s\-\u2010\u2011\u2013]+(?:using|in|with|on)\b` ("all decisions were documented using EPPI-Reviewer" (decision by the user, evaluation round 1: record keeping, not screening))
+  - phrase `documented by means of` = `\bdocumented[\s\-\u2010\u2011\u2013]+by[\s\-\u2010\u2011\u2013]+means[\s\-\u2010\u2011\u2013]+of\b`
 
 ### Tool named, but not what it was used for
 
@@ -146,14 +147,14 @@ Words that name no step of the review. If one of these is the nearest use word, 
 
 - Kind: generic.
 - Use words (`tool_uses`), any of:
-  - `\bmanag(e|ed|es|ing|ement)\b`
-  - `\borgani[sz](e|ed|es|ing|ation)\b`
-  - `\bstor(e|ed|es|ing|age)\b`
-  - `\bsupport(ed|s|ing)?\b`
-  - `\bfacilitat\w*`
-  - `\bassist(ed|s|ing|ance)?\b`
-  - `\baid(ed|s)?\b`
-  - `\bhandl(e|ed|es|ing)\b`
+  - phrase `manage/managed/manages/managing/management` = `\b(?:manage|managed|manages|managing|management)\b`
+  - phrase `organise/organised/organises/organising/organisation/organize/organized/organizes/organizing/organization` = `\b(?:organise|organised|organises|organising|organisation|organize|organized|organizes|organizing|organization)\b`
+  - phrase `store/stored/stores/storing/storage` = `\b(?:store|stored|stores|storing|storage)\b`
+  - phrase `support/supported/supports/supporting` = `\b(?:support|supported|supports|supporting)\b`
+  - phrase `facilitat*` = `\bfacilitat\w*\b`
+  - phrase `assist/assisted/assists/assisting/assistance` = `\b(?:assist|assisted|assists|assisting|assistance)\b`
+  - phrase `aid/aided/aids` = `\b(?:aid|aided|aids)\b`
+  - phrase `handle/handled/handles/handling` = `\b(?:handle|handled|handles|handling)\b`
 
 ## Stages of the method
 
@@ -168,14 +169,14 @@ Id `stage_1`; status active.
 **What the tool counts** (dimension `stages`, item `Stage 1: line-by-line coding`):
 
 - Matches (case ignored), any of:
-  - `\bline[\s\-‐‑–]*by[\s\-‐‑–]*line\b`
-  - `\bfree[\s-]+cod(e|es|ed|ing)\b`
-  - `\binitial\s+line\s+cod(e|es|ing)\b`
-  - `\bcod(e|ed|ing)\s+each\s+line\b`
-  - `\b(examin|read|inspect)\w*\s+each\s+line\b` (evaluation round 1 (profile 0.9.0): "examined each line", "open codes"; only the noun "open codes" (0.9.1): "open coding" alone was coded no in two tuning papers)
-  - `\bopen\s+codes\b`
-  - `\bcoding\s+of\s+(the\s+)?text\b` (post-evaluation revision 2 (round 2 papers): "the coding of text", "each line of text ... was coded")
-  - `\beach\s+line\s+of\s+(the\s+)?text\b`
+  - `\bline[\s\-‐‑–]*by[\s\-‐‑–]*line\b` (a regex, not a phrase: PDF text may lose one separator ("lineby-line"))
+  - phrase `free code/codes/coded/coding` = `\bfree[\s\-\u2010\u2011\u2013]+(?:code|codes|coded|coding)\b`
+  - phrase `initial line code/codes/coding` = `\binitial[\s\-\u2010\u2011\u2013]+line[\s\-\u2010\u2011\u2013]+(?:code|codes|coding)\b`
+  - phrase `code/coded/coding each line` = `\b(?:code|coded|coding)[\s\-\u2010\u2011\u2013]+each[\s\-\u2010\u2011\u2013]+line\b`
+  - phrase `examin*/read*/inspect* each line` = `\b(?:examin\w*|read\w*|inspect\w*)[\s\-\u2010\u2011\u2013]+each[\s\-\u2010\u2011\u2013]+line\b` (evaluation round 1 (profile 0.9.0): "examined each line", "open codes"; only the noun "open codes" (0.9.1): "open coding" alone was coded no in two tuning papers)
+  - phrase `open codes` = `\bopen[\s\-\u2010\u2011\u2013]+codes\b`
+  - phrase `coding of [the] text` = `\bcoding[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?text\b` (post-evaluation revision 2 (round 2 papers): "the coding of text", "each line of text ... was coded")
+  - phrase `each line of [the] text` = `\beach[\s\-\u2010\u2011\u2013]+line[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?text\b`
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(1|one|i)\b`
   - `\bfirst\s+(stage|step|phase)\b`
@@ -192,10 +193,10 @@ Id `stage_2`; status active.
 
 - Matches (case ignored), any of:
   - `\bdescriptive[\u2018\u2019\u201C\u201D"']?\s+(and\s+(\w+\s+)?[\u2018\u2019\u201C\u201D"']?analytic(al)?[\u2018\u2019\u201C\u201D"']?\s+)?(sub-?)?(themes?|categor(y|ies))\b` (quotes allowed ("'descriptive' themes"), and "descriptive and analytical themes" (0.9.0: "descriptive and draft analytical themes", "descriptive sub-themes"))
-  - `\bgroup(ing|ed)\s+(the\s+)?free\s+codes\b`
-  - `\bfree\s+codes\s+(were|was)\s+(then\s+)?grouped\b`
-  - `\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b` (revision 2: "grouping the descriptive codes into organising codes", "initial codes were clustered into categories")
-  - `\bcodes\s+(were|was)\s+(then\s+)?(grouped|clustered)\s+(together\s+)?into\b`
+  - `\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b` (revision 2: "grouping the descriptive codes into organising codes")
+  - phrase `grouping/grouped [the] free codes` = `\b(?:grouping|grouped)[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?free[\s\-\u2010\u2011\u2013]+codes\b`
+  - phrase `free codes were/was [then] grouped` = `\bfree[\s\-\u2010\u2011\u2013]+codes[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:then[\s\-\u2010\u2011\u2013]+)?grouped\b`
+  - phrase `codes were/was [then] grouped/clustered [together] into` = `\bcodes[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:then[\s\-\u2010\u2011\u2013]+)?(?:grouped|clustered)[\s\-\u2010\u2011\u2013]+(?:together[\s\-\u2010\u2011\u2013]+)?into\b` (revision 2: "initial codes were clustered into categories")
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(2|two|ii)\b`
   - `\bsecond\s+(stage|step|phase)\b`
@@ -213,7 +214,7 @@ Id `stage_3`; status active.
 - Matches (case ignored), any of:
   - `\b(analytic(al)?|interpret(ive|ative))[\u2018\u2019\u201C\u201D"']?\s+([\w-]+\s+)?(sub-?)?themes?\b` ("interpretive themes" count (decision by the user, evaluation round 1) revision 2: one word between ("analytical overarching themes"))
   - `\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"']?\s+[\u2018\u2019\u201C\u201D"']?beyond[\u2018\u2019\u201C\u201D"']?\s+(the\s+)?([\w-]+\s+){0,3}(studies|data|findings|themes|interpretations|content)\b` (revision 2: "go beyond" in quotation marks, and beyond the data, findings, themes or interpretations, not only the studies)
-  - `\bhigher[\s-]+(order|level)\s+(\w+\s+)?themes?\b`
+  - phrase `higher order/level ...1 theme/themes` = `\bhigher[\s\-\u2010\u2011\u2013]+(?:order|level)[\s\-\u2010\u2011\u2013]+(?:[^\s.;]+[\s\-\u2010\u2011\u2013]+){0,1}?(?:theme|themes)\b`
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(3|three|iii)\b`
   - `\bthird\s+(stage|step|phase)\b`
@@ -921,24 +922,21 @@ Entry: "two reviewers independently screened", "in duplicate", "double coded"; n
 Counted when the stage of the row is `selection`:
 
 - Use words (`checking_stages`), any of:
-  - `\bscreen(s|ed|ing|ings)?\b`
-  - `\btitles?\b`
-  - `\babstracts?\b`
-  - `\bfull[\s-]?texts?\b`
-  - `\beligib\w*`
   - `(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\b(inclusion|exclusion)\b` (not "studies that met the inclusion criteria were coded" (as tool_uses))
-  - `\bselect(ed|ion|ing)?\b`
-  - `\bextract\w*`
-  - `\bdata\s+charting\b`
-  - `\bapprais\w*`
-  - `\b(methodological\s+)?quality\b`
-  - `\brisk\s+of\s+bias\b`
-  - `\brigou?r\b`
-  - Any of:
-    - `\bCASP\b`
-    - `\bMMAT\b`
-    - `\bCOREQ\b`
-    - `\bchecklists?\b`
+  - phrase `screen/screens/screened/screening/screenings` = `\b(?:screen|screens|screened|screening|screenings)\b`
+  - phrase `title/titles` = `\b(?:title|titles)\b`
+  - phrase `abstract/abstracts` = `\b(?:abstract|abstracts)\b`
+  - phrase `full text/texts` = `\bfull[\s\-\u2010\u2011\u2013]+(?:text|texts)\b`
+  - phrase `fulltext/fulltexts` = `\b(?:fulltext|fulltexts)\b`
+  - phrase `eligib*` = `\beligib\w*\b`
+  - phrase `select/selected/selection/selecting` = `\b(?:select|selected|selection|selecting)\b`
+  - phrase `extract*` = `\bextract\w*\b`
+  - phrase `data charting` = `\bdata[\s\-\u2010\u2011\u2013]+charting\b`
+  - phrase `apprais*` = `\bapprais\w*\b`
+  - phrase `[methodological] quality` = `\b(?:methodological[\s\-\u2010\u2011\u2013]+)?quality\b`
+  - phrase `risk of bias` = `\brisk[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+bias\b`
+  - phrase `rigor/rigour` = `\b(?:rigor|rigour)\b`
+  - phrase `CASP/MMAT/COREQ/checklist/checklists` = `\b(?:CASP|MMAT|COREQ|checklist|checklists)\b`
 
 ### One person did a selection step and another checked it
 
@@ -981,24 +979,21 @@ Entry: one person did the step and another checked it: "checked by a second revi
 Counted when the stage of the row is `selection`:
 
 - Use words (`checking_stages`), any of:
-  - `\bscreen(s|ed|ing|ings)?\b`
-  - `\btitles?\b`
-  - `\babstracts?\b`
-  - `\bfull[\s-]?texts?\b`
-  - `\beligib\w*`
   - `(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\b(inclusion|exclusion)\b` (not "studies that met the inclusion criteria were coded" (as tool_uses))
-  - `\bselect(ed|ion|ing)?\b`
-  - `\bextract\w*`
-  - `\bdata\s+charting\b`
-  - `\bapprais\w*`
-  - `\b(methodological\s+)?quality\b`
-  - `\brisk\s+of\s+bias\b`
-  - `\brigou?r\b`
-  - Any of:
-    - `\bCASP\b`
-    - `\bMMAT\b`
-    - `\bCOREQ\b`
-    - `\bchecklists?\b`
+  - phrase `screen/screens/screened/screening/screenings` = `\b(?:screen|screens|screened|screening|screenings)\b`
+  - phrase `title/titles` = `\b(?:title|titles)\b`
+  - phrase `abstract/abstracts` = `\b(?:abstract|abstracts)\b`
+  - phrase `full text/texts` = `\bfull[\s\-\u2010\u2011\u2013]+(?:text|texts)\b`
+  - phrase `fulltext/fulltexts` = `\b(?:fulltext|fulltexts)\b`
+  - phrase `eligib*` = `\beligib\w*\b`
+  - phrase `select/selected/selection/selecting` = `\b(?:select|selected|selection|selecting)\b`
+  - phrase `extract*` = `\bextract\w*\b`
+  - phrase `data charting` = `\bdata[\s\-\u2010\u2011\u2013]+charting\b`
+  - phrase `apprais*` = `\bapprais\w*\b`
+  - phrase `[methodological] quality` = `\b(?:methodological[\s\-\u2010\u2011\u2013]+)?quality\b`
+  - phrase `risk of bias` = `\brisk[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+bias\b`
+  - phrase `rigor/rigour` = `\b(?:rigor|rigour)\b`
+  - phrase `CASP/MMAT/COREQ/checklist/checklists` = `\b(?:CASP|MMAT|COREQ|checklist|checklists)\b`
 
 ### The team discussed or agreed during selection
 
@@ -1040,24 +1035,21 @@ Entry: the team discussed, met, reached consensus; not "as discussed above"
 Counted when the stage of the row is `selection`:
 
 - Use words (`checking_stages`), any of:
-  - `\bscreen(s|ed|ing|ings)?\b`
-  - `\btitles?\b`
-  - `\babstracts?\b`
-  - `\bfull[\s-]?texts?\b`
-  - `\beligib\w*`
   - `(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\b(inclusion|exclusion)\b` (not "studies that met the inclusion criteria were coded" (as tool_uses))
-  - `\bselect(ed|ion|ing)?\b`
-  - `\bextract\w*`
-  - `\bdata\s+charting\b`
-  - `\bapprais\w*`
-  - `\b(methodological\s+)?quality\b`
-  - `\brisk\s+of\s+bias\b`
-  - `\brigou?r\b`
-  - Any of:
-    - `\bCASP\b`
-    - `\bMMAT\b`
-    - `\bCOREQ\b`
-    - `\bchecklists?\b`
+  - phrase `screen/screens/screened/screening/screenings` = `\b(?:screen|screens|screened|screening|screenings)\b`
+  - phrase `title/titles` = `\b(?:title|titles)\b`
+  - phrase `abstract/abstracts` = `\b(?:abstract|abstracts)\b`
+  - phrase `full text/texts` = `\bfull[\s\-\u2010\u2011\u2013]+(?:text|texts)\b`
+  - phrase `fulltext/fulltexts` = `\b(?:fulltext|fulltexts)\b`
+  - phrase `eligib*` = `\beligib\w*\b`
+  - phrase `select/selected/selection/selecting` = `\b(?:select|selected|selection|selecting)\b`
+  - phrase `extract*` = `\bextract\w*\b`
+  - phrase `data charting` = `\bdata[\s\-\u2010\u2011\u2013]+charting\b`
+  - phrase `apprais*` = `\bapprais\w*\b`
+  - phrase `[methodological] quality` = `\b(?:methodological[\s\-\u2010\u2011\u2013]+)?quality\b`
+  - phrase `risk of bias` = `\brisk[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+bias\b`
+  - phrase `rigor/rigour` = `\b(?:rigor|rigour)\b`
+  - phrase `CASP/MMAT/COREQ/checklist/checklists` = `\b(?:CASP|MMAT|COREQ|checklist|checklists)\b`
 
 ### A third person resolved disagreements during selection
 
@@ -1114,24 +1106,21 @@ Entry 3 of 3: "another reviewer was consulted" counts only near a disagreement
 Counted when the stage of the row is `selection`:
 
 - Use words (`checking_stages`), any of:
-  - `\bscreen(s|ed|ing|ings)?\b`
-  - `\btitles?\b`
-  - `\babstracts?\b`
-  - `\bfull[\s-]?texts?\b`
-  - `\beligib\w*`
   - `(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\b(inclusion|exclusion)\b` (not "studies that met the inclusion criteria were coded" (as tool_uses))
-  - `\bselect(ed|ion|ing)?\b`
-  - `\bextract\w*`
-  - `\bdata\s+charting\b`
-  - `\bapprais\w*`
-  - `\b(methodological\s+)?quality\b`
-  - `\brisk\s+of\s+bias\b`
-  - `\brigou?r\b`
-  - Any of:
-    - `\bCASP\b`
-    - `\bMMAT\b`
-    - `\bCOREQ\b`
-    - `\bchecklists?\b`
+  - phrase `screen/screens/screened/screening/screenings` = `\b(?:screen|screens|screened|screening|screenings)\b`
+  - phrase `title/titles` = `\b(?:title|titles)\b`
+  - phrase `abstract/abstracts` = `\b(?:abstract|abstracts)\b`
+  - phrase `full text/texts` = `\bfull[\s\-\u2010\u2011\u2013]+(?:text|texts)\b`
+  - phrase `fulltext/fulltexts` = `\b(?:fulltext|fulltexts)\b`
+  - phrase `eligib*` = `\beligib\w*\b`
+  - phrase `select/selected/selection/selecting` = `\b(?:select|selected|selection|selecting)\b`
+  - phrase `extract*` = `\bextract\w*\b`
+  - phrase `data charting` = `\bdata[\s\-\u2010\u2011\u2013]+charting\b`
+  - phrase `apprais*` = `\bapprais\w*\b`
+  - phrase `[methodological] quality` = `\b(?:methodological[\s\-\u2010\u2011\u2013]+)?quality\b`
+  - phrase `risk of bias` = `\brisk[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+bias\b`
+  - phrase `rigor/rigour` = `\b(?:rigor|rigour)\b`
+  - phrase `CASP/MMAT/COREQ/checklist/checklists` = `\b(?:CASP|MMAT|COREQ|checklist|checklists)\b`
 
 ### Agreement between people measured during selection
 
@@ -1163,24 +1152,21 @@ Entry: agreement as a number (kappa, % agreement, ICC), or why it was not calcul
 Counted when the stage of the row is `selection`:
 
 - Use words (`checking_stages`), any of:
-  - `\bscreen(s|ed|ing|ings)?\b`
-  - `\btitles?\b`
-  - `\babstracts?\b`
-  - `\bfull[\s-]?texts?\b`
-  - `\beligib\w*`
   - `(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\b(inclusion|exclusion)\b` (not "studies that met the inclusion criteria were coded" (as tool_uses))
-  - `\bselect(ed|ion|ing)?\b`
-  - `\bextract\w*`
-  - `\bdata\s+charting\b`
-  - `\bapprais\w*`
-  - `\b(methodological\s+)?quality\b`
-  - `\brisk\s+of\s+bias\b`
-  - `\brigou?r\b`
-  - Any of:
-    - `\bCASP\b`
-    - `\bMMAT\b`
-    - `\bCOREQ\b`
-    - `\bchecklists?\b`
+  - phrase `screen/screens/screened/screening/screenings` = `\b(?:screen|screens|screened|screening|screenings)\b`
+  - phrase `title/titles` = `\b(?:title|titles)\b`
+  - phrase `abstract/abstracts` = `\b(?:abstract|abstracts)\b`
+  - phrase `full text/texts` = `\bfull[\s\-\u2010\u2011\u2013]+(?:text|texts)\b`
+  - phrase `fulltext/fulltexts` = `\b(?:fulltext|fulltexts)\b`
+  - phrase `eligib*` = `\beligib\w*\b`
+  - phrase `select/selected/selection/selecting` = `\b(?:select|selected|selection|selecting)\b`
+  - phrase `extract*` = `\bextract\w*\b`
+  - phrase `data charting` = `\bdata[\s\-\u2010\u2011\u2013]+charting\b`
+  - phrase `apprais*` = `\bapprais\w*\b`
+  - phrase `[methodological] quality` = `\b(?:methodological[\s\-\u2010\u2011\u2013]+)?quality\b`
+  - phrase `risk of bias` = `\brisk[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+bias\b`
+  - phrase `rigor/rigour` = `\b(?:rigor|rigour)\b`
+  - phrase `CASP/MMAT/COREQ/checklist/checklists` = `\b(?:CASP|MMAT|COREQ|checklist|checklists)\b`
 
 ### People outside the review team took part in selection
 
@@ -1219,14 +1205,14 @@ Entry: "two reviewers independently screened", "in duplicate", "double coded"; n
 Counted when the stage of the row is `analysis`:
 
 - Use words (`checking_stages`), any of:
-  - `\banaly[sz]\w*`
-  - `\bcod(e|es|ed|ing|ers?)\b`
-  - `\bcodebooks?\b`
-  - `\bthem(e|es|atic)\b`
-  - `\bsynthes\w*`
-  - `\bcategor\w*`
-  - `\binterpret\w*`
-  - `\b(GRADE-?)?CERQual\b`
+  - phrase `analys*/analyz*` = `\b(?:analys\w*|analyz\w*)\b`
+  - phrase `code/codes/coded/coding/coder/coders` = `\b(?:code|codes|coded|coding|coder|coders)\b`
+  - phrase `codebook/codebooks` = `\b(?:codebook|codebooks)\b`
+  - phrase `theme/themes/thematic` = `\b(?:theme|themes|thematic)\b`
+  - phrase `synthes*` = `\bsynthes\w*\b`
+  - phrase `categor*` = `\bcategor\w*\b`
+  - phrase `interpret*` = `\binterpret\w*\b`
+  - phrase `CERQual/GRADE-CERQual/GRADECERQual` = `\b(?:CERQual|GRADE\-CERQual|GRADECERQual)\b` ("GRADE CERQual" with a space: only "CERQual" is the use word)
 
 ### One person did an analysis step and another checked it
 
@@ -1269,14 +1255,14 @@ Entry: one person did the step and another checked it: "checked by a second revi
 Counted when the stage of the row is `analysis`:
 
 - Use words (`checking_stages`), any of:
-  - `\banaly[sz]\w*`
-  - `\bcod(e|es|ed|ing|ers?)\b`
-  - `\bcodebooks?\b`
-  - `\bthem(e|es|atic)\b`
-  - `\bsynthes\w*`
-  - `\bcategor\w*`
-  - `\binterpret\w*`
-  - `\b(GRADE-?)?CERQual\b`
+  - phrase `analys*/analyz*` = `\b(?:analys\w*|analyz\w*)\b`
+  - phrase `code/codes/coded/coding/coder/coders` = `\b(?:code|codes|coded|coding|coder|coders)\b`
+  - phrase `codebook/codebooks` = `\b(?:codebook|codebooks)\b`
+  - phrase `theme/themes/thematic` = `\b(?:theme|themes|thematic)\b`
+  - phrase `synthes*` = `\bsynthes\w*\b`
+  - phrase `categor*` = `\bcategor\w*\b`
+  - phrase `interpret*` = `\binterpret\w*\b`
+  - phrase `CERQual/GRADE-CERQual/GRADECERQual` = `\b(?:CERQual|GRADE\-CERQual|GRADECERQual)\b` ("GRADE CERQual" with a space: only "CERQual" is the use word)
 
 ### The team discussed or agreed during analysis
 
@@ -1318,14 +1304,14 @@ Entry: the team discussed, met, reached consensus; not "as discussed above"
 Counted when the stage of the row is `analysis`:
 
 - Use words (`checking_stages`), any of:
-  - `\banaly[sz]\w*`
-  - `\bcod(e|es|ed|ing|ers?)\b`
-  - `\bcodebooks?\b`
-  - `\bthem(e|es|atic)\b`
-  - `\bsynthes\w*`
-  - `\bcategor\w*`
-  - `\binterpret\w*`
-  - `\b(GRADE-?)?CERQual\b`
+  - phrase `analys*/analyz*` = `\b(?:analys\w*|analyz\w*)\b`
+  - phrase `code/codes/coded/coding/coder/coders` = `\b(?:code|codes|coded|coding|coder|coders)\b`
+  - phrase `codebook/codebooks` = `\b(?:codebook|codebooks)\b`
+  - phrase `theme/themes/thematic` = `\b(?:theme|themes|thematic)\b`
+  - phrase `synthes*` = `\bsynthes\w*\b`
+  - phrase `categor*` = `\bcategor\w*\b`
+  - phrase `interpret*` = `\binterpret\w*\b`
+  - phrase `CERQual/GRADE-CERQual/GRADECERQual` = `\b(?:CERQual|GRADE\-CERQual|GRADECERQual)\b` ("GRADE CERQual" with a space: only "CERQual" is the use word)
 
 ### A third person resolved disagreements during analysis
 

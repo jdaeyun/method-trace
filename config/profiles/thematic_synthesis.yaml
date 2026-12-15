@@ -31,19 +31,21 @@ stages:
   - id: stage_1_line_by_line
     name: "Stage 1: line-by-line coding"
     exact_patterns:
+      # a regex, not a phrase: PDF text may lose one separator ("lineby-line")
       - '\bline[\s\-‐‑–]*by[\s\-‐‑–]*line\b'
-      - '\bfree[\s-]+cod(e|es|ed|ing)\b'
-      - '\binitial\s+line\s+cod(e|es|ing)\b'
-      - '\bcod(e|ed|ing)\s+each\s+line\b'
+    phrases:
+      - "free code/codes/coded/coding"
+      - "initial line code/codes/coding"
+      - "code/coded/coding each line"
       # evaluation round 1 (profile 0.9.0): "examined each line", "open codes";
       # only the noun "open codes" (0.9.1): "open coding" alone was coded no
       # in two tuning papers
-      - '\b(examin|read|inspect)\w*\s+each\s+line\b'
-      - '\bopen\s+codes\b'
+      - "examin*/read*/inspect* each line"
+      - "open codes"
       # post-evaluation revision 2 (round 2 papers): "the coding of text",
       # "each line of text ... was coded"
-      - '\bcoding\s+of\s+(the\s+)?text\b'
-      - '\beach\s+line\s+of\s+(the\s+)?text\b'
+      - "coding of [the] text"
+      - "each line of [the] text"
     ordinal_patterns:
       - '\b(stage|step|phase)\s*(1|one|i)\b'
       - '\bfirst\s+(stage|step|phase)\b'
@@ -54,12 +56,13 @@ stages:
       # analytical themes"
       # (0.9.0: "descriptive and draft analytical themes", "descriptive sub-themes")
       - '\bdescriptive[\u2018\u2019\u201C\u201D"'']?\s+(and\s+(\w+\s+)?[\u2018\u2019\u201C\u201D"'']?analytic(al)?[\u2018\u2019\u201C\u201D"'']?\s+)?(sub-?)?(themes?|categor(y|ies))\b'
-      - '\bgroup(ing|ed)\s+(the\s+)?free\s+codes\b'
-      - '\bfree\s+codes\s+(were|was)\s+(then\s+)?grouped\b'
-      # revision 2: "grouping the descriptive codes into organising codes",
-      # "initial codes were clustered into categories"
+      # revision 2: "grouping the descriptive codes into organising codes"
       - '\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b'
-      - '\bcodes\s+(were|was)\s+(then\s+)?(grouped|clustered)\s+(together\s+)?into\b'
+    phrases:
+      - "grouping/grouped [the] free codes"
+      - "free codes were/was [then] grouped"
+      # revision 2: "initial codes were clustered into categories"
+      - "codes were/was [then] grouped/clustered [together] into"
     ordinal_patterns:
       - '\b(stage|step|phase)\s*(2|two|ii)\b'
       - '\bsecond\s+(stage|step|phase)\b'
@@ -72,7 +75,8 @@ stages:
       # revision 2: "go beyond" in quotation marks, and beyond the data,
       # findings, themes or interpretations, not only the studies
       - '\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"'']?\s+[\u2018\u2019\u201C\u201D"'']?beyond[\u2018\u2019\u201C\u201D"'']?\s+(the\s+)?([\w-]+\s+){0,3}(studies|data|findings|themes|interpretations|content)\b'
-      - '\bhigher[\s-]+(order|level)\s+(\w+\s+)?themes?\b'
+    phrases:
+      - "higher order/level ...1 theme/themes"
     ordinal_patterns:
       - '\b(stage|step|phase)\s*(3|three|iii)\b'
       - '\bthird\s+(stage|step|phase)\b'
@@ -150,44 +154,49 @@ use_vocabularies:
 use_heading_first: [checking_stages]
 tool_uses:
   - id: reference_management
-    patterns:
-      - '\b(de-?)?duplicat\w*'
-      - '\b(reference|citation)\s+manag\w*'
-      - '\bbibliograph\w*'
-      - '\b(references|records|citations|search\s+results)\s+(were|was)\s+(imported|exported|stored|managed)'
+    phrases:
+      - "duplicat*/deduplicat*/de-duplicat*"
+      - "reference/citation manag*"
+      - "bibliograph*"
+      - "references/records/citations were/was imported/exported/stored/managed"
+      - "search results were/was imported/exported/stored/managed"
       # "Abstracts identified were extracted to an EndNote database" (0.9.0;
       # a longer use phrase wins over a use word inside it)
-      - '\b(abstracts|records|citations|references|titles|searches|search\s+results)\s+(identified\s+)?(were|was)\s+(\w+\s+)?(imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b'
+      - "abstracts/records/citations/references/titles/searches [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded"
+      - "search results [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded"
       # revision 2: "used to manage citations", "to organize the search"
-      - '\b(manag|organi[sz])(e|ed|es|ing)\s+(the\s+|all\s+)?(references|citations|records|search(es)?|search\s+results|bibliograph\w*)\b'
+      - "manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] references/citations/records/search/searches/bibliograph*"
+      - "manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] search results"
   - id: screening
+    phrases:
+      - "screen/screens/screened/screening"
+      - "title/titles and abstract/abstracts"
+      - "full text/texts"
+      - "fulltext/fulltexts"
+      - "eligib*"
+      - "selection"
     patterns:
-      - '\bscreen(s|ed|ing)?\b'
-      - '\btitles?\s+and\s+abstracts?\b'
-      - '\bfull[\s-]?texts?\b'
-      - '\beligib\w*'
       # "studies that met the inclusion criteria were coded" describes the
       # studies, not a screening step (0.9.1)
       - '(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\binclusion\s+criteria\b'
-      - '\bselection\b'
   - id: data_extraction
-    patterns:
-      - '\bextract\w*'
-      - '\bdata\s+charting\b'
-      - '\bchart(ed|ing)\s+(the\s+)?data\b'
+    phrases:
+      - "extract*"
+      - "data charting"
+      - "charted/charting [the] data"
       # study characteristics stored as NVivo case attributes (0.9.2)
-      - '\b(case|source)\s+(attributes?|classifications?)\b'
+      - "case/source attribute/attributes/classification/classifications"
   - id: quality_appraisal
-    patterns:
-      - '\bapprais\w*'
-      - '\bquality\s+assessment\b'
-      - '\brisk\s+of\s+bias\b'
+    phrases:
+      - "apprais*"
+      - "quality assessment"
+      - "risk of bias"
   - id: analysis
-    patterns:
-      - '\banaly[sz]\w*'
-      - '\bcod(e|es|ed|ing)\b'
-      - '\bthem(e|es|atic)\b'
-      - '\bsynthes\w*'
+    phrases:
+      - "analys*/analyz*"
+      - "code/codes/coded/coding"
+      - "theme/themes/thematic"
+      - "synthes*"
   # Taking the findings (or the text) of the studies into a tool names no
   # step by itself (decision by the user, 0.9.2): the step comes from the
   # sentences around it (coding there: analysis, use_basis context);
@@ -243,17 +252,18 @@ tool_uses:
     object_window: 6
     object_lead: '(of|on|about|for)\b'
     object_stop: '\b(and|or)\s+(to|for|in|with|by)\b'
-    patterns:
-      - '\bkeep(s|ing)?\s+(a\s+)?track\b'
-      - '\bkept\s+(a\s+)?track\b'
-      - '\btrack(ed|ing)?\s+(of\s+)?(decisions|changes|progress)\b'
-      - '\b(log|logs|logbook|logbooks)\b'
-      - '\baudit\s+trails?\b'
-      - '\b(reflexive|reflective|research(er)?|field)\s+(journals?|diar(y|ies)|notes)\b'
-      - '\bdecision\s+(records?|trails?)\b'
+    phrases:
+      - "keep/keeps/keeping [a] track"
+      - "kept [a] track"
+      - "track/tracked/tracking [of] decisions/changes/progress"
+      - "log/logs/logbook/logbooks"
+      - "audit trail/trails"
+      - "reflexive/reflective/research/researcher/field journal/journals/diary/diaries/notes"
+      - "decision record/records/trail/trails"
       # "all decisions were documented using EPPI-Reviewer" (decision by the
       # user, evaluation round 1: record keeping, not screening)
-      - '\bdocumented\s+(using|in|with|on|by\s+means\s+of)\b'
+      - "documented using/in/with/on"
+      - "documented by means of"
   # Words that name no step of the review. If one of these is the nearest
   # use word, the paper does not say what the tool was used for: the use is
   # "unspecified" (unless sentences around it or the heading name a use; then
@@ -261,15 +271,15 @@ tool_uses:
   # management: a generic word inside a specific use word does not count.
   - id: unspecified
     generic: true
-    patterns:
-      - '\bmanag(e|ed|es|ing|ement)\b'
-      - '\borgani[sz](e|ed|es|ing|ation)\b'
-      - '\bstor(e|ed|es|ing|age)\b'
-      - '\bsupport(ed|s|ing)?\b'
-      - '\bfacilitat\w*'
-      - '\bassist(ed|s|ing|ance)?\b'
-      - '\baid(ed|s)?\b'
-      - '\bhandl(e|ed|es|ing)\b'
+    phrases:
+      - "manage/managed/manages/managing/management"
+      - "organise/organised/organises/organising/organisation/organize/organized/organizes/organizing/organization"
+      - "store/stored/stores/storing/storage"
+      - "support/supported/supports/supporting"
+      - "facilitat*"
+      - "assist/assisted/assists/assisting/assistance"
+      - "aid/aided/aids"
+      - "handle/handled/handles/handling"
 
 # The stage of a check by several people (dimension checking; 0.1.0,
 # decision by the user: two stages). Selection = screening, data
@@ -279,32 +289,35 @@ tool_uses:
 # sentences around it, heading); a tie is unassigned.
 checking_stages:
   - id: selection
+    phrases:
+      - "screen/screens/screened/screening/screenings"
+      - "title/titles"
+      - "abstract/abstracts"
+      - "full text/texts"
+      - "fulltext/fulltexts"
+      - "eligib*"
+      - "select/selected/selection/selecting"
+      - "extract*"
+      - "data charting"
+      - "apprais*"
+      - "[methodological] quality"
+      - "risk of bias"
+      - "rigor/rigour"
+      - "CASP/MMAT/COREQ/checklist/checklists"
     patterns:
-      - '\bscreen(s|ed|ing|ings)?\b'
-      - '\btitles?\b'
-      - '\babstracts?\b'
-      - '\bfull[\s-]?texts?\b'
-      - '\beligib\w*'
       # not "studies that met the inclusion criteria were coded" (as tool_uses)
       - '(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\b(inclusion|exclusion)\b'
-      - '\bselect(ed|ion|ing)?\b'
-      - '\bextract\w*'
-      - '\bdata\s+charting\b'
-      - '\bapprais\w*'
-      - '\b(methodological\s+)?quality\b'
-      - '\brisk\s+of\s+bias\b'
-      - '\brigou?r\b'
-      - '\b(CASP|MMAT|COREQ|checklists?)\b'
   - id: analysis
-    patterns:
-      - '\banaly[sz]\w*'
-      - '\bcod(e|es|ed|ing|ers?)\b'
-      - '\bcodebooks?\b'
-      - '\bthem(e|es|atic)\b'
-      - '\bsynthes\w*'
-      - '\bcategor\w*'
-      - '\binterpret\w*'
-      - '\b(GRADE-?)?CERQual\b'
+    phrases:
+      - "analys*/analyz*"
+      - "code/codes/coded/coding/coder/coders"
+      - "codebook/codebooks"
+      - "theme/themes/thematic"
+      - "synthes*"
+      - "categor*"
+      - "interpret*"
+      # "GRADE CERQual" with a space: only "CERQual" is the use word
+      - "CERQual/GRADE-CERQual/GRADECERQual"
 
 # If this appears in the same clause as a match, mark "negation suspected"
 # ("not only ... but also" is not a negation)

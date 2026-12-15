@@ -66,9 +66,16 @@ changed = [e["name"] for d, entries in raw["dimensions"].items()
            for e, f in zip(entries, loaded_bundled["dimensions"][d])
            if not PHRASE_KEYS & set(e) and e != f]
 check("entries without phrases are read unchanged", not changed, changed)
-plain = {k: v for k, v in raw.items() if k != "dimensions"}
+LISTS = ("stages", "tool_uses", "checking_stages")
+changed = [e.get("id") for k in LISTS for e, f in zip(raw.get(k) or [], loaded_bundled.get(k) or [])
+           if "phrases" not in e and e != f]
+check("stages and use words without phrases are read unchanged", not changed, changed)
+plain = {k: v for k, v in raw.items() if k != "dimensions" and k not in LISTS}
 check("parts of the profile without phrases are read unchanged",
       all(loaded_bundled[k] == v for k, v in plain.items()))
+check("phrases of a stage are added to its patterns",
+      all(len(f["exact_patterns"]) == len(e.get("exact_patterns") or []) + len(e.get("phrases") or [])
+          for e, f in zip(raw["stages"], loaded_bundled["stages"])))
 
 # phrases in each place they are allowed, in a copy of the bundled profile
 profile = yaml.safe_load(PROFILE.read_text(encoding="utf-8"))
@@ -76,8 +83,8 @@ profile["dimensions"]["test_phrases"] = [
     {"name": "Card sorting", "phrases": ["card sort*", "[the] pile sort*"],
      "unless_phrases": ["card sort* ... survey"]},
     {"name": "Both", "pattern": r"\bwhiteboards?\b", "phrases": ["flip chart*"]}]
-profile["stages"][0]["phrases"] = ["coded each sentence"]
-profile["tool_uses"][0]["phrases"] = ["sorted the references"]
+profile["stages"][0]["phrases"] = profile["stages"][0].get("phrases", []) + ["coded each sentence"]
+profile["tool_uses"][0]["phrases"] = profile["tool_uses"][0].get("phrases", []) + ["sorted the references"]
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "p.yaml"
     path.write_text(yaml.safe_dump(profile, allow_unicode=True), encoding="utf-8")

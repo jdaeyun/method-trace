@@ -73,15 +73,24 @@ def row_changes(run_a, run_b, name, dimension=None):
             path = folder / file
             if not path.is_file():
                 return {}
-            return {(r["item"], r["sentence"][:80]): r for r in read(path)
-                    if not dimension or r.get("dimension") == dimension}
+            # the whole sentence, and its count, so two rows of one item
+            # in sentences with the same start (or the same sentence twice)
+            # are kept apart
+            found, seen = {}, {}
+            for r in read(path):
+                if dimension and r.get("dimension") != dimension:
+                    continue
+                base = (r.get("dimension", ""), r["item"], r["sentence"])
+                seen[base] = seen.get(base, 0) + 1
+                found[base + (seen[base],)] = r
+            return found
         a, b = rows(folder_a), rows(folder_b)
         for key in sorted(set(a) | set(b)):
             ra, rb = a.get(key), b.get(key)
             value = (lambda r: (r.get("use", ""), r.get("use_basis", ""),
                                 r.get("negation_suspected", "")) if r else None)
             if value(ra) != value(rb):
-                out.append((name, file[:-4], key[0], value(ra), value(rb),
+                out.append((name, file[:-4], key[1], value(ra), value(rb),
                             (rb or ra)["sentence"]))
     return out
 

@@ -106,10 +106,13 @@ from collections import OrderedDict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# items file: annotation/items.yaml next to src/ (repository) or
-# methodtrace/annotation/items.yaml (installed); as in batch.py
-DEFAULT_ITEMS = next((p for p in (HERE.parent / "annotation" / "items.yaml",
-                                  HERE / "annotation" / "items.yaml") if p.exists()), None)
+if __package__:                 # installed (pipx / pip): methodtrace.make_map
+    from .paths import DEFAULT_ITEMS as _ITEMS
+else:                           # run as a script: python src/make_map.py
+    sys.path.insert(0, str(HERE))
+    from paths import DEFAULT_ITEMS as _ITEMS  # noqa: E402
+# None if no items file is there (person_decides items then unknown)
+DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
 TIERS = dict(auto=dict(se=0.90, sp=0.95, positives=30),
              map=dict(se=0.65, sp=0.95, positives=20))
 MIN_POSITIVES, MIN_NEGATIVES = 20, 20
@@ -676,7 +679,13 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
         subtitle = f"{what} (darker = more; 0 to {vmax:.0%}). Hover a cell for the counts."
     # wide enough for the grid, the subtitle and the legend (a small table
     # would cut them off); about 6.2 px a character at 11 px
-    legend_end = 50 + len(RAMP) * 16 + 4 + (148 + 40 * 6.2 if corrected else 130)
+    # the phi legend has both arms and the midpoint, and its end label
+    # takes 50 px before the hatched box
+    steps = 2 * len(BLUE_ARM) + 1 if phi else len(RAMP)
+    note = (len("not corrected (a person decides an item)") if corrected else
+            len("not defined") if phi else 0)
+    legend_end = (50 + steps * 16 + 4 + (50 if phi else 0)
+                  + (148 + note * 6.2 if corrected or phi else 130))
     width = int(max(label_w + n * cell + 40, 12 + len(subtitle) * 6.2 + 12,
                     len(title) * 8.5 + 24, legend_end + 12))
     out = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
@@ -704,11 +713,13 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
                 tip = (f"{b} + {a}: tool found both in {p['both']} of {p['papers']} papers "
                        f"({float(p['share_both']):.0%}); {a} only {a_only}, {b} only {b_only}; "
                        f"phi {p['phi'] or '-'}")
-                if corrected and p[key]:
-                    tip += (f". Corrected: {float(p[key]):.0%} "
+                if corrected and p["corrected_share_both"]:
+                    tip += (f". Corrected: both in {float(p['corrected_share_both']):.0%} "
                             f"(95% interval {p['corrected_share_both_ci_low'] or '-'} to "
                             f"{p['corrected_share_both_ci_high'] or '-'}), "
-                            f"phi {p['corrected_phi'] or '-'}")
+                            f"phi {p['corrected_phi'] or '-'} "
+                            f"(95% interval {p['corrected_phi_ci_low'] or '-'} to "
+                            f"{p['corrected_phi_ci_high'] or '-'})")
                 if corrected and not p[key] and not p["corrected_share_both"]:
                     color = "url(#na)"
                     tip += ". Not corrected: an item is not in tier auto or map."

@@ -42,6 +42,13 @@ check("... allows up to 5 words between, in the sentence",
       finds("excluded ... quality", "excluded on the basis of quality") == ["excluded on the basis of quality"]
       and not finds("excluded ... quality", "excluded. The quality")
       and not finds("excluded ... quality", "excluded for one two three four five six quality"))
+check("optional words one after another, also at the end",
+      finds("foo [bar] [baz]", "foo. foo bar. foo baz. foo bar baz.")
+      == ["foo", "foo bar", "foo baz", "foo bar baz"])
+check("a gap between a word and an optional one ends a phrase",
+      finds("foo ... bar [baz]", "foo one bar. foo one bar baz.") == ["foo one bar", "foo one bar baz"])
+check("optional words before the first word that must be there",
+      finds("[a] [b] foo", "a b foo; b foo; foo") == ["a b foo", "b foo", "foo"])
 check("...2 allows up to 2 words", finds("excluded ...2 quality", "excluded for low quality")
       and not finds("excluded ...2 quality", "excluded on the basis of quality"))
 check("other characters are taken as written", finds("Atlas.ti", "ATLAS.ti and Atlasxti") == ["ATLAS.ti"])
@@ -49,7 +56,8 @@ check("several phrases: any of them",
       re.search(phrases_regex(["NVivo", "free cod*"]), "free coding", re.I) is not None)
 
 bad = []
-for phrase in ["", "   ", "co*de", "[the]", "... quality", "quality ...", "a//b", "[the", "a]"]:
+for phrase in ["", "   ", "co*de", "[the]", "... quality", "quality ...", "a//b", "[the", "a]",
+               "foo ... [bar]", "[foo] ... bar"]:
     try:
         to_regex(phrase)
         bad.append(phrase)

@@ -140,11 +140,20 @@ h = int(svg.split("height='")[1].split("'")[0])
 check("heat map tall enough for long turned labels", h >= 60 + 3 * 18 + 42 * 6.2 * 0.87 + 40, h)
 import re as _re  # noqa: E402
 for corr in (False, True):
-    svg = heatmap_svg(["a", "b"], [], "t", corrected=corr)
-    w = int(svg.split("width='")[1].split("'")[0])
-    xs = [float(x) for x in _re.findall(r"<text x='([\d.]+)'", svg)]
-    check(f"small heat map wide enough for its legend (corrected={corr})", max(xs) + 100 < w,
-          (w, max(xs)))
+    for measure in ("share", "phi"):
+        svg = heatmap_svg(["a", "b"], [], "t", corrected=corr, measure=measure)
+        w = int(svg.split("width='")[1].split("'")[0])
+        xs = [float(x) for x in _re.findall(r"<text x='([\d.]+)'", svg)]
+        check(f"small heat map wide enough for its legend (corrected={corr}, {measure})",
+              max(xs) + 100 < w, (w, max(xs)))
+pair = dict(item_a="a", item_b="b", papers=10, both=3, a_only=1, b_only=2, share_both="0.3000",
+            phi="0.1000", corrected_share_both="0.2500", corrected_share_both_ci_low="0.1000",
+            corrected_share_both_ci_high="0.4000", corrected_phi="-0.2150",
+            corrected_phi_ci_low="-0.5000", corrected_phi_ci_high="0.1000")
+tip = heatmap_svg(["a", "b"], [pair], "t", corrected=True, measure="phi").split("<title>")[1]
+check("corrected phi map: tooltip gives the share as a percentage and phi as a number",
+      "both in 25%" in tip and "phi -0.2150 (95% interval -0.5000 to 0.1000)" in tip
+      and "-22%" not in tip, tip)
 empty = [dict(paper_id="p1", a="", b="1")]
 e = cooc(empty, ["a", "b"], dict(a=good, b=good), draws=10)[0]
 # a rare item: phi not defined in some draws, and the note says so

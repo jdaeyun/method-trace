@@ -1,8 +1,8 @@
 # Rule book: Thematic Synthesis (Thomas & Harden 2008)
 
-Profile version 0.1.0, items version 0.1.0. Made with `methodtrace rulebook` from `thematic_synthesis.yaml` and `items.yaml`; do not edit by hand (change the profile or the items and make it again).
+Profile version 0.2.0.dev0, items version 0.1.0. Made with `methodtrace rulebook` from `thematic_synthesis.yaml` and `items.yaml`; do not edit by hand (change the profile or the items and make it again).
 
-How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts` (see General rules).
+How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in figures those parts cite (`include_cited_floats`; tables are left out, although the definitions count tables a part cites, since those tables often list the included studies) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for profile entries that no active item uses (draft or retired items); the paper x item table counts active items only.
 
 ## Tools, by what they were used for
 
@@ -24,10 +24,10 @@ Any tool (see Tools) whose use is `reference_management`.
   - phrase `bibliograph*` = `\bbibliograph\w*\b`
   - phrase `references/records/citations were/was imported/exported/stored/managed` = `\b(?:references|records|citations)[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed)\b`
   - phrase `search results were/was imported/exported/stored/managed` = `\bsearch[\s\-\u2010\u2011\u2013]+results[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed)\b`
-  - phrase `abstracts/records/citations/references/titles/searches [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded` = `\b(?:abstracts|records|citations|references|titles|searches)[\s\-\u2010\u2011\u2013]+(?:identified[\s\-\u2010\u2011\u2013]+)?(?:were|was)[\s\-\u2010\u2011\u2013]+(?:[^\s.;]+[\s\-\u2010\u2011\u2013]+){0,1}?(?:imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b` ("Abstracts identified were extracted to an EndNote database" (0.9.0; a longer use phrase wins over a use word inside it))
-  - phrase `search results [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded` = `\bsearch[\s\-\u2010\u2011\u2013]+results[\s\-\u2010\u2011\u2013]+(?:identified[\s\-\u2010\u2011\u2013]+)?(?:were|was)[\s\-\u2010\u2011\u2013]+(?:[^\s.;]+[\s\-\u2010\u2011\u2013]+){0,1}?(?:imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b`
-  - phrase `manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] references/citations/records/search/searches/bibliograph*` = `\b(?:manage|managed|manages|managing|organise|organised|organises|organising|organize|organized|organizes|organizing)[\s\-\u2010\u2011\u2013]+(?:(?:the|all)[\s\-\u2010\u2011\u2013]+)?(?:references|citations|records|search|searches|bibliograph\w*)\b` (revision 2: "used to manage citations", "to organize the search")
-  - phrase `manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] search results` = `\b(?:manage|managed|manages|managing|organise|organised|organises|organising|organize|organized|organizes|organizing)[\s\-\u2010\u2011\u2013]+(?:(?:the|all)[\s\-\u2010\u2011\u2013]+)?search[\s\-\u2010\u2011\u2013]+results\b`
+  - phrase `abstracts/records/citations/references/titles/searches [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded` = `\b(?:abstracts|records|citations|references|titles|searches)(?:[\s\-\u2010\u2011\u2013]+identified)?[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+[^\s.;]+){0,1}?[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b` ("Abstracts identified were extracted to an EndNote database" (0.9.0; a longer use phrase wins over a use word inside it))
+  - phrase `search results [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded` = `\bsearch[\s\-\u2010\u2011\u2013]+results(?:[\s\-\u2010\u2011\u2013]+identified)?[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+[^\s.;]+){0,1}?[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b`
+  - phrase `manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] references/citations/records/search/searches/bibliograph*` = `\b(?:manage|managed|manages|managing|organise|organised|organises|organising|organize|organized|organizes|organizing)(?:[\s\-\u2010\u2011\u2013]+(?:the|all))?[\s\-\u2010\u2011\u2013]+(?:references|citations|records|search|searches|bibliograph\w*)\b` (revision 2: "used to manage citations", "to organize the search")
+  - phrase `manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] search results` = `\b(?:manage|managed|manages|managing|organise|organised|organises|organising|organize|organized|organizes|organizing)(?:[\s\-\u2010\u2011\u2013]+(?:the|all))?[\s\-\u2010\u2011\u2013]+search[\s\-\u2010\u2011\u2013]+results\b`
 
 ### Tool for screening records
 
@@ -65,7 +65,7 @@ Any tool (see Tools) whose use is `data_extraction`.
 - Use words (`tool_uses`), any of:
   - phrase `extract*` = `\bextract\w*\b`
   - phrase `data charting` = `\bdata[\s\-\u2010\u2011\u2013]+charting\b`
-  - phrase `charted/charting [the] data` = `\b(?:charted|charting)[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?data\b`
+  - phrase `charted/charting [the] data` = `\b(?:charted|charting)(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+data\b`
   - phrase `case/source attribute/attributes/classification/classifications` = `\b(?:case|source)[\s\-\u2010\u2011\u2013]+(?:attribute|attributes|classification|classifications)\b` (study characteristics stored as NVivo case attributes (0.9.2))
 
 ### Tool for recording quality appraisal
@@ -121,9 +121,9 @@ Keeping a record of the work: tracking decisions or studies, logs, audit trails,
 - `object_lead`: `(of|on|about|for)\b`
 - `object_stop`: `\b(and|or)\s+(to|for|in|with|by)\b`
 - Use words (`tool_uses`), any of:
-  - phrase `keep/keeps/keeping [a] track` = `\b(?:keep|keeps|keeping)[\s\-\u2010\u2011\u2013]+(?:a[\s\-\u2010\u2011\u2013]+)?track\b`
-  - phrase `kept [a] track` = `\bkept[\s\-\u2010\u2011\u2013]+(?:a[\s\-\u2010\u2011\u2013]+)?track\b`
-  - phrase `track/tracked/tracking [of] decisions/changes/progress` = `\b(?:track|tracked|tracking)[\s\-\u2010\u2011\u2013]+(?:of[\s\-\u2010\u2011\u2013]+)?(?:decisions|changes|progress)\b`
+  - phrase `keep/keeps/keeping [a] track` = `\b(?:keep|keeps|keeping)(?:[\s\-\u2010\u2011\u2013]+a)?[\s\-\u2010\u2011\u2013]+track\b`
+  - phrase `kept [a] track` = `\bkept(?:[\s\-\u2010\u2011\u2013]+a)?[\s\-\u2010\u2011\u2013]+track\b`
+  - phrase `track/tracked/tracking [of] decisions/changes/progress` = `\b(?:track|tracked|tracking)(?:[\s\-\u2010\u2011\u2013]+of)?[\s\-\u2010\u2011\u2013]+(?:decisions|changes|progress)\b`
   - phrase `log/logs/logbook/logbooks` = `\b(?:log|logs|logbook|logbooks)\b`
   - phrase `audit trail/trails` = `\baudit[\s\-\u2010\u2011\u2013]+(?:trail|trails)\b`
   - phrase `reflexive/reflective/research/researcher/field journal/journals/diary/diaries/notes` = `\b(?:reflexive|reflective|research|researcher|field)[\s\-\u2010\u2011\u2013]+(?:journal|journals|diary|diaries|notes)\b`
@@ -175,8 +175,8 @@ Id `stage_1`; status active.
   - phrase `code/coded/coding each line` = `\b(?:code|coded|coding)[\s\-\u2010\u2011\u2013]+each[\s\-\u2010\u2011\u2013]+line\b`
   - phrase `examin*/read*/inspect* each line` = `\b(?:examin\w*|read\w*|inspect\w*)[\s\-\u2010\u2011\u2013]+each[\s\-\u2010\u2011\u2013]+line\b` (evaluation round 1 (profile 0.9.0): "examined each line", "open codes"; only the noun "open codes" (0.9.1): "open coding" alone was coded no in two tuning papers)
   - phrase `open codes` = `\bopen[\s\-\u2010\u2011\u2013]+codes\b`
-  - phrase `coding of [the] text` = `\bcoding[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?text\b` (post-evaluation revision 2 (round 2 papers): "the coding of text", "each line of text ... was coded")
-  - phrase `each line of [the] text` = `\beach[\s\-\u2010\u2011\u2013]+line[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?text\b`
+  - phrase `coding of [the] text` = `\bcoding[\s\-\u2010\u2011\u2013]+of(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+text\b` (post-evaluation revision 2 (round 2 papers): "the coding of text", "each line of text ... was coded")
+  - phrase `each line of [the] text` = `\beach[\s\-\u2010\u2011\u2013]+line[\s\-\u2010\u2011\u2013]+of(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+text\b`
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(1|one|i)\b`
   - `\bfirst\s+(stage|step|phase)\b`
@@ -194,9 +194,9 @@ Id `stage_2`; status active.
 - Matches (case ignored), any of:
   - `\bdescriptive[\u2018\u2019\u201C\u201D"']?\s+(and\s+(\w+\s+)?[\u2018\u2019\u201C\u201D"']?analytic(al)?[\u2018\u2019\u201C\u201D"']?\s+)?(sub-?)?(themes?|categor(y|ies))\b` (quotes allowed ("'descriptive' themes"), and "descriptive and analytical themes" (0.9.0: "descriptive and draft analytical themes", "descriptive sub-themes"))
   - `\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b` (revision 2: "grouping the descriptive codes into organising codes")
-  - phrase `grouping/grouped [the] free codes` = `\b(?:grouping|grouped)[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?free[\s\-\u2010\u2011\u2013]+codes\b`
-  - phrase `free codes were/was [then] grouped` = `\bfree[\s\-\u2010\u2011\u2013]+codes[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:then[\s\-\u2010\u2011\u2013]+)?grouped\b`
-  - phrase `codes were/was [then] grouped/clustered [together] into` = `\bcodes[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:then[\s\-\u2010\u2011\u2013]+)?(?:grouped|clustered)[\s\-\u2010\u2011\u2013]+(?:together[\s\-\u2010\u2011\u2013]+)?into\b` (revision 2: "initial codes were clustered into categories")
+  - phrase `grouping/grouped [the] free codes` = `\b(?:grouping|grouped)(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+free[\s\-\u2010\u2011\u2013]+codes\b`
+  - phrase `free codes were/was [then] grouped` = `\bfree[\s\-\u2010\u2011\u2013]+codes[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+then)?[\s\-\u2010\u2011\u2013]+grouped\b`
+  - phrase `codes were/was [then] grouped/clustered [together] into` = `\bcodes[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+then)?[\s\-\u2010\u2011\u2013]+(?:grouped|clustered)(?:[\s\-\u2010\u2011\u2013]+together)?[\s\-\u2010\u2011\u2013]+into\b` (revision 2: "initial codes were clustered into categories")
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(2|two|ii)\b`
   - `\bsecond\s+(stage|step|phase)\b`
@@ -214,7 +214,7 @@ Id `stage_3`; status active.
 - Matches (case ignored), any of:
   - `\b(analytic(al)?|interpret(ive|ative))[\u2018\u2019\u201C\u201D"']?\s+([\w-]+\s+)?(sub-?)?themes?\b` ("interpretive themes" count (decision by the user, evaluation round 1) revision 2: one word between ("analytical overarching themes"))
   - `\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"']?\s+[\u2018\u2019\u201C\u201D"']?beyond[\u2018\u2019\u201C\u201D"']?\s+(the\s+)?([\w-]+\s+){0,3}(studies|data|findings|themes|interpretations|content)\b` (revision 2: "go beyond" in quotation marks, and beyond the data, findings, themes or interpretations, not only the studies)
-  - phrase `higher order/level ...1 theme/themes` = `\bhigher[\s\-\u2010\u2011\u2013]+(?:order|level)[\s\-\u2010\u2011\u2013]+(?:[^\s.;]+[\s\-\u2010\u2011\u2013]+){0,1}?(?:theme|themes)\b`
+  - phrase `higher order/level ...1 theme/themes` = `\bhigher[\s\-\u2010\u2011\u2013]+(?:order|level)(?:[\s\-\u2010\u2011\u2013]+[^\s.;]+){0,1}?[\s\-\u2010\u2011\u2013]+(?:theme|themes)\b`
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(3|three|iii)\b`
   - `\bthird\s+(stage|step|phase)\b`
@@ -233,7 +233,7 @@ Entry: revision 2: the name written in full. Not by citation number: the ENTREQ 
 
 - Matches (case ignored):
   - phrase `ENTREQ` = `\bENTREQ\b`
-  - phrase `Enhance/Enhancing/Enhanced Transparency in/of [the] Reporting [of] [the] Synthesis of Qualitative Research` = `\b(?:Enhance|Enhancing|Enhanced)[\s\-\u2010\u2011\u2013]+Transparency[\s\-\u2010\u2011\u2013]+(?:in|of)[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?Reporting[\s\-\u2010\u2011\u2013]+(?:of[\s\-\u2010\u2011\u2013]+)?(?:the[\s\-\u2010\u2011\u2013]+)?Synthesis[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+Qualitative[\s\-\u2010\u2011\u2013]+Research\b`
+  - phrase `Enhance/Enhancing/Enhanced Transparency in/of [the] Reporting [of] [the] Synthesis of Qualitative Research` = `\b(?:Enhance|Enhancing|Enhanced)[\s\-\u2010\u2011\u2013]+Transparency[\s\-\u2010\u2011\u2013]+(?:in|of)(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+Reporting(?:[\s\-\u2010\u2011\u2013]+of)?(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+Synthesis[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+Qualitative[\s\-\u2010\u2011\u2013]+Research\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ### PRISMA named or cited

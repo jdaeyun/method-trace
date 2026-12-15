@@ -1,6 +1,7 @@
 """Tests for evaluation/ (run_sets.py, diff_runs.py, pdf_vs_xml.py), with
 made-up papers and a made-up workbook."""
 import contextlib
+import csv
 import io
 import sys
 import tempfile
@@ -72,6 +73,14 @@ with tempfile.TemporaryDirectory() as tmp:
           and sets["plain"]["workbook"] is None
           and pairs == [("plain", "annotated")] and profile.name == "thematic_synthesis.yaml",
           (sets, pairs, profile))
+    (tmp / "named.yaml").write_text("profile: thematic_synthesis\nsets:\n  x: {input: v1}\n",
+                                    encoding="utf-8")
+    (tmp / "mine.yaml").write_text("x: 1\n", encoding="utf-8")
+    (tmp / "file.yaml").write_text("profile: mine.yaml\nsets:\n  x: {input: v1}\n", encoding="utf-8")
+    check("profile: a bundled name or a file next to the sets file",
+          load_sets(tmp / "named.yaml")[2].name == "thematic_synthesis.yaml"
+          and load_sets(tmp / "named.yaml")[2].is_file()
+          and load_sets(tmp / "file.yaml")[2].resolve() == (tmp / "mine.yaml").resolve())
     (tmp / "bad.yaml").write_text("sets:\n  x: {workbook: a.xlsx}\n", encoding="utf-8")
     try:
         load_sets(tmp / "bad.yaml")
@@ -117,6 +126,21 @@ with tempfile.TemporaryDirectory() as tmp:
     check("row changes: a gone row and a new negated row",
           any(r[2] == "NVivo" and r[4] is None for r in rows)
           and any(r[2] == "NVivo" and r[3] is None and r[4][2] == "True" for r in rows), rows)
+    start = "Codes were made in NVivo by the first author, who read each of the included study reports "
+    for run, negated in (("ra", "False"), ("rb", "True")):
+        folder = tmp / run / "s" / "hits"
+        folder.mkdir(parents=True)
+        with open(folder / "p.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, ["dimension", "item", "sentence", "use", "use_basis",
+                                   "negation_suspected"])
+            w.writeheader()
+            w.writerow(dict(dimension="tools", item="NVivo", sentence=start + "again.",
+                            use="analysis", use_basis="stated", negation_suspected=negated))
+            w.writerow(dict(dimension="tools", item="NVivo", sentence=start + "twice.",
+                            use="analysis", use_basis="stated", negation_suspected="False"))
+    rows = row_changes(tmp / "ra", tmp / "rb", "s")
+    check("row changes: sentences with the same start are kept apart",
+          len(rows) == 1 and rows[0][5].endswith("again."), rows)
     counts, one_input = compare_pair(tmp / "run1", "plain", "annotated")
     check("pdf_vs_xml counts (same input: all cells in both)",
           counts["papers"] == 2 and counts["pdf_only"] == counts["xml_only"] == 0

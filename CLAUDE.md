@@ -280,10 +280,14 @@ paper x item table that others can analyse in their own way.
   removes the phrase keys, so the matcher is unchanged; a profile
   without phrases is read exactly as before. Syntax: space = spaces or
   hyphens, `word*` any ending, `a/b` any one, `[word]` optional, `...`
-  up to 5 words in the sentence (`...N`), word edges at both ends.
+  up to 5 words in the sentence (`...N`, only between two words that
+  must be there), word edges at both ends.
   Rewriting an existing regex as phrases is a rule change: test it on
   the check sets like any other. The rule book shows phrases as written
   with their pattern.
+- `src/paths.py`: where the bundled profiles and items.yaml are (the
+  repository or the installed package); standard library only, so any
+  module can import it.
 - `src/judge.py`: hits -> found for each item: at least one matching
   row not marked negation_suspected; tool items lenient and strict
   (use_basis stated). annotation/compare.py imports it, so the table and
@@ -325,7 +329,7 @@ paper x item table that others can analyse in their own way.
   import relatively when `__package__` is set, plainly as scripts, so
   both ways keep working; `tests/test_cli.py` imports every module as a
   package. `src/cli.py` is the `methodtrace` command (run, batch, map,
-  profiles; workbook, upgrade-workbook, compare need openpyxl, extra
+  export, rulebook, phrase, profiles; workbook, upgrade-workbook, compare need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
 - `src/citations.py`: citations found through the reference list
   (decision by the user: numbered references are supported too, so that
@@ -413,7 +417,7 @@ paper x item table that others can analyse in their own way.
   change that alters these needs the test and README updated.
 - `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
   (changes in CHANGELOG.md)
-- `tests/`: about 170 test sentences (`python tests/test_matcher.py`), a PDF test,
+- `tests/`: about 300 test sentences (`python tests/test_matcher.py`), a PDF test,
   an XML test, a citation test, annotation, corpus and consistency tests;
   run them all with `python tests/run_all.py`. The test PDF is made at run time by
   `tests/make_pdf.py`, so no PDF is stored in the repository.
@@ -451,6 +455,12 @@ paper x item table that others can analyse in their own way.
   `annotation/items.yaml` and `corpus/screening.yaml` carry their own
   `version`. Every output row has `tool_version` and `profile_version`.
 - List changes in CHANGELOG.md.
+- Between releases (decision by the user, December 2026): the code and
+  any YAML file whose rules changed carry a development version of the
+  next release ("0.2.0.dev0"), so output made from main is not taken
+  for the last release; CITATION.cff keeps the last release
+  (tests/test_consistency.py allows this). A file that changed only in
+  comments keeps its version.
 - A release: set the new version in `src/version.py` and in
   `CITATION.cff` (`version`, `date-released`; tests/test_consistency.py
   checks they match), move "Unreleased" in CHANGELOG.md to the version,

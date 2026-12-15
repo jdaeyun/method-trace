@@ -7,6 +7,41 @@ versions.
 
 ## Unreleased
 
+- Versions: the code and the profile are now 0.2.0.dev0 (the rules
+  changed since 0.1.1; output rows say so). items.yaml (comments only)
+  and the screening criteria keep 0.1.0. CITATION.cff keeps 0.1.1, the
+  last release.
+- Seventh external review, software part (no row changed on the check
+  sets):
+  - Phrases: optional words may follow each other or end a phrase
+    ("foo [bar] [baz]" matched nothing for "foo" before); a `...` gap
+    must have a required word on both sides.
+  - Map: the tooltips of `cooccurrence_phi_corrected.svg` show the
+    corrected share as a percentage and phi with its own interval; the
+    legend of phi maps has room for its labels.
+  - Viewer: a check of a strict result is kept apart from the lenient
+    one and exported with its mode; notes with line breaks are quoted;
+    a file without a known schema version, or without papers, is
+    refused; "Not read" is shown in the warning colour.
+  - Export: a match text is not marked inside a longer word ("NOS" in
+    "diagnoses").
+  - Batch: `evidence` in paper_items.csv has one line per hit row (two
+    tools in one sentence, or the same sentence in two sections, were
+    shown once).
+  - `methodtrace export` and `methodtrace rulebook` make the output
+    folder if needed. Bundled file locations are in `src/paths.py`.
+  - evaluation: `diff_runs.py --rows` keeps rows with the same sentence
+    start apart; `run_sets.py` accepts a bundled profile name.
+  - Tests: every active item has a `match`; test_cli does not stop
+    early when a package import fails.
+  - Docs: the rule book's introduction names `include_cited_floats`,
+    `dimension_sections` and rows of entries no active item uses; the
+    README says which rules are phrases; an outdated comment in
+    items.yaml is fixed.
+  - Tried on the check sets and not changed (no row changed): clauses
+    and `negation_breaks` inside brackets, brackets of the other kind
+    left open inside, reference titles matched with case ignored for
+    case-sensitive items.
 - Negation: `scope_rules.bracket_isolates_negation` (default true, as
   before). With false, a negation in the clause around brackets also
   reaches a match inside them ("Heterogeneity was not assessed (I2)"),

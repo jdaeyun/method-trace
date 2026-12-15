@@ -39,7 +39,8 @@ import re
 import sys
 
 SEPARATOR = r"[\s\-\u2010\u2011\u2013]+"   # spaces, hyphens, dashes (ASCII escapes)
-GAP_WORD = r"[^\s.;]+" + SEPARATOR
+GAP_TAIL = r"[^\s.;]+"                     # a word skipped by "..."
+GAP_WORD = GAP_TAIL + SEPARATOR
 DEFAULT_GAP = 5
 GAP = re.compile(r"\.\.\.(\d*)")
 
@@ -94,24 +95,29 @@ def to_regex(phrase):
     words = [p for p in parts if p[0] == "word"]
     if not words or all(p[2] for p in words):
         raise PhraseError(f"{phrase!r}: a phrase needs at least one word that is not optional")
-    if parts[0][0] == "gap" or parts[-1][0] == "gap":
-        raise PhraseError(f"{phrase!r}: '...' goes between two words")
+    # a gap must have a word that must be there on both sides: "foo ...
+    # [bar]" would only ever match "foo"
+    required = [i for i, p in enumerate(parts) if p[0] == "word" and not p[2]]
+    if any(p[0] == "gap" and not required[0] < i < required[-1] for i, p in enumerate(parts)):
+        raise PhraseError(f"{phrase!r}: '...' goes between two words that must be there")
+    # Before the first word that must be there, each part carries the
+    # separator after it; from that word on, each part carries the
+    # separator before it. So optional words and gaps can stand anywhere,
+    # one after another, and never leave a separator of their own behind.
+    first = next(i for i, p in enumerate(parts) if p[0] == "word" and not p[2])
     out = []
     for i, (kind, regex, optional, _, _) in enumerate(parts):
-        last = i == len(parts) - 1
-        if kind == "gap":
-            out.append(f"(?:{GAP_WORD}){{0,{regex}}}?")
-        elif optional and last:
-            # the separator before it belongs to the optional word
-            if out and out[-1] == SEPARATOR:
-                out.pop()
-            out.append(f"(?:{SEPARATOR}{regex})?")
-        elif optional:
-            out.append(f"(?:{regex}{SEPARATOR})?")
-        else:
+        if i < first:
+            out.append(f"(?:{GAP_WORD}){{0,{regex}}}?" if kind == "gap"
+                       else f"(?:{regex}{SEPARATOR})?")
+        elif i == first:
             out.append(regex)
-            if not last:
-                out.append(SEPARATOR)
+        elif kind == "gap":
+            out.append(f"(?:{SEPARATOR}{GAP_TAIL}){{0,{regex}}}?")
+        elif optional:
+            out.append(f"(?:{SEPARATOR}{regex})?")
+        else:
+            out.append(SEPARATOR + regex)
     # word edges: before the first word and after the last one; if that
     # word is optional, the first (last) word that must be there decides too
     words = [p for p in parts if p[0] == "word"]

@@ -97,7 +97,7 @@ check("docs/rulebook.md is up to date (python src/rulebook.py --out docs/ruleboo
       saved == book)
 
 with tempfile.TemporaryDirectory() as tmp:
-    out = Path(tmp) / "book.md"
+    out = Path(tmp) / "new" / "book.md"     # a folder that is not there yet
     r = subprocess.run([sys.executable, str(ROOT / "src" / "cli.py"), "rulebook",
                         "thematic_synthesis", "--out", str(out)], capture_output=True,
                        text=True, encoding="utf-8", errors="replace",

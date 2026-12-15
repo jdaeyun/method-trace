@@ -110,8 +110,10 @@ before adding them:
 
     methodtrace phrase "card sort*" "[the] pile sort*" --try "We used card sorting."
 
-The rules in the bundled profile are still regular expressions; a rule
-rewritten as phrases is a change to the rules, checked like any other.
+The bundled profile writes its plain names, stage words and use words
+as phrases; rules with context, look-behinds or versions stay regular
+expressions. A rule rewritten as phrases is a change to the rules,
+checked like any other.
 
 ## Try it
 

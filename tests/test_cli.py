@@ -52,7 +52,7 @@ sub = types.ModuleType("methodtrace.annotation")
 sub.__path__ = [str(ROOT / "annotation")]
 sys.modules["methodtrace.annotation"] = sub
 modules = ["version", "matcher", "pdf_text", "pdf_layout", "xml_text", "citations", "judge", "run", "batch",
-           "export_json", "rulebook", "phrases",
+           "export_json", "rulebook", "phrases", "paths",
            "make_map", "cli"]
 failed = []
 for m in modules:
@@ -74,9 +74,10 @@ if have_openpyxl:
         except Exception as e:  # noqa: BLE001
             failed.append(f"{m}: {e}")
     check("annotation scripts import as a package", not failed, failed)
-run_mod = sys.modules["methodtrace.run"]
+run_mod = sys.modules.get("methodtrace.run")
 check("bundled profile found by name in package mode",
-      run_mod.resolve_profile("thematic_synthesis").name == "thematic_synthesis.yaml")
+      run_mod is not None
+      and run_mod.resolve_profile("thematic_synthesis").name == "thematic_synthesis.yaml")
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

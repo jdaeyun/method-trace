@@ -27,11 +27,13 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .batch import DEFAULT_ITEMS
+    from .phrases import to_regex
     from .run import resolve_profile
     from .version import __version__
 else:                           # run as a script: python src/rulebook.py
     sys.path.insert(0, str(HERE))
     from batch import DEFAULT_ITEMS  # noqa: E402
+    from phrases import to_regex  # noqa: E402
     from run import resolve_profile  # noqa: E402
     from version import __version__  # noqa: E402
 
@@ -177,6 +179,16 @@ def pattern_block(pattern, note=None, indent=""):
     return [f"{indent}- Any of{tail}:"] + [f"{indent}  - {code(a)}" for a in alts]
 
 
+def phrases_block(phrases, notes, path, indent=""):
+    """Phrases (src/phrases.py) as written, each with its pattern."""
+    out = []
+    for k, phrase in enumerate(phrases or []):
+        note = notes.get(path + (k,))
+        out.append(f"{indent}- phrase {code(phrase)} = {code(to_regex(phrase))}"
+                   + (f" ({joined(note)})" if note else ""))
+    return out
+
+
 def patterns_block(patterns, notes, path, indent=""):
     out = []
     for k, pattern in enumerate(patterns or []):
@@ -200,11 +212,18 @@ def entry_lines(entry, notes, path, indent="  "):
     """One dimension entry: what matches, and its conditions."""
     case = "case matters" if entry.get("case_sensitive") else "case ignored"
     out = [f"{indent}- Matches ({case}):"]
-    out += pattern_block(entry["pattern"], notes.get(path + ("pattern",)), indent + "  ")
+    if entry.get("pattern"):
+        out += pattern_block(entry["pattern"], notes.get(path + ("pattern",)), indent + "  ")
+    out += phrases_block(entry.get("phrases"), notes, path + ("phrases",), indent + "  ")
     for key, text in CONDITIONS:
-        if entry.get(key):
+        phrase_key = {"unless": "unless_phrases", "near": "near_phrases"}.get(key)
+        if entry.get(key) or entry.get(phrase_key):
             out.append(f"{indent}- {text}:")
-            out += pattern_block(entry[key], notes.get(path + (key,)), indent + "  ")
+            if entry.get(key):
+                out += pattern_block(entry[key], notes.get(path + (key,)), indent + "  ")
+            if phrase_key:
+                out += phrases_block(entry.get(phrase_key), notes, path + (phrase_key,),
+                                     indent + "  ")
     if entry.get("unless_list"):
         rule = entry["unless_list"]
         out.append(f"{indent}- Not counted in a list that names "
@@ -238,6 +257,7 @@ def vocab_lines(profile, notes, vocab, use_id):
                            + (f" ({joined(note)})" if note else ""))
         out.append(f"- Use words ({code(vocab)}), any of:")
         out += patterns_block(use.get("patterns"), notes, (vocab, j, "patterns"), "  ")
+        out += phrases_block(use.get("phrases"), notes, (vocab, j, "phrases"), "  ")
         return out
     return [f"No word list {code(use_id)} in {code(vocab)}."]
 
@@ -252,6 +272,7 @@ def stage_lines(profile, notes, name):
         out.append("- Matches (case ignored), any of:")
         out += patterns_block(stage.get("exact_patterns"), notes,
                               ("stages", j, "exact_patterns"), "  ")
+        out += phrases_block(stage.get("phrases"), notes, ("stages", j, "phrases"), "  ")
         if stage.get("ordinal_patterns"):
             out.append("- Also a numbered stage, if the sentence has a word of "
                        "`ordinal_context` and none of `ordinal_unless` "
@@ -345,7 +366,9 @@ def tool_lines(profile, notes):
         note = notes.get(("dimensions", "tools", i))
         case = " (case matters)" if entry.get("case_sensitive") else ""
         out.append(f"- **{entry['name']}**{case}" + (f": {joined(note)}" if note else ""))
-        out += [f"  - {code(a)}" for a in alternatives(entry["pattern"])]
+        if entry.get("pattern"):
+            out += [f"  - {code(a)}" for a in alternatives(entry["pattern"])]
+        out += phrases_block(entry.get("phrases"), notes, ("dimensions", "tools", i, "phrases"), "  ")
     return out + [""]
 
 
@@ -402,7 +425,9 @@ def rulebook(profile_path, items_path):
            "tool follows. Patterns are regular expressions, split into their "
            "alternatives: `\\b` is a word edge, `\\s+` one or more spaces, "
            "`\\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` "
-           "up to 60 characters within the sentence. A row is counted only in "
+           "up to 60 characters within the sentence. Phrases (`phrases:` in the "
+           "profile, see `methodtrace phrase --help`) are shown as written, with "
+           "the pattern they become. A row is counted only in "
            "the parts of the paper listed in `include_parts` (see General "
            "rules).", ""]
     groups = []

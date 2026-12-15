@@ -2,7 +2,7 @@
 
 Profile version 0.1.0, items version 0.1.0. Made with `methodtrace rulebook` from `thematic_synthesis.yaml` and `items.yaml`; do not edit by hand (change the profile or the items and make it again).
 
-How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. A row is counted only in the parts of the paper listed in `include_parts` (see General rules).
+How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts` (see General rules).
 
 ## Tools, by what they were used for
 

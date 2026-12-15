@@ -103,5 +103,18 @@ with tempfile.TemporaryDirectory() as tmp:
     check("methodtrace rulebook writes the same rule book",
           r.returncode == 0 and out.read_text(encoding="utf-8") == book, r.stderr[-500:])
 
+# phrases are shown as written, with their pattern
+with tempfile.TemporaryDirectory() as tmp:
+    data = yaml.safe_load(PROFILE.read_text(encoding="utf-8"))
+    entreq = next(e for e in data["dimensions"]["guidelines"] if e["name"] == "ENTREQ")
+    entreq["phrases"] = ["transparency in reporting"]
+    entreq["unless_phrases"] = ["not ... ENTREQ"]
+    path = Path(tmp) / "p.yaml"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    phrased = rulebook(path, ITEMS)
+check("phrases are shown with their pattern",
+      "phrase `transparency in reporting` = `\\btransparency[" in phrased
+      and "phrase `not ... ENTREQ`" in phrased, phrased[phrased.find("### ENTREQ"):][:1500])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -92,6 +92,7 @@ jobs:
           grep -q embedded-data review.html
           methodtrace rulebook thematic_synthesis --out rulebook.md
           grep -q "Stage 1: line-by-line coding" rulebook.md
+          methodtrace phrase "free cod*" --try "Free codes were made." | grep -q matches
       - name: all tests (from the repository)
         run: python tests/run_all.py
 

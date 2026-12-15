@@ -386,7 +386,12 @@ paper x item table that others can analyse in their own way.
   sets; kept by the user.
   A match inside round or square brackets is negated only by a word
   inside them (citations: "no new codes were derived (Braun & Clarke,
-  2006)"). `scope_rules.bracket_isolates_negation: false` lets the
+  2006)"). A match that is itself a whole bracket counts as inside it:
+  numbered citations "[29]" and XML citations "(Braun et al., 2006)"
+  (decision by the user, December 2026, seventh review; "We did not use
+  [3]" is then not negated either; glued superscripts "derived,2" still
+  are). On the check sets: 19 rows lost the negation flag, 2 unannotated
+  cells 0 -> 1, no annotated cell changed. `scope_rules.bracket_isolates_negation: false` lets the
   clause around the brackets reach in, for profiles that name a measure
   in brackets after a negated sentence ("Heterogeneity was not assessed
   (I2)"; proposed by the user for a meta-analysis profile). The bundled

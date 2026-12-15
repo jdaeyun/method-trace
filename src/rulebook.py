@@ -180,8 +180,9 @@ def pattern_block(pattern, note=None, indent=""):
 
 
 def phrases_block(phrases, notes, path, indent=""):
-    """Phrases (src/phrases.py) as written, each with its pattern."""
-    out = []
+    """Phrases (src/phrases.py) as written, each with its pattern; a note
+    above the phrases key comes first."""
+    out = [f"{indent}- ({joined(notes[path])})"] if phrases and notes.get(path) else []
     for k, phrase in enumerate(phrases or []):
         note = notes.get(path + (k,))
         out.append(f"{indent}- phrase {code(phrase)} = {code(to_regex(phrase))}"

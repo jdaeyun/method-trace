@@ -231,9 +231,8 @@ Id `guideline_entreq`; status active.
 Entry: revision 2: the name written in full. Not by citation number: the ENTREQ paper is also cited for other things (quality, metasynthesis)
 
 - Matches (case ignored):
-  - Any of:
-    - `\bENTREQ\b`
-    - `\bEnhanc(e|ing|ed)\s+Transparency\s+(in|of)\s+(the\s+)?Reporting\s+(of\s+)?(the\s+)?Synthesis\s+of\s+Qualitative\s+Research\b`
+  - phrase `ENTREQ` = `\bENTREQ\b`
+  - phrase `Enhance/Enhancing/Enhanced Transparency in/of [the] Reporting [of] [the] Synthesis of Qualitative Research` = `\b(?:Enhance|Enhancing|Enhanced)[\s\-\u2010\u2011\u2013]+Transparency[\s\-\u2010\u2011\u2013]+(?:in|of)[\s\-\u2010\u2011\u2013]+(?:the[\s\-\u2010\u2011\u2013]+)?Reporting[\s\-\u2010\u2011\u2013]+(?:of[\s\-\u2010\u2011\u2013]+)?(?:the[\s\-\u2010\u2011\u2013]+)?Synthesis[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+Qualitative[\s\-\u2010\u2011\u2013]+Research\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ### PRISMA named or cited
@@ -330,9 +329,9 @@ Id `confidence_cerqual`; status active.
 Entry: Confidence in the findings of the synthesis
 
 - Matches (case ignored):
-  - Any of:
-    - `\b(GRADE[\s-]?)?CERQual\b`
-    - `\bConfidence\s+in\s+the\s+Evidence\s+from\s+Reviews\s+of\s+Qualitative\s+research\b`
+  - phrase `[GRADE] CERQual` = `\b(?:GRADE[\s\-\u2010\u2011\u2013]+)?CERQual\b`
+  - phrase `GRADECERQual` = `\bGRADECERQual\b`
+  - phrase `Confidence in the Evidence from Reviews of Qualitative research` = `\bConfidence[\s\-\u2010\u2011\u2013]+in[\s\-\u2010\u2011\u2013]+the[\s\-\u2010\u2011\u2013]+Evidence[\s\-\u2010\u2011\u2013]+from[\s\-\u2010\u2011\u2013]+Reviews[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+Qualitative[\s\-\u2010\u2011\u2013]+research\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ## Flags
@@ -543,7 +542,7 @@ Id `other_braun_clarke`; status active.
 Entry: revision 2: a method named in a list of study designs or search terms (3 or more of these words) is not a method of the review; nor a method named only as rejected (definition c)
 
 - Matches (case ignored):
-  - `\bBraun\s+(and|&)\s+Clarke\b`
+  - phrase `Braun and/& Clarke` = `\bBraun[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Clarke\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - Any of:
     - `\bUsing\s+thematic\s+analysis\s+in\s+psychology`
@@ -666,7 +665,8 @@ Id `other_meta_aggregation`; status active.
 Entry:
 
 - Matches (case ignored):
-  - `\bmeta-?aggregat\w*`
+  - phrase `metaaggregat*` = `\bmetaaggregat\w*\b`
+  - phrase `meta aggregat*` = `\bmeta[\s\-\u2010\u2011\u2013]+aggregat\w*\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - Any of:
     - `\bmeta-?aggregat\w*`
@@ -688,7 +688,7 @@ Id `other_cis`; status active.
 Entry:
 
 - Matches (case ignored):
-  - `\bcritical\s+interpretive\s+synthesis\b`
+  - phrase `critical interpretive synthesis` = `\bcritical[\s\-\u2010\u2011\u2013]+interpretive[\s\-\u2010\u2011\u2013]+synthesis\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bcritical\s+interpretive\s+synthesis`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -742,9 +742,9 @@ Id `other_meta_summary`; status active.
 Entry:
 
 - Matches (case ignored):
-  - Any of:
-    - `\bmeta-?summar\w*\b`
-    - `\bSandelowski\s+(and|&)\s+Barroso\b`
+  - phrase `metasummar*` = `\bmetasummar\w*\b`
+  - phrase `meta summar*` = `\bmeta[\s\-\u2010\u2011\u2013]+summar\w*\b`
+  - phrase `Sandelowski and/& Barroso` = `\bSandelowski[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Barroso\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bHandbook\s+for\s+synthesi[sz]ing\s+qualitative\s+research`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -762,10 +762,9 @@ Id `other_content_analysis`; status active.
 Entry:
 
 - Matches (case ignored):
-  - Any of:
-    - `\bcontent\s+analys[ie]s\b`
-    - `\bHsieh\s+(and|&)\s+Shannon\b`
-    - `\bElo\s+(and|&)\s+Kyng\w*\b`
+  - phrase `content analysis/analyses` = `\bcontent[\s\-\u2010\u2011\u2013]+(?:analysis|analyses)\b`
+  - phrase `Hsieh and/& Shannon` = `\bHsieh[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Shannon\b`
+  - phrase `Elo and/& Kyng*` = `\bElo[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Kyng\w*\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - Any of:
     - `\bThree\s+approaches\s+to\s+qualitative\s+content\s+analysis`
@@ -800,11 +799,10 @@ Id `other_grounded_theory`; status active.
 Entry:
 
 - Matches (case ignored):
-  - Any of:
-    - `\bgrounded\s+theory\b`
-    - `\bGlaser\s+(and|&)\s+Strauss\b`
-    - `\bStrauss\s+(and|&)\s+Corbin\b`
-    - `\bCharmaz\b`
+  - phrase `grounded theory` = `\bgrounded[\s\-\u2010\u2011\u2013]+theory\b`
+  - phrase `Glaser and/& Strauss` = `\bGlaser[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Strauss\b`
+  - phrase `Strauss and/& Corbin` = `\bStrauss[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Corbin\b`
+  - phrase `Charmaz` = `\bCharmaz\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - Any of:
     - `\bThe\s+discovery\s+of\s+grounded\s+theory`
@@ -1492,13 +1490,17 @@ A tool row gets its use from the use words (see the items under Tools): the near
 - **NVivo**: "N-Vivo" (revision 2)
   - `\bN-?Vivo(\s*\d+(\.\d+)?)?\b`
 - **ATLAS.ti**
-  - `\bATLAS\.?\s?ti\b`
+  - phrase `ATLAS.ti` = `\bATLAS\.ti\b`
+  - phrase `ATLASti` = `\bATLASti\b`
+  - phrase `ATLAS ti` = `\bATLAS[\s\-\u2010\u2011\u2013]+ti\b`
+  - phrase `ATLAS. ti` = `\bATLAS\.[\s\-\u2010\u2011\u2013]+ti\b`
 - **MAXQDA**
-  - `\bMAXQDA\b`
+  - phrase `MAXQDA` = `\bMAXQDA\b`
 - **Dedoose**
-  - `\bDedoose\b`
+  - phrase `Dedoose` = `\bDedoose\b`
 - **EPPI-Reviewer**
-  - `\bEPPI[-\s]?Reviewer\b`
+  - phrase `EPPIReviewer` = `\bEPPIReviewer\b`
+  - phrase `EPPI Reviewer` = `\bEPPI[\s\-\u2010\u2011\u2013]+Reviewer\b`
 - **Manual**
   - `\bmanual(ly)?\s+cod(ed|ing)\b`
   - `\bcod(ed|ing)\s+(manually|by\s+hand)\b`
@@ -1521,98 +1523,106 @@ A tool row gets its use from the use words (see the items under Tools): the near
 - **Word** (case matters)
   - `\b(Microsoft|MICROSOFT|MS)[\s-]+(Word|WORD)\b`
 - **Covidence**
-  - `\bCovidence\b`
+  - phrase `Covidence` = `\bCovidence\b`
 - **Rayyan**
-  - `\bRayyan\b`
+  - phrase `Rayyan` = `\bRayyan\b`
 - **EndNote** (case matters)
   - `\b(End[Nn]ote|ENDNOTE)(X?\d+)?\b`
 - **Zotero**
-  - `\bZotero\b`
+  - phrase `Zotero` = `\bZotero\b`
 - **Mendeley**
-  - `\bMendeley\b`
+  - phrase `Mendeley` = `\bMendeley\b`
 - **RefWorks**
-  - `\bRef\s?Works\b`
+  - phrase `RefWorks` = `\bRefWorks\b`
+  - phrase `Ref Works` = `\bRef[\s\-\u2010\u2011\u2013]+Works\b`
 - **Reference Manager** (case matters)
-  - `\bReference\s+Manager\b`
+  - phrase `Reference Manager` = `\bReference[\s\-\u2010\u2011\u2013]+Manager\b`
 - **DistillerSR**
-  - `\bDistiller\s?SR\b`
+  - phrase `DistillerSR` = `\bDistillerSR\b`
+  - phrase `Distiller SR` = `\bDistiller[\s\-\u2010\u2011\u2013]+SR\b`
 - **Abstrackr**
-  - `\bAbstrackr\b`
+  - phrase `Abstrackr` = `\bAbstrackr\b`
 - **ASReview**
-  - `\bASReview\b`
+  - phrase `ASReview` = `\bASReview\b`
 - **HyperRESEARCH**: revision 2: names missed in round 2, and the user's list of tools seen since 2016 (RevMan and SPSS left out: quantitative part). Names that are also words need a strict form.
-  - `\bHyper\s?RESEARCH\b`
+  - phrase `HyperRESEARCH` = `\bHyperRESEARCH\b`
+  - phrase `Hyper RESEARCH` = `\bHyper[\s\-\u2010\u2011\u2013]+RESEARCH\b`
 - **EROS** (case matters)
-  - `\bEROS\b`
-  - `\bEarly\s+Review\s+Organi[sz]ing\s+Software\b`
+  - phrase `EROS` = `\bEROS\b`
+  - phrase `Early Review Organising/Organizing Software` = `\bEarly[\s\-\u2010\u2011\u2013]+Review[\s\-\u2010\u2011\u2013]+(?:Organising|Organizing)[\s\-\u2010\u2011\u2013]+Software\b`
 - **Papers (app)** (case matters)
   - `\bPapers\s+(for\s+Mac|app|\d)\b`
   - `\bReadCube(\s+Papers)?\b`
 - **QDA Miner**
-  - `\bQDA\s?Miner\b`
+  - phrase `QDAMiner` = `\bQDAMiner\b`
+  - phrase `QDA Miner` = `\bQDA[\s\-\u2010\u2011\u2013]+Miner\b`
 - **Quirkos**
-  - `\bQuirkos\b`
+  - phrase `Quirkos` = `\bQuirkos\b`
 - **Taguette**
-  - `\bTaguette\b`
+  - phrase `Taguette` = `\bTaguette\b`
 - **QualCoder**
-  - `\bQualCoder\b`
+  - phrase `QualCoder` = `\bQualCoder\b`
 - **RQDA**
-  - `\bRQDA\b`
+  - phrase `RQDA` = `\bRQDA\b`
 - **f4analyse**
-  - `\bf4\s?(analyse|analysis)\b`
+  - phrase `f4analyse/f4analysis` = `\b(?:f4analyse|f4analysis)\b`
+  - phrase `f4 analyse/analysis` = `\bf4[\s\-\u2010\u2011\u2013]+(?:analyse|analysis)\b`
 - **Delve (software)** (case matters)
   - `\bDelve\s+(software|tool|platform|\(|qualitative)`
 - **JBI SUMARI**
-  - `\bSUMARI\b`
+  - phrase `SUMARI` = `\bSUMARI\b`
 - **CADIMA**
-  - `\bCADIMA\b`
+  - phrase `CADIMA` = `\bCADIMA\b`
 - **REDCap**
-  - `\bREDCap\b`
+  - phrase `REDCap` = `\bREDCap\b`
 - **Google Forms / Docs**
-  - `\bGoogle\s+(Forms?|Docs?|Drive)\b`
+  - phrase `Google Form/Forms/Doc/Docs/Drive` = `\bGoogle[\s\-\u2010\u2011\u2013]+(?:Form|Forms|Doc|Docs|Drive)\b`
 - **Microsoft Access** (case matters)
-  - `\bM(icro)?S(oft)?\s+Access\b`
-  - `\bMicrosoft\s+Access\b`
+  - phrase `MS Access` = `\bMS[\s\-\u2010\u2011\u2013]+Access\b`
+  - phrase `Microsoft Access` = `\bMicrosoft[\s\-\u2010\u2011\u2013]+Access\b`
 - **Airtable**
-  - `\bAirtable\b`
+  - phrase `Airtable` = `\bAirtable\b`
 - **SRA (Systematic Review Accelerator)**
-  - `\bSystematic\s+Review\s+Accelerator\b`
-  - `\bSRA[\s-]+(Deduplicator|dedupe|Helper|tools?)\b`
+  - phrase `Systematic Review Accelerator` = `\bSystematic[\s\-\u2010\u2011\u2013]+Review[\s\-\u2010\u2011\u2013]+Accelerator\b`
+  - phrase `SRA Deduplicator/dedupe/Helper/tool/tools` = `\bSRA[\s\-\u2010\u2011\u2013]+(?:Deduplicator|dedupe|Helper|tool|tools)\b`
 - **Deduklick**
-  - `\bDeduklick\b`
+  - phrase `Deduklick` = `\bDeduklick\b`
 - **Nested Knowledge**
-  - `\bNested\s+Knowledge\b`
+  - phrase `Nested Knowledge` = `\bNested[\s\-\u2010\u2011\u2013]+Knowledge\b`
 - **Sysrev**
-  - `\bSysrev\b`
+  - phrase `Sysrev` = `\bSysrev\b`
 - **PICO Portal**
-  - `\bPICO\s?Portal\b`
+  - phrase `PICOPortal` = `\bPICOPortal\b`
+  - phrase `PICO Portal` = `\bPICO[\s\-\u2010\u2011\u2013]+Portal\b`
 - **Colandr**
-  - `\bColandr\b`
+  - phrase `Colandr` = `\bColandr\b`
 - **SWIFT-Active Screener**
-  - `\bSWIFT[\s-]+(Active\s+Screener|Review)\b`
+  - phrase `SWIFT Active Screener` = `\bSWIFT[\s\-\u2010\u2011\u2013]+Active[\s\-\u2010\u2011\u2013]+Screener\b`
+  - phrase `SWIFT Review` = `\bSWIFT[\s\-\u2010\u2011\u2013]+Review\b`
 - **RobotAnalyst**
-  - `\bRobot\s?Analyst\b`
+  - phrase `RobotAnalyst` = `\bRobotAnalyst\b`
+  - phrase `Robot Analyst` = `\bRobot[\s\-\u2010\u2011\u2013]+Analyst\b`
 - **iSoQ**
-  - `\biSoQ\b`
+  - phrase `iSoQ` = `\biSoQ\b`
 - **Miro** (case matters)
   - `\bMiro\s+(board|whiteboard|software|platform|\()`
   - `\bon\s+Miro\b`
   - `\busing\s+Miro\b`
 - **Padlet**
-  - `\bPadlet\b`
+  - phrase `Padlet` = `\bPadlet\b`
 - **Jamboard**
-  - `\bJamboard\b`
+  - phrase `Jamboard` = `\bJamboard\b`
 - **Notion (software)** (case matters)
   - `\bNotion\s+(software|workspace|database|app|\()`
   - `\b(using|in)\s+Notion\b`
 - **Citavi**
-  - `\bCitavi\b`
+  - phrase `Citavi` = `\bCitavi\b`
 - **Paperpile**
-  - `\bPaperpile\b`
+  - phrase `Paperpile` = `\bPaperpile\b`
 - **JabRef**
-  - `\bJabRef\b`
+  - phrase `JabRef` = `\bJabRef\b`
 - **Sciwheel**
-  - `\bSciwheel\b`
+  - phrase `Sciwheel` = `\bSciwheel\b`
 - **LLM chatbot** (case matters)
   - `\bChatGPT`
   - `\bGPT-?[34](\.\d)?o?`
@@ -1626,11 +1636,12 @@ A tool row gets its use from the use words (see the items under Tools): the near
 - **Consensus (AI)** (case matters)
   - `\bConsensus\s+(AI|app|\(https?|\.app)`
 - **Connected Papers** (case matters)
-  - `\bConnected\s+Papers\b`
+  - phrase `Connected Papers` = `\bConnected[\s\-\u2010\u2011\u2013]+Papers\b`
 - **ResearchRabbit**
-  - `\bResearch\s?Rabbit\b`
+  - phrase `ResearchRabbit` = `\bResearchRabbit\b`
+  - phrase `Research Rabbit` = `\bResearch[\s\-\u2010\u2011\u2013]+Rabbit\b`
 - **Litmaps** (case matters)
-  - `\bLitmaps?\b`
+  - phrase `Litmap/Litmaps` = `\b(?:Litmap|Litmaps)\b`
 
 ## Other dimensions
 
@@ -1654,19 +1665,17 @@ Protocol registration (profile 0.10.0, decision by the user)
 **OSF**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bOSF\b`
-    - `\bOpen\s+Science\s+Framework\b`
-    - `\bosf\.io\b`
+  - phrase `OSF` = `\bOSF\b`
+  - phrase `Open Science Framework` = `\bOpen[\s\-\u2010\u2011\u2013]+Science[\s\-\u2010\u2011\u2013]+Framework\b`
+  - phrase `osf.io` = `\bosf\.io\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Other registry**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bINPLASY\b`
-    - `\bResearch\s+Registry\b`
-    - `\bresearchregistry\b`
+  - phrase `INPLASY` = `\bINPLASY\b`
+  - phrase `Research Registry` = `\bResearch[\s\-\u2010\u2011\u2013]+Registry\b`
+  - phrase `researchregistry` = `\bresearchregistry\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Registered or published protocol**: revision 2: "registered and published a peer-reviewed protocol" 0.12.0: "review ... published" matched "a review published in 2012" and "REVIEW published: 12 May 2015": only a review "registered"; "protocol (for this review) ... registered / published" allowed; not "not registered / published"
@@ -1689,9 +1698,8 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **CASP**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bCASP\b`
-    - `\bCritical\s+Appraisal\s+Skills\s+Program(me)?\b`
+  - phrase `CASP` = `\bCASP\b`
+  - phrase `Critical Appraisal Skills Program/Programme` = `\bCritical[\s\-\u2010\u2011\u2013]+Appraisal[\s\-\u2010\u2011\u2013]+Skills[\s\-\u2010\u2011\u2013]+(?:Program|Programme)\b`
 - Not counted when the sentence has:
   - `\b(study\s+|methodological\s+)?quality\s+(was|were)\s+not\s+(assessed|appraised|evaluated)\b` (0.12.0: "study quality was not assessed because ... CASP" is no use)
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -1699,11 +1707,10 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **JBI**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bJBI\b`
-    - `\bQARI\b`
-    - `\bJoanna\s+Briggs\b`
-    - `\bQualitative\s+Findings\s+Critical\s+Appraisal\s+Scale\b`
+  - phrase `JBI` = `\bJBI\b`
+  - phrase `QARI` = `\bQARI\b`
+  - phrase `Joanna Briggs` = `\bJoanna[\s\-\u2010\u2011\u2013]+Briggs\b`
+  - phrase `Qualitative Findings Critical Appraisal Scale` = `\bQualitative[\s\-\u2010\u2011\u2013]+Findings[\s\-\u2010\u2011\u2013]+Critical[\s\-\u2010\u2011\u2013]+Appraisal[\s\-\u2010\u2011\u2013]+Scale\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bBalancing\s+the\s+evidence:\s+incorporating\s+the\s+synthesis\s+of\s+qualitative\s+data`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -1711,17 +1718,15 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **MMAT**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bMMAT\b`
-    - `\bMixed\s+Methods\s+Appraisal\s+Tool\b`
+  - phrase `MMAT` = `\bMMAT\b`
+  - phrase `Mixed Methods Appraisal Tool` = `\bMixed[\s\-\u2010\u2011\u2013]+Methods[\s\-\u2010\u2011\u2013]+Appraisal[\s\-\u2010\u2011\u2013]+Tool\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **COREQ**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bCOREQ\b`
-    - `\bConsolidated\s+criteria\s+for\s+reporting\s+qualitative\s+research\b`
+  - phrase `COREQ` = `\bCOREQ\b`
+  - phrase `Consolidated criteria for reporting qualitative research` = `\bConsolidated[\s\-\u2010\u2011\u2013]+criteria[\s\-\u2010\u2011\u2013]+for[\s\-\u2010\u2011\u2013]+reporting[\s\-\u2010\u2011\u2013]+qualitative[\s\-\u2010\u2011\u2013]+research\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bConsolidated\s+criteria\s+for\s+reporting\s+qualitative\s+research`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -1729,15 +1734,14 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **SRQR**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bSRQR\b`
-    - `\bStandards\s+for\s+Reporting\s+Qualitative\s+Research\b`
+  - phrase `SRQR` = `\bSRQR\b`
+  - phrase `Standards for Reporting Qualitative Research` = `\bStandards[\s\-\u2010\u2011\u2013]+for[\s\-\u2010\u2011\u2013]+Reporting[\s\-\u2010\u2011\u2013]+Qualitative[\s\-\u2010\u2011\u2013]+Research\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Hawker et al.**
 
 - Matches (case ignored):
-  - `\bHawker\b`
+  - phrase `Hawker` = `\bHawker\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bAppraising\s+the\s+evidence:\s+reviewing\s+disparate\s+data\s+systematically`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -1745,9 +1749,8 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **Kmet et al. (QualSyst)**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bKmet\b`
-    - `\bQualSyst\b`
+  - phrase `Kmet` = `\bKmet\b`
+  - phrase `QualSyst` = `\bQualSyst\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bStandard\s+quality\s+assessment\s+criteria\s+for\s+evaluating\s+primary\s+research\s+papers`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -1789,7 +1792,7 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **Walsh & Downe**
 
 - Matches (case ignored):
-  - `\bWalsh\s+(and|&)\s+Downe\b`
+  - phrase `Walsh and/& Downe` = `\bWalsh[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Downe\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bAppraising\s+the\s+quality\s+of\s+qualitative\s+research`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -1807,7 +1810,7 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **Mays & Pope**
 
 - Matches (case ignored):
-  - `\bMays\s+(and|&)\s+Pope\b`
+  - phrase `Mays and/& Pope` = `\bMays[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Pope\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - Any of:
     - `\bAssessing\s+quality\s+in\s+qualitative\s+research`
@@ -1823,7 +1826,7 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **Long et al. (HCPRDU)**
 
 - Matches (case ignored):
-  - `\bHCPRDU\b`
+  - phrase `HCPRDU` = `\bHCPRDU\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bHCPRDU\s+evaluation\s+tool`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -1831,7 +1834,7 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **Letts et al.**: revision 2: tools missed in round 2
 
 - Matches (case ignored):
-  - `\bLetts\b`
+  - phrase `Letts` = `\bLetts\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bGuidelines\s+for\s+critical\s+review\s+form:?\s+qualitative\s+studies`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -1849,9 +1852,8 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **EPHPP**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bEPHPP\b`
-    - `\bEffective\s+Public\s+Health\s+Practice\s+Project\b`
+  - phrase `EPHPP` = `\bEPHPP\b`
+  - phrase `Effective Public Health Practice Project` = `\bEffective[\s\-\u2010\u2011\u2013]+Public[\s\-\u2010\u2011\u2013]+Health[\s\-\u2010\u2011\u2013]+Practice[\s\-\u2010\u2011\u2013]+Project\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Malterud**
@@ -1865,21 +1867,20 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **QuaRT**
 
 - Matches (case matters):
-  - Any of:
-    - `\bQuaRT\b`
-    - `\bQuality\s+of\s+Reporting\s+Tool\b`
+  - phrase `QuaRT` = `\bQuaRT\b`
+  - phrase `Quality of Reporting Tool` = `\bQuality[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+Reporting[\s\-\u2010\u2011\u2013]+Tool\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **RAMESES**
 
 - Matches (case ignored):
-  - `\bRAMESES\b`
+  - phrase `RAMESES` = `\bRAMESES\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Parry & Land**
 
 - Matches (case ignored):
-  - `\bParry\s+(and|&)\s+Land\b`
+  - phrase `Parry and/& Land` = `\bParry[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Land\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Cochrane checklist or tool**
@@ -1897,17 +1898,15 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 **Newcastle-Ottawa Scale**
 
 - Matches (case matters):
-  - Any of:
-    - `\bNewcastle[\s-]+Ottawa\b`
-    - `\bNOS\b`
+  - phrase `Newcastle Ottawa` = `\bNewcastle[\s\-\u2010\u2011\u2013]+Ottawa\b`
+  - phrase `NOS` = `\bNOS\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **QATSDD**
 
 - Matches (case ignored):
-  - Any of:
-    - `\bQATSDD\b`
-    - `\bQuality\s+Assessment\s+Tool\s+for\s+Studies\s+(with|of)\s+Diverse\s+Designs\b`
+  - phrase `QATSDD` = `\bQATSDD\b`
+  - phrase `Quality Assessment Tool for Studies with/of Diverse Designs` = `\bQuality[\s\-\u2010\u2011\u2013]+Assessment[\s\-\u2010\u2011\u2013]+Tool[\s\-\u2010\u2011\u2013]+for[\s\-\u2010\u2011\u2013]+Studies[\s\-\u2010\u2011\u2013]+(?:with|of)[\s\-\u2010\u2011\u2013]+Diverse[\s\-\u2010\u2011\u2013]+Designs\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Dixon-Woods et al. prompts**

@@ -429,8 +429,14 @@ def rulebook(profile_path, items_path):
            "up to 60 characters within the sentence. Phrases (`phrases:` in the "
            "profile, see `methodtrace phrase --help`) are shown as written, with "
            "the pattern they become. A row is counted only in "
-           "the parts of the paper listed in `include_parts` (see General "
-           "rules).", ""]
+           "the parts of the paper listed in `include_parts`, in figures "
+           "those parts cite (`include_cited_floats`; tables are left out, "
+           "although the definitions count tables a part cites, since those "
+           "tables often list the included studies) and, for the dimensions in "
+           "`dimension_sections`, in those sections (see General rules). The "
+           "tool also writes rows for profile entries that no active item "
+           "uses (draft or retired items); the paper x item table counts "
+           "active items only.", ""]
     groups = []
     for item in items:
         if item.get("status") == "retired":

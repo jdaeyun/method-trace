@@ -30,6 +30,14 @@ versions.
     start apart; `run_sets.py` accepts a bundled profile name.
   - Tests: every active item has a `match`; test_cli does not stop
     early when a package import fails.
+  - Docs: the rule book's introduction names `include_cited_floats`,
+    `dimension_sections` and rows of entries no active item uses; the
+    README says which rules are phrases; an outdated comment in
+    items.yaml is fixed.
+  - Tried on the check sets and not changed (no row changed): clauses
+    and `negation_breaks` inside brackets, brackets of the other kind
+    left open inside, reference titles matched with case ignored for
+    case-sensitive items.
 - Negation: `scope_rules.bracket_isolates_negation` (default true, as
   before). With false, a negation in the clause around brackets also
   reaches a match inside them ("Heterogeneity was not assessed (I2)"),

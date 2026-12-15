@@ -329,7 +329,7 @@ paper x item table that others can analyse in their own way.
   import relatively when `__package__` is set, plainly as scripts, so
   both ways keep working; `tests/test_cli.py` imports every module as a
   package. `src/cli.py` is the `methodtrace` command (run, batch, map,
-  profiles; workbook, upgrade-workbook, compare need openpyxl, extra
+  export, rulebook, phrase, profiles; workbook, upgrade-workbook, compare need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
 - `src/citations.py`: citations found through the reference list
   (decision by the user: numbered references are supported too, so that
@@ -417,7 +417,7 @@ paper x item table that others can analyse in their own way.
   change that alters these needs the test and README updated.
 - `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
   (changes in CHANGELOG.md)
-- `tests/`: about 170 test sentences (`python tests/test_matcher.py`), a PDF test,
+- `tests/`: about 300 test sentences (`python tests/test_matcher.py`), a PDF test,
   an XML test, a citation test, annotation, corpus and consistency tests;
   run them all with `python tests/run_all.py`. The test PDF is made at run time by
   `tests/make_pdf.py`, so no PDF is stored in the repository.

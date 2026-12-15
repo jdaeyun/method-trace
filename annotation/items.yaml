@@ -354,9 +354,9 @@ items:
   # around ("Disagreements were resolved by discussion" under Screening).
   # Authors' contributions count when they say who did a step (checking
   # items only; decision by the user, December 2026; stated in the
-  # workbook's How to use sheet). The tool leaves the back matter out
-  # (include_parts), so when these items enter the tool they need their
-  # own parts (Methods + Authors' contributions).
+  # workbook's How to use sheet). The tool reads them for these items
+  # only (dimension_sections in the profile), although it leaves the
+  # back matter out otherwise (include_parts).
   # Planned checks (a protocol: "will be screened by two reviewers") count,
   # as for the other items: the tool reads words and cannot tell "will be"
   # from "were" (decision by the user, items 0.5.1).

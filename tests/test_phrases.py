@@ -57,9 +57,18 @@ for phrase in ["", "   ", "co*de", "[the]", "... quality", "quality ...", "a//b"
         pass
 check("invalid phrases are refused", not bad, bad)
 
-# the bundled profile has no phrases: reading it gives the same profile
+# entries without phrases are read unchanged; a profile without any
+# phrases is read exactly as it is
 raw = yaml.safe_load(PROFILE.read_text(encoding="utf-8"))
-check("a profile without phrases is read unchanged", load_profile(PROFILE) == raw)
+loaded_bundled = load_profile(PROFILE)
+PHRASE_KEYS = {"phrases", "unless_phrases", "near_phrases"}
+changed = [e["name"] for d, entries in raw["dimensions"].items()
+           for e, f in zip(entries, loaded_bundled["dimensions"][d])
+           if not PHRASE_KEYS & set(e) and e != f]
+check("entries without phrases are read unchanged", not changed, changed)
+plain = {k: v for k, v in raw.items() if k != "dimensions"}
+check("parts of the profile without phrases are read unchanged",
+      all(loaded_bundled[k] == v for k, v in plain.items()))
 
 # phrases in each place they are allowed, in a copy of the bundled profile
 profile = yaml.safe_load(PROFILE.read_text(encoding="utf-8"))

@@ -1492,13 +1492,17 @@ A tool row gets its use from the use words (see the items under Tools): the near
 - **NVivo**: "N-Vivo" (revision 2)
   - `\bN-?Vivo(\s*\d+(\.\d+)?)?\b`
 - **ATLAS.ti**
-  - `\bATLAS\.?\s?ti\b`
+  - phrase `ATLAS.ti` = `\bATLAS\.ti\b`
+  - phrase `ATLASti` = `\bATLASti\b`
+  - phrase `ATLAS ti` = `\bATLAS[\s\-\u2010\u2011\u2013]+ti\b`
+  - phrase `ATLAS. ti` = `\bATLAS\.[\s\-\u2010\u2011\u2013]+ti\b`
 - **MAXQDA**
-  - `\bMAXQDA\b`
+  - phrase `MAXQDA` = `\bMAXQDA\b`
 - **Dedoose**
-  - `\bDedoose\b`
+  - phrase `Dedoose` = `\bDedoose\b`
 - **EPPI-Reviewer**
-  - `\bEPPI[-\s]?Reviewer\b`
+  - phrase `EPPIReviewer` = `\bEPPIReviewer\b`
+  - phrase `EPPI Reviewer` = `\bEPPI[\s\-\u2010\u2011\u2013]+Reviewer\b`
 - **Manual**
   - `\bmanual(ly)?\s+cod(ed|ing)\b`
   - `\bcod(ed|ing)\s+(manually|by\s+hand)\b`
@@ -1521,98 +1525,106 @@ A tool row gets its use from the use words (see the items under Tools): the near
 - **Word** (case matters)
   - `\b(Microsoft|MICROSOFT|MS)[\s-]+(Word|WORD)\b`
 - **Covidence**
-  - `\bCovidence\b`
+  - phrase `Covidence` = `\bCovidence\b`
 - **Rayyan**
-  - `\bRayyan\b`
+  - phrase `Rayyan` = `\bRayyan\b`
 - **EndNote** (case matters)
   - `\b(End[Nn]ote|ENDNOTE)(X?\d+)?\b`
 - **Zotero**
-  - `\bZotero\b`
+  - phrase `Zotero` = `\bZotero\b`
 - **Mendeley**
-  - `\bMendeley\b`
+  - phrase `Mendeley` = `\bMendeley\b`
 - **RefWorks**
-  - `\bRef\s?Works\b`
+  - phrase `RefWorks` = `\bRefWorks\b`
+  - phrase `Ref Works` = `\bRef[\s\-\u2010\u2011\u2013]+Works\b`
 - **Reference Manager** (case matters)
-  - `\bReference\s+Manager\b`
+  - phrase `Reference Manager` = `\bReference[\s\-\u2010\u2011\u2013]+Manager\b`
 - **DistillerSR**
-  - `\bDistiller\s?SR\b`
+  - phrase `DistillerSR` = `\bDistillerSR\b`
+  - phrase `Distiller SR` = `\bDistiller[\s\-\u2010\u2011\u2013]+SR\b`
 - **Abstrackr**
-  - `\bAbstrackr\b`
+  - phrase `Abstrackr` = `\bAbstrackr\b`
 - **ASReview**
-  - `\bASReview\b`
+  - phrase `ASReview` = `\bASReview\b`
 - **HyperRESEARCH**: revision 2: names missed in round 2, and the user's list of tools seen since 2016 (RevMan and SPSS left out: quantitative part). Names that are also words need a strict form.
-  - `\bHyper\s?RESEARCH\b`
+  - phrase `HyperRESEARCH` = `\bHyperRESEARCH\b`
+  - phrase `Hyper RESEARCH` = `\bHyper[\s\-\u2010\u2011\u2013]+RESEARCH\b`
 - **EROS** (case matters)
-  - `\bEROS\b`
-  - `\bEarly\s+Review\s+Organi[sz]ing\s+Software\b`
+  - phrase `EROS` = `\bEROS\b`
+  - phrase `Early Review Organising/Organizing Software` = `\bEarly[\s\-\u2010\u2011\u2013]+Review[\s\-\u2010\u2011\u2013]+(?:Organising|Organizing)[\s\-\u2010\u2011\u2013]+Software\b`
 - **Papers (app)** (case matters)
   - `\bPapers\s+(for\s+Mac|app|\d)\b`
   - `\bReadCube(\s+Papers)?\b`
 - **QDA Miner**
-  - `\bQDA\s?Miner\b`
+  - phrase `QDAMiner` = `\bQDAMiner\b`
+  - phrase `QDA Miner` = `\bQDA[\s\-\u2010\u2011\u2013]+Miner\b`
 - **Quirkos**
-  - `\bQuirkos\b`
+  - phrase `Quirkos` = `\bQuirkos\b`
 - **Taguette**
-  - `\bTaguette\b`
+  - phrase `Taguette` = `\bTaguette\b`
 - **QualCoder**
-  - `\bQualCoder\b`
+  - phrase `QualCoder` = `\bQualCoder\b`
 - **RQDA**
-  - `\bRQDA\b`
+  - phrase `RQDA` = `\bRQDA\b`
 - **f4analyse**
-  - `\bf4\s?(analyse|analysis)\b`
+  - phrase `f4analyse/f4analysis` = `\b(?:f4analyse|f4analysis)\b`
+  - phrase `f4 analyse/analysis` = `\bf4[\s\-\u2010\u2011\u2013]+(?:analyse|analysis)\b`
 - **Delve (software)** (case matters)
   - `\bDelve\s+(software|tool|platform|\(|qualitative)`
 - **JBI SUMARI**
-  - `\bSUMARI\b`
+  - phrase `SUMARI` = `\bSUMARI\b`
 - **CADIMA**
-  - `\bCADIMA\b`
+  - phrase `CADIMA` = `\bCADIMA\b`
 - **REDCap**
-  - `\bREDCap\b`
+  - phrase `REDCap` = `\bREDCap\b`
 - **Google Forms / Docs**
-  - `\bGoogle\s+(Forms?|Docs?|Drive)\b`
+  - phrase `Google Form/Forms/Doc/Docs/Drive` = `\bGoogle[\s\-\u2010\u2011\u2013]+(?:Form|Forms|Doc|Docs|Drive)\b`
 - **Microsoft Access** (case matters)
-  - `\bM(icro)?S(oft)?\s+Access\b`
-  - `\bMicrosoft\s+Access\b`
+  - phrase `MS Access` = `\bMS[\s\-\u2010\u2011\u2013]+Access\b`
+  - phrase `Microsoft Access` = `\bMicrosoft[\s\-\u2010\u2011\u2013]+Access\b`
 - **Airtable**
-  - `\bAirtable\b`
+  - phrase `Airtable` = `\bAirtable\b`
 - **SRA (Systematic Review Accelerator)**
-  - `\bSystematic\s+Review\s+Accelerator\b`
-  - `\bSRA[\s-]+(Deduplicator|dedupe|Helper|tools?)\b`
+  - phrase `Systematic Review Accelerator` = `\bSystematic[\s\-\u2010\u2011\u2013]+Review[\s\-\u2010\u2011\u2013]+Accelerator\b`
+  - phrase `SRA Deduplicator/dedupe/Helper/tool/tools` = `\bSRA[\s\-\u2010\u2011\u2013]+(?:Deduplicator|dedupe|Helper|tool|tools)\b`
 - **Deduklick**
-  - `\bDeduklick\b`
+  - phrase `Deduklick` = `\bDeduklick\b`
 - **Nested Knowledge**
-  - `\bNested\s+Knowledge\b`
+  - phrase `Nested Knowledge` = `\bNested[\s\-\u2010\u2011\u2013]+Knowledge\b`
 - **Sysrev**
-  - `\bSysrev\b`
+  - phrase `Sysrev` = `\bSysrev\b`
 - **PICO Portal**
-  - `\bPICO\s?Portal\b`
+  - phrase `PICOPortal` = `\bPICOPortal\b`
+  - phrase `PICO Portal` = `\bPICO[\s\-\u2010\u2011\u2013]+Portal\b`
 - **Colandr**
-  - `\bColandr\b`
+  - phrase `Colandr` = `\bColandr\b`
 - **SWIFT-Active Screener**
-  - `\bSWIFT[\s-]+(Active\s+Screener|Review)\b`
+  - phrase `SWIFT Active Screener` = `\bSWIFT[\s\-\u2010\u2011\u2013]+Active[\s\-\u2010\u2011\u2013]+Screener\b`
+  - phrase `SWIFT Review` = `\bSWIFT[\s\-\u2010\u2011\u2013]+Review\b`
 - **RobotAnalyst**
-  - `\bRobot\s?Analyst\b`
+  - phrase `RobotAnalyst` = `\bRobotAnalyst\b`
+  - phrase `Robot Analyst` = `\bRobot[\s\-\u2010\u2011\u2013]+Analyst\b`
 - **iSoQ**
-  - `\biSoQ\b`
+  - phrase `iSoQ` = `\biSoQ\b`
 - **Miro** (case matters)
   - `\bMiro\s+(board|whiteboard|software|platform|\()`
   - `\bon\s+Miro\b`
   - `\busing\s+Miro\b`
 - **Padlet**
-  - `\bPadlet\b`
+  - phrase `Padlet` = `\bPadlet\b`
 - **Jamboard**
-  - `\bJamboard\b`
+  - phrase `Jamboard` = `\bJamboard\b`
 - **Notion (software)** (case matters)
   - `\bNotion\s+(software|workspace|database|app|\()`
   - `\b(using|in)\s+Notion\b`
 - **Citavi**
-  - `\bCitavi\b`
+  - phrase `Citavi` = `\bCitavi\b`
 - **Paperpile**
-  - `\bPaperpile\b`
+  - phrase `Paperpile` = `\bPaperpile\b`
 - **JabRef**
-  - `\bJabRef\b`
+  - phrase `JabRef` = `\bJabRef\b`
 - **Sciwheel**
-  - `\bSciwheel\b`
+  - phrase `Sciwheel` = `\bSciwheel\b`
 - **LLM chatbot** (case matters)
   - `\bChatGPT`
   - `\bGPT-?[34](\.\d)?o?`
@@ -1626,11 +1638,12 @@ A tool row gets its use from the use words (see the items under Tools): the near
 - **Consensus (AI)** (case matters)
   - `\bConsensus\s+(AI|app|\(https?|\.app)`
 - **Connected Papers** (case matters)
-  - `\bConnected\s+Papers\b`
+  - phrase `Connected Papers` = `\bConnected[\s\-\u2010\u2011\u2013]+Papers\b`
 - **ResearchRabbit**
-  - `\bResearch\s?Rabbit\b`
+  - phrase `ResearchRabbit` = `\bResearchRabbit\b`
+  - phrase `Research Rabbit` = `\bResearch[\s\-\u2010\u2011\u2013]+Rabbit\b`
 - **Litmaps** (case matters)
-  - `\bLitmaps?\b`
+  - phrase `Litmap/Litmaps` = `\b(?:Litmap|Litmaps)\b`
 
 ## Other dimensions
 

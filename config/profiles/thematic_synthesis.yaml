@@ -324,65 +324,65 @@ dimensions:
   tools:
     # "N-Vivo" (revision 2)
     - {name: NVivo, pattern: '\bN-?Vivo(\s*\d+(\.\d+)?)?\b'}
-    - {name: ATLAS.ti, pattern: '\bATLAS\.?\s?ti\b'}
-    - {name: MAXQDA, pattern: '\bMAXQDA\b'}
-    - {name: Dedoose, pattern: '\bDedoose\b'}
-    - {name: EPPI-Reviewer, pattern: '\bEPPI[-\s]?Reviewer\b'}
+    - {name: ATLAS.ti, phrases: ["ATLAS.ti", "ATLASti", "ATLAS ti", "ATLAS. ti"]}
+    - {name: MAXQDA, phrases: ["MAXQDA"]}
+    - {name: Dedoose, phrases: ["Dedoose"]}
+    - {name: EPPI-Reviewer, phrases: ["EPPIReviewer", "EPPI Reviewer"]}
     - {name: Manual, pattern: '\b(manual(ly)?\s+cod(ed|ing)|cod(ed|ing)\s+(manually|by\s+hand)|sticky\s+notes|post-?it|pen\s+and\s+paper|whiteboard|(cod(ed|ing)|completed|done|conducted|carried\s+out)\s+on\s+paper|(cod(ed|ing)|analy[sz](ed|ing|is)|organi[sz](ed|ation|ing))\b[^.;]{0,60}?\bby\s+hand|manual(ly)?\s+(colou?r[\s-]?cod\w*|analy[sz]\w*|synthes\w*)|(analy[sz]ed|synthesi[sz]ed)\s+manually)\b'}
     - {name: Excel / Spreadsheet, pattern: '\b(Excel|EXCEL|excel\s+(spread\s?)?(sheets?|files?|workbooks?|templates?|databases?)|[Ss]pread\s?sheets?|SPREAD\s?SHEETS?|Google\s+[Ss]heets|GOOGLE\s+SHEETS)\b', case_sensitive: true}
     - {name: Word, pattern: '\b(Microsoft|MICROSOFT|MS)[\s-]+(Word|WORD)\b', case_sensitive: true}
-    - {name: Covidence, pattern: '\bCovidence\b'}
-    - {name: Rayyan, pattern: '\bRayyan\b'}
+    - {name: Covidence, phrases: ["Covidence"]}
+    - {name: Rayyan, phrases: ["Rayyan"]}
     - {name: EndNote, pattern: '\b(End[Nn]ote|ENDNOTE)(X?\d+)?\b', case_sensitive: true}
-    - {name: Zotero, pattern: '\bZotero\b'}
-    - {name: Mendeley, pattern: '\bMendeley\b'}
-    - {name: RefWorks, pattern: '\bRef\s?Works\b'}
-    - {name: Reference Manager, pattern: '\bReference\s+Manager\b', case_sensitive: true}
-    - {name: DistillerSR, pattern: '\bDistiller\s?SR\b'}
-    - {name: Abstrackr, pattern: '\bAbstrackr\b'}
-    - {name: ASReview, pattern: '\bASReview\b'}
+    - {name: Zotero, phrases: ["Zotero"]}
+    - {name: Mendeley, phrases: ["Mendeley"]}
+    - {name: RefWorks, phrases: ["RefWorks", "Ref Works"]}
+    - {name: Reference Manager, phrases: ["Reference Manager"], case_sensitive: true}
+    - {name: DistillerSR, phrases: ["DistillerSR", "Distiller SR"]}
+    - {name: Abstrackr, phrases: ["Abstrackr"]}
+    - {name: ASReview, phrases: ["ASReview"]}
     # revision 2: names missed in round 2, and the user's list of tools
     # seen since 2016 (RevMan and SPSS left out: quantitative part).
     # Names that are also words need a strict form.
-    - {name: HyperRESEARCH, pattern: '\bHyper\s?RESEARCH\b'}
-    - {name: EROS, pattern: '\b(EROS|Early\s+Review\s+Organi[sz]ing\s+Software)\b', case_sensitive: true}
+    - {name: HyperRESEARCH, phrases: ["HyperRESEARCH", "Hyper RESEARCH"]}
+    - {name: EROS, phrases: ["EROS", "Early Review Organising/Organizing Software"], case_sensitive: true}
     - {name: Papers (app), pattern: '\b(Papers\s+(for\s+Mac|app|\d)|ReadCube(\s+Papers)?)\b', case_sensitive: true}
-    - {name: QDA Miner, pattern: '\bQDA\s?Miner\b'}
-    - {name: Quirkos, pattern: '\bQuirkos\b'}
-    - {name: Taguette, pattern: '\bTaguette\b'}
-    - {name: QualCoder, pattern: '\bQualCoder\b'}
-    - {name: RQDA, pattern: '\bRQDA\b'}
-    - {name: f4analyse, pattern: '\bf4\s?(analyse|analysis)\b'}
+    - {name: QDA Miner, phrases: ["QDAMiner", "QDA Miner"]}
+    - {name: Quirkos, phrases: ["Quirkos"]}
+    - {name: Taguette, phrases: ["Taguette"]}
+    - {name: QualCoder, phrases: ["QualCoder"]}
+    - {name: RQDA, phrases: ["RQDA"]}
+    - {name: f4analyse, phrases: ["f4analyse/f4analysis", "f4 analyse/analysis"]}
     - {name: Delve (software), pattern: '\bDelve\s+(software|tool|platform|\(|qualitative)', case_sensitive: true}
-    - {name: JBI SUMARI, pattern: '\bSUMARI\b'}
-    - {name: CADIMA, pattern: '\bCADIMA\b'}
-    - {name: REDCap, pattern: '\bREDCap\b'}
-    - {name: Google Forms / Docs, pattern: '\bGoogle\s+(Forms?|Docs?|Drive)\b'}
-    - {name: Microsoft Access, pattern: '\b(M(icro)?S(oft)?\s+Access|Microsoft\s+Access)\b', case_sensitive: true}
-    - {name: Airtable, pattern: '\bAirtable\b'}
-    - {name: SRA (Systematic Review Accelerator), pattern: '\b(Systematic\s+Review\s+Accelerator|SRA[\s-]+(Deduplicator|dedupe|Helper|tools?))\b'}
-    - {name: Deduklick, pattern: '\bDeduklick\b'}
-    - {name: Nested Knowledge, pattern: '\bNested\s+Knowledge\b'}
-    - {name: Sysrev, pattern: '\bSysrev\b'}
-    - {name: PICO Portal, pattern: '\bPICO\s?Portal\b'}
-    - {name: Colandr, pattern: '\bColandr\b'}
-    - {name: SWIFT-Active Screener, pattern: '\bSWIFT[\s-]+(Active\s+Screener|Review)\b'}
-    - {name: RobotAnalyst, pattern: '\bRobot\s?Analyst\b'}
-    - {name: iSoQ, pattern: '\biSoQ\b'}
+    - {name: JBI SUMARI, phrases: ["SUMARI"]}
+    - {name: CADIMA, phrases: ["CADIMA"]}
+    - {name: REDCap, phrases: ["REDCap"]}
+    - {name: Google Forms / Docs, phrases: ["Google Form/Forms/Doc/Docs/Drive"]}
+    - {name: Microsoft Access, phrases: ["MS Access", "Microsoft Access"], case_sensitive: true}
+    - {name: Airtable, phrases: ["Airtable"]}
+    - {name: SRA (Systematic Review Accelerator), phrases: ["Systematic Review Accelerator", "SRA Deduplicator/dedupe/Helper/tool/tools"]}
+    - {name: Deduklick, phrases: ["Deduklick"]}
+    - {name: Nested Knowledge, phrases: ["Nested Knowledge"]}
+    - {name: Sysrev, phrases: ["Sysrev"]}
+    - {name: PICO Portal, phrases: ["PICOPortal", "PICO Portal"]}
+    - {name: Colandr, phrases: ["Colandr"]}
+    - {name: SWIFT-Active Screener, phrases: ["SWIFT Active Screener", "SWIFT Review"]}
+    - {name: RobotAnalyst, phrases: ["RobotAnalyst", "Robot Analyst"]}
+    - {name: iSoQ, phrases: ["iSoQ"]}
     - {name: Miro, pattern: '\bMiro\s+(board|whiteboard|software|platform|\()|\bon\s+Miro\b|\busing\s+Miro\b', case_sensitive: true}
-    - {name: Padlet, pattern: '\bPadlet\b'}
-    - {name: Jamboard, pattern: '\bJamboard\b'}
+    - {name: Padlet, phrases: ["Padlet"]}
+    - {name: Jamboard, phrases: ["Jamboard"]}
     - {name: Notion (software), pattern: '\bNotion\s+(software|workspace|database|app|\()|\b(using|in)\s+Notion\b', case_sensitive: true}
-    - {name: Citavi, pattern: '\bCitavi\b'}
-    - {name: Paperpile, pattern: '\bPaperpile\b'}
-    - {name: JabRef, pattern: '\bJabRef\b'}
-    - {name: Sciwheel, pattern: '\bSciwheel\b'}
+    - {name: Citavi, phrases: ["Citavi"]}
+    - {name: Paperpile, phrases: ["Paperpile"]}
+    - {name: JabRef, phrases: ["JabRef"]}
+    - {name: Sciwheel, phrases: ["Sciwheel"]}
     - {name: LLM chatbot, pattern: '\b(ChatGPT|GPT-?[34](\.\d)?o?|Claude\s+(\d|AI|Sonnet|Opus|Haiku)|Gemini\s+(\d|Pro|AI|Advanced)|Bard\s+\(Google|Copilot\s+\(Microsoft)', case_sensitive: true}
     - {name: Elicit, pattern: '\bElicit\s+(\(|AI|tool|software|platform)|\b(using|via|with)\s+Elicit\b', case_sensitive: true}
     - {name: Consensus (AI), pattern: '\bConsensus\s+(AI|app|\(https?|\.app)', case_sensitive: true}
-    - {name: Connected Papers, pattern: '\bConnected\s+Papers\b', case_sensitive: true}
-    - {name: ResearchRabbit, pattern: '\bResearch\s?Rabbit\b'}
-    - {name: Litmaps, pattern: '\bLitmaps?\b', case_sensitive: true}
+    - {name: Connected Papers, phrases: ["Connected Papers"], case_sensitive: true}
+    - {name: ResearchRabbit, phrases: ["ResearchRabbit", "Research Rabbit"]}
+    - {name: Litmaps, phrases: ["Litmap/Litmaps"], case_sensitive: true}
   guidelines:
     # revision 2: the name written in full. Not by citation number: the
     # ENTREQ paper is also cited for other things (quality, metasynthesis)

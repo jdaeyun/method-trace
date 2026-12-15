@@ -33,5 +33,29 @@ for n, case in enumerate(cases, 1):
     if not ok:
         failed += 1
         print(f"NG {n}: {case['s']} -> {[(r['item'], r['stage'], r['rule'], r.get('use'), r.get('use_rule'), r.get('use_basis')) for r in rows]}")
+# scope_rules.bracket_isolates_negation: true (bundled profile) keeps a
+# negation outside the brackets away from a match inside them; false lets
+# it reach in, within negation_window
+cases_brackets = [
+    ("Heterogeneity was not assessed (I2 or Cochran's Q).", True, False, True),
+    ("Heterogeneity was assessed (I2 or Cochran's Q).", True, False, False),
+    ("Heterogeneity was assessed (I2 was not used).", True, True, True),
+    ("Texts were coded until no new codes were derived (Braun & Clarke, 2006).", False, False, True),
+]
+for flag in (True, False):
+    variant = {**profile, "scope_rules": {**profile["scope_rules"], "bracket_isolates_negation": flag},
+               "dimensions": {**profile["dimensions"],
+                              "test_measures": [{"name": "I2", "pattern": r"\bI2\b"}]}}
+    if flag:
+        variant["scope_rules"].pop("bracket_isolates_negation")   # true is the default
+    for sentence, is_i2, when_true, when_false in cases_brackets:
+        item = "I2" if is_i2 else "Braun & Clarke"
+        rows = [r for r in search([sentence], variant) if r["item"] == item]
+        want = when_true if flag else when_false
+        if len(rows) != 1 or rows[0]["negation_suspected"] != want:
+            failed += 1
+            print(f"NG bracket_isolates_negation {flag}: {sentence} -> "
+                  f"{[r['negation_suspected'] for r in rows]}, expected {want}")
+    cases.extend(cases_brackets)
 print(f"{len(cases) - failed}/{len(cases)} passed")
 sys.exit(1 if failed else 0)

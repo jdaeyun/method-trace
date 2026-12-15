@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- Negation: `scope_rules.bracket_isolates_negation` (default true, as
+  before). With false, a negation in the clause around brackets also
+  reaches a match inside them ("Heterogeneity was not assessed (I2)"),
+  for profiles such as a future meta-analysis profile. The bundled
+  profile sets true; no row changed on the check sets.
 - Phrases (`src/phrases.py`): profile entries can list `phrases`
   (and `unless_phrases`, `near_phrases`) instead of regular expressions;
   they are turned into patterns when the profile is read. `methodtrace

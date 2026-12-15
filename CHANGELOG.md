@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- PDF: labels of a structured abstract set as headings ("Methods" in
+  bold over the abstract's methods) stay in the abstract when the
+  paper's part-heading style is found and the same part's own heading
+  comes later. On the check sets: no cell changed, 17 abstract rows no
+  longer counted as Methods (tuning papers).
 - Zenodo DOI for all versions (10.5281/zenodo.25194295) in
   `CITATION.cff` and the README.
 - `examples/`: four made-up example papers (written for the example,

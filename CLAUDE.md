@@ -178,7 +178,12 @@ paper x item table that others can analyse in their own way.
       different parts on >= 2 pages; a part name in another style is a
       subsection (part unchanged) if a part-style heading comes before
       it and the same part's part-style heading after it. Fonts differ
-      a lot between papers: a looser form lost Methods hits.
+      a lot between papers: a looser form lost Methods hits. In the
+      abstract, or on page 1 before any part, a part name with the same
+      part's part-style heading after it is a label of a structured
+      abstract: part abstract (December 2026, proposed by the user; on
+      the check sets no cell changed, 17 abstract rows left out of
+      Methods).
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the
@@ -363,7 +368,8 @@ paper x item table that others can analyse in their own way.
 - Known PDF reading issues: "re-engagement" and "navigator-provider" lose their
   hyphen; title, authors and affiliations on page 1 are mixed together;
   inline headings ("Theme 1: ... The first theme") are not split off; an
-  abstract with "Methods" on its own line would count as the Methods part.
+  abstract with "Methods" on its own line counts as the Methods part
+  unless the paper's part-heading style is found (see above).
   Papers whose Methods heading has an unusual name ("Review approach") stay in
   the part before it, so their hits are dropped. Check with `--all-parts`.
 - Known dictionary issue: "free codes were grouped into descriptive themes"
@@ -376,12 +382,6 @@ paper x item table that others can analyse in their own way.
 - If a numbered heading is missed, later numbered sections are missed too
   (the order breaks). They stay in the part before them.
 - Patterns are compiled once (`rx` is cached), for batch runs.
-- Ideas from a code review, not done yet:
-  - A structured abstract with "Methods" as a heading line in a PDF still
-    counts as the Methods part. A simple rule ("stay in the abstract until
-    Introduction") fails because structured abstracts often start with
-    "Background". Needs a better idea (e.g. a heading name seen twice); the
-    XML reader does not have this problem.
 - Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
   for checking); PDF tables without a caption on their page.
 - "found" in the batch output is what the tool found. Which items may be

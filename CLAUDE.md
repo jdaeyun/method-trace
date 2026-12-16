@@ -303,6 +303,24 @@ paper x item table that others can analyse in their own way.
     cross; long wrapped cells with no spacing and a first column that
     also wraps; a header of several lines without a rule (only the
     first row); tables without a caption on their page.
+  - Matching in tables (decision by the user, December 2026): the
+    profile key `table_text` (run.TABLE_TEXT; matcher.load_profile
+    refuses other values) is `rows` (default: XML one sentence per
+    `<tr>`, cells joined with " | "; PDF the table's lines as pdfium
+    gives them) or `cells` (`table_grid.cell_units`, used by
+    xml_text and pdf_text float_rows: each header row as one text,
+    each body cell as "row label | column heading: text", a
+    first-column cell only when the rest of its row is empty, each
+    note; a PDF table without cells keeps its lines). For profiles
+    that read an item and its value from different cells (I² in a
+    results table, the protocol table of a target trial emulation).
+    The bundled profile keeps `rows` and does not count tables anyway:
+    every hits file identical on the check sets. With cells, the
+    (paper, table, item) sets of PDF and XML agree better on pdf_e26
+    / e26 (`--all-parts`; private notes). Hits have no cell columns
+    yet: the unit text and the section (table label) say where.
+    Known issue: XML `<break/>` is not a space, so words on two lines
+    of a cell are glued ("theevidence"), in tables.csv too.
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
   one JSON file (format `methodtrace-review`, `schema_version` 1; layout
   in its docstring) and / or, with --html, the viewer with the data
@@ -508,8 +526,8 @@ paper x item table that others can analyse in their own way.
 - Patterns are compiled once (`rx` is cached), for batch runs.
 - Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
   for checking); PDF tables without a caption on their page (neither
-  taken out of the text nor in tables.csv); matching items in table
-  cells (row label + cell as a unit).
+  taken out of the text nor in tables.csv); taking out values
+  (values.csv).
 - "found" in the batch output is what the tool found. Which items may be
   counted as reported without a person's check depends on each item's
   measured error: batch.py --accuracy (compare.py results) writes

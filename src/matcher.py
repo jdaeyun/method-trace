@@ -30,6 +30,9 @@ def load_profile(path):
     """A profile, with its phrases turned into patterns (src/phrases.py)."""
     with open(path, encoding="utf-8") as f:
         profile = yaml.safe_load(f)
+    # how tables become sentences (run.read_paper, table_grid.cell_units)
+    if (profile or {}).get("table_text", "rows") not in ("rows", "cells"):
+        raise SystemExit(f"{path}: table_text must be rows or cells")
     try:
         return expand_phrases(profile)
     except PhraseError as e:

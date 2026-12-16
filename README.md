@@ -294,6 +294,17 @@ The output folder gets:
   13% are inside a larger PDF cell (cells or rows joined). Tables whose
   text is a picture are not read.
 
+  How tables are matched is set in the profile with `table_text`.
+  `rows` (the default, and the bundled profile) reads a table row by
+  row (XML) or line by line (PDF). `cells` matches one unit per body
+  cell, "row label | column heading: cell" ("Pain | I2: 30%"), so an
+  item named in the row label or the heading and its value in the
+  cell are seen together; the PDF units come from the rebuilt cells
+  above. Header rows and notes are units of their own, and a
+  first-column cell is a unit only when the rest of its row is empty
+  (a group row). The bundled profile does not count hits in tables, so
+  this matters only for other profiles or with `--all-parts`.
+
 The items and the hits that count for each are in `annotation/items.yaml`
 (`match`; use `--items` for another file). An item is found if at least
 one hit matches it and is not marked as a possible negation. This is the

@@ -413,13 +413,16 @@ def section_part(title, part, top_level_number):
     return part
 
 
-def extract_sentences(path, tables=None):
+def extract_sentences(path, tables=None, table_text="rows"):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     part is the top-level part of the paper (introduction, methods, ...),
     "other" for a numbered section that is not one of these, or "unknown"
     before the first heading that sets a part. If tables is a list, the
     cells of each table found by layout are added to it (see
-    table_rows)."""
+    table_rows). table_text: "rows" (the lines of a table, as pdfium
+    gives them) or "cells" (table_grid.cell_units of the rebuilt grid:
+    "row label | column heading: cell"; a table without cells keeps
+    its lines)."""
     out = []
     section = ""
     part = "unknown"
@@ -561,9 +564,11 @@ def extract_sentences(path, tables=None):
     flush()
     mark_unheaded_abstract(out)
     mark_table_text(out)
-    out.extend(float_rows(floats, vocab))
+    found = table_rows(floats, vocab) if tables is not None or table_text == "cells" else []
+    out.extend(float_rows(floats, vocab,
+                          [t["cells"] for t in found] if table_text == "cells" else None))
     if tables is not None:
-        tables.extend(table_rows(floats, vocab))
+        tables.extend(found)
     return out
 
 
@@ -830,18 +835,33 @@ def join_heading_lines(flat, styles):
     return out, out_styles
 
 
-def float_rows(floats, vocab):
+def float_rows(floats, vocab, table_cells=None):
     """Rows for the tables and figures found in the running text: the
     caption (split into sentences), then one row per line of the table
     or figure. Part tables_figures; the section is the caption's first
-    line, so a figure cited from the Methods is found by its label."""
+    line, so a figure cited from the Methods is found by its label.
+    table_cells: if given, the cells of each table (from table_rows, in
+    the order of the tables); a table with cells then gives its
+    table_grid.cell_units instead of its lines (notes split into
+    sentences)."""
+    try:
+        from .table_grid import cell_units
+    except ImportError:
+        from table_grid import cell_units
     rows = []
+    tables = iter(table_cells) if table_cells is not None else None
     for fl in floats:
         section = normalise_hyphens(resolve_breaks(fl["label"].replace(BREAK, "-"), vocab))
         caption = normalise_hyphens(resolve_breaks(fl["caption"], vocab).replace(BREAK, "-"))
         texts = [s for _, s in split_sentences(caption)]
-        texts += [normalise_hyphens(resolve_breaks(t, vocab).replace(BREAK, "-"))
-                  for t in fl["lines"]]
+        cells = next(tables) if tables is not None and fl["kind"] == "table" else None
+        if cells:
+            for u in cell_units(cells):
+                texts += ([s for _, s in split_sentences(u["text"])] if u["role"] == "note"
+                          else [u["text"]])
+        else:
+            texts += [normalise_hyphens(resolve_breaks(t, vocab).replace(BREAK, "-"))
+                      for t in fl["lines"]]
         rows += [{"page": fl["page"], "part": "tables_figures", "section": section,
                   "sentence": t, "is_heading": False} for t in texts if t.strip()]
     return rows

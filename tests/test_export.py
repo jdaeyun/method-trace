@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
           code == 0 and (tmp / "new" / "r.html").exists(), out)
     data = json.loads((tmp / "r.json").read_text(encoding="utf-8"))
     check("format and schema version",
-          data["format"] == "methodtrace-review" and data["schema_version"] == 1)
+          data["format"] == "methodtrace-review" and data["schema_version"] == 2)
     check("versions", all(data["versions"].get(k) for k in ("tool", "profile", "items")),
           data["versions"])
     check("four papers", [p["id"] for p in data["papers"]] ==
@@ -78,6 +78,39 @@ with tempfile.TemporaryDirectory() as tmp:
           and b["evidence"][cerqual["negated_evidence"][0]]["negation_suspected"], cerqual)
     check("items carry their definitions",
           all(i["label"] and "reported_if" in i for i in data["items"]))
+    check("evidence rows carry table, row and column (empty in text)",
+          all(e["table"] == e["row"] == e["col"] == "" for p in data["papers"]
+              for e in p["evidence"] if e["part"] != "tables_figures"))
+    check("no values.csv: every paper has an empty values list",
+          all(p["values"] == [] for p in data["papers"]))
+    # a made-up values.csv next to the batch output
+    sys.path.insert(0, str(ROOT / "src"))
+    from values import VALUE_COLUMNS  # noqa: E402
+    made_up = [dict(paper_id="example_a", item="I2", relation="<", value="50", unit="%",
+                    raw="< 50%", source="text", part="methods", section="Synthesis",
+                    sentence="Heterogeneity was low (I2 < 50%).", start="26", end="31"),
+               dict(paper_id="example_c", item="I2", value="87", unit="%", raw="87%",
+                    source="table", table="Table 2", row="4", col="3", row_label="Gamma",
+                    sentence="Gamma | I2: 87%", start="12", end="15")]
+    with open(tmp / "out" / "values.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=VALUE_COLUMNS)
+        w.writeheader()
+        w.writerows({k: r.get(k, "") for k in VALUE_COLUMNS} for r in made_up)
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "v.json")
+    with_values = json.loads((tmp / "v.json").read_text(encoding="utf-8"))
+    vals = {p["id"]: p["values"] for p in with_values["papers"]}
+    check("values.csv rows go to their paper",
+          code == 0 and len(vals["example_a"]) == 1 and len(vals["example_c"]) == 1
+          and vals["example_b"] == [], (out, vals))
+    va = vals["example_a"][0] if vals["example_a"] else {}
+    check("a value keeps its name, relation, number, unit and offsets",
+          va.get("name") == "I2" and va.get("relation") == "<" and va.get("value") == "50"
+          and va.get("sentence", "")[int(va.get("start", 0)):int(va.get("end", 0))] == "< 50%",
+          va)
+    vc = vals["example_c"][0] if vals["example_c"] else {}
+    check("a table value keeps its table, row, column and row label",
+          (vc.get("table"), vc.get("row"), vc.get("col"), vc.get("row_label")) ==
+          ("Table 2", "4", "3", "Gamma"), vc)
     page = (tmp / "new" / "r.html").read_text(encoding="utf-8")
     check("viewer page carries the data",
           '<script id="embedded-data" type="application/json">' in page

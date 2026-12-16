@@ -7,6 +7,23 @@ versions.
 
 ## Unreleased
 
+- Where a table hit is, values in the viewer, relation words (decision
+  by the user):
+  - Hits have three new columns, `table`, `row` and `col` (before
+    `human_judgement`): the table's label and the cell's row and
+    column with `table_text: cells`; the row (XML) or the table only
+    (PDF lines) with `rows`; empty for text. Other columns unchanged
+    (checked: every hits file of the check sets identical apart from
+    the new columns).
+  - `methodtrace export` puts values.csv, when the batch folder has
+    one, in the JSON (`values` per paper) and the evidence rows get
+    table, row and col: `schema_version` 2. The viewer reads 1 and 2
+    and shows the values in a table.
+  - values.csv `relation` now also reads words before the number, as
+    the sign they stand for ("greater than" >, "at least" >=, "no more
+    than" <=, "below" <, "equal to" =, "approximately" ~); the words
+    of the relation do not count in `window`.
+
 - Parts in an item's match (decision by the user): an item's `match`
   in items.yaml may name `parts`, so only hits from those parts of the
   paper count (e.g. an analysis planned in the Methods and one done in

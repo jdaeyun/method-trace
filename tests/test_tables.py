@@ -230,6 +230,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check("without table_text the table row is matched as before",
           [r["sentence"] for r in rows_before if r["item"] == "NVivo"] == ["NVivo | 25%"],
           [r["sentence"] for r in rows_before if r["item"] == "NVivo"])
+    where = [(r["table"], r["row"], r["col"]) for r in rows_cells if r["item"] == "NVivo"]
+    check("hits name the table, row and column of a cell", where == [("Table 1", 4, 2)], where)
+    where = [(r["table"], r["row"], r["col"]) for r in rows_before if r["item"] == "NVivo"]
+    check("hits from table rows name the table and the row", where == [("Table 1", 4, "")], where)
+    path.write_text(tool_xml.replace("</body>", "<p>We used Excel to chart the data.</p></body>"),
+                    encoding="utf-8")
+    _, rows_text = run(profile, path, all_parts=True)
+    where = [(r["table"], r["row"], r["col"]) for r in rows_text if r["sentence"].startswith("We used")]
+    check("hits outside tables leave table, row and column empty",
+          where and all(w == ("", "", "") for w in where), where)
 
     bad = Path(tmp) / "bad.yaml"
     bad.write_text(Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")

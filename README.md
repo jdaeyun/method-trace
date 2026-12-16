@@ -291,7 +291,9 @@ The output folder gets:
   value when its column heading, row label or own text has the name.
   Each row has the value, lower, upper, unit, `relation` (a sign
   written before the number: "I2 > 50%" is a cut-off or bound, not an
-  estimate), the text as written, source (text / table), page, part,
+  estimate; words are given as the sign they stand for: "greater than"
+  >, "at least" >=, "no more than" <=, "approximately" ~; their words
+  do not count in `window`), the text as written, source (text / table), page, part,
   section, the sentence (or the cell as "row label | heading: text")
   with the value's offsets, and for tables the table, caption, row,
   column and row label. Which analysis a value belongs to is not
@@ -325,7 +327,11 @@ The output folder gets:
   above. Header rows and notes are units of their own, and a
   first-column cell is a unit only when the rest of its row is empty
   (a group row). The bundled profile does not count hits in tables, so
-  this matters only for other profiles or with `--all-parts`.
+  this matters only for other profiles or with `--all-parts`. Hits
+  have the columns `table`, `row` and `col`: the table's label and,
+  for a cell, its row and column (with `rows`, the row of an XML table
+  and no column; a PDF table's lines give the table only). They are
+  empty for sentences in the text.
 
   PDF tables without a caption on their page (the part of a long
   table carried over to the next page, or a table set between thin
@@ -398,7 +404,10 @@ before and after. Rows not counted because a negation was suspected are
 shown apart. A person can record a check (agree, disagree, unsure, a
 note) for each paper and item; checks stay in that browser and are
 exported as CSV. `viewer/index.html` also opens a JSON file written with
-`--out`. The JSON (format `methodtrace-review`, `schema_version` 1) is
+`--out`. When the batch folder has `values.csv`, each paper's values
+are in the JSON too, and the viewer shows them in a table under the
+items ("values taken out"). The JSON (format `methodtrace-review`,
+`schema_version` 2; 1 had no values and no table / row / col) is
 described in `src/export_json.py`; other programs can read it too. Both
 files hold sentences from the papers: share them only as the papers'
 licences allow.

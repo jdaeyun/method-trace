@@ -17,7 +17,9 @@ else:                           # run as a script from src/
 COLUMNS = ["paper_id", "file", "page", "part", "section", "dimension", "item", "match", "use",
            "context_before", "sentence", "context_after", "stage", "stage_candidates",
            "rule", "use_candidates", "use_rule", "use_basis", "negation_suspected", "tool_version", "profile_version", "file_sha256",
-           "human_judgement", "memo"]
+           "table", "row", "col", "human_judgement", "memo"]
+# table, row, col: the table (its label) and the cell a hit in a table
+# comes from (run.read_paper rows; row only for a whole table row)
 
 
 @functools.lru_cache(maxsize=None)
@@ -166,7 +168,11 @@ def assign_stage(sentences, i, clause_text, heading, profile, blocks=None, headi
 
 def _row(sentences, i, profile, meta, pages, parts, sec, **fields):
     row = dict.fromkeys(COLUMNS, "")
-    row.update(meta)
+    # meta may carry cells: one dict per sentence with table, row, col
+    cells = meta.get("cells")
+    row.update({k: v for k, v in meta.items() if k != "cells"})
+    if cells:
+        row.update({k: cells[i].get(k, "") for k in ("table", "row", "col")})
     if pages:
         row["page"] = pages[i]
     if parts:

@@ -391,8 +391,13 @@ paper x item table that others can analyse in their own way.
     The bundled profile keeps `rows` and does not count tables anyway:
     every hits file identical on the check sets. With cells, the
     (paper, table, item) sets of PDF and XML agree better on pdf_e26
-    / e26 (`--all-parts`; private notes). Hits have no cell columns
-    yet: the unit text and the section (table label) say where.
+    / e26 (`--all-parts`; private notes). Hits have the columns
+    `table`, `row`, `col` (matcher.COLUMNS; December 2026, decision by
+    the user): table label, and row / column of a cell (cells), the
+    row of an XML table (rows), the table only (PDF lines); empty for
+    text. The readers put them on the sentence dicts; run.run passes
+    them to the matcher as meta["cells"] (one per sentence). Bundled
+    hits identical apart from the new columns.
 - Values (`src/values.py`, decision by the user, December 2026; design
   agreed in the private notes): the tool takes numbers out and does no
   statistics. Profile key `values`: entries with name, pattern (or
@@ -408,19 +413,23 @@ paper x item table that others can analyse in their own way.
   is skipped; an interval right after the number (brackets, or after
   "," / ";" + "95% CI", which may cross a clause delimiter) gives
   lower / upper; "0% to 85%" is a range (value empty). `relation` = a
-  comparison sign right before the number (symbols only; words such as
-  "greater than" are not read). Tables: from the cells (whatever
+  comparison sign right before the number, or words before it given as
+  the sign (`RELATION_WORDS`: "greater than" >, "at least" >=, "no more
+  than" <=, "approximately" ~; December 2026, decision by the user);
+  the relation's words do not count in `window`. Tables: from the cells (whatever
   table_text says), a body cell whose heading, row label (not for the
   first column) or own text has the name; sentence rows from table
   cells are marked `in_table` (xml_text, pdf_text float_rows; notes and
   captions are not) and skipped in the text. Which analysis a value
-  belongs to is not guessed. Not yet in the export JSON. The rule book
+  belongs to is not guessed. In the export JSON (schema 2) and the
+  viewer since December 2026. The rule book
   has a "Values taken out" section. Known limits: superscript citations
   without brackets ("statistic 32.") are taken as values (PDF: not with `pdf_reading.superscripts`); values only
   in figures (forest plots as pictures) are out of reach.
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
-  one JSON file (format `methodtrace-review`, `schema_version` 1; layout
-  in its docstring) and / or, with --html, the viewer with the data
+  one JSON file (format `methodtrace-review`, `schema_version` 2: values
+  from values.csv per paper, table / row / col on evidence; 1 had
+  neither; layout in its docstring) and / or, with --html, the viewer with the data
   inside (`<script id="embedded-data" type="application/json">`, "</"
   escaped). Judgements are made again from the hits with judge.py, so
   they equal paper_item_table.csv; each points to its hit rows, and
@@ -641,8 +650,7 @@ paper x item table that others can analyse in their own way.
 - Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
   for checking); PDF tables without a caption and without rules, and
   captionless tables when `pdf_reading.captionless_tables` is off
-  (neither taken out of the text nor in tables.csv); values in the export
-  JSON and the viewer.
+  (neither taken out of the text nor in tables.csv).
 - "found" in the batch output is what the tool found. Which items may be
   counted as reported without a person's check depends on each item's
   measured error: batch.py --accuracy (compare.py results) writes

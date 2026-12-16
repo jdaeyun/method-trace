@@ -395,7 +395,7 @@ paper x item table that others can analyse in their own way.
     `table`, `row`, `col` (matcher.COLUMNS; December 2026, decision by
     the user): table label, and row / column of a cell (cells), the
     row of an XML table (rows), the table only (PDF lines); empty for
-    text. The readers put them on the sentence dicts; matcher._row
+    text. The readers put them on the sentence dicts; matcher.hit_row
     takes them from the Paper (paper.CELL_FIELDS). An XML table
     without a label is named "Table (no label: SECTION)", from the
     second in a paper "Table (no label 2: SECTION)" (xml_text
@@ -478,7 +478,7 @@ paper x item table that others can analyse in their own way.
   plain digits), pages, sections, parts, headings, the sentence dicts
   of run.read_paper (records) and meta (paper_id, file, file_sha256).
   run.run makes one (`Paper.from_records`) and gives it to search() and
-  citations.citation_rows(); matcher._row takes page, part and
+  citations.citation_rows(); matcher.hit_row takes page, part and
   CELL_FIELDS (table, row, col) from it, so a new per-sentence column
   needs only the reader and matcher.COLUMNS. search() still takes a
   plain list of sentences (tests, matcher.py as a script).
@@ -542,6 +542,12 @@ paper x item table that others can analyse in their own way.
   package. `src/cli.py` is the `methodtrace` command (run, batch, map,
   export, rulebook, phrase, profiles; workbook, upgrade-workbook, compare need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
+- `src/citations.py` uses only public matcher functions (December
+  2026 refactoring): `excluded` (unless / unless_list), `near_ok`,
+  `match_fields` (clause, stage and negation of a match at a position,
+  the same for matches by name in search()) and `hit_row`. A change to
+  how a match is judged goes in match_fields, so both kinds of rows
+  follow it.
 - `src/citations.py`: citations found through the reference list
   (decision by the user: numbered references are supported too, so that
   citations are found in every style; author-year citations are mostly

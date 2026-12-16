@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- Internal: matches by name (search) and by citation (citations.py)
+  share the same steps through public matcher functions (`excluded`,
+  `match_fields`, `hit_row`); citations.py no longer imports private
+  ones. Output unchanged on the check sets.
+
 - XML tables without a label (decision by the user): named "Table (no
   label: SECTION)" after their section, numbered from the second one
   in a paper ("Table (no label 2: SECTION)"), in the hits `table`

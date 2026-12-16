@@ -990,21 +990,25 @@ def float_rows(floats, vocab, table_cells=None):
     for fl in floats:
         section = normalise_hyphens(resolve_breaks(fl["label"].replace(BREAK, "-"), vocab))
         caption = normalise_hyphens(resolve_breaks(fl["caption"], vocab).replace(BREAK, "-"))
-        texts = [(s, False) for _, s in split_sentences(caption)]
+        texts = [(s, False, {}) for _, s in split_sentences(caption)]
         cells = next(tables) if tables is not None and fl["kind"] == "table" else None
+        table = section if fl["kind"] == "table" else ""
         # rows from a table with cells are marked in_table (values.py reads
-        # the cells); notes and captions stay text
+        # the cells); notes and captions stay text. The table, row and
+        # column go to the hits (a table's lines: the table only)
         if cells:
             for u in cell_units(cells):
-                texts += ([(s, False) for _, s in split_sentences(u["text"])]
-                          if u["role"] == "note" else [(u["text"], True)])
+                where = {"table": table, "row": u["row"], "col": u["col"] or ""}
+                texts += ([(s, False, where) for _, s in split_sentences(u["text"])]
+                          if u["role"] == "note" else [(u["text"], True, where)])
         else:
             in_table = fl["kind"] == "table" and bool(fl.get("cells"))
-            texts += [(normalise_hyphens(resolve_breaks(t, vocab).replace(BREAK, "-")), in_table)
+            texts += [(normalise_hyphens(resolve_breaks(t, vocab).replace(BREAK, "-")), in_table,
+                       {"table": table})
                       for t in fl["lines"]]
         rows += [{"page": fl["page"], "part": "tables_figures", "section": section,
-                  "sentence": t, "is_heading": False, "in_table": flag}
-                 for t, flag in texts if t.strip()]
+                  "sentence": t, "is_heading": False, "in_table": flag, **where}
+                 for t, flag, where in texts if t.strip()]
     return rows
 
 

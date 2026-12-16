@@ -85,6 +85,11 @@ details.item[open] > summary::before { content: "\25BE"; }
 .ev .ctx { color: var(--muted); }
 .ev mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
 .ev .how { font-size: 12px; color: var(--muted); }
+table.values { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0; }
+table.values th, table.values td { border-bottom: 1px solid var(--line); padding: 4px 6px;
+  text-align: left; vertical-align: top; }
+table.values td.how { font-size: 12px; color: var(--muted); }
+table.values mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
 .check { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px;
          padding-top: 8px; border-top: 1px dashed var(--line); }
 .check button[aria-pressed=true] { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -151,7 +156,8 @@ function loadText(text, name) {
     let data;
     try { data = JSON.parse(text); } catch (err) { return fail("This file is not JSON."); }
     if (data.format !== "methodtrace-review") return fail("This JSON was not written by methodtrace export.");
-    if (data.schema_version !== 1) return fail(data.schema_version > 1 ?
+    // schema 1: no values, no table / row / col; 2: both
+    if (data.schema_version !== 1 && data.schema_version !== 2) return fail(data.schema_version > 2 ?
       "This file is from a newer MethodTrace (schema " + data.schema_version + "). Update the viewer." :
       "This file has no schema version this viewer knows.");
     if (!Array.isArray(data.papers) || !data.papers.length) return fail("This file has no papers.");
@@ -226,7 +232,8 @@ function marked(sentence, spans) {
   return frag;
 }
 function evidenceCard(ev, kind) {
-  const where = [ev.part, ev.section, ev.page !== "" && ev.page != null ? "p. " + ev.page : ""]
+  const where = [ev.part, ev.section, ev.page !== "" && ev.page != null ? "p. " + ev.page : "",
+                 ev.row ? "row " + ev.row : "", ev.col ? "column " + ev.col : ""]
     .filter(Boolean).join(" · ");
   const how = [ev.item && "matched: " + ev.item,
                ev.use && "use: " + ev.use + (ev.use_basis ? " (" + ev.use_basis + ")" : ""),
@@ -238,6 +245,26 @@ function evidenceCard(ev, kind) {
       el("span", {}, marked(ev.sentence, ev.spans)),
       ev.context_after ? el("span", { class: "ctx" }, " " + ev.context_after) : null),
     how ? el("div", { class: "how" }, how) : null);
+}
+function valuesBlock(values) {
+  // values taken out (values.csv); text only, nothing computed here
+  const head = ["Name", "Value", "Interval", "Unit", "Where", "Text"];
+  const rows = values.map((v) => {
+    const where = v.source === "table"
+      ? [v.table, v.row_label || (v.row ? "row " + v.row : ""), v.col ? "column " + v.col : ""]
+      : [v.part, v.section];
+    if (v.page !== "" && v.page != null) where.push("p. " + v.page);
+    const s = Number(v.start), e = Number(v.end);
+    const text = Number.isInteger(s) && Number.isInteger(e) && e > s && v.start !== ""
+      ? marked(v.sentence, [[s, e]]) : v.sentence;
+    return el("tr", {},
+      el("td", {}, v.name), el("td", {}, (v.relation ? v.relation + " " : "") + (v.value || "")),
+      el("td", {}, v.lower !== "" || v.upper !== "" ? (v.lower || "?") + " to " + (v.upper || "?") : ""),
+      el("td", {}, v.unit), el("td", { class: "how" }, where.filter(Boolean).join(" · ")),
+      el("td", {}, text));
+  });
+  return el("table", { class: "values" },
+    el("thead", {}, el("tr", {}, ...head.map((h) => el("th", {}, h)))), el("tbody", {}, ...rows));
 }
 function statusChip(r) {
   if (r.found) return el("span", { class: "chip found" }, "found");
@@ -351,6 +378,7 @@ function renderPaper() {
     }
     if (!groups.size) out.push(el("p", { class: "empty" }, "No item to show with this filter."));
     for (const [g, blocks] of groups) out.push(el("h3", {}, g.replace(/_/g, " ")), ...blocks);
+    if (p.values && p.values.length) out.push(el("h3", {}, "values taken out"), valuesBlock(p.values));
   }
   out.push(el("p", { class: "note" }, "Found = the tool found matching sentences. Whether an item may be ",
     "counted as reported without a person's check depends on its measured accuracy (the tier)."));

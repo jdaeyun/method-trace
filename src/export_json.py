@@ -9,13 +9,13 @@ Usage:
 a browser by itself (no server, nothing uploaded).
 
 BATCH_FOLDER is the output folder of src/batch.py (papers.csv,
-item_tiers.csv, hits/). The judgement is made again from the hits with
+item_tiers.csv, hits/, and values.csv when the profile takes values out). The judgement is made again from the hits with
 the rule of src/judge.py, so it is the same as in paper_item_table.csv,
 and each judgement points to the hit rows behind it.
 
-The JSON (format "methodtrace-review", schema_version 1):
+The JSON (format "methodtrace-review", schema_version 2):
 
-    {"format": "methodtrace-review", "schema_version": 1,
+    {"format": "methodtrace-review", "schema_version": 2,
      "versions": {"tool": ..., "profile": ..., "items": ...},
      "items": [{"id", "label", "group", "reported_if", "not_if",
                 "person_decides", "modes": [{"mode", "column", "tier"}]}],
@@ -25,8 +25,14 @@ The JSON (format "methodtrace-review", schema_version 1):
                                "spans": [[start, end], ...], "use",
                                "use_basis", "use_rule", "rule",
                                "negation_suspected", "part", "section",
-                               "page", "context_before", "sentence",
+                               "page", "table", "row", "col",
+                               "context_before", "sentence",
                                "context_after"}],
+                 "values": [{"name", "relation", "value", "lower",
+                             "upper", "unit", "raw", "source", "page",
+                             "part", "section", "sentence", "start",
+                             "end", "table", "table_caption", "row",
+                             "col", "row_label"}],
                  "results": [{"item_id", "mode", "column", "found",
                               "tier", "evidence": [ids],
                               "negated_evidence": [ids]}]}]}
@@ -34,6 +40,10 @@ The JSON (format "methodtrace-review", schema_version 1):
 spans are character offsets of the matched words in "sentence" (end not
 included). negated_evidence lists rows that match the item but were not
 counted because a negation was suspected; a person may want to read them.
+table, row and col say where a hit from a table is (empty for text).
+values are the rows of values.csv for the paper (empty without it);
+numbers stay as the text values.csv has, and start / end are offsets
+in "sentence". Schema 1 had no values and no table, row, col.
 
 The JSON holds sentences from the papers: keep it out of public
 repositories unless the licences of the papers allow it.
@@ -58,7 +68,10 @@ else:                           # run as a script: python src/export_json.py
     from judge import column_name, found_rows, judged_items, modes  # noqa: E402
     from version import __version__  # noqa: E402
 
-FORMAT, SCHEMA_VERSION = "methodtrace-review", 1
+FORMAT, SCHEMA_VERSION = "methodtrace-review", 2
+VALUE_FIELDS = ("relation", "value", "lower", "upper", "unit", "raw", "source", "page",
+                "part", "section", "sentence", "start", "end", "table", "table_caption",
+                "row", "col", "row_label")
 # the browser viewer: viewer/ next to src/ (repository), or
 # methodtrace/viewer/ (installed with pipx / pip)
 VIEWER = next((p for p in (HERE.parent / "viewer" / "index.html",
@@ -104,6 +117,11 @@ def export(folder, items_path=DEFAULT_ITEMS):
     if (folder / "item_tiers.csv").exists():
         tiers = {r["column"]: r["tier"] for r in read_csv(folder / "item_tiers.csv")}
     papers_csv = read_csv(folder / "papers.csv")
+    values = {}
+    if (folder / "values.csv").exists():
+        for v in read_csv(folder / "values.csv"):
+            values.setdefault(v["paper_id"], []).append(
+                dict({"name": v.get("item", "")}, **{k: v.get(k, "") for k in VALUE_FIELDS}))
     versions = {"tool": papers_csv[0]["tool_version"] if papers_csv else __version__,
                 "profile": papers_csv[0].get("profile_version", "") if papers_csv else "",
                 "items": str(items_file.get("version", ""))}
@@ -130,7 +148,9 @@ def export(folder, items_path=DEFAULT_ITEMS):
                 "use_rule": r.get("use_rule", ""), "rule": r.get("rule", ""),
                 "negation_suspected": is_true(r.get("negation_suspected")),
                 "part": r.get("part", ""), "section": r.get("section", ""),
-                "page": r.get("page", ""), "context_before": r.get("context_before", ""),
+                "page": r.get("page", ""), "table": r.get("table", ""),
+                "row": r.get("row", ""), "col": r.get("col", ""),
+                "context_before": r.get("context_before", ""),
                 "sentence": r.get("sentence", ""), "context_after": r.get("context_after", ""),
             })
         results = []
@@ -154,6 +174,7 @@ def export(folder, items_path=DEFAULT_ITEMS):
             "methods_words": int(p["methods_words"]) if str(p.get("methods_words", "")).isdigit()
             else None,
             "error": p.get("error", ""), "evidence": evidence, "results": results,
+            "values": values.get(pid, []),
         })
     return {"format": FORMAT, "schema_version": SCHEMA_VERSION, "versions": versions,
             "items": out_items, "papers": out_papers}

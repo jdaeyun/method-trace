@@ -22,9 +22,12 @@ brackets ("(95% CI 60-85)", "[0.7, 0.9]") or after a comma or
 semicolon ("75%, 95% CI 60 to 85", "48%; 95% CI 20-70", across a
 clause delimiter): lower and upper. "from 0% to 85%" (number to
 number) is a range: value empty, lower and upper given. `relation` is
-the comparison sign written right before the number ("I2 > 50%": a
-bound or cut-off, not an estimate; "=" when written); words such as
-"greater than" are not read.
+the comparison written right before the number ("I2 > 50%": a
+bound or cut-off, not an estimate; "=" when written): a sign as
+written, or words given as a sign (RELATION_WORDS: "greater than" >,
+"at least" >=, "no more than" <=, "approximately" ~ ...). The words of
+the relation do not count in `window` ("I2 was greater than or equal
+to 50%").
 
 In tables (the cells of run.read_paper's tables, whatever table_text
 says), a body cell gives a value if the name is in its column heading,
@@ -61,6 +64,23 @@ CITATION = re.compile(r"\[\s*\d+(?:\s*[,\u2013\u2014-]\s*\d+)*\s*\]")
 # a comparison sign written right before the number ("I2 > 50%"): the
 # value is then a bound or a cut-off, not an estimate (column relation)
 RELATION = re.compile(r"(<=|>=|[<>\u2264\u2265=\u2248~])\s*$")
+# the same in words, as the sign they stand for; longer phrases first
+# (the earliest start wins: "no less than" before "less than")
+RELATION_WORDS = [
+    (">=", r"greater than or equal to|more than or equal to|higher than or equal to"
+           r"|at least|no less than|not less than|no lower than|not lower than"
+           r"|no fewer than|not fewer than"),
+    ("<=", r"less than or equal to|lower than or equal to|smaller than or equal to"
+           r"|at most|no more than|not more than|no greater than|not greater than"
+           r"|no higher than|not higher than|not exceeding"),
+    (">", r"greater than|more than|higher than|larger than|above|over|exceeding|exceeded"),
+    ("<", r"less than|lower than|smaller than|fewer than|below|under"),
+    ("=", r"equal to|equals|equalled|equaled"),
+    ("~", r"approximately|about|around|roughly|circa|nearly"),
+]
+RELATION_WORD = re.compile(
+    r"(?<![\w-])(?:" + "|".join(f"(?P<r{i}>{words})" for i, (_, words) in
+                                 enumerate(RELATION_WORDS)) + r")\s+$", re.IGNORECASE)
 
 
 def number_regex(decimal_comma=False):
@@ -182,7 +202,8 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
         v = reader.read(masked, n.end(), end)
         if not v:
             continue
-        between = masked[n.end():v["start"]]
+        # the words of a relation ("greater than") do not count in window
+        between = masked[n.end():max(n.end(), relation_span(masked, v["start"])[1])]
         if len(WORD.findall(between)) > window or v["start"] in used:
             continue
         used.add(v["start"])
@@ -190,11 +211,26 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
     return out
 
 
-def relation(text, start):
-    """The comparison sign right before a number ("<", ">=", "\u2264"),
-    "=" included, or ""."""
+def relation_span(text, start):
+    """The comparison right before a number at start: (sign, where it
+    starts), or ("", start). A sign as written ("<", ">=", "\u2264",
+    "=" included); words as the sign they stand for ("greater than" >)."""
     m = RELATION.search(text[max(0, start - 4):start])
-    return m.group(1) if m else ""
+    if m:
+        return m.group(1), max(0, start - 4) + m.start(1)
+    lead = max(0, start - 40)
+    # search with pos, not a slice: the look-behind sees the letter
+    # before lead ("hangover 5" is not "over")
+    m = RELATION_WORD.search(text, lead, start)
+    if m:
+        k = next(i for i in range(len(RELATION_WORDS)) if m.group(f"r{i}"))
+        return RELATION_WORDS[k][0], m.start()
+    return "", start
+
+
+def relation(text, start):
+    """The comparison right before a number (see relation_span), or ""."""
+    return relation_span(text, start)[0]
 
 
 def value_row(entry, v, text, **fields):

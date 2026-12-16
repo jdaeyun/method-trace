@@ -130,6 +130,9 @@ def run(profile_path, pdf_path, all_parts=False, tables=None, values=None):
                 file_sha256=file_sha256(pdf_path))
     if want_values:
         values.extend(extract_values(items, tables, profile, meta))
+    # the table cell each sentence comes from (hits columns table, row, col)
+    cells = [{k: x.get(k, "") for k in ("table", "row", "col")} for x in items]
+    meta["cells"] = cells if any(c["table"] for c in cells) else None
     # Search only the sentences whose rows would be kept (for speed; all
     # sentences are still context). The output is the same.
     cited = cited_floats(sentences, parts, profile)

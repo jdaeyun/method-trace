@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- XML tables without a label (decision by the user): named "Table (no
+  label: SECTION)" after their section, numbered from the second one
+  in a paper ("Table (no label 2: SECTION)"), in the hits `table`
+  column, tables.csv and values.csv. Before, the name was empty. The
+  `section` column is unchanged. On the check sets: 31 papers, only
+  the table name changed (no hit counted for an item changed).
+
 - Internal: profile options (table_text, pdf_reading, scope_rules)
   have their names, defaults and checks in one place
   (src/profile_options.py). One change in behaviour: a profile with

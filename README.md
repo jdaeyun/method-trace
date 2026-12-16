@@ -331,7 +331,10 @@ The output folder gets:
   have the columns `table`, `row` and `col`: the table's label and,
   for a cell, its row and column (with `rows`, the row of an XML table
   and no column; a PDF table's lines give the table only). They are
-  empty for sentences in the text.
+  empty for sentences in the text. An XML table without a label is
+  named "Table (no label: SECTION)" after the section it stands in,
+  numbered from the second one in a paper ("Table (no label 2:
+  SECTION)"); the same name is used in tables.csv and values.csv.
 
   PDF tables without a caption on their page (the part of a long
   table carried over to the next page, or a table set between thin

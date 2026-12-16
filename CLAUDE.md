@@ -396,7 +396,11 @@ paper x item table that others can analyse in their own way.
     the user): table label, and row / column of a cell (cells), the
     row of an XML table (rows), the table only (PDF lines); empty for
     text. The readers put them on the sentence dicts; matcher._row
-    takes them from the Paper (paper.CELL_FIELDS). Bundled hits
+    takes them from the Paper (paper.CELL_FIELDS). An XML table
+    without a label is named "Table (no label: SECTION)", from the
+    second in a paper "Table (no label 2: SECTION)" (xml_text
+    `table_name`; decision by the user, December 2026), in hits,
+    tables.csv and values.csv; the section column stays the section. Bundled hits
     identical apart from the new columns.
 - Values (`src/values.py`, decision by the user, December 2026; design
   agreed in the private notes): the tool takes numbers out and does no

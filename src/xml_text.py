@@ -311,6 +311,21 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
             out.append(row)
 
     seen_tables = set()
+    unlabelled = {}       # id of a <table-wrap> without a label -> its name
+
+    def table_name(f, label, section):
+        """A table's name: its label, or for a table without one "Table
+        (no label: section)", numbered from the second in the paper
+        ("Table (no label 2: section)"; decision by the user)."""
+        if label:
+            return normalise_hyphens(label)
+        if id(f) not in unlabelled:
+            n = len(unlabelled) + 1
+            number = f" {n}" if n > 1 else ""
+            where = normalise_hyphens(section).strip()
+            unlabelled[id(f)] = (f"Table (no label{number}: {where})" if where
+                                 else f"Table (no label{number})")
+        return unlabelled[id(f)]
 
     def floats(el, section):
         """Tables and figures inside el: caption sentences, then one row per
@@ -321,10 +336,11 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
                 continue
             label = text_of(find(f, "label")) if find(f, "label") is not None else ""
             sec = label or section
+            table = table_name(f, label, section) if name == "table-wrap" else ""
             if tables is not None and name == "table-wrap" and id(f) not in seen_tables:
                 seen_tables.add(id(f))
                 cap = find(f, "caption")
-                tables.append(dict(table=normalise_hyphens(label), page="",
+                tables.append(dict(table=table, page="",
                                    caption=normalise_hyphens(text_of(cap, skip=set()))
                                    if cap is not None else "",
                                    cells=table_cells_xml(f)))
@@ -339,7 +355,7 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
                 for u in cell_units(table_cells_xml(f)):
                     out.append(dict(page="", part="tables_figures", section=sec,
                                     sentence=u["text"], is_heading=False, in_table=True,
-                                    table=normalise_hyphens(label), row=u["row"],
+                                    table=table, row=u["row"],
                                     col=u["col"] or ""))
             n_tr = 0
             for tr in (f.iter() if table_text != "cells" or name != "table-wrap" else ()):
@@ -351,7 +367,7 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
                     if row:
                         out.append(dict(page="", part="tables_figures", section=sec,
                                         sentence=row, is_heading=False, in_table=True,
-                                        table=normalise_hyphens(label), row=n_tr, col=""))
+                                        table=table, row=n_tr, col=""))
             for fn in f.iter():
                 if local(fn.tag) == "table-wrap-foot":
                     add(text_of(fn, skip=set()), "tables_figures", sec)

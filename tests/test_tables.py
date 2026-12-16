@@ -251,6 +251,34 @@ with tempfile.TemporaryDirectory() as tmp:
         refused = True
     check("a profile with another table_text is refused", refused)
 
+# XML tables without a label (decision by the user): "Table (no label:
+# section)", numbered from the second in the paper
+UNLABELLED = """<?xml version="1.0" encoding="UTF-8"?>
+<article><front><article-meta><title-group><article-title>Made up</article-title></title-group></article-meta></front>
+<body><sec><title>Methods</title><p>We searched two databases.</p>
+<sec><title>Search strategy</title>
+<table-wrap id="s1"><table><tr><td>Database</td><td>Terms</td></tr>
+<tr><td>MEDLINE</td><td>qualitative AND synthesis</td></tr></table></table-wrap>
+<table-wrap id="s2"><table><tr><td>Software</td><td>NVivo</td></tr></table></table-wrap>
+</sec></sec>
+<sec><title>Results</title><p>See Table 1.</p>
+<table-wrap id="t1"><label>Table 1</label><table><tr><td>Study</td><td>Year</td></tr></table></table-wrap>
+</sec></body></article>
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "unlabelled.xml"
+    path.write_text(UNLABELLED, encoding="utf-8")
+    found = []
+    extract_sentences_xml(path, tables=found)
+    check("XML tables without a label get a name with their section, numbered from the second",
+          [t["table"] for t in found] == ["Table (no label: Search strategy)",
+                                          "Table (no label 2: Search strategy)", "Table 1"],
+          [t["table"] for t in found])
+    _, unl_rows = run(load_profile(resolve_profile("thematic_synthesis")), path, all_parts=True)
+    where = [(r["table"], r["row"], r["section"]) for r in unl_rows if r["item"] == "NVivo"]
+    check("hits name the unlabelled table; the section stays the section",
+          where == [("Table (no label 2: Search strategy)", 1, "Search strategy")], where)
+
 # Paper.row_fields: where a sentence comes from, for the hits columns
 from paper import Paper  # noqa: E402
 

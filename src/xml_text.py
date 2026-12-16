@@ -15,11 +15,11 @@ import xml.etree.ElementTree as ET
 if __package__:
     from .pdf_text import (METHODS_LIKE, top_level_part, REFERENCE_TITLES, common_part,
                            normalise_hyphens, split_sentences)
-    from .table_grid import label_cells
+    from .table_grid import cell_units, label_cells
 else:
     from pdf_text import (METHODS_LIKE, top_level_part, REFERENCE_TITLES, common_part,
                           normalise_hyphens, split_sentences)
-    from table_grid import label_cells
+    from table_grid import cell_units, label_cells
 
 # sec-type values used in JATS, and the part each one starts
 SEC_TYPES = {
@@ -275,12 +275,15 @@ def table_cells_xml(wrap):
     return cells
 
 
-def extract_sentences_xml(path, tables=None):
+def extract_sentences_xml(path, tables=None, table_text="rows"):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     Parts are as in pdf_text, plus "title" for the article title. Headings
     inside the abstract ("Methods" in a structured abstract) do not change
     the part. If tables is a list, the cells of each table are added to
-    it: dicts with table (label), caption and cells (table_cells_xml)."""
+    it: dicts with table (label), caption and cells (table_cells_xml).
+    table_text: "rows" (one sentence per table row, cells joined with
+    " | ") or "cells" (table_grid.cell_units: "row label | column
+    heading: cell")."""
     root = ET.parse(path).getroot()
     if local(root.tag) != "article":
         # NCBI efetch wraps articles: <pmc-articleset><article>...
@@ -330,7 +333,11 @@ def extract_sentences_xml(path, tables=None):
             caption = find(f, "caption")
             if caption is not None:
                 add(text_of(caption, skip=set()), "tables_figures", sec)
-            for tr in f.iter():
+            if table_text == "cells" and name == "table-wrap":
+                for u in cell_units(table_cells_xml(f)):
+                    out.append(dict(page="", part="tables_figures", section=sec,
+                                    sentence=u["text"], is_heading=False))
+            for tr in (f.iter() if table_text != "cells" or name != "table-wrap" else ()):
                 if local(tr.tag) == "tr":
                     cells = [text_of(c, skip=set()) for c in tr
                              if local(c.tag) in ("td", "th")]

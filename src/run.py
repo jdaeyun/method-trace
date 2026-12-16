@@ -56,18 +56,24 @@ def resolve_profile(name):
 XML_SUFFIXES = {".xml", ".nxml"}
 
 
-def read_paper(path, tables=None):
+TABLE_TEXT = ("rows", "cells")
+
+
+def read_paper(path, tables=None, table_text="rows"):
     """Sentences of a paper: JATS XML by file name ending, PDF otherwise.
     If tables is a list, the paper's tables (with their cells) are added
-    to it."""
+    to it. table_text: how tables become sentences, "rows" or "cells"
+    (profile key `table_text`; see table_grid.cell_units)."""
+    if table_text not in TABLE_TEXT:
+        raise ValueError(f"table_text must be one of {', '.join(TABLE_TEXT)}, not {table_text!r}")
     if Path(path).suffix.lower() in XML_SUFFIXES:
-        return extract_sentences_xml(path, tables=tables)
+        return extract_sentences_xml(path, tables=tables, table_text=table_text)
     # pypdfium2 is needed only for PDFs: XML runs work without it
     if __package__:
         from .pdf_text import extract_sentences
     else:
         from pdf_text import extract_sentences
-    return extract_sentences(path, tables=tables)
+    return extract_sentences(path, tables=tables, table_text=table_text)
 
 
 TABLE_COLUMNS = ["paper_id", "table", "page", "row", "col", "row_span", "col_span",
@@ -91,7 +97,7 @@ def run(profile_path, pdf_path, all_parts=False, tables=None):
     tables is a list, the paper's tables are added to it (read_paper)."""
     profile = (profile_path if isinstance(profile_path, dict)
                else load_profile(resolve_profile(profile_path)))
-    items = read_paper(pdf_path, tables=tables)
+    items = read_paper(pdf_path, tables=tables, table_text=profile.get("table_text") or "rows")
     pdf_path = Path(pdf_path)
     sentences = [x["sentence"] for x in items]
     parts = [x["part"] for x in items]

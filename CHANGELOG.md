@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- Table cells as the unit of matching (decision by the user): a
+  profile with `table_text: cells` matches one unit per table body
+  cell, "row label | column heading: cell" (`table_grid.cell_units`),
+  instead of whole rows (XML) or lines (PDF), so that an item named in
+  the row label or the column heading is seen with the value in its
+  cell. PDF units come from the rebuilt table cells. Header rows and
+  notes are units of their own; a first-column cell is a unit only in
+  a row that is otherwise empty. The default (`rows`) and the bundled
+  profile are unchanged (every hits file identical on the check sets).
+  A profile with another value is refused.
 - Table cells (decision by the user): `methodtrace batch --tables`
   writes `tables.csv`, one row per table cell with its row, column,
   spans, role (header / body / note), column heading, row label, text

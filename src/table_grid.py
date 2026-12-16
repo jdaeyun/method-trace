@@ -285,3 +285,40 @@ def continue_table(first, cells):
     body = [dict(c, role="body" if c["role"] == "header" else c["role"]) for c in cells]
     out = label_cells(copies + body)
     return [c for c in out if c["row"] > -500]
+
+
+def cell_units(cells):
+    """The texts a profile with `table_text: cells` matches in a table
+    (decision by the user, December 2026), so that an item and its value
+    are seen together even when they sit in different cells: each header
+    row as one text (cells joined with " | "); each body cell as "row
+    label | column heading: text" (parts left out when empty); a
+    first-column cell only when the rest of its row is empty (a group
+    row such as "Primary outcomes", or a table of one column), since
+    otherwise it is the label of the other cells; each note. Dicts with
+    text, row, col (0 for a header row) and role, in reading order."""
+    units = []
+    for r in sorted({c["row"] for c in cells if c["role"] == "header"}):
+        row = sorted((c for c in cells if c["role"] == "header" and c["row"] == r),
+                     key=lambda c: c["col"])
+        text = " | ".join(c["text"] for c in row if c["text"])
+        if text:
+            units.append(dict(text=text, row=r, col=0, role="header"))
+    body = sorted((c for c in cells if c["role"] == "body" and c["text"]),
+                  key=lambda c: (c["row"], c["col"]))
+    filled = {r for c in body if c["col"] > 1
+              for r in range(c["row"], c["row"] + c["row_span"])}
+    for c in body:
+        if c["col"] == 1:
+            if not any(r in filled for r in range(c["row"], c["row"] + c["row_span"])):
+                units.append(dict(text=c["text"], row=c["row"], col=1, role="body"))
+            continue
+        head = c["header"].rstrip(": ")
+        text = f"{head}: {c['text']}" if head else c["text"]
+        if c["row_label"]:
+            text = f"{c['row_label']} | {text}"
+        units.append(dict(text=text, row=c["row"], col=c["col"], role="body"))
+    units += [dict(text=c["text"], row=c["row"], col=c["col"], role="note")
+              for c in sorted(cells, key=lambda c: (c["row"], c["col"]))
+              if c["role"] == "note" and c["text"]]
+    return units

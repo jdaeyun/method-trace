@@ -170,6 +170,65 @@ with tempfile.TemporaryDirectory() as tmp:
           g.get((4, 3), {}).get("text") == "87%" and g[(4, 3)]["header"] == "I2"
           and g[(4, 3)]["row_label"] == "Gamma",
           [(c["row"], c["col"], c["text"], c["header"]) for c in cells])
+    texts = [s["sentence"] for s in extract_sentences(pdf, table_text="cells")]
+    check("PDF table_text cells: the grid's cells instead of the lines",
+          "Gamma | I2: 87%" in texts and "Beta | Year: 2003" in texts
+          and "Study | Year | I2" in texts and "Alpha 2001 45%" not in texts, texts)
+
+# 9. Cells as the unit of matching (profile key table_text: cells)
+from table_grid import cell_units, label_cells  # noqa: E402
+from run import resolve_profile, run  # noqa: E402
+from matcher import load_profile  # noqa: E402
+
+
+def cell(row, col, text, role="body", row_span=1, col_span=1):
+    return dict(row=row, col=col, row_span=row_span, col_span=col_span, role=role, text=text)
+
+
+units = cell_units(label_cells([
+    cell(1, 1, "Outcome", "header"), cell(1, 2, "N:", "header"), cell(1, 3, "I2", "header"),
+    cell(2, 1, "Primary outcomes", col_span=3),
+    cell(3, 1, "Pain", row_span=2), cell(3, 2, "120"), cell(3, 3, "30%"),
+    cell(4, 2, "80"), cell(4, 3, ""),
+    cell(5, 1, "I2, heterogeneity.", "note", col_span=3)]))
+check("cell units: header row, group row, label | heading: cell, note",
+      [u["text"] for u in units] == ["Outcome | N: | I2", "Primary outcomes", "Pain | N: 120",
+                                     "Pain | I2: 30%", "Pain | N: 80", "I2, heterogeneity."],
+      [u["text"] for u in units])
+check("cell units keep row, column and role",
+      (units[3]["row"], units[3]["col"], units[3]["role"]) == (3, 3, "body")
+      and units[0]["role"] == "header" and units[-1]["role"] == "note", units)
+
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "made_up.xml"
+    path.write_text(XML, encoding="utf-8")
+    texts = [s["sentence"] for s in extract_sentences_xml(path, table_text="cells")]
+    check("XML table_text cells: one sentence per cell instead of per row",
+          "Pain | Pooled estimate / I2: 25%" in texts and "Mood | Pooled estimate / OR: 0.9" in texts
+          and "Pain | 1.4 | 30%" not in texts and "Pooled estimates." in texts, texts)
+
+    profile = load_profile(resolve_profile("thematic_synthesis"))
+    tool_xml = XML.replace("<th>OR</th>", "<th>Software</th>").replace("<td>1.2</td>", "<td>NVivo</td>")
+    path.write_text(tool_xml, encoding="utf-8")
+    _, rows_before = run(profile, path, all_parts=True)
+    profile["table_text"] = "cells"
+    _, rows_cells = run(profile, path, all_parts=True)
+    nvivo = [r["sentence"] for r in rows_cells if r["item"] == "NVivo"]
+    check("run with table_text cells matches in the cell unit",
+          nvivo == ["Pain | Pooled estimate / Software: NVivo"], nvivo)
+    check("without table_text the table row is matched as before",
+          [r["sentence"] for r in rows_before if r["item"] == "NVivo"] == ["NVivo | 25%"],
+          [r["sentence"] for r in rows_before if r["item"] == "NVivo"])
+
+    bad = Path(tmp) / "bad.yaml"
+    bad.write_text(Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")
+                   + "\ntable_text: words\n", encoding="utf-8")
+    try:
+        load_profile(bad)
+        refused = False
+    except SystemExit:
+        refused = True
+    check("a profile with another table_text is refused", refused)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

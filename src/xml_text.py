@@ -275,29 +275,33 @@ def table_cells_xml(wrap):
     return cells
 
 
-def extract_sentences_xml(path, tables=None, table_text="rows"):
-    """Return a list of dicts: page, part, section, sentence, is_heading.
-    Parts are as in pdf_text, plus "title" for the article title. Headings
-    inside the abstract ("Methods" in a structured abstract) do not change
-    the part. If tables is a list, the cells of each table are added to
-    it: dicts with table (label), caption and cells (table_cells_xml).
-    table_text: "rows" (one sentence per table row, cells joined with
-    " | ") or "cells" (table_grid.cell_units: "row label | column
-    heading: cell")."""
-    root = ET.parse(path).getroot()
-    if local(root.tag) != "article":
-        # NCBI efetch wraps articles: <pmc-articleset><article>...
-        article = find_deep(root, "article")
-        root = article if article is not None else root
-    out = []
+class XmlReader:
+    """Reads one JATS article into sentence dicts (extract_sentences_xml).
+    out: the dicts so far; tables: the list to fill, or None."""
 
-    def add(text, part, section, heading=False, cites=()):
+    def __init__(self, root, tables=None, table_text="rows"):
+        self.root, self.tables, self.table_text = root, tables, table_text
+        self.out = []
+        self.seen_tables = set()
+        self.unlabelled = {}   # id of a <table-wrap> without a label -> its name
+        # Numbered references: if the text cites references by number ("[54]"),
+        # entries without a label get their place in the list as number, as in
+        # a PDF ("54. Doe J ..."). See citations.py.
+        # position of each reference in the paper (1, 2, 3 ...), by element
+        self.position = {id(r): n for n, r in
+                         enumerate((r for r in root.iter() if local(r.tag) == "ref"), 1)}
+        bibr = ["".join(x.itertext()).strip() for x in root.iter()
+                if local(x.tag) == "xref" and x.get("ref-type") == "bibr"]
+        self.numbered_refs = bool(bibr) and sum(bool(re.match(r"^[\[(]?\d", b)) for b in bibr) >= 0.6 * len(bibr)
+
+    def add(self, text, part, section, heading=False, cites=()):
+        """Sentences of a text (or one heading) as rows."""
         if not text:
             return
         text, section = normalise_hyphens(text), normalise_hyphens(section)
         if heading:
-            out.append(dict(page="", part=part, section=section, sentence=text,
-                            is_heading=True))
+            self.out.append(dict(page="", part=part, section=section, sentence=text,
+                                 is_heading=True))
             return
         # author-year citations (text, rids, offset) go to the sentence
         # they stand in, by their place in the text (v0.39)
@@ -308,26 +312,23 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
             row = dict(page="", part=part, section=section, sentence=s, is_heading=False)
             if found:
                 row["cited_rids"] = found
-            out.append(row)
+            self.out.append(row)
 
-    seen_tables = set()
-    unlabelled = {}       # id of a <table-wrap> without a label -> its name
-
-    def table_name(f, label, section):
+    def table_name(self, f, label, section):
         """A table's name: its label, or for a table without one "Table
         (no label: section)", numbered from the second in the paper
         ("Table (no label 2: section)"; decision by the user)."""
         if label:
             return normalise_hyphens(label)
-        if id(f) not in unlabelled:
-            n = len(unlabelled) + 1
+        if id(f) not in self.unlabelled:
+            n = len(self.unlabelled) + 1
             number = f" {n}" if n > 1 else ""
             where = normalise_hyphens(section).strip()
-            unlabelled[id(f)] = (f"Table (no label{number}: {where})" if where
-                                 else f"Table (no label{number})")
-        return unlabelled[id(f)]
+            self.unlabelled[id(f)] = (f"Table (no label{number}: {where})" if where
+                                      else f"Table (no label{number})")
+        return self.unlabelled[id(f)]
 
-    def floats(el, section):
+    def floats(self, el, section):
         """Tables and figures inside el: caption sentences, then one row per
         table row."""
         for f in el.iter():
@@ -336,65 +337,55 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
                 continue
             label = text_of(find(f, "label")) if find(f, "label") is not None else ""
             sec = label or section
-            table = table_name(f, label, section) if name == "table-wrap" else ""
-            if tables is not None and name == "table-wrap" and id(f) not in seen_tables:
-                seen_tables.add(id(f))
+            table = self.table_name(f, label, section) if name == "table-wrap" else ""
+            if self.tables is not None and name == "table-wrap" and id(f) not in self.seen_tables:
+                self.seen_tables.add(id(f))
                 cap = find(f, "caption")
-                tables.append(dict(table=table, page="",
-                                   caption=normalise_hyphens(text_of(cap, skip=set()))
-                                   if cap is not None else "",
-                                   cells=table_cells_xml(f)))
+                self.tables.append(dict(table=table, page="",
+                                        caption=normalise_hyphens(text_of(cap, skip=set()))
+                                        if cap is not None else "",
+                                        cells=table_cells_xml(f)))
             if label:
-                add(label, "tables_figures", sec, heading=True)
+                self.add(label, "tables_figures", sec, heading=True)
             caption = find(f, "caption")
             if caption is not None:
-                add(text_of(caption, skip=set()), "tables_figures", sec)
+                self.add(text_of(caption, skip=set()), "tables_figures", sec)
             # rows of a table's cells are marked in_table: values.py reads
             # them from the cells, not from the text
-            if table_text == "cells" and name == "table-wrap":
+            if self.table_text == "cells" and name == "table-wrap":
                 for u in cell_units(table_cells_xml(f)):
-                    out.append(dict(page="", part="tables_figures", section=sec,
-                                    sentence=u["text"], is_heading=False, in_table=True,
-                                    table=table, row=u["row"],
-                                    col=u["col"] or ""))
+                    self.out.append(dict(page="", part="tables_figures", section=sec,
+                                         sentence=u["text"], is_heading=False, in_table=True,
+                                         table=table, row=u["row"],
+                                         col=u["col"] or ""))
             n_tr = 0
-            for tr in (f.iter() if table_text != "cells" or name != "table-wrap" else ()):
+            for tr in (f.iter() if self.table_text != "cells" or name != "table-wrap" else ()):
                 if local(tr.tag) == "tr":
                     n_tr += 1
                     cells = [text_of(c, skip=set()) for c in tr
                              if local(c.tag) in ("td", "th")]
                     row = " | ".join(c for c in cells if c)
                     if row:
-                        out.append(dict(page="", part="tables_figures", section=sec,
-                                        sentence=row, is_heading=False, in_table=True,
-                                        table=table, row=n_tr, col=""))
+                        self.out.append(dict(page="", part="tables_figures", section=sec,
+                                             sentence=row, is_heading=False, in_table=True,
+                                             table=table, row=n_tr, col=""))
             for fn in f.iter():
                 if local(fn.tag) == "table-wrap-foot":
-                    add(text_of(fn, skip=set()), "tables_figures", sec)
+                    self.add(text_of(fn, skip=set()), "tables_figures", sec)
 
-    # Numbered references: if the text cites references by number ("[54]"),
-    # entries without a label get their place in the list as number, as in
-    # a PDF ("54. Doe J ..."). See citations.py.
-    # position of each reference in the paper (1, 2, 3 ...), by element
-    position = {id(r): n for n, r in
-                enumerate((r for r in root.iter() if local(r.tag) == "ref"), 1)}
-    bibr = ["".join(x.itertext()).strip() for x in root.iter()
-            if local(x.tag) == "xref" and x.get("ref-type") == "bibr"]
-    numbered = bool(bibr) and sum(bool(re.match(r"^[\[(]?\d", b)) for b in bibr) >= 0.6 * len(bibr)
-
-    def refs(ref_list):
+    def refs(self, ref_list):
         """One row per reference."""
         for ref in ref_list.iter():
             if local(ref.tag) != "ref":
                 continue
             text = text_of(ref, skip=set())
-            if numbered and find(ref, "label") is None:
-                text = f"{position[id(ref)]}. {text}"
-            out.append(dict(page="", part="references", section="References",
-                            sentence=normalise_hyphens(text), is_heading=False,
-                            ref_id=ref.get("id") or ""))
+            if self.numbered_refs and find(ref, "label") is None:
+                text = f"{self.position[id(ref)]}. {text}"
+            self.out.append(dict(page="", part="references", section="References",
+                                 sentence=normalise_hyphens(text), is_heading=False,
+                                 ref_id=ref.get("id") or ""))
 
-    def block(el, state, fixed_part=False):
+    def block(self, el, state, fixed_part=False):
         """Walk a block of the paper. state: dict with part and section.
         If fixed_part, headings change the section but not the part (in the
         abstract and the back matter)."""
@@ -418,9 +409,9 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
                     state["part"] = part
                 if title:
                     state["section"] = title
-                    add(title, part, title, heading=True)
+                    self.add(title, part, title, heading=True)
                 inner = dict(state, part=part, top=False)
-                block(child, inner, fixed_part)
+                self.block(child, inner, fixed_part)
                 if loose:
                     state["part"] = inner["part"]
                 state["section"] = inner["section"]
@@ -428,12 +419,12 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
                 continue                  # handled by the section above
             elif name == "p":
                 cites = []
-                add(text_of(child, cites=cites), state["part"], state["section"], cites=cites)
-                floats(child, state["section"])
+                self.add(text_of(child, cites=cites), state["part"], state["section"], cites=cites)
+                self.floats(child, state["section"])
             elif name in ("table-wrap", "fig", "table-wrap-group", "fig-group"):
-                floats(child, state["section"])
+                self.floats(child, state["section"])
             elif name == "ref-list":
-                refs(child)
+                self.refs(child)
             elif name in ("notes", "app"):
                 # their own title names them ("Authors' contributions" in
                 # Declarations notes); the section goes back afterwards
@@ -444,74 +435,107 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
                     title = CONTRIB_SECTION
                 inner = dict(state, section=title or state["section"], top=False)
                 if title_el is not None and title:
-                    add(title, state["part"], title, heading=True)
-                block(child, inner, fixed_part)
+                    self.add(title, state["part"], title, heading=True)
+                self.block(child, inner, fixed_part)
             elif name == "fn-group":
-                block(child, state, fixed_part)
+                self.block(child, state, fixed_part)
             elif name == "fn":
-                footnote(child, state, fixed_part)
+                self.footnote(child, state, fixed_part)
             elif name in CONTAINERS:
-                block(child, state, fixed_part)
+                self.block(child, state, fixed_part)
 
-    def footnote(fn, state, fixed_part=True):
+    def footnote(self, fn, state, fixed_part=True):
         """A footnote: the authors' contributions get their own section.
         Its text may be in paragraphs or written straight in the <fn>."""
         inner = dict(state, section=CONTRIB_SECTION if is_contrib(fn) else state["section"],
                      top=False)
         if any(local(c.tag) == "p" or local(c.tag) in CONTAINERS for c in fn):
-            block(fn, inner, fixed_part)
+            self.block(fn, inner, fixed_part)
         else:
-            add(text_of(fn, skip=FLOATS | {"label"}), inner["part"], inner["section"])
+            self.add(text_of(fn, skip=FLOATS | {"label"}), inner["part"], inner["section"])
 
-    # Front: title, abstracts, keywords
-    meta = find_deep(root, "article-meta")
-    if meta is not None:
+    def read(self):
+        """All sentence dicts of the article, front to back."""
+        meta = find_deep(self.root, "article-meta")
+        self.front(meta)
+        self.body()
+        self.back()
+        self.contrib_footnotes(meta)
+        self.floats_groups()
+        return self.out
+
+    def front(self, meta):
+        """Front: title, abstracts, keywords."""
+        if meta is None:
+            return
         group = find_deep(meta, "title-group")
         title = find_deep(group if group is not None else meta, "article-title")
         if title is not None:
-            add(text_of(title), "title", "Title")
+            self.add(text_of(title), "title", "Title")
         for abstract in findall(meta, "abstract"):
             kind = abstract.get("abstract-type", "")
             state = {"part": "abstract", "section": "Abstract" + (f" ({kind})" if kind else "")}
-            block(abstract, state, fixed_part=True)
+            self.block(abstract, state, fixed_part=True)
         for kwd_group in findall(meta, "kwd-group"):
             words = [text_of(k) for k in findall(kwd_group, "kwd")]
             if words:
-                out.append(dict(page="", part="keywords", section="Keywords",
-                                sentence="; ".join(words), is_heading=False))
+                self.out.append(dict(page="", part="keywords", section="Keywords",
+                                     sentence="; ".join(words), is_heading=False))
 
-    # Body: the parts come from the sections
-    body = find(root, "body")
-    if body is not None:
-        block(body, {"part": "unknown", "section": "", "top": True})
+    def body(self):
+        """Body: the parts come from the sections."""
+        body = find(self.root, "body")
+        if body is not None:
+            self.block(body, {"part": "unknown", "section": "", "top": True})
 
-    # Back: references, acknowledgements, declarations, appendices
-    back = find(root, "back")
-    if back is not None:
+    def back(self):
+        """Back: references, acknowledgements, declarations, appendices."""
+        back = find(self.root, "back")
+        if back is None:
+            return
         for child in back:
             name = local(child.tag)
             if name == "ref-list":
                 heading = find(child, "title")
-                add(text_of(heading) if heading is not None else "References",
-                    "references", "References", heading=True)
-                refs(child)
+                self.add(text_of(heading) if heading is not None else "References",
+                         "references", "References", heading=True)
+                self.refs(child)
             elif name in ("ack", "fn-group", "app-group", "sec", "notes", "glossary"):
                 heading = find(child, "title")
                 section = text_of(heading) if heading is not None else name
                 if heading is not None:
-                    add(section, "back_matter", section, heading=True)
-                block(child, {"part": "back_matter", "section": section}, fixed_part=True)
+                    self.add(section, "back_matter", section, heading=True)
+                self.block(child, {"part": "back_matter", "section": section}, fixed_part=True)
 
-    # Authors' contributions written as a footnote in the front matter
-    # (<author-notes><fn fn-type="con">): read as back matter, so profiles
-    # can keep them for some dimensions (dimension_sections; 0.1.0)
-    if meta is not None:
+    def contrib_footnotes(self, meta):
+        """Authors' contributions written as a footnote in the front matter
+        (<author-notes><fn fn-type="con">): read as back matter, so profiles
+        can keep them for some dimensions (dimension_sections; 0.1.0)."""
+        if meta is None:
+            return
         for fn in meta.iter():
             if local(fn.tag) == "fn" and is_contrib(fn):
-                footnote(fn, {"part": "back_matter", "section": CONTRIB_SECTION})
+                self.footnote(fn, {"part": "back_matter", "section": CONTRIB_SECTION})
 
-    # Tables and figures collected at the end of the article
-    for group in root.iter():
-        if local(group.tag) == "floats-group":
-            floats(group, "")
-    return out
+    def floats_groups(self):
+        """Tables and figures collected at the end of the article."""
+        for group in self.root.iter():
+            if local(group.tag) == "floats-group":
+                self.floats(group, "")
+
+
+def extract_sentences_xml(path, tables=None, table_text="rows"):
+    """Return a list of dicts: page, part, section, sentence, is_heading.
+    Parts are as in pdf_text, plus "title" for the article title. Headings
+    inside the abstract ("Methods" in a structured abstract) do not change
+    the part. If tables is a list, the cells of each table are added to
+    it: dicts with table (label), caption and cells (table_cells_xml).
+    table_text: "rows" (one sentence per table row, cells joined with
+    " | ") or "cells" (table_grid.cell_units: "row label | column
+    heading: cell")."""
+    root = ET.parse(path).getroot()
+    if local(root.tag) != "article":
+        # NCBI efetch wraps articles: <pmc-articleset><article>...
+        article = find_deep(root, "article")
+        root = article if article is not None else root
+    return XmlReader(root, tables, table_text).read()

@@ -542,6 +542,13 @@ paper x item table that others can analyse in their own way.
   package. `src/cli.py` is the `methodtrace` command (run, batch, map,
   export, rulebook, phrase, profiles; workbook, upgrade-workbook, compare need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
+- Long reader and matcher functions are split into named steps
+  (December 2026 refactoring): xml_text `XmlReader` (one method per
+  part of the article; extract_sentences_xml makes one and calls
+  read), pdf_text extract_sentences (flat_lines, heading_chain,
+  numbered_line, starts_section, part_after_heading), matcher search
+  (stage_rows, dimension_rows, merged_row) and assign_use
+  (use_in_sentence, then use_from_context).
 - `src/citations.py` uses only public matcher functions (December
   2026 refactoring): `excluded` (unless / unless_list), `near_ok`,
   `match_fields` (clause, stage and negation of a match at a position,

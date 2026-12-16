@@ -41,10 +41,10 @@ import csv
 import re
 
 if __package__:
-    from .matcher import rx
+    from .matcher import bracketed, rx
     from .version import __version__
 else:
-    from matcher import rx
+    from matcher import bracketed, rx
     from version import __version__
 
 VALUE_COLUMNS = ["paper_id", "item", "relation", "value", "lower", "upper", "unit", "raw",
@@ -147,14 +147,22 @@ LEVEL = re.compile(r"\s?%\s*(?:CI|CrI|UI|PI|C\.I\.|confidence|credible|predictio
 WORD = re.compile(r"[^\W\d_]+")
 
 
-def clause_end(text, pos, delimiters):
-    """Where the clause that starts at pos ends (a delimiter or the end)."""
-    ends = [text.find(d, pos) for d in delimiters]
-    ends = [e for e in ends if e >= 0]
+def clause_end(text, pos, delimiters, keep_brackets=False):
+    """Where the clause that starts at pos ends (a delimiter or the end).
+    keep_brackets: a delimiter inside brackets opened before it does not
+    end the clause (scope_rules.bracket_keeps_clause)."""
+    inside = bracketed(text) if keep_brackets else None
+    ends = []
+    for d in delimiters:
+        e = text.find(d, pos)
+        while e >= 0 and inside and inside[e]:
+            e = text.find(d, e + 1)
+        if e >= 0:
+            ends.append(e)
     return min(ends) if ends else len(text)
 
 
-def values_in_text(text, entry, reader, delimiters):
+def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
     """Values of one entry in a sentence: list of (name match span, value dict)."""
     pattern = rx(entry["pattern"], entry.get("case_sensitive", False))
     names = list(pattern.finditer(text))
@@ -170,7 +178,7 @@ def values_in_text(text, entry, reader, delimiters):
     window = entry.get("window", 4)
     out, used = [], set()
     for n in names:
-        end = clause_end(masked, n.end(), delimiters)
+        end = clause_end(masked, n.end(), delimiters, keep_brackets)
         v = reader.read(masked, n.end(), end)
         if not v:
             continue
@@ -210,6 +218,7 @@ def extract_values(items, tables, profile, meta=None):
     meta = dict(meta or {}, tool_version=__version__,
                 profile_version=str(profile.get("version", "")))
     delimiters = (profile.get("scope_rules") or {}).get("clause_delimiters", [])
+    keep_brackets = bool((profile.get("scope_rules") or {}).get("bracket_keeps_clause", False))
     rows = []
     for entry in profile.get("values") or []:
         reader = ValueReader(entry)
@@ -217,7 +226,7 @@ def extract_values(items, tables, profile, meta=None):
         for i, it in enumerate(items):
             if it.get("in_table") or not part_ok(it["part"]):
                 continue
-            for _, v in values_in_text(it["sentence"], entry, reader, delimiters):
+            for _, v in values_in_text(it["sentence"], entry, reader, delimiters, keep_brackets):
                 rows.append(value_row(entry, v, it["sentence"], source="text",
                                       page=it["page"], part=it["part"],
                                       section=it["section"], sentence_no=i))
@@ -234,7 +243,7 @@ def extract_values(items, tables, profile, meta=None):
                     unit = f"{c['row_label']} | {unit}"
                 offset = len(unit) - len(c["text"])
                 if pattern.search(c["text"]):
-                    found = [v for _, v in values_in_text(c["text"], entry, reader, delimiters)]
+                    found = [v for _, v in values_in_text(c["text"], entry, reader, delimiters, keep_brackets)]
                 elif pattern.search(head) or (c["col"] != 1 and pattern.search(c["row_label"])):
                     v = reader.read(c["text"], 0)
                     found = [v] if v else []

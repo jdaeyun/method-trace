@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- Clauses and brackets (decision by the user): with
+  `scope_rules.bracket_keeps_clause: true`, a clause delimiter inside
+  round or square brackets does not end the clause, so statistics in
+  brackets ("(I2 = 48%; 95% CI 20 to 70)") stay in one clause for uses,
+  stages, negation and values. The bundled profile sets it to false:
+  on the check sets it fixed nothing and changed one tool use for the
+  worse.
+
 - PDF reading order by XY-cut (decision by the user): a profile with
   `pdf_reading: {reading_order: true}` puts the running text of each
   page in order by recursive XY-cut (columns left to right, a title

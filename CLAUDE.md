@@ -556,6 +556,14 @@ paper x item table that others can analyse in their own way.
   (I2)"; proposed by the user for a meta-analysis profile). The bundled
   profile keeps true: false wrongly negated 8 citation rows on the check
   sets (3 cells).
+- Clause delimiters inside brackets (`scope_rules.bracket_keeps_clause`,
+  P08, decision by the user, December 2026): true = a delimiter inside
+  round or square brackets opened before it does not split
+  (matcher.bracketed / clauses, citations, values.clause_end). For
+  statistics in brackets in later profiles. The bundled profile has
+  false: true changed no annotated cell and one unannotated tool use
+  for the worse (PMC5461419 Excel data_extraction ->
+  reference_management).
 - Steps of different people (decision by the user): `scope_rules.agent_breaks`
   (agent phrases such as "by one reviewer") between two step cues stops
   them being joined.

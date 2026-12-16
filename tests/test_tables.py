@@ -251,6 +251,23 @@ with tempfile.TemporaryDirectory() as tmp:
         refused = True
     check("a profile with another table_text is refused", refused)
 
+# Paper.row_fields: where a sentence comes from, for the hits columns
+from paper import Paper  # noqa: E402
+
+paper = Paper.from_records(
+    [dict(sentence="A.", page=1, part="methods", section="M"),
+     dict(sentence="B | x: 1", page=2, part="tables_figures", section="Table 1",
+          table="Table 1", row=3, col=2),
+     dict(sentence="C | D", page="", part="tables_figures", section="", table="", row=4, col="")],
+    meta={"paper_id": "p"})
+check("Paper.row_fields: page and part; table, row and column when given",
+      [paper.row_fields(i) for i in range(3)] ==
+      [{"page": 1, "part": "methods"},
+       {"page": 2, "part": "tables_figures", "table": "Table 1", "row": 3, "col": 2},
+       {"page": "", "part": "tables_figures", "row": 4}],
+      [paper.row_fields(i) for i in range(3)])
+check("Paper from a plain list: no page, part or cell", Paper(["A."]).row_fields(0) == {})
+
 # 10. Tables without a caption on their page (pdf_reading captionless_tables)
 from pdf_layout import read_layout  # noqa: E402
 PROSE = ["The studies were small and the results were mixed across the settings.",

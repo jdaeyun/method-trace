@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- Internal: the sentences of a paper go to the matcher and to
+  citations.py as one `Paper` (src/paper.py) instead of a list per
+  field; `citation_rows` now takes a Paper. Output unchanged (checked:
+  every sentence, hit, table cell and value identical on the check
+  sets, with the bundled profile and with a profile that turns on
+  every option), except one fix: hits from an XML table without a
+  label now always have their `row` (before, only when another table
+  of the paper had a label; 2 check-set papers).
+
 - Where a table hit is, values in the viewer, relation words (decision
   by the user):
   - Hits have three new columns, `table`, `row` and `col` (before

@@ -4,7 +4,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from citations import cited_numbers, citation_rows, numbered_entries  # noqa: E402
+from citations import cited_numbers, numbered_entries  # noqa: E402
+from citations import citation_rows as paper_citation_rows  # noqa: E402
+from paper import Paper  # noqa: E402
+
+
+def citation_rows(sentences, parts, profile, **kw):
+    """citation_rows on a Paper made from sentences and their parts."""
+    return paper_citation_rows(Paper(sentences, parts=parts), profile, **kw)
 from matcher import load_profile, rx  # noqa: E402
 
 profile = load_profile(ROOT / "config/profiles/thematic_synthesis.yaml")

@@ -8,9 +8,11 @@ import sys
 import yaml
 
 if __package__:                 # installed (pipx / pip): methodtrace.matcher
+    from .paper import Paper
     from .phrases import PhraseError, expand_phrases
     from .version import __version__
 else:                           # run as a script from src/
+    from paper import Paper
     from phrases import PhraseError, expand_phrases
     from version import __version__
 
@@ -166,17 +168,14 @@ def assign_stage(sentences, i, clause_text, heading, profile, blocks=None, headi
     return "unassigned", "", "none"
 
 
-def _row(sentences, i, profile, meta, pages, parts, sec, **fields):
+def _row(paper, i, profile, sec, **fields):
+    """A hits row (COLUMNS) for sentence i of a Paper: the paper's meta,
+    the sentence's own fields (Paper.row_fields), its section (sec),
+    context, versions, then fields."""
+    sentences = paper.texts
     row = dict.fromkeys(COLUMNS, "")
-    # meta may carry cells: one dict per sentence with table, row, col
-    cells = meta.get("cells")
-    row.update({k: v for k, v in meta.items() if k != "cells"})
-    if cells:
-        row.update({k: cells[i].get(k, "") for k in ("table", "row", "col")})
-    if pages:
-        row["page"] = pages[i]
-    if parts:
-        row["part"] = parts[i]
+    row.update(paper.meta)
+    row.update(paper.row_fields(i))
     if sec:
         row["section"] = sec
     row.update(context_before=" ".join(sentences[max(0, i - 2):i]),
@@ -627,20 +626,21 @@ def merge_uses(uses):
 
 def search(sentences, profile, heading="", pages=None, sections=None, parts=None,
            headings=None, keep=None, **meta):
-    """Search a list of sentences. Return one row per sentence and item.
-    pages, sections, parts and headings (True for heading lines), if given,
-    are lists with one value per sentence. A sentence's section is also used
+    """Search the sentences of a paper. Return one row per sentence and
+    item. sentences: a Paper (src/paper.py), or a list of sentences with,
+    if known, pages, sections, parts and headings (True for heading
+    lines) as lists with one value per sentence and meta as columns of
+    every row. A sentence's section is also used
     as its heading for stage and use assignment; heading lines are not used
     as sentences around a hit. keep: if given, only sentences with these
     indices are searched (for speed: rows elsewhere would be dropped by
     keep_parts); all sentences are still used as context."""
+    paper = sentences if isinstance(sentences, Paper) else Paper(
+        sentences, pages=pages, sections=sections, parts=parts, headings=headings, meta=meta)
+    sentences, parts, headings, blocks = paper.texts, paper.parts, paper.headings, paper.blocks
     rows = []
     delimiters = profile["scope_rules"].get("clause_delimiters", [])
     keep_brackets = bool(profile["scope_rules"].get("bracket_keeps_clause", False))
-    # context sentences must be in the same section (or part)
-    # (a section title can repeat across parts, and a section without a
-    # title keeps the one before it, so use both when both are given)
-    blocks = list(zip(parts, sections)) if parts and sections else sections or parts
     # Items with pattern_if_listed (e.g. "Thomas 2008" without Harden) use
     # that pattern too, but only if the reference list has the work
     # (reference_pattern on a sentence in the part "references")
@@ -652,7 +652,7 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
         if keep is not None and i not in keep:
             continue
         spans = clauses(sent, delimiters, keep_brackets)
-        sec = sections[i] if sections else ""
+        sec = paper.section(i)
         named = {}     # dimension -> items named in this sentence (when first needed)
 
         # The stages themselves, as items (dimension "stages")
@@ -663,7 +663,7 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
                     continue
                 kinds = sorted({k for _, k in found})
                 rows.append(_row(
-                    sentences, i, profile, meta, pages, parts, sec,
+                    paper, i, profile, sec,
                     dimension="stages", item=stage.get("name", stage["id"]),
                     match="; ".join(dict.fromkeys(m.group(0) for m, _ in found)),
                     stage=stage["id"], stage_candidates=stage["id"],
@@ -761,7 +761,7 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
                 if uses:
                     use_fields = merge_uses(uses)
                 rows.append(_row(
-                    sentences, i, profile, meta, pages, parts, sec,
+                    paper, i, profile, sec,
                     dimension=dimension, item=name, match="; ".join(matches),
                     stage=stage, stage_candidates=candidates, rule=rule,
                     # negated only if every match is: "We used NVivo 12, not

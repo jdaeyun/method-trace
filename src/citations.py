@@ -128,25 +128,26 @@ def citation_position(sentence, numbers, mask=()):
     return min(found, default=(0, 1))
 
 
-def citation_rows(sentences, parts, profile, pages=None, sections=None, existing=(),
-                  headings=None, keep=None, ref_ids=None, xml_cites=None, **meta):
+def citation_rows(paper, profile, existing=(), keep=None):
     """Rows for citations by number, and (XML only) for author-year
     citations whose <xref rid> points to a matching <ref id> (v0.39; the
     name patterns already find most author-year citations, this adds the
     ones written differently). existing: rows already found by name;
     a sentence that already has a row for the item gets no second row.
     keep: as in search(), only sentences with these indices get rows.
-    ref_ids: one per sentence, the id of a reference entry (or "").
-    xml_cites: one per sentence, a list of (rids, citation text, offset
-    in the sentence).
+    paper: a Paper (src/paper.py); its records may give, per sentence,
+    ref_id (the id of a reference entry) and cited_rids (a list of
+    (rids, citation text, offset in the sentence)).
     Returns (rows, {item name: [numbers]})."""
+    sentences, parts, headings, blocks = paper.texts, paper.parts, paper.headings, paper.blocks
     if not parts:
         return [], {}
     entries = numbered_entries([s for s, p in zip(sentences, parts) if p == "references"])
-    by_rid = {rid: s for s, p, rid in zip(sentences, parts, ref_ids or [""] * len(parts))
-              if p == "references" and rid}
-    if not xml_cites or not any(xml_cites):
-        by_rid = {}
+    xml_cites = [paper.field(i, "cited_rids", []) for i in range(len(paper))]
+    by_rid = {}
+    if any(xml_cites):
+        by_rid = {paper.field(i, "ref_id"): s for i, (s, p) in enumerate(zip(sentences, parts))
+                  if p == "references" and paper.field(i, "ref_id")}
     if not entries and not by_rid:
         return [], {}
     have = {(r["sentence"], r["item"]) for r in existing}
@@ -160,7 +161,6 @@ def citation_rows(sentences, parts, profile, pages=None, sections=None, existing
             for item in profile["dimensions"].get(d, [])]
     delimiters = profile["scope_rules"].get("clause_delimiters", [])
     keep_brackets = bool(profile["scope_rules"].get("bracket_keeps_clause", False))
-    blocks = list(zip(parts, sections)) if parts and sections else sections or parts
     rows, numbers = [], {}
     done = set()                          # (sentence index, item name) with a row
     cache = {}                            # sentence index -> cited numbers
@@ -206,7 +206,7 @@ def citation_rows(sentences, parts, profile, pages=None, sections=None, existing
                                 first = cite[2] if len(cite) > 2 else sent.find(label)
                 if not hit and not labels:
                     continue
-                sec = sections[i] if sections else ""
+                sec = paper.section(i)
                 if not near_ok(item, sentences, i, profile, blocks, headings, sec):
                     continue
                 # stage and negation as for a match by name: the clause
@@ -225,7 +225,7 @@ def citation_rows(sentences, parts, profile, pages=None, sections=None, existing
                 stage, candidates, _ = assign_stage(sentences, i, clause, sec,
                                                     profile, blocks, headings)
                 rows.append(_row(
-                    sentences, i, profile, meta, pages, parts, sec,
+                    paper, i, profile, sec,
                     dimension=dimension, item=item["name"], match=match,
                     stage=stage, stage_candidates=candidates,
                     negation_suspected=(not item.get("ignore_negation")

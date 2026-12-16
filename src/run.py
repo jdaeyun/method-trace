@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 if __package__:                 # installed (pipx / pip): methodtrace.run
     from .citations import PLAIN_DIGITS, citation_rows
     from .matcher import cited_floats, keep_parts, kept_indices, load_profile, search, write_csv
+    from .paper import Paper
     from .paths import PROFILE_FOLDERS
     from .pdf_text import file_sha256
     from .values import extract_values, write_values
@@ -27,6 +28,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.run
 else:                           # run as a script: python src/run.py
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from citations import PLAIN_DIGITS, citation_rows  # noqa: E402
+    from paper import Paper  # noqa: E402
     from matcher import (cited_floats, keep_parts, kept_indices, load_profile,  # noqa: E402
                          search, write_csv)
     from paths import PROFILE_FOLDERS  # noqa: E402
@@ -117,34 +119,23 @@ def run(profile_path, pdf_path, all_parts=False, tables=None, values=None):
     items = read_paper(pdf_path, tables=tables, table_text=profile.get("table_text") or "rows",
                        pdf_reading=profile.get("pdf_reading"))
     pdf_path = Path(pdf_path)
-    sentences = [x["sentence"] for x in items]
-    if (profile.get("pdf_reading") or {}).get("superscripts"):
-        # matching sees superscript digits as plain digits, as without the
-        # option ("studies18" for a citation); values see them raised
-        sentences = [x.translate(PLAIN_DIGITS) for x in sentences]
-    parts = [x["part"] for x in items]
-    columns = dict(pages=[x["page"] for x in items],
-                   sections=[x["section"] for x in items])
-    headings = [bool(x.get("is_heading")) for x in items]
     meta = dict(paper_id=pdf_path.stem, file=pdf_path.name,
                 file_sha256=file_sha256(pdf_path))
     if want_values:
         values.extend(extract_values(items, tables, profile, meta))
-    # the table cell each sentence comes from (hits columns table, row, col)
-    cells = [{k: x.get(k, "") for k in ("table", "row", "col")} for x in items]
-    meta["cells"] = cells if any(c["table"] for c in cells) else None
+    texts = None
+    if (profile.get("pdf_reading") or {}).get("superscripts"):
+        # matching sees superscript digits as plain digits, as without the
+        # option ("studies18" for a citation); values see them raised
+        texts = [x["sentence"].translate(PLAIN_DIGITS) for x in items]
+    paper = Paper.from_records(items, texts=texts, meta=meta)
     # Search only the sentences whose rows would be kept (for speed; all
     # sentences are still context). The output is the same.
-    cited = cited_floats(sentences, parts, profile)
-    keep = None if all_parts else kept_indices(parts, columns["sections"], profile, cited)
-    rows = search(sentences, profile, parts=parts, headings=headings, keep=keep,
-                  **columns, **meta)
+    cited = cited_floats(paper.texts, paper.parts, profile)
+    keep = None if all_parts else kept_indices(paper.parts, paper.sections, profile, cited)
+    rows = search(paper, profile, keep=keep)
     # citations by number, in papers with a numbered reference list
-    by_number, _ = citation_rows(sentences, parts, profile, existing=rows,
-                                 headings=headings, keep=keep,
-                                 ref_ids=[x.get("ref_id", "") for x in items],
-                                 xml_cites=[x.get("cited_rids", []) for x in items],
-                                 **columns, **meta)
+    by_number, _ = citation_rows(paper, profile, existing=rows, keep=keep)
     rows += by_number
     if all_parts:
         return items, rows

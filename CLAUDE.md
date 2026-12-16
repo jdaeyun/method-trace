@@ -395,9 +395,9 @@ paper x item table that others can analyse in their own way.
     `table`, `row`, `col` (matcher.COLUMNS; December 2026, decision by
     the user): table label, and row / column of a cell (cells), the
     row of an XML table (rows), the table only (PDF lines); empty for
-    text. The readers put them on the sentence dicts; run.run passes
-    them to the matcher as meta["cells"] (one per sentence). Bundled
-    hits identical apart from the new columns.
+    text. The readers put them on the sentence dicts; matcher._row
+    takes them from the Paper (paper.CELL_FIELDS). Bundled hits
+    identical apart from the new columns.
 - Values (`src/values.py`, decision by the user, December 2026; design
   agreed in the private notes): the tool takes numbers out and does no
   statistics. Profile key `values`: entries with name, pattern (or
@@ -469,6 +469,15 @@ paper x item table that others can analyse in their own way.
   Rewriting an existing regex as phrases is a rule change: test it on
   the check sets like any other. The rule book shows phrases as written
   with their pattern.
+- `src/paper.py` (`Paper`, December 2026 refactoring): the sentences
+  of one paper for the matcher: texts (as matched; superscripts as
+  plain digits), pages, sections, parts, headings, the sentence dicts
+  of run.read_paper (records) and meta (paper_id, file, file_sha256).
+  run.run makes one (`Paper.from_records`) and gives it to search() and
+  citations.citation_rows(); matcher._row takes page, part and
+  CELL_FIELDS (table, row, col) from it, so a new per-sentence column
+  needs only the reader and matcher.COLUMNS. search() still takes a
+  plain list of sentences (tests, matcher.py as a script).
 - `src/paths.py`: where the bundled profiles and items.yaml are (the
   repository or the installed package); standard library only, so any
   module can import it.

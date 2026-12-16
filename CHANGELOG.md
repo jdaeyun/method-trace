@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- Parts in an item's match (decision by the user): an item's `match`
+  in items.yaml may name `parts`, so only hits from those parts of the
+  paper count (e.g. an analysis planned in the Methods and one done in
+  the Results as two items). Rows of a part are in the hits only if
+  the profile's include_parts has it. Unknown part names are refused.
+  The bundled items do not use it.
+
 - Negation and brackets per dimension (decision by the user):
   `scope_rules.bracket_isolates_negation_dimensions` sets
   `bracket_isolates_negation` for single dimensions (`{measures:

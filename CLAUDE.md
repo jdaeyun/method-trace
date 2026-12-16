@@ -466,7 +466,11 @@ paper x item table that others can analyse in their own way.
 - `src/judge.py`: hits -> found for each item: at least one matching
   row not marked negation_suspected; tool items lenient and strict
   (use_basis stated). annotation/compare.py imports it, so the table and
-  the measured error use one rule. Only active items with a `match`.
+  the measured error use one rule. Only active items with a `match`. A
+  `match` may name `parts` (decision by the user, December 2026): only
+  rows from those parts count (planned in methods vs done in results);
+  judged_items refuses names outside PART_NAMES; the rows must be in
+  the hits (include_parts, or --all-parts). The rule book shows them.
 - `src/make_map.py`: paper_item_table.csv -> rates.csv (raw + Wilson CI;
   tier from compare.py results on an evaluation sample; Rogan-Gladen
   corrected rate with Monte Carlo CI for tiers auto / map, Jeffreys beta

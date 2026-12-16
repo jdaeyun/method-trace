@@ -28,7 +28,9 @@
 #   tool_output  which rows of the tool's hits.csv match this item (in words)
 #   match        the same, for annotation/compare.py: dimension, and item or
 #                use (dimension alone: any item of it). A tool row with several uses ("reference_management|
-#                screening") matches each of them.
+#                screening") matches each of them. Optional parts: a list of
+#                parts of the paper (methods, results, ...); only rows from
+#                them count (src/judge.py PART_NAMES).
 #   status       active (the tool looks for it), draft (not in the tool yet) or
 #                retired (kept for old workbooks; not scored, not in new ones)
 #   orientation  q_markers only: small_q, big_q, or procedure

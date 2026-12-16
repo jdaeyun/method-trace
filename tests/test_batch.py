@@ -208,5 +208,30 @@ same = [dict(item="NVivo", use="", page="", part="methods", section=s, sentence=
 check("evidence: the same short sentence in two sections is shown twice",
       len(evidence(same).splitlines()) == 2, evidence(same))
 check("evidence: a hit row repeated is shown once", len(evidence(same[:1] * 2).splitlines()) == 1)
+# match.parts: "planned" in methods and "done" in results as two items
+PART_ITEMS = [
+    {"id": "planned", "status": "active",
+     "match": {"dimension": "stats", "item": "Meta-regression", "parts": ["methods"]}},
+    {"id": "done", "status": "active",
+     "match": {"dimension": "stats", "item": "Meta-regression", "parts": ["results", "tables_figures"]}},
+    {"id": "anywhere", "status": "active", "match": {"dimension": "stats", "item": "Meta-regression"}},
+]
+part_rows = [{"dimension": "stats", "item": "Meta-regression", "part": "methods",
+              "negation_suspected": "False"}]
+got = {column_name(i, m): bool(f) for i, m, f in judge(part_rows, PART_ITEMS)}
+check("match parts: a methods row counts for the methods item only",
+      got == {"planned": True, "done": False, "anywhere": True}, got)
+part_rows.append(dict(part_rows[0], part="results"))
+got = {column_name(i, m): bool(f) for i, m, f in judge(part_rows, PART_ITEMS)}
+check("match parts: a results row makes the results item found",
+      got == {"planned": True, "done": True, "anywhere": True}, got)
+try:
+    judged_items([{"id": "bad", "status": "active",
+                   "match": {"dimension": "stats", "parts": ["method"]}}])
+    refused = False
+except ValueError:
+    refused = True
+check("match parts: an unknown part name is refused", refused)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

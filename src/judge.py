@@ -13,17 +13,26 @@ measured there apply to the judgements written here:
   by several people, with its stage as the use) are judged once, lenient.
 - Only items with status "active" and a `match` are judged. Items without
   a match (draft items) are left to a person.
+- A `match` may name `parts` (list): only rows from those parts of the
+  paper count ("planned" in methods, "done" in results). Rows of a part
+  are in the hits only if the profile's include_parts has it (or with
+  --all-parts).
 
 "found" means the tool found the item. Whether that is taken as
 "reported" depends on the item's measured error (see the evaluation).
 """
 
 LENIENT, STRICT, ALL = "lenient", "strict", "all"
+# The parts a sentence can be in (pdf_text / xml_text), for match.parts
+PART_NAMES = ("title", "abstract", "keywords", "introduction", "methods", "results",
+              "discussion", "back_matter", "references", "tables_figures", "other", "unknown")
 
 
 def matches(row, match):
     """Does a hit row belong to an item (its `match` in the items file)?"""
     if row["dimension"] != match["dimension"]:
+        return False
+    if "parts" in match and row.get("part") not in match["parts"]:
         return False
     if "item" in match and "use" in match:   # an item at one stage (checking)
         return (row["item"] == match["item"]
@@ -47,8 +56,16 @@ def is_tool_item(item):
 
 
 def judged_items(items):
-    """Items the tool judges: active, with a match."""
-    return [i for i in items if i.get("match") and i.get("status") == "active"]
+    """Items the tool judges: active, with a match. A match whose parts
+    is not a list of part names (PART_NAMES) is refused (ValueError)."""
+    chosen = [i for i in items if i.get("match") and i.get("status") == "active"]
+    for item in chosen:
+        parts = item["match"].get("parts")
+        if parts is not None and (not isinstance(parts, list) or not parts
+                                  or any(p not in PART_NAMES for p in parts)):
+            raise ValueError(f"item {item.get('id')}: match parts must be a list of "
+                             f"part names ({', '.join(PART_NAMES)})")
+    return chosen
 
 
 def modes(item):

@@ -378,7 +378,11 @@ one hit matches it and is not marked as a possible negation. This is the
 rule used to compare the tool with the reference standard
 (`annotation/compare.py` uses the same code, `src/judge.py`), so the
 measured error of each item applies to this table. Items without a
-`match` (draft items) are left to a person and are not in the table. A PDF and an XML of the same paper get the same id: run them
+`match` (draft items) are left to a person and are not in the table. A
+`match` can also name `parts` (`parts: [results]`): then only hits from
+those parts of the paper count, so an analysis planned in the Methods
+and one carried out in the Results can be two items (the profile's
+`include_parts` must keep those parts). A PDF and an XML of the same paper get the same id: run them
 in separate batches.
 
 Read the results closely in a browser: write the batch output as one

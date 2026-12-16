@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- PDF headings from the outline: when a PDF has an outline
+  (bookmarks), a line equal to one of its titles on that page is a
+  heading even if the line before did not end a sentence, so a Methods
+  heading stored in the middle of a paragraph is found
+  ("Methods/design"). Numbered lines and lines in the running-text
+  style keep the old rules. On the check sets 34 rows and 2 cells
+  changed (one annotated cell: a heading now found as in the XML,
+  which gives the same use error; one unannotated paper now has its
+  Methods part). A rule that made "Results: ..." headings start the
+  results part was tried and dropped (it lost five annotated hits).
 - Negation: a numbered citation in square brackets ("not
   straightforward [29]") is a bracket of its own, so a negation outside
   it no longer marks it, as for author-year citations in round brackets

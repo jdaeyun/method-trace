@@ -425,6 +425,7 @@ def extract_sentences(path):
     top = None  # number of the last numbered top-level section
     list_top = None  # number of the last item of a numbered list of subsections
     pages, floats, repeated, styles = read_pages_and_floats(path)
+    outline = outline_titles(path)
     vocab = Vocabulary(pages)
     flat, flat_styles = [], []
     kept, kept_styles = page_lines(pages, repeated, styles)
@@ -491,7 +492,11 @@ def extract_sentences(path):
             # also stops a table column called "References" from ending
             # the paper early.
             is_refs = bool(REFERENCE_TITLES.match(unspace_heading(title))) and page > len(pages) / 2
-            if is_refs or (not plain_numbered and (numbered or common_heading(title, buffer, next_line) or (
+            # A title of the PDF's outline is a heading even when the line
+            # before did not end a sentence (a heading stored between the
+            # lines of a paragraph: "Methods/design")
+            outlined = not plain and outline_heading(line, page, outline)
+            if is_refs or outlined or (not plain_numbered and (numbered or common_heading(title, buffer, next_line) or (
                     not plain_long and (not buffer or ENDS_SENTENCE.search(buffer))
                     and is_heading(line, next_line)
                     and not REFERENCE_TITLES.match(unspace_heading(line))))):
@@ -620,6 +625,43 @@ def mark_unheaded_abstract(rows):
                 or k > last + ABSTRACT_AFTER_LABEL or r["sentence"].lower().startswith("keywords")):
             break
         r["part"] = "abstract"
+
+
+def outline_key(text):
+    """Letters and digits only, small: how a line is matched to the
+    PDF's outline."""
+    return re.sub(r"[^0-9a-z]", "", text.lower())
+
+
+def outline_titles(path):
+    """The titles in the PDF's outline (bookmarks), as {key: set of pages
+    (1-based), empty if the page is not known}. Many publishers' PDFs
+    have one; it names the headings."""
+    import pypdfium2 as pdfium
+    titles = {}
+    try:
+        pdf = pdfium.PdfDocument(path)
+        for item in pdf.get_toc():
+            key = outline_key(item.get_title() or "")
+            if len(key) < 4:
+                continue
+            dest = item.get_dest()
+            index = dest.get_index() if dest is not None else None
+            pages = titles.setdefault(key, set())
+            if index is not None:
+                pages.add(index + 1)
+    except Exception:
+        return {}
+    return titles
+
+
+def outline_heading(line, page, outline):
+    """A line that is a title of the PDF's outline, on that title's page
+    (if known), and not numbered (numbered headings keep their own rule)."""
+    pages = outline.get(outline_key(line))
+    if pages is None or NUMBERED.match(line):
+        return False
+    return not pages or page in pages
 
 
 def read_pages_and_floats(path):

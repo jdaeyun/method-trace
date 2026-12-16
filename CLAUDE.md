@@ -187,6 +187,20 @@ paper x item table that others can analyse in their own way.
       abstract: part abstract (December 2026, proposed by the user; on
       the check sets no cell changed, 17 abstract rows left out of
       Methods).
+    - The PDF's outline (bookmarks, `outline_titles`), when it has
+      one: a line equal to an outline title (letters and digits), on
+      that title's page if known, not numbered and not in the
+      running-text style, is a heading even if the line before did
+      not end a sentence (a heading stored between the lines of a
+      paragraph: "Methods/design"). Its part follows the usual rules.
+      December 2026, decision by the user: on the check sets 2 cells
+      (pdf_e26 38 -> 39: a heading now found as in the XML, which
+      gives the same use error; one unannotated paper now has its
+      Methods), 34 rows, mostly headings no longer glued to
+      sentences. About two thirds of the check-set PDFs have an
+      outline. Numbered headings by DP / LIS, XY-cut reading order
+      and tables from thin rules were measured and not built: nothing
+      to fix on the check sets.
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the
@@ -432,7 +446,8 @@ paper x item table that others can analyse in their own way.
   abstract with "Methods" on its own line counts as the Methods part
   unless the paper's part-heading style is found (see above).
   Papers whose Methods heading has an unusual name ("Review approach") stay in
-  the part before it, so their hits are dropped. Check with `--all-parts`.
+  the part before it, so their hits are dropped, unless the PDF's
+  outline names the heading. Check with `--all-parts`.
 - Known dictionary issue: "free codes were grouped into descriptive themes"
   gives stage 1 and stage 2 rows, and tool hits in it are `unassigned`.
 - Known use errors: "exported to EndNote, and duplicates were removed and

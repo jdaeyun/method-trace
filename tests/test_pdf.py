@@ -405,5 +405,15 @@ one = [dict(page=1, part="unknown", is_heading=False, sentence=t)
 mark_unheaded_abstract(one)
 check("one kind of label is not an abstract", all(r["part"] == "unknown" for r in one))
 
+from pdf_text import outline_heading, outline_key  # noqa: E402
+outline = {outline_key("Methods/design"): {2}, outline_key("Data synthesis"): set()}
+check("a line named in the PDF outline on its page is a heading",
+      outline_heading("Methods/design", 2, outline))
+check("not on another page", not outline_heading("Methods/design", 3, outline))
+check("outline without a page: any page", outline_heading("Data synthesis", 5, outline))
+check("not a line the outline does not name", not outline_heading("Data analysis", 2, outline))
+check("numbered lines keep their own rule",
+      not outline_heading("2 Data synthesis", 5, {outline_key("2 Data synthesis"): set()}))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

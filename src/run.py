@@ -21,6 +21,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.run
     from .matcher import cited_floats, keep_parts, kept_indices, load_profile, search, write_csv
     from .paths import PROFILE_FOLDERS
     from .pdf_text import file_sha256
+    from .values import extract_values, write_values
     from .version import __version__
     from .xml_text import extract_sentences_xml
 else:                           # run as a script: python src/run.py
@@ -30,6 +31,7 @@ else:                           # run as a script: python src/run.py
                          search, write_csv)
     from paths import PROFILE_FOLDERS  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
+    from values import extract_values, write_values  # noqa: E402
     from version import __version__  # noqa: E402
     from xml_text import extract_sentences_xml  # noqa: E402
 
@@ -90,13 +92,19 @@ def table_csv_rows(tables, paper_id, sha256=""):
             for t in tables for c in t["cells"]]
 
 
-def run(profile_path, pdf_path, all_parts=False, tables=None):
+def run(profile_path, pdf_path, all_parts=False, tables=None, values=None):
     """Return (all sentences, hits). Hits are only from the parts of the paper
     listed in the profile (include_parts), unless all_parts is True.
     profile_path may also be a profile already loaded (batch runs). If
-    tables is a list, the paper's tables are added to it (read_paper)."""
+    tables is a list, the paper's tables are added to it (read_paper).
+    If values is a list and the profile has `values`, the paper's value
+    rows are added to it (values.extract_values; all parts, whatever
+    all_parts says, as each value entry names its own parts)."""
     profile = (profile_path if isinstance(profile_path, dict)
                else load_profile(resolve_profile(profile_path)))
+    want_values = values is not None and bool(profile.get("values"))
+    if want_values and tables is None:
+        tables = []
     items = read_paper(pdf_path, tables=tables, table_text=profile.get("table_text") or "rows")
     pdf_path = Path(pdf_path)
     sentences = [x["sentence"] for x in items]
@@ -106,6 +114,8 @@ def run(profile_path, pdf_path, all_parts=False, tables=None):
     headings = [bool(x.get("is_heading")) for x in items]
     meta = dict(paper_id=pdf_path.stem, file=pdf_path.name,
                 file_sha256=file_sha256(pdf_path))
+    if want_values:
+        values.extend(extract_values(items, tables, profile, meta))
     # Search only the sentences whose rows would be kept (for speed; all
     # sentences are still context). The output is the same.
     cited = cited_floats(sentences, parts, profile)
@@ -136,11 +146,15 @@ def main(argv=None):
                     help="keep hits from every part of the paper, not only include_parts")
     ap.add_argument("--tables", help="also write the cells of the paper's tables to this "
                     "CSV (one row per cell, with column heading and row label)")
+    ap.add_argument("--values", help="also write the values the profile takes out "
+                    "(its `values` entries, e.g. I2) to this CSV, one row per value")
     args = ap.parse_args(argv)
 
     tables = [] if args.tables else None
+    values = [] if args.values else None
     try:
-        items, rows = run(args.profile, args.pdf, args.all_parts, tables=tables)
+        items, rows = run(args.profile, args.pdf, args.all_parts, tables=tables,
+                          values=values)
     except ET.ParseError as e:
         sys.exit(f"Could not read {args.pdf} as XML ({e}).")
     except Exception as e:
@@ -149,7 +163,7 @@ def main(argv=None):
         sys.exit(f"Could not open {args.pdf} as a PDF ({e}). "
                  "It may be damaged or password-protected.")
     # output folders are made if they do not exist
-    for path in (args.hits_csv, args.sentences, args.tables):
+    for path in (args.hits_csv, args.sentences, args.tables, args.values):
         if path:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
     # utf-8-sig: Excel opens the CSV without broken characters
@@ -167,6 +181,11 @@ def main(argv=None):
             w.writeheader()
             w.writerows(table_csv_rows(tables, Path(args.pdf).stem,
                                        file_sha256(Path(args.pdf))))
+    if args.values:
+        with open(args.values, "w", encoding="utf-8-sig", newline="") as out:
+            write_values(values, out)
+        if not values:
+            print("No values: the profile has no `values` entries, or none was found.")
     pages = max((x["page"] for x in items if x["page"] != ""), default=0)
     if pages:
         print(f"{len(items)} sentences, {len(rows)} hits. Last page with text: {pages}.")

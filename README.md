@@ -276,6 +276,27 @@ The output folder gets:
   `--accuracy` cannot be used with `--all-parts` (the error was measured
   on Methods hits). Use an empty output folder: a `hits/` folder with
   files of other papers is refused, since compare.py would read them.
+- `values.csv` (when the profile has `values`): numbers taken out of
+  the papers, one row per value, for your own analyses (the tool does
+  no statistics). Each entry in the profile's `values` names a value
+  (`name`), how it is written (`pattern` or `phrases`, e.g. I², I2,
+  I-squared), the parts to read (`parts`; default all but the
+  references), the words allowed between the name and the number
+  (`window`, 4) and whether "75,3" is a decimal (`decimal_comma`). In
+  the text, a value is the first number after the name in the same
+  clause ("I2 = 75%", "I2 of 80%"), with an interval right after it
+  ("(95% CI 60-85)", "; 95% CI 20-70") as lower and upper; "from 0% to
+  85%" is a range. Numbered citations ("I2 statistic [27]") and interval
+  levels ("95% CI") are not values. In tables, a body cell gives a
+  value when its column heading, row label or own text has the name.
+  Each row has the value, lower, upper, unit, `relation` (a sign
+  written before the number: "I2 > 50%" is a cut-off or bound, not an
+  estimate), the text as written, source (text / table), page, part,
+  section, the sentence (or the cell as "row label | heading: text")
+  with the value's offsets, and for tables the table, caption, row,
+  column and row label. Which analysis a value belongs to is not
+  guessed: use these columns as clues. `run.py --values FILE` does the
+  same for one paper. The bundled profile has no values.
 - `tables.csv` (with `--tables`): one row per table cell of every
   paper: table label, page, row, column, spans, role (`header`, `body`,
   `note`), the column heading (header cells over the column, joined

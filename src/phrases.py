@@ -159,6 +159,10 @@ def expand_phrases(profile):
             if "phrases" in stage:
                 stage["exact_patterns"] = list(stage.get("exact_patterns") or []) + \
                     [to_regex(p) for p in stage.pop("phrases")]
+        for entry in profile.get("values") or []:
+            where = f"values, {entry.get('name', '?')}"
+            if "phrases" in entry:
+                entry["pattern"] = _join(entry.get("pattern"), entry.pop("phrases"))
         for vocab in ("tool_uses", "checking_stages"):
             for use in profile.get(vocab) or []:
                 where = f"{vocab}, {use.get('id', '?')}"

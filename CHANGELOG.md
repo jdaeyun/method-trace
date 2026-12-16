@@ -7,6 +7,20 @@ versions.
 
 ## Unreleased
 
+- Values (decision by the user): a profile can list values to take out
+  (`values`: name, pattern or phrases, parts, window, decimal_comma),
+  and `methodtrace batch` then writes `values.csv`, one row per value
+  (`run.py --values FILE` for one paper; new module `src/values.py`).
+  A value is the first number after its name in the same clause, with
+  an interval or range after it, from the text or from table cells
+  (name in the column heading, row label or cell). Columns include
+  relation (a sign before the number, e.g. ">" for a cut-off), the
+  text as written, page, part, section, the sentence with offsets, and
+  for tables the caption, row, column and row label. No statistics are
+  done. Table rows are marked so that a value is not read twice. The
+  bundled profile has no values: its output is unchanged (every hits
+  file identical on the check sets). The rule book lists a profile's
+  values.
 - XML: a line break (`<break/>`) is now a space, so words on two lines
   of a title or table cell are no longer glued ("in theevidence"). On
   the check sets no hit, row or cell changed; only context sentences

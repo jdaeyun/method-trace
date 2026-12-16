@@ -326,11 +326,38 @@ def item_lines(item, profile, notes):
     return out
 
 
+def value_lines(profile, notes):
+    """The values the profile takes out (values.py), if any."""
+    entries = profile.get("values") or []
+    if not entries:
+        return []
+    out = ["## Values taken out", "",
+           "Written to values.csv, one row per value; no statistics are done. "
+           "A value is the first number after the name in the same clause, with at "
+           "most `window` words between them (an interval may follow); in tables, a "
+           "body cell whose column heading, row label or text has the name. See "
+           "src/values.py.", ""]
+    for n, entry in enumerate(entries):
+        out += [f"### {entry['name']}", ""]
+        if notes.get(("values", n)):
+            out += [joined(notes[("values", n)]), ""]
+        out += ["- Name, any of:"]
+        if entry.get("pattern"):
+            out += [f"  - {code(a)}" for a in alternatives(entry["pattern"])]
+        out += phrases_block(entry.get("phrases"), notes, ("values", n, "phrases"), "  ")
+        out += [f"- Parts: {', '.join(code(p) for p in entry['parts'])}"
+                if entry.get("parts") else "- Parts: all but `references`",
+                f"- Words allowed between the name and the number: {entry.get('window', 4)}",
+                "- Decimal comma (\"75,3\"): " + ("read" if entry.get("decimal_comma") else
+                                                     "not read"), ""]
+    return out
+
+
 def general_lines(profile, notes):
     out = ["## General rules", "",
            "These apply to every item.", ""]
     for key in profile:
-        if key in ("profile_name", "version", "dimensions", "stages", *VOCABULARIES):
+        if key in ("profile_name", "version", "dimensions", "stages", "values", *VOCABULARIES):
             continue
         out += [f"### {code(key)}", ""]
         if notes.get((key,)):
@@ -451,6 +478,7 @@ def rulebook(profile_path, items_path):
     out += tool_lines(profile, notes)
     out += other_dimensions(profile, notes, items)
     out += other_uses(profile, notes, items)
+    out += value_lines(profile, notes)
     out += general_lines(profile, notes)
     while out and not out[-1]:
         out.pop()

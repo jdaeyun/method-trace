@@ -1,0 +1,268 @@
+"""Take numbers out of papers: one row per value (values.csv).
+
+The tool takes numbers out; it does no statistics (decision by the user,
+December 2026). A profile lists its values under `values`:
+
+    values:
+      - name: I2
+        pattern: '\\bI\\s?(\\u00b2|2|\\^2)(?![\\d.])|\\bI-squared\\b'   # or phrases
+        parts: [abstract, results, tables_figures]   # default: all but references
+        window: 4            # words allowed between the name and the number
+        decimal_comma: false # read "75,3" as 75.3
+
+In the text, a value is the first number after the name, in the same
+clause (not past a clause delimiter of the profile or the end of the
+sentence), with at most `window` words between them ("I2 = 75%",
+"I2 of 80%", "I2 was 0.45"). A number before the name is not taken,
+nor a numbered citation in square brackets ("I2 statistic [27]"),
+nor the level of an interval ("95% CI").
+Other matches of the name are masked first, so the "2" of a second
+"I2" is not a value. Right after the number may come an interval in
+brackets ("(95% CI 60-85)", "[0.7, 0.9]") or after a comma or
+semicolon ("75%, 95% CI 60 to 85", "48%; 95% CI 20-70", across a
+clause delimiter): lower and upper. "from 0% to 85%" (number to
+number) is a range: value empty, lower and upper given. `relation` is
+the comparison sign written right before the number ("I2 > 50%": a
+bound or cut-off, not an estimate; "=" when written); words such as
+"greater than" are not read.
+
+In tables (the cells of run.read_paper's tables, whatever table_text
+says), a body cell gives a value if the name is in its column heading,
+its row label or its own text: the first number of the cell (after the
+name, if the name is in the cell).
+
+Which analysis a value belongs to is not guessed: the section, the
+caption, the row label and the sentence are given as clues. Numbers are
+read with a Unicode minus, an en dash or hyphen before a number at the
+start, and a middle dot as decimal point; `raw` keeps the text as
+written.
+"""
+import csv
+import re
+
+if __package__:
+    from .matcher import rx
+    from .version import __version__
+else:
+    from matcher import rx
+    from version import __version__
+
+VALUE_COLUMNS = ["paper_id", "item", "relation", "value", "lower", "upper", "unit", "raw",
+                 "source",
+                 "page", "part", "section", "sentence_no", "start", "end", "sentence",
+                 "table", "table_caption", "row", "col", "row_label", "file_sha256",
+                 "tool_version", "profile_version"]
+
+MINUS = "\u2212"
+DASHES = "\u2013\u2014\u2012"
+# a numbered citation ("[27]", "[75, 76]", "[3-5]"): whole numbers only, so
+# an interval in square brackets ("[0.7, 0.9]", "[95% CI ...]") is kept
+CITATION = re.compile(r"\[\s*\d+(?:\s*[,\u2013\u2014-]\s*\d+)*\s*\]")
+# a comparison sign written right before the number ("I2 > 50%"): the
+# value is then a bound or a cut-off, not an estimate (column relation)
+RELATION = re.compile(r"(<=|>=|[<>\u2264\u2265=\u2248~])\s*$")
+
+
+def number_regex(decimal_comma=False):
+    """A number: optional sign, digits, optional decimals (point, middle
+    dot, and with decimal_comma a comma followed by 1-2 digits that are
+    not followed by more digits)."""
+    dec = r"[.·]\d+" + (r"|,\d{1,2}(?!\d)" if decimal_comma else "")
+    return rf"(?<![\w.])[-{MINUS}{DASHES}]?\d+(?:{dec})?(?![\w])"
+
+
+def to_float(text):
+    """The value of a number as written ("75,3" only after number_regex
+    allowed it)."""
+    t = text.strip()
+    for d in MINUS + DASHES:
+        t = t.replace(d, "-")
+    t = t.replace("·", ".").replace(",", ".")
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+def fmt(x):
+    """A float as text without a needless ".0"."""
+    if x is None:
+        return ""
+    return str(int(x)) if x == int(x) and abs(x) < 1e15 else repr(x)
+
+
+class ValueReader:
+    """The number forms of one value entry."""
+
+    def __init__(self, entry):
+        num = number_regex(entry.get("decimal_comma", False))
+        self.num = re.compile(num)
+        pct = r"\s?%?"
+        sep = rf"\s*(?:to|[-{DASHES},;])\s*"
+        label = (r"(?:\d{2}(?:[.·]\d)?\s?%\s*)?(?:CI|CrI|UI|PI|confidence\s+intervals?|"
+                 r"credible\s+intervals?|uncertainty\s+intervals?|prediction\s+intervals?)?"
+                 r"\s*[:=,]?\s*")
+        # an interval right after the value: in brackets, or after ", 95% CI"
+        self.interval = re.compile(
+            rf"{pct}\s*(?:[(\[]\s*{label}(?P<lo>{num}){pct}{sep}(?P<hi>{num}){pct}\s*[)\]]"
+            rf"|[,;]\s*\d{{2}}\s?%\s*(?:CI|CrI|confidence\s+intervals?)\s*[:=,]?\s*"
+            rf"(?P<lo2>{num}){pct}{sep}(?P<hi2>{num}){pct})")
+        self.range = re.compile(rf"{pct}\s*(?:to|[{DASHES}])\s*(?P<hi>{num}){pct}")
+        self.unit = re.compile(r"\s?%")
+
+    def read(self, text, pos, limit=None):
+        """The first number at or after pos in text (starting before
+        limit, if given): dict with value, lower, upper, unit, start, end
+        (offsets of the whole value as written), or None. The interval
+        after it may run past limit ("48%; 95% CI 20-70")."""
+        m = self.num.search(text, pos)
+        # the level of an interval ("95% CI", "95 % confidence") is not a value
+        while m and LEVEL.match(text, m.end()):
+            m = self.num.search(text, m.end())
+        if not m or (limit is not None and m.start() >= limit):
+            return None
+        out = dict(value=to_float(m.group(0)), lower=None, upper=None, unit="",
+                   start=m.start(), end=m.end())
+        u = self.unit.match(text, m.end())
+        if u:
+            out["unit"] = "%"
+        iv = self.interval.match(text, m.end())
+        rg = self.range.match(text, m.end()) if not iv else None
+        if iv:
+            lo, hi = (iv.group("lo"), iv.group("hi")) if iv.group("lo") else \
+                (iv.group("lo2"), iv.group("hi2"))
+            out.update(lower=to_float(lo), upper=to_float(hi), end=iv.end())
+        elif rg:
+            out.update(lower=out["value"], upper=to_float(rg.group("hi")), value=None,
+                       end=rg.end())
+        elif u:
+            out["end"] = u.end()
+        if "%" in text[m.end():out["end"]]:
+            out["unit"] = "%"
+        return out
+
+
+LEVEL = re.compile(r"\s?%\s*(?:CI|CrI|UI|PI|C\.I\.|confidence|credible|prediction|"
+                   r"uncertainty)\b")
+WORD = re.compile(r"[^\W\d_]+")
+
+
+def clause_end(text, pos, delimiters):
+    """Where the clause that starts at pos ends (a delimiter or the end)."""
+    ends = [text.find(d, pos) for d in delimiters]
+    ends = [e for e in ends if e >= 0]
+    return min(ends) if ends else len(text)
+
+
+def values_in_text(text, entry, reader, delimiters):
+    """Values of one entry in a sentence: list of (name match span, value dict)."""
+    pattern = rx(entry["pattern"], entry.get("case_sensitive", False))
+    names = list(pattern.finditer(text))
+    if not names:
+        return []
+    # mask every name match, so its own digits are not values, and
+    # numbered citations ("I2 statistic [27]")
+    masked = list(text)
+    for span in [n.span() for n in names] + [c.span() for c in CITATION.finditer(text)]:
+        for i in range(*span):
+            masked[i] = " "
+    masked = "".join(masked)
+    window = entry.get("window", 4)
+    out, used = [], set()
+    for n in names:
+        end = clause_end(masked, n.end(), delimiters)
+        v = reader.read(masked, n.end(), end)
+        if not v:
+            continue
+        between = masked[n.end():v["start"]]
+        if len(WORD.findall(between)) > window or v["start"] in used:
+            continue
+        used.add(v["start"])
+        out.append(((n.start(), n.end()), v))
+    return out
+
+
+def relation(text, start):
+    """The comparison sign right before a number ("<", ">=", "\u2264"),
+    "=" included, or ""."""
+    m = RELATION.search(text[max(0, start - 4):start])
+    return m.group(1) if m else ""
+
+
+def value_row(entry, v, text, **fields):
+    return dict(fields, item=entry["name"], relation=relation(text, v["start"]),
+                value=fmt(v["value"]), lower=fmt(v["lower"]),
+                upper=fmt(v["upper"]), unit=v["unit"], raw=text[v["start"]:v["end"]],
+                start=v["start"], end=v["end"], sentence=text)
+
+
+def entry_parts(entry):
+    """True if the entry reads this part."""
+    parts = entry.get("parts")
+    return (lambda p: p in parts) if parts else (lambda p: p != "references")
+
+
+def extract_values(items, tables, profile, meta=None):
+    """Value rows (VALUE_COLUMNS) of one paper. items: the sentence
+    dicts of run.read_paper (rows marked in_table are left to the
+    tables); tables: its tables with cells; meta: paper_id,
+    file_sha256 and other columns for every row."""
+    meta = dict(meta or {}, tool_version=__version__,
+                profile_version=str(profile.get("version", "")))
+    delimiters = (profile.get("scope_rules") or {}).get("clause_delimiters", [])
+    rows = []
+    for entry in profile.get("values") or []:
+        reader = ValueReader(entry)
+        part_ok = entry_parts(entry)
+        for i, it in enumerate(items):
+            if it.get("in_table") or not part_ok(it["part"]):
+                continue
+            for _, v in values_in_text(it["sentence"], entry, reader, delimiters):
+                rows.append(value_row(entry, v, it["sentence"], source="text",
+                                      page=it["page"], part=it["part"],
+                                      section=it["section"], sentence_no=i))
+        if not part_ok("tables_figures"):
+            continue
+        pattern = rx(entry["pattern"], entry.get("case_sensitive", False))
+        for t in tables or []:
+            for c in t["cells"]:
+                if c["role"] != "body" or not c["text"]:
+                    continue
+                head = c["header"].rstrip(": ")
+                unit = f"{head}: {c['text']}" if head else c["text"]
+                if c["row_label"] and c["col"] != 1:
+                    unit = f"{c['row_label']} | {unit}"
+                offset = len(unit) - len(c["text"])
+                if pattern.search(c["text"]):
+                    found = [v for _, v in values_in_text(c["text"], entry, reader, delimiters)]
+                elif pattern.search(head) or (c["col"] != 1 and pattern.search(c["row_label"])):
+                    v = reader.read(c["text"], 0)
+                    found = [v] if v else []
+                else:
+                    found = []
+                for v in found:
+                    v = dict(v, start=v["start"] + offset, end=v["end"] + offset)
+                    rows.append(value_row(entry, v, unit, source="table", page=t["page"],
+                                          part="tables_figures", section=t["table"],
+                                          table=t["table"], table_caption=t["caption"],
+                                          row=c["row"], col=c["col"],
+                                          row_label=c["row_label"]))
+    return [{k: dict(r, **meta).get(k, "") for k in VALUE_COLUMNS} for r in rows]
+
+
+def check_values(profile, where="profile"):
+    """Refuse value entries without a name or a pattern, or with a bad
+    pattern (load_profile calls this)."""
+    for entry in profile.get("values") or []:
+        if not entry.get("name") or not entry.get("pattern"):
+            raise ValueError(f"{where}: each entry in values needs a name and a pattern (or phrases)")
+        re.compile(entry["pattern"])
+        if not isinstance(entry.get("window", 4), int) or entry.get("window", 4) < 0:
+            raise ValueError(f"{where}: values {entry['name']}: window must be a whole number >= 0")
+
+
+def write_values(rows, stream):
+    writer = csv.DictWriter(stream, fieldnames=VALUE_COLUMNS)
+    writer.writeheader()
+    for r in rows:
+        writer.writerow({k: r.get(k, "") for k in VALUE_COLUMNS})

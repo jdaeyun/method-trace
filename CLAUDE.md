@@ -255,6 +255,22 @@ paper x item table that others can analyse in their own way.
       right column; page-1 BMJ sidebar), 2 gained. Known limits: a
       full-width block under two columns with the gutter running
       through it; sidebars. Tuning numbers.
+    - Superscripts (`pdf_reading.superscripts`, pdf_layout
+      `superscript_text`, December 2026): a digit whose loose box
+      starts >= 0.25 x the line's median letter height above the
+      letters' median bottom and is <= 0.85 x that height tall is
+      written as a superscript digit (one character for one). Running
+      text only (not floats). run.run gives the matcher the sentences
+      with superscripts as plain digits (citations.PLAIN_DIGITS), so
+      item patterns ("studies18" in Other cited criteria) and hits are
+      as without it; values see the superscripts (Python's \d does not
+      match them). pdf_text SUPERSCRIPT also takes superscript groups
+      with a space between ("1).²⁴ ²⁵ The"). With it on: no cell
+      changed on the PDF check sets; rows in 25 papers, mostly
+      sentences split right after spaced superscript citations. Greek
+      letters checked: κ, μ, χ right; TeX maths fonts without a
+      Unicode map (TeX-matha, TeX_CM_Maths_Symbols, about 70
+      characters in the check-set PDFs) give wrong characters.
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the
@@ -400,7 +416,7 @@ paper x item table that others can analyse in their own way.
   captions are not) and skipped in the text. Which analysis a value
   belongs to is not guessed. Not yet in the export JSON. The rule book
   has a "Values taken out" section. Known limits: superscript citations
-  without brackets ("statistic 32.") are taken as values; values only
+  without brackets ("statistic 32.") are taken as values (PDF: not with `pdf_reading.superscripts`); values only
   in figures (forest plots as pictures) are out of reach.
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
   one JSON file (format `methodtrace-review`, `schema_version` 1; layout

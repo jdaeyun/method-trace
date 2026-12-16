@@ -46,7 +46,8 @@ def make_layout_pdf(path, pages):
     the given order (pdfium reads text in this order). Each page is a
     list of ("text", x, y, size, string) and ("rect", x, y, width,
     height); ("text", x, y, size, string, "bold") sets the text in
-    Helvetica-Bold."""
+    Helvetica-Bold; ("raw", operators) adds content stream operators as
+    they are (e.g. text rise for superscripts)."""
     objects = ["<< /Type /Catalog /Pages 2 0 R >>", None,
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"]
@@ -54,7 +55,9 @@ def make_layout_pdf(path, pages):
     for ops in pages:
         body = []
         for op in ops:
-            if op[0] == "text":
+            if op[0] == "raw":
+                body.append(op[1])  # content stream operators as given
+            elif op[0] == "text":
                 _, x, y, size, text = op[:5]
                 font = "F2" if op[5:] == ("bold",) else "F1"
                 body.append(f"BT /{font} {size} Tf 1 0 0 1 {x} {y} Tm ({_escape(text)}) Tj ET")

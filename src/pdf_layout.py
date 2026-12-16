@@ -211,6 +211,34 @@ def line_angle(textpage, line):
     return int(round(math.degrees(rad) / 90.0)) % 4 * 90
 
 
+# Superscripts (pdf_reading.superscripts): a digit whose box starts at
+# least SUP_RAISE x the line's letter height above the letters' baseline
+# and is at most SUP_HEIGHT x that height tall is raised.
+SUP_RAISE = 0.25
+SUP_HEIGHT = 0.85
+SUPERSCRIPT_DIGITS = str.maketrans("0123456789", "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
+
+
+def superscript_text(line):
+    """The line's text with raised digits written as superscript digits
+    ("I2" with a raised 2 -> "I\u00b2", "synthesis.12" -> "synthesis.\u00b9\u00b2").
+    The baseline and height come from the line's letters; a line without
+    letters is left as it is. One character for one, so offsets stay."""
+    letters = [c for c in line.chars if c[0].isalpha()]
+    if not letters:
+        return line.text
+    bottoms = sorted(c[2] for c in letters)
+    heights = sorted(c[4] - c[2] for c in letters)
+    base, height = bottoms[len(bottoms) // 2], heights[len(heights) // 2]
+    if height <= 0:
+        return line.text
+    out = "".join(c[0].translate(SUPERSCRIPT_DIGITS)
+                  if c[0] in "0123456789" and c[2] >= base + SUP_RAISE * height
+                  and c[4] - c[2] <= SUP_HEIGHT * height else c[0]
+                  for c in line.chars)
+    return out.strip()
+
+
 def char_font(textpage, index):
     import pypdfium2.raw as raw
     buf = ctypes.create_string_buffer(128)
@@ -732,7 +760,8 @@ def xy_order(lines):
     return head + cut(flat) + foot + turned
 
 
-def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_order=False):
+def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_order=False,
+                superscripts=False):
     """Pages of a PDF without their tables and figures.
 
     repeated_of(pages_lines) gives a function text -> True for running
@@ -746,7 +775,9 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
     (so it gets the first part's header); one whose first line starts
     with "Table N" takes that line as its label; otherwise "Table (no
     caption, page P)". reading_order: put the running text of each page
-    in order by XY-cut (xy_order) instead of pdfium's order."""
+    in order by XY-cut (xy_order) instead of pdfium's order.
+    superscripts: raised digits of the running text become superscript
+    digits (superscript_text)."""
     import pypdfium2 as pdfium
     pdf = pdfium.PdfDocument(path)
     try:
@@ -762,7 +793,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
             if reading_order:
                 kept = xy_order(kept)
-            texts.append("\n".join(ln.text for ln in kept))
+            texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))
             page_styles = [line_style(ln, body, font) for ln in kept]
             for st, (room, lead) in zip(page_styles, line_room(kept)):
                 st["room"], st["lead"] = room, lead

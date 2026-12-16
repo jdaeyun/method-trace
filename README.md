@@ -360,6 +360,18 @@ whose layout is ambiguous (a reference list set under both columns,
 sidebars on page 1) can come out worse. Off by default and in the
 bundled profile.
 
+Raised digits in a PDF (superscripts) are plain digits in pdfium's
+text, so "I²" reads "I2" and a citation "statistic ³²" reads
+"statistic 32". With `pdf_reading: {superscripts: true}` the tool
+finds them by their character boxes (raised and smaller than the
+letters of the line) and writes them as superscript digits: a value
+pattern can then name "I²", a superscript citation is not taken as a
+value, and a superscript citation after a full stop ends the sentence.
+Item patterns and numbered citations still see plain digits. Off by
+default and in the bundled profile. Greek letters (κ, μ, χ) come out
+right in the check-set PDFs; a few TeX maths fonts without a Unicode
+map give wrong characters, which cannot be mended from the text layer.
+
 The items and the hits that count for each are in `annotation/items.yaml`
 (`match`; use `--items` for another file). An item is found if at least
 one hit matches it and is not marked as a possible negation. This is the

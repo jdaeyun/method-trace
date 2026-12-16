@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- PDF superscripts (decision by the user): a profile with
+  `pdf_reading: {superscripts: true}` finds raised digits by their
+  character boxes and writes them as superscript digits ("I²",
+  "reviews.⁴"). Values then read I² and no longer take an unbracketed
+  superscript citation as a value; superscript citations after a full
+  stop, also groups with a space between, end the sentence. Matching
+  and numbered citations see them as plain digits, as before. Off by
+  default; the bundled profile does not use it, and its hits are
+  unchanged on every check set.
+
 - Clauses and brackets (decision by the user): with
   `scope_rules.bracket_keeps_clause: true`, a clause delimiter inside
   round or square brackets does not end the clause, so statistics in

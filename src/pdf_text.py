@@ -148,7 +148,11 @@ NOT_HEADING_END = {"and", "or", "of", "the", "a", "an", "in", "on", "for", "to",
 CAPTION = re.compile(r"^(Table|TABLE|Figure|FIGURE|Fig\.)\s*([A-Z]?\d+)\b")
 # A small number right after the period is a citation in superscript ("Dedoose.35")
 # (or, in XML, a number in brackets: "Rayyan.[3] Two reviewers")
+# Superscript digits (pdf_reading.superscripts) may also be groups with a
+# space between ("appendix 1).\u00b2\u2074 \u00b2\u2075 The ...")
+SUP = r"[\u00b9\u00b2\u00b3\u2070\u2074-\u2079]"
 SUPERSCRIPT = (r"(?:(?<=[A-Za-z)][.!?])(?:\d{1,3}(?:[,–-]\d{1,3})*"
+               r"|" + SUP + r"{1,3}(?:(?:[,–-]|\s)" + SUP + r"{1,3})*"
                r"|\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]))?")
 # A citation in brackets ("described? [34].") does not start a sentence
 SENTENCE_END = re.compile(r"[.!?][\"')\]’”]*" + SUPERSCRIPT +
@@ -859,7 +863,8 @@ def read_pages_and_floats(path, pdf_reading=None):
 
     texts, floats, styles = read_layout(path, repeated_of, heading_text,
                                         captionless=bool(options.get("captionless_tables")),
-                                        reading_order=bool(options.get("reading_order")))
+                                        reading_order=bool(options.get("reading_order")),
+                                        superscripts=bool(options.get("superscripts")))
     return texts, floats, found["set"], styles
 
 

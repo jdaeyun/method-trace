@@ -653,7 +653,86 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     return taken, floats
 
 
-def read_layout(path, repeated_of, is_heading_text, captionless=False):
+# Reading order by recursive XY-cut (pdf_reading.reading_order): a gap
+# between columns must be at least XY_COLUMN_GAP x the text size wide to
+# be cut; a gap between rows of lines at least XY_ROW_GAP x the size. A
+# line across XY_WIDE of its region's width is a wide line.
+XY_COLUMN_GAP = 0.5
+XY_ROW_GAP = 0.2
+XY_WIDE = 0.6
+XY_MARGIN = 0.5
+XY_MARGIN_LINES = 3
+
+
+def xy_order(lines):
+    """The lines of a page in reading order by recursive XY-cut. A region
+    is cut down at its widest gap between columns that no line crosses
+    (left part first); a region without one is cut across (top part
+    first) at its widest gap between rows of lines that has a wide line
+    right above or below it (a title over two columns), or else at its
+    widest gap. Each part is cut again; a region without a gap keeps
+    pdfium's order. Turned lines (angle not 0) keep their order and go
+    last. The top and bottom bands of at most XY_MARGIN_LINES lines set
+    apart by a gap of XY_MARGIN x the size (headers, footers, page
+    numbers) are not cut: they stay before or after the rest, where
+    pdfium put them."""
+    flat = [ln for ln in lines if not ln.angle]
+    turned = [ln for ln in lines if ln.angle]
+    sizes = sorted(ln.size for ln in flat if ln.size)
+    size = sizes[len(sizes) // 2] if sizes else 10.0
+    margin = set()
+    for sign in (1, -1):  # the top band, then the bottom band
+        order = sorted(range(len(flat)), key=lambda k: -sign * (flat[k].top if sign > 0 else flat[k].bottom))
+        edge = None
+        for n, k in enumerate(order[:XY_MARGIN_LINES + 1]):
+            ln = flat[k]
+            if edge is not None and n and (edge - ln.top if sign > 0 else ln.bottom - edge) >= XY_MARGIN * size:
+                margin.update(order[:n])
+                break
+            near = ln.bottom if sign > 0 else ln.top
+            edge = near if edge is None else (min(edge, near) if sign > 0 else max(edge, near))
+    first = min((k for k in range(len(flat)) if k not in margin), default=len(flat))
+    head = [ln for k, ln in enumerate(flat) if k in margin and k < first]
+    foot = [ln for k, ln in enumerate(flat) if k in margin and k > first]
+    flat = [ln for k, ln in enumerate(flat) if k not in margin]
+
+    def gaps(spans, least):
+        """(width, middle) of each gap of at least least between the
+        merged spans."""
+        out, end = [], None
+        for lo, hi in sorted(spans):
+            if end is not None and lo - end >= least:
+                out.append((lo - end, (lo + end) / 2))
+            end = hi if end is None else max(end, hi)
+        return out
+
+    def cut(items):
+        if len(items) < 2:
+            return items
+        down = gaps([(ln.left, ln.right) for ln in items], XY_COLUMN_GAP * size)
+        if down:
+            at = max(down)[1]
+            first = [ln for ln in items if ln.right <= at]
+            return cut(first) + cut([ln for ln in items if ln.right > at])
+        across = gaps([(-ln.top, -ln.bottom) for ln in items], XY_ROW_GAP * size)
+        if not across:
+            return items
+        width = max(ln.right for ln in items) - min(ln.left for ln in items)
+
+        def by_wide(gap):
+            above = min((ln for ln in items if -ln.bottom <= gap[1]), key=lambda ln: ln.bottom)
+            below = max((ln for ln in items if -ln.top >= gap[1]), key=lambda ln: ln.top)
+            wide = any(ln.right - ln.left >= XY_WIDE * width for ln in (above, below))
+            return (wide, gap[0])
+
+        at = max(across, key=by_wide)[1]
+        first = [ln for ln in items if -ln.bottom <= at]
+        return cut(first) + cut([ln for ln in items if -ln.bottom > at])
+
+    return head + cut(flat) + foot + turned
+
+
+def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_order=False):
     """Pages of a PDF without their tables and figures.
 
     repeated_of(pages_lines) gives a function text -> True for running
@@ -666,7 +745,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False):
     a page whose last float is a table, is labelled "Table N (continued)"
     (so it gets the first part's header); one whose first line starts
     with "Table N" takes that line as its label; otherwise "Table (no
-    caption, page P)"."""
+    caption, page P)". reading_order: put the running text of each page
+    in order by XY-cut (xy_order) instead of pdfium's order."""
     import pypdfium2 as pdfium
     pdf = pdfium.PdfDocument(path)
     try:
@@ -680,6 +760,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False):
             taken, found = (find_floats(page, lines, body, repeated, is_heading_text, captionless,
                                         n) if body else (set(), []))
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
+            if reading_order:
+                kept = xy_order(kept)
             texts.append("\n".join(ln.text for ln in kept))
             page_styles = [line_style(ln, body, font) for ln in kept]
             for st, (room, lead) in zip(page_styles, line_room(kept)):

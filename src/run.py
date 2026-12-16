@@ -62,8 +62,9 @@ TABLE_TEXT = ("rows", "cells")
 # PDF reading options a profile can switch on (`pdf_reading`), all off by
 # default: captionless_tables (tables without a caption on their page,
 # found by their rules; pdf_layout.ruled_tables), heading_numbers
-# (numbered headings chosen for the whole paper; pdf_text.numbered_chain)
-PDF_READING = ("captionless_tables", "heading_numbers")
+# (numbered headings chosen for the whole paper; pdf_text.numbered_chain),
+# reading_order (running text in XY-cut order; pdf_layout.xy_order)
+PDF_READING = ("captionless_tables", "heading_numbers", "reading_order")
 
 
 def read_paper(path, tables=None, table_text="rows", pdf_reading=None):

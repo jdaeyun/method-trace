@@ -1,0 +1,78 @@
+"""Profile options that change how papers are read and matched: their
+names, defaults and checks, in one place.
+
+matcher.load_profile calls check_options on every profile it reads.
+The code reads scope rules with scope_rule(profile, key), so a key's
+default is written once (SCOPE_RULES). Word lists and patterns
+(dimensions, stages, tool_uses ...) are the profile's content and are
+not listed here. Standard library only.
+"""
+
+# how tables become sentences (run.read_paper, table_grid.cell_units)
+TABLE_TEXT = ("rows", "cells")
+
+# PDF reading options a profile can switch on (`pdf_reading`), all off by
+# default: captionless_tables (tables without a caption on their page,
+# found by their rules; pdf_layout.ruled_tables), heading_numbers
+# (numbered headings chosen for the whole paper; pdf_text.numbered_chain),
+# reading_order (running text in XY-cut order; pdf_layout.xy_order),
+# superscripts (raised digits as superscript digits; pdf_layout.superscript_text)
+PDF_READING = ("captionless_tables", "heading_numbers", "reading_order", "superscripts")
+
+REQUIRED = object()
+
+# scope_rules keys and their defaults (None: not used). REQUIRED keys
+# must be in every profile that is matched (matcher.neighbours).
+SCOPE_RULES = {
+    # how far around a hit context is read
+    "lookback_sentences": REQUIRED,
+    "lookahead_sentences": REQUIRED,
+    "allow_heading_scope": None,
+    # clauses
+    "clause_delimiters": [],
+    "bracket_keeps_clause": False,
+    # negation
+    "negation_window": None,
+    "negation_breaks": None,
+    "negation_break_clause": None,
+    "bracket_isolates_negation": True,
+    "bracket_isolates_negation_dimensions": None,
+    # tool uses
+    "generic_window": 2,
+    "use_coordinators": [],
+    "coordination_window": 8,
+    "agent_breaks": None,
+}
+
+
+def scope_rule(profile, key):
+    """The value of scope_rules.key in a profile, or its default."""
+    default = SCOPE_RULES[key]
+    rules = (profile or {}).get("scope_rules") or {}
+    if default is REQUIRED:
+        return rules[key]
+    return rules.get(key, default)
+
+
+def check_options(profile):
+    """Raise ValueError if the profile's options are not ones the tool
+    knows: table_text, pdf_reading, scope_rules keys and
+    bracket_isolates_negation_dimensions."""
+    profile = profile or {}
+    if profile.get("table_text", "rows") not in TABLE_TEXT:
+        raise ValueError(f"table_text must be {' or '.join(TABLE_TEXT)}")
+    reading = profile.get("pdf_reading") or {}
+    if not isinstance(reading, dict) or any(k not in PDF_READING or not isinstance(v, bool)
+                                            for k, v in reading.items()):
+        raise ValueError(f"pdf_reading takes {', '.join(PDF_READING)} (true or false)")
+    rules = profile.get("scope_rules") or {}
+    unknown = sorted(set(rules) - set(SCOPE_RULES))
+    if unknown:
+        raise ValueError(f"scope_rules has unknown keys: {', '.join(unknown)} "
+                         f"(known: {', '.join(SCOPE_RULES)})")
+    by_dimension = rules.get("bracket_isolates_negation_dimensions") or {}
+    dimensions = set(profile.get("dimensions") or {}) | {"stages"}
+    if not isinstance(by_dimension, dict) or any(
+            k not in dimensions or not isinstance(v, bool) for k, v in by_dimension.items()):
+        raise ValueError("bracket_isolates_negation_dimensions maps dimensions of "
+                         "the profile (or stages) to true or false")

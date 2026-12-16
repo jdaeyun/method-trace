@@ -536,7 +536,7 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
     gives them) or "cells" (table_grid.cell_units of the rebuilt grid:
     "row label | column heading: cell"; a table without cells keeps
     its lines). pdf_reading: the profile's PDF reading options
-    (run.PDF_READING), e.g. captionless_tables, reading_order (XY-cut;
+    (profile_options.PDF_READING), e.g. captionless_tables, reading_order (XY-cut;
     pdf_layout.xy_order) or heading_numbers
     (numbered headings chosen for the whole paper by numbered_chain
     instead of line by line)."""
@@ -843,7 +843,7 @@ def outline_heading(line, page, outline):
 def read_pages_and_floats(path, pdf_reading=None):
     """The text of each page without its tables and figures (pdf_layout),
     the tables and figures, and the running headers and footers.
-    pdf_reading: the profile's PDF reading options (see run.PDF_READING)."""
+    pdf_reading: the profile's PDF reading options (see profile_options.PDF_READING)."""
     options = pdf_reading or {}
     try:
         from .pdf_layout import read_layout

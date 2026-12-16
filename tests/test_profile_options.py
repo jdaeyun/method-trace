@@ -1,0 +1,83 @@
+"""Test src/profile_options.py: option names, defaults and checks."""
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from matcher import load_profile  # noqa: E402
+from profile_options import SCOPE_RULES, check_options, scope_rule  # noqa: E402
+from run import resolve_profile  # noqa: E402
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    ok = bool(ok)
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+def refused(profile):
+    try:
+        check_options(profile)
+    except ValueError:
+        return True
+    return False
+
+
+# defaults: a profile without the key, or without scope_rules at all
+check("defaults when scope_rules is missing",
+      scope_rule({}, "clause_delimiters") == [] and scope_rule({}, "generic_window") == 2
+      and scope_rule({}, "coordination_window") == 8
+      and scope_rule({}, "bracket_isolates_negation") is True
+      and scope_rule({}, "bracket_keeps_clause") is False
+      and scope_rule({}, "negation_breaks") is None)
+check("a value in the profile wins",
+      scope_rule({"scope_rules": {"generic_window": 5}}, "generic_window") == 5)
+try:
+    scope_rule({"scope_rules": {}}, "lookback_sentences")
+    required = False
+except KeyError:
+    required = True
+check("lookback_sentences has no default", required)
+try:
+    scope_rule({}, "no_such_rule")
+    unknown_read = False
+except KeyError:
+    unknown_read = True
+check("reading an unknown rule is an error in the code", unknown_read)
+
+# checks
+bundled = load_profile(resolve_profile("thematic_synthesis"))
+check("the bundled profile passes", not refused(bundled))
+check("its scope_rules are all known", set(bundled["scope_rules"]) <= set(SCOPE_RULES),
+      set(bundled["scope_rules"]) - set(SCOPE_RULES))
+check("an unknown scope_rules key is refused (a typo would be ignored otherwise)",
+      refused({"scope_rules": {"clause_delimiter": [";"]}}))
+check("table_text other than rows / cells is refused", refused({"table_text": "words"}))
+check("pdf_reading: unknown key refused", refused({"pdf_reading": {"ocr": True}}))
+check("pdf_reading: non-boolean refused", refused({"pdf_reading": {"superscripts": "yes"}}))
+check("bracket_isolates_negation_dimensions: unknown dimension refused",
+      refused({"dimensions": {"tools": []},
+               "scope_rules": {"bracket_isolates_negation_dimensions": {"measures": False}}}))
+check("bracket_isolates_negation_dimensions: stages and known dimensions pass",
+      not refused({"dimensions": {"tools": []},
+                   "scope_rules": {"bracket_isolates_negation_dimensions":
+                                   {"tools": False, "stages": True}}}))
+
+with tempfile.TemporaryDirectory() as tmp:
+    bad = Path(tmp) / "bad.yaml"
+    bad.write_text(Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")
+                   .replace("scope_rules:\n", "scope_rules:\n  lookback_sentence: 1\n", 1),
+                   encoding="utf-8")
+    try:
+        load_profile(bad)
+        message = ""
+    except SystemExit as e:
+        message = str(e)
+    check("load_profile refuses it with the file and the key named",
+          "bad.yaml" in message and "lookback_sentence" in message, message)
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

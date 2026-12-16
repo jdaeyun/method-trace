@@ -9,10 +9,12 @@ import yaml
 
 if __package__:                 # installed (pipx / pip): methodtrace.matcher
     from .paper import Paper
+    from .profile_options import check_options, scope_rule
     from .phrases import PhraseError, expand_phrases
     from .version import __version__
 else:                           # run as a script from src/
     from paper import Paper
+    from profile_options import check_options, scope_rule
     from phrases import PhraseError, expand_phrases
     from version import __version__
 
@@ -34,23 +36,11 @@ def load_profile(path):
     """A profile, with its phrases turned into patterns (src/phrases.py)."""
     with open(path, encoding="utf-8") as f:
         profile = yaml.safe_load(f)
-    # how tables become sentences (run.read_paper, table_grid.cell_units)
-    if (profile or {}).get("table_text", "rows") not in ("rows", "cells"):
-        raise SystemExit(f"{path}: table_text must be rows or cells")
-    # PDF reading options (run.PDF_READING): known keys, true / false
-    reading = (profile or {}).get("pdf_reading") or {}
-    known = ("captionless_tables", "heading_numbers", "reading_order", "superscripts")
-    if not isinstance(reading, dict) or any(k not in known or not isinstance(v, bool)
-                                            for k, v in reading.items()):
-        raise SystemExit(f"{path}: pdf_reading takes {', '.join(known)} (true or false)")
-    # bracket_isolates_negation per dimension: known dimensions, true / false
-    by_dimension = ((profile or {}).get("scope_rules") or {}).get(
-        "bracket_isolates_negation_dimensions") or {}
-    dimensions = set(((profile or {}).get("dimensions") or {})) | {"stages"}
-    if not isinstance(by_dimension, dict) or any(
-            k not in dimensions or not isinstance(v, bool) for k, v in by_dimension.items()):
-        raise SystemExit(f"{path}: bracket_isolates_negation_dimensions maps dimensions of "
-                         "the profile (or stages) to true or false")
+    # table_text, pdf_reading, scope_rules (src/profile_options.py)
+    try:
+        check_options(profile)
+    except ValueError as e:
+        raise SystemExit(f"{path}: {e}") from None
     try:
         profile = expand_phrases(profile)
     except PhraseError as e:
@@ -120,7 +110,7 @@ def stage_hits(text, profile, context=None):
     return found
 
 
-def neighbours(sentences, i, rules, blocks=None, headings=None):
+def neighbours(sentences, i, profile, blocks=None, headings=None):
     """(name, sentence) for the sentences before and after sentence i that
     may be used as context. If blocks is given (one value per sentence, e.g.
     the section), only sentences in the same block count: the first
@@ -130,17 +120,19 @@ def neighbours(sentences, i, rules, blocks=None, headings=None):
     def ok(j):
         return ((blocks is None or blocks[j] == blocks[i])
                 and not (headings and headings[j]))
+    lookback = scope_rule(profile, "lookback_sentences")
+    lookahead = scope_rule(profile, "lookahead_sentences")
     out = []
     d = 0
     for j in range(i - 1, -1, -1):
-        if d == rules["lookback_sentences"] or (blocks is not None and blocks[j] != blocks[i]):
+        if d == lookback or (blocks is not None and blocks[j] != blocks[i]):
             break
         if ok(j):
             d += 1
             out.append((f"previous_{d}", sentences[j]))
     d = 0
     for j in range(i + 1, len(sentences)):
-        if d == rules["lookahead_sentences"] or (blocks is not None and blocks[j] != blocks[i]):
+        if d == lookahead or (blocks is not None and blocks[j] != blocks[i]):
             break
         if ok(j):
             d += 1
@@ -151,12 +143,11 @@ def neighbours(sentences, i, rules, blocks=None, headings=None):
 def assign_stage(sentences, i, clause_text, heading, profile, blocks=None, headings=None):
     """Order: same clause > same sentence > previous sentences > next sentences
     > heading. If two stages tie, return unassigned."""
-    rules = profile["scope_rules"]
     sent = sentences[i]
     levels = [("same_clause", clause_text, sent), ("same_sentence", sent, sent)]
     levels += [(name, text, None)
-               for name, text in neighbours(sentences, i, rules, blocks, headings)]
-    if rules.get("allow_heading_scope") and heading:
+               for name, text in neighbours(sentences, i, profile, blocks, headings)]
+    if scope_rule(profile, "allow_heading_scope") and heading:
         levels.append(("heading", heading, None))
     for name, text, context in levels:
         found = stage_hits(text, profile, context)
@@ -202,7 +193,7 @@ def negated(sent, spans, start, end, profile, dimension=None):
     negation = rx(profile["negation_pattern"])
     after_only = profile.get("negation_following_only")
     after_needs = profile.get("negation_after_needs")
-    window = profile["scope_rules"].get("negation_window")
+    window = scope_rule(profile, "negation_window")
     cs, ce = next(((s, e) for s, e in spans if s <= start < e), (0, len(sent)))
     # a match inside parentheses or brackets (a citation such as "(Braun &
     # Clarke, 2006)") is negated only by a word inside them, unless the
@@ -211,8 +202,8 @@ def negated(sent, spans, start, end, profile, dimension=None):
     # assessed (I2)")
     # bracket_isolates_negation_dimensions ({dimension: true / false})
     # sets it for single dimensions
-    isolate = profile["scope_rules"].get("bracket_isolates_negation", True)
-    by_dimension = profile["scope_rules"].get("bracket_isolates_negation_dimensions") or {}
+    isolate = scope_rule(profile, "bracket_isolates_negation")
+    by_dimension = scope_rule(profile, "bracket_isolates_negation_dimensions") or {}
     if dimension in by_dimension:
         isolate = by_dimension[dimension]
     inner = enclosing_brackets(sent, start, end) if isolate else None
@@ -246,11 +237,10 @@ def negation_part(sent, cs, ce, start, end, profile):
     and EndNote was used" stops the negation; "We did not use NVivo,
     Atlas.ti, and MAXQDA" does not. The clause itself (and so the use of
     a tool) is not changed. A break inside the match is ignored."""
-    rules = profile["scope_rules"]
-    breaks = rules.get("negation_breaks")
+    breaks = scope_rule(profile, "negation_breaks")
     if not breaks:
         return cs, ce
-    clause_rx = rules.get("negation_break_clause")
+    clause_rx = scope_rule(profile, "negation_break_clause")
     found = sorted((m.start(), m.end()) for b in breaks
                    for m in re.finditer(re.escape(b), sent[cs:ce], re.I))
     # overlapping breaks (", and " and " and "): keep the first, longest
@@ -299,7 +289,7 @@ def near_ok(item, sentences, i, profile, blocks, headings, sec):
     if not pattern:
         return True
     texts = [sentences[i], sec or ""]
-    texts += [t for _, t in neighbours(sentences, i, profile["scope_rules"], blocks, headings)]
+    texts += [t for _, t in neighbours(sentences, i, profile, blocks, headings)]
     return any(rx(pattern).search(t) for t in texts)
 
 
@@ -357,9 +347,8 @@ def use_cues(text, profile, generic=True, avoid=None, vocab="tool_uses"):
     # verbatim and imported into NVivo": the step comes from the context)
     neutral = {u["id"] for u in profile.get(vocab, []) if u.get("neutral")}
     specific = [c for c in specific if c[0] not in neutral]
-    rules = profile.get("scope_rules", {})
     # a generic word does not join a step across a clause or sentence break
-    breaks = [";", ".", ":", "!", "?"] + list(rules.get("clause_delimiters", []))
+    breaks = [";", ".", ":", "!", "?"] + list(scope_rule(profile, "clause_delimiters"))
     # A use with object_window can name what was done with the things after
     # it: in "to keep track of study details and the quality assessment
     # process" the appraisal is what was recorded, not a use of the tool.
@@ -383,7 +372,7 @@ def use_cues(text, profile, generic=True, avoid=None, vocab="tool_uses"):
         specific = [c for c in specific if not any(is_object(c, o) for o in specific)]
     if not generic:
         return specific
-    window = rules.get("generic_window", 2)
+    window = scope_rule(profile, "generic_window")
     starts = {}                           # specific cue -> new start
     kept = []
     for v in vague:
@@ -428,7 +417,7 @@ def nearest_use(cues, start, end, text):
     return (nearest[0] if len(nearest) == 1 else None), "|".join(nearest)
 
 
-def step_groups(cues, match_span, text, rules):
+def step_groups(cues, match_span, text, profile):
     """Group step words that are joined to each other by a coordinating word
     (scope_rules.use_coordinators), at most coordination_window words apart,
     with the tool name not between them. Then keep only the groups the tool
@@ -436,12 +425,13 @@ def step_groups(cues, match_span, text, rules):
     "Duplicates were removed and records screened before NVivo was used for
     coding" NVivo reaches the coding, not the screening. Returns a list of
     groups (lists of cues)."""
-    coordinator = rx("|".join(rules.get("use_coordinators", [])) or r"(?!x)x")
-    window = rules.get("coordination_window", 8)
+    coordinator = rx("|".join(scope_rule(profile, "use_coordinators")) or r"(?!x)x")
+    window = scope_rule(profile, "coordination_window")
     # a phrase naming who did a step ("by one reviewer") between two step
     # words: the steps may be done by different people, so not joined
     # ("screened by one author and coded independently by two"; 0.1.0)
-    agent = rx(rules["agent_breaks"]) if rules.get("agent_breaks") else None
+    agent_breaks = scope_rule(profile, "agent_breaks")
+    agent = rx(agent_breaks) if agent_breaks else None
     cues = sorted(cues, key=lambda c: c[1])
     groups, current = [], cues[:1]
     for a, b in zip(cues, cues[1:]):
@@ -474,10 +464,10 @@ def step_groups(cues, match_span, text, rules):
     return near or groups
 
 
-def joined_steps(cues, match_span, text, rules):
+def joined_steps(cues, match_span, text, profile):
     """Steps (sorted ids) of the largest group of joined step words that the
     tool reaches (see step_groups); one step or none if nothing is joined."""
-    groups = step_groups(cues, match_span, text, rules)
+    groups = step_groups(cues, match_span, text, profile)
     best = max(groups, key=lambda g: len({c[0] for c in g}), default=[])
     return sorted({c[0] for c in best})
 
@@ -500,7 +490,6 @@ def assign_use(sentences, i, clause_span, match_span, heading, profile,
     (other_tools): in "managed in NVivo and screened in Rayyan", the
     screening belongs to Rayyan.
     vocab: the profile key of the use words (see use_vocabularies)."""
-    rules = profile["scope_rules"]
     generic = generic_ids(profile, vocab)
     sent = sentences[i]
     cs, ce = clause_span
@@ -511,14 +500,14 @@ def assign_use(sentences, i, clause_span, match_span, heading, profile,
     # screened before NVivo was used for coding") are left out when others
     # are reached directly
     specific_in_clause = [c for c in in_clause if c[0] not in generic]
-    reached = [c for g in step_groups(specific_in_clause, match_span, sent, rules) for c in g]
+    reached = [c for g in step_groups(specific_in_clause, match_span, sent, profile) for c in g]
     in_clause = [c for c in in_clause if c[0] in generic or c in reached]
     # One tool, several steps in its clause, joined by "and", "before" and
     # so on: the tool was used for all of them ("Duplicates were removed
     # before screening using Covidence"). Not when another tool is named:
     # then each step may belong to either.
     steps = joined_steps([c for c in in_clause if c[0] not in generic],
-                         match_span, sent, rules)
+                         match_span, sent, profile)
     if len(steps) > 1 and not other_tools:
         return "|".join(steps), "|".join(steps), "same_clause:all_uses", "stated"
     vague_rule = None
@@ -549,13 +538,13 @@ def assign_use(sentences, i, clause_span, match_span, heading, profile,
                 # "managed using NVivo to aid analysis"
                 return tied[0], candidates, f"{name}:tie_with_generic", "stated"
             return "unassigned", candidates, f"{name}:tie", "conflict"
-    levels = neighbours(sentences, i, rules, blocks, headings)
+    levels = neighbours(sentences, i, profile, blocks, headings)
     # for some word lists the section heading comes before the sentences
     # around it (checking: "Quality appraisal" names the stage of "Two
     # reviewers worked independently"); a heading that names two stages
     # is then skipped (0.1.0)
     heading_first = vocab in profile.get("use_heading_first", [])
-    if rules.get("allow_heading_scope") and heading:
+    if scope_rule(profile, "allow_heading_scope") and heading:
         if heading_first:
             levels.insert(0, ("heading", heading))
         else:
@@ -639,8 +628,8 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
         sentences, pages=pages, sections=sections, parts=parts, headings=headings, meta=meta)
     sentences, parts, headings, blocks = paper.texts, paper.parts, paper.headings, paper.blocks
     rows = []
-    delimiters = profile["scope_rules"].get("clause_delimiters", [])
-    keep_brackets = bool(profile["scope_rules"].get("bracket_keeps_clause", False))
+    delimiters = scope_rule(profile, "clause_delimiters")
+    keep_brackets = bool(scope_rule(profile, "bracket_keeps_clause"))
     # Items with pattern_if_listed (e.g. "Thomas 2008" without Harden) use
     # that pattern too, but only if the reference list has the work
     # (reference_pattern on a sentence in the part "references")

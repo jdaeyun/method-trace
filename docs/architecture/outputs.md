@@ -1,0 +1,100 @@
+# Commands and outputs
+
+One paper, a batch, the judgement per item, the map with corrected
+rates, the export for the viewer and the rule book.
+
+- `src/run.py` (was run_pdf.py): one PDF or XML file (.xml, .nxml) -> hits CSV (and, with `--sentences`, all
+  sentences). Only hits in `include_parts` are written; `--all-parts` keeps all.
+- `src/batch.py`: many papers (files or folders) -> OUT/hits/*.csv,
+  papers.csv (errors, Methods found, Methods words, all_parts), paper_items.csv
+  (found yes/no with evidence sentences) and paper_item_table.csv
+  (paper x item, 1/0; ITEM_strict for tool items; empty if the paper
+  could not be read). The items and their `match` come from
+  annotation/items.yaml (`--items`). Same id twice (a.pdf, a.xml) is
+  refused, also when only the case differs; a file named twice is read
+  once. An output folder with hits files of other papers is refused;
+  --accuracy with --all-parts is refused. An error in one paper is
+  written in papers.csv and the batch goes on (`--stop-on-error` to stop). The profile is read once
+  (run.run takes a loaded profile).
+  `--tables` (decision by the user, December 2026, for later profiles
+  that read values from tables, e.g. I² in a meta-analysis or the
+  protocol table of a target trial emulation) writes tables.csv: one
+  row per cell (run.TABLE_COLUMNS: table label, page, row, col, spans,
+  role header / body / note, column heading, row label, text, caption,
+  file_sha256, tool_version). Nothing is judged or counted; matching
+  and hits are unchanged (checked: every hits file identical on the
+  818 check-set papers). `run.py --tables FILE` for one paper.
+  read_paper / run / extract_sentences(_xml) take `tables=[]` to fill.
+- `src/judge.py`: hits -> found for each item: at least one matching
+  row not marked negation_suspected; tool items lenient and strict
+  (use_basis stated). annotation/compare.py imports it, so the table and
+  the measured error use one rule. Only active items with a `match`. A
+  `match` may name `parts` (decision by the user, December 2026): only
+  rows from those parts count (planned in methods vs done in results);
+  judged_items refuses names outside PART_NAMES; the rows must be in
+  the hits (include_parts, or --all-parts). The rule book shows them.
+- "found" in the batch output is what the tool found. Which items may be
+  counted as reported without a person's check depends on each item's
+  measured error: batch.py --accuracy (compare.py results) writes
+  item_tiers.csv (tier, Se, Sp, PPV) and a tier column in
+  paper_items.csv (decision by the user); without it the tier is
+  not_measured, or person for person_decides items. A given accuracy
+  file without result rows is refused (`compare.py --results` writes
+  one). make_map writes the
+  same item_tiers.csv and PPV next to Se / Sp (decision by the user).
+- `src/make_map.py` (with `src/accuracy.py` for tiers and corrections
+  and `src/map_svg.py` for the heat maps): paper_item_table.csv -> rates.csv (raw + Wilson CI;
+  tier from compare.py results on an evaluation sample; Rogan-Gladen
+  corrected rate with Monte Carlo CI for tiers auto / map, Jeffreys beta
+  draws, seed per item and group), rates by `--by` columns (of
+  `--papers` or of the table), cooccurrence.csv and cooccurrence.svg
+  (heat map, own SVG, no plotting library). Tier cut-offs are constants
+  at the top (user decisions). Tool items lenient by default (decision
+  by the user). Co-occurrence corrected for pairs of auto / map items
+  (decision by the user): the 2x2 table is inverted through each item's
+  error matrix, assuming errors independent given the true values;
+  share of both kept within its Frechet bounds, margins = the corrected
+  rates; Monte Carlo CI (Dirichlet for the table, Jeffreys beta for
+  Se / Sp; draws with phi undefined counted in the note);
+  cooccurrence_corrected.svg. `--reference` (compare.py
+  --reference-table): papers with a reference value counted by it, the
+  others corrected (`combined`); their share is drawn from its Jeffreys
+  beta in the intervals (superpopulation, decision by the user).
+  differences.csv: group minus first
+  group with shared Se / Sp draws. A warning if the accuracy file has
+  fewer than 80 papers (MIN_SAMPLE). cooccurrence_phi(_corrected).svg: phi on
+  a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
+  (cooccurrence_by.csv); methods_length added from methods_words.
+  `compare.py --pair-errors` checks the independence on a reference
+  standard, within the four groups of reference values (A yes / no x
+  B yes / no), since the assumption is independence given the true
+  values.
+- `src/export_json.py` (`methodtrace export`): a batch output folder ->
+  one JSON file (format `methodtrace-review`, `schema_version` 2: values
+  from values.csv per paper, table / row / col on evidence; 1 had
+  neither; layout in its docstring) and / or, with --html, the viewer with the data
+  inside (`<script id="embedded-data" type="application/json">`, "</"
+  escaped). Judgements are made again from the hits with judge.py, so
+  they equal paper_item_table.csv; each points to its hit rows, and
+  matching rows not counted for a suspected negation are listed apart
+  (negated_evidence). spans = offsets of the `match` texts in the
+  sentence. A change to the layout needs a new schema_version, and the
+  viewer must refuse versions it does not know.
+- `viewer/index.html`: the browser viewer (one static file, no
+  libraries, MIT; packaged as methodtrace.viewer). By paper / by item,
+  definitions, evidence with marks and context, tier, a person's check
+  per paper and item (localStorage, exported as CSV). Text from the
+  JSON is put in with textContent only (never innerHTML): it comes from
+  papers. `tests/test_export.py` checks the JSON and the embedded page;
+  look at the page in a browser after changing it.
+- `src/rulebook.py` (`methodtrace rulebook`): profile + items.yaml ->
+  a Markdown rule book for people (docs/rulebook.md for the bundled
+  profile). Per item: label, reported_if / not_if, and what the tool
+  counts (patterns split into top-level alternatives, unless / near /
+  reference_pattern / unless_list, negation), with the comments of the
+  profile as notes. Notes are found by the indentation path of the line
+  below them (`profile_notes`): keep the profile's two-space layout and
+  write a comment right above the entry, key or pattern it explains.
+  tests/test_rulebook.py fails if docs/rulebook.md is not up to date:
+  after changing the profile or items.yaml, run
+  `python src/rulebook.py --out docs/rulebook.md`.

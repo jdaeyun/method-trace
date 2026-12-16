@@ -1,0 +1,193 @@
+# Reading PDFs
+
+`src/pdf_text.py` and `src/pdf_layout.py`. Options in the profile key
+`pdf_reading` are listed in [matching.md](matching.md)
+(`src/profile_options.py`). Known limits: [known-limits.md](known-limits.md).
+
+- `src/pdf_text.py`: reads the text layer of a PDF with pypdfium2 and splits it
+  into sentences with page numbers.
+  - Removes page numbers and lines that repeat on many pages (headers,
+    footers), also when pdfium glues a footer to a word broken at a line end.
+    "Many" is a little under half the pages (at least 3), so odd/even page
+    headers are caught.
+  - `BREAK` is written as the escape "\ufffe" in the source, so an editor
+    cannot silently change the character.
+  - Line-end hyphens: pdfium marks them with U+FFFE. Keep or drop the hyphen
+    using the paper's own words (see `Vocabulary`), plus a few general English
+    rules (capital or all-caps parts, prefixes like self-, suffixes like -based,
+    an "-ly" adverb the paper uses + a word of 4+ letters: previously-validated).
+  - A small number right after a period is a superscript citation and ends
+    the sentence ("Dedoose.35 Synthesis of findings").
+  - Each sentence has a `part` and a `section` (the latest heading, which may
+    be a subsection). Parts: abstract, keywords, introduction, methods,
+    results, discussion, back_matter, references, tables_figures, other, or
+    unknown before the first heading that sets a part (see `section_part`):
+    - Common heading names (`PARTS`) start their part, numbered or not.
+    - Numbered headings ("2 | METHOD", "2.4 | Screening", "1. Method") count
+      only if the numbers go up in order, so numbered lists are not headings.
+      A new numbered top-level section with another name is "methods" if its
+      title is methods-like (`METHODS_LIKE`), else "other". A numbered
+      line ending with "?" is a list item. A numbered common heading
+      ("3 | RESULTS") is taken even if a list before it pushed the count
+      too far, and the count starts again from it.
+    - In the introduction, keywords (or before any part), a methods-like subheading
+      starts the methods part. This covers Methods headings with other names.
+    - "References" starts the reference list only in the second half of the
+      paper (a table column called "Reference" once cut a paper short).
+    - After the reference list, "Table N" / "Figure N" start their own section.
+    - Tables, figures and captions by layout (`src/pdf_layout.py`,
+      decision by the user to support PDF fully): characters with their
+      boxes from pdfium, matched to pdfium's own page text (so the text
+      is the same as before when nothing is found). Running-text size =
+      the largest size with >= 15% of characters in long lines.
+      Captions ("Table N", "Figure N", "Fig. N" + ".", ":", "|", capital,
+      "continued" or line end, at the start of a block; "Table 1 shows"
+      is not one). Table = lines after a table caption in reading order
+      until the running text resumes (two prose lines, a prose line that
+      ends a sentence, "...:" + prose), a common heading of running-text
+      size ("Results", "3 RESULTS"), a numbered heading with a dot or
+      "|", a "Box N" line (boxes stay running text, as in XML) or the
+      next caption. Figure =
+      text inside drawings / pictures on a page with a figure caption
+      (not text boxes: >= 3 prose lines or a "Box N" line; not page
+      backgrounds). Blocks (cells): a gap > 1 height and > 2.5 x the
+      line's smallest space, or > 3 heights (justified text is one
+      block). Running headers are never taken. Rows: part
+      tables_figures, section = caption's first line, so cited figures
+      are kept as in XML. About 0.3 s per PDF (was 0.07).
+    - Headings by font (pdf_layout `line_style`): each line's font
+      (first and last letter, pdfium font name) and size; running-text
+      style = most characters in long lines of running-text size.
+      Used only if >= 2 lines named like a body part are in another
+      style (`heading_style`). Then a running-text-style line is not
+      a heading if it is a top-level numbered line that is not a part
+      name (a list item) or a guessed heading of >= 6 words
+      (`PLAIN_HEADING_WORDS`); shorter lines keep the old rules (some
+      papers set subheadings in the running-text font). Two or three
+      heading lines in the same style are joined (`join_heading_lines`:
+      capitals, a first line ending with "of" etc., or a second line
+      starting small; < 100 characters, so numbered_heading still
+      accepts it; a part name as second line only after a first line
+      that runs on: "... AND" / "SUMMARY"). "Summary" inside the body
+      keeps the part. Part-heading style checked per paper
+      (`part_heading_lines`): the style shared by headings of >= 3
+      different parts on >= 2 pages; a part name in another style is a
+      subsection (part unchanged) if a part-style heading comes before
+      it and the same part's part-style heading after it. Fonts differ
+      a lot between papers: a looser form lost Methods hits. In the
+      abstract, or on page 1 before any part, a part name with the same
+      part's part-style heading after it is a label of a structured
+      abstract: part abstract (December 2026, proposed by the user; on
+      the check sets no cell changed, 17 abstract rows left out of
+      Methods).
+    - The PDF's outline (bookmarks, `outline_titles`), when it has
+      one: a line equal to an outline title (letters and digits), on
+      that title's page if known, not numbered and not in the
+      running-text style, is a heading even if the line before did
+      not end a sentence (a heading stored between the lines of a
+      paragraph: "Methods/design"). Its part follows the usual rules.
+      December 2026, decision by the user: on the check sets 2 cells
+      (pdf_e26 38 -> 39: a heading now found as in the XML, which
+      gives the same use error; one unannotated paper now has its
+      Methods), 34 rows, mostly headings no longer glued to
+      sentences. About two thirds of the check-set PDFs have an
+      outline. Numbered headings by DP / LIS, XY-cut reading order
+      and tables from thin rules were measured first and fixed nothing
+      on the check sets; the user then asked for them as opt-in
+      features for later profiles (profile key `pdf_reading`,
+      run.PDF_READING, checked by matcher.load_profile; off by
+      default, one PR each).
+    - Tables without a caption (`pdf_reading.captionless_tables`,
+      pdf_layout `ruled_tables`, December 2026): from page 2, a
+      page-wide rule (>= 30% of the page) with >= 3 lines below it
+      that are mostly not prose (<= 30%), < 30% reference-like lines
+      (`REFERENCE_LINE`), no "Box N" line, ending at a prose band or
+      an empty band > 4 heights; its grid needs >= 2 columns and >= 2
+      body rows and must not be two text columns (2 columns, median
+      cell >= 40 characters). Label: a first line "Table N
+      (continued)"; else "Table N (continued)" at the top of a page
+      after a table on the page before (the header is carried over by
+      continue_table); else "Table (no caption, page N)". Bundled
+      hits unchanged on every check set; with it on, unann_pdf lost 3
+      cells in one paper (table text that had leaked into Methods).
+      Known false tables: a flow diagram drawn with rules, a BMC
+      "Additional file" block.
+    - Numbered headings for the whole paper
+      (`pdf_reading.heading_numbers`, `numbered_chain`, December
+      2026): candidates = numbered lines (`chain_candidate`: the
+      numbered_heading tests without the order; a top-level number
+      with only a space and a title that is not a common or
+      methods-like name is weak: <= 8 words, no comma, cannot start a
+      chain) before the reference list; a line whose number is its
+      page and whose title comes back with other numbers is a running
+      footer; a top-level running-text-style line is left out as
+      before. Score: 1 per heading, +0.5 for a common or methods-like
+      name, minus 0.4 per skipped heading (`chain_step`: 2.2 after
+      2.1.4 skips none, 3.4.1 after 3.3 skips one; at most 2 per
+      step), a chain not starting at 1 pays for the numbers before
+      it. The chain needs >= 2 headings and one named heading, else
+      the paper keeps the line-by-line rule (and its numbered lists
+      of subsections). A line repeating a chosen heading on the same
+      page is a heading too; a numbered common name off the chain is
+      still taken. Bundled hits unchanged; with it on, no cell changed
+      on the PDF check sets (2 unannotated papers with other rows).
+      Tuning numbers.
+    - Reading order by XY-cut (`pdf_reading.reading_order`,
+      pdf_layout `xy_order`, December 2026): applied to the kept lines
+      of each page (after floats are taken out). Top and bottom bands
+      of <= 3 lines set apart by a gap of 0.5 x the median line size
+      stay before / after the rest as pdfium put them (a heading at
+      the top of a page is not a header). A region is cut down at its
+      widest gap between columns (>= 0.5 x size, no line crossing;
+      always preferred), else across at its widest row gap (>= 0.2 x
+      size) next to a wide line (>= 60% of the region), else the
+      widest; turned lines go last. With it on, against off: annotated
+      PDF sets disagreements 39 / 27 -> 39 / 28 (one new FP from a
+      page-1 licence block moving), unannotated 4 cells (2 lost: a
+      reference list under both columns read before the end of the
+      right column; page-1 BMJ sidebar), 2 gained. Known limits: a
+      full-width block under two columns with the gutter running
+      through it; sidebars. Tuning numbers.
+    - Superscripts (`pdf_reading.superscripts`, pdf_layout
+      `superscript_text`, December 2026): a digit whose loose box
+      starts >= 0.25 x the line's median letter height above the
+      letters' median bottom and is <= 0.85 x that height tall is
+      written as a superscript digit (one character for one). Running
+      text only (not floats). run.run gives the matcher the sentences
+      with superscripts as plain digits (citations.PLAIN_DIGITS), so
+      item patterns ("studies18" in Other cited criteria) and hits are
+      as without it; values see the superscripts (Python's \d does not
+      match them). pdf_text SUPERSCRIPT also takes superscript groups
+      with a space between ("1).²⁴ ²⁵ The"). With it on: no cell
+      changed on the PDF check sets; rows in 25 papers, mostly
+      sentences split right after spaced superscript citations. Greek
+      letters checked: κ, μ, χ right; TeX maths fonts without a
+      Unicode map (TeX-matha, TeX_CM_Maths_Symbols, about 70
+      characters in the check-set PDFs) give wrong characters.
+    - Lists without full stops (`list_break`): a list item ("2.", a
+      bullet) or a capitalised line after an item starts a new
+      sentence if its first word would have fitted at the end of the
+      line before (pdf_layout `line_room`: room = the right edge of
+      lines starting near the same left edge, upper quartile, minus
+      the line's end and one line height; lead = first word's width).
+    - Characters are matched to pdfium's page text as UTF-16 units (a
+      character outside the BMP is two), with a bounded look-ahead, so
+      one odd character cannot shift the boxes of the rest of a page.
+    - A table of contents line ("Figure 1 ......", "……") does not
+      cite a figure (matcher `cited_floats`). A caption's own label
+      ("Figure 2", "Figure A1") decides whether it is kept.
+    - An abstract without an "Abstract" heading (`mark_unheaded_abstract`):
+      on page 1, before any part, two or more different labels at the
+      start of sentences ("Background.", "Methods:") make part abstract
+      from the first label to at most 3 sentences after the last one
+      (an introduction without a heading may follow), stopping at a
+      heading, "Keywords" or the end of the page.
+    - Table text inside the running text (`mark_table_text`): a sentence
+      that starts like a table row (two numbers or "-" cells and a
+      capital abbreviation in the first six words, no small-letter word
+      in the first four; a dash right after the first word is a
+      separator) or "Table N (continued)" + column headings goes to
+      tables_figures, section "Table text (PDF)". Numbered headings are
+      never moved; after a row read as a heading, the next sentences
+      get back the section before it. Narrow on purpose; many table
+      rows are still read as text.

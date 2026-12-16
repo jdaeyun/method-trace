@@ -57,7 +57,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .judge import column_name, judge, judged_items, modes
-    from .make_map import item_tiers, load_accuracy
+    from .accuracy import item_tiers, load_accuracy
     from .matcher import load_profile, write_csv
     from .pdf_text import file_sha256
     from .paths import DEFAULT_ITEMS
@@ -67,7 +67,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
 else:                           # run as a script: python src/batch.py
     sys.path.insert(0, str(HERE))
     from judge import column_name, judge, judged_items, modes  # noqa: E402
-    from make_map import item_tiers, load_accuracy  # noqa: E402
+    from accuracy import item_tiers, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
     from paths import DEFAULT_ITEMS  # noqa: E402

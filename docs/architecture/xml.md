@@ -1,0 +1,23 @@
+# Reading JATS XML
+
+`src/xml_text.py`: the same output as the PDF reader ([pdf.md](pdf.md)).
+
+- `src/xml_text.py`: reads JATS XML (PubMed Central and publishers) with the
+  standard library only, and gives the same output as pdf_text (page is
+  empty). Tags are matched without their namespace, so publisher files with
+  a default namespace work. Block elements (p, title, caption, cells, and
+  `<break/>`) get a space around their text, so "</p><p>" does not join
+  two sentences and words on two lines of a cell stay apart (break:
+  December 2026; on the check sets only context texts and 322 table
+  cells changed, no hit). Parts come from the XML: sec-type if given, else the section
+  title (same rules as for PDF: common names, methods-like names). A
+  top-level section with another name is "other"; a methods-like
+  subsection in introduction / other / unknown starts methods. Headings in
+  the abstract and the back matter do not change the part. Article title
+  is part "title". Tables and figures (also those inside a paragraph) go
+  to tables_figures: caption, then one row per table row. References: one
+  row per reference. Europe PMC puts the back matter in the body with
+  sec-type (ack, contrib-info, ref-list): handled. Tested with made-up
+  papers (`tests/test_xml.py`) and one real file (Thomas & Harden 2008 from
+  Europe PMC). XML now comes from Europe PMC (www.ebi.ac.uk) or the PMC
+  AWS bucket, both reachable from the cloud environment.

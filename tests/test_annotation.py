@@ -170,7 +170,7 @@ with tempfile.TemporaryDirectory() as tmp:
         header = next(csv.reader(f))
     check("compare --pair-errors writes its CSV, by_reference included",
           header[-1] == "by_reference", header)
-    from make_map import load_accuracy  # noqa: E402
+    from accuracy import load_accuracy  # noqa: E402
     with contextlib.redirect_stderr(io.StringIO()):     # small sample: a warning
         readable = bool(load_accuracy(tmp / "results.csv"))
     check("compare --results gives a file that --accuracy reads", readable)

@@ -55,12 +55,30 @@ def load_profile(path):
     return profile
 
 
-def clauses(sentence, delimiters):
-    """Split a sentence into clauses. Return a list of (start, end)."""
+def bracketed(text):
+    """For each position of text, True if it is inside round or square
+    brackets that are opened before it (closed later or not)."""
+    out, depth = [], 0
+    for ch in text:
+        if ch in ")]" and depth:
+            depth -= 1
+        out.append(depth > 0)
+        if ch in "([":
+            depth += 1
+    return out
+
+
+def clauses(sentence, delimiters, keep_brackets=False):
+    """Split a sentence into clauses. Return a list of (start, end).
+    keep_brackets (scope_rules.bracket_keeps_clause): a delimiter inside
+    brackets does not split ("(I2 = 48%; 95% CI 20 to 70)")."""
     if not delimiters:
         return [(0, len(sentence))]
+    inside = bracketed(sentence) if keep_brackets else None
     spans, start = [], 0
     for m in rx("|".join(map(re.escape, delimiters))).finditer(sentence):
+        if inside and inside[m.start()]:
+            continue
         spans.append((start, m.start()))
         start = m.end()
     spans.append((start, len(sentence)))
@@ -598,6 +616,7 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
     keep_parts); all sentences are still used as context."""
     rows = []
     delimiters = profile["scope_rules"].get("clause_delimiters", [])
+    keep_brackets = bool(profile["scope_rules"].get("bracket_keeps_clause", False))
     # context sentences must be in the same section (or part)
     # (a section title can repeat across parts, and a section without a
     # title keeps the one before it, so use both when both are given)
@@ -612,7 +631,7 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
     for i, sent in enumerate(sentences):
         if keep is not None and i not in keep:
             continue
-        spans = clauses(sent, delimiters)
+        spans = clauses(sent, delimiters, keep_brackets)
         sec = sections[i] if sections else ""
         named = {}     # dimension -> items named in this sentence (when first needed)
 

@@ -159,5 +159,21 @@ with tempfile.TemporaryDirectory() as tmp:
         refused = True
     check("a value entry without a pattern is refused", refused)
 
+# scope_rules.bracket_keeps_clause: a ";" inside brackets does not end the clause
+from matcher import clauses  # noqa: E402
+
+TAU = {"name": "tau2", "pattern": r"\btau2\b"}
+text = "Pooled effects differed (tau2 reported; 0.04 for pain); 0.9 overall."
+check("brackets: off, ';' in brackets ends the clause (no value)", values(text, TAU) == [])
+kept = dict(PROFILE, scope_rules={"clause_delimiters": [";"], "bracket_keeps_clause": True}, values=[TAU])
+got = [r["value"] for r in extract_values([dict(page=1, part="results", section="", sentence=text)], [], kept)]
+check("brackets: on, the clause runs on inside the brackets", got == ["0.04"], got)
+sent = "Data were coded (in NVivo; QSR) by two authors; Excel was used."
+check("clauses: off splits inside brackets",
+      [sent[a:b] for a, b in clauses(sent, [";"])][0] == "Data were coded (in NVivo")
+check("clauses: on keeps the brackets, splits outside",
+      [sent[a:b].strip() for a, b in clauses(sent, [";"], keep_brackets=True)]
+      == ["Data were coded (in NVivo; QSR) by two authors", "Excel was used."])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

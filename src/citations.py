@@ -153,6 +153,7 @@ def citation_rows(sentences, parts, profile, pages=None, sections=None, existing
             if vocab.get(d, "tool_uses") == "tool_uses"
             for item in profile["dimensions"].get(d, [])]
     delimiters = profile["scope_rules"].get("clause_delimiters", [])
+    keep_brackets = bool(profile["scope_rules"].get("bracket_keeps_clause", False))
     blocks = list(zip(parts, sections)) if parts and sections else sections or parts
     rows, numbers = [], {}
     done = set()                          # (sentence index, item name) with a row
@@ -213,7 +214,7 @@ def citation_rows(sentences, parts, profile, pages=None, sections=None, existing
                     end = pos + len(labels[0])
                     match = "; ".join(dict.fromkeys(labels))
                     rule = "xml_reference:" + "|".join(sorted(set(rids)))
-                spans = clauses(sent, delimiters)
+                spans = clauses(sent, delimiters, keep_brackets)
                 clause = _clause_at(sent, spans, pos)
                 stage, candidates, _ = assign_stage(sentences, i, clause, sec,
                                                     profile, blocks, headings)

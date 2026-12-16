@@ -241,5 +241,67 @@ with tempfile.TemporaryDirectory() as tmp:
         refused = True
     check("a profile with another table_text is refused", refused)
 
+# 10. Tables without a caption on their page (pdf_reading captionless_tables)
+from pdf_layout import read_layout  # noqa: E402
+PROSE = ["The studies were small and the results were mixed across the settings.",
+         "We report each of them in turn in the sections below with their context.",
+         "Reviewers read every paper twice and wrote notes on each of the findings.",
+         "Most of the studies took place in cities and few of them were in villages.",
+         "The authors of two studies were asked for more data and both sent tables.",
+         "Some findings came from one study only and are reported with this caution.",
+         "Codes were grouped by meaning and the groups were named in a short phrase.",
+         "Two codes were kept apart because they described quite different things.",
+         "The next part gives the reference list of the studies named in this text."]
+
+
+def ruled(y, rows, header=("Study", "Year", "I2")):
+    """A table drawn at y (top rule), with a header rule and a bottom rule."""
+    ops = [("rect", 72, y, 300, 0), ("text", 72, y - 12, 8, header[0]),
+           ("text", 172, y - 12, 8, header[1]), ("text", 272, y - 12, 8, header[2]),
+           ("rect", 72, y - 16, 300, 0)]
+    for k, (a, b, c) in enumerate(rows):
+        yy = y - 28 - 11 * k
+        ops += [("text", 72, yy, 8, a), ("text", 172, yy, 8, b), ("text", 272, yy, 8, c)]
+    ops.append(("rect", 72, y - 32 - 11 * len(rows), 300, 0))
+    return ops
+
+
+page1 = [("text", 72, 760, 10, "Results")] + [("text", 72, 740 - 14 * i, 10, t)
+                                               for i, t in enumerate(PROSE[:3])]
+page1 += [("text", 72, 690, 9, "Table 1. Made-up studies")] + ruled(680, [("Alpha", "2001", "45%"),
+                                                                          ("Beta", "2003", "0%")])
+page2 = ruled(780, [("Gamma", "2010", "87%"), ("Delta", "2012", "12%")])
+page2 += [("text", 72, 700 - 14 * i, 10, t) for i, t in enumerate(PROSE[3:6])]
+page3 = [("text", 72, 780 - 14 * i, 10, t) for i, t in enumerate(PROSE[6:])]
+page3 += ruled(720, [("Code A", "12", "Yes"), ("Code B", "7", "No")], ("Code", "Count", "Kept"))
+page3 += [("rect", 72, 600, 300, 0)] + [("text", 72, 588 - 11 * i, 8, f"{i + 1}. Doe J, Roe K. A made-up paper. J Made Up. 2011; 37: 50{i}.")
+                                        for i in range(4)] + [("rect", 72, 540, 300, 0)]
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "captionless.pdf"
+    make_layout_pdf(pdf, [page1, page2, page3])
+    on = []
+    rows_on = extract_sentences(pdf, tables=on, pdf_reading={"captionless_tables": True})
+    texts_on = [s["sentence"] for s in rows_on]
+    off = []
+    rows_off = extract_sentences(pdf, tables=off)
+    texts_off = [s["sentence"] for s in rows_off]
+    gamma_part = {k: [s["part"] for s in rows if "Gamma" in s["sentence"]]
+                  for k, rows in (("on", rows_on), ("off", rows_off))}
+    labels = [(t["table"], t["page"]) for t in on]
+    check("captionless: a continuation at the top of the next page is 'Table 1 (continued)'",
+          ("Table 1 (continued)", 2) in labels, labels)
+    check("captionless: a ruled table after text has no label", ("Table (no caption, page 3)", 3) in labels,
+          labels)
+    cont = next((t for t in on if t["table"] == "Table 1 (continued)"), {"cells": []})
+    gamma = [c for c in cont["cells"] if c["text"] == "87%"]
+    check("captionless: the continuation's cells, with the header of its own rows",
+          gamma and gamma[0]["header"] == "I2" and gamma[0]["row_label"] == "Gamma", cont["cells"])
+    check("captionless: a numbered reference list between rules stays text",
+          any("Doe J, Roe K" in t for t in texts_on) and len(on) == 3, labels)
+    check("captionless: off by default (one table, its continuation stays text)",
+          len(off) == 1 and gamma_part["on"] == ["tables_figures"]
+          and gamma_part["off"] and "tables_figures" not in gamma_part["off"],
+          ([t["table"] for t in off], gamma_part))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

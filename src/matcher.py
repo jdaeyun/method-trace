@@ -33,6 +33,12 @@ def load_profile(path):
     # how tables become sentences (run.read_paper, table_grid.cell_units)
     if (profile or {}).get("table_text", "rows") not in ("rows", "cells"):
         raise SystemExit(f"{path}: table_text must be rows or cells")
+    # PDF reading options (run.PDF_READING): known keys, true / false
+    reading = (profile or {}).get("pdf_reading") or {}
+    known = ("captionless_tables",)
+    if not isinstance(reading, dict) or any(k not in known or not isinstance(v, bool)
+                                            for k, v in reading.items()):
+        raise SystemExit(f"{path}: pdf_reading takes {', '.join(known)} (true or false)")
     try:
         profile = expand_phrases(profile)
     except PhraseError as e:

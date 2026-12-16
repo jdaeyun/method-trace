@@ -413,7 +413,7 @@ def section_part(title, part, top_level_number):
     return part
 
 
-def extract_sentences(path, tables=None, table_text="rows"):
+def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     part is the top-level part of the paper (introduction, methods, ...),
     "other" for a numbered section that is not one of these, or "unknown"
@@ -422,14 +422,15 @@ def extract_sentences(path, tables=None, table_text="rows"):
     table_rows). table_text: "rows" (the lines of a table, as pdfium
     gives them) or "cells" (table_grid.cell_units of the rebuilt grid:
     "row label | column heading: cell"; a table without cells keeps
-    its lines)."""
+    its lines). pdf_reading: the profile's PDF reading options
+    (run.PDF_READING), e.g. captionless_tables."""
     out = []
     section = ""
     part = "unknown"
     in_references = False
     top = None  # number of the last numbered top-level section
     list_top = None  # number of the last item of a numbered list of subsections
-    pages, floats, repeated, styles = read_pages_and_floats(path)
+    pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading)
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
     flat, flat_styles = [], []
@@ -708,9 +709,11 @@ def outline_heading(line, page, outline):
     return not pages or page in pages
 
 
-def read_pages_and_floats(path):
+def read_pages_and_floats(path, pdf_reading=None):
     """The text of each page without its tables and figures (pdf_layout),
-    the tables and figures, and the running headers and footers."""
+    the tables and figures, and the running headers and footers.
+    pdf_reading: the profile's PDF reading options (see run.PDF_READING)."""
+    options = pdf_reading or {}
     try:
         from .pdf_layout import read_layout
     except ImportError:
@@ -727,7 +730,8 @@ def read_pages_and_floats(path):
         return bool(common_part(text) or common_part(title)
                     or REFERENCE_TITLES.match(unspace_heading(text)))
 
-    texts, floats, styles = read_layout(path, repeated_of, heading_text)
+    texts, floats, styles = read_layout(path, repeated_of, heading_text,
+                                        captionless=bool(options.get("captionless_tables")))
     return texts, floats, found["set"], styles
 
 

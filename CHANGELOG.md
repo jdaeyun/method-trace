@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- PDF tables without a caption (decision by the user): a profile with
+  `pdf_reading: {captionless_tables: true}` also takes ruled tables
+  that have no caption on their page, from page 2 on. A table at the
+  top of a page right after a table is labelled "Table N (continued)"
+  and gets that table's header; others are labelled "Table (no
+  caption, page N)". Their text goes to tables_figures and their cells
+  to `tables.csv`, as for captioned tables. Off by default; the
+  bundled profile does not use it, and its hits are unchanged on every
+  check set.
+
 - Values (decision by the user): a profile can list values to take out
   (`values`: name, pattern or phrases, parts, window, decimal_comma),
   and `methodtrace batch` then writes `values.csv`, one row per value

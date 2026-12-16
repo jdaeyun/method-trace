@@ -19,10 +19,10 @@ In an author-year PDF only `pattern` is used.
 import re
 
 if __package__:
-    from .matcher import in_list, near_ok, _clause_at, _row, assign_stage, clauses, negated, rx
+    from .matcher import clauses, excluded, hit_row, match_fields, near_ok, rx
     from .profile_options import scope_rule
 else:
-    from matcher import in_list, near_ok, _clause_at, _row, assign_stage, clauses, negated, rx
+    from matcher import clauses, excluded, hit_row, match_fields, near_ok, rx
     from profile_options import scope_rule
 
 # Numbers in square brackets: "[37]", "[12, 37]", "[30-38]", "[[39], p326]"
@@ -188,10 +188,8 @@ def citation_rows(paper, profile, existing=(), keep=None):
                         or (i, item["name"]) in done
                         or (keep is not None and i not in keep)):
                     continue
-                # as in search(): a sentence that matches unless gives no row
-                if item.get("unless") and rx(item["unless"]).search(sent):
-                    continue
-                if in_list(item, sent):
+                # as in search(): unless / unless_list give no row
+                if excluded(item, sent):
                     continue
                 hit = cited(i) & wanted if wanted else set()
                 labels, rids = [], []
@@ -223,16 +221,13 @@ def citation_rows(paper, profile, existing=(), keep=None):
                     match = "; ".join(dict.fromkeys(labels))
                     rule = "xml_reference:" + "|".join(sorted(set(rids)))
                 spans = clauses(sent, delimiters, keep_brackets)
-                clause = _clause_at(sent, spans, pos)
-                stage, candidates, _ = assign_stage(sentences, i, clause, sec,
-                                                    profile, blocks, headings)
-                rows.append(_row(
+                _, stage, candidates, _, negation = match_fields(
+                    paper, i, spans, pos, end, item, dimension, profile, sec)
+                rows.append(hit_row(
                     paper, i, profile, sec,
                     dimension=dimension, item=item["name"], match=match,
                     stage=stage, stage_candidates=candidates,
-                    negation_suspected=(not item.get("ignore_negation")
-                                        and negated(sent, spans, pos, end, profile, dimension)),
-                    rule=rule))
+                    negation_suspected=negation, rule=rule))
                 # an item listed twice in the profile gives one row
                 done.add((i, item["name"]))
     return rows, numbers

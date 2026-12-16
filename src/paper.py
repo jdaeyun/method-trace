@@ -13,7 +13,7 @@ texts are the sentences as the matcher sees them (with
 pdf_reading.superscripts, superscript digits are written as plain
 digits); the records keep the sentences as read. A record's page and
 part, and its CELL_FIELDS when not empty, go to the hits columns of
-the same name (row_fields, used by matcher._row). Standard library
+the same name (row_fields, used by matcher.hit_row). Standard library
 only.
 """
 

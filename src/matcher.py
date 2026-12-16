@@ -159,7 +159,7 @@ def assign_stage(sentences, i, clause_text, heading, profile, blocks=None, headi
     return "unassigned", "", "none"
 
 
-def _row(paper, i, profile, sec, **fields):
+def hit_row(paper, i, profile, sec, **fields):
     """A hits row (COLUMNS) for sentence i of a Paper: the paper's meta,
     the sentence's own fields (Paper.row_fields), its section (sec),
     context, versions, then fields."""
@@ -304,9 +304,34 @@ def in_list(item, sent):
     return len(found) >= rule.get("min", 3)
 
 
-def _clause_at(sent, spans, pos):
-    start, end = next(((s, e) for s, e in spans if s <= pos < e), (0, len(sent)))
-    return sent[start:end]
+def clause_span_at(sent, spans, pos):
+    """(start, end) of the clause (from clauses()) that holds pos; the
+    whole sentence if none does."""
+    return next(((s, e) for s, e in spans if s <= pos < e), (0, len(sent)))
+
+
+def excluded(item, sent):
+    """True if the sentence gives no row for the item, whatever matches:
+    its `unless` pattern is in the sentence ("We found it difficult to
+    exclude studies on quality") or the item is named in a list
+    (unless_list, see in_list). Used for matches by name (search) and by
+    citation (citations.citation_rows)."""
+    return bool(item.get("unless") and rx(item["unless"]).search(sent)) or in_list(item, sent)
+
+
+def match_fields(paper, i, spans, start, end, item, dimension, profile, heading):
+    """What a match at start..end of sentence i says, for its row: the
+    span of its clause, its stage (assign_stage: stage, candidates,
+    rule) and whether a negation is suspected (negated; not for an entry
+    with ignore_negation). spans: clauses() of the sentence. heading:
+    the section title (or the heading given to search)."""
+    sent = paper.texts[i]
+    span = clause_span_at(sent, spans, start)
+    stage, candidates, rule = assign_stage(paper.texts, i, sent[span[0]:span[1]], heading,
+                                           profile, paper.blocks, paper.headings)
+    negation = (not item.get("ignore_negation")
+                and negated(sent, spans, start, end, profile, dimension))
+    return span, stage, candidates, rule, negation
 
 
 def stage_item_matches(sent, stage, profile):
@@ -651,7 +676,7 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
                 if not found:
                     continue
                 kinds = sorted({k for _, k in found})
-                rows.append(_row(
+                rows.append(hit_row(
                     paper, i, profile, sec,
                     dimension="stages", item=stage.get("name", stage["id"]),
                     match="; ".join(dict.fromkeys(m.group(0) for m, _ in found)),
@@ -670,16 +695,13 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
             vocab = profile.get("use_vocabularies", {}).get(dimension, "tool_uses")
             per_item = {}                 # item name -> (matches, uses), all its entries
             for item in items:
-                # unless: a sentence that matches it gives no row for the item
-                # ("We found it difficult to exclude studies on quality")
-                if item.get("unless") and rx(item["unless"]).search(sent):
+                # unless / unless_list: the sentence gives no row for the item
+                if excluded(item, sent):
                     continue
                 # a sentence that says what a tool is designed to do ("EROS is
                 # a web-based software designed to ...") is not a use (v0.38)
                 if with_use and vocab == "tool_uses" and profile.get("tool_definition_pattern") and \
                         rx(profile["tool_definition_pattern"]).search(sent):
-                    continue
-                if in_list(item, sent):
                     continue
                 if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
                         not (item.get("pattern_if_listed") and item["name"] in listed
@@ -695,20 +717,13 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
                 found = []  # one entry per match: (text, stage, candidates, rule, negation)
                 uses = []   # one entry per match: (use, candidates, rule)
                 for m in pattern.finditer(sent):
-                    clause_span = next(((s, e) for s, e in spans if s <= m.start() < e),
-                                       (0, len(sent)))
-                    clause = sent[clause_span[0]:clause_span[1]]
-                    stage, candidates, rule = assign_stage(sentences, i, clause,
-                                                           sec or heading, profile, blocks,
-                                                           headings)
                     # ignore_negation (per entry): the negation is part of
                     # the item ("No studies were excluded on the basis of
                     # quality")
-                    found.append((m.group(0), stage, candidates, rule,
-                                  not item.get("ignore_negation")
-                                  and negated(sent, spans, m.start(), m.end(), profile,
-                                              dimension),
-                                  m.span()))
+                    clause_span, stage, candidates, rule, negation = match_fields(
+                        paper, i, spans, m.start(), m.end(), item, dimension, profile,
+                        sec or heading)
+                    found.append((m.group(0), stage, candidates, rule, negation, m.span()))
                     if with_use:
                         if dimension not in named:
                             # which items of this dimension (tools) are
@@ -749,7 +764,7 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
                 use_fields = {}
                 if uses:
                     use_fields = merge_uses(uses)
-                rows.append(_row(
+                rows.append(hit_row(
                     paper, i, profile, sec,
                     dimension=dimension, item=name, match="; ".join(matches),
                     stage=stage, stage_candidates=candidates, rule=rule,

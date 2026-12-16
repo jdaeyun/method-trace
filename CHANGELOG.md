@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- Internal: matches by name (search) and by citation (citations.py)
+  share the same steps through public matcher functions (`excluded`,
+  `match_fields`, `hit_row`); citations.py no longer imports private
+  ones. Output unchanged on the check sets.
+
 - Internal: profile options (table_text, pdf_reading, scope_rules)
   have their names, defaults and checks in one place
   (src/profile_options.py). One change in behaviour: a profile with

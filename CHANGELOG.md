@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- Internal: make_map.py split in three: accuracy.py (tiers, Se / Sp,
+  corrected rates, the pair correction and their intervals), map_svg.py
+  (heat maps) and make_map.py (tables, groups, files). batch.py takes
+  item_tiers and load_accuracy from accuracy.py. Output identical.
+- Docs: the code overview moved from CLAUDE.md to docs/architecture/,
+  one file per area (readers, tables and values, matching, outputs,
+  scope decisions, development, known limits) with an overview and a
+  module table. CLAUDE.md keeps the aims, principles and working rules.
+
 - Internal: long functions split into named steps, code moved as it
   was. xml_text: `XmlReader` (front, body, back, floats, references)
   behind extract_sentences_xml. pdf_text extract_sentences: `flat_lines`,

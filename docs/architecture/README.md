@@ -1,0 +1,63 @@
+# Architecture
+
+How MethodTrace is built. The aims, principles and working rules are
+in [CLAUDE.md](../../CLAUDE.md); how to use the tool is in the
+[README](../../README.md).
+
+## From a paper to the map
+
+1. **Read** a PDF ([pdf.md](pdf.md)) or JATS XML ([xml.md](xml.md))
+   into sentence records: page, part, section, sentence, is_heading,
+   and for table rows table / row / col. Table cells and values:
+   [tables-and-values.md](tables-and-values.md).
+2. **Match** the profile's items against the sentences
+   ([matching.md](matching.md)): one hit row per sentence and item,
+   with stage, use, rule and negation. What counts is set by the
+   decisions in [scope.md](scope.md).
+3. **Judge and count** ([outputs.md](outputs.md)): hits -> found per
+   paper and item (judge.py), the paper x item table (batch.py), rates
+   corrected for the measured error (make_map.py), the JSON export
+   and the viewer.
+
+What goes wrong or is not done yet: [known-limits.md](known-limits.md).
+Corpus scripts, packaging, evaluation and tests:
+[development.md](development.md).
+
+## Modules
+
+| Module | Does | Docs |
+|---|---|---|
+| `src/pdf_text.py` | PDF text layer -> sentences, parts, sections | [pdf.md](pdf.md) |
+| `src/pdf_layout.py` | character boxes: tables, figures, captions, fonts, reading order | [pdf.md](pdf.md) |
+| `src/xml_text.py` | JATS XML -> sentences (`XmlReader`) | [xml.md](xml.md) |
+| `src/table_grid.py` | table cells, headings and row labels | [tables-and-values.md](tables-and-values.md) |
+| `src/values.py` | numbers taken out next to a name | [tables-and-values.md](tables-and-values.md) |
+| `src/paper.py` | the sentences of one paper for the matcher | [matching.md](matching.md) |
+| `src/profile_options.py` | profile options, defaults and checks | [matching.md](matching.md) |
+| `src/matcher.py` | items -> hit rows; stages, uses, negation | [matching.md](matching.md) |
+| `src/citations.py` | citations through the reference list | [matching.md](matching.md) |
+| `src/phrases.py` | phrases as a simpler way to write patterns | [matching.md](matching.md) |
+| `src/run.py` | one paper -> hits | [outputs.md](outputs.md) |
+| `src/batch.py` | many papers -> paper x item table | [outputs.md](outputs.md) |
+| `src/judge.py` | hits -> found per item | [outputs.md](outputs.md) |
+| `src/accuracy.py` | Se / Sp, tiers, corrected rates and intervals | [outputs.md](outputs.md) |
+| `src/make_map.py` | rates, co-occurrence, differences by group | [outputs.md](outputs.md) |
+| `src/map_svg.py` | heat maps of co-occurrence | [outputs.md](outputs.md) |
+| `src/export_json.py`, `viewer/index.html` | JSON export and browser viewer | [outputs.md](outputs.md) |
+| `src/rulebook.py` | the rule book for people | [outputs.md](outputs.md) |
+| `src/cli.py`, `src/paths.py`, `src/version.py` | the `methodtrace` command, bundled files, version | [development.md](development.md) |
+
+## Code structure
+- Long reader and matcher functions are split into named steps
+  (December 2026 refactoring): xml_text `XmlReader` (one method per
+  part of the article; extract_sentences_xml makes one and calls
+  read), pdf_text extract_sentences (flat_lines, heading_chain,
+  numbered_line, starts_section, part_after_heading), matcher search
+  (stage_rows, dimension_rows, merged_row) and assign_use
+  (use_in_sentence, then use_from_context).
+- make_map.py is split by kind of work (December 2026 refactoring):
+  accuracy.py has the tiers and the statistics (Se / Sp, Rogan-Gladen,
+  combined rates, the pair correction and their Monte Carlo
+  intervals), map_svg.py draws the heat maps, and make_map.py reads
+  the tables, groups the papers and writes the files. batch.py takes
+  item_tiers and load_accuracy from accuracy.py.

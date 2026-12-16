@@ -7,8 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from make_map import (accuracy_of, cooccurrence, corrected, combined_interval,  # noqa: E402
-                      item_columns, make_map, tier, wilson)
+from accuracy import accuracy_of, corrected, combined_interval, tier, wilson  # noqa: E402
+from make_map import cooccurrence, item_columns, make_map  # noqa: E402
 
 checks = []
 
@@ -56,7 +56,7 @@ rows.append(dict(item_id="5 papers compared. Papers without a hits file (left ou
                  mode=" 2", TP=" 3", FP=" 4", FN=" 5", TN=" 6"))
 check("summary line with numbers is not a result row",
       sorted(accuracy_of(rows)) == ["tool_x", "tool_x_strict"], accuracy_of(rows))
-from make_map import load_accuracy  # noqa: E402
+from accuracy import load_accuracy  # noqa: E402
 with tempfile.TemporaryDirectory() as tmp:
     wrong = Path(tmp) / "disagreements.csv"
     wrong.write_text("paper_id,item_id,mode,kind,workbook_note,tool_rows\np1,stage_3,all,FP,,x\n",
@@ -93,7 +93,8 @@ check("conditional shares", pair["b_given_a"] == "0.6667" and pair["jaccard"] ==
 check("phi", pair["phi"] == "0.1667", pair)
 
 # pair correction: a true table seen through known errors is recovered
-from make_map import corrected_pair, cooccurrence as cooc  # noqa: E402
+from accuracy import corrected_pair  # noqa: E402
+from make_map import cooccurrence as cooc  # noqa: E402
 true = [0.30, 0.10, 0.20, 0.40]          # both, A only, B only, neither
 se_a, sp_a, se_b, sp_b = 0.9, 0.95, 0.8, 0.97
 pa = {(1, 1): se_a, (0, 1): 1 - se_a, (1, 0): 1 - sp_a, (0, 0): sp_a}   # (obs, true)
@@ -133,7 +134,7 @@ zero = [dict(paper_id=f"p{i}", a=str(int(i % 2 == 0)), b="0") for i in range(60)
 z = cooc(zero, ["a", "b"], dict(a=good, b=good), draws=300)[0]
 check("undefined corrected phi has no interval",
       z["corrected_phi"] == "" and z["corrected_phi_ci_low"] == "" and "not defined" in z["note"], z)
-from make_map import heatmap_svg  # noqa: E402
+from map_svg import heatmap_svg  # noqa: E402
 long_names = ["check_selection_agreement_statistic_strict", "b", "c"]
 svg = heatmap_svg(long_names, [], "t")
 h = int(svg.split("height='")[1].split("'")[0])
@@ -236,7 +237,8 @@ with tempfile.TemporaryDirectory() as tmp:
 # Papers with a reference value are counted by it, the others corrected
 # (review, December 2026: tuning papers must not be corrected with an Se
 # they do not have)
-from make_map import combined, differences, fmt, groups_of as _groups, rates as _rates  # noqa: E402
+from accuracy import combined, fmt  # noqa: E402
+from make_map import differences, groups_of as _groups, rates as _rates  # noqa: E402
 check("combined: no reference papers = Rogan-Gladen",
       abs(combined(0, 0, 0.5, 100, 0.9, 0.95) - corrected(0.5, 0.9, 0.95)) < 1e-12)
 check("combined: all papers known = their reference rate", combined(7, 10, 0.0, 0, 0.9, 0.95) == 0.7)
@@ -275,7 +277,8 @@ check("difference: shared draws give a narrower interval than independent rates 
       and float(d["ci_low"]) < float(d["difference"]) < float(d["ci_high"]), (d, naive))
 
 # phi heat map: diverging scale; length groups; co-occurrence by group
-from make_map import BLUE_ARM, MIDPOINT, RED_ARM, add_length_groups, phi_color  # noqa: E402
+from make_map import add_length_groups  # noqa: E402
+from map_svg import BLUE_ARM, MIDPOINT, RED_ARM, phi_color  # noqa: E402
 check("phi colors: blue for positive, red for negative, grey near 0",
       phi_color(0.5, 0.5) == BLUE_ARM[-1] and phi_color(-0.1, 0.5) in RED_ARM
       and phi_color(0.001, 0.5) == MIDPOINT)

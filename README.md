@@ -635,6 +635,12 @@ The test sentences were written by us. The test PDF and the test XML are
 made-up papers, made when the tests run. Please do not add papers, or text
 copied from papers, to this repository.
 
+## How it is built
+
+[docs/architecture](docs/architecture/README.md) describes the code:
+the pipeline from a paper to the map, every module, the decisions on
+what counts, and the known limits.
+
 ## How to cite
 
 Cite the version you used. `CITATION.cff` has the citation data (GitHub

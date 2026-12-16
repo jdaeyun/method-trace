@@ -1,0 +1,26 @@
+# Known limits
+
+What the tool gets wrong or does not do yet. Check with `--all-parts`
+when a paper looks wrong.
+
+- Known PDF reading issues: "re-engagement" and "navigator-provider" lose their
+  hyphen; title, authors and affiliations on page 1 are mixed together;
+  inline headings ("Theme 1: ... The first theme") are not split off; an
+  abstract with "Methods" on its own line counts as the Methods part
+  unless the paper's part-heading style is found (see pdf.md).
+  Papers whose Methods heading has an unusual name ("Review approach") stay in
+  the part before it, so their hits are dropped, unless the PDF's
+  outline names the heading. Check with `--all-parts`.
+- Known dictionary issue: "free codes were grouped into descriptive themes"
+  gives stage 1 and stage 2 rows, and tool hits in it are `unassigned`.
+- Known use errors: "exported to EndNote, and duplicates were removed and
+  then imported into Covidence" gives Covidence `reference_management`
+  (it was the screening tool; the section heading says Screening). "The
+  spreadsheet will also include categories relevant to data synthesis" gives
+  `analysis` (it was the extraction spreadsheet).
+- If a numbered heading is missed, later numbered sections are missed too
+  (the order breaks). They stay in the part before them.
+- Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
+  for checking); PDF tables without a caption and without rules, and
+  captionless tables when `pdf_reading.captionless_tables` is off
+  (neither taken out of the text nor in tables.csv).

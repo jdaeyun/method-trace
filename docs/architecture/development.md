@@ -1,0 +1,46 @@
+# Corpus, packaging, evaluation and tests
+
+Scripts around the tool, how it is packaged, and how changes are
+checked.
+
+- Corpus scripts: sample_openalex.py, fetch_xml.py (Europe PMC),
+  fetch_aws.py (PMC AWS bucket, all files of an article), media_text.py
+  (figures by OCR, supplements; for checking only), order_frame.py
+  (fixed random order per year), make_screening.py (with automatic
+  exclusion rules that only exclude), make_fulltext_screening.py
+  (full screening, or `--light`: the light full-text check of a whole
+  frame, two questions, decision by the user; column
+  material_sentences from hint `material`, pattern agreed with the
+  user), make_split.py. Usage in README.md.
+- Packaging (pipx / pip): pyproject.toml maps src/ to the package
+  `methodtrace`, config/profiles/ to methodtrace.profiles and
+  annotation/ to methodtrace.annotation (items.yaml as data). Modules
+  import relatively when `__package__` is set, plainly as scripts, so
+  both ways keep working; `tests/test_cli.py` imports every module as a
+  package. `src/cli.py` is the `methodtrace` command (run, batch, map,
+  export, rulebook, phrase, profiles; workbook, upgrade-workbook, compare need openpyxl, extra
+  `annotation`). A new module must follow the same import pattern.
+- `src/paths.py`: where the bundled profiles and items.yaml are (the
+  repository or the installed package); standard library only, so any
+  module can import it.
+- `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
+  (changes in CHANGELOG.md)
+- `evaluation/` (not packaged): run_sets.py (batch + compare.py on the
+  sets of a YAML file; summary.csv, run_info.json; a used run folder is
+  replaced only with --overwrite and only if it has run_info.json),
+  diff_runs.py (changed cells with FP / FN before and after; --rows),
+  pdf_vs_xml.py, tables_vs_xml.py (PDF table cells against the XML
+  cells of the same papers, from two tables.csv). The sets file with real paths stays outside the
+  repository. This is how rule changes are checked (see Tests).
+- `examples/`: four made-up papers (XML, written for the example; the
+  only XML files not ignored by .gitignore), made-up reference values
+  (`reference.yaml`), `fill_workbook.py` (fills a workbook with them)
+  and a walk-through (`examples/README.md`). `tests/test_examples.py`
+  runs it and checks the expected hits and the example_d misses; a rule
+  change that alters these needs the test and README updated.
+- `tests/`: about 300 test sentences (`python tests/test_matcher.py`), a PDF test,
+  a table test (test_tables.py, made-up tables), a values test
+  (test_values.py),
+  an XML test, a citation test, annotation, corpus and consistency tests;
+  run them all with `python tests/run_all.py`. The test PDF is made at run time by
+  `tests/make_pdf.py`, so no PDF is stored in the repository.

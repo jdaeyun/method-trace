@@ -1,0 +1,59 @@
+# Decisions on scope
+
+What the tool counts, as decided by the user. Rules that put these
+decisions into code are in [matching.md](matching.md).
+
+- The stages of the method are items of their own (dimension `stages`), not
+  only labels on tool hits. Set with `stages_as_items: true` in the profile.
+  A heading that names a stage ("Stage 1: line-by-line coding") also counts.
+- Tools for the whole review are in scope, not only analysis tools. Reason: in
+  meta-ethnographies, authors often report screening tools but not analysis
+  tools. Tools are grouped by what they were used for, not by their name:
+  all tools are in one dimension `tools`, and the `use` column says what each
+  was used for (reference_management, screening, data_extraction,
+  quality_appraisal, analysis, record_keeping, unspecified, or unassigned). Use words are in
+  the profile (`tool_uses`). The nearest use word wins, counted in words:
+  same clause > same sentence > sentences around it > section heading. A tie
+  is `unassigned`, with the candidates in `use_candidates`. Sentences around
+  it count only if they are in the same section (or part, if there are no
+  sections): the first sentence of Methods does not look back into the
+  Introduction. The same holds for stages.
+- Vague tool reports (decision by the user): keep apart "the paper does not
+  say" and "the tool cannot decide".
+  - `unspecified` = the paper does not say. Generic words that name no step
+    (manage, organise, store, support, facilitate, assist, aid, handle) are
+    a use marked `generic: true` in the profile. If one is the nearest word,
+    or no use word is found, the use is `unspecified`, unless the heading or
+    nearby sentences name a step. A generic word followed within
+    `generic_window` (2) words by a step ("to facilitate the synthesis",
+    "to manage and analyse data") counts as that step. "References were
+    managed" stays reference management.
+  - If a generic word is nearest but a step is named further away in the
+    same clause or sentence ("used to manage data and support thematic
+    analysis"), the step counts (rule `after_generic`), but only if no other
+    tool is named in the sentence. A tie between a generic word and one
+    step counts as the step under the same condition ("managed using NVivo
+    to aid analysis", rule `tie_with_generic`).
+  - `unassigned` = the tool cannot decide (a tie between steps, or a step
+    that may belong to another tool: "Data were managed in NVivo and
+    screened in Rayyan" gives NVivo `unassigned`).
+  - Column `use_basis`: stated (same sentence), context (heading or nearby
+    sentences), unspecified, conflict. Tool rates can be counted strict
+    (stated only) or lenient (stated + context).
+  - Reference standard: tool items get a use_basis (stated / context);
+    annotators do not guess; tools with no step go to item
+    tool_use_unspecified. The Summary sheet shows strict and lenient counts.
+- "spreadsheet" counts (item `Excel / Spreadsheet`, in `tools`).
+- Only the Methods part counts. Citations in the background (Introduction etc.)
+  are left out. Set with `include_parts: [methods, unknown]` in the profile.
+  Exception (decision by the user, 0.1.0): checking by several people is
+  also read in the authors' contributions (`dimension_sections`).
+- What was synthesised (decision by the user, December 2026): dimension
+  `synthesised_data` in the profile, three yes/no items in items.yaml
+  that encode the agreed five categories (all findings text; quotes
+  only; interpretations only; both; not stated). Annotated from the
+  2021-2025 sample on.
+- Figures cited from the Methods (decision by the user: in scope for the
+  reference standard). The tool keeps hits in figures cited by kept
+  sentences (`include_cited_floats: [figure]`); tables are not kept,
+  because tables cited from Methods often list the included studies.

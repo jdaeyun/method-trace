@@ -9,6 +9,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from matcher import load_profile  # noqa: E402
+from judge import PART_NAMES  # noqa: E402
 
 profile = load_profile(ROOT / "config/profiles/thematic_synthesis.yaml")
 items = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))["items"]
@@ -31,6 +32,9 @@ for item in items:
         problems.append(f"dimension {match.get('dimension')!r} is not in the profile")
     elif "item" in match and match["item"] not in dimensions[match["dimension"]]:
         problems.append(f"item {match['item']!r} is not in dimension {match['dimension']!r}")
+    if "parts" in match and (not isinstance(match["parts"], list)
+                             or any(p not in PART_NAMES for p in match["parts"])):
+        problems.append(f"parts {match['parts']!r} are not part names")
     if "use" in match:
         if match["dimension"] not in profile.get("use_dimensions", []):
             problems.append(f"dimension {match['dimension']!r} has no uses")

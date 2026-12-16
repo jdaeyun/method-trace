@@ -63,6 +63,17 @@ check("a numbered citation is not a value",
 rel = extract_values([dict(page=1, part="results", section="", sentence="An I2 > 50% was high and I2 = 30% low; I2 \u2265 94.7 in all; I2 of 12%.")], [], PROFILE)
 check("relation: the sign before the number",
       [r["relation"] for r in rel] == [">", "=", "\u2265", ""], [(r["relation"], r["value"]) for r in rel])
+rel = extract_values([dict(page=1, part="results", section="", sentence=(
+    "An I2 greater than 50% was high; I2 of less than 25% low; I2 was at least 40%; "
+    "I2 no more than 10%; I2 was greater than or equal to 75%; I2 of approximately 60%; "
+    "I2 Above 30%; I2 in the hangover 5%."))], [], PROFILE)
+check("relation: words read as the sign they stand for",
+      [(r["relation"], r["value"]) for r in rel] ==
+      [(">", "50"), ("<", "25"), (">=", "40"), ("<=", "10"), (">=", "75"), ("~", "60"),
+       (">", "30"), ("", "5")], [(r["relation"], r["value"]) for r in rel])
+check("relation words keep the offsets of the number",
+      all(r["sentence"][int(r["start"]):int(r["end"])].startswith(r["value"]) for r in rel),
+      [(r["start"], r["end"], r["raw"]) for r in rel])
 check("the level of an interval is not a value",
       values("We will use the I2 statistic with 95 % confidence intervals.") == [],
       values("We will use the I2 statistic with 95 % confidence intervals."))

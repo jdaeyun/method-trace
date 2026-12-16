@@ -298,7 +298,9 @@ def item_lines(item, profile, notes):
     dimension = match["dimension"]
     out += [f"**What the tool counts** (dimension {code(dimension)}"
             + (f", item {code(match['item'])}" if match.get("item") else "")
-            + (f", use {code(match['use'])}" if match.get("use") else "") + "):", ""]
+            + (f", use {code(match['use'])}" if match.get("use") else "")
+            + (", only in the parts " + ", ".join(code(p) for p in match["parts"])
+               if match.get("parts") else "") + "):", ""]
     if dimension == "stages":
         return out + stage_lines(profile, notes, match["item"]) + [""]
     entries = (profile.get("dimensions") or {}).get(dimension) or []

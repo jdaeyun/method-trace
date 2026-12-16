@@ -338,15 +338,20 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
             if table_text == "cells" and name == "table-wrap":
                 for u in cell_units(table_cells_xml(f)):
                     out.append(dict(page="", part="tables_figures", section=sec,
-                                    sentence=u["text"], is_heading=False, in_table=True))
+                                    sentence=u["text"], is_heading=False, in_table=True,
+                                    table=normalise_hyphens(label), row=u["row"],
+                                    col=u["col"] or ""))
+            n_tr = 0
             for tr in (f.iter() if table_text != "cells" or name != "table-wrap" else ()):
                 if local(tr.tag) == "tr":
+                    n_tr += 1
                     cells = [text_of(c, skip=set()) for c in tr
                              if local(c.tag) in ("td", "th")]
                     row = " | ".join(c for c in cells if c)
                     if row:
                         out.append(dict(page="", part="tables_figures", section=sec,
-                                        sentence=row, is_heading=False, in_table=True))
+                                        sentence=row, is_heading=False, in_table=True,
+                                        table=normalise_hyphens(label), row=n_tr, col=""))
             for fn in f.iter():
                 if local(fn.tag) == "table-wrap-foot":
                     add(text_of(fn, skip=set()), "tables_figures", sec)

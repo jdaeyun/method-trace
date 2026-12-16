@@ -41,6 +41,10 @@ GLUED = re.compile(r"(?:(?<=[A-Za-z]{2})|(?<=[)\]’'\".,;:]))(?<!\d[.,;:])(?<!F
 # p.195)"); not a grant number ("ref. 10/145/01") or a decimal (0.1.0)
 WORDS = re.compile(r"\b[Rr]efs?\.\s*(\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*)(?![/.]?\d)(?!/)(?!\s*[,;–-]\s*\d)")
 MIN_ENTRIES = 5   # fewer numbered entries than this: not a numbered list
+# Superscript digits (pdf_reading.superscripts) are read as the digits
+# they stand for, so "synthesis\u00b3\u2070" is cited like "synthesis30"
+# (one character for one: offsets stay)
+PLAIN_DIGITS = str.maketrans("\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079", "0123456789")
 
 
 # What an entry starts with after its label: a capital letter (an author's
@@ -102,6 +106,7 @@ def expand(group):
 def cited_numbers(sentence, mask=()):
     """Reference numbers cited in a sentence. Text matching a pattern in
     mask (tool names such as "NVivo12") is blanked out first."""
+    sentence = sentence.translate(PLAIN_DIGITS)
     for pattern in mask:
         sentence = pattern.sub(lambda m: " " * len(m.group(0)), sentence)
     out = set()
@@ -115,6 +120,7 @@ def citation_position(sentence, numbers, mask=()):
     """(start, end) of the first citation of one of these numbers (a range
     such as "[30-38]" counts for 37). The whole citation counts, so its
     numbers are not counted as words between it and a negation."""
+    sentence = sentence.translate(PLAIN_DIGITS)
     for pattern in mask:
         sentence = pattern.sub(lambda m: " " * len(m.group(0)), sentence)
     found = [m.span() for pattern in (BRACKETS, GLUED, WORDS) for m in pattern.finditer(sentence)
@@ -223,7 +229,7 @@ def citation_rows(sentences, parts, profile, pages=None, sections=None, existing
                     dimension=dimension, item=item["name"], match=match,
                     stage=stage, stage_candidates=candidates,
                     negation_suspected=(not item.get("ignore_negation")
-                                        and negated(sent, spans, pos, end, profile)),
+                                        and negated(sent, spans, pos, end, profile, dimension)),
                     rule=rule))
                 # an item listed twice in the profile gives one row
                 done.add((i, item["name"]))

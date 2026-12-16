@@ -17,7 +17,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 if __package__:                 # installed (pipx / pip): methodtrace.run
-    from .citations import citation_rows
+    from .citations import PLAIN_DIGITS, citation_rows
     from .matcher import cited_floats, keep_parts, kept_indices, load_profile, search, write_csv
     from .paths import PROFILE_FOLDERS
     from .pdf_text import file_sha256
@@ -26,7 +26,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.run
     from .xml_text import extract_sentences_xml
 else:                           # run as a script: python src/run.py
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from citations import citation_rows  # noqa: E402
+    from citations import PLAIN_DIGITS, citation_rows  # noqa: E402
     from matcher import (cited_floats, keep_parts, kept_indices, load_profile,  # noqa: E402
                          search, write_csv)
     from paths import PROFILE_FOLDERS  # noqa: E402
@@ -63,8 +63,9 @@ TABLE_TEXT = ("rows", "cells")
 # default: captionless_tables (tables without a caption on their page,
 # found by their rules; pdf_layout.ruled_tables), heading_numbers
 # (numbered headings chosen for the whole paper; pdf_text.numbered_chain),
-# reading_order (running text in XY-cut order; pdf_layout.xy_order)
-PDF_READING = ("captionless_tables", "heading_numbers", "reading_order")
+# reading_order (running text in XY-cut order; pdf_layout.xy_order),
+# superscripts (raised digits as superscript digits; pdf_layout.superscript_text)
+PDF_READING = ("captionless_tables", "heading_numbers", "reading_order", "superscripts")
 
 
 def read_paper(path, tables=None, table_text="rows", pdf_reading=None):
@@ -117,6 +118,10 @@ def run(profile_path, pdf_path, all_parts=False, tables=None, values=None):
                        pdf_reading=profile.get("pdf_reading"))
     pdf_path = Path(pdf_path)
     sentences = [x["sentence"] for x in items]
+    if (profile.get("pdf_reading") or {}).get("superscripts"):
+        # matching sees superscript digits as plain digits, as without the
+        # option ("studies18" for a citation); values see them raised
+        sentences = [x.translate(PLAIN_DIGITS) for x in sentences]
     parts = [x["part"] for x in items]
     columns = dict(pages=[x["page"] for x in items],
                    sections=[x["section"] for x in items])
@@ -125,6 +130,9 @@ def run(profile_path, pdf_path, all_parts=False, tables=None, values=None):
                 file_sha256=file_sha256(pdf_path))
     if want_values:
         values.extend(extract_values(items, tables, profile, meta))
+    # the table cell each sentence comes from (hits columns table, row, col)
+    cells = [{k: x.get(k, "") for k in ("table", "row", "col")} for x in items]
+    meta["cells"] = cells if any(c["table"] for c in cells) else None
     # Search only the sentences whose rows would be kept (for speed; all
     # sentences are still context). The output is the same.
     cited = cited_floats(sentences, parts, profile)

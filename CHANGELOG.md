@@ -7,6 +7,48 @@ versions.
 
 ## Unreleased
 
+- Where a table hit is, values in the viewer, relation words (decision
+  by the user):
+  - Hits have three new columns, `table`, `row` and `col` (before
+    `human_judgement`): the table's label and the cell's row and
+    column with `table_text: cells`; the row (XML) or the table only
+    (PDF lines) with `rows`; empty for text. Other columns unchanged
+    (checked: every hits file of the check sets identical apart from
+    the new columns).
+  - `methodtrace export` puts values.csv, when the batch folder has
+    one, in the JSON (`values` per paper) and the evidence rows get
+    table, row and col: `schema_version` 2. The viewer reads 1 and 2
+    and shows the values in a table.
+  - values.csv `relation` now also reads words before the number, as
+    the sign they stand for ("greater than" >, "at least" >=, "no more
+    than" <=, "below" <, "equal to" =, "approximately" ~); the words
+    of the relation do not count in `window`.
+
+- Parts in an item's match (decision by the user): an item's `match`
+  in items.yaml may name `parts`, so only hits from those parts of the
+  paper count (e.g. an analysis planned in the Methods and one done in
+  the Results as two items). Rows of a part are in the hits only if
+  the profile's include_parts has it. Unknown part names are refused.
+  The bundled items do not use it.
+
+- Negation and brackets per dimension (decision by the user):
+  `scope_rules.bracket_isolates_negation_dimensions` sets
+  `bracket_isolates_negation` for single dimensions (`{measures:
+  false}`: a measure named in brackets after a negated sentence is
+  negated, while citations in other dimensions keep their brackets).
+  Unknown dimensions or non-boolean values are refused. The bundled
+  profile does not use it.
+
+- PDF superscripts (decision by the user): a profile with
+  `pdf_reading: {superscripts: true}` finds raised digits by their
+  character boxes and writes them as superscript digits ("I²",
+  "reviews.⁴"). Values then read I² and no longer take an unbracketed
+  superscript citation as a value; superscript citations after a full
+  stop, also groups with a space between, end the sentence. Matching
+  and numbered citations see them as plain digits, as before. Off by
+  default; the bundled profile does not use it, and its hits are
+  unchanged on every check set.
+
 - Clauses and brackets (decision by the user): with
   `scope_rules.bracket_keeps_clause: true`, a clause delimiter inside
   round or square brackets does not end the clause, so statistics in

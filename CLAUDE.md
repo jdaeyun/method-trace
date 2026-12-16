@@ -255,6 +255,22 @@ paper x item table that others can analyse in their own way.
       right column; page-1 BMJ sidebar), 2 gained. Known limits: a
       full-width block under two columns with the gutter running
       through it; sidebars. Tuning numbers.
+    - Superscripts (`pdf_reading.superscripts`, pdf_layout
+      `superscript_text`, December 2026): a digit whose loose box
+      starts >= 0.25 x the line's median letter height above the
+      letters' median bottom and is <= 0.85 x that height tall is
+      written as a superscript digit (one character for one). Running
+      text only (not floats). run.run gives the matcher the sentences
+      with superscripts as plain digits (citations.PLAIN_DIGITS), so
+      item patterns ("studies18" in Other cited criteria) and hits are
+      as without it; values see the superscripts (Python's \d does not
+      match them). pdf_text SUPERSCRIPT also takes superscript groups
+      with a space between ("1).²⁴ ²⁵ The"). With it on: no cell
+      changed on the PDF check sets; rows in 25 papers, mostly
+      sentences split right after spaced superscript citations. Greek
+      letters checked: κ, μ, χ right; TeX maths fonts without a
+      Unicode map (TeX-matha, TeX_CM_Maths_Symbols, about 70
+      characters in the check-set PDFs) give wrong characters.
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the
@@ -375,8 +391,13 @@ paper x item table that others can analyse in their own way.
     The bundled profile keeps `rows` and does not count tables anyway:
     every hits file identical on the check sets. With cells, the
     (paper, table, item) sets of PDF and XML agree better on pdf_e26
-    / e26 (`--all-parts`; private notes). Hits have no cell columns
-    yet: the unit text and the section (table label) say where.
+    / e26 (`--all-parts`; private notes). Hits have the columns
+    `table`, `row`, `col` (matcher.COLUMNS; December 2026, decision by
+    the user): table label, and row / column of a cell (cells), the
+    row of an XML table (rows), the table only (PDF lines); empty for
+    text. The readers put them on the sentence dicts; run.run passes
+    them to the matcher as meta["cells"] (one per sentence). Bundled
+    hits identical apart from the new columns.
 - Values (`src/values.py`, decision by the user, December 2026; design
   agreed in the private notes): the tool takes numbers out and does no
   statistics. Profile key `values`: entries with name, pattern (or
@@ -392,19 +413,23 @@ paper x item table that others can analyse in their own way.
   is skipped; an interval right after the number (brackets, or after
   "," / ";" + "95% CI", which may cross a clause delimiter) gives
   lower / upper; "0% to 85%" is a range (value empty). `relation` = a
-  comparison sign right before the number (symbols only; words such as
-  "greater than" are not read). Tables: from the cells (whatever
+  comparison sign right before the number, or words before it given as
+  the sign (`RELATION_WORDS`: "greater than" >, "at least" >=, "no more
+  than" <=, "approximately" ~; December 2026, decision by the user);
+  the relation's words do not count in `window`. Tables: from the cells (whatever
   table_text says), a body cell whose heading, row label (not for the
   first column) or own text has the name; sentence rows from table
   cells are marked `in_table` (xml_text, pdf_text float_rows; notes and
   captions are not) and skipped in the text. Which analysis a value
-  belongs to is not guessed. Not yet in the export JSON. The rule book
+  belongs to is not guessed. In the export JSON (schema 2) and the
+  viewer since December 2026. The rule book
   has a "Values taken out" section. Known limits: superscript citations
-  without brackets ("statistic 32.") are taken as values; values only
+  without brackets ("statistic 32.") are taken as values (PDF: not with `pdf_reading.superscripts`); values only
   in figures (forest plots as pictures) are out of reach.
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
-  one JSON file (format `methodtrace-review`, `schema_version` 1; layout
-  in its docstring) and / or, with --html, the viewer with the data
+  one JSON file (format `methodtrace-review`, `schema_version` 2: values
+  from values.csv per paper, table / row / col on evidence; 1 had
+  neither; layout in its docstring) and / or, with --html, the viewer with the data
   inside (`<script id="embedded-data" type="application/json">`, "</"
   escaped). Judgements are made again from the hits with judge.py, so
   they equal paper_item_table.csv; each points to its hit rows, and
@@ -450,7 +475,11 @@ paper x item table that others can analyse in their own way.
 - `src/judge.py`: hits -> found for each item: at least one matching
   row not marked negation_suspected; tool items lenient and strict
   (use_basis stated). annotation/compare.py imports it, so the table and
-  the measured error use one rule. Only active items with a `match`.
+  the measured error use one rule. Only active items with a `match`. A
+  `match` may name `parts` (decision by the user, December 2026): only
+  rows from those parts count (planned in methods vs done in results);
+  judged_items refuses names outside PART_NAMES; the rows must be in
+  the hits (include_parts, or --all-parts). The rule book shows them.
 - `src/make_map.py`: paper_item_table.csv -> rates.csv (raw + Wilson CI;
   tier from compare.py results on an evaluation sample; Rogan-Gladen
   corrected rate with Monte Carlo CI for tiers auto / map, Jeffreys beta
@@ -555,7 +584,11 @@ paper x item table that others can analyse in their own way.
   in brackets after a negated sentence ("Heterogeneity was not assessed
   (I2)"; proposed by the user for a meta-analysis profile). The bundled
   profile keeps true: false wrongly negated 8 citation rows on the check
-  sets (3 cells).
+  sets (3 cells). Per dimension (decision by the user, December 2026):
+  `scope_rules.bracket_isolates_negation_dimensions: {dimension: bool}`
+  overrides it for those dimensions ("stages" for stage items);
+  matcher.load_profile refuses unknown dimensions; negated() takes
+  the dimension (matcher, citations).
 - Clause delimiters inside brackets (`scope_rules.bracket_keeps_clause`,
   P08, decision by the user, December 2026): true = a delimiter inside
   round or square brackets opened before it does not split
@@ -617,8 +650,7 @@ paper x item table that others can analyse in their own way.
 - Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
   for checking); PDF tables without a caption and without rules, and
   captionless tables when `pdf_reading.captionless_tables` is off
-  (neither taken out of the text nor in tables.csv); values in the export
-  JSON and the viewer.
+  (neither taken out of the text nor in tables.csv).
 - "found" in the batch output is what the tool found. Which items may be
   counted as reported without a person's check depends on each item's
   measured error: batch.py --accuracy (compare.py results) writes

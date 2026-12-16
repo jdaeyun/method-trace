@@ -485,5 +485,50 @@ with tempfile.TemporaryDirectory() as tmp:
           on_lines == ["Made-up Journal 2026 page 2", "A Title Set Across Both Columns of the Page"]
           + LEFT + RIGHT + ["Footer of the made-up page"], on_lines)
 
+# Superscripts from character boxes (pdf_reading.superscripts)
+from values import extract_values  # noqa: E402
+
+
+def raised(x, y, pieces):
+    """One line of text pieces (text, raised?) set with text rise."""
+    ops = [f"BT 1 0 0 1 {x} {y} Tm"]
+    for text, up in pieces:
+        text = text.replace("(", "\\(").replace(")", "\\)")
+        ops.append(f"/F1 {6 if up else 10} Tf {4 if up else 0} Ts ({text}) Tj")
+    return ("raw", " ".join(ops) + " 0 Ts ET")
+
+
+SUP_PAGE = [raised(72, 760, [("Heterogeneity was high (I", False), ("2", True),
+                             (" = 75%) in the main analysis.", False)]),
+            raised(72, 740, [("The Q statistic ", False), ("32", True),
+                             (" was reported in most reviews.", False), ("4", True),
+                             (" Pain was the outcome.", False)]),
+            raised(72, 720, [("This line gives the running text its size and its font here.", False)]),
+            raised(72, 700, [("Another line of running text to settle the size of the text.", False)])]
+with tempfile.TemporaryDirectory() as tmp:
+    spdf = Path(tmp) / "superscripts.pdf"
+    make_layout_pdf(spdf, [SUP_PAGE])
+    plain = " ".join(read_pages_and_floats(spdf)[0][0].split())
+    sup = " ".join(read_pages_and_floats(spdf, {"superscripts": True})[0][0].split())
+    check("superscripts off: raised digits stay digits", "(I2 = 75%)" in plain, plain)
+    check("superscripts on: raised digits become superscript digits",
+          "(I\u00b2 = 75%)" in sup and "statistic \u00b3\u00b2 was" in sup
+          and "reviews.\u2074 Pain" in sup, sup)
+    rows = extract_sentences(spdf, pdf_reading={"superscripts": True})
+    check("superscripts on: a raised citation after a full stop ends the sentence",
+          any(r["sentence"].endswith("reviews.\u2074") for r in rows)
+          and any(r["sentence"].startswith("Pain was") for r in rows),
+          [r["sentence"] for r in rows])
+    vprof = {"version": "0", "scope_rules": {"clause_delimiters": [";"]},
+             "values": [{"name": "Q", "pattern": r"\bQ statistic\b"},
+                        {"name": "I2", "pattern": r"\bI\s?(\u00b2|2)(?![\d.])"}]}
+    got = {(v["item"], v["value"]) for v in extract_values(rows, [], vprof)}
+    check("superscripts on: I\u00b2 is read, a raised citation is not a value",
+          got == {("I2", "75")}, got)
+    off_rows = extract_sentences(spdf)
+    got_off = {(v["item"], v["value"]) for v in extract_values(off_rows, [], vprof)}
+    check("superscripts off: the raised citation is taken as a value (known limit)",
+          ("Q", "32") in got_off, got_off)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

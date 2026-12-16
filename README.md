@@ -276,6 +276,23 @@ The output folder gets:
   `--accuracy` cannot be used with `--all-parts` (the error was measured
   on Methods hits). Use an empty output folder: a `hits/` folder with
   files of other papers is refused, since compare.py would read them.
+- `tables.csv` (with `--tables`): one row per table cell of every
+  paper: table label, page, row, column, spans, role (`header`, `body`,
+  `note`), the column heading (header cells over the column, joined
+  with " / "), the row label (the first-column cell of the row), the
+  cell text and the caption. Nothing in it is judged or counted: it is
+  for your own analyses (for example values such as I² taken from a
+  results table). XML tables come with their cells; PDF tables are
+  rebuilt from the positions of their text (see below), and only
+  tables with a caption ("Table 2 ...") on their page are found.
+  `run.py --tables CELLS.csv` does the same for one paper.
+
+  How well PDF tables are rebuilt was measured against the XML of the
+  same 44 papers (`evaluation/tables_vs_xml.py`): 127 of 130 tables
+  found; of the XML body cells in them, 75% have a PDF cell with the
+  same text and 61% also have the same column heading and row label;
+  13% are inside a larger PDF cell (cells or rows joined). Tables whose
+  text is a picture are not read.
 
 The items and the hits that count for each are in `annotation/items.yaml`
 (`match`; use `--items` for another file). An item is found if at least

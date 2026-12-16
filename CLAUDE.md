@@ -257,6 +257,52 @@ paper x item table that others can analyse in their own way.
   --accuracy with --all-parts is refused. An error in one paper is
   written in papers.csv and the batch goes on (`--stop-on-error` to stop). The profile is read once
   (run.run takes a loaded profile).
+  `--tables` (decision by the user, December 2026, for later profiles
+  that read values from tables, e.g. I² in a meta-analysis or the
+  protocol table of a target trial emulation) writes tables.csv: one
+  row per cell (run.TABLE_COLUMNS: table label, page, row, col, spans,
+  role header / body / note, column heading, row label, text, caption,
+  file_sha256, tool_version). Nothing is judged or counted; matching
+  and hits are unchanged (checked: every hits file identical on the
+  818 check-set papers). `run.py --tables FILE` for one paper.
+  read_paper / run / extract_sentences(_xml) take `tables=[]` to fill.
+- Table cells (`src/table_grid.py`, standard library only):
+  - XML (`xml_text.table_cells_xml`): the cells of each `<table>` in a
+    `<table-wrap>`, colspan / rowspan expanded (a cell given once, at
+    its first row and column; a row-spanning first-column cell is the
+    label of every row it spans); header = rows in `<thead>`, or rows
+    of `<th>` only when there is no `<thead>`. `label_cells` adds the
+    column heading (header cells over the column, top to bottom,
+    " / ") and the row label (first column), for XML and PDF alike.
+  - PDF (`pdf_layout.table_cells` -> `table_grid.build`): pdfium gives a
+    table's text in its own order (often cell by cell down a row), so
+    the grid is rebuilt from positions. Pieces = blocks of each table
+    line (`Line.fragments(TABLE_GAP, table=True)`: a gap > 0.6 height
+    splits, without the justified-text test, and a jump back to the left
+    starts a new piece). A table whose lines are turned (landscape page;
+    `Line.angle` from pdfium, clockwise) is turned first, with its
+    rules; lines turned another way (a page footer) are dropped. Rules =
+    thin long paths, segments at one height joined. Notes = last lines
+    across >= 60% of the table and >= 2 columns. Columns = x runs
+    covered by at most max(1, 2%) of the pieces, >= 0.5 height wide.
+    Rows: vertical extents joined where they overlap by > 0.3 height;
+    a gap is a row break if gaps are of two kinds (> 2 x the usual and
+    > usual + 0.25 height), if a rule lies in it, or always when all
+    gaps are alike; then a row is split per line when its columns have
+    the same lines or >= 70% of its lines have a first-column piece and
+    another piece, else at each block of first-column lines when there
+    are two or more. Header = rows above the first rule across >= 70%
+    of the table with pieces in >= 2 columns above it, else the first
+    row. A later part ("Table 2 (continued)") without its own header
+    gets the first part's header if the column count matches
+    (`continue_table`). Measured on the 44 PDF / XML pairs
+    (evaluation/tables_vs_xml.py): 127 of 130 tables; XML body cells
+    with the same text 75%, also same heading and row label 61%,
+    inside a larger PDF cell 13% (tuning numbers, December 2026).
+    Known limits: tables as pictures; narrow column gaps that pieces
+    cross; long wrapped cells with no spacing and a first column that
+    also wraps; a header of several lines without a rule (only the
+    first row); tables without a caption on their page.
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
   one JSON file (format `methodtrace-review`, `schema_version` 1; layout
   in its docstring) and / or, with --html, the viewer with the data
@@ -426,7 +472,8 @@ paper x item table that others can analyse in their own way.
   sets of a YAML file; summary.csv, run_info.json; a used run folder is
   replaced only with --overwrite and only if it has run_info.json),
   diff_runs.py (changed cells with FP / FN before and after; --rows),
-  pdf_vs_xml.py. The sets file with real paths stays outside the
+  pdf_vs_xml.py, tables_vs_xml.py (PDF table cells against the XML
+  cells of the same papers, from two tables.csv). The sets file with real paths stays outside the
   repository. This is how rule changes are checked (see Tests).
 - `examples/`: four made-up papers (XML, written for the example; the
   only XML files not ignored by .gitignore), made-up reference values
@@ -437,6 +484,7 @@ paper x item table that others can analyse in their own way.
 - `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
   (changes in CHANGELOG.md)
 - `tests/`: about 300 test sentences (`python tests/test_matcher.py`), a PDF test,
+  a table test (test_tables.py, made-up tables),
   an XML test, a citation test, annotation, corpus and consistency tests;
   run them all with `python tests/run_all.py`. The test PDF is made at run time by
   `tests/make_pdf.py`, so no PDF is stored in the repository.
@@ -459,7 +507,9 @@ paper x item table that others can analyse in their own way.
   (the order breaks). They stay in the part before them.
 - Patterns are compiled once (`rx` is cached), for batch runs.
 - Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
-  for checking); PDF tables without a caption on their page.
+  for checking); PDF tables without a caption on their page (neither
+  taken out of the text nor in tables.csv); matching items in table
+  cells (row label + cell as a unit).
 - "found" in the batch output is what the tool found. Which items may be
   counted as reported without a person's check depends on each item's
   measured error: batch.py --accuracy (compare.py results) writes

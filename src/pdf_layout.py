@@ -55,6 +55,7 @@ BULLET = re.compile(r"^[\u2022\u25cf\u25aa\u2023\u2013\u2014*-]\s")
 # "2.1 Search"); table rows numbered "1 Job requirements" have no dot
 SECTION_NUMBER = re.compile(r"^\d{1,2}(\.\d{1,2})*\.\s*[A-Z]|^\d{1,2}(\.\d{1,2})+\s+[A-Z]|^\d{1,2}(\.\d{1,2})*\s*\|\s*[A-Z]")
 WIDE_GAP = 3.0      # a gap wider than this many heights is always a cell break
+TABLE_GAP = 0.6     # inside a table, a gap wider than this many heights splits cells
 GAP = 1.0           # a gap wider than this many character heights splits a line into blocks
 PROSE_SIZE = 0.93   # a line at least this share of the running-text size is running text
 PROSE_LENGTH = 25   # and has at least this many characters
@@ -71,6 +72,7 @@ class Line:
     def __init__(self, chars):
         self.chars = chars  # (char, left, bottom, right, top, index in pdfium's list)
         self.font = None
+        self.angle = 0
         self.text = "".join(c[0] for c in chars).strip()
         heights = sorted(round(c[4] - c[2], 1) for c in chars if not c[0].isspace())
         self.size = heights[len(heights) // 2] if heights else 0.0
@@ -81,27 +83,58 @@ class Line:
         self.blocks = self._blocks()
 
     def _blocks(self):
-        """Number of blocks of words (table cells): a gap wider than GAP x
-        the size and 2.5 times wider than the smallest space of the line
-        (justified text has wide spaces), or wider than WIDE_GAP x the
-        size, starts a new block."""
+        """Number of blocks of words (table cells): see block_spans."""
+        return len(self.block_spans())
+
+    def block_spans(self, gap=None, table=False):
+        """The blocks of words of the line (table cells), as (first, last)
+        indices into chars. A gap wider than GAP x the size and 2.5 times
+        wider than the smallest space of the line (justified text has
+        wide spaces), or wider than WIDE_GAP x the size, starts a new
+        block. The gap after a bullet does not split the line."""
         size = max(self.size, 1.0)
-        gaps, last = [], None
-        for c in self.chars:
+        gap = GAP if gap is None else gap
+        gaps, last, last_k = [], None, None  # gaps: (width, index of the char after it)
+        first = None
+        for k, c in enumerate(self.chars):
             if c[0].isspace():
                 continue
+            if first is None:
+                first = k
             if last is not None and c[1] - last > 0.2 * size:
-                gaps.append(c[1] - last)  # a space between words (or cells)
-            last = c[3]
+                gaps.append((c[1] - last, k, last_k))  # a space between words (or cells)
+            elif table and last is not None and c[3] < last - 0.5 * size:
+                # back to the left: another cell (pdfium's order on a turned page)
+                gaps.append((WIDE_GAP * size + 1, k, last_k))
+            last, last_k = c[3], k
+        if first is None:
+            return [(0, len(self.chars) - 1)] if self.chars else []
         if not gaps:
-            return 1
-        # A cell break is wider than GAP x the size and much wider than
-        # the usual space of the line (justified text has wide spaces)
-        usual = min(gaps)
-        n = 1 + sum((g > GAP * size and g > 2.5 * usual) or g > WIDE_GAP * size for g in gaps)
-        if BULLET.match(self.text) and n > 1:
-            n -= 1  # the gap after a bullet does not split the line
-        return n
+            return [(first, last_k)]
+        # in a table (table=True) every wide gap splits: cells of one word
+        # each would look like the wide spaces of justified text
+        usual = 0 if table else min(g for g, _, _ in gaps)
+        breaks = [(k, before) for g, k, before in gaps
+                  if (g > gap * size and g > 2.5 * usual) or g > WIDE_GAP * size]
+        if BULLET.match(self.text) and breaks:
+            breaks = breaks[1:]  # the gap after a bullet does not split the line
+        spans, start = [], first
+        for k, before in breaks:
+            spans.append((start, before))
+            start = k
+        spans.append((start, last_k))
+        return spans
+
+    def fragments(self, gap=None, table=False):
+        """The blocks of the line as (text, left, bottom, right, top)."""
+        out = []
+        for a, b in self.block_spans(gap, table):
+            chars = [c for c in self.chars[a:b + 1]]
+            ink = [c for c in chars if not c[0].isspace()] or chars
+            out.append(("".join(c[0] for c in chars).strip(),
+                        min(c[1] for c in ink), min(c[2] for c in ink),
+                        max(c[3] for c in ink), max(c[4] for c in ink)))
+        return out
 
 
 MATCH_AHEAD = 16  # characters of pdfium's list searched for the next text character
@@ -159,7 +192,23 @@ def page_lines(textpage):
     out = [Line(c) for c in lines]
     for ln in out:
         ln.font = line_font(textpage, ln)
+        ln.angle = line_angle(textpage, ln)
     return out
+
+
+def line_angle(textpage, line):
+    """The turn of the line's text in degrees (0, 90, 180, 270), from
+    its middle character: text on a page turned sideways (a landscape
+    table) runs up or down the page."""
+    import math
+    import pypdfium2.raw as raw
+    marked = [c[5] for c in line.chars if c[5] >= 0 and not c[0].isspace()]
+    if not marked:
+        return 0
+    rad = raw.FPDFText_GetCharAngle(textpage.raw, marked[len(marked) // 2])
+    if rad < 0:
+        return 0
+    return int(round(math.degrees(rad) / 90.0)) % 4 * 90
 
 
 def char_font(textpage, index):
@@ -341,6 +390,85 @@ def drawings(page):
             and (b[2] - b[0]) * (b[3] - b[1]) < PAGE_SHARE * width * height]
 
 
+RULE_HEIGHT = 2.0    # points: a thinner, wide path is a horizontal rule
+
+
+def rules(page):
+    """Rules of a page, as boxes (left, bottom, right, top) of thin, long
+    paths (horizontal, or vertical on a page turned sideways)."""
+    out = []
+    for obj in page.get_objects(max_depth=2):
+        if obj.type != 2:  # path
+            continue
+        left, bottom, right, top = obj.get_bounds()
+        if ((top - bottom <= RULE_HEIGHT and right - left >= MIN_DRAWING)
+                or (right - left <= RULE_HEIGHT and top - bottom >= MIN_DRAWING)):
+            out.append((left, bottom, right, top))
+    return out
+
+
+def turn_box(box, angle):
+    """A box (left, bottom, right, top) in the frame of text turned by
+    angle degrees, so that the text runs left to right."""
+    left, bottom, right, top = box
+    # pdfium counts the angle clockwise
+    if angle == 270:    # text runs up the page
+        return bottom, -right, top, -left
+    if angle == 90:     # text runs down the page
+        return -top, left, -bottom, right
+    if angle == 180:
+        return -right, -top, -left, -bottom
+    return box
+
+
+def table_cells(lines, page_rules):
+    """Rows and columns of a table from its lines (table_grid). A table
+    whose lines run up or down the page (a landscape table) is turned
+    first, with its rules."""
+    try:
+        from .table_grid import build
+    except ImportError:
+        from table_grid import build
+    angles = Counter(ln.angle for ln in lines)
+    angle = angles.most_common(1)[0][0] if angles else 0
+    # lines turned another way are not the table's (a page footer on a
+    # page turned sideways)
+    lines = [ln for ln in lines if ln.angle == angle]
+    if angle:
+        turned = []
+        for ln in lines:
+            chars = [(c[0],) + turn_box(c[1:5], angle) + (c[5],) for c in ln.chars]
+            t = Line(chars)
+            t.angle = 0
+            turned.append(t)
+        lines = turned
+        page_rules = [turn_box(r, angle) for r in page_rules]
+    # (left, y, right), joining segments at the same height that touch
+    # (a rule drawn in one piece per column)
+    joined = []
+    for a, y, c in sorted((a, (b + t) / 2, c) for a, b, c, t in page_rules
+                          if t - b <= RULE_HEIGHT):
+        for r in joined:
+            if abs(r[1] - y) <= 1 and a <= r[2] + 3:
+                r[2] = max(r[2], c)
+                break
+        else:
+            joined.append([a, y, c])
+    page_rules = joined
+    pieces = [dict(text=t, left=l, bottom=b, right=r, top=tp)
+              for ln in lines for t, l, b, r, tp in ln.fragments(TABLE_GAP, table=True)]
+    if not pieces:
+        return []
+    left = min(p["left"] for p in pieces)
+    right = max(p["right"] for p in pieces)
+    top = max(p["top"] for p in pieces)
+    bottom = min(p["bottom"] for p in pieces)
+    width = max(right - left, 1.0)
+    ys = [(y, (min(b, right) - max(a, left)) / width) for a, y, b in page_rules
+          if bottom - 2 <= y <= top + 2 and min(b, right) - max(a, left) >= 0.3 * width]
+    return build(pieces, ys)
+
+
 def inside(line, box):
     """True if most characters of the line are inside the box."""
     chars = [c for c in line.chars if not c[0].isspace()]
@@ -389,6 +517,7 @@ def find_floats(page, lines, body, repeated, is_heading_text):
         captions.append(fl)
         j = end
         if kind == "table":
+            fl["table_lines"] = []
             while j < len(lines):
                 ln = lines[j]
                 if repeated(ln.text):
@@ -401,6 +530,7 @@ def find_floats(page, lines, body, repeated, is_heading_text):
                         or is_section_heading(ln, body) or text_resumes(lines, j, body)):
                     break
                 fl["lines"].append(ln.text)
+                fl["table_lines"].append(ln)
                 taken.add(j)
                 j += 1
         k = j
@@ -416,6 +546,11 @@ def find_floats(page, lines, body, repeated, is_heading_text):
             fl = min(figures, key=lambda f: min(abs(f["top"] - centre), abs(f["bottom"] - centre)))
             fl["lines"].extend(lines[k].text for k in within)
             taken.update(within)
+    tables = [f for f in floats if f["kind"] == "table"]
+    if tables:
+        page_rules = rules(page)
+        for fl in tables:
+            fl["cells"] = table_cells(fl.pop("table_lines"), page_rules)
     return taken, floats
 
 

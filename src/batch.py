@@ -2,7 +2,7 @@
 
 Usage:
     python src/batch.py PROFILE.yaml INPUT [INPUT ...] --out OUT_FOLDER
-        [--items annotation/items.yaml] [--accuracy RESULTS.csv] [--recursive] [--sentences] [--all-parts]
+        [--items annotation/items.yaml] [--accuracy RESULTS.csv] [--recursive] [--sentences] [--tables] [--all-parts]
 
 INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
 --recursive, also its subfolders). The output folder gets:
@@ -24,6 +24,10 @@ INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
   not_measured: no --accuracy given), with Se, Sp and PPV from
   --accuracy. Items marked person_decides in the items file are always
   "person". paper_items.csv repeats the tier on every row.
+- tables.csv (with --tables): one row per table cell of every paper:
+  table label, page, row, column, spans, role (header / body / note),
+  the column heading, the row label (first column), the cell text and
+  the caption. Nothing in it is judged or counted.
 
 The judgement rule is in src/judge.py: it is the rule the tool was
 measured with against the reference standard. "found" is what the tool
@@ -51,7 +55,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .matcher import load_profile, write_csv
     from .pdf_text import file_sha256
     from .paths import DEFAULT_ITEMS
-    from .run import XML_SUFFIXES, resolve_profile, run
+    from .run import TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run, table_csv_rows
     from .version import __version__
 else:                           # run as a script: python src/batch.py
     sys.path.insert(0, str(HERE))
@@ -60,7 +64,8 @@ else:                           # run as a script: python src/batch.py
     from matcher import load_profile, write_csv  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
     from paths import DEFAULT_ITEMS  # noqa: E402
-    from run import XML_SUFFIXES, resolve_profile, run  # noqa: E402
+    from run import (TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run,  # noqa: E402
+                     table_csv_rows)
     from version import __version__  # noqa: E402
 
 SUFFIXES = XML_SUFFIXES | {".pdf"}
@@ -140,14 +145,14 @@ def evidence(rows):
     return "\n".join(out)
 
 
-def read_one(profile, path, all_parts, stop_on_error=False):
+def read_one(profile, path, all_parts, stop_on_error=False, tables=None):
     """(sentences, rows, error). Errors are returned, so the batch goes on
     and the tables are still written: a file that is not XML or a damaged
     PDF, and also any other error (its type and message; it may be a bug,
     so it is kept apart from unreadable files). stop_on_error raises any
     error other than an unreadable file (for debugging)."""
     try:
-        sentences, rows = run(profile, path, all_parts)
+        sentences, rows = run(profile, path, all_parts, tables=tables)
         return sentences, rows, ""
     except ET.ParseError as e:
         return [], [], f"not readable as XML: {e}".replace("\n", " ")
@@ -160,7 +165,8 @@ def read_one(profile, path, all_parts, stop_on_error=False):
 
 
 def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
-          sentences_too=False, log=print, accuracy_path=None, stop_on_error=False):
+          sentences_too=False, log=print, accuracy_path=None, stop_on_error=False,
+          tables_too=False):
     if all_parts and accuracy_path:
         # the accuracy was measured on hits from include_parts only
         raise SystemExit("--accuracy cannot be used with --all-parts: the measured error "
@@ -186,7 +192,7 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     if sentences_too:
         (out / "sentences").mkdir(parents=True, exist_ok=True)
 
-    paper_rows, item_rows, table = [], [], []
+    paper_rows, item_rows, table, cell_rows = [], [], [], []
     columns = [column_name(i, m) for i in items for m in modes(i)]
     # tiers: from the measured accuracy (compare.py results on an
     # evaluation sample), and person_decides in the items file
@@ -197,7 +203,10 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     start = time.time()
     for n, path in enumerate(papers, 1):
         pid = ids[path]
-        sentences, rows, error = read_one(profile, path, all_parts, stop_on_error)
+        tables = [] if tables_too else None
+        sentences, rows, error = read_one(profile, path, all_parts, stop_on_error, tables)
+        if tables_too and not error:
+            cell_rows += table_csv_rows(tables, pid, file_sha256(path))
         with open(out / "hits" / f"{pid}.csv", "w", encoding="utf-8-sig", newline="") as f:
             write_csv(rows, f)
         if sentences_too:
@@ -235,6 +244,8 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     _write(out / "paper_items.csv", ITEM_COLUMNS, item_rows)
     _write(out / "paper_item_table.csv", ["paper_id"] + columns, table)
     _write(out / "item_tiers.csv", TIER_COLUMNS, tiers)
+    if tables_too:
+        _write(out / "tables.csv", TABLE_COLUMNS, cell_rows)
     return paper_rows, item_rows, table
 
 
@@ -263,6 +274,8 @@ def main(argv=None):
     ap.add_argument("--recursive", action="store_true", help="also read subfolders")
     ap.add_argument("--sentences", action="store_true",
                     help="also write every extracted sentence (OUT/sentences/)")
+    ap.add_argument("--tables", action="store_true",
+                    help="also write the cells of every table (OUT/tables.csv)")
     ap.add_argument("--all-parts", action="store_true",
                     help="keep hits from every part of the paper, not only include_parts")
     ap.add_argument("--stop-on-error", action="store_true",
@@ -274,7 +287,7 @@ def main(argv=None):
         raise SystemExit("No .pdf, .xml or .nxml files found.")
     paper_rows, _, _ = batch(args.profile, papers, args.out, args.items, args.all_parts,
                              args.sentences, accuracy_path=args.accuracy,
-                             stop_on_error=args.stop_on_error)
+                             stop_on_error=args.stop_on_error, tables_too=args.tables)
     errors = sum(bool(r["error"]) for r in paper_rows)
     no_methods = sum(r["methods_found"] == "no" and not r["error"] for r in paper_rows)
     print(f"{len(paper_rows)} papers, {errors} not read, {no_methods} without a Methods "

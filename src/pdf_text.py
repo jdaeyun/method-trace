@@ -413,11 +413,13 @@ def section_part(title, part, top_level_number):
     return part
 
 
-def extract_sentences(path):
+def extract_sentences(path, tables=None):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     part is the top-level part of the paper (introduction, methods, ...),
     "other" for a numbered section that is not one of these, or "unknown"
-    before the first heading that sets a part."""
+    before the first heading that sets a part. If tables is a list, the
+    cells of each table found by layout are added to it (see
+    table_rows)."""
     out = []
     section = ""
     part = "unknown"
@@ -560,6 +562,43 @@ def extract_sentences(path):
     mark_unheaded_abstract(out)
     mark_table_text(out)
     out.extend(float_rows(floats, vocab))
+    if tables is not None:
+        tables.extend(table_rows(floats, vocab))
+    return out
+
+
+TABLE_NUMBER_LABEL = re.compile(r"^(?:Table|TABLE)\s*([A-Z]?\d+)")
+
+
+def table_rows(floats, vocab):
+    """The tables found by layout with their cells (pdf_layout,
+    table_grid): dicts with table (the caption's first line), page,
+    caption and cells; line-end hyphens resolved as in the text. A later
+    part of a table ("Table 2 (continued)") without its own header gets
+    the header of the first part (table_grid.continue_table)."""
+    def tidy(text):
+        return normalise_hyphens(resolve_breaks(text, vocab).replace(BREAK, "-"))
+    try:
+        from .table_grid import continue_table
+    except ImportError:
+        from table_grid import continue_table
+    out = []
+    first_parts = {}  # table number -> cells of its first part
+    for fl in floats:
+        if fl["kind"] != "table":
+            continue
+        cells = []
+        for c in fl.get("cells", []):
+            cells.append(dict(c, text=tidy(c["text"]), header=tidy(c["header"]),
+                              row_label=tidy(c["row_label"])))
+        m = TABLE_NUMBER_LABEL.match(fl["label"])
+        key = m.group(1) if m else None
+        if key in first_parts:
+            cells = continue_table(first_parts[key], cells)
+        elif key:
+            first_parts[key] = cells
+        out.append(dict(table=tidy(fl["label"]), page=fl["page"],
+                        caption=tidy(fl["caption"]), cells=cells))
     return out
 
 

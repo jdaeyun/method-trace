@@ -28,6 +28,12 @@ INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
   table label, page, row, column, spans, role (header / body / note),
   the column heading, the row label (first column), the cell text and
   the caption. Nothing in it is judged or counted.
+- values.csv (when the profile has `values`): one row per value taken
+  out (src/values.py): item, value, lower, upper, unit, the text as
+  written, source (text / table), page, part, section, the sentence
+  (or the cell as "row label | heading: text") with the value's
+  offsets, and for tables the table, caption, row, column and row
+  label. No statistics are done.
 
 The judgement rule is in src/judge.py: it is the rule the tool was
 measured with against the reference standard. "found" is what the tool
@@ -56,6 +62,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .pdf_text import file_sha256
     from .paths import DEFAULT_ITEMS
     from .run import TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run, table_csv_rows
+    from .values import VALUE_COLUMNS
     from .version import __version__
 else:                           # run as a script: python src/batch.py
     sys.path.insert(0, str(HERE))
@@ -66,6 +73,7 @@ else:                           # run as a script: python src/batch.py
     from paths import DEFAULT_ITEMS  # noqa: E402
     from run import (TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run,  # noqa: E402
                      table_csv_rows)
+    from values import VALUE_COLUMNS  # noqa: E402
     from version import __version__  # noqa: E402
 
 SUFFIXES = XML_SUFFIXES | {".pdf"}
@@ -145,14 +153,14 @@ def evidence(rows):
     return "\n".join(out)
 
 
-def read_one(profile, path, all_parts, stop_on_error=False, tables=None):
+def read_one(profile, path, all_parts, stop_on_error=False, tables=None, values=None):
     """(sentences, rows, error). Errors are returned, so the batch goes on
     and the tables are still written: a file that is not XML or a damaged
     PDF, and also any other error (its type and message; it may be a bug,
     so it is kept apart from unreadable files). stop_on_error raises any
     error other than an unreadable file (for debugging)."""
     try:
-        sentences, rows = run(profile, path, all_parts, tables=tables)
+        sentences, rows = run(profile, path, all_parts, tables=tables, values=values)
         return sentences, rows, ""
     except ET.ParseError as e:
         return [], [], f"not readable as XML: {e}".replace("\n", " ")
@@ -192,7 +200,8 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     if sentences_too:
         (out / "sentences").mkdir(parents=True, exist_ok=True)
 
-    paper_rows, item_rows, table, cell_rows = [], [], [], []
+    paper_rows, item_rows, table, cell_rows, value_rows = [], [], [], [], []
+    values_too = bool(profile.get("values"))
     columns = [column_name(i, m) for i in items for m in modes(i)]
     # tiers: from the measured accuracy (compare.py results on an
     # evaluation sample), and person_decides in the items file
@@ -204,9 +213,13 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     for n, path in enumerate(papers, 1):
         pid = ids[path]
         tables = [] if tables_too else None
-        sentences, rows, error = read_one(profile, path, all_parts, stop_on_error, tables)
+        values = [] if values_too else None
+        sentences, rows, error = read_one(profile, path, all_parts, stop_on_error, tables,
+                                          values)
         if tables_too and not error:
             cell_rows += table_csv_rows(tables, pid, file_sha256(path))
+        if values_too and not error:
+            value_rows += [dict(v, paper_id=pid) for v in values]
         with open(out / "hits" / f"{pid}.csv", "w", encoding="utf-8-sig", newline="") as f:
             write_csv(rows, f)
         if sentences_too:
@@ -246,6 +259,8 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     _write(out / "item_tiers.csv", TIER_COLUMNS, tiers)
     if tables_too:
         _write(out / "tables.csv", TABLE_COLUMNS, cell_rows)
+    if values_too:
+        _write(out / "values.csv", VALUE_COLUMNS, value_rows)
     return paper_rows, item_rows, table
 
 

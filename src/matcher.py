@@ -34,9 +34,19 @@ def load_profile(path):
     if (profile or {}).get("table_text", "rows") not in ("rows", "cells"):
         raise SystemExit(f"{path}: table_text must be rows or cells")
     try:
-        return expand_phrases(profile)
+        profile = expand_phrases(profile)
     except PhraseError as e:
         raise SystemExit(f"{path}: {e}") from None
+    # value entries (values.py; imported here, as values imports this module)
+    try:
+        from .values import check_values
+    except ImportError:
+        from values import check_values
+    try:
+        check_values(profile)
+    except (ValueError, re.error) as e:
+        raise SystemExit(f"{path}: {e}") from None
+    return profile
 
 
 def clauses(sentence, delimiters):

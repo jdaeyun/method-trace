@@ -322,6 +322,31 @@ paper x item table that others can analyse in their own way.
     (paper, table, item) sets of PDF and XML agree better on pdf_e26
     / e26 (`--all-parts`; private notes). Hits have no cell columns
     yet: the unit text and the section (table label) say where.
+- Values (`src/values.py`, decision by the user, December 2026; design
+  agreed in the private notes): the tool takes numbers out and does no
+  statistics. Profile key `values`: entries with name, pattern (or
+  phrases, expanded by phrases.expand_phrases), parts (default all but
+  references), window (4 words), decimal_comma (false);
+  matcher.load_profile checks them (`check_values`). batch writes
+  values.csv (VALUE_COLUMNS) when the profile has values; run.run
+  takes `values=[]` (and then reads tables too); run.py --values.
+  Rules agreed with the user: the first number after the name in the
+  same clause (clause_delimiters), at most `window` words between;
+  numbers before the name are not taken; other name matches and
+  numbered citations "[27]" are masked; an interval level ("95% CI")
+  is skipped; an interval right after the number (brackets, or after
+  "," / ";" + "95% CI", which may cross a clause delimiter) gives
+  lower / upper; "0% to 85%" is a range (value empty). `relation` = a
+  comparison sign right before the number (symbols only; words such as
+  "greater than" are not read). Tables: from the cells (whatever
+  table_text says), a body cell whose heading, row label (not for the
+  first column) or own text has the name; sentence rows from table
+  cells are marked `in_table` (xml_text, pdf_text float_rows; notes and
+  captions are not) and skipped in the text. Which analysis a value
+  belongs to is not guessed. Not yet in the export JSON. The rule book
+  has a "Values taken out" section. Known limits: superscript citations
+  without brackets ("statistic 32.") are taken as values; values only
+  in figures (forest plots as pictures) are out of reach.
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
   one JSON file (format `methodtrace-review`, `schema_version` 1; layout
   in its docstring) and / or, with --html, the viewer with the data
@@ -503,7 +528,8 @@ paper x item table that others can analyse in their own way.
 - `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
   (changes in CHANGELOG.md)
 - `tests/`: about 300 test sentences (`python tests/test_matcher.py`), a PDF test,
-  a table test (test_tables.py, made-up tables),
+  a table test (test_tables.py, made-up tables), a values test
+  (test_values.py),
   an XML test, a citation test, annotation, corpus and consistency tests;
   run them all with `python tests/run_all.py`. The test PDF is made at run time by
   `tests/make_pdf.py`, so no PDF is stored in the repository.
@@ -527,8 +553,8 @@ paper x item table that others can analyse in their own way.
 - Patterns are compiled once (`rx` is cached), for batch runs.
 - Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
   for checking); PDF tables without a caption on their page (neither
-  taken out of the text nor in tables.csv); taking out values
-  (values.csv).
+  taken out of the text nor in tables.csv); values in the export
+  JSON and the viewer.
 - "found" in the batch output is what the tool found. Which items may be
   counted as reported without a person's check depends on each item's
   measured error: batch.py --accuracy (compare.py results) writes

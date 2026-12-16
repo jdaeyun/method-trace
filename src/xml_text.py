@@ -333,10 +333,12 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
             caption = find(f, "caption")
             if caption is not None:
                 add(text_of(caption, skip=set()), "tables_figures", sec)
+            # rows of a table's cells are marked in_table: values.py reads
+            # them from the cells, not from the text
             if table_text == "cells" and name == "table-wrap":
                 for u in cell_units(table_cells_xml(f)):
                     out.append(dict(page="", part="tables_figures", section=sec,
-                                    sentence=u["text"], is_heading=False))
+                                    sentence=u["text"], is_heading=False, in_table=True))
             for tr in (f.iter() if table_text != "cells" or name != "table-wrap" else ()):
                 if local(tr.tag) == "tr":
                     cells = [text_of(c, skip=set()) for c in tr
@@ -344,7 +346,7 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
                     row = " | ".join(c for c in cells if c)
                     if row:
                         out.append(dict(page="", part="tables_figures", section=sec,
-                                        sentence=row, is_heading=False))
+                                        sentence=row, is_heading=False, in_table=True))
             for fn in f.iter():
                 if local(fn.tag) == "table-wrap-foot":
                     add(text_of(fn, skip=set()), "tables_figures", sec)

@@ -7,6 +7,18 @@ versions.
 
 ## Unreleased
 
+- Table cells (decision by the user): `methodtrace batch --tables`
+  writes `tables.csv`, one row per table cell with its row, column,
+  spans, role (header / body / note), column heading, row label, text
+  and caption; `run.py --tables FILE` does the same for one paper. XML
+  tables keep their cells (colspan / rowspan expanded); PDF tables are
+  rebuilt from the positions of their text (`src/table_grid.py`): column
+  gaps, row gaps and rules, the header above the first rule, landscape
+  tables turned, continued parts given the first part's header. On 44
+  papers with both PDF and XML, 75% of the XML body cells have a PDF
+  cell with the same text, 61% also with the same heading and row
+  label. Hits and the paper x item table are unchanged (every hits file
+  identical on the check sets). New: `evaluation/tables_vs_xml.py`.
 - PDF headings from the outline: when a PDF has an outline
   (bookmarks), a line equal to one of its titles on that page is a
   heading even if the line before did not end a sentence, so a Methods

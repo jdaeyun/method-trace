@@ -56,25 +56,42 @@ def resolve_profile(name):
 XML_SUFFIXES = {".xml", ".nxml"}
 
 
-def read_paper(path):
-    """Sentences of a paper: JATS XML by file name ending, PDF otherwise."""
+def read_paper(path, tables=None):
+    """Sentences of a paper: JATS XML by file name ending, PDF otherwise.
+    If tables is a list, the paper's tables (with their cells) are added
+    to it."""
     if Path(path).suffix.lower() in XML_SUFFIXES:
-        return extract_sentences_xml(path)
+        return extract_sentences_xml(path, tables=tables)
     # pypdfium2 is needed only for PDFs: XML runs work without it
     if __package__:
         from .pdf_text import extract_sentences
     else:
         from pdf_text import extract_sentences
-    return extract_sentences(path)
+    return extract_sentences(path, tables=tables)
 
 
-def run(profile_path, pdf_path, all_parts=False):
+TABLE_COLUMNS = ["paper_id", "table", "page", "row", "col", "row_span", "col_span",
+                 "role", "header", "row_label", "text", "caption", "file_sha256",
+                 "tool_version"]
+
+
+def table_csv_rows(tables, paper_id, sha256=""):
+    """One row per cell (TABLE_COLUMNS), for tables.csv."""
+    return [dict(paper_id=paper_id, table=t["table"], page=t["page"], caption=t["caption"],
+                 file_sha256=sha256, tool_version=__version__,
+                 **{k: c[k] for k in ("row", "col", "row_span", "col_span", "role",
+                                      "header", "row_label", "text")})
+            for t in tables for c in t["cells"]]
+
+
+def run(profile_path, pdf_path, all_parts=False, tables=None):
     """Return (all sentences, hits). Hits are only from the parts of the paper
     listed in the profile (include_parts), unless all_parts is True.
-    profile_path may also be a profile already loaded (batch runs)."""
+    profile_path may also be a profile already loaded (batch runs). If
+    tables is a list, the paper's tables are added to it (read_paper)."""
     profile = (profile_path if isinstance(profile_path, dict)
                else load_profile(resolve_profile(profile_path)))
-    items = read_paper(pdf_path)
+    items = read_paper(pdf_path, tables=tables)
     pdf_path = Path(pdf_path)
     sentences = [x["sentence"] for x in items]
     parts = [x["part"] for x in items]
@@ -111,10 +128,13 @@ def main(argv=None):
     ap.add_argument("--sentences", help="also write all extracted sentences to this CSV")
     ap.add_argument("--all-parts", action="store_true",
                     help="keep hits from every part of the paper, not only include_parts")
+    ap.add_argument("--tables", help="also write the cells of the paper's tables to this "
+                    "CSV (one row per cell, with column heading and row label)")
     args = ap.parse_args(argv)
 
+    tables = [] if args.tables else None
     try:
-        items, rows = run(args.profile, args.pdf, args.all_parts)
+        items, rows = run(args.profile, args.pdf, args.all_parts, tables=tables)
     except ET.ParseError as e:
         sys.exit(f"Could not read {args.pdf} as XML ({e}).")
     except Exception as e:
@@ -123,7 +143,7 @@ def main(argv=None):
         sys.exit(f"Could not open {args.pdf} as a PDF ({e}). "
                  "It may be damaged or password-protected.")
     # output folders are made if they do not exist
-    for path in (args.hits_csv, args.sentences):
+    for path in (args.hits_csv, args.sentences, args.tables):
         if path:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
     # utf-8-sig: Excel opens the CSV without broken characters
@@ -135,6 +155,12 @@ def main(argv=None):
                                extrasaction="ignore")
             w.writeheader()
             w.writerows(items)
+    if args.tables:
+        with open(args.tables, "w", encoding="utf-8-sig", newline="") as out:
+            w = csv.DictWriter(out, fieldnames=TABLE_COLUMNS)
+            w.writeheader()
+            w.writerows(table_csv_rows(tables, Path(args.pdf).stem,
+                                       file_sha256(Path(args.pdf))))
     pages = max((x["page"] for x in items if x["page"] != ""), default=0)
     if pages:
         print(f"{len(items)} sentences, {len(rows)} hits. Last page with text: {pages}.")

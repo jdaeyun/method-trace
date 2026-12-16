@@ -15,9 +15,11 @@ import xml.etree.ElementTree as ET
 if __package__:
     from .pdf_text import (METHODS_LIKE, top_level_part, REFERENCE_TITLES, common_part,
                            normalise_hyphens, split_sentences)
+    from .table_grid import label_cells
 else:
     from pdf_text import (METHODS_LIKE, top_level_part, REFERENCE_TITLES, common_part,
                           normalise_hyphens, split_sentences)
+    from table_grid import label_cells
 
 # sec-type values used in JATS, and the part each one starts
 SEC_TYPES = {
@@ -227,11 +229,58 @@ def sec_part(sec, title, part, top_level):
     return part
 
 
-def extract_sentences_xml(path):
+def table_cells_xml(wrap):
+    """Cells of the tables in a <table-wrap>, as in table_grid: row and
+    column (from 1, over the whole table), spans, role (header: rows in
+    <thead>, or rows of <th> cells only when there is no <thead>; else
+    body), text, column heading and row label. A cell that spans rows or
+    columns is given once, at its first row and column; it is the row
+    label of every row it spans. Several <table> elements in one wrap
+    (a table in parts) follow each other, each with its own header."""
+    cells = []
+    row_base = 0
+    for table in (t for t in wrap.iter() if local(t.tag) == "table"):
+        rows = []  # (in thead, tr)
+        for el in table.iter():
+            if local(el.tag) == "tr":
+                rows.append(el)
+        head = {id(tr) for part in table.iter() if local(part.tag) == "thead"
+                for tr in part.iter() if local(tr.tag) == "tr"}
+        taken = set()  # (row, col) covered by an earlier cell
+        part_cells = []
+        for r, tr in enumerate(rows, 1):
+            col = 1
+            tds = [c for c in tr if local(c.tag) in ("td", "th")]
+            header = id(tr) in head or (not head and tds and all(local(c.tag) == "th" for c in tds))
+            for c in tds:
+                while (r, col) in taken:
+                    col += 1
+                try:
+                    cspan = max(1, int(c.get("colspan") or 1))
+                    rspan = max(1, int(c.get("rowspan") or 1))
+                except ValueError:
+                    cspan = rspan = 1
+                rspan = min(rspan, len(rows) - r + 1)
+                for dr in range(rspan):
+                    for dc in range(cspan):
+                        taken.add((r + dr, col + dc))
+                text = normalise_hyphens(text_of(c, skip=set()))
+                if text:
+                    part_cells.append(dict(row=row_base + r, col=col, col_span=cspan,
+                                           row_span=rspan,
+                                           role="header" if header else "body", text=text))
+                col += cspan
+        cells += label_cells(part_cells)
+        row_base += len(rows)
+    return cells
+
+
+def extract_sentences_xml(path, tables=None):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     Parts are as in pdf_text, plus "title" for the article title. Headings
     inside the abstract ("Methods" in a structured abstract) do not change
-    the part."""
+    the part. If tables is a list, the cells of each table are added to
+    it: dicts with table (label), caption and cells (table_cells_xml)."""
     root = ET.parse(path).getroot()
     if local(root.tag) != "article":
         # NCBI efetch wraps articles: <pmc-articleset><article>...
@@ -258,6 +307,8 @@ def extract_sentences_xml(path):
                 row["cited_rids"] = found
             out.append(row)
 
+    seen_tables = set()
+
     def floats(el, section):
         """Tables and figures inside el: caption sentences, then one row per
         table row."""
@@ -267,6 +318,13 @@ def extract_sentences_xml(path):
                 continue
             label = text_of(find(f, "label")) if find(f, "label") is not None else ""
             sec = label or section
+            if tables is not None and name == "table-wrap" and id(f) not in seen_tables:
+                seen_tables.add(id(f))
+                cap = find(f, "caption")
+                tables.append(dict(table=normalise_hyphens(label), page="",
+                                   caption=normalise_hyphens(text_of(cap, skip=set()))
+                                   if cap is not None else "",
+                                   cells=table_cells_xml(f)))
             if label:
                 add(label, "tables_figures", sec, heading=True)
             caption = find(f, "caption")

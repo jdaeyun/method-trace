@@ -1,0 +1,287 @@
+"""Rebuild the rows and columns of a PDF table from the positions of its
+pieces of text.
+
+pdfium gives a table's text in its own order (often cell by cell, down
+each column of a row), so the grid is rebuilt from positions only:
+
+- Pieces: the blocks of words of each table line (pdf_layout
+  Line.fragments), each with its box.
+- Notes: lines at the end of the table that run across the columns
+  ("Abbreviations: ...", footnotes) are notes, not rows.
+- Columns: the x positions that (almost) no piece covers are the gaps
+  between columns ("rivers" of white space); a piece belongs to the
+  columns it overlaps. A piece that runs over several columns (a
+  heading over two columns, a group row) spans them.
+- Rows: the vertical extents of all pieces are joined where they
+  overlap. A gap between them is a row break when gaps are of two
+  kinds (small ones between the lines of a cell, larger ones between
+  rows), or when a horizontal rule lies in it. When all gaps are alike,
+  each line is a row (tables of short cells).
+  A row whose columns all have the same lines, or whose lines nearly
+  all have a piece in the first column and in another column, is split
+  into one row per line (short rows that are not spaced apart).
+- Header: the rows above the first rule inside the table that runs
+  across most of it (with pieces in two or more columns above it: a
+  title line alone does not count), or the first row if there is no
+  such rule.
+
+Each cell: row and column (from 1), column and row span, role (header,
+body, note), its text, the column heading (header cells over the
+column, top to bottom, joined with " / ") and the row label (the text
+in the first column of the row). Nothing is guessed beyond this: a
+row without a first-column cell has an empty row label.
+
+Standard library only.
+"""
+
+NOTE_SHARE = 0.6     # a last line this wide (share of the table width) over 2+ columns is a note
+RIVER_SHARE = 0.02   # x positions covered by at most this share of the pieces can be a gap
+RIVER_WIDTH = 0.5    # a gap between columns is at least this many text heights wide
+ROW_GAP = 2.0        # a row break is at least this many times the usual gap between lines
+SAME_LINE = 0.35     # baselines within this many heights are one line
+OVERLAP = 0.3        # pieces overlapping by more than this many heights are one band
+FULL_RULE = 0.7      # a rule over this share of the table's width can end the header
+DENSE_SHARE = 0.7    # share of a row's lines with a first-column piece and another piece
+
+
+def _size(pieces):
+    sizes = sorted(p["top"] - p["bottom"] for p in pieces)
+    return max(sizes[len(sizes) // 2], 1.0) if sizes else 1.0
+
+
+def _join(texts):
+    """Join the lines of a cell; a line-end hyphen mark (U+FFFE) joins
+    without a space (pdf_text resolves it later)."""
+    out = ""
+    for t in texts:
+        out += t if (not out or out.endswith("￾")) else " " + t
+    return out
+
+
+def _lines(pieces, size):
+    """Group pieces into lines by baseline (bottom), top to bottom."""
+    lines = []
+    for p in sorted(pieces, key=lambda p: -p["bottom"]):
+        if lines and abs(lines[-1][0]["bottom"] - p["bottom"]) <= SAME_LINE * size:
+            lines[-1].append(p)
+        else:
+            lines.append([p])
+    return lines
+
+
+def columns(pieces, size):
+    """Column ranges [(left, right), ...] from the gaps that (almost) no
+    piece covers."""
+    if not pieces:
+        return []
+    left = min(p["left"] for p in pieces)
+    right = max(p["right"] for p in pieces)
+    width = int(right - left) + 1
+    cover = [0] * (width + 1)
+    for p in pieces:
+        for x in range(int(p["left"] - left), int(p["right"] - left) + 1):
+            cover[x] += 1
+    # one piece may cross a gap (a heading over two columns)
+    allowed = max(1, int(RIVER_SHARE * len(pieces)))
+    cols, start, x = [], 0, 0
+    while x <= width:
+        if cover[x] <= allowed:
+            run = x
+            while run <= width and cover[run] <= allowed:
+                run += 1
+            if run - x >= RIVER_WIDTH * size and x > start and run <= width:
+                cols.append((left + start, left + x))
+                start = run
+            x = run
+        else:
+            x += 1
+    cols.append((left + start, right))
+    return cols
+
+
+def _span(piece, cols):
+    """(first column, number of columns) a piece overlaps, from 1."""
+    hit = [k for k, (a, b) in enumerate(cols, 1)
+           if min(b, piece["right"]) - max(a, piece["left"]) > 0]
+    if not hit:  # in a gap: the nearest column by centre
+        centre = (piece["left"] + piece["right"]) / 2
+        k = min(range(len(cols)), key=lambda k: min(abs(cols[k][0] - centre),
+                                                     abs(cols[k][1] - centre)))
+        return k + 1, 1
+    return hit[0], hit[-1] - hit[0] + 1
+
+
+def _row_groups(pieces, size, rules, cols=()):
+    """Pieces grouped into rows, top to bottom."""
+    bands = []  # [top, bottom, pieces]
+    for p in sorted(pieces, key=lambda p: -p["top"]):
+        # overlapping by more than a superscript or a loose box
+        if bands and p["top"] - bands[-1][1] > OVERLAP * size:
+            bands[-1][1] = min(bands[-1][1], p["bottom"])
+            bands[-1][2].append(p)
+        else:
+            bands.append([p["top"], p["bottom"], [p]])
+    if len(bands) < 2:
+        return [b[2] for b in bands], None
+    gaps = [bands[k][1] - bands[k + 1][0] for k in range(len(bands) - 1)]
+    usual = sorted(gaps)[len(gaps) // 2]
+    cut = max(ROW_GAP * usual, usual + 0.25 * size)
+    two_kinds = any(g > cut for g in gaps)
+    breaks, ruled = [], []
+    for k, g in enumerate(gaps):
+        low, high = bands[k + 1][0], bands[k][1]
+        here = [share for y, share in rules if low - 1 <= y <= high + 1]
+        rule = bool(here)
+        if rule:
+            ruled.append((k, max(here)))
+        if rule or not two_kinds or g > cut:
+            breaks.append(k)
+    rows, current = [], []
+    for k, band in enumerate(bands):
+        current += band[2]
+        if k in breaks or k == len(bands) - 1:
+            rows.append(current)
+            current = []
+    # the header ends at the first rule across most of the table
+    # (FULL_RULE) with pieces in two or more columns above it (not a
+    # title line alone; a short rule under a heading over some columns
+    # does not end the header)
+    first_rule = None
+    for k, share in ruled:
+        above = [p for band in bands[:k + 1] for p in band[2]]
+        if share >= FULL_RULE and len({_span(p, cols)[0] for p in above}) >= min(2, len(cols)):
+            first_rule = bands[k][1]
+            break
+    return rows, first_rule
+
+
+def _split_aligned(row, cols, size):
+    """A row that holds several rows not spaced apart, split: one row per
+    line when its columns all have the same lines (same baselines), or
+    when most of its lines (DENSE_SHARE) have a piece in the first column
+    and a piece in another column (a list of short cells); else a new
+    row at each block of lines with a first-column piece, when there are
+    two or more blocks (long cells that run over several lines)."""
+    lines = _lines(row, size)
+    if len(lines) < 2 or len(cols) < 2:
+        return [row]
+    first = [{_span(p, cols)[0] for p in line} for line in lines]
+    used = set().union(*first)
+    if len(used) >= 2 and all(f == used for f in first):
+        return lines
+    with_first = sum(1 in f for f in first)
+    with_other = sum(bool(f - {1}) for f in first)
+    if (len(lines) >= 3 and with_first >= DENSE_SHARE * len(lines)
+            and with_other >= DENSE_SHARE * len(lines)):
+        return lines
+    # two or more separate blocks of the first column (a label, lines
+    # without one, another label): a new row starts at each block
+    starts = [k for k, f in enumerate(first) if 1 in f and (k == 0 or 1 not in first[k - 1])]
+    if len(starts) >= 2:
+        cuts = [0] + starts[1:] + [len(lines)]
+        return [[p for line in lines[a:b] for p in line] for a, b in zip(cuts, cuts[1:])]
+    return [row]
+
+
+def build(pieces, rules=()):
+    """Cells of a table. pieces: dicts with text, left, bottom, right, top
+    (PDF points, y upwards); rules: horizontal rules over the table, as
+    y positions or (y, share of the table's width they cover). Returns a list of cell dicts (see the module docstring)."""
+    pieces = [p for p in pieces if p["text"].strip()]
+    if not pieces:
+        return []
+    size = _size(pieces)
+    table_left = min(p["left"] for p in pieces)
+    table_right = max(p["right"] for p in pieces)
+    width = max(table_right - table_left, 1.0)
+    # notes: last lines that run over most of the table
+    lines = _lines(pieces, size)
+    notes = []
+    body_pieces = list(pieces)
+    narrow = [p for p in pieces if p["right"] - p["left"] < NOTE_SHARE * width]
+    first_cols = columns(narrow or pieces, size)
+    while lines and len(lines) > 1:
+        last = lines[-1]
+        wide = [p for p in last if p["right"] - p["left"] >= NOTE_SHARE * width]
+        if len(last) == 1 and wide and _span(wide[0], first_cols)[1] >= 2:
+            notes.insert(0, last[0])
+            body_pieces.remove(last[0])
+            lines.pop()
+        else:
+            break
+    cols = columns(body_pieces, size) or [(table_left, table_right)]
+    rules = [r if isinstance(r, tuple) else (r, 1.0) for r in rules]
+    rows, first_rule = _row_groups(body_pieces, size, sorted(rules), cols)
+    parts = []
+    for row in rows:
+        if first_rule is not None and min(p["bottom"] for p in row) >= first_rule - 1:
+            parts.append(row)  # above the first rule: the header, kept whole
+        else:
+            parts += _split_aligned(row, cols, size)
+    if first_rule is not None:
+        split = [(min(p["bottom"] for p in row) >= first_rule - 1, row) for row in parts]
+    else:
+        split = [(n == 0, row) for n, row in enumerate(parts)]
+    if len(split) < 2:
+        split = [(False, part) for _, part in split]  # one row: no header
+    cells = []
+    for r, (is_header, row) in enumerate(split, 1):
+        by_cell = {}
+        for p in row:
+            col, span = _span(p, cols)
+            by_cell.setdefault((col, span), []).append(p)
+        for (col, span), ps in sorted(by_cell.items()):
+            ps.sort(key=lambda p: (-p["top"], p["left"]))
+            cells.append(dict(row=r, col=col, col_span=span, row_span=1,
+                              role="header" if is_header else "body",
+                              text=_join(p["text"] for p in ps)))
+    last_row = len(split)
+    for k, p in enumerate(notes, 1):
+        cells.append(dict(row=last_row + k, col=1, col_span=len(cols), row_span=1,
+                          role="note", text=p["text"]))
+    return label_cells(cells)
+
+
+def label_cells(cells):
+    """Add the column heading and the row label to each cell (shared by
+    the PDF and the XML readers). A header cell over several columns
+    heads each of them."""
+    headings = {}
+    for c in sorted((c for c in cells if c["role"] == "header"),
+                    key=lambda c: (c["row"], c["col"])):
+        for col in range(c["col"], c["col"] + c["col_span"]):
+            if c["text"] and c["text"] not in headings.get(col, []):
+                headings.setdefault(col, []).append(c["text"])
+    labels = {}
+    for c in cells:
+        if c["role"] == "body" and c["col"] == 1:
+            for r in range(c["row"], c["row"] + c["row_span"]):
+                labels[r] = c["text"]
+    for c in cells:
+        c["header"] = "" if c["role"] == "note" else " / ".join(headings.get(c["col"], []))
+        c["row_label"] = labels.get(c["row"], "") if c["role"] == "body" else ""
+    return cells
+
+
+def continue_table(first, cells):
+    """Cells of a later part of a table (a page with "Table 2
+    (continued)") given the cells of its first part. If the later part
+    does not repeat the header (its first row is not the first part's
+    header) and has as many columns, its first row is a body row and the
+    first part's header heads its columns. Otherwise it is returned as
+    it is."""
+    head = [c for c in first if c["role"] == "header"]
+    if not head or not cells:
+        return cells
+    def width(cs):
+        return max(c["col"] + c["col_span"] - 1 for c in cs)
+    own = [c for c in cells if c["role"] == "header"]
+    if own and sorted(c["text"] for c in own) == sorted(c["text"] for c in head):
+        return cells
+    if width(cells) != width(first):
+        return cells
+    top = min(c["row"] for c in head)
+    copies = [dict(c, row=c["row"] - top - 1000) for c in head]
+    body = [dict(c, role="body" if c["role"] == "header" else c["role"]) for c in cells]
+    out = label_cells(copies + body)
+    return [c for c in out if c["row"] > -500]

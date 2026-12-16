@@ -231,8 +231,11 @@ paper x item table that others can analyse in their own way.
 - `src/xml_text.py`: reads JATS XML (PubMed Central and publishers) with the
   standard library only, and gives the same output as pdf_text (page is
   empty). Tags are matched without their namespace, so publisher files with
-  a default namespace work. Block elements (p, title, caption, cells) get a
-  space around their text, so "</p><p>" does not join two sentences. Parts come from the XML: sec-type if given, else the section
+  a default namespace work. Block elements (p, title, caption, cells, and
+  `<break/>`) get a space around their text, so "</p><p>" does not join
+  two sentences and words on two lines of a cell stay apart (break:
+  December 2026; on the check sets only context texts and 322 table
+  cells changed, no hit). Parts come from the XML: sec-type if given, else the section
   title (same rules as for PDF: common names, methods-like names). A
   top-level section with another name is "other"; a methods-like
   subsection in introduction / other / unknown starts methods. Headings in
@@ -319,8 +322,6 @@ paper x item table that others can analyse in their own way.
     (paper, table, item) sets of PDF and XML agree better on pdf_e26
     / e26 (`--all-parts`; private notes). Hits have no cell columns
     yet: the unit text and the section (table label) say where.
-    Known issue: XML `<break/>` is not a space, so words on two lines
-    of a cell are glued ("theevidence"), in tables.csv too.
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
   one JSON file (format `methodtrace-review`, `schema_version` 1; layout
   in its docstring) and / or, with --html, the viewer with the data

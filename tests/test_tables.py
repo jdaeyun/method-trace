@@ -100,6 +100,12 @@ check("a continued part that repeats the header is kept",
 # 6. XML tables: thead, colspan and rowspan
 from xml_text import extract_sentences_xml  # noqa: E402
 
+
+def table_cells_xml_of(path):
+    found = []
+    extract_sentences_xml(path, tables=found)
+    return [c for t in found for c in t["cells"]]
+
 XML = """<?xml version="1.0" encoding="UTF-8"?>
 <article><front><article-meta><title-group><article-title>A made-up meta-analysis</article-title></title-group></article-meta></front>
 <body><sec><title>Results</title><p>Heterogeneity was high (Table 1).</p>
@@ -127,6 +133,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("XML: headings over two header rows and a spanning heading",
           i2["header"] == "Pooled estimate / I2" and i2["col"] == 3, i2)
     check("XML: a label that spans two rows labels both", i2["row_label"] == "Pain", i2)
+    brk = XML.replace("<td>Mood</td>", "<td>Mood<break/>Sleep</td>")
+    path.write_text(brk, encoding="utf-8")
+    check("XML: <break/> in a cell is a space",
+          any(c["text"] == "Mood Sleep" for c in table_cells_xml_of(path)))
+    path.write_text(XML, encoding="utf-8")
     check("XML: the sentences are as before (table rows stay in the text)",
           any(s["sentence"] == "Pain | 1.4 | 30%" for s in sentences))
 

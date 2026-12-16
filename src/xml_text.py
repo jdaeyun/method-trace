@@ -47,7 +47,7 @@ CONTAINERS = {"list", "list-item", "disp-quote", "boxed-text", "statement",
 BLOCKS = {"p", "title", "label", "caption", "list-item", "td", "th", "tr", "sec",
           "table-wrap-foot", "fn", "ref", "mixed-citation", "element-citation",
           "person-group", "name", "surname", "given-names", "source", "year",
-          "article-title", "kwd"}
+          "article-title", "kwd", "break"}
 
 
 # The text of a citation by number: "3", "[3]", "3-5", "3,5"

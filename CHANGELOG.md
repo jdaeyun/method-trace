@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- XML: a line break (`<break/>`) is now a space, so words on two lines
+  of a title or table cell are no longer glued ("in theevidence"). On
+  the check sets no hit, row or cell changed; only context sentences
+  (9 papers) and table cells in `tables.csv` (322 of 16,623 cells on
+  e26 and t19).
 - Table cells as the unit of matching (decision by the user): a
   profile with `table_text: cells` matches one unit per table body
   cell, "row label | column heading: cell" (`table_grid.cell_units`),

@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- Internal: long functions split into named steps, code moved as it
+  was. xml_text: `XmlReader` (front, body, back, floats, references)
+  behind extract_sentences_xml. pdf_text extract_sentences: `flat_lines`,
+  `heading_chain`, `numbered_line`, `starts_section`,
+  `part_after_heading`. matcher search: `stage_rows`, `dimension_rows`,
+  `merged_row`; assign_use: `use_in_sentence`, `use_from_context`.
+
 - Internal: matches by name (search) and by citation (citations.py)
   share the same steps through public matcher functions (`excluded`,
   `match_fields`, `hit_row`); citations.py no longer imports private

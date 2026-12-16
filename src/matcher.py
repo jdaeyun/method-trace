@@ -515,8 +515,21 @@ def assign_use(sentences, i, clause_span, match_span, heading, profile,
     (other_tools): in "managed in NVivo and screened in Rayyan", the
     screening belongs to Rayyan.
     vocab: the profile key of the use words (see use_vocabularies)."""
-    generic = generic_ids(profile, vocab)
     sent = sentences[i]
+    found, vague_rule = use_in_sentence(sent, clause_span, match_span, profile,
+                                        other_tools, vocab)
+    if found:
+        return found
+    return use_from_context(sentences, i, heading, profile, blocks, headings, vocab,
+                            vague_rule)
+
+
+def use_in_sentence(sent, clause_span, match_span, profile, other_tools, vocab):
+    """The use named in the tool's own clause or sentence (assign_use):
+    ((use, candidates, rule, basis), vague_rule), or (None, vague_rule)
+    when the sentence does not decide. vague_rule: (use, candidates, rule)
+    of a nearest generic word, or None."""
+    generic = generic_ids(profile, vocab)
     cs, ce = clause_span
     ms, me = match_span
     all_cues = use_cues(sent, profile, avoid=match_span, vocab=vocab)
@@ -533,13 +546,13 @@ def assign_use(sentences, i, clause_span, match_span, heading, profile,
     # then each step may belong to either.
     steps = joined_steps([c for c in in_clause if c[0] not in generic],
                          match_span, sent, profile)
-    if len(steps) > 1 and not other_tools:
-        return "|".join(steps), "|".join(steps), "same_clause:all_uses", "stated"
     vague_rule = None
+    if len(steps) > 1 and not other_tools:
+        return ("|".join(steps), "|".join(steps), "same_clause:all_uses", "stated"), vague_rule
     for name, cues in (("same_clause", in_clause), ("same_sentence", all_cues)):
         use, candidates = nearest_use(cues, ms, me, sent)
         if use and use not in generic:
-            return use, candidates, f"{name}:nearest", "stated"
+            return (use, candidates, f"{name}:nearest", "stated"), vague_rule
         if use:                           # the nearest word is generic
             vague_rule = vague_rule or (use, candidates, f"{name}:generic")
             specific = [c for c in cues if c[0] not in generic]
@@ -548,8 +561,9 @@ def assign_use(sentences, i, clause_span, match_span, heading, profile,
             if specific and not other_tools and name == "same_clause":
                 use, candidates = nearest_use(specific, ms, me, sent)
                 if use:
-                    return use, candidates, f"{name}:after_generic", "stated"
-                return "unassigned", candidates, f"{name}:after_generic:tie", "conflict"
+                    return (use, candidates, f"{name}:after_generic", "stated"), vague_rule
+                return (("unassigned", candidates, f"{name}:after_generic:tie", "conflict"),
+                        vague_rule)
             if name == "same_clause":
                 # the tool's own clause says only "managed": a step in
                 # another clause ("After screening; NVivo was used to
@@ -561,8 +575,15 @@ def assign_use(sentences, i, clause_span, match_span, heading, profile,
             if len(tied) == 1 and not other_tools:
                 # a generic and one specific word equally near, one tool:
                 # "managed using NVivo to aid analysis"
-                return tied[0], candidates, f"{name}:tie_with_generic", "stated"
-            return "unassigned", candidates, f"{name}:tie", "conflict"
+                return (tied[0], candidates, f"{name}:tie_with_generic", "stated"), vague_rule
+            return ("unassigned", candidates, f"{name}:tie", "conflict"), vague_rule
+    return None, vague_rule
+
+
+def use_from_context(sentences, i, heading, profile, blocks, headings, vocab, vague_rule):
+    """The use from the sentences around the tool and the heading
+    (assign_use), when its own sentence does not decide."""
+    sent = sentences[i]
     levels = neighbours(sentences, i, profile, blocks, headings)
     # for some word lists the section heading comes before the sentences
     # around it (checking: "Quality appraisal" names the stage of "Two
@@ -651,7 +672,7 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
     keep_parts); all sentences are still used as context."""
     paper = sentences if isinstance(sentences, Paper) else Paper(
         sentences, pages=pages, sections=sections, parts=parts, headings=headings, meta=meta)
-    sentences, parts, headings, blocks = paper.texts, paper.parts, paper.headings, paper.blocks
+    sentences, parts = paper.texts, paper.parts
     rows = []
     delimiters = scope_rule(profile, "clause_delimiters")
     keep_brackets = bool(scope_rule(profile, "bracket_keeps_clause"))
@@ -667,111 +688,131 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
             continue
         spans = clauses(sent, delimiters, keep_brackets)
         sec = paper.section(i)
-        named = {}     # dimension -> items named in this sentence (when first needed)
-
-        # The stages themselves, as items (dimension "stages")
-        if profile.get("stages_as_items"):
-            for stage in profile.get("stages", []):
-                found = stage_item_matches(sent, stage, profile)
-                if not found:
-                    continue
-                kinds = sorted({k for _, k in found})
-                rows.append(hit_row(
-                    paper, i, profile, sec,
-                    dimension="stages", item=stage.get("name", stage["id"]),
-                    match="; ".join(dict.fromkeys(m.group(0) for m, _ in found)),
-                    stage=stage["id"], stage_candidates=stage["id"],
-                    rule="stage_item:" + "|".join(kinds),
-                    # negated only if every match is ("line-by-line coding
-                    # ... as free codes without a hierarchy")
-                    negation_suspected=all(
-                        negated(sent, spans, m.start(), m.end(), profile, "stages")
-                        for m, _ in found)))
-
+        rows.extend(stage_rows(paper, i, spans, sec, profile))
         for dimension, items in profile["dimensions"].items():
-            with_use = dimension in profile.get("use_dimensions", [])
-            # the words that give the use: tool_uses, or the dimension's own
-            # list ("checking": selection or analysis) (0.1.0)
-            vocab = profile.get("use_vocabularies", {}).get(dimension, "tool_uses")
-            per_item = {}                 # item name -> (matches, uses), all its entries
-            for item in items:
-                # unless / unless_list: the sentence gives no row for the item
-                if excluded(item, sent):
-                    continue
-                # a sentence that says what a tool is designed to do ("EROS is
-                # a web-based software designed to ...") is not a use (v0.38)
-                if with_use and vocab == "tool_uses" and profile.get("tool_definition_pattern") and \
-                        rx(profile["tool_definition_pattern"]).search(sent):
-                    continue
-                if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
-                        not (item.get("pattern_if_listed") and item["name"] in listed
-                             and rx(item["pattern_if_listed"]).search(sent)):
-                    continue
-                if not near_ok(item, sentences, i, profile, blocks, headings, sec or heading):
-                    continue
-                source = item["pattern"]
-                # (an item listed twice: only the entry that has it)
-                if item.get("pattern_if_listed") and item["name"] in listed:
-                    source = f"(?:{source})|(?:{item['pattern_if_listed']})"
-                pattern = rx(source, item.get("case_sensitive", False))
-                found = []  # one entry per match: (text, stage, candidates, rule, negation)
-                uses = []   # one entry per match: (use, candidates, rule)
-                for m in pattern.finditer(sent):
-                    # ignore_negation (per entry): the negation is part of
-                    # the item ("No studies were excluded on the basis of
-                    # quality")
-                    clause_span, stage, candidates, rule, negation = match_fields(
-                        paper, i, spans, m.start(), m.end(), item, dimension, profile,
-                        sec or heading)
-                    found.append((m.group(0), stage, candidates, rule, negation, m.span()))
-                    if with_use:
-                        if dimension not in named:
-                            # which items of this dimension (tools) are
-                            # named in this sentence
-                            named[dimension] = {
-                                it["name"] for it in items
-                                if rx(it["pattern"], it.get("case_sensitive", False)).search(sent)}
-                        uses.append(assign_use(sentences, i, clause_span, m.span(),
-                                               sec or heading, profile, blocks,
-                                               # (tools only: two checks in one
-                                               # sentence share their stage)
-                                               other_tools=(vocab == "tool_uses" and bool(
-                                                   named[dimension] - {item["name"]})),
-                                               headings=headings, vocab=vocab))
-                if not found:
-                    continue
-                # an item may be listed twice (a second entry with other
-                # conditions, e.g. `near`, or another negation rule): the
-                # matches of all its entries make one row per sentence and
-                # item; a match found by two entries counts once
-                got = per_item.setdefault(item["name"], ([], []))
-                seen = {f[5] for f in got[0]}
-                for k, f in enumerate(found):
-                    if f[5] not in seen:
-                        seen.add(f[5])
-                        got[0].append(f)
-                        if uses:
-                            got[1].append(uses[k])
-            for name, (found, uses) in per_item.items():
-                # One row per sentence and item, even if the item matches twice
-                matches = list(dict.fromkeys(f[0] for f in found))
-                if len({f[1] for f in found}) == 1:
-                    _, stage, candidates, rule, _, _ = found[0]
-                else:
-                    stage, rule = "unassigned", "multiple_matches:conflict"
-                    candidates = "|".join(sorted(
-                        {c for f in found for c in f[2].split("|") if c}))
-                use_fields = {}
-                if uses:
-                    use_fields = merge_uses(uses)
-                rows.append(hit_row(
-                    paper, i, profile, sec,
-                    dimension=dimension, item=name, match="; ".join(matches),
-                    stage=stage, stage_candidates=candidates, rule=rule,
-                    # negated only if every match is: "We used NVivo 12, not
-                    # NVivo 10" is not a negation of NVivo
-                    negation_suspected=all(f[4] for f in found), **use_fields))
+            rows.extend(dimension_rows(paper, i, spans, sec, heading, profile,
+                                       dimension, items, listed))
     return rows
+
+
+def stage_rows(paper, i, spans, sec, profile):
+    """search(): rows of the stages themselves, as items (dimension
+    "stages", with stages_as_items)."""
+    sent = paper.texts[i]
+    rows = []
+    if profile.get("stages_as_items"):
+        for stage in profile.get("stages", []):
+            found = stage_item_matches(sent, stage, profile)
+            if not found:
+                continue
+            kinds = sorted({k for _, k in found})
+            rows.append(hit_row(
+                paper, i, profile, sec,
+                dimension="stages", item=stage.get("name", stage["id"]),
+                match="; ".join(dict.fromkeys(m.group(0) for m, _ in found)),
+                stage=stage["id"], stage_candidates=stage["id"],
+                rule="stage_item:" + "|".join(kinds),
+                # negated only if every match is ("line-by-line coding
+                # ... as free codes without a hierarchy")
+                negation_suspected=all(
+                    negated(sent, spans, m.start(), m.end(), profile, "stages")
+                    for m, _ in found)))
+    return rows
+
+
+def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, listed):
+    """search(): the rows of one dimension's items in sentence i.
+    listed: names of items whose pattern_if_listed applies."""
+    sentences, blocks, headings = paper.texts, paper.blocks, paper.headings
+    sent = sentences[i]
+    named = None   # items of this dimension named in the sentence (when first needed)
+    with_use = dimension in profile.get("use_dimensions", [])
+    # the words that give the use: tool_uses, or the dimension's own
+    # list ("checking": selection or analysis) (0.1.0)
+    vocab = profile.get("use_vocabularies", {}).get(dimension, "tool_uses")
+    per_item = {}                 # item name -> (matches, uses), all its entries
+    for item in items:
+        # unless / unless_list: the sentence gives no row for the item
+        if excluded(item, sent):
+            continue
+        # a sentence that says what a tool is designed to do ("EROS is
+        # a web-based software designed to ...") is not a use (v0.38)
+        if with_use and vocab == "tool_uses" and profile.get("tool_definition_pattern") and \
+                rx(profile["tool_definition_pattern"]).search(sent):
+            continue
+        if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
+                not (item.get("pattern_if_listed") and item["name"] in listed
+                     and rx(item["pattern_if_listed"]).search(sent)):
+            continue
+        if not near_ok(item, sentences, i, profile, blocks, headings, sec or heading):
+            continue
+        source = item["pattern"]
+        # (an item listed twice: only the entry that has it)
+        if item.get("pattern_if_listed") and item["name"] in listed:
+            source = f"(?:{source})|(?:{item['pattern_if_listed']})"
+        pattern = rx(source, item.get("case_sensitive", False))
+        found = []  # one entry per match: (text, stage, candidates, rule, negation)
+        uses = []   # one entry per match: (use, candidates, rule)
+        for m in pattern.finditer(sent):
+            # ignore_negation (per entry): the negation is part of
+            # the item ("No studies were excluded on the basis of
+            # quality")
+            clause_span, stage, candidates, rule, negation = match_fields(
+                paper, i, spans, m.start(), m.end(), item, dimension, profile,
+                sec or heading)
+            found.append((m.group(0), stage, candidates, rule, negation, m.span()))
+            if with_use:
+                if named is None:
+                    # which items of this dimension (tools) are
+                    # named in this sentence
+                    named = {
+                        it["name"] for it in items
+                        if rx(it["pattern"], it.get("case_sensitive", False)).search(sent)}
+                uses.append(assign_use(sentences, i, clause_span, m.span(),
+                                       sec or heading, profile, blocks,
+                                       # (tools only: two checks in one
+                                       # sentence share their stage)
+                                       other_tools=(vocab == "tool_uses" and bool(
+                                           named - {item["name"]})),
+                                       headings=headings, vocab=vocab))
+        if not found:
+            continue
+        # an item may be listed twice (a second entry with other
+        # conditions, e.g. `near`, or another negation rule): the
+        # matches of all its entries make one row per sentence and
+        # item; a match found by two entries counts once
+        got = per_item.setdefault(item["name"], ([], []))
+        seen = {f[5] for f in got[0]}
+        for k, f in enumerate(found):
+            if f[5] not in seen:
+                seen.add(f[5])
+                got[0].append(f)
+                if uses:
+                    got[1].append(uses[k])
+    return [merged_row(paper, i, profile, sec, dimension, name, found, uses)
+            for name, (found, uses) in per_item.items()]
+
+
+def merged_row(paper, i, profile, sec, dimension, name, found, uses):
+    """One row per sentence and item, even if the item matches twice
+    (found, uses: one entry per match; see dimension_rows)."""
+    matches = list(dict.fromkeys(f[0] for f in found))
+    if len({f[1] for f in found}) == 1:
+        _, stage, candidates, rule, _, _ = found[0]
+    else:
+        stage, rule = "unassigned", "multiple_matches:conflict"
+        candidates = "|".join(sorted(
+            {c for f in found for c in f[2].split("|") if c}))
+    use_fields = {}
+    if uses:
+        use_fields = merge_uses(uses)
+    return hit_row(
+        paper, i, profile, sec,
+        dimension=dimension, item=name, match="; ".join(matches),
+        stage=stage, stage_candidates=candidates, rule=rule,
+        # negated only if every match is: "We used NVivo 12, not
+        # NVivo 10" is not a negation of NVivo
+        negation_suspected=all(f[4] for f in found), **use_fields)
 
 
 # "Figure 1", "Fig. 2", "Table 3", "Figures 1 and 2", "Figures 1–3",

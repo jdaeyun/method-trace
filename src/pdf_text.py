@@ -526,6 +526,115 @@ def section_part(title, part, top_level_number):
     return part
 
 
+def flat_lines(pages, repeated, styles, vocab):
+    """The kept lines of the whole paper as (page, line), with line
+    breaks inside a line resolved (a mark at the very end is kept: it
+    joins the line to the next), and their styles."""
+    flat, flat_styles = [], []
+    kept, kept_styles = page_lines(pages, repeated, styles)
+    for n, (lines, line_styles) in enumerate(zip(kept, kept_styles), 1):
+        for ln, st in zip(lines, line_styles):
+            end = BREAK if ln.endswith(BREAK) else ""
+            flat.append((n, resolve_breaks(ln[:-1] if end else ln, vocab) + end))
+            flat_styles.append(st)
+    return flat, flat_styles
+
+
+def heading_chain(flat, flat_styles, styled, n_pages):
+    """pdf_reading.heading_numbers: the indices of the numbered headings
+    chosen for the whole paper (numbered_chain), or None. A paper
+    without a chain keeps the line-by-line rule (and its numbered lists
+    of subsections)."""
+    refs_at = next((i for i, (pg, ln) in enumerate(flat)
+                    if pg > n_pages / 2 and REFERENCE_TITLES.match(unspace_heading(
+                        (chain_candidate(ln) or (None, ln))[1]))), len(flat))
+    return numbered_chain(flat, flat_styles, styled, refs_at) or None
+
+
+def numbered_line(line, i, chain, top, list_top, part):
+    """The numbered heading a line may be ((numbers), title) or None,
+    and whether it is a numbered list of subsections (list_heading)."""
+    if chain is None:
+        numbered = numbered_heading(line, top)
+    else:
+        # A numbered common name ("3 | RESULTS") off the chain is
+        # still taken as before
+        numbered = chain_candidate(line)[:2] if i in chain else numbered_heading(line, top)
+        if i not in chain and numbered and not common_part(numbered[1]):
+            numbered = None
+    list_heading = False
+    if top is None and part in BODY_PARTS:
+        listed = numbered_heading(line, list_top) if list_top else numbered
+        if listed and len(listed[0]) == 1 and not common_part(listed[1]):
+            numbered = listed
+        else:
+            numbered = numbered if numbered and common_part(numbered[1]) else None
+    if (numbered and top is None and part in BODY_PARTS
+            and not common_part(numbered[1])):
+        # The paper's own headings are not numbered (the part was
+        # set by an unnumbered heading): "1. Line-by-line coding"
+        # inside the Methods is a numbered list of subsections. It
+        # changes the section, not the part or the numbering.
+        list_heading = True
+    return numbered, list_heading
+
+
+def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pages, outline):
+    """Whether a line is a heading, and whether it starts the reference
+    list (is_refs)."""
+    title = numbered[1] if numbered else line
+    # With fonts: a line set like the running text is not a
+    # heading if it is a top-level numbered line ("2. Caregivers
+    # ...": a numbered list item) or a guessed heading of six
+    # words or more (the start of a sentence). Shorter lines keep
+    # the old rules: some papers set subheadings in the
+    # running-text font ("Search Strategy").
+    plain = styled and style["styled"] is False
+    plain_numbered = (plain and bool(numbered) and len(numbered[0]) == 1
+                      and not common_part(numbered[1]))
+    plain_long = plain and len(line.split()) >= PLAIN_HEADING_WORDS
+    # The reference list is in the second half of the paper. This
+    # also stops a table column called "References" from ending
+    # the paper early.
+    is_refs = bool(REFERENCE_TITLES.match(unspace_heading(title))) and page > n_pages / 2
+    # A title of the PDF's outline is a heading even when the line
+    # before did not end a sentence (a heading stored between the
+    # lines of a paragraph: "Methods/design")
+    outlined = not plain and outline_heading(line, page, outline)
+    heading = bool(is_refs or outlined or (not plain_numbered and (numbered or common_heading(title, buffer, next_line) or (
+        not plain_long and (not buffer or ENDS_SENTENCE.search(buffer))
+        and is_heading(line, next_line)
+        and not REFERENCE_TITLES.match(unspace_heading(line))))))
+    return heading, is_refs
+
+
+def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
+    """The part after a heading that does not start the reference list
+    and is not a numbered list item."""
+    named = common_part(title)
+    if (not (new_top and numbered) and named in BODY_PARTS
+            and (part == "abstract" or (part == "unknown" and page == 1))
+            and any(k > i for k in part_lines.get(named, ()))):
+        # In the abstract, or on page 1 before any part:
+        # a part name with that part's own heading in the
+        # part-heading style later is a label of a
+        # structured abstract ("Methods" set in bold over
+        # the abstract's methods)
+        return "abstract"
+    if (not (new_top and numbered) and named in BODY_PARTS
+            and part in BODY_PARTS | {"abstract"}
+            and i not in part_lines.get(named, ())
+            and any(k > i for k in part_lines.get(named, ()))
+            and any(k < i for ks in part_lines.values() for k in ks)):
+        # A part name set in another style than the
+        # paper's part headings, after a part heading
+        # and before that part's own heading in the part
+        # style: a subsection ("Results" of the search
+        # inside the Methods)
+        return part
+    return section_part(title, part, new_top)
+
+
 def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     part is the top-level part of the paper (introduction, methods, ...),
@@ -549,27 +658,14 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
     pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading)
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
-    flat, flat_styles = [], []
-    kept, kept_styles = page_lines(pages, repeated, styles)
-    for n, (lines, line_styles) in enumerate(zip(kept, kept_styles), 1):
-        for ln, st in zip(lines, line_styles):
-            # Resolve marks inside the line; keep one at the very end,
-            # which joins this line to the next.
-            end = BREAK if ln.endswith(BREAK) else ""
-            flat.append((n, resolve_breaks(ln[:-1] if end else ln, vocab) + end))
-            flat_styles.append(st)
+    flat, flat_styles = flat_lines(pages, repeated, styles, vocab)
     styled = heading_style(flat, flat_styles)
     if styled:
         flat, flat_styles = join_heading_lines(flat, flat_styles)
     part_lines = part_heading_lines(flat, flat_styles) if styled else {}
     chain = None
     if (pdf_reading or {}).get("heading_numbers"):
-        refs_at = next((i for i, (pg, ln) in enumerate(flat)
-                        if pg > len(pages) / 2 and REFERENCE_TITLES.match(unspace_heading(
-                            (chain_candidate(ln) or (None, ln))[1]))), len(flat))
-        # a paper without a chain keeps the line-by-line rule (and its
-        # numbered lists of subsections)
-        chain = numbered_chain(flat, flat_styles, styled, refs_at) or None
+        chain = heading_chain(flat, flat_styles, styled, len(pages))
     buffer, marks = "", []  # marks: (offset in buffer, page) where each line starts
     buffer_marker = False  # a line in the buffer starts with a list marker
 
@@ -584,7 +680,6 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
 
     for i, (page, line) in enumerate(flat):
         next_line = flat[i + 1][1] if i + 1 < len(flat) else None
-        style = flat_styles[i]
         if in_references:
             if CAPTION.match(line):
                 # Tables and figures printed after the reference list
@@ -592,51 +687,10 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
                 section = CAPTION.match(line).group(0)
                 part = "tables_figures"
         else:
-            if chain is None:
-                numbered = numbered_heading(line, top)
-            else:
-                # A numbered common name ("3 | RESULTS") off the chain is
-                # still taken as before
-                numbered = chain_candidate(line)[:2] if i in chain else numbered_heading(line, top)
-                if i not in chain and numbered and not common_part(numbered[1]):
-                    numbered = None
-            list_heading = False
-            if top is None and part in BODY_PARTS:
-                listed = numbered_heading(line, list_top) if list_top else numbered
-                if listed and len(listed[0]) == 1 and not common_part(listed[1]):
-                    numbered = listed
-                else:
-                    numbered = numbered if numbered and common_part(numbered[1]) else None
-            if (numbered and top is None and part in BODY_PARTS
-                    and not common_part(numbered[1])):
-                # The paper's own headings are not numbered (the part was
-                # set by an unnumbered heading): "1. Line-by-line coding"
-                # inside the Methods is a numbered list of subsections. It
-                # changes the section, not the part or the numbering.
-                list_heading = True
-            title = numbered[1] if numbered else line
-            # With fonts: a line set like the running text is not a
-            # heading if it is a top-level numbered line ("2. Caregivers
-            # ...": a numbered list item) or a guessed heading of six
-            # words or more (the start of a sentence). Shorter lines keep
-            # the old rules: some papers set subheadings in the
-            # running-text font ("Search Strategy").
-            plain = styled and style["styled"] is False
-            plain_numbered = (plain and bool(numbered) and len(numbered[0]) == 1
-                              and not common_part(numbered[1]))
-            plain_long = plain and len(line.split()) >= PLAIN_HEADING_WORDS
-            # The reference list is in the second half of the paper. This
-            # also stops a table column called "References" from ending
-            # the paper early.
-            is_refs = bool(REFERENCE_TITLES.match(unspace_heading(title))) and page > len(pages) / 2
-            # A title of the PDF's outline is a heading even when the line
-            # before did not end a sentence (a heading stored between the
-            # lines of a paragraph: "Methods/design")
-            outlined = not plain and outline_heading(line, page, outline)
-            if is_refs or outlined or (not plain_numbered and (numbered or common_heading(title, buffer, next_line) or (
-                    not plain_long and (not buffer or ENDS_SENTENCE.search(buffer))
-                    and is_heading(line, next_line)
-                    and not REFERENCE_TITLES.match(unspace_heading(line))))):
+            numbered, list_heading = numbered_line(line, i, chain, top, list_top, part)
+            heading, is_refs = starts_section(line, next_line, page, flat_styles[i], numbered,
+                                              buffer, styled, len(pages), outline)
+            if heading:
                 flush()
                 section = normalise_hyphens(line)
                 if is_refs:
@@ -648,29 +702,8 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
                     new_top = numbered and len(numbered[0]) == 1 and numbered[0][0] != top
                     if numbered and len(numbered[0]) == 1:
                         top = numbered[0][0]
-                    named = common_part(title)
-                    if (not (new_top and numbered) and named in BODY_PARTS
-                            and (part == "abstract" or (part == "unknown" and page == 1))
-                            and any(k > i for k in part_lines.get(named, ()))):
-                        # In the abstract, or on page 1 before any part:
-                        # a part name with that part's own heading in the
-                        # part-heading style later is a label of a
-                        # structured abstract ("Methods" set in bold over
-                        # the abstract's methods)
-                        part = "abstract"
-                    elif (not (new_top and numbered) and named in BODY_PARTS
-                            and part in BODY_PARTS | {"abstract"}
-                            and i not in part_lines.get(named, ())
-                            and any(k > i for k in part_lines.get(named, ()))
-                            and any(k < i for ks in part_lines.values() for k in ks)):
-                        # A part name set in another style than the
-                        # paper's part headings, after a part heading
-                        # and before that part's own heading in the part
-                        # style: a subsection ("Results" of the search
-                        # inside the Methods)
-                        pass
-                    else:
-                        part = section_part(title, part, new_top)
+                    title = numbered[1] if numbered else line
+                    part = part_after_heading(title, part, numbered, new_top, i, page, part_lines)
                 out.append({"page": page, "part": part, "section": section,
                             "sentence": normalise_hyphens(line), "is_heading": True})
                 continue

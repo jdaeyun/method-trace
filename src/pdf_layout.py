@@ -391,6 +391,8 @@ def drawings(page):
 
 
 RULE_HEIGHT = 2.0    # points: a thinner, wide path is a horizontal rule
+# "Table 2", "TABLE A1" at the start of a table's label (for continuations)
+CONTINUED_FROM = re.compile(r"^((?:Table|TABLE)\s*[A-Z]?\d+)")
 
 
 def rules(page):
@@ -443,18 +445,7 @@ def table_cells(lines, page_rules):
             turned.append(t)
         lines = turned
         page_rules = [turn_box(r, angle) for r in page_rules]
-    # (left, y, right), joining segments at the same height that touch
-    # (a rule drawn in one piece per column)
-    joined = []
-    for a, y, c in sorted((a, (b + t) / 2, c) for a, b, c, t in page_rules
-                          if t - b <= RULE_HEIGHT):
-        for r in joined:
-            if abs(r[1] - y) <= 1 and a <= r[2] + 3:
-                r[2] = max(r[2], c)
-                break
-        else:
-            joined.append([a, y, c])
-    page_rules = joined
+    page_rules = joined_rules(page_rules)
     pieces = [dict(text=t, left=l, bottom=b, right=r, top=tp)
               for ln in lines for t, l, b, r, tp in ln.fragments(TABLE_GAP, table=True)]
     if not pieces:
@@ -487,14 +478,110 @@ def join_lines(texts):
     return out
 
 
-def find_floats(page, lines, body, repeated, is_heading_text):
+# Tables without a caption on their page (option captionless_tables)
+RULED_WIDTH = 0.3      # a rule this share of the page's text width or wider
+RULED_LINES = 3        # at least this many lines between the rules
+RULED_PROSE = 0.3      # at most this share of them running text
+RULED_CONTINUED = "(continued)"
+RULED_DOUBLE = 4       # points: two rules this close are one (a double rule)
+RULED_LONG = 40        # two columns whose cells are this long (median) are running text
+RULED_REFERENCES = 0.3  # a region with this share of reference-like lines is a reference list
+# a line of a reference list: "12.", "[12]" at the start, a DOI, "et al."
+# with a year, or a journal citation "2011; 37: 505" / "14(1):27"
+REFERENCE_LINE = re.compile(r"^\[?\d{1,3}[.\]]\s|\bdoi\b|https?://|\bet al\b.*\b(19|20)\d\d\b"
+                            r"|\b(19|20)\d\d\s*[;,]\s*\d+\s*[:(]|\d+\s*\(\d+\)\s*:\s*\d+",
+                            re.IGNORECASE)
+
+
+def joined_rules(page_rules):
+    """Horizontal rules as (left, y, right), segments at one height that
+    touch joined (a rule drawn in one piece per column)."""
+    joined = []
+    for a, y, c in sorted((a, (b + t) / 2, c) for a, b, c, t in page_rules
+                          if t - b <= RULE_HEIGHT):
+        for r in joined:
+            if abs(r[1] - y) <= 1 and a <= r[2] + 3:
+                r[2] = max(r[2], c)
+                break
+        else:
+            joined.append([a, y, c])
+    return joined
+
+
+def ruled_tables(page, lines, body, taken, repeated):
+    """Tables without a caption on the page, found by their rules: two or
+    more horizontal rules, each at least RULED_WIDTH of the page's text
+    width, with at least RULED_LINES lines between the top and the bottom
+    one that were not taken by a captioned table or figure, at most
+    RULED_PROSE of them running text, fewer than RULED_REFERENCES of
+    them like a reference list (a reference list between rules must stay
+    text, for the citations), and a grid of two or more columns and two
+    or more body rows. Not a box ("Box 1": boxes stay running text), and
+    not two columns of long cells (median >= RULED_LONG characters in
+    both: a page of two-column text, such as the back matter, between
+    rules). Not on the first page (title, authors and abstract
+    boxes between rules). Rules close together (a header rule)
+    belong to one table; a gap between rules that holds only running text
+    ends it, and so does an empty gap. Returns a list of (line indices, cells); the label is set by
+    read_layout (a table continued from an earlier page, or none)."""
+    free = [k for k, ln in enumerate(lines) if k not in taken and not repeated(ln.text)]
+    if len(free) < RULED_LINES:
+        return []
+    left = min(lines[k].left for k in free)
+    right = max(lines[k].right for k in free)
+    page_rules = rules(page)
+    wide = sorted((r for r in joined_rules(page_rules) if r[2] - r[0] >= RULED_WIDTH * (right - left)),
+                  key=lambda r: -r[1])
+    if len(wide) < 2:
+        return []
+
+    def between(top, bottom):
+        return [k for k in free if bottom < (lines[k].top + lines[k].bottom) / 2 < top]
+
+    out, i = [], 0
+    while i < len(wide) - 1:
+        j = i
+        # extend down while the band to the next rule is not running text
+        while j + 1 < len(wide):
+            band = between(wide[j][1], wide[j + 1][1])
+            # an empty gap between rules (not a double rule) ends the table
+            if not band and wide[j][1] - wide[j + 1][1] > RULED_DOUBLE:
+                break
+            if band and sum(is_prose(lines[k], body) for k in band) > RULED_PROSE * len(band):
+                break
+            j += 1
+        if j > i:
+            ks = between(wide[i][1], wide[j][1])
+            prose = sum(is_prose(lines[k], body) for k in ks)
+            refs = sum(bool(REFERENCE_LINE.search(lines[k].text)) for k in ks)
+            if (len(ks) >= RULED_LINES and prose <= RULED_PROSE * len(ks)
+                    and refs < RULED_REFERENCES * len(ks)
+                    and not any(BOX_START.match(lines[k].text) for k in ks)):
+                cells = table_cells([lines[k] for k in ks], page_rules)
+                cols = sorted({c["col"] for c in cells})
+                body_rows = {c["row"] for c in cells if c["role"] == "body"}
+
+                def median_length(col):
+                    n = sorted(len(c["text"]) for c in cells if c["col"] == col)
+                    return n[len(n) // 2] if n else 0
+                text_columns = len(cols) == 2 and all(median_length(c) >= RULED_LONG for c in cols)
+                if len(cols) >= 2 and len(body_rows) >= 2 and not text_columns:
+                    out.append((ks, cells))
+        i = max(j, i + 1)
+    return out
+
+
+def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
+                page_number=0):
     """Tables and figures of one page.
 
     lines: Line objects; repeated(text) is True for a running header or
     footer; is_heading_text(text) is True for a common heading.
     Returns (taken, floats): taken is the set of line indices that leave
     the running text; floats is a list of dicts with kind, label
-    (the caption's first line), caption (text) and lines (texts)."""
+    (the caption's first line), caption (text) and lines (texts).
+    captionless: also find tables without a caption (ruled_tables); their
+    label is None here (read_layout sets it)."""
     taken, floats = set(), []
     captions = []
     k = 0
@@ -551,10 +638,22 @@ def find_floats(page, lines, body, repeated, is_heading_text):
         page_rules = rules(page)
         for fl in tables:
             fl["cells"] = table_cells(fl.pop("table_lines"), page_rules)
+    if captionless and body and page_number > 1:
+        for ks, cells in ruled_tables(page, lines, body, taken, repeated):
+            top = max(lines[k].top for k in ks)
+            # no running text above it on the page: it may continue a table
+            page_top = not any(is_prose(ln, body) and ln.bottom > top
+                               for k, ln in enumerate(lines)
+                               if k not in taken and not repeated(ln.text))
+            floats.append({"kind": "table", "label": None, "caption": "",
+                           "lines": [lines[k].text for k in ks], "cells": cells,
+                           "top": top, "bottom": min(lines[k].bottom for k in ks),
+                           "page_top": page_top})
+            taken.update(ks)
     return taken, floats
 
 
-def read_layout(path, repeated_of, is_heading_text):
+def read_layout(path, repeated_of, is_heading_text, captionless=False):
     """Pages of a PDF without their tables and figures.
 
     repeated_of(pages_lines) gives a function text -> True for running
@@ -562,7 +661,12 @@ def read_layout(path, repeated_of, is_heading_text):
     Returns (texts, floats, styles): the text of each page (lines joined
     with newlines, tables and figures left out), the floats with their
     page number (from 1), and for each page the style of each of its
-    lines (line_style)."""
+    lines (line_style). captionless: also find tables without a caption
+    on their page (ruled_tables). Such a table at the top of a page, after
+    a page whose last float is a table, is labelled "Table N (continued)"
+    (so it gets the first part's header); one whose first line starts
+    with "Table N" takes that line as its label; otherwise "Table (no
+    caption, page P)"."""
     import pypdfium2 as pdfium
     pdf = pdfium.PdfDocument(path)
     try:
@@ -573,7 +677,8 @@ def read_layout(path, repeated_of, is_heading_text):
         font = body_font(all_lines, body) if body else None
         texts, floats, styles = [], [], []
         for n, (page, lines) in enumerate(zip(pages, all_lines), 1):
-            taken, found = find_floats(page, lines, body, repeated, is_heading_text) if body else (set(), [])
+            taken, found = (find_floats(page, lines, body, repeated, is_heading_text, captionless,
+                                        n) if body else (set(), []))
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
             texts.append("\n".join(ln.text for ln in kept))
             page_styles = [line_style(ln, body, font) for ln in kept]
@@ -582,6 +687,20 @@ def read_layout(path, repeated_of, is_heading_text):
             styles.append(page_styles)
             for fl in found:
                 fl["page"] = n
+                own = (CONTINUED_FROM.match(fl["lines"][0]) if fl["label"] is None
+                       and fl["lines"] else None)
+                if own:
+                    # its first line is a caption the caption rules missed
+                    fl.pop("page_top", None)
+                    fl["label"] = fl["lines"][0]
+                elif fl["label"] is None:
+                    last = floats[-1] if floats else None
+                    m = CONTINUED_FROM.match(last["label"]) if last and last["kind"] == "table" else None
+                    if m and fl.pop("page_top") and last["page"] == n - 1:
+                        fl["label"] = f"{m.group(1)} {RULED_CONTINUED}"
+                    else:
+                        fl.pop("page_top", None)
+                        fl["label"] = f"Table (no caption, page {n})"
                 floats.append(fl)
         return texts, floats, styles
     finally:

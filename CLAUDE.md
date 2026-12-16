@@ -199,8 +199,26 @@ paper x item table that others can analyse in their own way.
       Methods), 34 rows, mostly headings no longer glued to
       sentences. About two thirds of the check-set PDFs have an
       outline. Numbered headings by DP / LIS, XY-cut reading order
-      and tables from thin rules were measured and not built: nothing
-      to fix on the check sets.
+      and tables from thin rules were measured first and fixed nothing
+      on the check sets; the user then asked for them as opt-in
+      features for later profiles (profile key `pdf_reading`,
+      run.PDF_READING, checked by matcher.load_profile; off by
+      default, one PR each).
+    - Tables without a caption (`pdf_reading.captionless_tables`,
+      pdf_layout `ruled_tables`, December 2026): from page 2, a
+      page-wide rule (>= 30% of the page) with >= 3 lines below it
+      that are mostly not prose (<= 30%), < 30% reference-like lines
+      (`REFERENCE_LINE`), no "Box N" line, ending at a prose band or
+      an empty band > 4 heights; its grid needs >= 2 columns and >= 2
+      body rows and must not be two text columns (2 columns, median
+      cell >= 40 characters). Label: a first line "Table N
+      (continued)"; else "Table N (continued)" at the top of a page
+      after a table on the page before (the header is carried over by
+      continue_table); else "Table (no caption, page N)". Bundled
+      hits unchanged on every check set; with it on, unann_pdf lost 3
+      cells in one paper (table text that had leaked into Methods).
+      Known false tables: a flow diagram drawn with rules, a BMC
+      "Additional file" block.
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the
@@ -305,7 +323,8 @@ paper x item table that others can analyse in their own way.
     Known limits: tables as pictures; narrow column gaps that pieces
     cross; long wrapped cells with no spacing and a first column that
     also wraps; a header of several lines without a rule (only the
-    first row); tables without a caption on their page.
+    first row); tables without a caption on their page (unless
+    `pdf_reading.captionless_tables`, below).
   - Matching in tables (decision by the user, December 2026): the
     profile key `table_text` (run.TABLE_TEXT; matcher.load_profile
     refuses other values) is `rows` (default: XML one sentence per
@@ -552,8 +571,9 @@ paper x item table that others can analyse in their own way.
   (the order breaks). They stay in the part before them.
 - Patterns are compiled once (`rx` is cached), for batch runs.
 - Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
-  for checking); PDF tables without a caption on their page (neither
-  taken out of the text nor in tables.csv); values in the export
+  for checking); PDF tables without a caption and without rules, and
+  captionless tables when `pdf_reading.captionless_tables` is off
+  (neither taken out of the text nor in tables.csv); values in the export
   JSON and the viewer.
 - "found" in the batch output is what the tool found. Which items may be
   counted as reported without a person's check depends on each item's

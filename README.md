@@ -304,8 +304,9 @@ The output folder gets:
   cell text and the caption. Nothing in it is judged or counted: it is
   for your own analyses (for example values such as I² taken from a
   results table). XML tables come with their cells; PDF tables are
-  rebuilt from the positions of their text (see below), and only
-  tables with a caption ("Table 2 ...") on their page are found.
+  rebuilt from the positions of their text (see below). By default
+  only tables with a caption ("Table 2 ...") on their page are found;
+  a profile can also ask for ruled tables without one (below).
   `run.py --tables CELLS.csv` does the same for one paper.
 
   How well PDF tables are rebuilt was measured against the XML of the
@@ -325,6 +326,17 @@ The output folder gets:
   first-column cell is a unit only when the rest of its row is empty
   (a group row). The bundled profile does not count hits in tables, so
   this matters only for other profiles or with `--all-parts`.
+
+  PDF tables without a caption on their page (the part of a long
+  table carried over to the next page, or a table set between thin
+  rules) are found when the profile says
+  `pdf_reading: {captionless_tables: true}`. A block of at least three
+  lines under a page-wide rule that is mostly not prose, with at least
+  two columns and two body rows, is taken as a table; numbered
+  reference lists, boxes and two columns of running text are not. At
+  the top of a page right after a table, it is labelled
+  "Table N (continued)"; otherwise "Table (no caption, page N)". Page
+  1 is never searched. Off by default and in the bundled profile.
 
 The items and the hits that count for each are in `annotation/items.yaml`
 (`match`; use `--items` for another file). An item is found if at least

@@ -59,13 +59,18 @@ XML_SUFFIXES = {".xml", ".nxml"}
 
 
 TABLE_TEXT = ("rows", "cells")
+# PDF reading options a profile can switch on (`pdf_reading`), all off by
+# default: captionless_tables (tables without a caption on their page,
+# found by their rules; pdf_layout.ruled_tables)
+PDF_READING = ("captionless_tables",)
 
 
-def read_paper(path, tables=None, table_text="rows"):
+def read_paper(path, tables=None, table_text="rows", pdf_reading=None):
     """Sentences of a paper: JATS XML by file name ending, PDF otherwise.
     If tables is a list, the paper's tables (with their cells) are added
     to it. table_text: how tables become sentences, "rows" or "cells"
-    (profile key `table_text`; see table_grid.cell_units)."""
+    (profile key `table_text`; see table_grid.cell_units). pdf_reading:
+    the profile's PDF reading options (PDF_READING; ignored for XML)."""
     if table_text not in TABLE_TEXT:
         raise ValueError(f"table_text must be one of {', '.join(TABLE_TEXT)}, not {table_text!r}")
     if Path(path).suffix.lower() in XML_SUFFIXES:
@@ -75,7 +80,8 @@ def read_paper(path, tables=None, table_text="rows"):
         from .pdf_text import extract_sentences
     else:
         from pdf_text import extract_sentences
-    return extract_sentences(path, tables=tables, table_text=table_text)
+    return extract_sentences(path, tables=tables, table_text=table_text,
+                             pdf_reading=pdf_reading)
 
 
 TABLE_COLUMNS = ["paper_id", "table", "page", "row", "col", "row_span", "col_span",
@@ -105,7 +111,8 @@ def run(profile_path, pdf_path, all_parts=False, tables=None, values=None):
     want_values = values is not None and bool(profile.get("values"))
     if want_values and tables is None:
         tables = []
-    items = read_paper(pdf_path, tables=tables, table_text=profile.get("table_text") or "rows")
+    items = read_paper(pdf_path, tables=tables, table_text=profile.get("table_text") or "rows",
+                       pdf_reading=profile.get("pdf_reading"))
     pdf_path = Path(pdf_path)
     sentences = [x["sentence"] for x in items]
     parts = [x["part"] for x in items]

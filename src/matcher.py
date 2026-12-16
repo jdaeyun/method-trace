@@ -35,7 +35,7 @@ def load_profile(path):
         raise SystemExit(f"{path}: table_text must be rows or cells")
     # PDF reading options (run.PDF_READING): known keys, true / false
     reading = (profile or {}).get("pdf_reading") or {}
-    known = ("captionless_tables", "heading_numbers")
+    known = ("captionless_tables", "heading_numbers", "reading_order")
     if not isinstance(reading, dict) or any(k not in known or not isinstance(v, bool)
                                             for k, v in reading.items()):
         raise SystemExit(f"{path}: pdf_reading takes {', '.join(known)} (true or false)")

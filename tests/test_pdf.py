@@ -459,5 +459,31 @@ with tempfile.TemporaryDirectory() as tmp:
     check("chain on: a sentence under the methods heading is in methods",
           any(k.startswith("Two reviewers coded") and v["part"] == "methods" for k, v in on.items()))
 
+# Reading order by XY-cut (pdf_reading.reading_order): a two-column page
+# whose right column comes first in the file
+from pdf_text import read_pages_and_floats  # noqa: E402
+
+LEFT = ["Left one: the first column starts with this line of text",
+        "Left two: and goes on with this second line of text",
+        "Left three: then ends with a third line of the column"]
+RIGHT = ["Right one: the second column starts on this line here",
+         "Right two: and carries on with another line of text",
+         "Right three: before it ends with this last line here"]
+XY_PAGE = [("text", 72, 800, 9, "Made-up Journal 2026 page 2"),
+           ("text", 72, 760, 14, "A Title Set Across Both Columns of the Page")]
+XY_PAGE += [("text", 312, 730 - 14 * i, 8, t) for i, t in enumerate(RIGHT)]
+XY_PAGE += [("text", 72, 730 - 14 * i, 8, t) for i, t in enumerate(LEFT)]
+XY_PAGE += [("text", 72, 40, 9, "Footer of the made-up page")]
+with tempfile.TemporaryDirectory() as tmp:
+    xpdf = Path(tmp) / "columns.pdf"
+    make_layout_pdf(xpdf, [XY_PAGE])
+    off_lines = read_pages_and_floats(xpdf)[0][0].split("\n")
+    on_lines = read_pages_and_floats(xpdf, {"reading_order": True})[0][0].split("\n")
+    check("xy-cut off: pdfium reads the right column first",
+          off_lines.index(RIGHT[0]) < off_lines.index(LEFT[0]), off_lines)
+    check("xy-cut on: header, title, left column, right column, footer",
+          on_lines == ["Made-up Journal 2026 page 2", "A Title Set Across Both Columns of the Page"]
+          + LEFT + RIGHT + ["Footer of the made-up page"], on_lines)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

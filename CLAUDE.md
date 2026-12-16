@@ -239,6 +239,22 @@ paper x item table that others can analyse in their own way.
       still taken. Bundled hits unchanged; with it on, no cell changed
       on the PDF check sets (2 unannotated papers with other rows).
       Tuning numbers.
+    - Reading order by XY-cut (`pdf_reading.reading_order`,
+      pdf_layout `xy_order`, December 2026): applied to the kept lines
+      of each page (after floats are taken out). Top and bottom bands
+      of <= 3 lines set apart by a gap of 0.5 x the median line size
+      stay before / after the rest as pdfium put them (a heading at
+      the top of a page is not a header). A region is cut down at its
+      widest gap between columns (>= 0.5 x size, no line crossing;
+      always preferred), else across at its widest row gap (>= 0.2 x
+      size) next to a wide line (>= 60% of the region), else the
+      widest; turned lines go last. With it on, against off: annotated
+      PDF sets disagreements 39 / 27 -> 39 / 28 (one new FP from a
+      page-1 licence block moving), unannotated 4 cells (2 lost: a
+      reference list under both columns read before the end of the
+      right column; page-1 BMJ sidebar), 2 gained. Known limits: a
+      full-width block under two columns with the gutter running
+      through it; sidebars. Tuning numbers.
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the

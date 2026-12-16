@@ -347,6 +347,19 @@ costs a little), so a numbered list in the text does not throw the
 count off. A paper without such a chain keeps the default rule. Off
 by default and in the bundled profile.
 
+The running text of a PDF page is read in the order pdfium gives,
+which is usually right. With `pdf_reading: {reading_order: true}`, the
+tool orders it by recursive XY-cut instead: a page is cut down at the
+gap between columns (left column first) and, where no such gap runs
+through, across at a gap between rows of lines (preferring one next
+to a line across the page, such as a title over two columns); the
+header and footer bands stay where pdfium put them. This helps PDFs
+whose text is stored out of order. On the PDF check sets it did not
+make the results better: pdfium's order was already right, and pages
+whose layout is ambiguous (a reference list set under both columns,
+sidebars on page 1) can come out worse. Off by default and in the
+bundled profile.
+
 The items and the hits that count for each are in `annotation/items.yaml`
 (`match`; use `--items` for another file). An item is found if at least
 one hit matches it and is not marked as a possible negation. This is the

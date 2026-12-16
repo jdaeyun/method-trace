@@ -532,7 +532,8 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
     gives them) or "cells" (table_grid.cell_units of the rebuilt grid:
     "row label | column heading: cell"; a table without cells keeps
     its lines). pdf_reading: the profile's PDF reading options
-    (run.PDF_READING), e.g. captionless_tables, or heading_numbers
+    (run.PDF_READING), e.g. captionless_tables, reading_order (XY-cut;
+    pdf_layout.xy_order) or heading_numbers
     (numbered headings chosen for the whole paper by numbered_chain
     instead of line by line)."""
     out = []
@@ -857,7 +858,8 @@ def read_pages_and_floats(path, pdf_reading=None):
                     or REFERENCE_TITLES.match(unspace_heading(text)))
 
     texts, floats, styles = read_layout(path, repeated_of, heading_text,
-                                        captionless=bool(options.get("captionless_tables")))
+                                        captionless=bool(options.get("captionless_tables")),
+                                        reading_order=bool(options.get("reading_order")))
     return texts, floats, found["set"], styles
 
 

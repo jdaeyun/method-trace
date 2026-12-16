@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- PDF reading order by XY-cut (decision by the user): a profile with
+  `pdf_reading: {reading_order: true}` puts the running text of each
+  page in order by recursive XY-cut (columns left to right, a title
+  over two columns first) instead of pdfium's order; the top and
+  bottom bands (headers, footers) stay where pdfium put them. Off by
+  default; the bundled profile does not use it, and its hits are
+  unchanged on every check set. On the PDF check sets it changed the
+  order on about a fifth of the pages but did not make the results
+  better (see the README).
+
 - PDF numbered headings for the whole paper (decision by the user): a
   profile with `pdf_reading: {heading_numbers: true}` chooses a
   paper's numbered headings as the best chain of numbered lines whose

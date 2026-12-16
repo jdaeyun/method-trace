@@ -20,8 +20,10 @@ import re
 
 if __package__:
     from .matcher import in_list, near_ok, _clause_at, _row, assign_stage, clauses, negated, rx
+    from .profile_options import scope_rule
 else:
     from matcher import in_list, near_ok, _clause_at, _row, assign_stage, clauses, negated, rx
+    from profile_options import scope_rule
 
 # Numbers in square brackets: "[37]", "[12, 37]", "[30-38]", "[[39], p326]"
 BRACKETS = re.compile(r"\[\s*(\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*)\s*\]")
@@ -159,8 +161,8 @@ def citation_rows(paper, profile, existing=(), keep=None):
             for d in profile.get("use_dimensions", [])
             if vocab.get(d, "tool_uses") == "tool_uses"
             for item in profile["dimensions"].get(d, [])]
-    delimiters = profile["scope_rules"].get("clause_delimiters", [])
-    keep_brackets = bool(profile["scope_rules"].get("bracket_keeps_clause", False))
+    delimiters = scope_rule(profile, "clause_delimiters")
+    keep_brackets = bool(scope_rule(profile, "bracket_keeps_clause"))
     rows, numbers = [], {}
     done = set()                          # (sentence index, item name) with a row
     cache = {}                            # sentence index -> cited numbers

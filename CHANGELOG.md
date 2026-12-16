@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- Internal: profile options (table_text, pdf_reading, scope_rules)
+  have their names, defaults and checks in one place
+  (src/profile_options.py). One change in behaviour: a profile with
+  an unknown `scope_rules` key is now refused, naming the key (before,
+  a misspelt key was ignored and its default used). The bundled
+  profile is unchanged; output identical on the check sets.
+
 - Internal: the sentences of a paper go to the matcher and to
   citations.py as one `Paper` (src/paper.py) instead of a list per
   field; `citation_rows` now takes a Paper. Output unchanged (checked:

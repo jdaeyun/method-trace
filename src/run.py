@@ -20,6 +20,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.run
     from .citations import PLAIN_DIGITS, citation_rows
     from .matcher import cited_floats, keep_parts, kept_indices, load_profile, search, write_csv
     from .paper import Paper
+    from .profile_options import PDF_READING, TABLE_TEXT  # noqa: F401 (run.PDF_READING)
     from .paths import PROFILE_FOLDERS
     from .pdf_text import file_sha256
     from .values import extract_values, write_values
@@ -29,6 +30,7 @@ else:                           # run as a script: python src/run.py
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from citations import PLAIN_DIGITS, citation_rows  # noqa: E402
     from paper import Paper  # noqa: E402
+    from profile_options import PDF_READING, TABLE_TEXT  # noqa: E402,F401 (run.PDF_READING)
     from matcher import (cited_floats, keep_parts, kept_indices, load_profile,  # noqa: E402
                          search, write_csv)
     from paths import PROFILE_FOLDERS  # noqa: E402
@@ -59,15 +61,6 @@ def resolve_profile(name):
 
 XML_SUFFIXES = {".xml", ".nxml"}
 
-
-TABLE_TEXT = ("rows", "cells")
-# PDF reading options a profile can switch on (`pdf_reading`), all off by
-# default: captionless_tables (tables without a caption on their page,
-# found by their rules; pdf_layout.ruled_tables), heading_numbers
-# (numbered headings chosen for the whole paper; pdf_text.numbered_chain),
-# reading_order (running text in XY-cut order; pdf_layout.xy_order),
-# superscripts (raised digits as superscript digits; pdf_layout.superscript_text)
-PDF_READING = ("captionless_tables", "heading_numbers", "reading_order", "superscripts")
 
 
 def read_paper(path, tables=None, table_text="rows", pdf_reading=None):

@@ -45,9 +45,11 @@ import re
 
 if __package__:
     from .matcher import bracketed, rx
+    from .profile_options import scope_rule
     from .version import __version__
 else:
     from matcher import bracketed, rx
+    from profile_options import scope_rule
     from version import __version__
 
 VALUE_COLUMNS = ["paper_id", "item", "relation", "value", "lower", "upper", "unit", "raw",
@@ -253,8 +255,8 @@ def extract_values(items, tables, profile, meta=None):
     file_sha256 and other columns for every row."""
     meta = dict(meta or {}, tool_version=__version__,
                 profile_version=str(profile.get("version", "")))
-    delimiters = (profile.get("scope_rules") or {}).get("clause_delimiters", [])
-    keep_brackets = bool((profile.get("scope_rules") or {}).get("bracket_keeps_clause", False))
+    delimiters = scope_rule(profile, "clause_delimiters")
+    keep_brackets = bool(scope_rule(profile, "bracket_keeps_clause"))
     rows = []
     for entry in profile.get("values") or []:
         reader = ValueReader(entry)

@@ -478,6 +478,16 @@ paper x item table that others can analyse in their own way.
   CELL_FIELDS (table, row, col) from it, so a new per-sentence column
   needs only the reader and matcher.COLUMNS. search() still takes a
   plain list of sentences (tests, matcher.py as a script).
+- `src/profile_options.py` (December 2026 refactoring): the profile
+  options that change reading and matching, in one place: TABLE_TEXT,
+  PDF_READING, and SCOPE_RULES (every scope_rules key with its
+  default; lookback / lookahead_sentences required). Code reads scope
+  rules with `scope_rule(profile, key)`, never with its own default.
+  `check_options` (called by matcher.load_profile) refuses unknown
+  table_text, pdf_reading keys or values, unknown scope_rules keys
+  (a typo was silently ignored before) and bad
+  bracket_isolates_negation_dimensions. A new option: add it here
+  first. run.TABLE_TEXT / run.PDF_READING are the same tuples.
 - `src/paths.py`: where the bundled profiles and items.yaml are (the
   repository or the installed package); standard library only, so any
   module can import it.

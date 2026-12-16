@@ -355,6 +355,115 @@ def numbered_heading(line, top):
     return (nums, title) if ok else None
 
 
+# Numbered headings chosen for the whole paper at once
+# (pdf_reading.heading_numbers): the longest chain of numbered lines whose
+# numbers follow each other. A skipped heading costs CHAIN_GAP (at most
+# CHAIN_MAX_GAP in one step); a chain that does not start at 1 costs
+# CHAIN_GAP per number skipped at its start; a line named like a common part or a methods-like heading gains
+# CHAIN_NAMED.
+CHAIN_GAP = 0.4
+CHAIN_NAMED = 0.5
+CHAIN_MAX_GAP = 2
+
+
+def chain_step(prev, nums):
+    """The number of headings skipped going from heading prev to heading
+    nums (lists of ints), or None if nums cannot follow prev. 2 follows
+    1 or 1.3; 2.1 follows 2; 2.2 follows 2.1 or 2.1.4 (0 skipped); 3.4.1
+    after 3.3 skips 3.4 (1); 2.1.5 after 2.1.2 skips two."""
+    d = 0
+    while d < len(prev) and d < len(nums) and prev[d] == nums[d]:
+        d += 1
+    if d == len(nums):
+        return None  # the same heading again, or one of its parents
+    last = prev[d] if d < len(prev) else 0
+    gap = nums[d] - last - 1
+    if gap < 0:
+        return None
+    # each deeper level opens a heading that is not there ("3.4" before
+    # 3.4.1), and skips the numbers before it
+    gap += sum(n for n in nums[d + 1:])
+    return gap if gap <= CHAIN_MAX_GAP else None
+
+
+def chain_candidate(line):
+    """(numbers, title, weak) if line could be a numbered heading at any
+    point of the numbering (numbered_heading without the order test), or
+    None. weak: a top-level number with only a space after it and a
+    title that is not a common or methods-like name ("2 Origin of ..."),
+    which may continue a chain but not start one."""
+    m = NUMBERED.match(line)
+    if not m:
+        return None
+    nums = [int(x) for x in m.group("num").split(".")]
+    title = m.group("title").strip()
+    if len(title.split()) > 14 or len(title) > 100 or re.search(r"[.,;?]$", title):
+        return None
+    if any(n == 0 for n in nums):
+        return None
+    weak = (m.group("sep").strip() == "" and len(nums) == 1
+            and not (common_part(title) or METHODS_LIKE.search(title)))
+    # "7 Holl and Burnett, 2010" is a table row, "1 Institute of ...,
+    # London" an affiliation
+    if weak and (len(title.split()) > 8 or "," in title):
+        return None
+    return nums, title, weak
+
+
+def numbered_chain(flat, flat_styles, styled, end):
+    """The indices of flat (before index end, the reference list) that
+    are the paper's numbered headings, chosen as the best chain
+    (chain_step) by dynamic programming over all numbered lines. A
+    top-level line set like the running text is left out when the paper
+    has heading fonts (as in extract_sentences). A line repeating a
+    chosen heading word for word on the same page is a heading too."""
+    found = [(i, chain_candidate(flat[i][1])) for i in range(end)]
+    found = [(i, got) for i, got in found if got]
+    # a title that comes back with other numbers is a running header or
+    # footer with its page number ("2 Lewis TL, et al. BMJ Open 2018")
+    # (its number is the page's)
+    numbers = {}
+    for i, (nums, title, _) in found:
+        numbers.setdefault(re.sub(r"\d", "", title).lower(), set()).add(tuple(nums))
+    cands = []
+    for i, (nums, title, weak) in found:
+        if nums == [flat[i][0]] and len(numbers[re.sub(r"\d", "", title).lower()]) > 1:
+            continue
+        if styled and flat_styles[i]["styled"] is False and len(nums) == 1 and not common_part(title):
+            continue
+        named = bool(common_part(title)) or bool(METHODS_LIKE.search(title))
+        cands.append((i, nums, 1 + (CHAIN_NAMED if named else 0), weak))
+    best, back = [], []
+    for k, (i, nums, gain, weak) in enumerate(cands):
+        skipped = sum(nums) - len(nums)  # 1 or 1.1 start at no cost
+        score = gain - CHAIN_GAP * skipped if skipped <= CHAIN_MAX_GAP and not weak else None
+        prev_k = None
+        for j in range(k):
+            if best[j] is None:
+                continue
+            gap = chain_step(cands[j][1], nums)
+            if gap is None:
+                continue
+            value = best[j] + gain - CHAIN_GAP * gap
+            if score is None or value > score:
+                score, prev_k = value, j
+        best.append(score)
+        back.append(prev_k)
+    if all(b is None for b in best):
+        return set()
+    k = min((-b, n) for n, b in enumerate(best) if b is not None)[1]
+    chosen = set()
+    while k is not None:
+        chosen.add(cands[k][0])
+        k = back[k]
+    # a chain without a common or methods-like name is a numbered list
+    # (an appendix of codes, footnotes), not the paper's headings
+    if len(chosen) < 2 or not any(gain > 1 for i, _, gain, _ in cands if i in chosen):
+        return set()
+    texts = {(flat[i][0], flat[i][1]) for i in chosen}
+    return chosen | {i for i, _, _, _ in cands if (flat[i][0], flat[i][1]) in texts}
+
+
 def in_open_bracket(segment):
     """True if segment ends inside a parenthesis opened at most 120
     characters before its end ("(QSR International Pty Ltd. Version 12)").
@@ -423,7 +532,9 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
     gives them) or "cells" (table_grid.cell_units of the rebuilt grid:
     "row label | column heading: cell"; a table without cells keeps
     its lines). pdf_reading: the profile's PDF reading options
-    (run.PDF_READING), e.g. captionless_tables."""
+    (run.PDF_READING), e.g. captionless_tables, or heading_numbers
+    (numbered headings chosen for the whole paper by numbered_chain
+    instead of line by line)."""
     out = []
     section = ""
     part = "unknown"
@@ -446,6 +557,14 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
     if styled:
         flat, flat_styles = join_heading_lines(flat, flat_styles)
     part_lines = part_heading_lines(flat, flat_styles) if styled else {}
+    chain = None
+    if (pdf_reading or {}).get("heading_numbers"):
+        refs_at = next((i for i, (pg, ln) in enumerate(flat)
+                        if pg > len(pages) / 2 and REFERENCE_TITLES.match(unspace_heading(
+                            (chain_candidate(ln) or (None, ln))[1]))), len(flat))
+        # a paper without a chain keeps the line-by-line rule (and its
+        # numbered lists of subsections)
+        chain = numbered_chain(flat, flat_styles, styled, refs_at) or None
     buffer, marks = "", []  # marks: (offset in buffer, page) where each line starts
     buffer_marker = False  # a line in the buffer starts with a list marker
 
@@ -468,7 +587,14 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
                 section = CAPTION.match(line).group(0)
                 part = "tables_figures"
         else:
-            numbered = numbered_heading(line, top)
+            if chain is None:
+                numbered = numbered_heading(line, top)
+            else:
+                # A numbered common name ("3 | RESULTS") off the chain is
+                # still taken as before
+                numbered = chain_candidate(line)[:2] if i in chain else numbered_heading(line, top)
+                if i not in chain and numbered and not common_part(numbered[1]):
+                    numbered = None
             list_heading = False
             if top is None and part in BODY_PARTS:
                 listed = numbered_heading(line, list_top) if list_top else numbered

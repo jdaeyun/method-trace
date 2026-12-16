@@ -338,6 +338,15 @@ The output folder gets:
   "Table N (continued)"; otherwise "Table (no caption, page N)". Page
   1 is never searched. Off by default and in the bundled profile.
 
+Numbered PDF headings ("2.1 Search strategy") are by default taken
+line by line: a number must follow the one before. With
+`pdf_reading: {heading_numbers: true}` in the profile, the tool
+instead chooses, for the whole paper at once, the longest chain of
+numbered lines whose numbers follow each other (a skipped number
+costs a little), so a numbered list in the text does not throw the
+count off. A paper without such a chain keeps the default rule. Off
+by default and in the bundled profile.
+
 The items and the hits that count for each are in `annotation/items.yaml`
 (`match`; use `--items` for another file). An item is found if at least
 one hit matches it and is not marked as a possible negation. This is the

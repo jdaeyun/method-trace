@@ -61,8 +61,9 @@ XML_SUFFIXES = {".xml", ".nxml"}
 TABLE_TEXT = ("rows", "cells")
 # PDF reading options a profile can switch on (`pdf_reading`), all off by
 # default: captionless_tables (tables without a caption on their page,
-# found by their rules; pdf_layout.ruled_tables)
-PDF_READING = ("captionless_tables",)
+# found by their rules; pdf_layout.ruled_tables), heading_numbers
+# (numbered headings chosen for the whole paper; pdf_text.numbered_chain)
+PDF_READING = ("captionless_tables", "heading_numbers")
 
 
 def read_paper(path, tables=None, table_text="rows", pdf_reading=None):

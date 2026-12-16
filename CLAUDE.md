@@ -219,6 +219,26 @@ paper x item table that others can analyse in their own way.
       cells in one paper (table text that had leaked into Methods).
       Known false tables: a flow diagram drawn with rules, a BMC
       "Additional file" block.
+    - Numbered headings for the whole paper
+      (`pdf_reading.heading_numbers`, `numbered_chain`, December
+      2026): candidates = numbered lines (`chain_candidate`: the
+      numbered_heading tests without the order; a top-level number
+      with only a space and a title that is not a common or
+      methods-like name is weak: <= 8 words, no comma, cannot start a
+      chain) before the reference list; a line whose number is its
+      page and whose title comes back with other numbers is a running
+      footer; a top-level running-text-style line is left out as
+      before. Score: 1 per heading, +0.5 for a common or methods-like
+      name, minus 0.4 per skipped heading (`chain_step`: 2.2 after
+      2.1.4 skips none, 3.4.1 after 3.3 skips one; at most 2 per
+      step), a chain not starting at 1 pays for the numbers before
+      it. The chain needs >= 2 headings and one named heading, else
+      the paper keeps the line-by-line rule (and its numbered lists
+      of subsections). A line repeating a chosen heading on the same
+      page is a heading too; a numbered common name off the chain is
+      still taken. Bundled hits unchanged; with it on, no cell changed
+      on the PDF check sets (2 unannotated papers with other rows).
+      Tuning numbers.
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the

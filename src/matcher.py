@@ -39,6 +39,14 @@ def load_profile(path):
     if not isinstance(reading, dict) or any(k not in known or not isinstance(v, bool)
                                             for k, v in reading.items()):
         raise SystemExit(f"{path}: pdf_reading takes {', '.join(known)} (true or false)")
+    # bracket_isolates_negation per dimension: known dimensions, true / false
+    by_dimension = ((profile or {}).get("scope_rules") or {}).get(
+        "bracket_isolates_negation_dimensions") or {}
+    dimensions = set(((profile or {}).get("dimensions") or {})) | {"stages"}
+    if not isinstance(by_dimension, dict) or any(
+            k not in dimensions or not isinstance(v, bool) for k, v in by_dimension.items()):
+        raise SystemExit(f"{path}: bracket_isolates_negation_dimensions maps dimensions of "
+                         "the profile (or stages) to true or false")
     try:
         profile = expand_phrases(profile)
     except PhraseError as e:
@@ -175,7 +183,7 @@ def _row(sentences, i, profile, meta, pages, parts, sec, **fields):
 WORD = re.compile(r"\w+")
 
 
-def negated(sent, spans, start, end, profile):
+def negated(sent, spans, start, end, profile, dimension=None):
     """True if a negation word is in the clause of the match at start..end
     and near it: at most scope_rules.negation_window words between them
     (no window: anywhere in the clause). Words that match
@@ -184,7 +192,8 @@ def negated(sent, spans, start, end, profile):
     negate "on paper". If negation_after_needs is given, a negation word
     after the match counts only if the text just before it matches that
     pattern ("NVivo was not used"; not "concepts not found in any single
-    study")."""
+    study"). dimension: the match's dimension, for
+    scope_rules.bracket_isolates_negation_dimensions."""
     negation = rx(profile["negation_pattern"])
     after_only = profile.get("negation_following_only")
     after_needs = profile.get("negation_after_needs")
@@ -195,7 +204,12 @@ def negated(sent, spans, start, end, profile):
     # profile sets scope_rules.bracket_isolates_negation: false (a measure
     # named in brackets after a negated sentence: "Heterogeneity was not
     # assessed (I2)")
+    # bracket_isolates_negation_dimensions ({dimension: true / false})
+    # sets it for single dimensions
     isolate = profile["scope_rules"].get("bracket_isolates_negation", True)
+    by_dimension = profile["scope_rules"].get("bracket_isolates_negation_dimensions") or {}
+    if dimension in by_dimension:
+        isolate = by_dimension[dimension]
     inner = enclosing_brackets(sent, start, end) if isolate else None
     if inner:
         cs, ce = inner
@@ -651,7 +665,8 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
                     # negated only if every match is ("line-by-line coding
                     # ... as free codes without a hierarchy")
                     negation_suspected=all(
-                        negated(sent, spans, m.start(), m.end(), profile) for m, _ in found)))
+                        negated(sent, spans, m.start(), m.end(), profile, "stages")
+                        for m, _ in found)))
 
         for dimension, items in profile["dimensions"].items():
             with_use = dimension in profile.get("use_dimensions", [])
@@ -696,7 +711,8 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
                     # quality")
                     found.append((m.group(0), stage, candidates, rule,
                                   not item.get("ignore_negation")
-                                  and negated(sent, spans, m.start(), m.end(), profile),
+                                  and negated(sent, spans, m.start(), m.end(), profile,
+                                              dimension),
                                   m.span()))
                     if with_use:
                         if dimension not in named:

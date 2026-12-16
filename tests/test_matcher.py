@@ -57,5 +57,20 @@ for flag in (True, False):
             print(f"NG bracket_isolates_negation {flag}: {sentence} -> "
                   f"{[r['negation_suspected'] for r in rows]}, expected {want}")
     cases.extend(cases_brackets)
+# per dimension (bracket_isolates_negation_dimensions): the measures let
+# the negation in, citations keep their brackets
+variant = {**profile, "scope_rules": {**profile["scope_rules"],
+                                      "bracket_isolates_negation_dimensions": {"test_measures": False}},
+           "dimensions": {**profile["dimensions"],
+                          "test_measures": [{"name": "I2", "pattern": r"\bI2\b"}]}}
+for sentence, is_i2, when_true, when_false in cases_brackets:
+    item = "I2" if is_i2 else "Braun & Clarke"
+    rows = [r for r in search([sentence], variant) if r["item"] == item]
+    want = when_false if is_i2 else when_true
+    cases.append(sentence)
+    if len(rows) != 1 or rows[0]["negation_suspected"] != want:
+        failed += 1
+        print(f"NG bracket_isolates_negation_dimensions: {sentence} -> "
+              f"{[r['negation_suspected'] for r in rows]}, expected {want}")
 print(f"{len(cases) - failed}/{len(cases)} passed")
 sys.exit(1 if failed else 0)

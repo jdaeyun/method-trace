@@ -571,7 +571,11 @@ paper x item table that others can analyse in their own way.
   in brackets after a negated sentence ("Heterogeneity was not assessed
   (I2)"; proposed by the user for a meta-analysis profile). The bundled
   profile keeps true: false wrongly negated 8 citation rows on the check
-  sets (3 cells).
+  sets (3 cells). Per dimension (decision by the user, December 2026):
+  `scope_rules.bracket_isolates_negation_dimensions: {dimension: bool}`
+  overrides it for those dimensions ("stages" for stage items);
+  matcher.load_profile refuses unknown dimensions; negated() takes
+  the dimension (matcher, citations).
 - Clause delimiters inside brackets (`scope_rules.bracket_keeps_clause`,
   P08, decision by the user, December 2026): true = a delimiter inside
   round or square brackets opened before it does not split

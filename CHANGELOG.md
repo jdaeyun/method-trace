@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- Negation and brackets per dimension (decision by the user):
+  `scope_rules.bracket_isolates_negation_dimensions` sets
+  `bracket_isolates_negation` for single dimensions (`{measures:
+  false}`: a measure named in brackets after a negated sentence is
+  negated, while citations in other dimensions keep their brackets).
+  Unknown dimensions or non-boolean values are refused. The bundled
+  profile does not use it.
+
 - PDF superscripts (decision by the user): a profile with
   `pdf_reading: {superscripts: true}` finds raised digits by their
   character boxes and writes them as superscript digits ("I²",

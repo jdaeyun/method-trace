@@ -229,7 +229,7 @@ def citation_rows(sentences, parts, profile, pages=None, sections=None, existing
                     dimension=dimension, item=item["name"], match=match,
                     stage=stage, stage_candidates=candidates,
                     negation_suspected=(not item.get("ignore_negation")
-                                        and negated(sent, spans, pos, end, profile)),
+                                        and negated(sent, spans, pos, end, profile, dimension)),
                     rule=rule))
                 # an item listed twice in the profile gives one row
                 done.add((i, item["name"]))

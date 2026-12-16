@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- PDF numbered headings for the whole paper (decision by the user): a
+  profile with `pdf_reading: {heading_numbers: true}` chooses a
+  paper's numbered headings as the best chain of numbered lines whose
+  numbers follow each other (dynamic programming), instead of line by
+  line. A numbered list early in the paper then no longer hides the
+  real headings after it, and a missed heading costs less than it
+  gains. Off by default; the bundled profile does not use it, and its
+  hits are unchanged on every check set.
+
 - PDF tables without a caption (decision by the user): a profile with
   `pdf_reading: {captionless_tables: true}` also takes ruled tables
   that have no caption on their page, from page 2 on. A table at the

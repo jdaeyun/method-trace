@@ -415,5 +415,49 @@ check("not a line the outline does not name", not outline_heading("Data analysis
 check("numbered lines keep their own rule",
       not outline_heading("2 Data synthesis", 5, {outline_key("2 Data synthesis"): set()}))
 
+# Numbered headings chosen for the whole paper (pdf_reading.heading_numbers)
+from pdf_text import chain_step, extract_sentences  # noqa: E402
+
+check("chain: 2 after 1.3, 2.2 after 2.1.4, 3.4.1 after 3.3 skips one",
+      (chain_step([1, 3], [2]), chain_step([2, 1, 4], [2, 2]), chain_step([3, 3], [3, 4, 1]))
+      == (0, 0, 1))
+check("chain: the same number again, or a parent, does not follow",
+      chain_step([2], [2]) is None and chain_step([2, 1], [2]) is None)
+CHAIN_PAGES = [
+    ["A made-up review of support for carers", "1. Introduction",
+     "Carers were offered several kinds of help. The main kinds were these:",
+     "2. Peer support groups", "3. Online forums", "4. Home visits",
+     "We reviewed studies of these services.",
+     "2. Data sources and searches", "We searched three databases in 2020.",
+     "2.1 Coding of findings", "Two reviewers coded the findings line by line."],
+    ["3. Themes found", "Three themes were developed from the codes.",
+     "4. Discussion", "The themes agree with earlier work.",
+     "5. Conclusions", "Support should be offered early.",
+     "This page has some more text so that it is not the last half.",
+     "More text here to fill the page."],
+    ["References", "Doe J. A made-up paper. J Made Up. 2011."],
+]
+with tempfile.TemporaryDirectory() as tmp:
+    cpdf = Path(tmp) / "chain.pdf"
+    make_pdf(cpdf, CHAIN_PAGES)
+    by_line = {}
+    for mode in ("off", "on"):
+        rows = extract_sentences(cpdf, pdf_reading={"heading_numbers": mode == "on"})
+        by_line[mode] = {r["sentence"]: r for r in rows}
+    on, off = by_line["on"], by_line["off"]
+    check("chain off: a numbered list in the Introduction hides the next headings",
+          off.get("2. Peer support groups", {}).get("is_heading")
+          and not off.get("2. Data sources and searches", {}).get("is_heading"),
+          {k: (v["is_heading"], v["part"]) for k, v in off.items()})
+    check("chain on: the list is not taken, the paper's own numbering is",
+          not on.get("2. Peer support groups", {}).get("is_heading")
+          and on.get("2. Data sources and searches", {}).get("is_heading")
+          and on["2. Data sources and searches"]["part"] == "methods"
+          and on.get("3. Themes found", {}).get("is_heading")
+          and on.get("4. Discussion", {}).get("part") == "discussion",
+          {k: (v["is_heading"], v["part"]) for k, v in on.items()})
+    check("chain on: a sentence under the methods heading is in methods",
+          any(k.startswith("Two reviewers coded") and v["part"] == "methods" for k, v in on.items()))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

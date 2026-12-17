@@ -412,6 +412,16 @@ dimensions:
     # ENTREQ paper is also cited for other things (quality, metasynthesis)
     - name: ENTREQ
       phrases: ["ENTREQ", "Enhance/Enhancing/Enhanced Transparency in/of [the] Reporting [of] [the] Synthesis of Qualitative Research"]
+      # In a supplementary file, ENTREQ counts only when the file is the
+      # ENTREQ checklist (decision by the user, December 2026): its title
+      # at the start of the sentence ("S1 Table - ENTREQ Checklist",
+      # "ENTREQ statement.", "S2 Table. Enhancing transparency in
+      # reporting the synthesis of qualitative research checklist",
+      # "Reporting according to the 'Enhancing transparency ... (ENTREQ)'
+      # statement"). Not a protocol's "will be reported in accordance
+      # with ENTREQ", nor the ENTREQ paper in a reference list
+      # ("Enhancing the transparency ...: the ENTREQ statement.").
+      supplement_pattern: '^\W*(S\d+\s+)?((Supplementary|Additional|Online)\s+)?((Table|File|Appendix|Material)\s*S?\d*\s*[.:\u2013-]?\s*)?(the\s+)?(ENTREQ\b[^.]{0,80}?\b(checklist|statement)\b|Enhanc\w*\s+(the\s+)?transparency\s+(in|of)\s+(the\s+)?reporting[^.]{0,80}?\bchecklist\b)|^\W*Reporting\s+according\s+to\s+the\b[^.]{0,40}(ENTREQ|Enhanc\w*\s+transparency)'
     # PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited
     # (profile 0.10.0, decision by the user: some reviews cite only PRISMA)
     - name: PRISMA
@@ -420,6 +430,17 @@ dimensions:
       pattern: '\b(PRISMA(-\w+)?|Preferred\s+Reporting\s+Items\s+for\s+Systematic\s+Reviews?)\b'
       reference_pattern: '\b(PRISMA|Preferred\s+reporting\s+items\s+for\s+systematic\s+review)'
       unless: '\banalogous\s+to\b|\bPICOS?\s+(framework|format|criteria|tool|model)\b(?![^.;]*\bPRISMA\b)'
+      # In a supplementary file, PRISMA counts only when the file is a
+      # PRISMA checklist or flow diagram (decision by the user, December
+      # 2026): a title or caption that starts the sentence ("S1 Table.
+      # PRISMA 2009 Checklist", "Figure S1 PRISMA diagram of study
+      # flow", "PRISMA standards checklist"), or the source line printed
+      # under the checklist ("From: Moher D, Liberati A, ..."; PRISMA
+      # 2020: "From: Page MJ, ..."). Not a pointer to the paper's own
+      # figure ("presented in PRISMA chart (See Figure 1)", "See Figure
+      # 1 Prisma Flowchart"), nor PRISMA named in a table of the
+      # included studies or a reference list.
+      supplement_pattern: '^\W*(S\d+\s+)?((Supplementary|Additional|Online)\s+)?((Table|File|Appendix|Figure|Fig\.?|Material)\s*S?\d*\s*[.:\u2013-]?\s*)?((A|The)\s+)?PRISMA([\s-]\w+){0,3}?\s+(checklist|flow\s*(diagram|chart)|flowchart|diagram)\b|^\W*From:\s+(Moher\s+D|Page\s+MJ)\b'
   # Protocol registration (profile 0.10.0, decision by the user)
   registration:
     # revision 2: final \b ("prosperous"); not PROSPERO searched for

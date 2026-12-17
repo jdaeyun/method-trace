@@ -30,9 +30,12 @@ INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
   in_supplement is a flag for a person, not part of found or of the
   table (decision by the user, December 2026), except for items with
   `supplements: true` in the items file (PRISMA): their supplement hits
-  count as found, and are in the evidence.
+  whose sentence matches the entry's supplement_pattern (a checklist
+  title or flow diagram caption; supplement_cue yes) count as found,
+  and are in the evidence.
 - supplement_hits/PAPER_ID.csv (with --supplements): the hits in the
-  paper's supplement files (src/supplements.py), part "supplement".
+  paper's supplement files (src/supplements.py), part "supplement",
+  and supplement_cue (see src/supplements.py).
 - paper_item_table.csv: one row per paper, one column per item: 1 (found),
   0 (not found), empty (the paper could not be read). Tool items have a
   second column ITEM_strict (use stated in the same sentence).
@@ -74,20 +77,21 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.batch
-    from .judge import column_name, counts_supplements, judge, judged_items, modes
+    from .judge import (column_name, counts_supplements, judge, judged_items, modes,
+                        supplement_rows)
     from .accuracy import item_tiers, load_accuracy
     from .matcher import load_profile, write_csv
     from .pdf_quality import QC_COLUMNS, qc_row
     from .pdf_text import file_sha256
     from .paths import DEFAULT_ITEMS
     from .run import TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run, table_csv_rows
-    from .supplements import search_supplements, supplement_folder
+    from .supplements import search_supplements, supplement_folder, write_supplement_hits
     from .values import VALUE_COLUMNS
     from .version import __version__
 else:                           # run as a script: python src/batch.py
     sys.path.insert(0, str(HERE))
     from judge import (column_name, counts_supplements, judge, judged_items,  # noqa: E402
-                       modes)
+                       modes, supplement_rows)
     from accuracy import item_tiers, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
     from pdf_quality import QC_COLUMNS, qc_row  # noqa: E402
@@ -95,7 +99,8 @@ else:                           # run as a script: python src/batch.py
     from paths import DEFAULT_ITEMS  # noqa: E402
     from run import (TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run,  # noqa: E402
                      table_csv_rows)
-    from supplements import search_supplements, supplement_folder  # noqa: E402
+    from supplements import (search_supplements, supplement_folder,  # noqa: E402
+                             write_supplement_hits)
     from values import VALUE_COLUMNS  # noqa: E402
     from version import __version__  # noqa: E402
 
@@ -280,7 +285,7 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
             if supp_rows is not None:
                 with open(out / "supplement_hits" / f"{pid}.csv", "w", encoding="utf-8-sig",
                           newline="") as f:
-                    write_csv(supp_rows, f)
+                    write_supplement_hits(supp_rows, f)
         paper_rows.append(dict(
             paper_id=pid, file=str(path),
             input_type="pdf" if is_pdf else "xml",
@@ -297,7 +302,8 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
                 line[col] = ""
                 continue
             if supp and counts_supplements(item):
-                found = found + supp       # e.g. a PRISMA checklist given as a file
+                # a PRISMA checklist or flow diagram given as a file
+                found = found + supplement_rows(supp)
             line[col] = 1 if found else 0
             item_rows.append(dict(paper_id=pid, item_id=item["id"], mode=mode,
                                   found="yes" if found else "no", tier=tier_of[col],

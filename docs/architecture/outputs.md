@@ -31,7 +31,15 @@ rates, the export for the viewer and the rule book.
   supplement_not_read. found and paper_item_table.csv are not changed,
   except for items with `supplements: true` (judge.counts_supplements;
   PRISMA, decision by the user, December 2026): their supplement hits
-  count as found and are in the evidence. export_json does the same
+  with supplement_cue "yes" (judge.supplement_rows) count as found and
+  are in the evidence. supplements.mark_cues sets supplement_cue from
+  the profile entry's `supplement_pattern` (a sentence-level pattern:
+  checklist title, printed source line, figure caption at the start of
+  the sentence); supplement_hits/ has the column (SUPPLEMENT_COLUMNS).
+  On the PMC papers with media, the pattern keeps the 10 PRISMA
+  checklists / diagrams and drops a pointer to the paper's own figure;
+  for ENTREQ (also `supplements: true`) it keeps the 7 checklists and
+  drops a protocol's plan and a reference line. export_json does the same
   (it reads supplement_hits/ and adds the rows that can count, part
   "supplement", the file name in section; JSON schema unchanged).
   Readers: docx/pptx and xlsx from the XML in the zip (standard

@@ -13,7 +13,7 @@ from batch import batch  # noqa: E402
 from export_json import export  # noqa: E402
 from make_pdf import make_pdf  # noqa: E402
 from matcher import load_profile  # noqa: E402
-from supplements import (read_supplement, search_supplements, supplement_files,  # noqa: E402
+from supplements import (mark_cues, read_supplement, search_supplements, supplement_files,  # noqa: E402
                          supplement_folder, xlsx_paragraphs, zip_paragraphs)
 
 PROFILE = ROOT / "config/profiles/thematic_synthesis.yaml"
@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as tmp:
     supp = tmp / "supp" / "pmc1"          # the case of the folder name may differ
     supp.mkdir(parents=True)
     make_docx(supp / "S1_checklist.docx",
-              ["The reporting of this review follows the PRISMA statement.",
+              ["S1 Table. PRISMA 2009 Checklist.",
                "Each item is listed with its page."])
     make_xlsx(supp / "S2_extraction.xlsx",
               [["Study", "Year", "Notes"], ["Made-up study", 2012, "Coded with ATLAS.ti 7."]])
@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # --- reading the files ------------------------------------------------
     check("docx: paragraphs, runs joined",
           zip_paragraphs(supp / "S1_checklist.docx")[0]
-          == "The reporting of this review follows the PRISMA statement.")
+          == "S1 Table. PRISMA 2009 Checklist.")
     check("xlsx: one line per row, shared and inline strings, numbers",
           xlsx_paragraphs(supp / "S2_extraction.xlsx")
           == ["Study | Year | Notes", "Made-up study | 2012 | Coded with ATLAS.ti 7.",
@@ -116,6 +116,31 @@ with tempfile.TemporaryDirectory() as tmp:
     check("supplement folder: the case may differ; none if missing",
           supplement_folder(tmp / "supp", "PMC1") == supp
           and supplement_folder(tmp / "supp", "PMC2") is None)
+
+    # PRISMA in a supplement counts only as the checklist or flow diagram
+    # itself (profile supplement_pattern), not as a mention or a pointer
+    cue_rows = [dict(dimension="guidelines", item="PRISMA", sentence=s) for s in (
+        "S3 Table. PRISMA Checklist", "Figure S1 PRISMA diagram of study flow",
+        "From: Moher D, Liberati A, Tetzlaff J, Altman DG, The PRISMA Group (2009).",
+        "The reporting of this review follows the PRISMA statement.",
+        "Exclusions are presented in the PRISMA chart (See Figure 1, Results).",
+        "See Figure 1 Prisma Flowchart")]
+    check("PRISMA cue: checklist title, diagram caption, source line; not a mention",
+          [r["supplement_cue"] for r in mark_cues(cue_rows, profile)]
+          == ["yes", "yes", "yes", "no", "no", "no"])
+    entreq_rows = [dict(dimension="guidelines", item="ENTREQ", sentence=s) for s in (
+        "S1 Table \u2013 ENTREQ Checklist", "ENTREQ statement.",
+        "S2 Table. Enhancing transparency in reporting the synthesis of qualitative "
+        "research checklist",
+        "The review will be reported in accordance with the ENTREQ guidelines.",
+        "Enhancing the transparency in reporting the synthesis of qualitative research: "
+        "the ENTREQ statement.")]
+    check("ENTREQ cue: checklist titles; not a protocol's plan or a reference",
+          [r["supplement_cue"] for r in mark_cues(entreq_rows, profile)]
+          == ["yes", "yes", "yes", "no", "no"])
+    check("no cue for an entry without supplement_pattern",
+          mark_cues([dict(dimension="registration", item="PROSPERO", sentence="PROSPERO")],
+                    profile)[0]["supplement_cue"] == "")
 
     rows, files = search_supplements(profile, supp, "PMC1")
     items = {(r["file"], r["item"]) for r in rows}
@@ -167,6 +192,11 @@ with tempfile.TemporaryDirectory() as tmp:
           pr["found"] and not res[("PMC1", "appraisal_tool_named")]["found"]
           and ev["PMC1"][pr["evidence"][0]]["part"] == "supplement"
           and ev["PMC1"][pr["evidence"][0]]["section"] == "S1_checklist.docx", pr)
+    supp_csv = list(csv.DictReader(open(out / "supplement_hits" / "PMC1.csv",
+                                        encoding="utf-8-sig")))
+    check("supplement hits have supplement_cue",
+          {r["supplement_cue"] for r in supp_csv if r["item"] == "PRISMA"} == {"yes"}
+          and "supplement_cue" in supp_csv[0], supp_csv[:1])
     check("supplement hits written for papers with a folder",
           sorted(p.name for p in (out / "supplement_hits").iterdir()) == ["PMC1.csv"])
     check("hits of the paper itself have no supplement rows",

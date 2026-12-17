@@ -27,8 +27,9 @@ when a paper looks wrong.
   and images are not read (a PRISMA flow diagram given only as an image
   is missed), and the browser viewer shows supplement hits only for
   PRISMA (the item with `supplements: true`). PRISMA from supplements
-  can be a false hit when a supplement only names PRISMA without
-  giving it (an ENTREQ checklist pointing to the flow diagram in the
-  text). The measured accuracy of PRISMA is from the text alone; PDF tables without a caption and without rules, and
+  counts only with a checklist title, its printed source line or a
+  figure caption (supplement_pattern): a checklist whose title is only
+  in a picture or a page header that was not read is missed. The
+  measured accuracy of PRISMA is from the text alone; PDF tables without a caption and without rules, and
   captionless tables when `pdf_reading.captionless_tables` is off
   (neither taken out of the text nor in tables.csv).

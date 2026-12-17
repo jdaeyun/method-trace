@@ -225,7 +225,7 @@ Id `stage_3`; status active.
 
 Id `guideline_entreq`; status active.
 
-**Reported if:** The paper says it followed or reported according to ENTREQ.
+**Reported if:** The paper says it followed or reported according to ENTREQ; or an ENTREQ checklist is given as a supplementary file (decision by the user, December 2026).
 
 **What the tool counts** (dimension `guidelines`, item `ENTREQ`):
 
@@ -234,6 +234,10 @@ Entry: revision 2: the name written in full. Not by citation number: the ENTREQ 
 - Matches (case ignored):
   - phrase `ENTREQ` = `\bENTREQ\b`
   - phrase `Enhance/Enhancing/Enhanced Transparency in/of [the] Reporting [of] [the] Synthesis of Qualitative Research` = `\b(?:Enhance|Enhancing|Enhanced)[\s\-\u2010\u2011\u2013]+Transparency[\s\-\u2010\u2011\u2013]+(?:in|of)(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+Reporting(?:[\s\-\u2010\u2011\u2013]+of)?(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+Synthesis[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+Qualitative[\s\-\u2010\u2011\u2013]+Research\b`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - Any of (In a supplementary file, ENTREQ counts only when the file is the ENTREQ checklist (decision by the user, December 2026): its title at the start of the sentence ("S1 Table - ENTREQ Checklist", "ENTREQ statement.", "S2 Table. Enhancing transparency in reporting the synthesis of qualitative research checklist", "Reporting according to the 'Enhancing transparency ... (ENTREQ)' statement"). Not a protocol's "will be reported in accordance with ENTREQ", nor the ENTREQ paper in a reference list ("Enhancing the transparency ...: the ENTREQ statement.").):
+    - `^\W*(S\d+\s+)?((Supplementary|Additional|Online)\s+)?((Table|File|Appendix|Material)\s*S?\d*\s*[.:\u2013-]?\s*)?(the\s+)?(ENTREQ\b[^.]{0,80}?\b(checklist|statement)\b|Enhanc\w*\s+(the\s+)?transparency\s+(in|of)\s+(the\s+)?reporting[^.]{0,80}?\bchecklist\b)`
+    - `^\W*Reporting\s+according\s+to\s+the\b[^.]{0,40}(ENTREQ|Enhanc\w*\s+transparency)`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ### PRISMA named or cited
@@ -260,6 +264,10 @@ Entry: PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited (profile
   - Any of:
     - `\banalogous\s+to\b`
     - `\bPICOS?\s+(framework|format|criteria|tool|model)\b(?![^.;]*\bPRISMA\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - Any of (In a supplementary file, PRISMA counts only when the file is a PRISMA checklist or flow diagram (decision by the user, December 2026): a title or caption that starts the sentence ("S1 Table. PRISMA 2009 Checklist", "Figure S1 PRISMA diagram of study flow", "PRISMA standards checklist"), or the source line printed under the checklist ("From: Moher D, Liberati A, ..."; PRISMA 2020: "From: Page MJ, ..."). Not a pointer to the paper's own figure ("presented in PRISMA chart (See Figure 1)", "See Figure 1 Prisma Flowchart"), nor PRISMA named in a table of the included studies or a reference list.):
+    - `^\W*(S\d+\s+)?((Supplementary|Additional|Online)\s+)?((Table|File|Appendix|Figure|Fig\.?|Material)\s*S?\d*\s*[.:\u2013-]?\s*)?((A|The)\s+)?PRISMA([\s-]\w+){0,3}?\s+(checklist|flow\s*(diagram|chart)|flowchart|diagram)\b`
+    - `^\W*From:\s+(Moher\s+D|Page\s+MJ)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ## Outputs of the analysis

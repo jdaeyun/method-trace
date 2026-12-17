@@ -161,7 +161,10 @@
       with superscripts as plain digits (citations.PLAIN_DIGITS), so
       item patterns ("studies18" in Other cited criteria) and hits are
       as without it; values see the superscripts (Python's \d does not
-      match them). pdf_text SUPERSCRIPT also takes superscript groups
+      match them). So the `sentence` of hits.csv has plain digits,
+      while that of --sentences and values.csv keeps the superscripts
+      ("I2" against "I²"); offsets are the same in both (one
+      character for one). pdf_text SUPERSCRIPT also takes superscript groups
       with a space between ("1).²⁴ ²⁵ The"). With it on: no cell
       changed on the PDF check sets; rows in 25 papers, mostly
       sentences split right after spaced superscript citations. Greek

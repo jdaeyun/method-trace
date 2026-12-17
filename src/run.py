@@ -195,7 +195,7 @@ def main(argv=None):
     if not items:
         print("No text found. A PDF may be a scan (OCR is not supported yet); "
               "an XML file may have no body text.")
-    elif not any(x["part"] == "methods" for x in items):
+    elif not args.all_parts and not any(x["part"] == "methods" for x in items):
         # In a PDF the title page is always "unknown", so test for methods
         print("Warning: no Methods part found (check the part column with "
               "--sentences, or use --all-parts). Only hits before the first "

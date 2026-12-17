@@ -133,6 +133,13 @@ r = subprocess.run([sys.executable, str(ROOT / "src" / "cli.py"), "phrase", "fre
 check("methodtrace phrase shows the pattern and tries it",
       r.returncode == 0 and r"\bfree[" in r.stdout and "matches" in r.stdout, r.stdout + r.stderr)
 
+own = expand_phrases({"use_vocabularies": {"checking": "my_words"},
+                      "my_words": [{"id": "w", "phrases": ["double check*"]}],
+                      "tool_uses": [{"id": "t", "phrases": ["free code*"]}]})
+check("phrases of a word list named in use_vocabularies are expanded",
+      own["my_words"][0].get("patterns") and "phrases" not in own["my_words"][0]
+      and own["tool_uses"][0].get("patterns"), own)
+
 # an empty phrase list is a profile error, not "(?:...)|(?:)", which
 # matches every sentence (review 8)
 try:

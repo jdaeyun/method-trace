@@ -23,6 +23,15 @@ def phi_color(v, vmax):
     return arm[min(len(arm) - 1, max(0, math.ceil(abs(v) / vmax * len(arm)) - 1))]
 
 
+def hatched_label(corrected, phi):
+    """The legend's words for a hatched cell."""
+    if corrected and phi:
+        return "not corrected (an item not in tier auto or map) or not defined"
+    if corrected:
+        return "not corrected (an item not in tier auto or map)"
+    return "not defined" if phi else ""
+
+
 def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
     """Lower-triangle heat map, one cell per item pair, of the share of
     papers with both items: observed, or (corrected=True) corrected, with
@@ -56,8 +65,8 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
     # the phi legend has both arms and the midpoint, and its end label
     # takes 50 px before the hatched box
     steps = 2 * len(BLUE_ARM) + 1 if phi else len(RAMP)
-    note = (len("not corrected (a person decides an item)") if corrected else
-            len("not defined") if phi else 0)
+    hatched = hatched_label(corrected, phi)
+    note = len(hatched)
     legend_end = (50 + steps * 16 + 4 + (50 if phi else 0)
                   + (148 + note * 6.2 if corrected or phi else 130))
     width = int(max(label_w + n * cell + 40, 12 + len(subtitle) * 6.2 + 12,
@@ -94,12 +103,16 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
                             f"phi {p['corrected_phi'] or '-'} "
                             f"(95% interval {p['corrected_phi_ci_low'] or '-'} to "
                             f"{p['corrected_phi_ci_high'] or '-'})")
+                estimable = all(p.get(t) in ("auto", "map") for t in ("tier_a", "tier_b"))
                 if corrected and not p[key] and not p["corrected_share_both"]:
                     color = "url(#na)"
-                    tip += ". Not corrected: an item is not in tier auto or map."
+                    tip += (". Not corrected: the correction could not be computed."
+                            if estimable else ". Not corrected: an item is not in tier auto or map.")
                 elif phi and not p[key]:
                     color = "url(#na)"
-                    tip += ". Phi not defined (an item found in all or no papers)."
+                    tip += (". Corrected phi not defined (an item's corrected rate is 0 or 1)."
+                            if corrected else
+                            ". Phi not defined (an item found in all or no papers).")
                 elif phi:
                     color = phi_color(float(p[key]), vmax)
                 elif float(p[key]) > 0:
@@ -137,6 +150,6 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
     if corrected or phi:
         out.append(f"<rect x='{end + 130}' y='{ly}' width='14' height='14' rx='2' "
                    f"fill='url(#na)' stroke='{EMPTY}'/><text x='{end + 148}' y='{ly + 11}' "
-                   f"fill='{MUTED}'>{'not corrected (a person decides an item)' if corrected else 'not defined'}</text>")
+                   f"fill='{MUTED}'>{html.escape(hatched)}</text>")
     out.append("</svg>")
     return "\n".join(out)

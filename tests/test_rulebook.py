@@ -22,12 +22,15 @@ def check(name, ok, detail=""):
 
 
 sys.path.insert(0, str(ROOT / "src"))
-from rulebook import alternatives, profile_notes, rulebook  # noqa: E402
+from rulebook import alternatives, other_dimensions, profile_notes, rulebook  # noqa: E402
 
 check("alternatives at the top level",
       alternatives(r"\bfoo\b|\bbar(s|z)\b") == [r"\bfoo\b", r"\bbar(s|z)\b"])
 check("one group is split inside, keeping the word edges",
       alternatives(r"\b(foo|ba[|]r)\b") == [r"\bfoo\b", r"\bba[|]r\b"])
+check("one non-capturing group is split inside too",
+      alternatives(r"\b(?:foo|bar)\b") == [r"\bfoo\b", r"\bbar\b"]
+      and alternatives(r"(?i:foo|bar)") == [r"(?i:foo|bar)"])
 check("not split inside brackets, escapes or two groups",
       alternatives(r"[a|b]\|c") == [r"[a|b]\|c"]
       and alternatives(r"(a|b)(c|d)") == [r"(a|b)(c|d)"])
@@ -83,6 +86,13 @@ check("a note above a pattern of a word list is found",
       any("PDF text may lose" in n for n in notes.get(("stages", 0, "exact_patterns", 0), [])))
 check("a note above a phrase is found",
       any("open codes" in n for n in notes.get(("stages", 0, "phrases", 3), [])))
+
+whole = other_dimensions(
+    {"dimensions": {"d": [{"name": "A"}], "old": [{"name": "B"}]}}, {},
+    [{"label": "x", "match": {"dimension": "d"}}, {"label": "y", "match": {"dimension": "d"}},
+     {"label": "z", "status": "retired", "match": {"dimension": "old"}}])
+check("other dimensions: each once, retired items left out",
+      whole.count("### `d`") == 1 and "### `old`" not in whole, whole)
 
 book = rulebook(PROFILE, ITEMS)
 items = yaml.safe_load(ITEMS.read_text(encoding="utf-8"))["items"]

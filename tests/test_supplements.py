@@ -37,7 +37,7 @@ def make_docx(path, paragraphs):
                    f'<w:document xmlns:w="{W}"><w:body>{body}</w:body></w:document>')
 
 
-def make_xlsx(path, rows):
+def make_xlsx(path, rows, sheet="xl/worksheets/sheet1.xml", strings_part="xl/sharedStrings.xml"):
     """A .xlsx with shared strings, an inline string and a number."""
     strings = sorted({c for r in rows for c in r if isinstance(c, str)})
     sst = "".join(f"<si><t>{s}</t></si>" for s in strings)
@@ -52,8 +52,8 @@ def make_xlsx(path, rows):
         xml_rows += f'<row r="{n}">{cells}</row>'
     xml_rows += '<row r="99"><c t="inlineStr"><is><t>An inline note.</t></is></c></row>'
     with zipfile.ZipFile(path, "w") as z:
-        z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{S}">{sst}</sst>')
-        z.writestr("xl/worksheets/sheet1.xml",
+        z.writestr(strings_part, f'<sst xmlns="{S}">{sst}</sst>')
+        z.writestr(sheet,
                    f'<worksheet xmlns="{S}"><sheetData>{xml_rows}</sheetData></worksheet>')
 
 
@@ -96,6 +96,11 @@ with tempfile.TemporaryDirectory() as tmp:
           xlsx_paragraphs(supp / "S2_extraction.xlsx")
           == ["Study | Year | Notes", "Made-up study | 2012 | Coded with ATLAS.ti 7.",
               "An inline note."], xlsx_paragraphs(supp / "S2_extraction.xlsx"))
+    upper = tmp / "upper.xlsx"
+    make_xlsx(upper, [["Study", "Year"]], sheet="xl/worksheets/Sheet1.xml",
+              strings_part="xl/SharedStrings.xml")
+    check("xlsx: part names in another case are read",
+          xlsx_paragraphs(upper) == ["Study | Year", "An inline note."], xlsx_paragraphs(upper))
     names = [p.name for p in supplement_files(supp, "PMC1", tmp / "in" / "PMC1.xml")]
     check("the article's own files are left out",
           names == ["bmj_reviewer_comments.pdf", "S1_checklist.docx", "S2_extraction.xlsx",

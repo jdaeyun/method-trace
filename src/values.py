@@ -63,6 +63,10 @@ DASHES = "\u2013\u2014\u2012"
 # a numbered citation ("[27]", "[75, 76]", "[3-5]"): whole numbers only, so
 # an interval in square brackets ("[0.7, 0.9]", "[95% CI ...]") is kept
 CITATION = re.compile(r"\[\s*\d+(?:\s*[,\u2013\u2014-]\s*\d+)*\s*\]")
+# ... unless it is an interval of whole numbers right after a value that
+# lies inside it ("75% [60-85]"); "0.8 [3, 4]" stays a citation
+WHOLE_INTERVAL = re.compile(r"\[\s*(\d+)\s*[-,\u2013\u2014]\s*(\d+)\s*\]")
+VALUE_BEFORE = re.compile(r"(?<![\w.])(\d+(?:[.·]\d+)?)\s?%?\s*$")
 # a comparison sign written right before the number ("I2 > 50%"): the
 # value is then a bound or a cut-off, not an estimate (column relation)
 RELATION = re.compile(r"(<=|>=|[<>\u2264\u2265=\u2248~])\s*$")
@@ -193,7 +197,8 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
     # mask every name match, so its own digits are not values, and
     # numbered citations ("I2 statistic [27]")
     masked = list(text)
-    for span in [n.span() for n in names] + [c.span() for c in CITATION.finditer(text)]:
+    citations = [c.span() for c in CITATION.finditer(text) if not interval_after_value(text, c)]
+    for span in [n.span() for n in names] + citations:
         for i in range(*span):
             masked[i] = " "
     masked = "".join(masked)
@@ -211,6 +216,16 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
         used.add(v["start"])
         out.append(((n.start(), n.end()), v))
     return out
+
+
+def interval_after_value(text, citation):
+    """True if a CITATION match is an interval of whole numbers right
+    after a value inside it ("75% [60-85]", "75 [60, 85]")."""
+    m = WHOLE_INTERVAL.fullmatch(citation.group(0))
+    v = VALUE_BEFORE.search(text, max(0, citation.start() - 20), citation.start())
+    if not m or not v:
+        return False
+    return int(m.group(1)) <= to_float(v.group(1)) <= int(m.group(2))
 
 
 def relation_span(text, start):

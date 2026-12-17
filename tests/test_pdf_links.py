@@ -11,9 +11,20 @@ from make_pdf import make_layout_pdf  # noqa: E402
 from matcher import load_profile  # noqa: E402
 from pdf_links import (_agrees_with_entry, link_numbers, name_number, place_links,  # noqa: E402
                        read_links, resolve_targets)
+from pdf_doc import PdfDoc, opened  # noqa: E402
+from pdf_quality import text_quality  # noqa: E402
+from pdf_text import extract_sentences, outline_titles, read_pages_and_floats  # noqa: E402
 from run import run  # noqa: E402
 
 checks = []
+
+
+def raises(f):
+    try:
+        f()
+    except Exception:                       # noqa: BLE001
+        return True
+    return False
 
 
 def check(name, ok, detail=""):
@@ -92,6 +103,30 @@ with tempfile.TemporaryDirectory() as tmp:
     check("read_links: the link's text, page, name and destination page",
           [(ln["text"], ln["page"], ln["name"], ln["dest_page"]) for ln in links]
           == [("3", 1, "link_CR3", 2)], links)
+    # One open PDF shared by the readers (pdf_doc): the same output as paths
+    with PdfDoc(good) as doc:
+        shared, shared_lines = read_links(doc)
+        check("pdf_doc: read_links of an open PdfDoc equals that of the path",
+              shared == links, shared)
+        check("pdf_doc: the page lines are read once and shared",
+              shared_lines[0] is doc.lines(0) and read_links(doc)[1][0] is doc.lines(0))
+        check("pdf_doc: text_quality and the layout give the same from a PdfDoc",
+              text_quality(doc) == text_quality(good)
+              and read_pages_and_floats(doc)[0] == read_pages_and_floats(good)[0])
+        check("pdf_doc: outline_titles of a PdfDoc", outline_titles(doc) == outline_titles(good))
+    with opened(good) as doc:
+        pass
+    check("pdf_doc: opened(path) closes the document it opened",
+          raises(lambda: doc.pdf[0]), doc)
+    with PdfDoc(good) as outer:
+        with opened(outer) as doc:
+            pass
+        check("pdf_doc: opened(PdfDoc) leaves it open",
+              doc is outer and not raises(lambda: outer.pdf[0]))
+    quality = {}
+    check("extract_sentences: the same sentences with the text checks asked for",
+          extract_sentences(good, quality=quality) == extract_sentences(good)
+          and quality == {"text": text_quality(good)}, quality)
     check("off by default: no row from the link", not coreq_rows(good, profile),
           coreq_rows(good, profile))
     rows = coreq_rows(good, on)

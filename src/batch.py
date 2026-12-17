@@ -186,14 +186,17 @@ def evidence(rows):
     return "\n".join(out)
 
 
-def read_one(profile, path, all_parts, stop_on_error=False, tables=None, values=None):
+def read_one(profile, path, all_parts, stop_on_error=False, tables=None, values=None,
+             checks=None):
     """(sentences, rows, error). Errors are returned, so the batch goes on
     and the tables are still written: a file that is not XML or a damaged
     PDF, and also any other error (its type and message; it may be a bug,
     so it is kept apart from unreadable files). stop_on_error raises any
-    error other than an unreadable file (for debugging)."""
+    error other than an unreadable file (for debugging). checks: a dict
+    for a PDF's text checks (run.read_paper's quality)."""
     try:
-        sentences, rows = run(profile, path, all_parts, tables=tables, values=values)
+        sentences, rows = run(profile, path, all_parts, tables=tables, values=values,
+                              quality=checks)
         return sentences, rows, ""
     except ET.ParseError as e:
         return [], [], f"not readable as XML: {e}".replace("\n", " ")
@@ -264,8 +267,9 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
             # a grid); it does not change the sentences
             tables = [] if tables_too or is_pdf else None
             values = [] if values_too else None
+            checks = {}     # text checks, read with the sentences (one opening of the PDF)
             sentences, rows, error = read_one(profile, path, all_parts, stop_on_error, tables,
-                                              values)
+                                              values, checks)
             sha = file_sha256(path)
             if tables_too and not error:
                 cell_out.write(table_csv_rows(tables, pid, sha))
@@ -297,7 +301,7 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
                 sentences=len(sentences), methods_found="yes" if methods else "no",
                 methods_words=methods_words(sentences), hits=len(rows), error=error,
                 all_parts="yes" if all_parts else "no", file_sha256=sha, **supp_cols,
-                **quality(path, is_pdf, error, tables, use_tables), **versions))
+                **quality(path, is_pdf, error, tables, use_tables, checks), **versions))
             line = dict(paper_id=pid)
             in_supp = (judge(supp_rows, supplement_items) if supp_rows is not None
                        else [(None, None, None)] * len(columns))
@@ -356,17 +360,21 @@ def read_supplements(profile, root, pid, path, stop_on_error=False):
                                       for f in files if f["reason"]))
 
 
-def quality(path, is_pdf, error, tables, use_tables):
+def quality(path, is_pdf, error, tables, use_tables, checks=None):
     """The QC columns of papers.csv (pdf_quality.qc_row): for a PDF that
     was read, its checks; a paper that could not be read is always to
-    be checked; XML has no checks (qc empty)."""
+    be checked; XML has no checks (qc empty). checks: the text checks
+    made while reading ({"text": ...} or {"error": ...}), if any."""
+    checks = checks or {}
     empty = {k: "" for k in QC_COLUMNS}
     if error:
         return dict(empty, qc="check", qc_reasons=f"not read: {error}")
     if not is_pdf:
         return empty
     try:
-        return qc_row(path, tables or [], use_tables)
+        if "error" in checks:
+            raise checks["error"]
+        return qc_row(path, tables or [], use_tables, text=checks.get("text"))
     except Exception as e:                       # noqa: BLE001
         return dict(empty, qc="check", qc_reasons=f"quality check failed: {type(e).__name__}")
 

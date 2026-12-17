@@ -256,7 +256,11 @@ def negation_part(sent, cs, ce, start, end, profile):
     edges = [(cs, cs)] + cuts + [(ce, ce)]
     keep = []
     for k in range(1, len(edges) - 1):
-        before = sent[edges[k - 1][1]:edges[k][0]]
+        # the text before reaches back to the last break kept (a list
+        # break before it is not an edge): "We did not use NVivo, and
+        # Atlas.ti, and EndNote was used" breaks at the second ", and "
+        start_before = keep[-1][1] if keep else cs
+        before = sent[start_before:edges[k][0]]
         after = sent[edges[k][1]:edges[k + 1][0]]
         if not clause_rx or (rx(clause_rx).search(before) and rx(clause_rx).search(after)):
             keep.append(edges[k])

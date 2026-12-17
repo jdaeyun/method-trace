@@ -113,7 +113,10 @@ decisions behind these rules are in [scope.md](scope.md).
   (`negation_window`); it does not reach past `negation_breaks` (", and",
   ", but", ", so", " and ") when both sides are clauses
   (`negation_break_clause`), so "not searched, and EndNote was used"
-  keeps EndNote. Separate from clause_delimiters, so uses do not change
+  keeps EndNote. The text before a break reaches back to the last
+  break kept, so a list break before it does not hide a clause break
+  ("titles and abstracts independently and excluded those that did not
+  meet"; December 2026, code review). Separate from clause_delimiters, so uses do not change
   (sixth review). " and " without a comma changed no cell on the check
   sets; kept by the user.
   A match inside round or square brackets is negated only by a word

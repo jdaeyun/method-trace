@@ -317,6 +317,9 @@
 - {s: ["The licence was not renewed, so coding was done by hand."], items: [Manual], negation: false}
 - {s: ["Disagreements were resolved by discussion, and where no agreement was reached a third reviewer decided."], items: [Discussed, Third person], negation: false}
 - {s: ["We did not use NVivo, Atlas.ti, and MAXQDA."], items: [NVivo, ATLAS.ti, MAXQDA], negation: true}
+# a list break before the clause break does not hide it: the text before
+# a break reaches back to the last break kept
+- {s: ["Two reviewers screened the titles and abstracts independently and excluded those that did not meet the criteria."], items: [Independent], negation: false}
 - {s: ["NVivo, Atlas.ti, and MAXQDA were not used."], items: [NVivo, ATLAS.ti, MAXQDA], negation: true}
 - {s: ["The analysis was repeated, and no new codes emerged."], items: [Themes emerged], negation: true}
 - {s: ["No language limits were applied and Covidence was used for screening."], items: [Covidence], negation: false}

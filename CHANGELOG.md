@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- PDF link citations (`pdf_reading.link_citations`): the citation's
+  offset and text are taken from the sentence, brackets included
+  ("[12]", "(Tong, 2007)"). The offset was that of the first letter or
+  digit, so the citation's end ran past it (used for clauses and
+  negation). No change on the check PDFs.
 - docx / pptx supplements: a tab or line break inside a paragraph is
   read as a space (checklist cells such as "Item<tab>Description" were
   glued into one word), and a text box is read once, as a paragraph of

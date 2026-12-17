@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from make_pdf import make_layout_pdf  # noqa: E402
 from matcher import load_profile  # noqa: E402
-from pdf_links import link_numbers, name_number, read_links  # noqa: E402
+from pdf_links import link_numbers, name_number, place_links, read_links  # noqa: E402
 from run import run  # noqa: E402
 
 checks = []
@@ -112,6 +112,17 @@ with tempfile.TemporaryDirectory() as tmp:
                     dests={"cite.bib2": (1, 72, 750)})
     check("author-year: a point on another entry (Doe 2019) disagrees: no row",
           not coreq_rows(wrong, on), coreq_rows(wrong, on))
+
+# place_links: the cite's offset and label are the citation as the
+# sentence has it, brackets included, so offset + len(label) is its end
+# (review 8: the offset was that of the first letter or digit)
+sentence = "We followed COREQ [12] and the guide (Tong,  2007) closely."
+links = [dict(name="a", text="[12]", page=1, before="We followed COREQ", after="and the"),
+         dict(name="b", text="(Tong, 2007)", page=1, before="and the guide", after="closely")]
+placed = place_links([dict(page=1, sentence=sentence, is_heading=False, part="methods")], links, {"a": 1, "b": 1})[0]
+spans = [(c[0], c[1], sentence[c[2]:c[2] + len(c[1])]) for c in placed.get("link_cites", [])]
+check("place_links: offset and label span the citation, brackets included",
+      spans == [("a", "[12]", "[12]"), ("b", "(Tong,  2007)", "(Tong,  2007)")], spans)
 
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

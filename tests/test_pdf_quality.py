@@ -1,0 +1,118 @@
+"""Test the QC flags for doubtful PDFs (src/pdf_quality.py) and their
+columns in a batch run (src/batch.py), with made-up PDFs."""
+import csv
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+from batch import PAPER_COLUMNS, batch  # noqa: E402
+from make_pdf import _write, make_pdf  # noqa: E402
+from pdf_quality import (QC_COLUMNS, _odd, qc_reasons, qc_row,  # noqa: E402
+                         table_quality, text_quality)
+
+PROFILE = ROOT / "config/profiles/thematic_synthesis.yaml"
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+def make_scanned_pdf(path, pages=2):
+    """A PDF whose pages hold only a picture (a 1x1 grey image drawn over
+    most of the page), as a scanned paper without a text layer."""
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>", None,
+               "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 "
+               "/ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\n"
+               "stream\n\x80\nendstream"]
+    kids = []
+    for _ in range(pages):
+        stream = "q 500 0 0 700 50 70 cm /Im1 Do Q"
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+        objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
+                       f"/Resources << /XObject << /Im1 3 0 R >> >> "
+                       f"/Contents {len(objects)} 0 R >>")
+        kids.append(f"{len(objects)} 0 R")
+    _write(path, objects, kids)
+
+
+GOOD = dict(pages=10, chars=30000, odd_chars=0.001, unmapped_chars=0.0,
+            image_pages=0.0, chars_per_page=3000.0)
+
+# --- the reasons ------------------------------------------------------------
+check("a normal PDF has no reason", qc_reasons(GOOD) == [])
+check("no text at all: one reason",
+      qc_reasons(dict(GOOD, chars=0, chars_per_page=0.0, image_pages=1.0))
+      == ["no text layer (a scanned PDF?)"])
+r = qc_reasons(dict(GOOD, odd_chars=0.05))
+check("private-use and control characters: garbled", r and r[0].startswith("garbled"), r)
+r = qc_reasons(dict(GOOD, unmapped_chars=0.03))
+check("characters without a Unicode map", r and "Unicode map" in r[0], r)
+r = qc_reasons(dict(GOOD, image_pages=0.5))
+check("half the pages are pictures: scanned pages", r and r[0].startswith("scanned"), r)
+r = qc_reasons(dict(GOOD, chars_per_page=120.0))
+check("little text a page", r and r[0].startswith("little text"), r)
+check("tables not rebuilt count only when the profile reads tables",
+      qc_reasons(GOOD, tables=4, failed=3) == []
+      and qc_reasons(GOOD, tables=4, failed=3, use_tables=True)
+      == ["tables not rebuilt (3 of 4 without a grid)"])
+check("one failed table is not enough",
+      qc_reasons(GOOD, tables=1, failed=1, use_tables=True) == [])
+check("odd characters: private use, U+FFFD and control, not BREAK",
+      [_odd(c) for c in "\ue001\ufffd\x07\ufffe\x02a\u00e9"]
+      == [True, True, True, False, False, False, False])
+cell = lambda r, c: dict(row=r, col=c, text="x")  # noqa: E731
+check("a table with one row or no cells has failed",
+      table_quality([dict(cells=[cell(0, 0), cell(0, 1), cell(1, 0), cell(1, 1)]),
+                     dict(cells=[cell(0, 0), cell(0, 1)]), dict(cells=[])]) == (3, 2))
+
+# --- made-up PDFs ---------------------------------------------------------------
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    lines = [f"Line {n} of a made-up paper about the methods of a synthesis of studies."
+             for n in range(40)]
+    make_pdf(tmp / "good.pdf", [lines, lines])
+    make_scanned_pdf(tmp / "scan.pdf")
+    make_pdf(tmp / "short.pdf", [["A title only."], [""]])
+
+    q = text_quality(tmp / "good.pdf")
+    check("text PDF: numbers", q["pages"] == 2 and q["odd_chars"] == 0
+          and q["image_pages"] == 0 and q["chars_per_page"] > 1000, q)
+    row = qc_row(tmp / "good.pdf")
+    check("text PDF: ok", row["qc"] == "ok" and row["qc_reasons"] == "", row)
+    check("the row has every QC column", list(row) == QC_COLUMNS, list(row))
+    q = text_quality(tmp / "scan.pdf")
+    check("picture pages are counted", q["image_pages"] == 1.0 and q["chars"] == 0, q)
+    row = qc_row(tmp / "scan.pdf")
+    check("scanned PDF: check", row["qc"] == "check"
+          and row["qc_reasons"] == "no text layer (a scanned PDF?)", row)
+    row = qc_row(tmp / "short.pdf")
+    check("PDF with little text: check", row["qc"] == "check"
+          and row["qc_reasons"].startswith("little text"), row)
+
+    # in a batch: papers.csv has the columns, qc_review.csv the PDFs to check
+    out = tmp / "out"
+    papers = [tmp / "good.pdf", tmp / "scan.pdf", tmp / "short.pdf"]
+    batch(PROFILE, papers, out, log=None)
+    rows = {r["paper_id"]: r for r in
+            csv.DictReader(open(out / "papers.csv", encoding="utf-8-sig"))}
+    check("papers.csv has the QC columns",
+          all(c in PAPER_COLUMNS for c in QC_COLUMNS)
+          and set(QC_COLUMNS) <= set(next(iter(rows.values()))), list(rows))
+    check("papers.csv: QC for each PDF",
+          [rows[p]["qc"] for p in ("good", "scan", "short")] == ["ok", "check", "check"],
+          rows)
+    review = list(csv.DictReader(open(out / "qc_review.csv", encoding="utf-8-sig")))
+    check("qc_review.csv lists the PDFs to check",
+          sorted(r["paper_id"] for r in review) == ["scan", "short"], review)
+    check("papers to check are still in the paper x item table",
+          sorted(r["paper_id"] for r in
+                 csv.DictReader(open(out / "paper_item_table.csv", encoding="utf-8-sig")))
+          == ["good", "scan", "short"])
+
+print(f"\n{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

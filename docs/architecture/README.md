@@ -28,6 +28,7 @@ Corpus scripts, packaging, evaluation and tests:
 | Module | Does | Docs |
 |---|---|---|
 | `src/pdf_text.py` | PDF text layer -> sentences, parts, sections | [pdf.md](pdf.md) |
+| `src/pdf_quality.py` | QC flags: garbled text, scanned pages, little text, tables not rebuilt | [outputs.md](outputs.md) |
 | `src/pdf_layout.py` | character boxes: tables, figures, captions, fonts, reading order | [pdf.md](pdf.md) |
 | `src/xml_text.py` | JATS XML -> sentences (`XmlReader`) | [xml.md](xml.md) |
 | `src/table_grid.py` | table cells, headings and row labels | [tables-and-values.md](tables-and-values.md) |

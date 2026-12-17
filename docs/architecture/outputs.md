@@ -16,6 +16,20 @@ rates, the export for the viewer and the rule book.
   --accuracy with --all-parts is refused. An error in one paper is
   written in papers.csv and the batch goes on (`--stop-on-error` to stop). The profile is read once
   (run.run takes a loaded profile).
+  QC flags (decision by the user, December 2026: doubtful PDFs are read
+  as usual and marked, not left out): papers.csv gets the QC columns of
+  src/pdf_quality.py (`qc` ok / check, `qc_reasons` and the numbers)
+  for each PDF, empty for XML; qc_review.csv lists the papers with
+  `qc` = check (and files that could not be read). The tables of each
+  PDF are always collected for the check (it costs almost nothing);
+  "tables not rebuilt" is a reason only when the profile reads table
+  cells (`table_text: cells`) or values are asked for, because on the
+  check sets 23 of 194 PDFs have such tables (mostly "continued"
+  parts) that do not matter to the thematic-synthesis profile. On the
+  194 check-set PDFs no PDF is flagged (largest odd share 0.9%,
+  unmapped 0.3%, picture pages 4%, fewest characters a page 2139);
+  the limits (2%, 2%, half the pages, 300 a page) were set above that
+  spread and on made-up PDFs.
   `--tables` (decision by the user, December 2026, for later profiles
   that read values from tables, e.g. I² in a meta-analysis or the
   protocol table of a target trial emulation) writes tables.csv: one

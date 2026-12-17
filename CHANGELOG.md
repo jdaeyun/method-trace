@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- QC flags for doubtful PDFs (src/pdf_quality.py): papers.csv gets the
+  columns `qc` (ok / check), `qc_reasons` and the numbers behind them
+  (private-use and control characters, characters without a Unicode
+  map, picture pages without text, characters per page, tables and
+  tables not rebuilt); the new qc_review.csv lists the papers to check
+  by hand. The papers are read as usual; paper_item_table.csv does not
+  change. Tables not rebuilt count only for profiles that read table
+  cells.
+
 - Internal: make_map.py split in three: accuracy.py (tiers, Se / Sp,
   corrected rates, the pair correction and their intervals), map_svg.py
   (heat maps) and make_map.py (tables, groups, files). batch.py takes

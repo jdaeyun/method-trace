@@ -53,7 +53,7 @@ sub.__path__ = [str(ROOT / "annotation")]
 sys.modules["methodtrace.annotation"] = sub
 modules = ["version", "matcher", "pdf_text", "pdf_layout", "xml_text", "citations", "judge", "run", "batch",
            "export_json", "rulebook", "phrases", "paths", "table_grid", "values", "paper", "profile_options",
-           "accuracy", "map_svg", "make_map", "cli"]
+           "accuracy", "map_svg", "make_map", "pdf_quality", "cli"]
 failed = []
 for m in modules:
     try:

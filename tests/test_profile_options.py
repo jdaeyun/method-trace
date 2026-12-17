@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from errors import MethodTraceError  # noqa: E402
 from matcher import load_profile  # noqa: E402
 from profile_options import SCOPE_RULES, check_options, scope_rule  # noqa: E402
 from run import resolve_profile  # noqa: E402
@@ -74,7 +75,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         load_profile(bad)
         message = ""
-    except SystemExit as e:
+    except MethodTraceError as e:
         message = str(e)
     check("load_profile refuses it with the file and the key named",
           "bad.yaml" in message and "lookback_sentence" in message, message)

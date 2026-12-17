@@ -22,9 +22,11 @@ import contextlib
 import sys
 
 if __package__:
+    from .errors import reported
     from . import batch, export_json, make_map, phrases, rulebook, run
     from .version import __version__
 else:                                   # python src/cli.py
+    from errors import reported
     import batch
     import export_json
     import make_map
@@ -69,6 +71,7 @@ def _program_name(name, args):
         sys.argv = saved
 
 
+@reported
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if not argv or argv[0] in ("-h", "--help"):

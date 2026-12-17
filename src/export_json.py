@@ -62,11 +62,13 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.export_json
+    from .errors import MethodTraceError, reported
     from .paths import DEFAULT_ITEMS
     from .judge import (column_name, counts_supplements, found_rows, found_with_supplements,
                         judged_items, modes, supplement_item, supplement_rows)
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
+    from errors import MethodTraceError, reported  # noqa: E402
     sys.path.insert(0, str(HERE))
     from paths import DEFAULT_ITEMS  # noqa: E402
     from judge import (column_name, counts_supplements, found_rows,  # noqa: E402
@@ -229,11 +231,12 @@ def html_page(data):
     # text can end or change the script element (JSON reads \u003c as "<")
     text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     if "<script>" not in page:
-        raise SystemExit(f"{VIEWER}: no <script> tag to put the data before")
+        raise MethodTraceError(f"{VIEWER}: no <script> tag to put the data before")
     block = f'<script id="embedded-data" type="application/json">{text}</script>\n'
     return page.replace("<script>", block + "<script>", 1)
 
 
+@reported
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("folder", type=Path, help="output folder of a batch run")

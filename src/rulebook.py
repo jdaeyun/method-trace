@@ -26,12 +26,14 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.rulebook
+    from .errors import reported
     from .paths import DEFAULT_ITEMS
     from .phrases import to_regex
     from .profile_options import use_vocabularies
     from .run import resolve_profile
     from .version import __version__
 else:                           # run as a script: python src/rulebook.py
+    from errors import reported  # noqa: E402
     sys.path.insert(0, str(HERE))
     from paths import DEFAULT_ITEMS  # noqa: E402
     from phrases import to_regex  # noqa: E402
@@ -494,6 +496,7 @@ def rulebook(profile_path, items_path):
     return "\n".join(re.sub(r"[ \t]+$", "", line) for line in out) + "\n"
 
 
+@reported
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Write the rules of a profile as a rule book.")
     ap.add_argument("profile", nargs="?", default="thematic_synthesis",

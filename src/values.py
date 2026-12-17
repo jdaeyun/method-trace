@@ -134,7 +134,10 @@ class ValueReader:
             rf"|[,;]\s*\d{{2}}(?:[.·]\d)?\s?%\s*(?:CI|CrI|UI|PI|confidence\s+intervals?|"
             rf"credible\s+intervals?|uncertainty\s+intervals?|prediction\s+intervals?)"
             rf"\s*[:=,]?\s*(?P<lo2>{num}){pct}{sep}(?P<hi2>{num}){pct})", re.IGNORECASE)
-        self.range = re.compile(rf"{pct}\s*(?:to|[{DASHES}])\s*(?P<hi>{num}){pct}")
+        # a range: "to", a dash, or a hyphen with no space on either side
+        # ("0%-85%"; "40 -2" is two numbers)
+        self.range = re.compile(
+            rf"{pct}\s*(?:to|[{DASHES}]|(?<!\s)-(?!\s))\s*(?P<hi>{num}){pct}", re.IGNORECASE)
         self.unit = re.compile(r"\s?%")
 
     def read(self, text, pos, limit=None):

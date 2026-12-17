@@ -65,12 +65,14 @@ XML_SUFFIXES = {".xml", ".nxml"}
 
 
 
-def read_paper(path, tables=None, table_text="rows", pdf_reading=None):
+def read_paper(path, tables=None, table_text="rows", pdf_reading=None, quality=None):
     """Sentences of a paper: JATS XML by file name ending, PDF otherwise.
     If tables is a list, the paper's tables (with their cells) are added
     to it. table_text: how tables become sentences, "rows" or "cells"
     (profile key `table_text`; see table_grid.cell_units). pdf_reading:
-    the profile's PDF reading options (PDF_READING; ignored for XML)."""
+    the profile's PDF reading options (PDF_READING; ignored for XML).
+    quality: a dict that gets a PDF's text checks
+    (pdf_text.extract_sentences; left empty for XML)."""
     if table_text not in TABLE_TEXT:
         raise ValueError(f"table_text must be one of {', '.join(TABLE_TEXT)}, not {table_text!r}")
     if Path(path).suffix.lower() in XML_SUFFIXES:
@@ -81,7 +83,7 @@ def read_paper(path, tables=None, table_text="rows", pdf_reading=None):
     else:
         from pdf_text import extract_sentences
     return extract_sentences(path, tables=tables, table_text=table_text,
-                             pdf_reading=pdf_reading)
+                             pdf_reading=pdf_reading, quality=quality)
 
 
 TABLE_COLUMNS = ["paper_id", "table", "page", "row", "col", "row_span", "col_span",
@@ -98,21 +100,22 @@ def table_csv_rows(tables, paper_id, sha256=""):
             for t in tables for c in t["cells"]]
 
 
-def run(profile_path, pdf_path, all_parts=False, tables=None, values=None):
+def run(profile_path, pdf_path, all_parts=False, tables=None, values=None, quality=None):
     """Return (all sentences, hits). Hits are only from the parts of the paper
     listed in the profile (include_parts), unless all_parts is True.
     profile_path may also be a profile already loaded (batch runs). If
     tables is a list, the paper's tables are added to it (read_paper).
     If values is a list and the profile has `values`, the paper's value
     rows are added to it (values.extract_values; all parts, whatever
-    all_parts says, as each value entry names its own parts)."""
+    all_parts says, as each value entry names its own parts). quality:
+    see read_paper."""
     profile = (profile_path if isinstance(profile_path, dict)
                else load_profile(resolve_profile(profile_path)))
     want_values = values is not None and bool(profile.get("values"))
     if want_values and tables is None:
         tables = []
     items = read_paper(pdf_path, tables=tables, table_text=profile.get("table_text") or "rows",
-                       pdf_reading=profile.get("pdf_reading"))
+                       pdf_reading=profile.get("pdf_reading"), quality=quality)
     pdf_path = Path(pdf_path)
     meta = dict(paper_id=pdf_path.stem, file=pdf_path.name,
                 file_sha256=file_sha256(pdf_path))

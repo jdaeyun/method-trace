@@ -21,8 +21,14 @@ were set on made-up PDFs and on the spread of the check sets.
 - tables / tables_failed: tables found by layout, and those whose grid
   could not be rebuilt (no cells, or fewer than two rows or columns).
 """
+import contextlib
 import ctypes
 import unicodedata
+
+if __package__:
+    from .pdf_doc import opened
+else:
+    from pdf_doc import opened
 
 MIN_PAGE_CHARS = 200     # a page with fewer visible characters has almost no text
 IMAGE_SHARE = 0.5        # a picture over this share of the page
@@ -45,16 +51,17 @@ def _odd(ch):
 
 def text_quality(path):
     """The text-layer numbers of a PDF: pages, chars, odd_chars,
-    unmapped_chars, image_pages (shares) and chars_per_page."""
-    import pypdfium2 as pdfium
+    unmapped_chars, image_pages (shares) and chars_per_page. path: a
+    file or an open pdf_doc.PdfDoc."""
     import pypdfium2.raw as raw
-    pdf = pdfium.PdfDocument(path)
+    stack = contextlib.ExitStack()
+    doc = stack.enter_context(opened(path))
     try:
-        pages = len(pdf)
+        pages = len(doc)
         chars = odd = unmapped = counted = image_pages = 0
         for n in range(pages):
-            page = pdf[n]
-            textpage = page.get_textpage()
+            page = doc.page(n)
+            textpage = doc.textpage(n)
             text = textpage.get_text_range()
             visible = [ch for ch in text if not ch.isspace()]
             chars += len(visible)
@@ -71,7 +78,7 @@ def text_quality(path):
                     image_pages=image_pages / pages if pages else 0.0,
                     chars_per_page=chars / pages if pages else 0.0)
     finally:
-        pdf.close()
+        stack.close()
 
 
 def _has_page_picture(page, raw):
@@ -127,9 +134,11 @@ def qc_reasons(text, tables=0, failed=0, use_tables=False):
     return reasons
 
 
-def qc_row(path, tables=(), use_tables=False):
-    """The QC columns of papers.csv for one PDF (QC_COLUMNS)."""
-    text = text_quality(path)
+def qc_row(path, tables=(), use_tables=False, text=None):
+    """The QC columns of papers.csv for one PDF (QC_COLUMNS). text: the
+    paper's text_quality if already known (it is read from path if not)."""
+    if text is None:
+        text = text_quality(path)
     n, failed = table_quality(tables)
     reasons = qc_reasons(text, n, failed, use_tables)
     return dict(qc="check" if reasons else "ok", qc_reasons="; ".join(reasons),

@@ -62,7 +62,8 @@ rates, the export for the viewer and the rule book.
   QC flags (decision by the user, December 2026: doubtful PDFs are read
   as usual and marked, not left out): papers.csv gets the QC columns of
   src/pdf_quality.py (`qc` ok / check, `qc_reasons` and the numbers)
-  for each PDF, empty for XML; qc_review.csv lists the papers with
+  for each PDF, empty for XML (the text checks are made on the PDF
+  already open for the sentences, pdf_doc.py); qc_review.csv lists the papers with
   `qc` = check (and files that could not be read). The tables of each
   PDF are always collected for the check (it costs almost nothing);
   "tables not rebuilt" is a reason only when the profile reads table

@@ -14,15 +14,16 @@ with their own text for at least LINK_AGREEMENT of the links that can
 be checked (decision by the user, December 2026); otherwise they are
 left out and the paper is read as without links.
 """
+import contextlib
 import ctypes
 import re
 
 if __package__:                 # installed (pipx / pip): methodtrace.pdf_links
     from .citations import PLAIN_DIGITS, expand
-    from .pdf_layout import page_lines
+    from .pdf_doc import opened
 else:                           # run as a script
     from citations import PLAIN_DIGITS, expand
-    from pdf_layout import page_lines
+    from pdf_doc import opened
 
 LINK_AGREEMENT = 0.8   # share of checkable links that must agree with their text
 CONTEXT = 30           # characters kept before and after a link's text
@@ -76,16 +77,18 @@ def read_links(path):
     before / after (text around it on its lines), name (of the
     destination, or ""), dest_page (from 1) and dest_x / dest_y (None
     when the destination gives no point); lines: page_lines of each
-    page (pdf_layout.Line), for resolve_targets."""
-    import pypdfium2 as pdfium
+    page (pdf_layout.Line), for resolve_targets. path: a file or an
+    open pdf_doc.PdfDoc (whose lines are then not read again)."""
     import pypdfium2.raw as raw
-    pdf = pdfium.PdfDocument(path)
+    stack = contextlib.ExitStack()
+    doc = stack.enter_context(opened(path))
+    pdf = doc.pdf
     try:
         names = named_destinations(pdf, raw)
         links, all_lines = [], []
         for n in range(len(pdf)):
-            page = pdf[n]
-            lines = page_lines(page.get_textpage())
+            page = doc.page(n)
+            lines = doc.lines(n)
             all_lines.append(lines)
             pos, link = ctypes.c_int(0), raw.FPDF_LINK()
             while raw.FPDFLink_Enumerate(page.raw, ctypes.byref(pos), ctypes.byref(link)):
@@ -107,7 +110,7 @@ def read_links(path):
                     dest_y=xyz[1].value if has[1].value else None, **found))
         return links, all_lines
     finally:
-        pdf.close()
+        stack.close()
 
 
 def _text_in(lines, rect):

@@ -10,8 +10,9 @@ versions.
 - Long functions split into helpers, with no change in behaviour:
   `citations.citation_rows` (reference targets, tool mask, where a
   sentence cites an item, the row), `map_svg.heatmap_svg` (scale,
-  cells, legend) and `export_json.export` (values, rows, evidence,
-  results). Output is unchanged on the check sets.
+  cells, legend), `export_json.export` (values, rows, evidence,
+  results) and `batch.batch` (output folder check, each paper's files,
+  each paper's judgement). Output is unchanged on the check sets.
 - Library functions (load_profile, resolve_profile, load_accuracy,
   find_papers, batch, make_map and others) raise `MethodTraceError`, a
   ValueError, for wrong input instead of ending the program

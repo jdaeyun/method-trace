@@ -227,22 +227,7 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
                     items_version=str(items_file.get("version", "")))
     ids = paper_ids(papers)
     out = Path(out)
-    # hits files of papers not in this run (an output folder used again)
-    # would be read by compare.py as papers of this run
-    for folder in ("hits", "supplement_hits"):
-        old = sorted(p.stem for p in (out / folder).glob("*.csv")
-                     if p.stem not in set(ids.values())) if (out / folder).is_dir() else []
-        if old:
-            raise MethodTraceError(f"{out / folder} has hits files of papers not in this run "
-                                   f"({', '.join(old[:5])}{' ...' if len(old) > 5 else ''}). "
-                                   f"Use an empty output folder.")
-    if supplements is not None and not Path(supplements).is_dir():
-        raise MethodTraceError(f"Supplements folder not found: {supplements}")
-    (out / "hits").mkdir(parents=True, exist_ok=True)
-    if supplements is not None:
-        (out / "supplement_hits").mkdir(parents=True, exist_ok=True)
-    if sentences_too:
-        (out / "sentences").mkdir(parents=True, exist_ok=True)
+    _prepare_output(out, ids, supplements, sentences_too)
 
     paper_rows, item_rows, table = [], [], []
     values_too = bool(profile.get("values"))
@@ -278,15 +263,7 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
                 cell_out.write(table_csv_rows(tables, pid, sha))
             if values_too and not error:
                 value_out.write([dict(v, paper_id=pid) for v in values])
-            with open(out / "hits" / f"{pid}.csv", "w", encoding="utf-8-sig", newline="") as f:
-                write_csv(rows, f)
-            if sentences_too:
-                with open(out / "sentences" / f"{pid}.csv", "w", encoding="utf-8-sig",
-                          newline="") as f:
-                    w = csv.DictWriter(f, fieldnames=["page", "part", "section", "is_heading",
-                                                      "sentence"], extrasaction="ignore")
-                    w.writeheader()
-                    w.writerows(sentences)
+            _write_paper_files(out, pid, rows, sentences if sentences_too else None)
             if not error and not sentences:
                 error = "no text found (a scanned PDF, or XML without body text)"
             methods = any(x["part"] == "methods" for x in sentences)
@@ -305,24 +282,9 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
                 methods_words=methods_words(sentences), hits=len(rows), error=error,
                 all_parts="yes" if all_parts else "no", file_sha256=sha, **supp_cols,
                 **quality(path, is_pdf, error, tables, use_tables, checks), **versions))
-            line = dict(paper_id=pid)
-            in_supp = (judge(supp_rows, supplement_items) if supp_rows is not None
-                       else [(None, None, None)] * len(columns))
-            for (item, mode, found), (_, _, supp) in zip(judge(rows, items), in_supp):
-                col = column_name(item, mode)
-                if error:
-                    line[col] = ""
-                    continue
-                if supp and counts_supplements(item):
-                    # a PRISMA checklist or flow diagram given as a file
-                    found = found + supplement_rows(supp)
-                line[col] = 1 if found else 0
-                item_rows.append(dict(paper_id=pid, item_id=item["id"], mode=mode,
-                                      found="yes" if found else "no", tier=tier_of[col],
-                                      hit_rows=len(found),
-                                      evidence=evidence(found),
-                                      in_supplement="" if supp is None else ("yes" if supp else "no"),
-                                      supplement_evidence=evidence(supp or []), **versions))
+            line, judged = _judge_paper(pid, rows, supp_rows, error, items, supplement_items,
+                                        len(columns), tier_of, versions)
+            item_rows += judged
             table.append(line)
             if log and (n % 25 == 0 or n == len(papers)):
                 log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
@@ -338,6 +300,67 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     _write(out / "paper_item_table.csv", ["paper_id"] + columns, table)
     _write(out / "item_tiers.csv", TIER_COLUMNS, tiers)
     return paper_rows, item_rows, table
+
+
+def _prepare_output(out, ids, supplements, sentences_too):
+    """Check the output folder and make its subfolders. Hits files of
+    papers not in this run (an output folder used again) would be read
+    by compare.py as papers of this run, so they stop the run."""
+    for folder in ("hits", "supplement_hits"):
+        old = sorted(p.stem for p in (out / folder).glob("*.csv")
+                     if p.stem not in set(ids.values())) if (out / folder).is_dir() else []
+        if old:
+            raise MethodTraceError(f"{out / folder} has hits files of papers not in this run "
+                                   f"({', '.join(old[:5])}{' ...' if len(old) > 5 else ''}). "
+                                   f"Use an empty output folder.")
+    if supplements is not None and not Path(supplements).is_dir():
+        raise MethodTraceError(f"Supplements folder not found: {supplements}")
+    (out / "hits").mkdir(parents=True, exist_ok=True)
+    if supplements is not None:
+        (out / "supplement_hits").mkdir(parents=True, exist_ok=True)
+    if sentences_too:
+        (out / "sentences").mkdir(parents=True, exist_ok=True)
+
+
+def _write_paper_files(out, pid, rows, sentences=None):
+    """OUT/hits/PAPER.csv, and OUT/sentences/PAPER.csv if sentences is a
+    list (--sentences)."""
+    with open(out / "hits" / f"{pid}.csv", "w", encoding="utf-8-sig", newline="") as f:
+        write_csv(rows, f)
+    if sentences is not None:
+        with open(out / "sentences" / f"{pid}.csv", "w", encoding="utf-8-sig",
+                  newline="") as f:
+            w = csv.DictWriter(f, fieldnames=["page", "part", "section", "is_heading",
+                                              "sentence"], extrasaction="ignore")
+            w.writeheader()
+            w.writerows(sentences)
+
+
+def _judge_paper(pid, rows, supp_rows, error, items, supplement_items, n_columns, tier_of,
+                 versions):
+    """(row of the paper x item table, rows of paper_items.csv) for one
+    paper. A paper that could not be read has empty cells and no item
+    rows. supp_rows: the supplements' hit rows, or None (no folder)."""
+    line = dict(paper_id=pid)
+    item_rows = []
+    in_supp = (judge(supp_rows, supplement_items) if supp_rows is not None
+               else [(None, None, None)] * n_columns)
+    for (item, mode, found), (_, _, supp) in zip(judge(rows, items), in_supp):
+        col = column_name(item, mode)
+        if error:
+            line[col] = ""
+            continue
+        if supp and counts_supplements(item):
+            # a PRISMA checklist or flow diagram given as a file
+            found = found + supplement_rows(supp)
+        line[col] = 1 if found else 0
+        item_rows.append(dict(paper_id=pid, item_id=item["id"], mode=mode,
+                              found="yes" if found else "no", tier=tier_of[col],
+                              hit_rows=len(found),
+                              evidence=evidence(found),
+                              in_supplement="" if supp is None else ("yes" if supp else "no"),
+                              supplement_evidence=evidence(supp or []), **versions))
+    return line, item_rows
 
 
 def read_supplements(profile, root, pid, path, stop_on_error=False):

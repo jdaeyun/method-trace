@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- QC flags for doubtful PDFs (src/pdf_quality.py): papers.csv gets the
+  columns `qc` (ok / check), `qc_reasons` and the numbers behind them
+  (private-use and control characters, characters without a Unicode
+  map, picture pages without text, characters per page, tables and
+  tables not rebuilt); the new qc_review.csv lists the papers to check
+  by hand. The papers are read as usual; paper_item_table.csv does not
+  change. Tables not rebuilt count only for profiles that read table
+  cells.
+
 - PDF citations from internal links (decision by the user): with
   `pdf_reading: {link_citations: true}` (off by default), a citation
   linked to the reference list counts for that entry (src/pdf_links.py,

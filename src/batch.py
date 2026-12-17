@@ -11,7 +11,14 @@ INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
 - papers.csv: one row per paper: file, input type, number of sentences,
   whether a Methods part was found, the number of words in the Methods
   part, the number of hits, the versions, and the error if the paper
-  could not be read.
+  could not be read. For PDFs also the quality checks of
+  src/pdf_quality.py: qc (ok / check), the reasons, and the numbers
+  behind them (odd and unmapped characters, scanned pages, characters
+  a page, tables and tables without a grid).
+- qc_review.csv: the papers to check by hand: PDFs whose quality
+  checks found a reason, and papers that could not be read. They are
+  read and counted as usual (decision by the user); this is the queue
+  for a person.
 - paper_items.csv: one row per paper, item and mode, with found (yes / no),
   the number of hit rows and the evidence (each hit sentence with its
   part and section), so a person can check every judgement.
@@ -59,6 +66,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .judge import column_name, judge, judged_items, modes
     from .accuracy import item_tiers, load_accuracy
     from .matcher import load_profile, write_csv
+    from .pdf_quality import QC_COLUMNS, qc_row
     from .pdf_text import file_sha256
     from .paths import DEFAULT_ITEMS
     from .run import TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run, table_csv_rows
@@ -69,6 +77,7 @@ else:                           # run as a script: python src/batch.py
     from judge import column_name, judge, judged_items, modes  # noqa: E402
     from accuracy import item_tiers, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
+    from pdf_quality import QC_COLUMNS, qc_row  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
     from paths import DEFAULT_ITEMS  # noqa: E402
     from run import (TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run,  # noqa: E402
@@ -80,7 +89,8 @@ SUFFIXES = XML_SUFFIXES | {".pdf"}
 
 PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
                  "methods_words", "hits", "error", "all_parts", "tool_version",
-                 "profile_version", "items_version", "file_sha256"]
+                 "profile_version", "items_version", "file_sha256"] + QC_COLUMNS
+QC_REVIEW_COLUMNS = ["paper_id", "file", "input_type", "error"] + QC_COLUMNS
 ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "tier", "hit_rows", "evidence",
                 "tool_version", "profile_version", "items_version"]
 TIER_COLUMNS = ["column", "item_id", "tier", "se", "sp", "ppv", "ref_positives",
@@ -209,10 +219,15 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     person = {i["id"] for i in items_file["items"] if i.get("person_decides")}
     tiers = item_tiers(columns, accuracy, person)
     tier_of = {t["column"]: t["tier"] for t in tiers}
+    # the profile reads table cells: tables without a grid are a QC reason
+    use_tables = values_too or profile.get("table_text") == "cells"
     start = time.time()
     for n, path in enumerate(papers, 1):
         pid = ids[path]
-        tables = [] if tables_too else None
+        is_pdf = path.suffix.lower() not in XML_SUFFIXES
+        # the tables of a PDF are always taken (the QC counts those without
+        # a grid); it does not change the sentences
+        tables = [] if tables_too or is_pdf else None
         values = [] if values_too else None
         sentences, rows, error = read_one(profile, path, all_parts, stop_on_error, tables,
                                           values)
@@ -234,10 +249,11 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
         methods = any(x["part"] == "methods" for x in sentences)
         paper_rows.append(dict(
             paper_id=pid, file=str(path),
-            input_type="xml" if path.suffix.lower() in XML_SUFFIXES else "pdf",
+            input_type="pdf" if is_pdf else "xml",
             sentences=len(sentences), methods_found="yes" if methods else "no",
             methods_words=methods_words(sentences), hits=len(rows), error=error,
-            all_parts="yes" if all_parts else "no", file_sha256=file_sha256(path), **versions))
+            all_parts="yes" if all_parts else "no", file_sha256=file_sha256(path),
+            **quality(path, is_pdf, error, tables, use_tables), **versions))
         line = dict(paper_id=pid)
         for item, mode, found in judge(rows, items):
             col = column_name(item, mode)
@@ -254,6 +270,8 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
             log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
 
     _write(out / "papers.csv", PAPER_COLUMNS, paper_rows)
+    _write(out / "qc_review.csv", QC_REVIEW_COLUMNS,
+           [{k: r[k] for k in QC_REVIEW_COLUMNS} for r in paper_rows if r["qc"] == "check"])
     _write(out / "paper_items.csv", ITEM_COLUMNS, item_rows)
     _write(out / "paper_item_table.csv", ["paper_id"] + columns, table)
     _write(out / "item_tiers.csv", TIER_COLUMNS, tiers)
@@ -262,6 +280,21 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     if values_too:
         _write(out / "values.csv", VALUE_COLUMNS, value_rows)
     return paper_rows, item_rows, table
+
+
+def quality(path, is_pdf, error, tables, use_tables):
+    """The QC columns of papers.csv (pdf_quality.qc_row): for a PDF that
+    was read, its checks; a paper that could not be read is always to
+    be checked; XML has no checks (qc empty)."""
+    empty = {k: "" for k in QC_COLUMNS}
+    if error:
+        return dict(empty, qc="check", qc_reasons=f"not read: {error}")
+    if not is_pdf:
+        return empty
+    try:
+        return qc_row(path, tables or [], use_tables)
+    except Exception as e:                       # noqa: BLE001
+        return dict(empty, qc="check", qc_reasons=f"quality check failed: {type(e).__name__}")
 
 
 def _write(path, columns, rows):
@@ -305,9 +338,11 @@ def main(argv=None):
                              stop_on_error=args.stop_on_error, tables_too=args.tables)
     errors = sum(bool(r["error"]) for r in paper_rows)
     no_methods = sum(r["methods_found"] == "no" and not r["error"] for r in paper_rows)
+    to_check = sum(r["qc"] == "check" and not r["error"] for r in paper_rows)
     print(f"{len(paper_rows)} papers, {errors} not read, {no_methods} without a Methods "
           f"part (check these: their hits come only from the part before the first "
-          f"heading). Output in {args.out}.")
+          f"heading), {to_check} PDFs to check by hand (qc_review.csv). "
+          f"Output in {args.out}.")
 
 
 if __name__ == "__main__":

@@ -258,7 +258,17 @@ The output folder gets:
 - `papers.csv`: one row per paper: input type, number of sentences,
   whether a Methods part was found, words in the Methods part, number of
   hits, versions, and the error if the file could not be read (the batch
-  goes on);
+  goes on). For PDFs it also has QC columns: `qc` (ok / check),
+  `qc_reasons`, and the numbers behind them (share of private-use or
+  control characters, share of characters without a Unicode map, share
+  of pages that are pictures without text, characters per page, tables
+  found and tables whose grid could not be rebuilt);
+- `qc_review.csv`: the papers to check by hand: PDFs whose QC numbers
+  pass a limit (no text layer, scanned pages, little text, garbled
+  text; tables not rebuilt only for profiles that read table cells) and
+  files that could not be read. These papers are still read and are in
+  the other files as usual. The limits are tuning numbers, not measured
+  error rates;
 - `paper_items.csv`: one row per paper, item and mode, with `found`
   (yes / no) and the evidence sentences (with part and section), so a
   person can check each result;

@@ -874,7 +874,7 @@ def outline_titles(path):
     (1-based), empty if the page is not known}. Many publishers' PDFs
     have one; it names the headings."""
     import pypdfium2 as pdfium
-    titles = {}
+    titles, pdf = {}, None
     try:
         pdf = pdfium.PdfDocument(path)
         for item in pdf.get_toc():
@@ -888,6 +888,9 @@ def outline_titles(path):
                 pages.add(index + 1)
     except Exception:
         return {}
+    finally:
+        if pdf is not None:     # free the document now, not at garbage collection
+            pdf.close()
     return titles
 
 

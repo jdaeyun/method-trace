@@ -337,5 +337,15 @@ try:
 except SystemExit as e:
     check("reference ids: none in common stops", "no paper id" in str(e), str(e))
 
+# rounding left a cell a hair below 0, and pair_measures failed on its
+# square root (review 8)
+from accuracy import pair_measures  # noqa: E402
+cells = corrected_pair([0.10862143939679048, 0.4488357518144726, 0.42801799796212886,
+                        0.014524810826608081],
+                       0.5127229304967305, 0.7707062363967483, 0.9695745813892553,
+                       0.6906021188441063)
+check("corrected pair: no cell below 0, phi computable",
+      min(cells) >= 0 and "phi" in pair_measures(*cells), cells)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

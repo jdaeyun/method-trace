@@ -33,7 +33,8 @@ rates, the export for the viewer and the rule book.
   PRISMA, decision by the user, December 2026): their supplement hits
   with supplement_cue "yes" (judge.supplement_rows) count as found and
   are in the evidence. supplements.mark_cues sets supplement_cue from
-  the profile entry's `supplement_pattern` (a sentence-level pattern:
+  the profile entry's `supplement_pattern` (of each entry with the
+  row's name) (a sentence-level pattern:
   checklist title, printed source line, figure caption at the start of
   the sentence); supplement_hits/ has the column (SUPPLEMENT_COLUMNS).
   On the PMC papers with media, the pattern keeps the 10 PRISMA
@@ -48,7 +49,8 @@ rates, the export for the viewer and the rule book.
   Readers: docx/pptx and xlsx from the XML in the zip (standard
   library), PDF through pdf_text.extract_sentences (parts set to
   "supplement"), .txt, old Office formats through LibreOffice when it
-  is installed (a separate process; otherwise "not read"); images are
+  is installed (a separate process with its own user profile, so
+  conversions can run at the same time; otherwise "not read"); images are
   not read (OCR on hold, decision by the user, December 2026); peer
   review files are left out. corpus/media_text.py uses the same readers
   and adds OCR. On the PMC check papers every item a person had found

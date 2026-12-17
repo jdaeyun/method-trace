@@ -77,10 +77,14 @@ of the text and tables.
   Rules agreed with the user: the first number after the name in the
   same clause (clause_delimiters), at most `window` words between;
   numbers before the name are not taken; other name matches and
-  numbered citations "[27]" are masked; an interval level ("95% CI")
-  is skipped; an interval right after the number (brackets, or after
-  "," / ";" + "95% CI", which may cross a clause delimiter) gives
-  lower / upper; "0% to 85%" is a range (value empty). `relation` = a
+  numbered citations "[27]" are masked (but not two whole numbers in
+  square brackets right after a value that lies between them: "75%
+  [60-85]" is an interval, "0.8 [3, 4]" a citation); an interval level
+  ("95% CI", "95 % Confidence"; any case) is skipped; an interval right
+  after the number (brackets, or after "," / ";" + a level such as "95%
+  CI", "95.0% PI", which may cross a clause delimiter; labels in any
+  case) gives lower / upper; "0% to 85%", "0%–85%" and "0%-85%" (a
+  hyphen with no space on either side) are ranges (value empty). `relation` = a
   comparison sign right before the number, or words before it given as
   the sign (`RELATION_WORDS`: "greater than" >, "at least" >=, "no more
   than" <=, "approximately" ~; December 2026, decision by the user);

@@ -15,13 +15,16 @@ clause (not past a clause delimiter of the profile or the end of the
 sentence), with at most `window` words between them ("I2 = 75%",
 "I2 of 80%", "I2 was 0.45"). A number before the name is not taken,
 nor a numbered citation in square brackets ("I2 statistic [27]"),
-nor the level of an interval ("95% CI").
+nor the level of an interval ("95% CI", any case). Two whole numbers
+in square brackets right after a value that lies between them are an
+interval, not a citation ("75% [60-85]").
 Other matches of the name are masked first, so the "2" of a second
 "I2" is not a value. Right after the number may come an interval in
 brackets ("(95% CI 60-85)", "[0.7, 0.9]") or after a comma or
 semicolon ("75%, 95% CI 60 to 85", "48%; 95% CI 20-70", across a
-clause delimiter): lower and upper. "from 0% to 85%" (number to
-number) is a range: value empty, lower and upper given. `relation` is
+clause delimiter): lower and upper. "from 0% to 85%", "0%-85%"
+(number to number; a hyphen only with no space on either side) is a
+range: value empty, lower and upper given. `relation` is
 the comparison written right before the number ("I2 > 50%": a
 bound or cut-off, not an estimate; "=" when written): a sign as
 written, or words given as a sign (RELATION_WORDS: "greater than" >,
@@ -63,6 +66,10 @@ DASHES = "\u2013\u2014\u2012"
 # a numbered citation ("[27]", "[75, 76]", "[3-5]"): whole numbers only, so
 # an interval in square brackets ("[0.7, 0.9]", "[95% CI ...]") is kept
 CITATION = re.compile(r"\[\s*\d+(?:\s*[,\u2013\u2014-]\s*\d+)*\s*\]")
+# ... unless it is an interval of whole numbers right after a value that
+# lies inside it ("75% [60-85]"); "0.8 [3, 4]" stays a citation
+WHOLE_INTERVAL = re.compile(r"\[\s*(\d+)\s*[-,\u2013\u2014]\s*(\d+)\s*\]")
+VALUE_BEFORE = re.compile(r"(?<![\w.])(\d+(?:[.·]\d+)?)\s?%?\s*$")
 # a comparison sign written right before the number ("I2 > 50%"): the
 # value is then a bound or a cut-off, not an estimate (column relation)
 RELATION = re.compile(r"(<=|>=|[<>\u2264\u2265=\u2248~])\s*$")
@@ -127,9 +134,13 @@ class ValueReader:
         # an interval right after the value: in brackets, or after ", 95% CI"
         self.interval = re.compile(
             rf"{pct}\s*(?:[(\[]\s*{label}(?P<lo>{num}){pct}{sep}(?P<hi>{num}){pct}\s*[)\]]"
-            rf"|[,;]\s*\d{{2}}\s?%\s*(?:CI|CrI|confidence\s+intervals?)\s*[:=,]?\s*"
-            rf"(?P<lo2>{num}){pct}{sep}(?P<hi2>{num}){pct})")
-        self.range = re.compile(rf"{pct}\s*(?:to|[{DASHES}])\s*(?P<hi>{num}){pct}")
+            rf"|[,;]\s*\d{{2}}(?:[.·]\d)?\s?%\s*(?:CI|CrI|UI|PI|confidence\s+intervals?|"
+            rf"credible\s+intervals?|uncertainty\s+intervals?|prediction\s+intervals?)"
+            rf"\s*[:=,]?\s*(?P<lo2>{num}){pct}{sep}(?P<hi2>{num}){pct})", re.IGNORECASE)
+        # a range: "to", a dash, or a hyphen with no space on either side
+        # ("0%-85%"; "40 -2" is two numbers)
+        self.range = re.compile(
+            rf"{pct}\s*(?:to|[{DASHES}]|(?<!\s)-(?!\s))\s*(?P<hi>{num}){pct}", re.IGNORECASE)
         self.unit = re.compile(r"\s?%")
 
     def read(self, text, pos, limit=None):
@@ -165,7 +176,7 @@ class ValueReader:
 
 
 LEVEL = re.compile(r"\s?%\s*(?:CI|CrI|UI|PI|C\.I\.|confidence|credible|prediction|"
-                   r"uncertainty)\b")
+                   r"uncertainty)\b", re.IGNORECASE)
 WORD = re.compile(r"[^\W\d_]+")
 
 
@@ -193,7 +204,8 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
     # mask every name match, so its own digits are not values, and
     # numbered citations ("I2 statistic [27]")
     masked = list(text)
-    for span in [n.span() for n in names] + [c.span() for c in CITATION.finditer(text)]:
+    citations = [c.span() for c in CITATION.finditer(text) if not interval_after_value(text, c)]
+    for span in [n.span() for n in names] + citations:
         for i in range(*span):
             masked[i] = " "
     masked = "".join(masked)
@@ -211,6 +223,16 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
         used.add(v["start"])
         out.append(((n.start(), n.end()), v))
     return out
+
+
+def interval_after_value(text, citation):
+    """True if a CITATION match is an interval of whole numbers right
+    after a value inside it ("75% [60-85]", "75 [60, 85]")."""
+    m = WHOLE_INTERVAL.fullmatch(citation.group(0))
+    v = VALUE_BEFORE.search(text, max(0, citation.start() - 20), citation.start())
+    if not m or not v:
+        return False
+    return int(m.group(1)) <= to_float(v.group(1)) <= int(m.group(2))
 
 
 def relation_span(text, start):

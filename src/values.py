@@ -131,8 +131,9 @@ class ValueReader:
         # an interval right after the value: in brackets, or after ", 95% CI"
         self.interval = re.compile(
             rf"{pct}\s*(?:[(\[]\s*{label}(?P<lo>{num}){pct}{sep}(?P<hi>{num}){pct}\s*[)\]]"
-            rf"|[,;]\s*\d{{2}}\s?%\s*(?:CI|CrI|confidence\s+intervals?)\s*[:=,]?\s*"
-            rf"(?P<lo2>{num}){pct}{sep}(?P<hi2>{num}){pct})")
+            rf"|[,;]\s*\d{{2}}(?:[.·]\d)?\s?%\s*(?:CI|CrI|UI|PI|confidence\s+intervals?|"
+            rf"credible\s+intervals?|uncertainty\s+intervals?|prediction\s+intervals?)"
+            rf"\s*[:=,]?\s*(?P<lo2>{num}){pct}{sep}(?P<hi2>{num}){pct})", re.IGNORECASE)
         self.range = re.compile(rf"{pct}\s*(?:to|[{DASHES}])\s*(?P<hi>{num}){pct}")
         self.unit = re.compile(r"\s?%")
 
@@ -169,7 +170,7 @@ class ValueReader:
 
 
 LEVEL = re.compile(r"\s?%\s*(?:CI|CrI|UI|PI|C\.I\.|confidence|credible|prediction|"
-                   r"uncertainty)\b")
+                   r"uncertainty)\b", re.IGNORECASE)
 WORD = re.compile(r"[^\W\d_]+")
 
 

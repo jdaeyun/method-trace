@@ -15,13 +15,16 @@ clause (not past a clause delimiter of the profile or the end of the
 sentence), with at most `window` words between them ("I2 = 75%",
 "I2 of 80%", "I2 was 0.45"). A number before the name is not taken,
 nor a numbered citation in square brackets ("I2 statistic [27]"),
-nor the level of an interval ("95% CI").
+nor the level of an interval ("95% CI", any case). Two whole numbers
+in square brackets right after a value that lies between them are an
+interval, not a citation ("75% [60-85]").
 Other matches of the name are masked first, so the "2" of a second
 "I2" is not a value. Right after the number may come an interval in
 brackets ("(95% CI 60-85)", "[0.7, 0.9]") or after a comma or
 semicolon ("75%, 95% CI 60 to 85", "48%; 95% CI 20-70", across a
-clause delimiter): lower and upper. "from 0% to 85%" (number to
-number) is a range: value empty, lower and upper given. `relation` is
+clause delimiter): lower and upper. "from 0% to 85%", "0%-85%"
+(number to number; a hyphen only with no space on either side) is a
+range: value empty, lower and upper given. `relation` is
 the comparison written right before the number ("I2 > 50%": a
 bound or cut-off, not an estimate; "=" when written): a sign as
 written, or words given as a sign (RELATION_WORDS: "greater than" >,

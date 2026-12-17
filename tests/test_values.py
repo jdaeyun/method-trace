@@ -42,6 +42,14 @@ cases = [
     ("interval after a comma", "I2 was 64%, 95% CI 40 to 79.",
      [("64", "40", "79", "%", "64%, 95% CI 40 to 79")]),
     ("range from to", "I2 values ranged from 0% to 85%.", [("", "0", "85", "%", "0% to 85%")]),
+    ("whole-number interval in square brackets", "I2 = 75% [60–85] in all.",
+     [("75", "60", "85", "%", "75% [60–85]")]),
+    ("interval labels ignore case", "I2 was 40% (95% ci 20 to 60).",
+     [("40", "20", "60", "%", "40% (95% ci 20 to 60)")]),
+    ("prediction interval after a comma, level with a decimal", "I2 was 40%, 95.0% PI 10–70.",
+     [("40", "10", "70", "%", "40%, 95.0% PI 10–70")]),
+    ("range with a hyphen", "I2 ranged 0%-85%.", [("", "0", "85", "%", "0%-85%")]),
+    ("a spaced hyphen is not a range", "I2 was 40 -2 here.", [("40", "", "", "", "40")]),
     ("middle dot decimal", "I2 = 0·45 in the subgroup.", [("0.45", "", "", "", "0·45")]),
     ("number before the name is not taken", "A 75% I2 was seen.", []),
     ("too many words between",
@@ -60,6 +68,13 @@ check("a numbered citation is not a value",
       values("We used the I2 statistic [27] and I2 = 40%.") == [("40", "", "", "%", "40%")]
       and values("Heterogeneity was assessed with I2 [3, 4].") == [],
       values("We used the I2 statistic [27] and I2 = 40%."))
+check("a whole-number bracket that does not hold the value is a citation",
+      values("I2 was 0.8 [3, 4].") == [("0.8", "", "", "", "0.8")]
+      and values("I2 = 75% [3-5].") == [("75", "", "", "%", "75%")],
+      (values("I2 was 0.8 [3, 4]."), values("I2 = 75% [3-5].")))
+check("the level of an interval is skipped whatever its case",
+      values("I2 at the 95% Confidence level: 40%.") == [("40", "", "", "%", "40%")],
+      values("I2 at the 95% Confidence level: 40%."))
 rel = extract_values([dict(page=1, part="results", section="", sentence="An I2 > 50% was high and I2 = 30% low; I2 \u2265 94.7 in all; I2 of 12%.")], [], PROFILE)
 check("relation: the sign before the number",
       [r["relation"] for r in rel] == [">", "=", "\u2265", ""], [(r["relation"], r["value"]) for r in rel])

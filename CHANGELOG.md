@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- values: two whole numbers in square brackets right after a value
+  that lies between them are an interval, not a numbered citation
+  ("75% [60-85]" lost its lower and upper); interval labels and levels
+  are read in any case ("95% ci", "95% Confidence"), and "UI", "PI" and
+  a level with a decimal ("95.0% CI") are read after a comma too; a
+  hyphen with no space on either side is a range ("0%-85%"). The
+  bundled profile has no values; with I2 and kappa entries the values
+  on the check sets are unchanged.
 - PDF link citations (`pdf_reading.link_citations`): the citation's
   offset and text are taken from the sentence, brackets included
   ("[12]", "(Tong, 2007)"). The offset was that of the first letter or

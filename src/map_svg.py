@@ -47,19 +47,7 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
     label_w = max(230, int(longest) + 16)
     height = top + n * cell + int(longest * 0.87) + 70
     by_pair = {(p["item_a"], p["item_b"]): p for p in pairs}
-    values = [float(p[key]) for p in pairs if p[key]]
-    if phi:
-        vmax = max([abs(v) for v in values] + [0.05])
-        what = ("Phi between two items, corrected for the measured error (pairs in tier "
-                "auto or map)" if corrected else "Phi between the tool's findings of two items")
-        subtitle = (f"{what}: blue = reported together more often than if independent, red = "
-                    f"less often (-{vmax:.2f} to +{vmax:.2f}). Hover a cell for the counts.")
-    else:
-        vmax = max(values) if values and max(values) > 0 else 1.0
-        what = ("Share of papers reporting both items, corrected for the measured error "
-                "(pairs of items in tier auto or map)" if corrected else
-                "Share of papers in which the tool found both items")
-        subtitle = f"{what} (darker = more; 0 to {vmax:.0%}). Hover a cell for the counts."
+    vmax, subtitle = _scale(pairs, key, corrected, phi)
     # wide enough for the grid, the subtitle and the legend (a small table
     # would cut them off); about 6.2 px a character at 11 px
     # the phi legend has both arms and the midpoint, and its end label
@@ -86,40 +74,8 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
         out.append(f"<text x='{label_w - 6}' y='{y + cell / 2 + 4}' text-anchor='end' "
                    f"fill='{TEXT}'>{html.escape(a)}</text>")
         for j, b in enumerate(columns[:i]):
-            p = by_pair.get((b, a)) or by_pair.get((a, b))
             x = label_w + j * cell
-            if p is None or not p["papers"]:
-                color, tip = EMPTY, f"{b} + {a}: no papers"
-            else:
-                a_only = p["b_only"] if (b, a) in by_pair else p["a_only"]
-                b_only = p["a_only"] if (b, a) in by_pair else p["b_only"]
-                tip = (f"{b} + {a}: tool found both in {p['both']} of {p['papers']} papers "
-                       f"({float(p['share_both']):.0%}); {a} only {a_only}, {b} only {b_only}; "
-                       f"phi {p['phi'] or '-'}")
-                if corrected and p["corrected_share_both"]:
-                    tip += (f". Corrected: both in {float(p['corrected_share_both']):.0%} "
-                            f"(95% interval {p['corrected_share_both_ci_low'] or '-'} to "
-                            f"{p['corrected_share_both_ci_high'] or '-'}), "
-                            f"phi {p['corrected_phi'] or '-'} "
-                            f"(95% interval {p['corrected_phi_ci_low'] or '-'} to "
-                            f"{p['corrected_phi_ci_high'] or '-'})")
-                estimable = all(p.get(t) in ("auto", "map") for t in ("tier_a", "tier_b"))
-                if corrected and not p[key] and not p["corrected_share_both"]:
-                    color = "url(#na)"
-                    tip += (". Not corrected: the correction could not be computed."
-                            if estimable else ". Not corrected: an item is not in tier auto or map.")
-                elif phi and not p[key]:
-                    color = "url(#na)"
-                    tip += (". Corrected phi not defined (an item's corrected rate is 0 or 1)."
-                            if corrected else
-                            ". Phi not defined (an item found in all or no papers).")
-                elif phi:
-                    color = phi_color(float(p[key]), vmax)
-                elif float(p[key]) > 0:
-                    v = float(p[key])
-                    color = RAMP[min(len(RAMP) - 1, int(v / vmax * (len(RAMP) - 1) + 0.5))]
-                else:
-                    color = EMPTY
+            color, tip = _cell(by_pair, a, b, key, corrected, phi, vmax)
             out.append(f"<rect x='{x + gap / 2}' y='{y + gap / 2}' width='{cell - gap}' "
                        f"height='{cell - gap}' rx='2' fill='{color}'><title>"
                        f"{html.escape(tip)}</title></rect>")
@@ -128,8 +84,67 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
         x = label_w + j * cell + cell / 2 + 4
         out.append(f"<text x='{x}' y='{base}' transform='rotate(-60 {x} {base})' "
                    f"text-anchor='end' fill='{TEXT}'>{html.escape(b)}</text>")
-    # legend: grey = 0, then the ramp from light to dark; hatched = not corrected
-    ly = height - 34
+    out += _legend(height - 34, vmax, corrected, phi, hatched)
+    out.append("</svg>")
+    return "\n".join(out)
+
+
+def _scale(pairs, key, corrected, phi):
+    """(vmax, subtitle): the top of the color scale, and the line under
+    the title that says what the colors show."""
+    values = [float(p[key]) for p in pairs if p[key]]
+    if phi:
+        vmax = max([abs(v) for v in values] + [0.05])
+        what = ("Phi between two items, corrected for the measured error (pairs in tier "
+                "auto or map)" if corrected else "Phi between the tool's findings of two items")
+        return vmax, (f"{what}: blue = reported together more often than if independent, red = "
+                      f"less often (-{vmax:.2f} to +{vmax:.2f}). Hover a cell for the counts.")
+    vmax = max(values) if values and max(values) > 0 else 1.0
+    what = ("Share of papers reporting both items, corrected for the measured error "
+            "(pairs of items in tier auto or map)" if corrected else
+            "Share of papers in which the tool found both items")
+    return vmax, f"{what} (darker = more; 0 to {vmax:.0%}). Hover a cell for the counts."
+
+
+def _cell(by_pair, a, b, key, corrected, phi, vmax):
+    """(fill, tooltip) of the cell of items b (column) and a (row)."""
+    p = by_pair.get((b, a)) or by_pair.get((a, b))
+    if p is None or not p["papers"]:
+        return EMPTY, f"{b} + {a}: no papers"
+    a_only = p["b_only"] if (b, a) in by_pair else p["a_only"]
+    b_only = p["a_only"] if (b, a) in by_pair else p["b_only"]
+    tip = (f"{b} + {a}: tool found both in {p['both']} of {p['papers']} papers "
+           f"({float(p['share_both']):.0%}); {a} only {a_only}, {b} only {b_only}; "
+           f"phi {p['phi'] or '-'}")
+    if corrected and p["corrected_share_both"]:
+        tip += (f". Corrected: both in {float(p['corrected_share_both']):.0%} "
+                f"(95% interval {p['corrected_share_both_ci_low'] or '-'} to "
+                f"{p['corrected_share_both_ci_high'] or '-'}), "
+                f"phi {p['corrected_phi'] or '-'} "
+                f"(95% interval {p['corrected_phi_ci_low'] or '-'} to "
+                f"{p['corrected_phi_ci_high'] or '-'})")
+    estimable = all(p.get(t) in ("auto", "map") for t in ("tier_a", "tier_b"))
+    if corrected and not p[key] and not p["corrected_share_both"]:
+        return "url(#na)", tip + (". Not corrected: the correction could not be computed."
+                                  if estimable else
+                                  ". Not corrected: an item is not in tier auto or map.")
+    if phi and not p[key]:
+        return "url(#na)", tip + (". Corrected phi not defined (an item's corrected rate "
+                                  "is 0 or 1)." if corrected else
+                                  ". Phi not defined (an item found in all or no papers).")
+    if phi:
+        return phi_color(float(p[key]), vmax), tip
+    if float(p[key]) > 0:
+        v = float(p[key])
+        return RAMP[min(len(RAMP) - 1, int(v / vmax * (len(RAMP) - 1) + 0.5))], tip
+    return EMPTY, tip
+
+
+def _legend(ly, vmax, corrected, phi, hatched):
+    """The legend at height ly: for phi both arms and the midpoint, else
+    grey = 0 and the ramp from light to dark; hatched = not corrected or
+    not defined."""
+    out = []
     if phi:
         out.append(f"<text x='12' y='{ly + 11}' fill='{MUTED}'>-{vmax:.2f}</text>")
         steps = list(reversed(RED_ARM)) + [MIDPOINT] + BLUE_ARM
@@ -151,5 +166,4 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
         out.append(f"<rect x='{end + 130}' y='{ly}' width='14' height='14' rx='2' "
                    f"fill='url(#na)' stroke='{EMPTY}'/><text x='{end + 148}' y='{ly + 11}' "
                    f"fill='{MUTED}'>{html.escape(hatched)}</text>")
-    out.append("</svg>")
-    return "\n".join(out)
+    return out

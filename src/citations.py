@@ -152,39 +152,17 @@ def citation_rows(paper, profile, existing=(), keep=None):
     pdf_reading.link_citations gives link_cites and link_targets
     (pdf_links; rows with rule pdf_link:...).
     Returns (rows, {item name: [numbers]})."""
-    sentences, parts, headings, blocks = paper.texts, paper.parts, paper.headings, paper.blocks
+    sentences, parts = paper.texts, paper.parts
     if not parts:
         return [], {}
-    entries = numbered_entries([s for s, p in zip(sentences, parts) if p == "references"])
-    xml_cites = [paper.field(i, "cited_rids", []) for i in range(len(paper))]
-    # PDF links (pdf_reading.link_citations): (name, link text, offset)
-    # and each name's target, ("number", N) or ("entry", entry text)
-    link_cites = [paper.field(i, "link_cites", []) for i in range(len(paper))]
-    link_entries = {}
-    for i in range(len(paper)):
-        for name, target in paper.field(i, "link_targets", {}).items():
-            if target[0] == "entry":
-                link_entries[name] = target[1]
-    by_rid = {}
-    if any(xml_cites):
-        by_rid = {paper.field(i, "ref_id"): s for i, (s, p) in enumerate(zip(sentences, parts))
-                  if p == "references" and paper.field(i, "ref_id")}
-    if not entries and not by_rid and not link_entries:
+    targets = _reference_targets(paper)
+    if not targets["entries"] and not targets["by_rid"] and not targets["link_entries"]:
         return [], {}
     # a sentence's text and its context: a sentence written twice (in the
     # abstract and in the Methods) is told apart by its neighbours
     have = {(r["sentence"], r.get("context_before", ""), r.get("context_after", ""), r["item"])
             for r in existing}
-    # only tool names are masked ("NVivo12"); other use dimensions
-    # (checking: "Both authors coded") have long patterns that would hide
-    # a citation such as "[3]"
-    vocab = profile.get("use_vocabularies", {})
-    mask = [rx(item["pattern"], item.get("case_sensitive", False))
-            for d in profile.get("use_dimensions", [])
-            if vocab.get(d, "tool_uses") == "tool_uses"
-            for item in profile["dimensions"].get(d, [])]
-    delimiters = scope_rule(profile, "clause_delimiters")
-    keep_brackets = bool(scope_rule(profile, "bracket_keeps_clause"))
+    mask = _tool_mask(profile)
     rows, numbers = [], {}
     done = set()                          # (sentence index, item name) with a row
     cache = {}                            # sentence index -> cited numbers
@@ -199,9 +177,10 @@ def citation_rows(paper, profile, existing=(), keep=None):
             if not pattern:
                 continue
             pat = rx(pattern, item.get("case_sensitive", False))
-            wanted = {n for n, text in entries.items() if pat.search(text)}
-            wanted_rids = {rid for rid, text in by_rid.items() if pat.search(text)}
-            wanted_links = {name for name, text in link_entries.items() if pat.search(text)}
+            wanted = {n for n, text in targets["entries"].items() if pat.search(text)}
+            wanted_rids = {rid for rid, text in targets["by_rid"].items() if pat.search(text)}
+            wanted_links = {name for name, text in targets["link_entries"].items()
+                            if pat.search(text)}
             if not wanted and not wanted_rids and not wanted_links:
                 continue
             if wanted:
@@ -218,63 +197,110 @@ def citation_rows(paper, profile, existing=(), keep=None):
                 if excluded(item, sent):
                     continue
                 hit = cited(i) & wanted if wanted else set()
-                labels, rids = [], []
-                # citations marked by the PDF's links that the number
-                # patterns miss ("synthesis 30", spaced superscripts), and
-                # author-year citations linked to a matching entry
-                linked, link_names = [], []
-                if not hit:
-                    for name, label, offset in link_cites[i]:
-                        target = paper.field(i, "link_targets", {}).get(name)
-                        if (target and (target[0] == "number" and target[1] in wanted
-                                        or target[0] == "entry" and name in wanted_links)):
-                            linked.append((offset, label, target))
-                            link_names.append(name)
-                if not hit and wanted_rids:
-                    for cite in xml_cites[i]:
-                        cite_rids, label = cite[0], cite[1]
-                        matched = [r for r in cite_rids if r in wanted_rids]
-                        if matched:
-                            labels.append(label)
-                            rids += matched
-                            if len(labels) == 1:
-                                # where the citation stands (offset from
-                                # xml_text), else its first occurrence
-                                first = cite[2] if len(cite) > 2 else sent.find(label)
-                if not hit and not labels and not linked:
+                found = _citation_in(paper, i, targets, hit, wanted, wanted_rids, wanted_links,
+                                     mask)
+                if found is None:
                     continue
                 sec = paper.section(i)
-                if not near_ok(item, sentences, i, profile, blocks, headings, sec):
+                if not near_ok(item, sentences, i, profile, paper.blocks, paper.headings, sec):
                     continue
-                # stage and negation as for a match by name: the clause
-                # with the first citation
-                if hit:
-                    pos, end = citation_position(sent, hit, mask)
-                    match = "; ".join(f"[{n}]" for n in sorted(hit))
-                    rule = "numbered_reference:" + "|".join(map(str, sorted(hit)))
-                elif labels:
-                    pos = max(first, 0)
-                    end = pos + len(labels[0])
-                    match = "; ".join(dict.fromkeys(labels))
-                    rule = "xml_reference:" + "|".join(sorted(set(rids)))
-                else:
-                    linked.sort()
-                    pos, end = linked[0][0], linked[0][0] + len(linked[0][1])
-                    numbers_linked = sorted({t[1] for _, _, t in linked if t[0] == "number"})
-                    if numbers_linked:
-                        match = "; ".join(f"[{n}]" for n in numbers_linked)
-                        rule = "pdf_link:" + "|".join(map(str, numbers_linked))
-                    else:
-                        match = "; ".join(dict.fromkeys(label for _, label, _ in linked))
-                        rule = "pdf_link:" + "|".join(sorted(set(link_names)))
-                spans = clauses(sent, delimiters, keep_brackets)
-                _, stage, candidates, _, negation = match_fields(
-                    paper, i, spans, pos, end, item, dimension, profile, sec)
-                rows.append(hit_row(
-                    paper, i, profile, sec,
-                    dimension=dimension, item=item["name"], match=match,
-                    stage=stage, stage_candidates=candidates,
-                    negation_suspected=negation, rule=rule))
+                rows.append(_citation_row(paper, i, profile, sec, item, dimension, found))
                 # an item listed twice in the profile gives one row
                 done.add((i, item["name"]))
     return rows, numbers
+
+
+def _reference_targets(paper):
+    """What citations can point to in a paper: entries ({number: entry
+    text} of a numbered reference list), by_rid ({ref id: entry text},
+    XML), link_entries ({link name: entry text}, PDF links), and per
+    sentence xml_cites (cited_rids) and link_cites ((name, link text,
+    offset), pdf_reading.link_citations)."""
+    sentences, parts = paper.texts, paper.parts
+    entries = numbered_entries([s for s, p in zip(sentences, parts) if p == "references"])
+    xml_cites = [paper.field(i, "cited_rids", []) for i in range(len(paper))]
+    # PDF links: each name's target is ("number", N) or ("entry", entry text)
+    link_cites = [paper.field(i, "link_cites", []) for i in range(len(paper))]
+    link_entries = {}
+    for i in range(len(paper)):
+        for name, target in paper.field(i, "link_targets", {}).items():
+            if target[0] == "entry":
+                link_entries[name] = target[1]
+    by_rid = {}
+    if any(xml_cites):
+        by_rid = {paper.field(i, "ref_id"): s for i, (s, p) in enumerate(zip(sentences, parts))
+                  if p == "references" and paper.field(i, "ref_id")}
+    return dict(entries=entries, by_rid=by_rid, link_entries=link_entries,
+                xml_cites=xml_cites, link_cites=link_cites)
+
+
+def _tool_mask(profile):
+    """Patterns masked before numbers are read as citations: only tool
+    names ("NVivo12"); other use dimensions (checking: "Both authors
+    coded") have long patterns that would hide a citation such as "[3]"."""
+    vocab = profile.get("use_vocabularies", {})
+    return [rx(item["pattern"], item.get("case_sensitive", False))
+            for d in profile.get("use_dimensions", [])
+            if vocab.get(d, "tool_uses") == "tool_uses"
+            for item in profile["dimensions"].get(d, [])]
+
+
+def _citation_in(paper, i, targets, hit, wanted, wanted_rids, wanted_links, mask):
+    """Where sentence i cites the item, as (start, end, match text, rule),
+    or None. hit: the wanted numbers the sentence cites by number. Else
+    citations marked by the PDF's links that the number patterns miss
+    ("synthesis 30", spaced superscripts) and author-year citations
+    linked to a matching entry; else (XML) citations whose rid points to
+    a wanted entry."""
+    sent = paper.texts[i]
+    if hit:
+        pos, end = citation_position(sent, hit, mask)
+        return (pos, end, "; ".join(f"[{n}]" for n in sorted(hit)),
+                "numbered_reference:" + "|".join(map(str, sorted(hit))))
+    linked, link_names = [], []
+    for name, label, offset in targets["link_cites"][i]:
+        target = paper.field(i, "link_targets", {}).get(name)
+        if (target and (target[0] == "number" and target[1] in wanted
+                        or target[0] == "entry" and name in wanted_links)):
+            linked.append((offset, label, target))
+            link_names.append(name)
+    labels, rids, first = [], [], -1
+    if wanted_rids:
+        for cite in targets["xml_cites"][i]:
+            cite_rids, label = cite[0], cite[1]
+            matched = [r for r in cite_rids if r in wanted_rids]
+            if matched:
+                labels.append(label)
+                rids += matched
+                if len(labels) == 1:
+                    # where the citation stands (offset from xml_text),
+                    # else its first occurrence
+                    first = cite[2] if len(cite) > 2 else sent.find(label)
+    if labels:
+        pos = max(first, 0)
+        return (pos, pos + len(labels[0]), "; ".join(dict.fromkeys(labels)),
+                "xml_reference:" + "|".join(sorted(set(rids))))
+    if not linked:
+        return None
+    linked.sort()
+    pos, end = linked[0][0], linked[0][0] + len(linked[0][1])
+    numbers_linked = sorted({t[1] for _, _, t in linked if t[0] == "number"})
+    if numbers_linked:
+        return (pos, end, "; ".join(f"[{n}]" for n in numbers_linked),
+                "pdf_link:" + "|".join(map(str, numbers_linked)))
+    return (pos, end, "; ".join(dict.fromkeys(label for _, label, _ in linked)),
+            "pdf_link:" + "|".join(sorted(set(link_names))))
+
+
+def _citation_row(paper, i, profile, sec, item, dimension, found):
+    """The hit row of a citation found in sentence i: stage and negation
+    as for a match by name, from the clause with the first citation."""
+    pos, end, match, rule = found
+    spans = clauses(paper.texts[i], scope_rule(profile, "clause_delimiters"),
+                    bool(scope_rule(profile, "bracket_keeps_clause")))
+    _, stage, candidates, _, negation = match_fields(
+        paper, i, spans, pos, end, item, dimension, profile, sec)
+    return hit_row(paper, i, profile, sec,
+                   dimension=dimension, item=item["name"], match=match,
+                   stage=stage, stage_candidates=candidates,
+                   negation_suspected=negation, rule=rule)

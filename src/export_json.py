@@ -125,11 +125,7 @@ def export(folder, items_path=DEFAULT_ITEMS):
     if (folder / "item_tiers.csv").exists():
         tiers = {r["column"]: r["tier"] for r in read_csv(folder / "item_tiers.csv")}
     papers_csv = read_csv(folder / "papers.csv")
-    values = {}
-    if (folder / "values.csv").exists():
-        for v in read_csv(folder / "values.csv"):
-            values.setdefault(v["paper_id"], []).append(
-                dict({"name": v.get("item", "")}, **{k: v.get(k, "") for k in VALUE_FIELDS}))
+    values = _values_by_paper(folder)
     versions = {"tool": papers_csv[0]["tool_version"] if papers_csv else __version__,
                 "profile": papers_csv[0].get("profile_version", "") if papers_csv else "",
                 "items": str(items_file.get("version", ""))}
@@ -144,51 +140,9 @@ def export(folder, items_path=DEFAULT_ITEMS):
     out_papers = []
     for p in papers_csv:
         pid = p["paper_id"]
-        hits_path = folder / "hits" / f"{pid}.csv"
-        rows = read_csv(hits_path) if hits_path.exists() else []
-        supp_path = folder / "supplement_hits" / f"{pid}.csv"
-        supp_rows = []
-        if supp_path.exists():
-            # only rows that can count (items with supplements: true); a
-            # supplement has no parts, so match parts do not apply
-            supp_rows = [dict(r, section=" | ".join(x for x in (r.get("file", ""),
-                                                               r.get("section", "")) if x))
-                         for r in supplement_rows(read_csv(supp_path))
-                         if any(found_rows([r], supplement_item(i), "all", keep_negated=True)
-                                for i in items if counts_supplements(i))]
-        rows = rows + supp_rows
-        text_rows = rows[:len(rows) - len(supp_rows)]
-        evidence = []
-        for n, r in enumerate(rows):
-            r["_id"] = n
-            evidence.append({
-                "id": n, "dimension": r.get("dimension", ""), "item": r.get("item", ""),
-                "match": r.get("match", ""), "spans": spans(r.get("sentence", ""), r.get("match")),
-                "use": r.get("use", ""), "use_basis": r.get("use_basis", ""),
-                "use_rule": r.get("use_rule", ""), "rule": r.get("rule", ""),
-                "negation_suspected": is_true(r.get("negation_suspected")),
-                "part": r.get("part", ""), "section": r.get("section", ""),
-                "page": r.get("page", ""), "table": r.get("table", ""),
-                "row": r.get("row", ""), "col": r.get("col", ""),
-                "context_before": r.get("context_before", ""),
-                "sentence": r.get("sentence", ""), "context_after": r.get("context_after", ""),
-            })
-        results = []
-        if not p.get("error"):
-            for item in items:
-                for mode in modes(item):
-                    counted = found_with_supplements(text_rows, supp_rows, item, mode)
-                    every = found_with_supplements(text_rows, supp_rows, item, mode,
-                                                   keep_negated=True)
-                    counted_ids = {r["_id"] for r in counted}
-                    results.append({
-                        "item_id": item["id"], "mode": mode, "column": column_name(item, mode),
-                        "found": bool(counted), "tier": tiers.get(column_name(item, mode),
-                                                                  "not_measured"),
-                        "evidence": sorted(counted_ids),
-                        "negated_evidence": sorted(r["_id"] for r in every
-                                                   if r["_id"] not in counted_ids),
-                    })
+        text_rows, supp_rows = _paper_rows(folder, pid, items)
+        evidence = _evidence(text_rows + supp_rows)
+        results = [] if p.get("error") else _results(text_rows, supp_rows, items, tiers)
         out_papers.append({
             "id": pid, "file": p.get("file", ""), "input_type": p.get("input_type", ""),
             "methods_found": p.get("methods_found", "") == "yes",
@@ -199,6 +153,75 @@ def export(folder, items_path=DEFAULT_ITEMS):
         })
     return {"format": FORMAT, "schema_version": SCHEMA_VERSION, "versions": versions,
             "items": out_items, "papers": out_papers}
+
+
+def _values_by_paper(folder):
+    """{paper id: [value]} from values.csv, if the run wrote one."""
+    values = {}
+    if (folder / "values.csv").exists():
+        for v in read_csv(folder / "values.csv"):
+            values.setdefault(v["paper_id"], []).append(
+                dict({"name": v.get("item", "")}, **{k: v.get(k, "") for k in VALUE_FIELDS}))
+    return values
+
+
+def _paper_rows(folder, pid, items):
+    """(hit rows of the paper's text, rows of its supplements). Only
+    supplement rows that can count are kept (items with supplements:
+    true); a supplement has no parts, so match parts do not apply."""
+    hits_path = folder / "hits" / f"{pid}.csv"
+    rows = read_csv(hits_path) if hits_path.exists() else []
+    supp_path = folder / "supplement_hits" / f"{pid}.csv"
+    supp_rows = []
+    if supp_path.exists():
+        supp_rows = [dict(r, section=" | ".join(x for x in (r.get("file", ""),
+                                                           r.get("section", "")) if x))
+                     for r in supplement_rows(read_csv(supp_path))
+                     if any(found_rows([r], supplement_item(i), "all", keep_negated=True)
+                            for i in items if counts_supplements(i))]
+    return rows, supp_rows
+
+
+def _evidence(rows):
+    """The evidence list of a paper, one entry per row. Each row gets its
+    entry's id as `_id`, for the results."""
+    evidence = []
+    for n, r in enumerate(rows):
+        r["_id"] = n
+        evidence.append({
+            "id": n, "dimension": r.get("dimension", ""), "item": r.get("item", ""),
+            "match": r.get("match", ""), "spans": spans(r.get("sentence", ""), r.get("match")),
+            "use": r.get("use", ""), "use_basis": r.get("use_basis", ""),
+            "use_rule": r.get("use_rule", ""), "rule": r.get("rule", ""),
+            "negation_suspected": is_true(r.get("negation_suspected")),
+            "part": r.get("part", ""), "section": r.get("section", ""),
+            "page": r.get("page", ""), "table": r.get("table", ""),
+            "row": r.get("row", ""), "col": r.get("col", ""),
+            "context_before": r.get("context_before", ""),
+            "sentence": r.get("sentence", ""), "context_after": r.get("context_after", ""),
+        })
+    return evidence
+
+
+def _results(text_rows, supp_rows, items, tiers):
+    """The paper's result for each item and mode, with the ids of its
+    evidence (rows that count, and negated rows)."""
+    results = []
+    for item in items:
+        for mode in modes(item):
+            counted = found_with_supplements(text_rows, supp_rows, item, mode)
+            every = found_with_supplements(text_rows, supp_rows, item, mode,
+                                           keep_negated=True)
+            counted_ids = {r["_id"] for r in counted}
+            results.append({
+                "item_id": item["id"], "mode": mode, "column": column_name(item, mode),
+                "found": bool(counted), "tier": tiers.get(column_name(item, mode),
+                                                          "not_measured"),
+                "evidence": sorted(counted_ids),
+                "negated_evidence": sorted(r["_id"] for r in every
+                                           if r["_id"] not in counted_ids),
+            })
+    return results
 
 
 def html_page(data):

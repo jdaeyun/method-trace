@@ -56,8 +56,28 @@ check("one row, for the sentence that cites 3",
       == [("We used thematic synthesis [3].", "Thomas & Harden", "numbered_reference:3")], rows)
 rows, _ = citation_rows(sentences, parts, profile,
                         existing=[{"sentence": "We used thematic synthesis [3].",
+                                   "context_before": "",
+                                   "context_after": "We screened records [4]. References",
                                    "item": "Thomas & Harden"}])
 check("no second row if the name was already found", rows == [], rows)
+# the same sentence written twice (abstract and Methods): a name found in
+# one does not stop the citation row of the other
+twice_text = ["We used thematic synthesis [3].", "Then we wrote.",
+              "We used thematic synthesis [3].", "We screened records [4]."] + REFS
+rows, _ = citation_rows(twice_text, ["abstract", "abstract", "methods", "methods"]
+                        + ["references"] * len(REFS), profile,
+                        existing=[{"sentence": "We used thematic synthesis [3].",
+                                   "context_before": "",
+                                   "context_after": "Then we wrote. We used thematic synthesis [3].",
+                                   "item": "Thomas & Harden"}])
+check("a sentence written twice: told apart by the sentences around it",
+      [r["context_before"] for r in rows] == ["We used thematic synthesis [3]. Then we wrote."], rows)
+both = {**profile, "dimensions": {**profile["dimensions"], "citations": [
+    {"name": "Thomas & Harden", "pattern": "zzz", "reference_pattern": "Thomas J"},
+    {"name": "Thomas & Harden", "pattern": "zzz", "reference_pattern": "Poe P"}]}}
+_, numbers = citation_rows(sentences, parts, both)
+check("an item listed twice: the numbers of both entries",
+      numbers == {"Thomas & Harden": [3, 4]}, numbers)
 rows, _ = citation_rows(["Thematic synthesis,1,2,3,4,5 was not used."] + REFS,
                         ["methods"] + ["references"] * len(REFS), profile)
 check("negation after a long citation: the numbers are not words between",

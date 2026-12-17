@@ -4,6 +4,17 @@
 `pdf_reading` are listed in [matching.md](matching.md)
 (`src/profile_options.py`). Known limits: [known-limits.md](known-limits.md).
 
+- `src/pdf_doc.py`: one open PDF for the readers of a paper. The layout
+  (`pdf_layout.read_layout`), the outline (`pdf_text.outline_titles`),
+  the links (`pdf_links.read_links`) and the QC text checks
+  (`pdf_quality.text_quality`) each take a path or a `PdfDoc`.
+  `extract_sentences` opens one `PdfDoc` for the paper, so each page's
+  text page and lines (`pdf_layout.page_lines`) are read once and
+  shared; asked with `quality={}`, it also returns the text checks,
+  which batch puts in papers.csv instead of opening the PDF again. The
+  shared Line objects are not changed after `page_lines`, so sharing
+  them does not change the output.
+
 - `src/pdf_text.py`: reads the text layer of a PDF with pypdfium2 and splits it
   into sentences with page numbers.
   - Removes page numbers and lines that repeat on many pages (headers,

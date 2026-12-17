@@ -35,9 +35,15 @@ references and footnotes are smaller).
 pypdfium2 is imported here, inside the functions, like in pdf_text.
 """
 import bisect
+import contextlib
 import ctypes
 import re
 from collections import Counter
+
+if __package__:
+    from .pdf_doc import opened
+else:
+    from pdf_doc import opened
 
 CAPTION_START = re.compile(
     r"^(Table|TABLE|Figure|FIGURE|Fig\.?)\s*([A-Z]?\d+)"
@@ -777,12 +783,12 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
     caption, page P)". reading_order: put the running text of each page
     in order by XY-cut (xy_order) instead of pdfium's order.
     superscripts: raised digits of the running text become superscript
-    digits (superscript_text)."""
-    import pypdfium2 as pdfium
-    pdf = pdfium.PdfDocument(path)
+    digits (superscript_text). path: a file or an open pdf_doc.PdfDoc."""
+    stack = contextlib.ExitStack()
+    doc = stack.enter_context(opened(path))
     try:
-        pages = [pdf[n] for n in range(len(pdf))]
-        all_lines = [page_lines(p.get_textpage()) for p in pages]
+        pages = [doc.page(n) for n in range(len(doc))]
+        all_lines = [doc.lines(n) for n in range(len(doc))]
         body = body_size(all_lines)
         repeated = repeated_of([[ln.text for ln in lines] for lines in all_lines])
         font = body_font(all_lines, body) if body else None
@@ -817,4 +823,4 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                 floats.append(fl)
         return texts, floats, styles
     finally:
-        pdf.close()
+        stack.close()

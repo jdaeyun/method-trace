@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- A PDF is opened once per paper (new `src/pdf_doc.py`): the layout,
+  outline, links and QC text checks share its pages and lines, so the
+  lines of each page are read once, not again for the links (with
+  `link_citations`), and batch does not open the PDF again for the QC
+  columns. Output is unchanged on the check sets.
 - batch writes tables.csv and values.csv paper by paper, and reads each
   file's SHA-256 once. XML tables are turned into cells once (they
   were read twice with `table_text: cells`). The matcher tests the tool

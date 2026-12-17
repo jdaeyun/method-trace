@@ -4,6 +4,7 @@ The rules are simple and deterministic. They do not use OCR, so pages
 without a text layer give no sentences. Section names are a guess based
 on short lines that look like headings.
 """
+import contextlib
 import hashlib
 import re
 from collections import Counter
@@ -635,7 +636,8 @@ def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
     return section_part(title, part, new_top)
 
 
-def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
+def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
+                      quality=None):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     part is the top-level part of the paper (introduction, methods, ...),
     "other" for a numbered section that is not one of these, or "unknown"
@@ -648,7 +650,32 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
     (profile_options.PDF_READING), e.g. captionless_tables, reading_order (XY-cut;
     pdf_layout.xy_order) or heading_numbers
     (numbered headings chosen for the whole paper by numbered_chain
-    instead of line by line)."""
+    instead of line by line). quality: if a dict, it gets the paper's
+    text checks (pdf_quality.text_quality) under "text", or the error
+    of that check under "error".
+
+    The PDF is opened once (pdf_doc.PdfDoc): the layout, outline, links
+    and text checks share its pages and lines."""
+    try:
+        from .pdf_doc import PdfDoc
+    except ImportError:
+        from pdf_doc import PdfDoc
+    with PdfDoc(path) as doc:
+        out = _extract_sentences(doc, tables, table_text, pdf_reading)
+        if quality is not None:
+            try:
+                from .pdf_quality import text_quality
+            except ImportError:
+                from pdf_quality import text_quality
+            try:
+                quality["text"] = text_quality(doc)
+            except Exception as e:               # noqa: BLE001
+                quality["error"] = e
+    return out
+
+
+def _extract_sentences(path, tables, table_text, pdf_reading):
+    """extract_sentences for path, a file or an open pdf_doc.PdfDoc."""
     out = []
     section = ""
     part = "unknown"
@@ -872,11 +899,15 @@ def outline_key(text):
 def outline_titles(path):
     """The titles in the PDF's outline (bookmarks), as {key: set of pages
     (1-based), empty if the page is not known}. Many publishers' PDFs
-    have one; it names the headings."""
-    import pypdfium2 as pdfium
-    titles, pdf = {}, None
+    have one; it names the headings. path: a file or an open
+    pdf_doc.PdfDoc."""
     try:
-        pdf = pdfium.PdfDocument(path)
+        from .pdf_doc import opened
+    except ImportError:
+        from pdf_doc import opened
+    titles, stack = {}, contextlib.ExitStack()
+    try:
+        pdf = stack.enter_context(opened(path)).pdf
         for item in pdf.get_toc():
             key = outline_key(item.get_title() or "")
             if len(key) < 4:
@@ -889,8 +920,7 @@ def outline_titles(path):
     except Exception:
         return {}
     finally:
-        if pdf is not None:     # free the document now, not at garbage collection
-            pdf.close()
+        stack.close()           # free the document now, not at garbage collection
     return titles
 
 

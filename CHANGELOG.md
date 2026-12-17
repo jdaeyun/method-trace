@@ -12,6 +12,11 @@ versions.
   ("[12]", "(Tong, 2007)"). The offset was that of the first letter or
   digit, so the citation's end ran past it (used for clauses and
   negation). No change on the check PDFs.
+- docx / pptx supplements: a tab or line break inside a paragraph is
+  read as a space (checklist cells such as "Item<tab>Description" were
+  glued into one word), and a text box is read once, as a paragraph of
+  its own (it was also inside its anchor paragraph, and read again from
+  the mc:Fallback copy). corpus/media_text.py uses the same reader.
 
 - PDF part-heading style: only a style used on more than one page can
   be the part-heading style. The labels of a structured abstract on page

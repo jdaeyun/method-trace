@@ -217,6 +217,24 @@ with tempfile.TemporaryDirectory() as tmp:
     except SystemExit:
         check("a missing supplements folder is refused", True)
 
+# docx text: a tab or line break separates words; a text box is its own
+# paragraph, once (not inside its anchor paragraph, not again from the
+# Fallback copy of mc:AlternateContent) (review 8)
+MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+box = ("<w:txbxContent><w:p><w:r><w:t>Box text.</w:t></w:r></w:p></w:txbxContent>")
+body = ("<w:p><w:r><w:t>Item</w:t><w:tab/><w:t>Checklist item</w:t><w:br/>"
+        "<w:t>next line</w:t></w:r></w:p>"
+        f"<w:p><w:r><w:t>Anchor</w:t><mc:AlternateContent><mc:Choice>{box}</mc:Choice>"
+        f"<mc:Fallback>{box}</mc:Fallback></mc:AlternateContent></w:r></w:p>")
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "boxes.docx"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml", f'<w:document xmlns:w="{W}" xmlns:mc="{MC}">'
+                                        f"<w:body>{body}</w:body></w:document>")
+    got = zip_paragraphs(path)
+check("docx: tabs and breaks are spaces, a text box once on its own",
+      got == ["Item Checklist item next line", "Anchor", "Box text."], got)
+
 # two entries with the same name: each one's supplement_pattern is tried
 # (review 8)
 twin = {"dimensions": {"d": [{"name": "X", "pattern": "x", "supplement_pattern": "^Alpha"},

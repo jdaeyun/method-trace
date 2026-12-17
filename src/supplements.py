@@ -85,14 +85,43 @@ def zip_paragraphs(path):
                  if n == "word/document.xml"
                  or re.match(r"(ppt/slides/slide\d+|word/(footnotes|endnotes))\.xml$", n)]
         for name in sorted(names, key=_natural):
-            root = ET.fromstring(z.read(name))
-            for p in root.iter():
-                if local(p.tag) != "p":
-                    continue
-                text = "".join(t.text or "" for t in p.iter() if local(t.tag) == "t")
-                if text.strip():
-                    out.append(text)
+            out += [text for text in _paragraph_texts(ET.fromstring(z.read(name)))
+                    if text.strip()]
     return out
+
+
+def _paragraph_texts(el):
+    """The text of each paragraph (w:p / a:p) under el, in document order.
+    A paragraph's text leaves out paragraphs nested in it (a text box),
+    which come after it as paragraphs of their own; a tab or line break
+    is a space (they separate words, as in a checklist's "Item<tab>
+    Description"); the Fallback copy of a drawing (mc:AlternateContent
+    holds the same text box twice) is skipped."""
+    out = []
+    for child in el:
+        tag = local(child.tag)
+        if tag == "Fallback":
+            continue
+        if tag == "p":
+            out.append(_own_text(child))
+        out += _paragraph_texts(child)
+    return out
+
+
+def _own_text(p):
+    """Text of one paragraph, without the paragraphs nested in it."""
+    parts = []
+    for child in p:
+        tag = local(child.tag)
+        if tag in ("p", "Fallback"):
+            continue
+        if tag == "t":
+            parts.append(child.text or "")
+        elif tag in ("tab", "br", "cr"):
+            parts.append(" ")
+        else:
+            parts.append(_own_text(child))
+    return "".join(parts)
 
 
 def xlsx_paragraphs(path):

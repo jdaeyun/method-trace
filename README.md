@@ -221,7 +221,7 @@ its own). `test_consistency.py` checks that every `match` in
 `annotation/items.yaml` names an item or use that is in the profile.
 GitHub Actions runs the same tests on every pull request (Python
 3.9-3.13, the exact and the lowest dependency versions, and the
-installed command on Linux, macOS and Windows).
+installed command on Linux and Windows; macOS on main).
 
 Find hits in one PDF:
 

@@ -734,14 +734,14 @@ def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, lis
     # list ("checking": selection or analysis) (0.1.0)
     vocab = profile.get("use_vocabularies", {}).get(dimension, "tool_uses")
     per_item = {}                 # item name -> (matches, uses), all its entries
+    # a sentence that says what a tool is designed to do ("EROS is a
+    # web-based software designed to ...") is not a use (v0.38)
+    if with_use and vocab == "tool_uses" and profile.get("tool_definition_pattern") and \
+            rx(profile["tool_definition_pattern"]).search(sent):
+        items = []
     for item in items:
         # unless / unless_list: the sentence gives no row for the item
         if excluded(item, sent):
-            continue
-        # a sentence that says what a tool is designed to do ("EROS is
-        # a web-based software designed to ...") is not a use (v0.38)
-        if with_use and vocab == "tool_uses" and profile.get("tool_definition_pattern") and \
-                rx(profile["tool_definition_pattern"]).search(sent):
             continue
         if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
                 not (item.get("pattern_if_listed") and item["name"] in listed

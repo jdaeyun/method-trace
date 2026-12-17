@@ -233,5 +233,12 @@ except ValueError:
     refused = True
 check("match parts: an unknown part name is refused", refused)
 
+try:
+    judged_items([{"id": "bad", "status": "active", "match": {"item": "NVivo"}}])
+    refused = False
+except ValueError as e:
+    refused = "dimension" in str(e)
+check("a match without a dimension is refused", refused)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

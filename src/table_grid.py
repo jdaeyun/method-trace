@@ -69,6 +69,11 @@ def _lines(pieces, size):
     return lines
 
 
+# a table wider than this (in points; an A0 page is about 2400) is not read
+# into columns
+MAX_TABLE_WIDTH = 10000
+
+
 def columns(pieces, size):
     """Column ranges [(left, right), ...] from the gaps that (almost) no
     piece covers."""
@@ -77,6 +82,10 @@ def columns(pieces, size):
     left = min(p["left"] for p in pieces)
     right = max(p["right"] for p in pieces)
     width = int(right - left) + 1
+    if width > MAX_TABLE_WIDTH:
+        # a broken PDF with absurd positions: one column, not a list of
+        # millions of counters
+        return [(left, right)]
     cover = [0] * (width + 1)
     for p in pieces:
         for x in range(int(p["left"] - left), int(p["right"] - left) + 1):

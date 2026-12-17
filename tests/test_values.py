@@ -201,5 +201,13 @@ check("clauses: on keeps the brackets, splits outside",
       [sent[a:b].strip() for a, b in clauses(sent, [";"], keep_brackets=True)]
       == ["Data were coded (in NVivo; QSR) by two authors", "Excel was used."])
 
+from values import check_values  # noqa: E402
+try:
+    check_values({"values": [{"name": "I2", "pattern": "I2", "window": True}]})
+    refused = False
+except ValueError:
+    refused = True
+check("window: true is refused (not a number of words)", refused)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

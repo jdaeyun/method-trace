@@ -18,6 +18,7 @@ src/make_map.py, src/export_json.py, src/rulebook.py, src/phrases.py and the ann
 `pipx install "methodtrace[annotation] @ ..."` or `pip install openpyxl`. PROFILE is a YAML
 file or the name of a bundled profile, e.g. thematic_synthesis.
 """
+import contextlib
 import sys
 
 if __package__:
@@ -56,6 +57,18 @@ def annotation_module(name):
         raise
 
 
+@contextlib.contextmanager
+def _program_name(name, args):
+    """sys.argv as the command's own (argparse shows the name in its
+    help), put back afterwards (main may be called from Python)."""
+    saved = sys.argv
+    sys.argv = [name] + list(args)
+    try:
+        yield
+    finally:
+        sys.argv = saved
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if not argv or argv[0] in ("-h", "--help"):
@@ -69,15 +82,15 @@ def main(argv=None):
         return
     if argv[0] in ANNOTATION:
         module, call = ANNOTATION[argv[0]]
-        sys.argv = [f"methodtrace {argv[0]}"] + argv[1:]
-        call(annotation_module(module), argv[1:])
+        with _program_name(f"methodtrace {argv[0]}", argv[1:]):
+            call(annotation_module(module), argv[1:])
         return
     command = COMMANDS.get(argv[0])
     if command is None:
         sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, map, export, rulebook, phrase, workbook, "
                  "upgrade-workbook, compare, profiles (methodtrace --help).")
-    sys.argv = [f"methodtrace {argv[0]}"] + argv[1:]
-    command(argv[1:])
+    with _program_name(f"methodtrace {argv[0]}", argv[1:]):
+        command(argv[1:])
 
 
 if __name__ == "__main__":

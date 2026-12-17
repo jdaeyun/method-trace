@@ -326,7 +326,9 @@ def check_values(profile, where="profile"):
         if not entry.get("name") or not entry.get("pattern"):
             raise ValueError(f"{where}: each entry in values needs a name and a pattern (or phrases)")
         re.compile(entry["pattern"])
-        if not isinstance(entry.get("window", 4), int) or entry.get("window", 4) < 0:
+        window = entry.get("window", 4)
+        # (True is an int in Python: refused too)
+        if not isinstance(window, int) or isinstance(window, bool) or window < 0:
             raise ValueError(f"{where}: values {entry['name']}: window must be a whole number >= 0")
 
 

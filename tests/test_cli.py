@@ -80,5 +80,17 @@ check("bundled profile found by name in package mode",
       run_mod is not None
       and run_mod.resolve_profile("thematic_synthesis").name == "thematic_synthesis.yaml")
 
+import contextlib as _cl  # noqa: E402
+import io as _io  # noqa: E402
+sys.path.insert(0, str(ROOT / "src"))
+import cli as _cli  # noqa: E402
+before = list(sys.argv)
+with _cl.redirect_stdout(_io.StringIO()):
+    try:
+        _cli.main(["phrase", "free code*"])
+    except SystemExit:
+        pass
+check("main puts sys.argv back", sys.argv == before, sys.argv)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

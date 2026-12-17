@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- batch writes tables.csv and values.csv paper by paper, and reads each
+  file's SHA-256 once. XML tables are turned into cells once (they
+  were read twice with `table_text: cells`). The matcher tests the tool
+  definition pattern once per sentence, not once per tool. Output is
+  unchanged on the check sets.
+- Checks: a value entry's `window: true` is refused; an item whose
+  match has no dimension is refused; table columns are not built for
+  absurd positions in a broken PDF (wider than 10000 points: one
+  column). `cli.main` puts sys.argv back after a command.
+
 - Numbered reference lists: one label the PDF or XML reader lost no
   longer drops every entry after it (the entry before keeps the lost
   one's text). On the check sets this completes several reference

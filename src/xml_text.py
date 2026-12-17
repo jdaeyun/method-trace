@@ -338,13 +338,16 @@ class XmlReader:
             label = text_of(find(f, "label")) if find(f, "label") is not None else ""
             sec = label or section
             table = self.table_name(f, label, section) if name == "table-wrap" else ""
+            cells = None              # the table's cells, read once
+            if name == "table-wrap" and (self.tables is not None or self.table_text == "cells"):
+                cells = table_cells_xml(f)
             if self.tables is not None and name == "table-wrap" and id(f) not in self.seen_tables:
                 self.seen_tables.add(id(f))
                 cap = find(f, "caption")
                 self.tables.append(dict(table=table, page="",
                                         caption=normalise_hyphens(text_of(cap, skip=set()))
                                         if cap is not None else "",
-                                        cells=table_cells_xml(f)))
+                                        cells=cells))
             if label:
                 self.add(label, "tables_figures", sec, heading=True)
             caption = find(f, "caption")
@@ -353,7 +356,7 @@ class XmlReader:
             # rows of a table's cells are marked in_table: values.py reads
             # them from the cells, not from the text
             if self.table_text == "cells" and name == "table-wrap":
-                for u in cell_units(table_cells_xml(f)):
+                for u in cell_units(cells):
                     self.out.append(dict(page="", part="tables_figures", section=sec,
                                          sentence=u["text"], is_heading=False, in_table=True,
                                          table=table, row=u["row"],

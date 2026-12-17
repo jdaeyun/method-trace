@@ -71,7 +71,11 @@
       that runs on: "... AND" / "SUMMARY"). "Summary" inside the body
       keeps the part. Part-heading style checked per paper
       (`part_heading_lines`): the style shared by headings of >= 3
-      different parts on >= 2 pages; a part name in another style is a
+      different parts on >= 2 pages (only styles used on >= 2 pages
+      compete: the labels of a structured abstract on one page, naming
+      four parts, no longer win over the part headings and leave the
+      paper without a part style; review 8, 2 of 344 check PDFs); a
+      part name in another style is a
       subsection (part unchanged) if a part-style heading comes before
       it and the same part's part-style heading after it. Fonts differ
       a lot between papers: a looser form lost Methods hits. In the

@@ -530,5 +530,22 @@ with tempfile.TemporaryDirectory() as tmp:
     check("superscripts off: the raised citation is taken as a value (known limit)",
           ("Q", "32") in got_off, got_off)
 
+# The part-heading style: the labels of a structured abstract (four parts,
+# all on page 1, one style) must not win over the part headings set in
+# another style on several pages (review 8)
+from pdf_text import part_heading_lines  # noqa: E402
+LABEL, HEAD, BODY = ("Sans-Bold", 9.0), ("Serif-Bold", 12.0), ("Serif", 10.0)
+lines = [(1, "Background", LABEL), (1, "Some text.", BODY), (1, "Methods", LABEL),
+         (1, "Results", LABEL), (1, "Conclusions", LABEL), (2, "Introduction", HEAD),
+         (2, "Some text.", BODY), (3, "Methods", HEAD), (4, "Results", HEAD),
+         (5, "Discussion", HEAD)]
+flat = [(pg, text) for pg, text, _ in lines]
+styles = [{"key": key, "styled": key != BODY} for _, _, key in lines]
+got = part_heading_lines(flat, styles)
+check("part-heading style: the headings on several pages, not the abstract labels",
+      got == {"introduction": {5}, "methods": {7}, "results": {8}, "discussion": {9}}, got)
+check("part-heading style: none when every candidate is on one page",
+      part_heading_lines(flat[:5], styles[:5]) == {})
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

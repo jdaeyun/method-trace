@@ -13,6 +13,13 @@ versions.
   its own (it was also inside its anchor paragraph, and read again from
   the mc:Fallback copy). corpus/media_text.py uses the same reader.
 
+- PDF part-heading style: only a style used on more than one page can
+  be the part-heading style. The labels of a structured abstract on page
+  1 (four parts in one style) won over the real part headings (three
+  parts) and were then refused for being on one page, so the paper had
+  no part style and its abstract labels were read as body headings. On
+  the check PDFs 2 papers change: their abstract sentences now go to
+  the abstract instead of the introduction and methods; no hit changes.
 - Fixes from a code review (no change to the extraction on the check
   sets): an empty phrase list (`unless_phrases: []` and the like) is a
   profile error, where it made a pattern that matched every sentence;

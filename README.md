@@ -381,6 +381,21 @@ default and in the bundled profile. Greek letters (κ, μ, χ) come out
 right in the check-set PDFs; a few TeX maths fonts without a Unicode
 map give wrong characters, which cannot be mended from the text layer.
 
+Many publisher PDFs link each citation in the text ("[12]", "Smith et
+al., 2010") to its entry in the reference list. With
+`pdf_reading: {link_citations: true}` the tool reads these links: in a
+numbered list, a linked number counts as a citation of that entry even
+where the number patterns cannot see it ("guideline 3 and", spaced
+superscripts "14 16"); in an author-year list, a link whose
+destination points at an entry gives that entry, so a citation
+written in any form is found through the item's `reference_pattern`
+(rule `pdf_link:...`). A paper's links are used only if at least 80%
+of them agree with their own text (the number in the destination's
+name, or the first author and year of the entry); otherwise the paper
+is read as without links. Off by default and in the bundled profile.
+On the PDF check sets (194 papers), 157 have links, 143 pass the
+check, and no paper x item cell changed (2 new rows).
+
 The items and the hits that count for each are in `annotation/items.yaml`
 (`match`; use `--items` for another file). An item is found if at least
 one hit matches it and is not marked as a possible negation. This is the

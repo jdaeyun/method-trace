@@ -729,12 +729,39 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None):
     flush()
     mark_unheaded_abstract(out)
     mark_table_text(out)
+    if (pdf_reading or {}).get("link_citations"):
+        add_link_citations(path, out)
     found = table_rows(floats, vocab) if tables is not None or table_text == "cells" else []
     out.extend(float_rows(floats, vocab,
                           [t["cells"] for t in found] if table_text == "cells" else None))
     if tables is not None:
         tables.extend(found)
     return out
+
+
+def add_link_citations(path, out):
+    """pdf_reading.link_citations: mark the citations that the PDF links
+    to its reference list (pdf_links). A sentence with such a link gets
+    link_cites (destination name, link text, offset) and link_targets
+    ({name: ("number", N) or ("entry", text)}), for citations.py."""
+    try:
+        from .citations import numbered_entries
+        from .pdf_links import place_links, read_links, resolve_targets
+    except ImportError:
+        from citations import numbered_entries
+        from pdf_links import place_links, read_links, resolve_targets
+    links, lines = read_links(path)
+    if not links:
+        return
+    refs = [s for s in out if s["part"] == "references"]
+    numbered = bool(numbered_entries([s["sentence"] for s in refs]))
+    targets = resolve_targets(links, lines, numbered, {s["page"] for s in refs})
+    if not targets:
+        return
+    place_links(out, links, targets)
+    for s in out:
+        if s.get("link_cites"):
+            s["link_targets"] = {c[0]: targets[c[0]] for c in s["link_cites"]}
 
 
 TABLE_NUMBER_LABEL = re.compile(r"^(?:Table|TABLE)\s*([A-Z]?\d+)")

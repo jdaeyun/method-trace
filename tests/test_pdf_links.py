@@ -1,0 +1,117 @@
+"""Test citations from a PDF's internal links (pdf_reading.link_citations)
+with made-up PDFs."""
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+from make_pdf import make_layout_pdf  # noqa: E402
+from matcher import load_profile  # noqa: E402
+from pdf_links import link_numbers, name_number, read_links  # noqa: E402
+from run import run  # noqa: E402
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    ok = bool(ok)
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+# Destination names and link texts
+for name, number in [("link_CR12", 12), ("bmk_R3", 3), ("Rpone.0127359.ref001", 1),
+                     ("bibCIT0007", 7), ("cite.B1-journal-04-00032", 1), ("cite.bib41", 41),
+                     ("r55", 55), ("0a1b9333-17ab.indd:R7:1961", 7), ("table.1f", None)]:
+    check(f"number in destination name {name!r}", name_number(name) == number, name_number(name))
+for text, numbers in [("12", {12}), ("[3–5]", {3, 4, 5}), ("7 8", {7, 8}), ("[1", {1}),
+                      ("Table 1", set()), ("a", set())]:
+    check(f"numbers in link text {text!r}", link_numbers(text) == numbers, link_numbers(text))
+
+PROSE = ["The review followed the steps of a qualitative evidence synthesis and the",
+         "two reviewers read every included paper in full before the analysis began.",
+         "They met each week to compare their notes and to agree on the next steps.",
+         "All disagreements were settled by talking them through with a third person."]
+
+
+def paper(cite_x, link_text, name, dests, entries, author_year=False):
+    """Two pages: Methods with one citation that has a link, then the
+    reference list. The citation is written with a space before it, so
+    the number patterns do not see it."""
+    page1 = [("text", 72, 770, 14, "Methods", "bold")]
+    y = 740
+    for line in PROSE:
+        page1.append(("text", 72, y, 10, line))
+        y -= 14
+    page1 += [("text", 72, y, 10, "We report the study as the guideline asks"),
+              ("text", cite_x, y, 10, link_text),
+              ("text", cite_x + 6 * len(link_text) + 6, y, 10, "and as agreed by the team."),
+              ("link", cite_x - 1, y - 2, cite_x + 6 * len(link_text), y + 9, name)]
+    y -= 14
+    for line in PROSE:
+        page1.append(("text", 72, y, 10, line))
+        y -= 14
+    page2 = [("text", 72, 770, 14, "References", "bold")]
+    y = 740
+    for k, entry in enumerate(entries, 1):
+        page2.append(("text", 72, y, 10, entry))
+        y -= 20
+    return [page1, page2]
+
+
+NUMBERED = [f"{k}. Doe J{k}. A study of reviews number {k}. Med J 2019;{k}:1-2." for k in (1, 2)]
+NUMBERED += ["3. Tong A, Sainsbury P, Craig J. Consolidated criteria for reporting "
+             "qualitative research. Int J Qual Health Care 2007;19:349-57."]
+NUMBERED += [f"{k}. Roe R{k}. Another study number {k}. Med J 2018;{k}:3-4." for k in (4, 5, 6)]
+
+profile = load_profile(ROOT / "config/profiles/thematic_synthesis.yaml")
+on = dict(profile, pdf_reading={"link_citations": True})
+
+
+def coreq_rows(path, prof):
+    _, hits = run(prof, path, all_parts=True)
+    return [h for h in hits if h["item"] == "COREQ" and h["part"] != "references"]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    # Numbered list: "guideline 3 and" is a citation only the link shows
+    good = Path(tmp) / "numbered.pdf"
+    make_layout_pdf(good, paper(330, "3", "link_CR3", None, NUMBERED),
+                    dests={"link_CR3": (1, None, None)})
+    links, _ = read_links(good)
+    check("read_links: the link's text, page, name and destination page",
+          [(ln["text"], ln["page"], ln["name"], ln["dest_page"]) for ln in links]
+          == [("3", 1, "link_CR3", 2)], links)
+    check("off by default: no row from the link", not coreq_rows(good, profile),
+          coreq_rows(good, profile))
+    rows = coreq_rows(good, on)
+    check("link_citations: the linked number cites COREQ (rule pdf_link:3)",
+          [(r["rule"], r["match"], r["part"]) for r in rows] == [("pdf_link:3", "[3]", "methods")],
+          rows)
+    # A paper whose link names do not agree with their text: links not used
+    bad = Path(tmp) / "disagree.pdf"
+    make_layout_pdf(bad, paper(330, "3", "link_CR4", None, NUMBERED),
+                    dests={"link_CR4": (1, None, None)})
+    check("names that disagree with the link text: links left out", not coreq_rows(bad, on),
+          coreq_rows(bad, on))
+    # Author-year list: the destination's point gives the entry
+    entries = ["Doe J (2019) A study of reviews. Med J 1:1-2.",
+               "Tong A, Sainsbury P, Craig J (2007) Consolidated criteria for reporting "
+               "qualitative research. Int J Qual Health Care 19:349-57.",
+               "Roe R (2018) Another study. Med J 2:3-4."]
+    ay = Path(tmp) / "author_year.pdf"
+    make_layout_pdf(ay, paper(300, "(Tong, 2007)", "cite.bib2", None, entries),
+                    dests={"cite.bib2": (1, 72, 730)})
+    rows = coreq_rows(ay, on)
+    check("author-year: the link to the entry at its point cites COREQ (pdf_link:cite.bib2)",
+          [(r["rule"], r["match"]) for r in rows] == [("pdf_link:cite.bib2", "(Tong, 2007)")], rows)
+    wrong = Path(tmp) / "author_year_wrong.pdf"
+    make_layout_pdf(wrong, paper(300, "(Tong, 2007)", "cite.bib2", None, entries),
+                    dests={"cite.bib2": (1, 72, 750)})
+    check("author-year: a point on another entry (Doe 2019) disagrees: no row",
+          not coreq_rows(wrong, on), coreq_rows(wrong, on))
+
+print(f"\n{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

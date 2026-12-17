@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- PDF citations from internal links (decision by the user): with
+  `pdf_reading: {link_citations: true}` (off by default), a citation
+  linked to the reference list counts for that entry (src/pdf_links.py,
+  rule `pdf_link:...`). Numbered lists: the number in the
+  destination's name; author-year lists: the entry at the
+  destination's point. A paper's links are used only if 80% of them
+  agree with their own text. PDF check sets: 143 of 157 papers with
+  links pass the check; no cell changed, 2 new rows.
+
 - Internal: make_map.py split in three: accuracy.py (tiers, Se / Sp,
   corrected rates, the pair correction and their intervals), map_svg.py
   (heat maps) and make_map.py (tables, groups, files). batch.py takes

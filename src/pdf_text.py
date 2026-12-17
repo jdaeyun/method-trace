@@ -970,13 +970,16 @@ def part_heading_lines(flat, styles):
             candidates.append((k, st["key"], named))
     best, best_parts = None, set()
     for _, key, _ in candidates:
-        parts = {named for _, other, named in candidates if same_style(key, other)}
+        # only a style used on more than one page: the labels of a
+        # structured abstract (all on one page) share a style and may name
+        # more parts than the part headings; they must not win over them
+        same = [(k, named) for k, other, named in candidates if same_style(key, other)]
+        if len({flat[k][0] for k, _ in same}) < 2:
+            continue
+        parts = {named for _, named in same}
         if len(parts) > len(best_parts):
             best, best_parts = key, parts
-    pages = {flat[k][0] for k, key, _ in candidates if same_style(key, best)}
-    if len(best_parts) < PART_STYLE_PARTS or len(pages) < 2:
-        # also not when all are on one page: the labels of a structured
-        # abstract share a style, the part headings may have another
+    if len(best_parts) < PART_STYLE_PARTS:
         return {}
     lines = {}
     for k, key, named in candidates:

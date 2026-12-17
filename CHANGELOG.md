@@ -7,6 +7,12 @@ versions.
 
 ## Unreleased
 
+- docx / pptx supplements: a tab or line break inside a paragraph is
+  read as a space (checklist cells such as "Item<tab>Description" were
+  glued into one word), and a text box is read once, as a paragraph of
+  its own (it was also inside its anchor paragraph, and read again from
+  the mc:Fallback copy). corpus/media_text.py uses the same reader.
+
 - Fixes from a code review (no change to the extraction on the check
   sets): an empty phrase list (`unless_phrases: []` and the like) is a
   profile error, where it made a pattern that matched every sentence;

@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from errors import MethodTraceError  # noqa: E402
 from batch import batch, find_papers, methods_words, paper_ids  # noqa: E402
 from judge import column_name, found_rows, judge, judged_items  # noqa: E402
 
@@ -98,12 +99,12 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         paper_ids(papers + [tmp / "dup" / "paper_a.pdf"])
         check("two files with one id are refused", False)
-    except SystemExit:
+    except MethodTraceError:
         check("two files with one id are refused", True)
     try:
         paper_ids([tmp / "in" / "paper_a.xml", tmp / "dup" / "PAPER_A.pdf"])
         check("ids that differ only in case are refused", False)
-    except SystemExit:
+    except MethodTraceError:
         check("ids that differ only in case are refused", True)
     check("a file named twice is read once",
           [p.name for p in find_papers([tmp / "in" / "paper_a.xml", tmp / "in"])]
@@ -165,13 +166,13 @@ with tempfile.TemporaryDirectory() as tmp:
         batch(PROFILE, papers, tmp / "out3", log=None, all_parts=True,
               accuracy_path=tmp / "acc.csv")
         check("--accuracy with --all-parts refused", False)
-    except SystemExit as e:
+    except MethodTraceError as e:
         check("--accuracy with --all-parts refused", "--all-parts" in str(e), e)
     (tmp / "out2" / "hits" / "old_paper.csv").write_text("x\n", encoding="utf-8")
     try:
         batch(PROFILE, papers, tmp / "out2", log=None)
         check("old hits files of other papers refused", False)
-    except SystemExit as e:
+    except MethodTraceError as e:
         check("old hits files of other papers refused", "old_paper" in str(e), e)
     batch(PROFILE, papers, tmp / "out4", log=None, all_parts=True)
     ap_rows = list(csv.DictReader(open(tmp / "out4" / "papers.csv", encoding="utf-8-sig")))

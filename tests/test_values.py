@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from errors import MethodTraceError  # noqa: E402
 from matcher import load_profile  # noqa: E402
 from run import resolve_profile, run  # noqa: E402
 from values import VALUE_COLUMNS, extract_values  # noqa: E402
@@ -181,7 +182,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         load_profile(bad)
         refused = False
-    except SystemExit:
+    except MethodTraceError:
         refused = True
     check("a value entry without a pattern is refused", refused)
 

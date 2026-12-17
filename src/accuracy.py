@@ -12,6 +12,11 @@ import csv
 import math
 import sys
 
+if __package__:                 # installed (pipx / pip)
+    from .errors import MethodTraceError
+else:                           # run as a script
+    from errors import MethodTraceError
+
 TIERS = dict(auto=dict(se=0.90, sp=0.95, positives=30),
              map=dict(se=0.65, sp=0.95, positives=20))
 MIN_POSITIVES, MIN_NEGATIVES = 20, 20
@@ -64,7 +69,7 @@ def load_accuracy(path):
               f"an evaluation sample of about {MIN_SAMPLE}-100 papers (see the evaluation "
               "notes), so read the tiers with care.", file=sys.stderr)
     if not accuracy:
-        raise SystemExit(
+        raise MethodTraceError(
             f"{path}: no accuracy rows (columns item_id, mode, TP, FP, FN, TN). Give the "
             "results of annotation/compare.py (--results FILE, or its printed table), "
             "not the disagreements file (--out).")

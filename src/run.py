@@ -17,6 +17,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 if __package__:                 # installed (pipx / pip): methodtrace.run
+    from .errors import MethodTraceError, reported
     from .citations import PLAIN_DIGITS, citation_rows
     from .matcher import cited_floats, keep_parts, kept_indices, load_profile, search, write_csv
     from .paper import Paper
@@ -27,6 +28,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.run
     from .version import __version__
     from .xml_text import extract_sentences_xml
 else:                           # run as a script: python src/run.py
+    from errors import MethodTraceError, reported  # noqa: E402
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from citations import PLAIN_DIGITS, citation_rows  # noqa: E402
     from paper import Paper  # noqa: E402
@@ -56,8 +58,8 @@ def resolve_profile(name):
         candidate = folder / f"{name}.yaml"
         if candidate.is_file():
             return candidate
-    raise SystemExit(f"Profile not found: {name}. Give a YAML file or one of: "
-                     f"{', '.join(bundled_profiles()) or 'none'}.")
+    raise MethodTraceError(f"Profile not found: {name}. Give a YAML file or one of: "
+                           f"{', '.join(bundled_profiles()) or 'none'}.")
 
 XML_SUFFIXES = {".xml", ".nxml"}
 
@@ -138,6 +140,7 @@ def run(profile_path, pdf_path, all_parts=False, tables=None, values=None, quali
     return items, keep_parts(rows, profile, cited)
 
 
+@reported
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Find hits in one paper (PDF or JATS XML).")
     ap.add_argument("--version", action="version", version=f"MethodTrace {__version__}")

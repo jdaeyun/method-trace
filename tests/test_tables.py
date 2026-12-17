@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
+from errors import MethodTraceError  # noqa: E402
 from table_grid import build, continue_table  # noqa: E402
 
 checks = []
@@ -247,7 +248,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         load_profile(bad)
         refused = False
-    except SystemExit:
+    except MethodTraceError:
         refused = True
     check("a profile with another table_text is refused", refused)
 

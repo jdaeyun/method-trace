@@ -21,6 +21,13 @@ checked.
   package. `src/cli.py` is the `methodtrace` command (run, batch, map,
   export, rulebook, phrase, profiles; workbook, upgrade-workbook, compare need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
+- Errors (`src/errors.py`): a library function that meets wrong input
+  (a missing file, a profile that does not load, options that cannot go
+  together) raises `MethodTraceError`, a ValueError, so code that calls
+  it can catch it and go on. Only the main functions, decorated with
+  `@reported` (run, batch, map, export, rulebook and the `methodtrace`
+  command), turn it into the message and exit status 1, with no
+  traceback.
 - `src/paths.py`: where the bundled profiles and items.yaml are (the
   repository or the installed package); standard library only, so any
   module can import it.

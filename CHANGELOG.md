@@ -7,6 +7,12 @@ versions.
 
 ## Unreleased
 
+- Library functions (load_profile, resolve_profile, load_accuracy,
+  find_papers, batch, make_map and others) raise `MethodTraceError`, a
+  ValueError, for wrong input instead of ending the program
+  (SystemExit), so code that calls them can catch it. The commands
+  still print the same message and exit with status 1 (new
+  `src/errors.py`).
 - A PDF is opened once per paper (new `src/pdf_doc.py`): the layout,
   outline, links and QC text checks share its pages and lines, so the
   lines of each page are read once, not again for the links (with

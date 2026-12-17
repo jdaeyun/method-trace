@@ -11,7 +11,10 @@ a browser by itself (no server, nothing uploaded).
 BATCH_FOLDER is the output folder of src/batch.py (papers.csv,
 item_tiers.csv, hits/, and values.csv when the profile takes values out). The judgement is made again from the hits with
 the rule of src/judge.py, so it is the same as in paper_item_table.csv,
-and each judgement points to the hit rows behind it.
+and each judgement points to the hit rows behind it. Items with
+`supplements: true` (PRISMA) also count supplement_hits/ (batch
+--supplements), as the batch does; those rows are added to the
+evidence with part "supplement" and the file name in section.
 
 The JSON (format "methodtrace-review", schema_version 2):
 
@@ -60,12 +63,13 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.export_json
     from .paths import DEFAULT_ITEMS
-    from .judge import column_name, found_rows, judged_items, modes
+    from .judge import column_name, counts_supplements, found_rows, judged_items, modes
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
     sys.path.insert(0, str(HERE))
     from paths import DEFAULT_ITEMS  # noqa: E402
-    from judge import column_name, found_rows, judged_items, modes  # noqa: E402
+    from judge import (column_name, counts_supplements, found_rows, judged_items,  # noqa: E402
+                       modes)
     from version import __version__  # noqa: E402
 
 FORMAT, SCHEMA_VERSION = "methodtrace-review", 2
@@ -108,6 +112,12 @@ def is_true(value):
     return str(value).strip().lower() in ("true", "1", "yes")
 
 
+def supplement_item(item):
+    """The item as it is judged on supplement hits: without match parts
+    (as in batch.py)."""
+    return dict(item, match={k: v for k, v in item["match"].items() if k != "parts"})
+
+
 def export(folder, items_path=DEFAULT_ITEMS):
     folder = Path(folder)
     with open(items_path, encoding="utf-8") as f:
@@ -138,6 +148,18 @@ def export(folder, items_path=DEFAULT_ITEMS):
         pid = p["paper_id"]
         hits_path = folder / "hits" / f"{pid}.csv"
         rows = read_csv(hits_path) if hits_path.exists() else []
+        supp_path = folder / "supplement_hits" / f"{pid}.csv"
+        supp_rows = []
+        if supp_path.exists():
+            # only rows that can count (items with supplements: true); a
+            # supplement has no parts, so match parts do not apply
+            supp_rows = [dict(r, section=" | ".join(x for x in (r.get("file", ""),
+                                                               r.get("section", "")) if x))
+                         for r in read_csv(supp_path)
+                         if any(found_rows([r], supplement_item(i), "all", keep_negated=True)
+                                for i in items if counts_supplements(i))]
+        rows = rows + supp_rows
+        text_rows = rows[:len(rows) - len(supp_rows)]
         evidence = []
         for n, r in enumerate(rows):
             r["_id"] = n
@@ -157,8 +179,15 @@ def export(folder, items_path=DEFAULT_ITEMS):
         if not p.get("error"):
             for item in items:
                 for mode in modes(item):
-                    counted = found_rows(rows, item, mode)
-                    every = found_rows(rows, item, mode, keep_negated=True)
+                    if counts_supplements(item):
+                        counted = (found_rows(text_rows, item, mode)
+                                   + found_rows(supp_rows, supplement_item(item), mode))
+                        every = (found_rows(text_rows, item, mode, keep_negated=True)
+                                 + found_rows(supp_rows, supplement_item(item), mode,
+                                              keep_negated=True))
+                    else:
+                        counted = found_rows(text_rows, item, mode)
+                        every = found_rows(text_rows, item, mode, keep_negated=True)
                     counted_ids = {r["_id"] for r in counted}
                     results.append({
                         "item_id": item["id"], "mode": mode, "column": column_name(item, mode),

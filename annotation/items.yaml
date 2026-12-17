@@ -38,6 +38,14 @@
 #   person_decides  true: the tool shows the evidence, a person decides;
 #                the map never puts the item in tier auto or map, whatever
 #                its measured accuracy (decision by the user)
+#   supplements  true: the item also counts when it is reported only in a
+#                supplementary file of the paper (decision by the user,
+#                December 2026, for PRISMA: a checklist or flow diagram
+#                given as a file). The batch counts the paper's supplement
+#                hits for it when it reads supplements (--supplements);
+#                without them only the text counts. Other items: an item
+#                only in a supplement is reported = no, outside_methods =
+#                yes
 #   renamed_from earlier ids of this item; upgrade_workbook.py moves their
 #                filled rows here and asks you to check them
 #
@@ -52,7 +60,7 @@
 
 # 0.1.0 is the first release (before it: up to 0.7.0; workbooks made
 # before the release show the old numbers, e.g. 0.6.1)
-version: "0.1.0"
+version: "0.2.0.dev0"
 
 items:
   # --- Tools, by what they were used for ---
@@ -197,10 +205,11 @@ items:
   - id: guideline_prisma
     group: guidelines
     label: "PRISMA named or cited"
-    reported_if: "The methods name PRISMA (the statement, checklist, flow diagram, or a variant such as PRISMA-P or PRISMA-ScR) or cite it by name or number."
-    not_if: "PRISMA only in the abstract, discussion or the figure itself with no mention in the methods text (but a flow diagram cited from the methods counts)."
-    tool_output: "dimension guidelines, item PRISMA"
+    reported_if: "The methods name PRISMA (the statement, checklist, flow diagram, or a variant such as PRISMA-P or PRISMA-ScR) or cite it by name or number; or a PRISMA checklist or PRISMA flow diagram is given as a supplementary file (decision by the user, December 2026)."
+    not_if: "PRISMA only in the abstract, discussion or the figure itself with no mention in the methods text (but a flow diagram cited from the methods counts, and one given as a supplementary file)."
+    tool_output: "dimension guidelines, item PRISMA (also in supplementary files, when they are read)"
     match: {dimension: guidelines, item: "PRISMA"}
+    supplements: true
     status: active
   - id: registration
     group: registration

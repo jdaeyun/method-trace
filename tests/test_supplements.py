@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from batch import batch  # noqa: E402
+from export_json import export  # noqa: E402
 from make_pdf import make_pdf  # noqa: E402
 from matcher import load_profile  # noqa: E402
 from supplements import (read_supplement, search_supplements, supplement_files,  # noqa: E402
@@ -140,19 +141,32 @@ with tempfile.TemporaryDirectory() as tmp:
     check("papers.csv: a paper without a folder says so",
           papers["PMC2"]["supplement_not_read"] == "no supplement folder", papers["PMC2"])
     long = {(r["paper_id"], r["item_id"], r["mode"]): r for r in read("paper_items.csv")}
-    prisma = long[("PMC1", "guideline_prisma", "all")]
+    casp = long[("PMC1", "appraisal_tool_named", "all")]
     check("item only in a supplement: found no, in_supplement yes, with evidence",
-          prisma["found"] == "no" and prisma["in_supplement"] == "yes"
-          and prisma["supplement_evidence"].startswith("[supplement | S1_checklist.docx]"),
-          prisma)
+          casp["found"] == "no" and casp["in_supplement"] == "yes"
+          and casp["supplement_evidence"].startswith("[supplement | S3_protocol.pdf"), casp)
+    prisma = long[("PMC1", "guideline_prisma", "all")]
+    check("PRISMA (supplements: true): a supplement counts as found, with its evidence",
+          prisma["found"] == "yes" and prisma["in_supplement"] == "yes"
+          and prisma["evidence"].startswith("[supplement | S1_checklist.docx]"), prisma)
     reg = long[("PMC1", "registration", "all")]
     check("item in the text only: in_supplement no",
           reg["found"] == "yes" and reg["in_supplement"] == "no", reg)
     check("no supplement folder: in_supplement empty",
           long[("PMC2", "guideline_prisma", "all")]["in_supplement"] == "")
     table = {r["paper_id"]: r for r in read("paper_item_table.csv")}
-    check("the paper x item table does not count supplements",
-          table["PMC1"]["guideline_prisma"] == "0" and table["PMC1"]["registration"] == "1")
+    check("the paper x item table counts supplements only for PRISMA",
+          table["PMC1"]["guideline_prisma"] == "1" and table["PMC1"]["appraisal_tool_named"] == "0"
+          and table["PMC1"]["registration"] == "1"
+          and table["PMC2"]["guideline_prisma"] == "0", table)
+    data = export(out)
+    res = {(p["id"], r["item_id"]): r for p in data["papers"] for r in p["results"]}
+    ev = {p["id"]: {e["id"]: e for e in p["evidence"]} for p in data["papers"]}
+    pr = res[("PMC1", "guideline_prisma")]
+    check("export judges as the batch: PRISMA found from the supplement",
+          pr["found"] and not res[("PMC1", "appraisal_tool_named")]["found"]
+          and ev["PMC1"][pr["evidence"][0]]["part"] == "supplement"
+          and ev["PMC1"][pr["evidence"][0]]["section"] == "S1_checklist.docx", pr)
     check("supplement hits written for papers with a folder",
           sorted(p.name for p in (out / "supplement_hits").iterdir()) == ["PMC1.csv"])
     check("hits of the paper itself have no supplement rows",

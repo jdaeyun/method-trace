@@ -24,7 +24,11 @@ when a paper looks wrong.
   images (only corpus/media_text.py, for checking; on hold, decision by
   the user, December 2026). Supplements are read (batch --supplements)
   but only as a flag for a person; XML supplements (Elsevier mmc1.xml)
-  and images are not read, and the browser viewer and export do not
-  show supplement hits yet; PDF tables without a caption and without rules, and
+  and images are not read (a PRISMA flow diagram given only as an image
+  is missed), and the browser viewer shows supplement hits only for
+  PRISMA (the item with `supplements: true`). PRISMA from supplements
+  can be a false hit when a supplement only names PRISMA without
+  giving it (an ENTREQ checklist pointing to the flow diagram in the
+  text). The measured accuracy of PRISMA is from the text alone; PDF tables without a caption and without rules, and
   captionless tables when `pdf_reading.captionless_tables` is off
   (neither taken out of the text nor in tables.csv).

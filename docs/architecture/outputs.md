@@ -46,7 +46,7 @@ rates, the export for the viewer and the rule book.
   so does annotation/compare.py with --supplement-hits: one rule,
   judge.found_with_supplements (judge.supplement_item: the item without
   match parts).
-  Readers: docx/pptx and xlsx from the XML in the zip (standard
+  Readers: docx/pptx and xlsx (part names in any case) from the XML in the zip (standard
   library; in docx / pptx a tab or line break is a space, and a text
   box is a paragraph of its own, read once: not inside its anchor
   paragraph and not again from mc:Fallback), PDF through pdf_text.extract_sentences (parts set to
@@ -121,7 +121,15 @@ rates, the export for the viewer and the rule book.
   group with shared Se / Sp draws. A warning if the accuracy file has
   fewer than 80 papers (MIN_SAMPLE). cooccurrence_phi(_corrected).svg: phi on
   a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
-  (cooccurrence_by.csv); methods_length added from methods_words.
+  (cooccurrence_by.csv; the group is part of the random seed, so each
+  group has its own draws); methods_length added from methods_words.
+  The co-occurrence does not use `--reference`: the pairs of papers in
+  it are corrected like the others, and the note of each corrected pair
+  says so. Draws that give no rate (Se + Sp <= 1) are left out of a
+  difference and counted in its note. Every CSV has its columns written
+  even when it has no rows (RATE_COLUMNS, PAIR_COLUMNS ...). In the
+  heat maps a hatched cell is a pair that cannot be corrected or whose
+  (corrected) phi is not defined; the tooltip says which.
   `compare.py --pair-errors` checks the independence on a reference
   standard, within the four groups of reference values (A yes / no x
   B yes / no), since the assumption is independence given the true
@@ -152,6 +160,10 @@ rates, the export for the viewer and the rule book.
   profile as notes. Notes are found by the indentation path of the line
   below them (`profile_notes`): keep the profile's two-space layout and
   write a comment right above the entry, key or pattern it explains.
+  A pattern that is one group, capturing or not (`\b(?:a|b)\b`), is
+  split inside it. The word lists are tool_uses and those named in
+  use_vocabularies; "Other dimensions" lists each dimension once and
+  leaves out retired items.
   tests/test_rulebook.py fails if docs/rulebook.md is not up to date:
   after changing the profile or items.yaml, run
   `python src/rulebook.py --out docs/rulebook.md`.

@@ -347,5 +347,49 @@ cells = corrected_pair([0.10862143939679048, 0.4488357518144726, 0.4280179979621
 check("corrected pair: no cell below 0, phi computable",
       min(cells) >= 0 and "phi" in pair_measures(*cells), cells)
 
+# review 8: map details
+import csv as _csv  # noqa: E402
+from make_map import PAIR_COLUMNS, write as _write  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    out = Path(tmp) / "empty.csv"
+    _write(out, [], PAIR_COLUMNS)
+    check("an empty CSV keeps its header",
+          next(_csv.reader(out.open(encoding="utf-8-sig"))) == PAIR_COLUMNS)
+one = cooc(tab, ["a", "b"], dict(a=good, b=good), draws=300)[0]
+other = cooc(tab, ["a", "b"], dict(a=good, b=good), draws=300, group="period=late")[0]
+check("co-occurrence by group: each group has its own draws",
+      one["corrected_share_both"] == other["corrected_share_both"]
+      and one["corrected_share_both_ci_low"] != other["corrected_share_both_ci_low"],
+      (one["corrected_share_both_ci_low"], other["corrected_share_both_ci_low"]))
+noted = cooc(tab, ["a", "b"], dict(a=good, b=good), draws=50, reference={"p1": {}})[0]
+check("co-occurrence notes that reference values are not used",
+      "papers in --reference are corrected like the others" in noted["note"], noted["note"])
+import make_map as _mm  # noqa: E402
+_orig, _calls = _mm.combined, [0]
+
+
+def _sometimes_none(*a):
+    _calls[0] += 1
+    return None if _calls[0] > 2 and _calls[0] % 10 == 0 else _orig(*a)
+
+
+_mm.combined = _sometimes_none
+try:
+    dw = differences(tab3, ["stage_3"], g3, acc3, draws=500)[0]
+finally:
+    _mm.combined = _orig
+dn = differences(tab3, ["stage_3"], g3, acc3, draws=500)[0]
+check("difference: draws left out are counted in the note",
+      _re.search(r"\b\d+ of 500 draws had Se \+ Sp <= 1", dw["note"])
+      and "draws had" not in dn["note"], (dw["note"], dn["note"]))
+undefined = dict(pair, corrected_phi="", corrected_phi_ci_low="", corrected_phi_ci_high="",
+                 tier_a="auto", tier_b="map")
+tip = heatmap_svg(["a", "b"], [undefined], "t", corrected=True, measure="phi").split("<title>")[1]
+check("corrected phi map: an undefined corrected phi says why",
+      "Corrected phi not defined" in tip and "all or no papers" not in tip, tip[:300])
+svg = heatmap_svg(["a", "b"], [undefined], "t", corrected=True, measure="phi")
+check("corrected phi map: the hatched legend covers both reasons",
+      "not corrected (an item not in tier auto or map) or not defined" in svg)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

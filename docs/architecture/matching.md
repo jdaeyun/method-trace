@@ -32,8 +32,9 @@ decisions behind these rules are in [scope.md](scope.md).
 - `src/phrases.py` (`methodtrace phrase`): phrases as a simpler way to
   write patterns (decision by the user, December 2026: in the profile
   itself, not in a separate file). Keys: `phrases` (dimension entries,
-  with or instead of `pattern`; stages, with exact_patterns; tool_uses /
-  checking_stages, with patterns), `unless_phrases`, `near_phrases`.
+  with or instead of `pattern`; stages, with exact_patterns; tool_uses
+  and every list named in use_vocabularies, such as checking_stages,
+  with patterns: profile_options.use_vocabularies), `unless_phrases`, `near_phrases`.
   An empty list is refused (it would match every sentence).
   matcher.load_profile turns them into patterns (`expand_phrases`) and
   removes the phrase keys, so the matcher is unchanged; a profile

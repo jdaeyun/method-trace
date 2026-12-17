@@ -7,6 +7,27 @@ versions.
 
 ## Unreleased
 
+- make_map: every CSV keeps its header when it has no rows (it was
+  "empty"); cooccurrence_by.csv draws each group with its own seed (all
+  groups had the same draws); a difference counts in its note the
+  draws with no rate (Se + Sp <= 1), which were left out silently; the
+  co-occurrence notes that `--reference` is not used there. Heat maps:
+  an undefined corrected phi says so in its tooltip (it said "an item
+  found in all or no papers"), and the legend of a hatched cell names
+  both reasons.
+- Word lists named in `use_vocabularies` (not only checking_stages)
+  take `phrases`, and the rule book lists their unused words; the rule
+  book splits a pattern that is one non-capturing group
+  (`\b(?:a|b)\b`) and lists each "other dimension" once, without
+  retired items.
+- run.py: no "no Methods part" warning with --all-parts (it said only
+  hits before the first heading were kept). With
+  `pdf_reading.superscripts` the sentence in hits.csv has plain digits
+  and that of --sentences / values.csv superscripts: now documented.
+- pdf_quality: a picture stored upside down (top below bottom) counts
+  as a page picture. xlsx supplements: part names are read in any
+  case ("xl/worksheets/Sheet1.xml").
+
 - values: two whole numbers in square brackets right after a value
   that lies between them are an interval, not a numbered citation
   ("75% [60-85]" lost its lower and upper); interval labels and levels

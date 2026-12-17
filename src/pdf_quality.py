@@ -83,7 +83,8 @@ def _has_page_picture(page, raw):
         box = [ctypes.c_float() for _ in range(4)]
         raw.FPDFPageObj_GetBounds(obj.raw, *(ctypes.byref(v) for v in box))
         left, bottom, right, top = (v.value for v in box)
-        if area and (right - left) * (top - bottom) > IMAGE_SHARE * area:
+        # abs: a flipped picture has its top below its bottom
+        if area and abs((right - left) * (top - bottom)) > IMAGE_SHARE * area:
             return True
     return False
 

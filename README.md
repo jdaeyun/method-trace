@@ -435,7 +435,9 @@ finds them by their character boxes (raised and smaller than the
 letters of the line) and writes them as superscript digits: a value
 pattern can then name "I²", a superscript citation is not taken as a
 value, and a superscript citation after a full stop ends the sentence.
-Item patterns and numbered citations still see plain digits. Off by
+Item patterns and numbered citations still see plain digits, and the
+sentence column of hits.csv has plain digits (the sentence file and
+values.csv keep the superscripts). Off by
 default and in the bundled profile. Greek letters (κ, μ, χ) come out
 right in the check-set PDFs; a few TeX maths fonts without a Unicode
 map give wrong characters, which cannot be mended from the text layer.

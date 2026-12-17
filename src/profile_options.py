@@ -47,6 +47,17 @@ SCOPE_RULES = {
 }
 
 
+def use_vocabularies(profile):
+    """The profile keys of its use word lists: tool_uses and every list
+    a dimension names in use_vocabularies (checking_stages ...), each
+    once, in that order."""
+    names = ["tool_uses"]
+    for vocab in (profile.get("use_vocabularies") or {}).values():
+        if vocab not in names:
+            names.append(vocab)
+    return names
+
+
 def scope_rule(profile, key):
     """The value of scope_rules.key in a profile, or its default."""
     default = SCOPE_RULES[key]

@@ -10,6 +10,7 @@ sets:
   round2:
     input: check_sets/r2                 # folder of .xml / .nxml / .pdf files
     workbook: eval_round2/reference_standard_round2.xlsx
+    supplements: supplements             # optional: one folder per paper id
   round2_pdf:
     input: check_sets/r2_pdf
     workbook: eval_round2/reference_standard_round2.xlsx

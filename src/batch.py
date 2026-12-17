@@ -78,7 +78,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .judge import (column_name, counts_supplements, judge, judged_items, modes,
-                        supplement_rows)
+                        supplement_item, supplement_rows)
     from .accuracy import item_tiers, load_accuracy
     from .matcher import load_profile, write_csv
     from .pdf_quality import QC_COLUMNS, qc_row
@@ -91,7 +91,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
 else:                           # run as a script: python src/batch.py
     sys.path.insert(0, str(HERE))
     from judge import (column_name, counts_supplements, judge, judged_items,  # noqa: E402
-                       modes, supplement_rows)
+                       modes, supplement_item, supplement_rows)
     from accuracy import item_tiers, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
     from pdf_quality import QC_COLUMNS, qc_row  # noqa: E402
@@ -248,8 +248,7 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     tiers = item_tiers(columns, accuracy, person)
     tier_of = {t["column"]: t["tier"] for t in tiers}
     # supplements have no parts: an item's match parts do not apply there
-    supplement_items = [dict(i, match={k: v for k, v in i["match"].items() if k != "parts"})
-                        for i in items]
+    supplement_items = [supplement_item(i) for i in items]
     # the profile reads table cells: tables without a grid are a QC reason
     use_tables = values_too or profile.get("table_text") == "cells"
     start = time.time()

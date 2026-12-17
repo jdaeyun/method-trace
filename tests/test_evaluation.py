@@ -115,6 +115,50 @@ with tempfile.TemporaryDirectory() as tmp:
         check("--overwrite only replaces a run folder",
               (tmp / "other" / "keep.txt").exists())
 
+    # a set with supplements (one folder per paper id): a PRISMA checklist
+    # given as a file counts for PRISMA, in the batch and in compare
+    wb = load_workbook(book)
+    ws = wb["Records"]
+    for r in range(2, ws.max_row + 1):
+        if (ws.cell(row=r, column=1).value, ws.cell(row=r, column=2).value) in (
+                ("paper_a", "guideline_prisma"), ("paper_b", "guideline_prisma")):
+            ws.cell(row=r, column=5,
+                    value="yes" if ws.cell(row=r, column=1).value == "paper_a" else "no")
+    wb.save(tmp / "book_supp.xlsx")
+    (tmp / "supp" / "paper_a").mkdir(parents=True)
+    (tmp / "supp" / "paper_a" / "S1_Checklist.txt").write_text(
+        "S1 Table. PRISMA 2009 Checklist.\n", encoding="utf-8")
+    (tmp / "supp" / "paper_b").mkdir()
+    (tmp / "supp" / "paper_b" / "S1_Text.txt").write_text(
+        "The flow of studies is shown in the PRISMA flow diagram in the main text.\n",
+        encoding="utf-8")
+    (tmp / "sets_supp.yaml").write_text(
+        "sets:\n  annotated: {input: v1, workbook: book_supp.xlsx, supplements: supp}\n",
+        encoding="utf-8")
+    check("sets file: supplements folder read relative to its folder",
+          load_sets(tmp / "sets_supp.yaml")[0]["annotated"]["supplements"].resolve()
+          == (tmp / "supp").resolve())
+    with contextlib.redirect_stdout(io.StringIO()):
+        run_main([str(tmp / "sets_supp.yaml"), "--out", str(tmp / "run_supp")])
+    with open(tmp / "run_supp" / "annotated.results.csv", encoding="utf-8-sig") as f:
+        prisma = next(r for r in csv.DictReader(f) if r["item_id"] == "guideline_prisma")
+    with open(tmp / "run1" / "annotated.results.csv", encoding="utf-8-sig") as f:
+        prisma_text = next(r for r in csv.DictReader(f) if r["item_id"] == "guideline_prisma")
+    summary_supp = (tmp / "run_supp" / "summary.csv").read_text(encoding="utf-8-sig")
+    check("run with supplements: the checklist file counts, a mention does not",
+          (tmp / "run_supp" / "annotated" / "supplement_hits" / "paper_a.csv").is_file()
+          and (prisma["TP"], prisma["FP"], prisma["TN"]) == ("1", "0", "1")
+          and prisma_text["n"] == "0" and summary_supp.splitlines()[0].endswith(",supplements")
+          and summary_supp.splitlines()[1].endswith(",yes"), (prisma, summary_supp))
+    (tmp / "sets_nosupp.yaml").write_text(
+        "sets:\n  annotated: {input: v1, supplements: missing}\n", encoding="utf-8")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            run_main([str(tmp / "sets_nosupp.yaml"), "--out", str(tmp / "run_nosupp")])
+        check("a missing supplements folder refused", False)
+    except SystemExit as e:
+        check("a missing supplements folder refused", "supplements folder" in str(e), e)
+
     cells = cell_changes(tmp / "run1", tmp / "run2", "annotated")
     check("cell change with the disagreement before and after",
           ("annotated", "paper_a", "tool_analysis", "1", "0", "-", "FN") in cells, cells)

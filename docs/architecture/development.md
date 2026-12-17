@@ -27,7 +27,10 @@ checked.
 - `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
   (changes in CHANGELOG.md)
 - `evaluation/` (not packaged): run_sets.py (batch + compare.py on the
-  sets of a YAML file; summary.csv, run_info.json; a used run folder is
+  sets of a YAML file; a set may name a `supplements` folder: batch
+  --supplements and compare --supplement-hits, so a PRISMA / ENTREQ
+  checklist given as a file is scored as items.yaml says; summary.csv
+  (with a supplements column), run_info.json; a used run folder is
   replaced only with --overwrite and only if it has run_info.json),
   diff_runs.py (changed cells with FP / FN before and after; --rows),
   pdf_vs_xml.py, tables_vs_xml.py (PDF table cells against the XML

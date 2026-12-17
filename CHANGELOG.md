@@ -14,6 +14,13 @@ versions.
   no part style and its abstract labels were read as body headings. On
   the check PDFs 2 papers change: their abstract sentences now go to
   the abstract instead of the introduction and methods; no hit changes.
+- Check sets can be scored with supplements: `compare.py
+  --supplement-hits FOLDER` counts, for items with `supplements: true`,
+  the supplement rows with supplement_cue "yes" (as the batch does);
+  `run_sets.py` takes a `supplements` folder per set (batch
+  --supplements, compare --supplement-hits) and adds a `supplements`
+  column to summary.csv. judge.py: `supplement_item`,
+  `found_with_supplements` (one rule for batch, export_json, compare).
 
 - PRISMA from supplements counts only the checklist or flow diagram
   itself: profile entries can have `supplement_pattern` (PRISMA: a

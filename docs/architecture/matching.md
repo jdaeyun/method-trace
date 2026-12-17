@@ -79,7 +79,9 @@ decisions behind these rules are in [scope.md](scope.md).
   checking_stages}`), with the heading before the sentences around it
   (`use_heading_first`). `named` (other items in the sentence) is now
   per dimension, so checking hits do not change tool uses; the "other
-  tool in the sentence" rule (other_tools) applies to tool_uses only. Items
+  tool in the sentence" rule (other_tools) applies to tool_uses only,
+  and a tool that its own unless or near rules out does not count as
+  another tool (review 8, December 2026; no change on the check sets). Items
   matched by item and use are judged once (no strict column).
   Authors' contributions are read for checking only (decision by the
   user): profile `dimension_sections: {checking: <section title

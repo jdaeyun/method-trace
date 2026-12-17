@@ -1917,11 +1917,11 @@ Words that decide no item themselves but change the use of a tool (or the stage 
 
 ### `tool_uses`: `import_findings`
 
-Taking the findings (or the text) of the studies into a tool names no step by itself (decision by the user, 0.9.2): the step comes from the sentences around it (coding there: analysis, use_basis context); nothing there: unspecified. The phrase also hides the use words inside it ("extracted verbatim and imported into NVivo" is not data extraction).
+Taking the findings (or the text) of the studies into a tool names no step by itself (decision by the user, 0.9.2): the step comes from the sentences around it (coding there: analysis, use_basis context); otherwise analysis too since revision 2 (default_use below; other steps around it do not count). The phrase also hides the use words inside it ("extracted verbatim and imported into NVivo" is not data extraction).
 
 - Kind: neutral.
-- If nothing around it names a step: `analysis`.
 - Preferred step in the sentences around it: `analysis`.
+- Otherwise (other steps around it do not count): `analysis`.
 - Use words (`tool_uses`), any of:
   - `\b(findings|results|quot(es|ations)|(?<!full[\s-])text|themes|interpretations|these|they)\b[^.;]{0,120}?\b(were|was)\s+(then\s+)?[^.;]{0,50}?\b(imported|entered|transferred|uploaded|loaded|copied|inputted|input)\s+(\w+\s+){0,2}(into|in|to|onto)\b`
 
@@ -1930,19 +1930,19 @@ Taking the findings (or the text) of the studies into a tool names no step by it
 revision 2: findings "extracted into" a tool, or "extracted data from the results sections into ...": analysis if coding is named around it, otherwise data extraction (default_use)
 
 - Kind: neutral.
-- If nothing around it names a step: `data_extraction`.
 - Preferred step in the sentences around it: `analysis`.
+- Otherwise (other steps around it do not count): `data_extraction`.
 - Use words (`tool_uses`), any of:
   - `\b(findings|results|quot(es|ations)|(?<!full[\s-])text|themes|interpretations|these\s+data)\b[^.;]{0,120}?\b(were|was)\s+(then\s+)?([\w-]+\s+){0,3}(extracted|exported)\s+(\w+\s+){0,2}(into|in|to|onto|using|with)\b`
   - `\b(extract|export)\w*\s+[^.;]{0,50}?\b(findings|results|quot\w+|text|themes)\b[^.;]{0,80}?\b(into|onto)\b`
 
 ### `tool_uses`: `import_full_texts`
 
-revision 2: full texts imported into software name no step by themselves ("Full-text PDFs were imported into NVivo and coded"): the step comes from the words around them
+revision 2: full texts imported into software name no step by themselves ("Full-text PDFs were imported into NVivo and coded"): analysis if coding is named around them, otherwise screening
 
 - Kind: neutral.
-- If nothing around it names a step: `screening`.
 - Preferred step in the sentences around it: `analysis`.
+- Otherwise (other steps around it do not count): `screening`.
 - Use words (`tool_uses`), any of:
   - `\b(full[\s-]?texts?|(all\s+)?(selected|included)\s+(articles|papers|studies|publications))\b[^.;]{0,80}?\b(were|was)\s+(then\s+)?([\w-]+\s+){0,2}(imported|uploaded|entered|loaded)\s+(in)?to\b`
 

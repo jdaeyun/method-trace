@@ -249,8 +249,8 @@ def vocab_lines(profile, notes, vocab, use_id):
         kinds = [k for k in ("generic", "neutral") if use.get(k)]
         if kinds:
             out.append(f"- Kind: {', '.join(kinds)}.")
-        for key, text in (("default_use", "If nothing around it names a step"),
-                          ("context_prefers", "Preferred step in the sentences around it")):
+        for key, text in (("context_prefers", "Preferred step in the sentences around it"),
+                          ("default_use", "Otherwise (other steps around it do not count)")):
             if use.get(key):
                 out.append(f"- {text}: {code(use[key])}.")
         for key in ("object_window", "object_lead", "object_stop"):

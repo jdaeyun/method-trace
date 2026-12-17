@@ -608,7 +608,10 @@ def use_from_context(sentences, i, heading, profile, blocks, headings, vocab, va
             if any(c[0] == want for c in use_cues(text, profile, generic=False, vocab=vocab)):
                 return want, want, f"{prefix}{name}:{use['id']}", "context"
     # A neutral phrase with default_use ("the findings were imported into
-    # NVivo") gives that step when nothing nearer decides
+    # NVivo") gives that step unless context_prefers found its step above:
+    # before the steps named in the sentences around it, which do not
+    # decide here (tried in December 2026 with the default last: more
+    # disagreements on the check sets)
     default = next((u for u in profile.get(vocab, [])
                     if u.get("neutral") and u.get("default_use")
                     and any(rx(p).search(sent) for p in u["patterns"])), None)
@@ -767,7 +770,10 @@ def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, lis
                     # named in this sentence
                     named = {
                         it["name"] for it in items
-                        if rx(it["pattern"], it.get("case_sensitive", False)).search(sent)}
+                        if rx(it["pattern"], it.get("case_sensitive", False)).search(sent)
+                        and not excluded(it, sent)
+                        and near_ok(it, sentences, i, profile, blocks, headings,
+                                    sec or heading)}
                 uses.append(assign_use(sentences, i, clause_span, m.span(),
                                        sec or heading, profile, blocks,
                                        # (tools only: two checks in one

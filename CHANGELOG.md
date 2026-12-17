@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- Values: the comparison sign before a number is found after any
+  spaces or a numbered citation ("I2 >=   50%" was "=", "I2 < [12] 50%"
+  had none); it was looked for in the 4 characters before the number
+  only. No value row changed on the check sets.
+
 - Safety fixes from a code review, with no change in output on the
   check sets:
   - Phrases: a word skipped by `...` holds no hyphen or dash, so a run

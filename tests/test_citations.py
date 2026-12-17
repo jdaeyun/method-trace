@@ -43,6 +43,15 @@ REFS = ["References", "1.", "Doe J. A study of reviews.", "Med J 2019;1:1-2. 2."
 entries = numbered_entries(REFS)
 check("numbered list rebuilt", sorted(entries) == [1, 2, 3, 4, 5, 6], sorted(entries))
 check("number glued to the entry before", entries[2].startswith("Roe R."), entries.get(2))
+lost = ["1. Doe J. A.", "2. Roe R. B.", "3. Poe P. C.", "Moe M. D.", "5. Zoe Z. E.",
+        "6. Thomas J, Harden A. Methods.", "7. Loe L. G."]
+e = numbered_entries(lost)
+check("one lost label: the entries after it are kept",
+      sorted(e) == [1, 2, 3, 5, 6, 7] and e[6].startswith("Thomas J") and "Moe M." in e[3], e)
+check("two labels lost in a row: the list stops there",
+      sorted(numbered_entries(["1. Doe J. A.", "2. Roe R. B.", "3. Poe P. C.", "4. Koe K. D.",
+                               "5. Hoe H. F.", "Moe M. D.", "Noe N. E.", "8. Zoe Z. E."]))
+      == [1, 2, 3, 4, 5])
 check("author-year list is not numbered",
       numbered_entries(["Doe J (2019). A study.", "Roe R (2020). Another."]) == {})
 

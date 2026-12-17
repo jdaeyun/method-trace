@@ -82,6 +82,13 @@ def numbered_entries(ref_sentences):
     starts = []                           # (number, start of label, end of label)
     while True:
         m = _marker(current + 1).search(text, pos)
+        if not m and current:
+            # one label the reader lost ("... 2019. 7 Doe" read without
+            # its "7"): go on from the next number, so the entries after
+            # it are not lost; the lost entry stays in the one before
+            m = _marker(current + 2).search(text, pos)
+            if m:
+                current += 1
         if not m:
             break
         current += 1

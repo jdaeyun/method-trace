@@ -56,12 +56,18 @@ decisions behind these rules are in [scope.md](scope.md).
   found by the name patterns, e.g. "Thomas and Harden, 2008").
   Numbered (Vancouver) papers: rebuilds the numbered reference list
   (numbers 1, 2, 3 ... in order; the next number may be glued to the end
-  of the entry before it in a PDF), finds the entry that matches a
+  of the entry before it in a PDF; one label the reader lost is skipped,
+  so the entries after it are kept and the lost entry stays in the one
+  before: review 8, December 2026), finds the entry that matches a
   citation item's `reference_pattern`, and adds a row (rule
   `numbered_reference:N`) for each sentence that cites N as "[N]" or as a
   superscript glued to the text ("synthesis,30") or after "ref." /
   "refs." ("based on refs. 12–14"). Not decimals ("0.82"),
-  not page numbers ("p75"). In XML without reference labels, references
+  not page numbers ("p75"), not a number glued to Table, Fig, Stage,
+  Phase or Step in any of three cases ("Table1", "TABLE1", "table1").
+  A sentence that already has a row for the item by name gets none by
+  number; a sentence written twice (abstract and Methods) is told apart
+  by the sentences around it. In XML without reference labels, references
   are numbered by their place in the list when the in-text citations are
   numbers. Author-year (APA, Harvard) papers in XML (v0.39): the
   citation's `<xref rid>` points to the `<ref id>`; if that entry matches

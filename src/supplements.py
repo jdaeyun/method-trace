@@ -50,10 +50,12 @@ if __package__:
     from .matcher import COLUMNS, rx, search
     from .paper import Paper
     from .pdf_text import file_sha256, split_sentences
+    from .xml_text import parse_xml
 else:
     from matcher import COLUMNS, rx, search
     from paper import Paper
     from pdf_text import file_sha256, split_sentences
+    from xml_text import parse_xml
 
 PART = "supplement"
 IMAGES = {".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".bmp", ".svg"}
@@ -76,6 +78,24 @@ def _natural(name):
     return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", name)]
 
 
+# The most a part of a .docx / .pptx / .xlsx may unpack to: a zip bomb
+# (a small file that unpacks to gigabytes) is refused, not read into memory
+MAX_PART_BYTES = 200 * 1024 * 1024
+
+
+def read_part(z, name, limit=MAX_PART_BYTES):
+    """The bytes of part name of the open zip z, at most limit of them
+    (the size in the zip's directory is checked first, and the bytes read
+    too, since the directory can lie)."""
+    if z.getinfo(name).file_size > limit:
+        raise ValueError(f"{name}: unpacks to more than {limit} bytes")
+    with z.open(name) as f:
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"{name}: unpacks to more than {limit} bytes")
+    return data
+
+
 def zip_paragraphs(path):
     """Paragraphs of a .docx (w:p, with foot- and endnotes) or of the
     slides of a .pptx (a:p), as text."""
@@ -85,7 +105,7 @@ def zip_paragraphs(path):
                  if n == "word/document.xml"
                  or re.match(r"(ppt/slides/slide\d+|word/(footnotes|endnotes))\.xml$", n)]
         for name in sorted(names, key=_natural):
-            out += [text for text in _paragraph_texts(ET.fromstring(z.read(name)))
+            out += [text for text in _paragraph_texts(parse_xml(read_part(z, name)))
                     if text.strip()]
     return out
 
@@ -135,11 +155,11 @@ def xlsx_paragraphs(path):
         shared = []
         strings = next((n for n in names if n.lower() == "xl/sharedstrings.xml"), None)
         if strings:
-            for si in ET.fromstring(z.read(strings)):
+            for si in parse_xml(read_part(z, strings)):
                 shared.append("".join(t.text or "" for t in si.iter() if local(t.tag) == "t"))
         sheets = [n for n in names if re.match(r"xl/worksheets/sheet\d+\.xml$", n, re.I)]
         for name in sorted(sheets, key=_natural):
-            for row in ET.fromstring(z.read(name)).iter():
+            for row in parse_xml(read_part(z, name)).iter():
                 if local(row.tag) != "row":
                     continue
                 cells = [_cell_text(c, shared) for c in row if local(c.tag) == "c"]
@@ -193,7 +213,12 @@ def pdf_paragraphs(path):
     pdf = pdfium.PdfDocument(str(path))
     try:
         for page in pdf:
-            text = page.get_textpage().get_text_range()
+            textpage = page.get_textpage()
+            try:
+                text = textpage.get_text_range()
+            finally:
+                textpage.close()
+                page.close()
             out += [x for x in re.split(r"\n\s*\n|\r\n\r\n", text) if x.strip()]
     finally:
         pdf.close()

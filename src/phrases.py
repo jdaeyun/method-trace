@@ -42,10 +42,16 @@ import sys
 if __package__:
     from .profile_options import use_vocabularies
 else:
-    from profile_options import use_vocabularies
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from profile_options import use_vocabularies  # noqa: E402
 
 SEPARATOR = r"[\s\-\u2010\u2011\u2013]+"   # spaces, hyphens, dashes (ASCII escapes)
-GAP_TAIL = r"[^\s.;]+"                     # a word skipped by "..."
+# a word skipped by "...": no hyphen or dash in it, so a word and a
+# separator can never take the same characters (a word that may hold a
+# hyphen backtracks exponentially on a run of hyphens); "well-known"
+# counts as two words
+GAP_TAIL = r"[^\s\-\u2010\u2011\u2013.;]+"
 GAP_WORD = GAP_TAIL + SEPARATOR
 DEFAULT_GAP = 5
 GAP = re.compile(r"\.\.\.(\d*)")

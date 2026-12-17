@@ -46,7 +46,13 @@ class PdfDoc:
         return self._lines[n]
 
     def close(self):
+        """Close the text pages, then the pages, then the document (pdfium
+        frees a page's objects when it is closed, not when the document is)."""
         self._lines.clear()
+        for textpage in self._textpages.values():
+            textpage.close()
+        for page in self._pages.values():
+            page.close()
         self._textpages.clear()
         self._pages.clear()
         self.pdf.close()

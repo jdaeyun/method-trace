@@ -66,6 +66,7 @@ The output holds sentences from the papers: keep it out of public
 repositories unless the licences of the papers allow it.
 """
 import argparse
+import contextlib
 import csv
 import re
 import sys
@@ -245,9 +246,11 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     start = time.time()
     # tables.csv and values.csv are written paper by paper (they can be
     # large): rows of the papers read so far stay if the run stops
-    cell_out = _Stream(out / "tables.csv", TABLE_COLUMNS) if tables_too else None
-    value_out = _Stream(out / "values.csv", VALUE_COLUMNS) if values_too else None
-    try:
+    with contextlib.ExitStack() as streams:
+        cell_out = (streams.enter_context(_Stream(out / "tables.csv", TABLE_COLUMNS))
+                    if tables_too else None)
+        value_out = (streams.enter_context(_Stream(out / "values.csv", VALUE_COLUMNS))
+                     if values_too else None)
         for n, path in enumerate(papers, 1):
             pid = ids[path]
             is_pdf = path.suffix.lower() not in XML_SUFFIXES
@@ -258,7 +261,11 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
             checks = {}     # text checks, read with the sentences (one opening of the PDF)
             sentences, rows, error = read_one(profile, path, all_parts, stop_on_error, tables,
                                               values, checks)
-            sha = file_sha256(path)
+            try:
+                sha = file_sha256(path)
+            except OSError as e:                 # gone or locked since it was listed
+                sha = ""
+                error = error or f"not readable: {e}".replace("\n", " ")
             if tables_too and not error:
                 cell_out.write(table_csv_rows(tables, pid, sha))
             if values_too and not error:
@@ -288,11 +295,6 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
             table.append(line)
             if log and (n % 25 == 0 or n == len(papers)):
                 log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
-
-    finally:
-        for stream in (cell_out, value_out):
-            if stream:
-                stream.close()
     _write(out / "papers.csv", PAPER_COLUMNS, paper_rows)
     _write(out / "qc_review.csv", QC_REVIEW_COLUMNS,
            [{k: r[k] for k in QC_REVIEW_COLUMNS} for r in paper_rows if r["qc"] == "check"])
@@ -306,9 +308,10 @@ def _prepare_output(out, ids, supplements, sentences_too):
     """Check the output folder and make its subfolders. Hits files of
     papers not in this run (an output folder used again) would be read
     by compare.py as papers of this run, so they stop the run."""
+    this_run = set(ids.values())
     for folder in ("hits", "supplement_hits"):
         old = sorted(p.stem for p in (out / folder).glob("*.csv")
-                     if p.stem not in set(ids.values())) if (out / folder).is_dir() else []
+                     if p.stem not in this_run) if (out / folder).is_dir() else []
         if old:
             raise MethodTraceError(f"{out / folder} has hits files of papers not in this run "
                                    f"({', '.join(old[:5])}{' ...' if len(old) > 5 else ''}). "
@@ -419,6 +422,12 @@ class _Stream:
 
     def close(self):
         self.file.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
 
 def _write(path, columns, rows):

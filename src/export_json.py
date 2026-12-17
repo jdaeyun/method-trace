@@ -68,8 +68,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.export_jso
                         judged_items, modes, supplement_item, supplement_rows)
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
-    from errors import MethodTraceError, reported  # noqa: E402
     sys.path.insert(0, str(HERE))
+    from errors import MethodTraceError, reported  # noqa: E402
     from paths import DEFAULT_ITEMS  # noqa: E402
     from judge import (column_name, counts_supplements, found_rows,  # noqa: E402
                        found_with_supplements, judged_items, modes, supplement_item,

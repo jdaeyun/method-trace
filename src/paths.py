@@ -5,12 +5,14 @@ it without loading the others."""
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# bundled profiles: config/profiles/ in the repository, methodtrace/profiles/
-# when installed
-PROFILE_FOLDERS = (HERE.parent / "config" / "profiles", HERE / "profiles")
-# items file: annotation/items.yaml next to src/ (repository), or
-# methodtrace/annotation/items.yaml (installed); if neither exists, the
+# bundled profiles: methodtrace/profiles/ when installed, config/profiles/
+# in the repository. The installed folder is looked at first: installed,
+# HERE.parent is site-packages, where another package could have a
+# config/profiles/ of its own
+PROFILE_FOLDERS = (HERE / "profiles", HERE.parent / "config" / "profiles")
+# items file: methodtrace/annotation/items.yaml (installed), or
+# annotation/items.yaml next to src/ (repository); if neither exists, the
 # repository path, so that an error names it
-DEFAULT_ITEMS = next((p for p in (HERE.parent / "annotation" / "items.yaml",
-                                  HERE / "annotation" / "items.yaml") if p.exists()),
+DEFAULT_ITEMS = next((p for p in (HERE / "annotation" / "items.yaml",
+                                  HERE.parent / "annotation" / "items.yaml") if p.exists()),
                      HERE.parent / "annotation" / "items.yaml")

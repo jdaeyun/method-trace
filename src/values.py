@@ -117,7 +117,7 @@ def fmt(x):
     """A float as text without a needless ".0"."""
     if x is None:
         return ""
-    return str(int(x)) if x == int(x) and abs(x) < 1e15 else repr(x)
+    return str(int(x)) if abs(x) < 1e15 and x == int(x) else repr(x)
 
 
 class ValueReader:

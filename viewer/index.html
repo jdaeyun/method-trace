@@ -141,7 +141,11 @@ const el = (tag, attrs = {}, ...kids) => {
 
 // ---------- loading ----------
 $("open").addEventListener("click", () => $("file").click());
-$("file").addEventListener("change", (e) => e.target.files[0] && load(e.target.files[0]));
+$("file").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";   // so that choosing the same file again loads it again
+  if (file) load(file);
+});
 const drop = $("drop");
 document.addEventListener("dragover", (e) => { e.preventDefault(); drop && drop.classList.add("over"); });
 document.addEventListener("dragleave", () => drop && drop.classList.remove("over"));
@@ -196,9 +200,10 @@ $("export").addEventListener("click", () => {
   }
   const csv = rows.map((r) => r.map((v) => /[",\r\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v)
     .join(",")).join("\n");
-  const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })),
-                      download: "methodtrace_checks.csv" });
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
+  const a = el("a", { href: url, download: "methodtrace_checks.csv" });
   document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);   // after the download has started
 });
 
 // ---------- tabs ----------
@@ -362,6 +367,7 @@ function renderPaper() {
     state.paper, (i) => { state.paper = i; render(); });
   const p = d.papers[state.paper];
   const info = el("div", { class: "paperinfo" }, p.file, " · ",
+    p.error ? el("span", { class: "warn" }, "Not read") :
     p.methods_found ? `Methods found (${p.methods_words ?? "?"} words)` :
       el("span", { class: "warn" }, "No Methods part found: hits come from the text before the first heading"));
   const out = [el("h2", {}, p.id), info];

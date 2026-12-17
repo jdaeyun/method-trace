@@ -14,7 +14,9 @@ if __package__:                 # installed (pipx / pip): methodtrace.matcher
     from .phrases import PhraseError, expand_phrases
     from .version import __version__
 else:                           # run as a script from src/
-    from errors import MethodTraceError
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from errors import MethodTraceError  # noqa: E402
     from paper import Paper
     from profile_options import check_options, scope_rule
     from phrases import PhraseError, expand_phrases

@@ -12,13 +12,18 @@ checked.
   (full screening, or `--light`: the light full-text check of a whole
   frame, two questions, decision by the user; column
   material_sentences from hint `material`, pattern agreed with the
-  user), make_split.py. Usage in README.md.
+  user), make_split.py. Usage in README.md. fetch_aws.py skips a
+  bucket file whose name would land outside the article's folder; the
+  screening workbooks store text starting with "=" as text, and the
+  full-text pages escape every value from the sample file.
 - Packaging (pipx / pip): pyproject.toml maps src/ to the package
   `methodtrace`, config/profiles/ to methodtrace.profiles and
   annotation/ to methodtrace.annotation (items.yaml as data). Modules
   import relatively when `__package__` is set, plainly as scripts, so
-  both ways keep working; `tests/test_cli.py` imports every module as a
-  package. `src/cli.py` is the `methodtrace` command (run, batch, map,
+  both ways keep working (a script puts its own folder on sys.path
+  before its first plain import, so `python -I src/run.py` works too);
+  `tests/test_cli.py` imports every module as a package, without src/
+  on sys.path, and checks that its list names every module. `src/cli.py` is the `methodtrace` command (run, batch, map,
   export, rulebook, phrase, profiles; workbook, upgrade-workbook, compare need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
 - Errors (`src/errors.py`): a library function that meets wrong input
@@ -29,8 +34,9 @@ checked.
   command), turn it into the message and exit status 1, with no
   traceback.
 - `src/paths.py`: where the bundled profiles and items.yaml are (the
-  repository or the installed package); standard library only, so any
-  module can import it.
+  installed package first, then the repository: installed, the folder
+  above is site-packages); standard library only, so any module can
+  import it.
 - `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
   (changes in CHANGELOG.md)
 - `evaluation/` (not packaged): run_sets.py (batch + compare.py on the

@@ -4,7 +4,10 @@
 
 - `src/xml_text.py`: reads JATS XML (PubMed Central and publishers) with the
   standard library only, and gives the same output as pdf_text (page is
-  empty). Tags are matched without their namespace, so publisher files with
+  empty). `parse_xml` refuses a file whose DOCTYPE declares entities
+  (ET.ParseError, "not readable as XML"): nested entities can fill the
+  memory with an older expat, and JATS papers declare none; the
+  supplement readers use it for the XML inside docx / pptx / xlsx. Tags are matched without their namespace, so publisher files with
   a default namespace work. Block elements (p, title, caption, cells, and
   `<break/>`) get a space around their text, so "</p><p>" does not join
   two sentences and words on two lines of a cell stay apart (break:

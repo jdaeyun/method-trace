@@ -41,7 +41,10 @@ decisions behind these rules are in [scope.md](scope.md).
   without phrases is read exactly as before. Syntax: space = spaces or
   hyphens, `word*` any ending, `a/b` any one, `[word]` optional, `...`
   up to 5 words in the sentence (`...N`, only between two words that
-  must be there), word edges at both ends.
+  must be there; a skipped word holds no hyphen or dash, so
+  "well-known" is two words: a word that could hold one backtracked
+  exponentially on a run of hyphens, December 2026), word edges at
+  both ends.
   Rewriting an existing regex as phrases is a rule change: test it on
   the check sets like any other. The rule book shows phrases as written
   with their pattern.

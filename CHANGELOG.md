@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- Long functions split into helpers, with no change in behaviour:
+  `citations.citation_rows` (reference targets, tool mask, where a
+  sentence cites an item, the row), `map_svg.heatmap_svg` (scale,
+  cells, legend) and `export_json.export` (values, rows, evidence,
+  results). Output is unchanged on the check sets.
 - A PDF is opened once per paper (new `src/pdf_doc.py`): the layout,
   outline, links and QC text checks share its pages and lines, so the
   lines of each page are read once, not again for the links (with

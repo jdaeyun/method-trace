@@ -60,10 +60,13 @@ def is_tool_item(item):
 
 
 def judged_items(items):
-    """Items the tool judges: active, with a match. A match whose parts
-    is not a list of part names (PART_NAMES) is refused (ValueError)."""
+    """Items the tool judges: active, with a match. A match without a
+    dimension, or whose parts is not a list of part names (PART_NAMES),
+    is refused (ValueError)."""
     chosen = [i for i in items if i.get("match") and i.get("status") == "active"]
     for item in chosen:
+        if not isinstance(item["match"], dict) or not item["match"].get("dimension"):
+            raise ValueError(f"item {item.get('id')}: match needs a dimension")
         if not isinstance(item.get("supplements", False), bool):
             raise ValueError(f"item {item.get('id')}: supplements must be true or false")
         parts = item["match"].get("parts")

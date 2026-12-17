@@ -358,5 +358,10 @@ with tempfile.TemporaryDirectory() as tmp:
           and gamma_part["off"] and "tables_figures" not in gamma_part["off"],
           ([t["table"] for t in off], gamma_part))
 
+from table_grid import MAX_TABLE_WIDTH, columns  # noqa: E402
+wild = [dict(left=0, right=5, text="a"), dict(left=1e8, right=1e8 + 5, text="b")]
+check("absurd positions: one column, no huge list",
+      columns(wild, 10) == [(0, 1e8 + 5)] and 1e8 > MAX_TABLE_WIDTH)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

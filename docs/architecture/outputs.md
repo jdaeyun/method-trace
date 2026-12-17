@@ -81,6 +81,9 @@ rates, the export for the viewer and the rule book.
   file_sha256, tool_version). Nothing is judged or counted; matching
   and hits are unchanged (checked: every hits file identical on the
   818 check-set papers). `run.py --tables FILE` for one paper.
+  batch writes tables.csv and values.csv paper by paper (flushed after
+  each), so a long run does not hold every cell in memory and the rows
+  of the papers read so far stay if it stops.
   read_paper / run / extract_sentences(_xml) take `tables=[]` to fill.
 - `src/judge.py`: hits -> found for each item: at least one matching
   row not marked negation_suspected; tool items lenient and strict

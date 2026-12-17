@@ -238,7 +238,7 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     if sentences_too:
         (out / "sentences").mkdir(parents=True, exist_ok=True)
 
-    paper_rows, item_rows, table, cell_rows, value_rows = [], [], [], [], []
+    paper_rows, item_rows, table = [], [], []
     values_too = bool(profile.get("values"))
     columns = [column_name(i, m) for i in items for m in modes(i)]
     # tiers: from the measured accuracy (compare.py results on an
@@ -252,78 +252,84 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     # the profile reads table cells: tables without a grid are a QC reason
     use_tables = values_too or profile.get("table_text") == "cells"
     start = time.time()
-    for n, path in enumerate(papers, 1):
-        pid = ids[path]
-        is_pdf = path.suffix.lower() not in XML_SUFFIXES
-        # the tables of a PDF are always taken (the QC counts those without
-        # a grid); it does not change the sentences
-        tables = [] if tables_too or is_pdf else None
-        values = [] if values_too else None
-        sentences, rows, error = read_one(profile, path, all_parts, stop_on_error, tables,
-                                          values)
-        if tables_too and not error:
-            cell_rows += table_csv_rows(tables, pid, file_sha256(path))
-        if values_too and not error:
-            value_rows += [dict(v, paper_id=pid) for v in values]
-        with open(out / "hits" / f"{pid}.csv", "w", encoding="utf-8-sig", newline="") as f:
-            write_csv(rows, f)
-        if sentences_too:
-            with open(out / "sentences" / f"{pid}.csv", "w", encoding="utf-8-sig",
-                      newline="") as f:
-                w = csv.DictWriter(f, fieldnames=["page", "part", "section", "is_heading",
-                                                  "sentence"], extrasaction="ignore")
-                w.writeheader()
-                w.writerows(sentences)
-        if not error and not sentences:
-            error = "no text found (a scanned PDF, or XML without body text)"
-        methods = any(x["part"] == "methods" for x in sentences)
-        supp_rows, supp_cols = None, {}
-        if supplements is not None:
-            supp_rows, supp_cols = read_supplements(profile, supplements, pid, path,
-                                                    stop_on_error)
-            if supp_rows is not None:
-                with open(out / "supplement_hits" / f"{pid}.csv", "w", encoding="utf-8-sig",
+    # tables.csv and values.csv are written paper by paper (they can be
+    # large): rows of the papers read so far stay if the run stops
+    cell_out = _Stream(out / "tables.csv", TABLE_COLUMNS) if tables_too else None
+    value_out = _Stream(out / "values.csv", VALUE_COLUMNS) if values_too else None
+    try:
+        for n, path in enumerate(papers, 1):
+            pid = ids[path]
+            is_pdf = path.suffix.lower() not in XML_SUFFIXES
+            # the tables of a PDF are always taken (the QC counts those without
+            # a grid); it does not change the sentences
+            tables = [] if tables_too or is_pdf else None
+            values = [] if values_too else None
+            sentences, rows, error = read_one(profile, path, all_parts, stop_on_error, tables,
+                                              values)
+            sha = file_sha256(path)
+            if tables_too and not error:
+                cell_out.write(table_csv_rows(tables, pid, sha))
+            if values_too and not error:
+                value_out.write([dict(v, paper_id=pid) for v in values])
+            with open(out / "hits" / f"{pid}.csv", "w", encoding="utf-8-sig", newline="") as f:
+                write_csv(rows, f)
+            if sentences_too:
+                with open(out / "sentences" / f"{pid}.csv", "w", encoding="utf-8-sig",
                           newline="") as f:
-                    write_supplement_hits(supp_rows, f)
-        paper_rows.append(dict(
-            paper_id=pid, file=str(path),
-            input_type="pdf" if is_pdf else "xml",
-            sentences=len(sentences), methods_found="yes" if methods else "no",
-            methods_words=methods_words(sentences), hits=len(rows), error=error,
-            all_parts="yes" if all_parts else "no", file_sha256=file_sha256(path), **supp_cols,
-            **quality(path, is_pdf, error, tables, use_tables), **versions))
-        line = dict(paper_id=pid)
-        in_supp = (judge(supp_rows, supplement_items) if supp_rows is not None
-                   else [(None, None, None)] * len(columns))
-        for (item, mode, found), (_, _, supp) in zip(judge(rows, items), in_supp):
-            col = column_name(item, mode)
-            if error:
-                line[col] = ""
-                continue
-            if supp and counts_supplements(item):
-                # a PRISMA checklist or flow diagram given as a file
-                found = found + supplement_rows(supp)
-            line[col] = 1 if found else 0
-            item_rows.append(dict(paper_id=pid, item_id=item["id"], mode=mode,
-                                  found="yes" if found else "no", tier=tier_of[col],
-                                  hit_rows=len(found),
-                                  evidence=evidence(found),
-                                  in_supplement="" if supp is None else ("yes" if supp else "no"),
-                                  supplement_evidence=evidence(supp or []), **versions))
-        table.append(line)
-        if log and (n % 25 == 0 or n == len(papers)):
-            log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
+                    w = csv.DictWriter(f, fieldnames=["page", "part", "section", "is_heading",
+                                                      "sentence"], extrasaction="ignore")
+                    w.writeheader()
+                    w.writerows(sentences)
+            if not error and not sentences:
+                error = "no text found (a scanned PDF, or XML without body text)"
+            methods = any(x["part"] == "methods" for x in sentences)
+            supp_rows, supp_cols = None, {}
+            if supplements is not None:
+                supp_rows, supp_cols = read_supplements(profile, supplements, pid, path,
+                                                        stop_on_error)
+                if supp_rows is not None:
+                    with open(out / "supplement_hits" / f"{pid}.csv", "w", encoding="utf-8-sig",
+                              newline="") as f:
+                        write_supplement_hits(supp_rows, f)
+            paper_rows.append(dict(
+                paper_id=pid, file=str(path),
+                input_type="pdf" if is_pdf else "xml",
+                sentences=len(sentences), methods_found="yes" if methods else "no",
+                methods_words=methods_words(sentences), hits=len(rows), error=error,
+                all_parts="yes" if all_parts else "no", file_sha256=sha, **supp_cols,
+                **quality(path, is_pdf, error, tables, use_tables), **versions))
+            line = dict(paper_id=pid)
+            in_supp = (judge(supp_rows, supplement_items) if supp_rows is not None
+                       else [(None, None, None)] * len(columns))
+            for (item, mode, found), (_, _, supp) in zip(judge(rows, items), in_supp):
+                col = column_name(item, mode)
+                if error:
+                    line[col] = ""
+                    continue
+                if supp and counts_supplements(item):
+                    # a PRISMA checklist or flow diagram given as a file
+                    found = found + supplement_rows(supp)
+                line[col] = 1 if found else 0
+                item_rows.append(dict(paper_id=pid, item_id=item["id"], mode=mode,
+                                      found="yes" if found else "no", tier=tier_of[col],
+                                      hit_rows=len(found),
+                                      evidence=evidence(found),
+                                      in_supplement="" if supp is None else ("yes" if supp else "no"),
+                                      supplement_evidence=evidence(supp or []), **versions))
+            table.append(line)
+            if log and (n % 25 == 0 or n == len(papers)):
+                log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
 
+    finally:
+        for stream in (cell_out, value_out):
+            if stream:
+                stream.close()
     _write(out / "papers.csv", PAPER_COLUMNS, paper_rows)
     _write(out / "qc_review.csv", QC_REVIEW_COLUMNS,
            [{k: r[k] for k in QC_REVIEW_COLUMNS} for r in paper_rows if r["qc"] == "check"])
     _write(out / "paper_items.csv", ITEM_COLUMNS, item_rows)
     _write(out / "paper_item_table.csv", ["paper_id"] + columns, table)
     _write(out / "item_tiers.csv", TIER_COLUMNS, tiers)
-    if tables_too:
-        _write(out / "tables.csv", TABLE_COLUMNS, cell_rows)
-    if values_too:
-        _write(out / "values.csv", VALUE_COLUMNS, value_rows)
     return paper_rows, item_rows, table
 
 
@@ -363,6 +369,22 @@ def quality(path, is_pdf, error, tables, use_tables):
         return qc_row(path, tables or [], use_tables)
     except Exception as e:                       # noqa: BLE001
         return dict(empty, qc="check", qc_reasons=f"quality check failed: {type(e).__name__}")
+
+
+class _Stream:
+    """A CSV written row by row (utf-8-sig, header first)."""
+
+    def __init__(self, path, columns):
+        self.file = open(path, "w", encoding="utf-8-sig", newline="")
+        self.writer = csv.DictWriter(self.file, fieldnames=columns)
+        self.writer.writeheader()
+
+    def write(self, rows):
+        self.writer.writerows(rows)
+        self.file.flush()
+
+    def close(self):
+        self.file.close()
 
 
 def _write(path, columns, rows):

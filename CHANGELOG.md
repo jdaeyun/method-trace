@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- batch writes tables.csv and values.csv paper by paper, and reads each
+  file's SHA-256 once. XML tables are turned into cells once (they
+  were read twice with `table_text: cells`). The matcher tests the tool
+  definition pattern once per sentence, not once per tool. Output is
+  unchanged on the check sets.
+- Checks: a value entry's `window: true` is refused; an item whose
+  match has no dimension is refused; table columns are not built for
+  absurd positions in a broken PDF (wider than 10000 points: one
+  column). `cli.main` puts sys.argv back after a command.
+
 - make_map: every CSV keeps its header when it has no rows (it was
   "empty"); cooccurrence_by.csv draws each group with its own seed (all
   groups had the same draws); a difference counts in its note the

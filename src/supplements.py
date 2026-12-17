@@ -241,10 +241,15 @@ def supplement_folder(root, paper_id):
     """ROOT/PAPER_ID, or a folder whose name differs only in case; None
     if there is none."""
     root = Path(root)
-    exact = root / paper_id
-    if exact.is_dir():
-        return exact
-    for p in root.iterdir() if root.is_dir() else []:
-        if p.is_dir() and p.name.lower() == paper_id.lower():
+    if not root.is_dir():
+        return None
+    # the names as they are on disk (macOS and Windows ignore case when a
+    # path is looked up); an exact match first
+    folders = sorted(p for p in root.iterdir() if p.is_dir())
+    for p in folders:
+        if p.name == paper_id:
+            return p
+    for p in folders:
+        if p.name.lower() == paper_id.lower():
             return p
     return None

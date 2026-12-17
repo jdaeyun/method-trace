@@ -579,7 +579,9 @@ that file to `batch` / `map --accuracy` (not the disagreements file; a
 file without accuracy rows is refused). With `--papers papers.csv` (the
 batch run's), papers the batch could not read are left out, as in the
 map; without it their empty hits files count as "not found". Rows the tool marks `negation_suspected` do not count
-as found (add `--keep-negated` to count them). "Yes " or "YES" in the
+as found (add `--keep-negated` to count them). With `--supplement-hits
+RUN/supplement_hits` (from `batch --supplements`), a PRISMA or ENTREQ
+checklist given as a file counts as found, as in the batch's table. "Yes " or "YES" in the
 workbook count as yes; other values are listed as warnings. When items.yaml
 changes, move a filled workbook to the new items without losing your work:
 
@@ -693,6 +695,10 @@ the paths; then:
     python evaluation/diff_runs.py runs/before runs/after --rows
     python evaluation/pdf_vs_xml.py runs/after my_sets.yaml
 
+A set may name a `supplements` folder (one folder per paper id, as for
+`batch --supplements`): the batch then reads the supplements, and
+compare.py counts a PRISMA or ENTREQ checklist (or a PRISMA flow
+diagram) given as a file, as the reference standard does.
 `run_sets.py` writes, for each set, the batch output and (for annotated
 sets) compare.py's results and disagreements, plus `summary.csv` and
 `run_info.json` (versions, git commit, the sets file and its SHA-256).

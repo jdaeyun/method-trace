@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- Check sets can be scored with supplements: `compare.py
+  --supplement-hits FOLDER` counts, for items with `supplements: true`,
+  the supplement rows with supplement_cue "yes" (as the batch does);
+  `run_sets.py` takes a `supplements` folder per set (batch
+  --supplements, compare --supplement-hits) and adds a `supplements`
+  column to summary.csv. judge.py: `supplement_item`,
+  `found_with_supplements` (one rule for batch, export_json, compare).
+
 - PRISMA from supplements counts only the checklist or flow diagram
   itself: profile entries can have `supplement_pattern` (PRISMA: a
   checklist title, the checklist's printed source line, a figure

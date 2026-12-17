@@ -63,14 +63,15 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.export_json
     from .paths import DEFAULT_ITEMS
-    from .judge import (column_name, counts_supplements, found_rows, judged_items, modes,
-                        supplement_rows)
+    from .judge import (column_name, counts_supplements, found_rows, found_with_supplements,
+                        judged_items, modes, supplement_item, supplement_rows)
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
     sys.path.insert(0, str(HERE))
     from paths import DEFAULT_ITEMS  # noqa: E402
-    from judge import (column_name, counts_supplements, found_rows, judged_items,  # noqa: E402
-                       modes, supplement_rows)
+    from judge import (column_name, counts_supplements, found_rows,  # noqa: E402
+                       found_with_supplements, judged_items, modes, supplement_item,
+                       supplement_rows)
     from version import __version__  # noqa: E402
 
 FORMAT, SCHEMA_VERSION = "methodtrace-review", 2
@@ -111,12 +112,6 @@ def spans(sentence, match):
 
 def is_true(value):
     return str(value).strip().lower() in ("true", "1", "yes")
-
-
-def supplement_item(item):
-    """The item as it is judged on supplement hits: without match parts
-    (as in batch.py)."""
-    return dict(item, match={k: v for k, v in item["match"].items() if k != "parts"})
 
 
 def export(folder, items_path=DEFAULT_ITEMS):
@@ -180,15 +175,9 @@ def export(folder, items_path=DEFAULT_ITEMS):
         if not p.get("error"):
             for item in items:
                 for mode in modes(item):
-                    if counts_supplements(item):
-                        counted = (found_rows(text_rows, item, mode)
-                                   + found_rows(supp_rows, supplement_item(item), mode))
-                        every = (found_rows(text_rows, item, mode, keep_negated=True)
-                                 + found_rows(supp_rows, supplement_item(item), mode,
-                                              keep_negated=True))
-                    else:
-                        counted = found_rows(text_rows, item, mode)
-                        every = found_rows(text_rows, item, mode, keep_negated=True)
+                    counted = found_with_supplements(text_rows, supp_rows, item, mode)
+                    every = found_with_supplements(text_rows, supp_rows, item, mode,
+                                                   keep_negated=True)
                     counted_ids = {r["_id"] for r in counted}
                     results.append({
                         "item_id": item["id"], "mode": mode, "column": column_name(item, mode),

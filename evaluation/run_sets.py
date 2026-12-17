@@ -4,7 +4,10 @@ their reference standard.
     python evaluation/run_sets.py SETS.yaml --out RUN_FOLDER
 
 SETS.yaml names the sets (see evaluation/sets.example.yaml): for each, a
-folder of papers and, if it is annotated, the filled workbook. Paths are
+folder of papers, if it is annotated the filled workbook, and if wanted a
+supplements folder (one folder per paper id, as for batch --supplements:
+the batch reads them, and compare counts a PRISMA / ENTREQ checklist or
+flow diagram given as a file, as items.yaml says). Paths are
 read relative to the folder of SETS.yaml. Paper files and workbooks are
 not in the repository; keep SETS.yaml next to them.
 
@@ -38,7 +41,8 @@ SUMMARY = re.compile(r"Disagreements \(lenient or all\): (\d+); strict: (\d+)")
 
 def load_sets(path):
     """(sets, pdf_xml_pairs, profile): the sets in file order, as
-    {name: {"input": Path, "workbook": Path or None}}."""
+    {name: {"input": Path, "workbook": Path or None, "supplements": Path
+    or None}}."""
     path = Path(path)
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     base = path.resolve().parent
@@ -48,9 +52,10 @@ def load_sets(path):
             raise SystemExit(f"{path}: set name {name!r}: use letters, digits, _ . - only")
         if not isinstance(entry, dict) or "input" not in entry:
             raise SystemExit(f"{path}: set {name!r} needs an 'input' folder")
-        workbook = entry.get("workbook")
+        workbook, supplements = entry.get("workbook"), entry.get("supplements")
         sets[str(name)] = dict(input=base / entry["input"],
-                               workbook=base / workbook if workbook else None)
+                               workbook=base / workbook if workbook else None,
+                               supplements=base / supplements if supplements else None)
     if not sets:
         raise SystemExit(f"{path}: no sets")
     pairs = []
@@ -81,10 +86,14 @@ def run_set(name, entry, profile, out, python=sys.executable):
     its summary row."""
     if not entry["input"].is_dir():
         raise SystemExit(f"set {name}: input folder {entry['input']} not found")
+    supplements = entry.get("supplements")
+    if supplements and not supplements.is_dir():
+        raise SystemExit(f"set {name}: supplements folder {supplements} not found")
     log = out / "errors.log"
     with open(log, "a", encoding="utf-8") as err:
         subprocess.run([python, str(ROOT / "src/batch.py"), str(profile), str(entry["input"]),
-                        "--out", str(out / name)],
+                        "--out", str(out / name),
+                        *(["--supplements", str(supplements)] if supplements else [])],
                        check=True, stdout=subprocess.DEVNULL, stderr=err)
     with open(out / name / "papers.csv", encoding="utf-8-sig", newline="") as f:
         papers = list(csv.DictReader(f))
@@ -99,11 +108,14 @@ def run_set(name, entry, profile, out, python=sys.executable):
             subprocess.run([python, str(ROOT / "annotation/compare.py"), str(entry["workbook"]),
                             *hits, "--papers", str(out / name / "papers.csv"),
                             "--out", str(out / f"{name}.disagreements.csv"),
-                            "--results", str(out / f"{name}.results.csv")],
+                            "--results", str(out / f"{name}.results.csv"),
+                            *(["--supplement-hits", str(out / name / "supplement_hits")]
+                              if supplements else [])],
                            check=True, stdout=txt, stderr=err)
         m = SUMMARY.search((out / f"{name}.compare.txt").read_text(encoding="utf-8"))
         row.update(annotated="yes", disagreements=m.group(1) if m else "?",
                    strict=m.group(2) if m else "?")
+    row["supplements"] = "yes" if supplements else "no"
     return row
 
 

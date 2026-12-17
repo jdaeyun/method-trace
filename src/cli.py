@@ -26,7 +26,9 @@ if __package__:
     from . import batch, export_json, make_map, phrases, rulebook, run
     from .version import __version__
 else:                                   # python src/cli.py
-    from errors import reported
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from errors import reported  # noqa: E402
     import batch
     import export_json
     import make_map

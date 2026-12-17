@@ -5,7 +5,8 @@ of the text and tables.
 
 - Table cells (`src/table_grid.py`, standard library only):
   - XML (`xml_text.table_cells_xml`): the cells of each `<table>` in a
-    `<table-wrap>`, colspan / rowspan expanded (a cell given once, at
+    `<table-wrap>`, colspan / rowspan expanded (colspan at most 1000,
+    as in HTML; rowspan at most the rows left; a cell given once, at
     its first row and column; a row-spanning first-column cell is the
     label of every row it spans); header = rows in `<thead>`, or rows
     of `<th>` only when there is no `<thead>`. `label_cells` adds the

@@ -54,7 +54,7 @@ def _join(texts):
     without a space (pdf_text resolves it later)."""
     out = ""
     for t in texts:
-        out += t if (not out or out.endswith("￾")) else " " + t
+        out += t if (not out or out.endswith("\ufffe")) else " " + t
     return out
 
 

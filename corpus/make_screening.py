@@ -176,6 +176,8 @@ def build(rows, xml_folder, config, out):
                     and str(value).isdigit():
                 value = int(value)
             cell = ws.cell(row=r, column=col, value=value)
+            if cell.data_type == "f":   # a title starting with "=" is text, not a formula
+                cell.data_type = "s"
             cell.font = FONT
             cell.alignment = WRAP if header in ("title", "abstract",
                                                 "first_methods_sentence_ts", "notes") else TOP

@@ -2,6 +2,7 @@
 that every module also imports as a package (as pipx / pip install it)."""
 import importlib
 import os
+import re
 import subprocess
 import sys
 import types
@@ -24,8 +25,10 @@ def cli(*args):
     return r.returncode, r.stdout + r.stderr
 
 
-sys.path.insert(0, str(ROOT / "src"))
-from version import __version__  # noqa: E402
+# the version read as text: src/ is not put on sys.path, so a module whose
+# package imports are wrong cannot be found there by a plain import below
+__version__ = re.search(r'__version__ = "([^"]+)"',
+                        (ROOT / "src" / "version.py").read_text(encoding="utf-8")).group(1)
 
 code, out = cli("--version")
 check("--version", code == 0 and __version__ in out, out)
@@ -54,7 +57,8 @@ sys.modules["methodtrace.annotation"] = sub
 modules = ["version", "matcher", "pdf_text", "pdf_layout", "pdf_links", "xml_text", "citations",
            "judge", "run", "batch", "export_json", "rulebook", "phrases", "paths", "table_grid",
            "values", "paper", "profile_options", "accuracy", "map_svg", "make_map", "pdf_quality",
-           "supplements", "cli"]
+           "supplements", "errors", "pdf_doc", "cli"]
+assert sorted(modules) == sorted(p.stem for p in (ROOT / "src").glob("*.py")), "list every module"
 failed = []
 for m in modules:
     try:

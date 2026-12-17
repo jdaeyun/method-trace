@@ -279,5 +279,21 @@ if soffice:
 else:
     print("skip: LibreOffice not installed (parallel conversion not tested)")
 
+# a zip part that unpacks to more than the limit is not read
+from supplements import read_part  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    path = Path(d) / "bomb.docx"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", "<a>" + " " * 5000 + "</a>")
+    with zipfile.ZipFile(path) as z:
+        try:
+            read_part(z, "word/document.xml", limit=1000)
+            refused = False
+        except ValueError as e:
+            refused = "more than 1000 bytes" in str(e)
+        check("a part larger than the limit is refused", refused)
+        check("a part within the limit is read",
+              len(read_part(z, "word/document.xml", limit=10000)) == 5007)
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

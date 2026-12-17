@@ -7,6 +7,38 @@ versions.
 
 ## Unreleased
 
+- Safety fixes from a code review, with no change in output on the
+  check sets:
+  - Phrases: a word skipped by `...` holds no hyphen or dash, so a run
+    of hyphens no longer makes matching take exponential time
+    ("well-known" now counts as two skipped words).
+  - Supplements: a part of a docx / pptx / xlsx that unpacks to more
+    than 200 MB is not read (zip bomb); PDF supplement pages are
+    closed after reading.
+  - XML: a file whose DOCTYPE declares entities is refused as not
+    readable (nested entities); colspan is at most 1000.
+  - `PdfDoc.close` closes its text pages and pages before the document.
+  - `values.fmt` no longer fails on an infinite value.
+  - Scripts run with `python -I` (run, batch, map, export, rulebook,
+    cli, matcher, phrases) find their own modules.
+  - batch: a file that cannot be read for its SHA-256 is an error of
+    that paper, not of the run; tables.csv and values.csv are closed
+    on any error.
+  - make_map: a paper_id listed twice, or `--draws` below 1, is
+    refused; a group value "nan" sorts as text.
+  - Bundled profiles and items.yaml are looked for in the installed
+    package first.
+  - Corpus scripts: fetch_aws.py skips bucket file names that would
+    land outside the article's folder; the screening workbooks store
+    text that starts with "=" as text, not as a formula; the full-text
+    pages escape the year and link.
+  - Viewer: choosing the same file again reloads it; the download link
+    of the checks is freed; a paper that could not be read is not
+    called "No Methods part found".
+  - Tests: test_cli imports the modules as a package without src/ on
+    sys.path and checks that it lists every module; run_all shows a
+    crashed test's traceback next to its failed checks.
+
 - Long functions split into helpers, with no change in behaviour:
   `citations.citation_rows` (reference targets, tool mask, where a
   sentence cites an item, the row), `map_svg.heatmap_svg` (scale,

@@ -125,8 +125,8 @@ def to_html(row, sentences, pattern):
         "font-size:.85em;white-space:pre-wrap;background:#f6f6f6;padding:.1em .4em}"
         "mark{background:#ffe066}</style></head><body>",
         f"<h1>{html.escape(title)}</h1>",
-        f"<p class='meta'>{html.escape(row['pmcid'])} · {row.get('year') or ''} · "
-        f"<a href='{link}'>PubMed Central</a> · Read from the open access XML by "
+        f"<p class='meta'>{html.escape(row['pmcid'])} · {html.escape(str(row.get('year') or ''))} · "
+        f"<a href='{html.escape(link)}'>PubMed Central</a> · Read from the open access XML by "
         "MethodTrace for screening; check the original if something looks wrong.</p>",
     ]
     part, section, paragraph = None, None, []
@@ -334,6 +334,8 @@ def build(stage1_rows, xml_folder, out_folder, config, light=False):
                 value = row.get(header, "")
                 cell.value = int(value) if header in ("rank", "year") and \
                     str(value).isdigit() else value
+                if cell.data_type == "f":   # text from a paper, not a formula
+                    cell.data_type = "s"
             if filled:
                 cell.fill = FILL_INPUT
         ws.row_dimensions[r].height = 120

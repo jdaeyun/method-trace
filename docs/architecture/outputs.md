@@ -3,6 +3,11 @@
 One paper, a batch, the judgement per item, the map with corrected
 rates, the export for the viewer and the rule book.
 
+The CSV files hold the text of papers as written. A spreadsheet may
+read a cell that starts with "=", "+", "-" or "@" as a formula: import
+them as text, or open them only from papers you trust. The workbooks
+the corpus scripts write store such text as text, not as a formula.
+
 - `src/run.py` (was run_pdf.py): one PDF or XML file (.xml, .nxml) -> hits CSV (and, with `--sentences`, all
   sentences). Only hits in `include_parts` are written; `--all-parts` keeps all.
 - `src/batch.py`: many papers (files or folders) -> OUT/hits/*.csv,
@@ -47,7 +52,8 @@ rates, the export for the viewer and the rule book.
   judge.found_with_supplements (judge.supplement_item: the item without
   match parts).
   Readers: docx/pptx and xlsx (part names in any case) from the XML in the zip (standard
-  library; in docx / pptx a tab or line break is a space, and a text
+  library; a part that unpacks to more than 200 MB is not read, so a zip
+  bomb is "not read", not a full memory; in docx / pptx a tab or line break is a space, and a text
   box is a paragraph of its own, read once: not inside its anchor
   paragraph and not again from mc:Fallback), PDF through pdf_text.extract_sentences (parts set to
   "supplement"), .txt, old Office formats through LibreOffice when it
@@ -130,7 +136,9 @@ rates, the export for the viewer and the rule book.
   The co-occurrence does not use `--reference`: the pairs of papers in
   it are corrected like the others, and the note of each corrected pair
   says so. Draws that give no rate (Se + Sp <= 1) are left out of a
-  difference and counted in its note. Every CSV has its columns written
+  difference and counted in its note. A paper_id listed twice in the
+  table or in `--papers`, or `--draws` below 1, is refused; a group
+  value "nan" sorts as text. Every CSV has its columns written
   even when it has no rows (RATE_COLUMNS, PAIR_COLUMNS ...). In the
   heat maps a hatched cell is a pair that cannot be corrected or whose
   (corrected) phi is not defined; the tooltip says which.
@@ -154,7 +162,8 @@ rates, the export for the viewer and the rule book.
   definitions, evidence with marks and context, tier, a person's check
   per paper and item (localStorage, exported as CSV). Text from the
   JSON is put in with textContent only (never innerHTML): it comes from
-  papers. `tests/test_export.py` checks the JSON and the embedded page;
+  papers. Choosing the same file again reloads it; a paper that could
+  not be read says so, not "No Methods part found". `tests/test_export.py` checks the JSON and the embedded page;
   look at the page in a browser after changing it.
 - `src/rulebook.py` (`methodtrace rulebook`): profile + items.yaml ->
   a Markdown rule book for people (docs/rulebook.md for the bundled

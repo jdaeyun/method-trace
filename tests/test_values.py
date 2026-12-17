@@ -210,5 +210,9 @@ except ValueError:
     refused = True
 check("window: true is refused (not a number of words)", refused)
 
+from values import fmt  # noqa: E402
+check("fmt of an infinite value", fmt(float("inf")) == "inf" and fmt(float("nan")) == "nan"
+      and fmt(3.0) == "3", (fmt(float("inf")), fmt(float("nan"))))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

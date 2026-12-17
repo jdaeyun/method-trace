@@ -137,12 +137,18 @@ def converted_paragraphs(path):
     if not soffice:
         raise RuntimeError("LibreOffice (soffice) is needed for " + path.suffix + " files")
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run([soffice, "--headless", "--convert-to", "txt:Text", "--outdir", tmp,
-                        str(path)], check=True, capture_output=True, timeout=CONVERT_TIMEOUT)
-        txt = next(Path(tmp).glob("*.txt"), None)
+        # its own LibreOffice user profile: two conversions at the same
+        # time (two batches) share none, which made one of them fail
+        profile = (Path(tmp) / "profile").resolve().as_uri()
+        out = Path(tmp) / "out"
+        subprocess.run([soffice, f"-env:UserInstallation={profile}", "--headless",
+                        "--convert-to", "txt:Text", "--outdir", str(out), str(path)],
+                       check=True, capture_output=True, timeout=CONVERT_TIMEOUT)
+        txt = next(out.glob("*.txt"), None)
         if not txt:
             return []
-        return [x for x in txt.read_text(encoding="utf-8", errors="replace").splitlines()
+        # utf-8-sig: LibreOffice starts the text with a byte-order mark
+        return [x for x in txt.read_text(encoding="utf-8-sig", errors="replace").splitlines()
                 if x.strip()]
 
 
@@ -254,18 +260,22 @@ def mark_cues(rows, profile):
     supplement_pattern (e.g. a PRISMA checklist title or flow diagram
     caption) and the sentence matches it, "no" if it does not, "" if the
     entry has no supplement_pattern. Only rows with "yes" count for an
-    item with `supplements: true` (judge.supplement_rows)."""
-    entries = {(dim, e.get("name")): e
-               for dim, items in (profile.get("dimensions") or {}).items()
-               if isinstance(items, list) for e in items if isinstance(e, dict)}
+    item with `supplements: true` (judge.supplement_rows). Several
+    entries may share a name: the sentence is checked against each one's
+    supplement_pattern."""
+    patterns = {}
+    for dim, items in (profile.get("dimensions") or {}).items():
+        for e in items if isinstance(items, list) else []:
+            if isinstance(e, dict) and e.get("supplement_pattern"):
+                patterns.setdefault((dim, e.get("name")), []).append(
+                    rx(e["supplement_pattern"], bool(e.get("case_sensitive"))))
     for r in rows:
-        entry = entries.get((r.get("dimension"), r.get("item"))) or {}
-        pattern = entry.get("supplement_pattern")
-        if not pattern:
+        found = patterns.get((r.get("dimension"), r.get("item")))
+        if not found:
             r["supplement_cue"] = ""
             continue
-        found = rx(pattern, bool(entry.get("case_sensitive"))).search(r.get("sentence", ""))
-        r["supplement_cue"] = "yes" if found else "no"
+        sentence = r.get("sentence", "")
+        r["supplement_cue"] = "yes" if any(p.search(sentence) for p in found) else "no"
     return rows
 
 

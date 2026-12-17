@@ -60,9 +60,10 @@ def _word(text, phrase):
 
 def _token(text, phrase):
     """A word or a set of words "a/b/c": regex, first and last character."""
-    words = [_word(w, phrase) for w in text.split("/")]
-    if any(not w for w in text.split("/")):
+    parts = text.split("/")
+    if any(not w for w in parts):
         raise PhraseError(f"{phrase!r}: empty word in {text!r}")
+    words = [_word(w, phrase) for w in parts]
     if len(words) == 1:
         return words[0]
     # all alternatives must agree on the word edges
@@ -131,6 +132,9 @@ def phrases_regex(phrases):
     """One regular expression for a list of phrases (any of them)."""
     if isinstance(phrases, str):
         phrases = [phrases]
+    if not phrases:
+        # "(?:pattern)|(?:)" would match every sentence
+        raise PhraseError("empty list of phrases")
     regexes = [to_regex(p) for p in phrases]
     return regexes[0] if len(regexes) == 1 else "|".join(f"(?:{r})" for r in regexes)
 

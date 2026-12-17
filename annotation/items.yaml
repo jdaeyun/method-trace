@@ -40,8 +40,8 @@
 #                its measured accuracy (decision by the user)
 #   supplements  true: the item also counts when it is reported only in a
 #                supplementary file of the paper (decision by the user,
-#                December 2026, for PRISMA: a checklist or flow diagram
-#                given as a file). The batch counts the paper's supplement
+#                December 2026, for PRISMA and ENTREQ: a checklist, or a
+#                PRISMA flow diagram, given as a file). The batch counts the paper's supplement
 #                hits for it when it reads supplements (--supplements),
 #                only those whose sentence matches the profile entry's
 #                supplement_pattern (the checklist's title or source line,
@@ -166,10 +166,11 @@ items:
   - id: guideline_entreq
     group: guidelines
     label: ENTREQ reporting guideline
-    reported_if: The paper says it followed or reported according to ENTREQ.
+    reported_if: "The paper says it followed or reported according to ENTREQ; or an ENTREQ checklist is given as a supplementary file (decision by the user, December 2026)."
     not_if: ""
-    tool_output: dimension guidelines, item ENTREQ
+    tool_output: "dimension guidelines, item ENTREQ (also in supplementary files, when they are read)"
     match: {dimension: guidelines, item: "ENTREQ"}
+    supplements: true
     status: active
   - id: output_codebook
     group: outputs

@@ -57,7 +57,10 @@ decisions into code are in [matching.md](matching.md).
   part of the judgement. Exception (decision by the user, December
   2026): a PRISMA checklist or PRISMA flow diagram given as a
   supplementary file counts as PRISMA reported (items.yaml
-  `supplements: true` on guideline_prisma; items 0.2.0.dev0). Reason:
+  `supplements: true` on guideline_prisma; items 0.2.0.dev0), and an
+  ENTREQ checklist given as a file counts as ENTREQ (guideline_entreq,
+  same month). Only the checklist or diagram itself counts (profile
+  `supplement_pattern`), not a mention. Reason:
   in 2010-2015 several papers gave the checklist without naming PRISMA
   in the text, so a text-only count makes the rise of PRISMA over time
   look larger than it was. Reference values made before this decision

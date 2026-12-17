@@ -14,6 +14,9 @@ versions.
   "yes" count for items with `supplements: true`. A supplement that
   only names PRISMA, or points to the paper's own flow diagram, no
   longer makes PRISMA found.
+- ENTREQ checklists given as a supplement count as ENTREQ reported
+  (decision by the user): guideline_entreq `supplements: true`, with a
+  `supplement_pattern` for the checklist's title.
 
 - PRISMA given as a supplementary file counts (decision by the user):
   items.yaml 0.2.0.dev0, guideline_prisma `supplements: true` and its

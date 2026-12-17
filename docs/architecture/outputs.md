@@ -37,7 +37,9 @@ rates, the export for the viewer and the rule book.
   checklist title, printed source line, figure caption at the start of
   the sentence); supplement_hits/ has the column (SUPPLEMENT_COLUMNS).
   On the PMC papers with media, the pattern keeps the 10 PRISMA
-  checklists / diagrams and drops a pointer to the paper's own figure. export_json does the same
+  checklists / diagrams and drops a pointer to the paper's own figure;
+  for ENTREQ (also `supplements: true`) it keeps the 7 checklists and
+  drops a protocol's plan and a reference line. export_json does the same
   (it reads supplement_hits/ and adds the rows that can count, part
   "supplement", the file name in section; JSON schema unchanged).
   Readers: docx/pptx and xlsx from the XML in the zip (standard

@@ -128,6 +128,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check("PRISMA cue: checklist title, diagram caption, source line; not a mention",
           [r["supplement_cue"] for r in mark_cues(cue_rows, profile)]
           == ["yes", "yes", "yes", "no", "no", "no"])
+    entreq_rows = [dict(dimension="guidelines", item="ENTREQ", sentence=s) for s in (
+        "S1 Table \u2013 ENTREQ Checklist", "ENTREQ statement.",
+        "S2 Table. Enhancing transparency in reporting the synthesis of qualitative "
+        "research checklist",
+        "The review will be reported in accordance with the ENTREQ guidelines.",
+        "Enhancing the transparency in reporting the synthesis of qualitative research: "
+        "the ENTREQ statement.")]
+    check("ENTREQ cue: checklist titles; not a protocol's plan or a reference",
+          [r["supplement_cue"] for r in mark_cues(entreq_rows, profile)]
+          == ["yes", "yes", "yes", "no", "no"])
     check("no cue for an entry without supplement_pattern",
           mark_cues([dict(dimension="registration", item="PROSPERO", sentence="PROSPERO")],
                     profile)[0]["supplement_cue"] == "")

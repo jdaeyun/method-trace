@@ -372,15 +372,18 @@ Methods part). The results are a flag for a person, not a count: an
 item found only in a supplement is still `found` = no and 0 in
 `paper_item_table.csv` (decision by the user, December 2026: such an
 item is not reported in the paper, as other text outside the Methods).
-The exception is PRISMA (`supplements: true` in the items file): a
-PRISMA checklist or flow diagram given as a supplement counts as
-PRISMA reported, so its supplement hits count as `found` and in the
+The exceptions are PRISMA and ENTREQ (`supplements: true` in the
+items file): a PRISMA checklist or flow diagram, or an ENTREQ
+checklist, given as a supplement counts as reported, so its supplement hits count as `found` and in the
 table (decision by the user, December 2026). Only the checklist or
 diagram itself counts: a sentence that is its title or caption ("S1
 Table. PRISMA 2009 Checklist", "Figure S1 PRISMA flow diagram") or the
 source line printed under the checklist ("From: Moher D, ..."), as set
 by `supplement_pattern` in the profile; a supplement that only names
-PRISMA, or points to the paper's own flow diagram, does not count.
+PRISMA, or points to the paper's own flow diagram, does not count;
+the same for an ENTREQ checklist title ("S1 Table - ENTREQ
+Checklist") against a protocol's plan or a reference to the ENTREQ
+paper.
 `supplement_hits/` has a column `supplement_cue` (yes / no) for this. Without `--supplements`,
 PRISMA is judged on the text alone.
 

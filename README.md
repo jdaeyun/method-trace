@@ -69,7 +69,7 @@ are shown and a person decides.
   and item, whether the tool found the item (1 / 0), with the evidence
   sentences in a long table next to it
 
-Not yet: supplements, OCR for scanned PDFs, table cells as columns,
+Not yet: OCR (scanned PDFs, figures and table images), table cells as columns,
 reliable section detection. The paper x item table says what the tool found; which items
 can be counted as "reported" without a person's check depends on each
 item's measured error, which has not been measured on new papers yet.
@@ -271,7 +271,8 @@ The output folder gets:
   error rates;
 - `paper_items.csv`: one row per paper, item and mode, with `found`
   (yes / no) and the evidence sentences (with part and section), so a
-  person can check each result;
+  person can check each result. With `--supplements`, also
+  `in_supplement` and `supplement_evidence` (see below);
 - `paper_item_table.csv`: one row per paper and one column per item, 1
   (found) or 0 (not found); empty if the paper could not be read. Tool
   items have a second column `ITEM_strict` that counts only a use stated
@@ -356,6 +357,40 @@ The output folder gets:
   the top of a page right after a table, it is labelled
   "Table N (continued)"; otherwise "Table (no caption, page N)". Page
   1 is never searched. Off by default and in the bundled profile.
+
+**Supplementary files.** Some items are reported only in a
+supplementary file: a PRISMA checklist given as a file while the text
+does not name PRISMA, or a tool named only in a protocol. Give the batch a folder with one
+subfolder per paper, named by the paper id, holding its supplementary
+files (a folder from `corpus/fetch_aws.py` works as it is; the
+article's own files in it are left out):
+
+    methodtrace batch thematic_synthesis papers/ --out results/ --supplements supplements/
+
+Each file is searched with the profile (all of it: a supplement has no
+Methods part). The results are a flag for a person, not a count: an
+item found only in a supplement is still `found` = no and 0 in
+`paper_item_table.csv` (decision by the user, December 2026: such an
+item is not reported in the paper, as other text outside the Methods).
+
+- `paper_items.csv`: `in_supplement` (yes / no; empty when the paper
+  has no supplement folder) and `supplement_evidence` (the sentences,
+  with the file name);
+- `supplement_hits/PAPER_ID.csv`: the hits in the supplements, with
+  the file name in `file` and part `supplement`;
+- `papers.csv`: `supplement_files` (files read),
+  `supplement_sentences`, and `supplement_not_read` (each file not
+  read, with the reason).
+
+Read: .docx, .pptx, .xlsx, .pdf and .txt (Python only), and .doc,
+.xls, .ppt, .rtf, .odt when LibreOffice is installed (run as a
+separate program; it is not part of MethodTrace). Not read: images
+(OCR is not done), other file types, and peer review files (BMJ
+reviewer comments), which are left out. Expect many flags that are
+not reports of the item: reporting checklists quote their own item
+wording ("e.g. line by line coding"), and supplements often hold the
+tables of the included studies and the search strategies. Read the
+evidence before using a flag.
 
 Numbered PDF headings ("2.1 Search strategy") are by default taken
 line by line: a number must follow the one before. With
@@ -570,7 +605,8 @@ article; IDS.txt has one PMC id per line):
     python corpus/fetch_aws.py IDS.txt corpus_data/aws_media
 
 Read the text of the figures (OCR), table images and supplementary files
-of one article folder. This needs two outside programs, run as separate
+of one article folder (for checking; the batch reads supplements with
+`--supplements`, see "Supplementary files" above). This needs two outside programs, run as separate
 processes and not part of MethodTrace: LibreOffice (for .doc, .xls,
 .rtf) and Tesseract (for images). The OCR text is rough: use it to find
 where something is reported, not as exact text.

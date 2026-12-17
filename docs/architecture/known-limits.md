@@ -20,7 +20,11 @@ when a paper looks wrong.
   `analysis` (it was the extraction spreadsheet).
 - If a numbered heading is missed, later numbered sections are missed too
   (the order breaks). They stay in the part before them.
-- Not done yet in the tool: supplements and OCR (only corpus/media_text.py,
-  for checking); PDF tables without a caption and without rules, and
+- Not done yet in the tool: OCR of scanned PDFs, figures and table
+  images (only corpus/media_text.py, for checking; on hold, decision by
+  the user, December 2026). Supplements are read (batch --supplements)
+  but only as a flag for a person; XML supplements (Elsevier mmc1.xml)
+  and images are not read, and the browser viewer and export do not
+  show supplement hits yet; PDF tables without a caption and without rules, and
   captionless tables when `pdf_reading.captionless_tables` is off
   (neither taken out of the text nor in tables.csv).

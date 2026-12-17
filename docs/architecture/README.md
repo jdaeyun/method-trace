@@ -28,6 +28,7 @@ Corpus scripts, packaging, evaluation and tests:
 | Module | Does | Docs |
 |---|---|---|
 | `src/pdf_text.py` | PDF text layer -> sentences, parts, sections | [pdf.md](pdf.md) |
+| `src/supplements.py` | supplementary files: read and search them, a flag for a person | [outputs.md](outputs.md) |
 | `src/pdf_quality.py` | QC flags: garbled text, scanned pages, little text, tables not rebuilt | [outputs.md](outputs.md) |
 | `src/pdf_layout.py` | character boxes: tables, figures, captions, fonts, reading order | [pdf.md](pdf.md) |
 | `src/pdf_links.py` | citations from a PDF's internal links (opt-in) | [pdf.md](pdf.md) |

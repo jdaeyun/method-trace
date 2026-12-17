@@ -3,6 +3,7 @@
 Usage:
     python src/batch.py PROFILE.yaml INPUT [INPUT ...] --out OUT_FOLDER
         [--items annotation/items.yaml] [--accuracy RESULTS.csv] [--recursive] [--sentences] [--tables] [--all-parts]
+        [--supplements FOLDER]
 
 INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
 --recursive, also its subfolders). The output folder gets:
@@ -14,14 +15,22 @@ INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
   could not be read. For PDFs also the quality checks of
   src/pdf_quality.py: qc (ok / check), the reasons, and the numbers
   behind them (odd and unmapped characters, scanned pages, characters
-  a page, tables and tables without a grid).
+  a page, tables and tables without a grid). With --supplements: the
+  supplement files read, their sentences, and the files not read with
+  the reason.
 - qc_review.csv: the papers to check by hand: PDFs whose quality
   checks found a reason, and papers that could not be read. They are
   read and counted as usual (decision by the user); this is the queue
   for a person.
 - paper_items.csv: one row per paper, item and mode, with found (yes / no),
   the number of hit rows and the evidence (each hit sentence with its
-  part and section), so a person can check every judgement.
+  part and section), so a person can check every judgement. With
+  --supplements also in_supplement (yes / no; empty if the paper has no
+  supplement folder) and the supplement evidence (with the file name).
+  in_supplement is a flag for a person, not part of found or of the
+  table (decision by the user, December 2026).
+- supplement_hits/PAPER_ID.csv (with --supplements): the hits in the
+  paper's supplement files (src/supplements.py), part "supplement".
 - paper_item_table.csv: one row per paper, one column per item: 1 (found),
   0 (not found), empty (the paper could not be read). Tool items have a
   second column ITEM_strict (use stated in the same sentence).
@@ -70,6 +79,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .pdf_text import file_sha256
     from .paths import DEFAULT_ITEMS
     from .run import TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run, table_csv_rows
+    from .supplements import search_supplements, supplement_folder
     from .values import VALUE_COLUMNS
     from .version import __version__
 else:                           # run as a script: python src/batch.py
@@ -82,6 +92,7 @@ else:                           # run as a script: python src/batch.py
     from paths import DEFAULT_ITEMS  # noqa: E402
     from run import (TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run,  # noqa: E402
                      table_csv_rows)
+    from supplements import search_supplements, supplement_folder  # noqa: E402
     from values import VALUE_COLUMNS  # noqa: E402
     from version import __version__  # noqa: E402
 
@@ -89,9 +100,11 @@ SUFFIXES = XML_SUFFIXES | {".pdf"}
 
 PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
                  "methods_words", "hits", "error", "all_parts", "tool_version",
-                 "profile_version", "items_version", "file_sha256"] + QC_COLUMNS
+                 "profile_version", "items_version", "file_sha256",
+                 "supplement_files", "supplement_sentences", "supplement_not_read"] + QC_COLUMNS
 QC_REVIEW_COLUMNS = ["paper_id", "file", "input_type", "error"] + QC_COLUMNS
 ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "tier", "hit_rows", "evidence",
+                "in_supplement", "supplement_evidence",
                 "tool_version", "profile_version", "items_version"]
 TIER_COLUMNS = ["column", "item_id", "tier", "se", "sp", "ppv", "ref_positives",
                 "ref_negatives", "person_decides"]
@@ -154,6 +167,8 @@ def evidence(rows):
             continue
         seen.add(key)
         where = r.get("part") or ""
+        if where == "supplement" and r.get("file"):
+            where += f" | {r['file']}"
         if r.get("section"):
             where += f" | {r['section']}"
         if r.get("page") not in (None, ""):
@@ -184,7 +199,7 @@ def read_one(profile, path, all_parts, stop_on_error=False, tables=None, values=
 
 def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
           sentences_too=False, log=print, accuracy_path=None, stop_on_error=False,
-          tables_too=False):
+          tables_too=False, supplements=None):
     if all_parts and accuracy_path:
         # the accuracy was measured on hits from include_parts only
         raise SystemExit("--accuracy cannot be used with --all-parts: the measured error "
@@ -200,13 +215,18 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     out = Path(out)
     # hits files of papers not in this run (an output folder used again)
     # would be read by compare.py as papers of this run
-    old = sorted(p.stem for p in (out / "hits").glob("*.csv")
-                 if p.stem not in set(ids.values())) if (out / "hits").is_dir() else []
-    if old:
-        raise SystemExit(f"{out / 'hits'} has hits files of papers not in this run "
-                         f"({', '.join(old[:5])}{' ...' if len(old) > 5 else ''}). "
-                         f"Use an empty output folder.")
+    for folder in ("hits", "supplement_hits"):
+        old = sorted(p.stem for p in (out / folder).glob("*.csv")
+                     if p.stem not in set(ids.values())) if (out / folder).is_dir() else []
+        if old:
+            raise SystemExit(f"{out / folder} has hits files of papers not in this run "
+                             f"({', '.join(old[:5])}{' ...' if len(old) > 5 else ''}). "
+                             f"Use an empty output folder.")
+    if supplements is not None and not Path(supplements).is_dir():
+        raise SystemExit(f"Supplements folder not found: {supplements}")
     (out / "hits").mkdir(parents=True, exist_ok=True)
+    if supplements is not None:
+        (out / "supplement_hits").mkdir(parents=True, exist_ok=True)
     if sentences_too:
         (out / "sentences").mkdir(parents=True, exist_ok=True)
 
@@ -219,6 +239,9 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     person = {i["id"] for i in items_file["items"] if i.get("person_decides")}
     tiers = item_tiers(columns, accuracy, person)
     tier_of = {t["column"]: t["tier"] for t in tiers}
+    # supplements have no parts: an item's match parts do not apply there
+    supplement_items = [dict(i, match={k: v for k, v in i["match"].items() if k != "parts"})
+                        for i in items]
     # the profile reads table cells: tables without a grid are a QC reason
     use_tables = values_too or profile.get("table_text") == "cells"
     start = time.time()
@@ -247,15 +270,25 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
         if not error and not sentences:
             error = "no text found (a scanned PDF, or XML without body text)"
         methods = any(x["part"] == "methods" for x in sentences)
+        supp_rows, supp_cols = None, {}
+        if supplements is not None:
+            supp_rows, supp_cols = read_supplements(profile, supplements, pid, path,
+                                                    stop_on_error)
+            if supp_rows is not None:
+                with open(out / "supplement_hits" / f"{pid}.csv", "w", encoding="utf-8-sig",
+                          newline="") as f:
+                    write_csv(supp_rows, f)
         paper_rows.append(dict(
             paper_id=pid, file=str(path),
             input_type="pdf" if is_pdf else "xml",
             sentences=len(sentences), methods_found="yes" if methods else "no",
             methods_words=methods_words(sentences), hits=len(rows), error=error,
-            all_parts="yes" if all_parts else "no", file_sha256=file_sha256(path),
+            all_parts="yes" if all_parts else "no", file_sha256=file_sha256(path), **supp_cols,
             **quality(path, is_pdf, error, tables, use_tables), **versions))
         line = dict(paper_id=pid)
-        for item, mode, found in judge(rows, items):
+        in_supp = (judge(supp_rows, supplement_items) if supp_rows is not None
+                   else [(None, None, None)] * len(columns))
+        for (item, mode, found), (_, _, supp) in zip(judge(rows, items), in_supp):
             col = column_name(item, mode)
             if error:
                 line[col] = ""
@@ -264,7 +297,9 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
             item_rows.append(dict(paper_id=pid, item_id=item["id"], mode=mode,
                                   found="yes" if found else "no", tier=tier_of[col],
                                   hit_rows=len(found),
-                                  evidence=evidence(found), **versions))
+                                  evidence=evidence(found),
+                                  in_supplement="" if supp is None else ("yes" if supp else "no"),
+                                  supplement_evidence=evidence(supp or []), **versions))
         table.append(line)
         if log and (n % 25 == 0 or n == len(papers)):
             log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
@@ -280,6 +315,29 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
     if values_too:
         _write(out / "values.csv", VALUE_COLUMNS, value_rows)
     return paper_rows, item_rows, table
+
+
+def read_supplements(profile, root, pid, path, stop_on_error=False):
+    """(hit rows, papers.csv columns) for the supplements of one paper,
+    from ROOT/PAPER_ID (supplements.py). No folder: rows None and the
+    columns say so. An error is noted in the columns (rows None), unless
+    stop_on_error."""
+    folder = supplement_folder(root, pid)
+    if folder is None:
+        return None, dict(supplement_files=0, supplement_sentences=0,
+                          supplement_not_read="no supplement folder")
+    try:
+        rows, files = search_supplements(profile, folder, pid, path)
+    except Exception as e:                       # noqa: BLE001
+        if stop_on_error:
+            raise
+        return None, dict(supplement_files=0, supplement_sentences=0,
+                          supplement_not_read=f"error: {type(e).__name__}: {e}"[:300])
+    return rows, dict(
+        supplement_files=sum(1 for f in files if not f["reason"]),
+        supplement_sentences=sum(f["sentences"] for f in files),
+        supplement_not_read="; ".join(f"{f['file']} ({f['reason']})"
+                                      for f in files if f["reason"]))
 
 
 def quality(path, is_pdf, error, tables, use_tables):
@@ -326,6 +384,10 @@ def main(argv=None):
                     help="also write the cells of every table (OUT/tables.csv)")
     ap.add_argument("--all-parts", action="store_true",
                     help="keep hits from every part of the paper, not only include_parts")
+    ap.add_argument("--supplements", metavar="FOLDER",
+                    help="folder with one subfolder per paper (named by the paper id) holding "
+                         "its supplementary files: their hits go to supplement_hits/ and "
+                         "paper_items.csv flags items also found there (not counted as found)")
     ap.add_argument("--stop-on-error", action="store_true",
                     help="stop at the first error that is not an unreadable file "
                          "(default: write it in papers.csv and go on)")
@@ -335,14 +397,17 @@ def main(argv=None):
         raise SystemExit("No .pdf, .xml or .nxml files found.")
     paper_rows, _, _ = batch(args.profile, papers, args.out, args.items, args.all_parts,
                              args.sentences, accuracy_path=args.accuracy,
-                             stop_on_error=args.stop_on_error, tables_too=args.tables)
+                             stop_on_error=args.stop_on_error, tables_too=args.tables,
+                             supplements=args.supplements)
     errors = sum(bool(r["error"]) for r in paper_rows)
     no_methods = sum(r["methods_found"] == "no" and not r["error"] for r in paper_rows)
     to_check = sum(r["qc"] == "check" and not r["error"] for r in paper_rows)
     print(f"{len(paper_rows)} papers, {errors} not read, {no_methods} without a Methods "
           f"part (check these: their hits come only from the part before the first "
           f"heading), {to_check} PDFs to check by hand (qc_review.csv). "
-          f"Output in {args.out}.")
+          + (f"{sum(r['supplement_not_read'] != 'no supplement folder' for r in paper_rows)} "
+             f"papers with a supplement folder. " if args.supplements else "")
+          + f"Output in {args.out}.")
 
 
 if __name__ == "__main__":

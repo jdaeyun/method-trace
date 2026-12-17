@@ -48,6 +48,13 @@ decisions into code are in [matching.md](matching.md).
   are left out. Set with `include_parts: [methods, unknown]` in the profile.
   Exception (decision by the user, 0.1.0): checking by several people is
   also read in the authors' contributions (`dimension_sections`).
+- Supplementary files (decision by the user, December 2026): an item
+  reported only in a supplement, a figure or a table image (e.g. a
+  PRISMA checklist given as a file, with no PRISMA in the text) is
+  reported = no (outside_methods = yes in the reference standard), as
+  for other text outside the Methods. The batch can search supplements
+  (`--supplements`) and flag such items for a person; the flag is not
+  part of the judgement.
 - What was synthesised (decision by the user, December 2026): dimension
   `synthesised_data` in the profile, three yes/no items in items.yaml
   that encode the agreed five categories (all findings text; quotes

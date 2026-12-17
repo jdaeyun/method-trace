@@ -1,0 +1,255 @@
+"""Supplementary files of a paper: read them and search them with the
+profile, for a flag shown to a person ("also in a supplement").
+
+Some items are reported only in a supplement (a PRISMA checklist given
+as a file while the text does not name PRISMA; a tool named only in a
+protocol). Decisions by the user (December 2026): such an item is
+reported = no for the paper (as other text outside the Methods), and
+supplement hits stay out of the automatic judgement; they are shown to
+a person next to the result. On the PMC check papers supplement hits
+gave four times more noise (checklist wording, tables of the included
+studies, search strategies) than signal, so they are evidence to read,
+not a count.
+
+The supplements of a paper are the files in SUPPLEMENTS/PAPER_ID/
+(batch.py --supplements; a folder from corpus/fetch_aws.py can be used
+as it is: the article's own files PAPER_ID.N.xml/.pdf/.txt/.json are
+left out). Each file is read by its type:
+  - .docx, .pptx, .ppsx: the XML inside the file (standard library);
+  - .xlsx: the XML inside the file, one line per row, cells joined
+    with " | " (standard library);
+  - .pdf: as a paper (pdf_text), without its parts;
+  - .txt: as text;
+  - .doc, .ppt, .pps, .xls, .rtf, .odt: converted to text by
+    LibreOffice (soffice) when it is installed, run as a separate
+    program (it is not part of MethodTrace); otherwise not read;
+  - images: not read (OCR of figures and table images is not done,
+    decision by the user, December 2026);
+  - peer review files (BMJ "reviewer_comments", "draft_revisions"):
+    left out.
+Files not read are listed with the reason, so a person knows what was
+not seen.
+"""
+import re
+import shutil
+import subprocess
+import tempfile
+import zipfile
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+if __package__:
+    from .matcher import search
+    from .paper import Paper
+    from .pdf_text import file_sha256, split_sentences
+else:
+    from matcher import search
+    from paper import Paper
+    from pdf_text import file_sha256, split_sentences
+
+PART = "supplement"
+IMAGES = {".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".bmp", ".svg"}
+OFFICE_ZIP = {".docx", ".pptx", ".ppsx"}
+CONVERT = {".doc", ".ppt", ".pps", ".xls", ".rtf", ".odt"}
+TEXT = {".txt"}
+REVIEW = re.compile(r"reviewer_comments|draft_revisions|peer[-_]?review", re.I)
+CONVERT_TIMEOUT = 180   # seconds for one LibreOffice conversion
+
+
+def local(tag):
+    return tag.rsplit("}", 1)[-1]
+
+
+def _natural(name):
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", name)]
+
+
+def zip_paragraphs(path):
+    """Paragraphs of a .docx (w:p, with foot- and endnotes) or of the
+    slides of a .pptx (a:p), as text."""
+    out = []
+    with zipfile.ZipFile(path) as z:
+        names = [n for n in z.namelist()
+                 if n == "word/document.xml"
+                 or re.match(r"(ppt/slides/slide\d+|word/(footnotes|endnotes))\.xml$", n)]
+        for name in sorted(names, key=_natural):
+            root = ET.fromstring(z.read(name))
+            for p in root.iter():
+                if local(p.tag) != "p":
+                    continue
+                text = "".join(t.text or "" for t in p.iter() if local(t.tag) == "t")
+                if text.strip():
+                    out.append(text)
+    return out
+
+
+def xlsx_paragraphs(path):
+    """One line per non-empty row of each sheet of a .xlsx, cells joined
+    with " | " (the values as stored; formulas give their last result)."""
+    out = []
+    with zipfile.ZipFile(path) as z:
+        shared = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            for si in ET.fromstring(z.read("xl/sharedStrings.xml")):
+                shared.append("".join(t.text or "" for t in si.iter() if local(t.tag) == "t"))
+        sheets = [n for n in z.namelist() if re.match(r"xl/worksheets/sheet\d+\.xml$", n)]
+        for name in sorted(sheets, key=_natural):
+            for row in ET.fromstring(z.read(name)).iter():
+                if local(row.tag) != "row":
+                    continue
+                cells = [_cell_text(c, shared) for c in row if local(c.tag) == "c"]
+                cells = [c.strip() for c in cells if c and c.strip()]
+                if cells:
+                    out.append(" | ".join(cells))
+    return out
+
+
+def _cell_text(cell, shared):
+    kind = cell.get("t", "")
+    if kind == "inlineStr":
+        return "".join(t.text or "" for t in cell.iter() if local(t.tag) == "t")
+    value = next((v.text for v in cell if local(v.tag) == "v"), None)
+    if value is None:
+        return ""
+    if kind == "s":
+        try:
+            return shared[int(value)]
+        except (ValueError, IndexError):
+            return ""
+    return value
+
+
+def converted_paragraphs(path):
+    """Lines of an old Office file or RTF, converted by LibreOffice."""
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        raise RuntimeError("LibreOffice (soffice) is needed for " + path.suffix + " files")
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([soffice, "--headless", "--convert-to", "txt:Text", "--outdir", tmp,
+                        str(path)], check=True, capture_output=True, timeout=CONVERT_TIMEOUT)
+        txt = next(Path(tmp).glob("*.txt"), None)
+        if not txt:
+            return []
+        return [x for x in txt.read_text(encoding="utf-8", errors="replace").splitlines()
+                if x.strip()]
+
+
+def pdf_paragraphs(path):
+    """Paragraphs of a PDF's text layer (blank lines between them); for
+    corpus/media_text.py. The batch reads PDF supplements as papers."""
+    import pypdfium2 as pdfium
+    out = []
+    pdf = pdfium.PdfDocument(str(path))
+    try:
+        for page in pdf:
+            text = page.get_textpage().get_text_range()
+            out += [x for x in re.split(r"\n\s*\n|\r\n\r\n", text) if x.strip()]
+    finally:
+        pdf.close()
+    return out
+
+
+def text_paragraphs(path):
+    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    return [x for x in re.split(r"\n\s*\n", text) if x.strip()]
+
+
+def paragraph_sentences(paragraphs):
+    """Sentences of a list of paragraphs (soft hyphens and runs of
+    spaces removed)."""
+    out = []
+    for p in paragraphs:
+        p = re.sub(r"\s+", " ", p.replace("\u00ad", "")).strip()
+        out += [x for _, x in split_sentences(p) if x.strip()]
+    return out
+
+
+def is_review_file(name):
+    return bool(REVIEW.search(name))
+
+
+def supplement_files(folder, paper_id, paper_file=None):
+    """The files in a paper's supplement folder, sorted (case ignored), without the
+    article's own files (PAPER_ID.N.xml/.nxml/.pdf/.txt/.json, as
+    fetch_aws.py names them, and a file with the paper's own name)."""
+    own = re.compile(rf"^{re.escape(paper_id)}(\.\d+)?\.(xml|nxml|pdf|txt|json)$", re.I)
+    skip = Path(paper_file).name.lower() if paper_file else None
+    return [p for p in sorted(Path(folder).iterdir(), key=lambda p: _natural(p.name.lower()))
+            if p.is_file() and not own.match(p.name) and p.name.lower() != skip
+            and not p.name.startswith(".")]
+
+
+def read_supplement(path):
+    """(records, reason): the sentences of one file as run.read_paper
+    gives them (part "supplement"), or [] and why the file was not read."""
+    s = path.suffix.lower()
+    if is_review_file(path.name):
+        return [], "left out: peer review file"
+    if s in IMAGES:
+        return [], "not read: image (OCR is not done)"
+    try:
+        if s == ".pdf":
+            from_pdf = _pdf_records(path)
+            return from_pdf, "" if from_pdf else "not read: no text layer"
+        if s in OFFICE_ZIP:
+            paragraphs = zip_paragraphs(path)
+        elif s == ".xlsx":
+            paragraphs = xlsx_paragraphs(path)
+        elif s in TEXT:
+            paragraphs = text_paragraphs(path)
+        elif s in CONVERT:
+            paragraphs = converted_paragraphs(path)
+        else:
+            return [], f"not read: file type {s or '(none)'}"
+    except Exception as e:                       # noqa: BLE001 - one bad file is noted
+        return [], f"not read: {type(e).__name__}: {e}".replace("\n", " ")[:200]
+    records = [dict(sentence=x, page="", part=PART, section="", is_heading=False)
+               for x in paragraph_sentences(paragraphs)]
+    return records, "" if records else "not read: no text"
+
+
+def _pdf_records(path):
+    if __package__:
+        from .pdf_text import extract_sentences
+    else:
+        from pdf_text import extract_sentences
+    # the parts of a paper (methods, references) do not apply: the whole
+    # file is searched, with the sections it has
+    return [dict(r, part=PART) for r in extract_sentences(path)
+            if r["sentence"].strip()]
+
+
+def search_supplements(profile, folder, paper_id, paper_file=None):
+    """(hits, files): the hit rows of every supplement file of one paper
+    (all sentences of each file are searched; the row's file is the
+    supplement's name, its part "supplement"), and one dict per file:
+    file, sentences, reason (empty if read)."""
+    rows, files = [], []
+    for path in supplement_files(folder, paper_id, paper_file):
+        records, reason = read_supplement(path)
+        files.append(dict(file=path.name, sentences=len(records), reason=reason))
+        if not records:
+            continue
+        # one Paper per file: context sentences stay in the file
+        paper = Paper.from_records(records, meta=dict(paper_id=paper_id, file=path.name,
+                                                      file_sha256=file_sha256(path)))
+        rows += search(paper, profile)
+    return rows, files
+
+
+def supplement_folder(root, paper_id):
+    """ROOT/PAPER_ID, or a folder whose name differs only in case; None
+    if there is none."""
+    root = Path(root)
+    if not root.is_dir():
+        return None
+    # the names as they are on disk (macOS and Windows ignore case when a
+    # path is looked up); an exact match first
+    folders = sorted(p for p in root.iterdir() if p.is_dir())
+    for p in folders:
+        if p.name == paper_id:
+            return p
+    for p in folders:
+        if p.name.lower() == paper_id.lower():
+            return p
+    return None

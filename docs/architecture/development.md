@@ -5,7 +5,8 @@ checked.
 
 - Corpus scripts: sample_openalex.py, fetch_xml.py (Europe PMC),
   fetch_aws.py (PMC AWS bucket, all files of an article), media_text.py
-  (figures by OCR, supplements; for checking only), order_frame.py
+  (figures by OCR, supplements; for checking only; the readers are those
+  of src/supplements.py), order_frame.py
   (fixed random order per year), make_screening.py (with automatic
   exclusion rules that only exclude), make_fulltext_screening.py
   (full screening, or `--light`: the light full-text check of a whole

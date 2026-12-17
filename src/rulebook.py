@@ -28,17 +28,17 @@ HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .paths import DEFAULT_ITEMS
     from .phrases import to_regex
+    from .profile_options import use_vocabularies
     from .run import resolve_profile
     from .version import __version__
 else:                           # run as a script: python src/rulebook.py
     sys.path.insert(0, str(HERE))
     from paths import DEFAULT_ITEMS  # noqa: E402
     from phrases import to_regex  # noqa: E402
+    from profile_options import use_vocabularies  # noqa: E402
     from run import resolve_profile  # noqa: E402
     from version import __version__  # noqa: E402
 
-# word lists of the profile that are lists of {id, patterns}
-VOCABULARIES = ("tool_uses", "checking_stages")
 GROUP_TITLES = {
     "tools": "Tools, by what they were used for",
     "stages": "Stages of the method",
@@ -130,9 +130,10 @@ def alternatives(pattern):
             parts.append(pattern[start:i])
             start = i + 1
     parts.append(pattern[start:])
-    # a pattern that is one group "\b(a|b|c)\b": split inside it
+    # a pattern that is one group "\b(a|b|c)\b" or "\b(?:a|b|c)\b":
+    # split inside it
     if len(parts) == 1:
-        m = re.fullmatch(r"(\\b)?\((?!\?)(.*)\)(\\b)?", pattern)
+        m = re.fullmatch(r"(\\b)?\((?:\?:)?(?!\?)(.*)\)(\\b)?", pattern)
         if m and _balanced(m.group(2)):
             inner = alternatives(m.group(2))
             if len(inner) > 1:
@@ -360,8 +361,9 @@ def value_lines(profile, notes):
 def general_lines(profile, notes):
     out = ["## General rules", "",
            "These apply to every item.", ""]
+    vocabularies = use_vocabularies(profile)
     for key in profile:
-        if key in ("profile_name", "version", "dimensions", "stages", "values", *VOCABULARIES):
+        if key in ("profile_name", "version", "dimensions", "stages", "values", *vocabularies):
             continue
         out += [f"### {code(key)}", ""]
         if notes.get((key,)):
@@ -406,9 +408,12 @@ def tool_lines(profile, notes):
 
 def other_dimensions(profile, notes, items):
     """Dimensions whose items are judged all together (no item names)."""
-    whole = [(i.get("match") or {}).get("dimension") for i in items
-             if (i.get("match") or {}) and not i["match"].get("item")
-             and not i["match"].get("use")]
+    whole = []
+    for i in items:
+        match = i.get("match") or {}
+        if (match and not match.get("item") and not match.get("use")
+                and i.get("status") != "retired" and match.get("dimension") not in whole):
+            whole.append(match.get("dimension"))
     out = ["## Other dimensions", ""]
     for dimension in whole:
         out += [f"### {code(dimension)}", ""]
@@ -430,7 +435,7 @@ def other_uses(profile, notes, items):
     out = ["## Other use words", "",
            "Words that decide no item themselves but change the use of a "
            "tool (or the stage of a check).", ""]
-    for vocab in VOCABULARIES:
+    for vocab in use_vocabularies(profile):
         for use in profile.get(vocab) or []:
             if use["id"] in used:
                 continue

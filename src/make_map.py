@@ -144,6 +144,24 @@ def group_counts(pids, rows_by_id, column, reference):
     return known.count("1"), len(known), tool.count("1"), len(tool)
 
 
+RATE_COLUMNS = ["column", "item_id", "mode", "group_by", "group", "papers", "found", "raw_rate",
+                "raw_ci_low", "raw_ci_high", "tier", "se", "sp", "ppv", "ref_positives",
+                "ref_negatives", "reference_papers", "corrected_rate", "corrected_ci_low",
+                "corrected_ci_high", "note"]
+DIFFERENCE_COLUMNS = ["column", "item_id", "group_by", "group", "compared_with", "rate",
+                      "rate_compared_with", "difference", "ci_low", "ci_high", "tier", "note"]
+TIER_COLUMNS = ["column", "item_id", "tier", "se", "sp", "ppv", "ref_positives",
+                "ref_negatives", "person_decides"]
+PAIR_COLUMNS = ["item_a", "item_b", "papers", "both", "a_only", "b_only", "neither",
+                "share_both", "b_given_a", "a_given_b", "jaccard", "phi", "tier_a", "tier_b",
+                "corrected_share_both", "corrected_share_both_ci_low",
+                "corrected_share_both_ci_high", "corrected_b_given_a", "corrected_a_given_b",
+                "corrected_phi", "corrected_phi_ci_low", "corrected_phi_ci_high", "note"]
+# a reference table changes the rates, not the co-occurrence
+REFERENCE_NOTE = ("papers in --reference are corrected like the others here (co-occurrence "
+                  "does not use reference values)")
+
+
 def differences(table, columns, groups, accuracy, reference=None, seed=2010, draws=4000,
                 person=frozenset()):
     """For each --by column and each item in tier auto / map: the
@@ -172,6 +190,7 @@ def differences(table, columns, groups, accuracy, reference=None, seed=2010, dra
                      for k, nk, f, n in counts]
             rng = random.Random(f"{seed}:difference:{column}:{by}")
             sampled = [[] for _ in values]
+            dropped = [0 for _ in values]
             for _ in range(draws):
                 se_d = rng.betavariate(acc["TP"] + 0.5, acc["FN"] + 0.5)
                 sp_d = rng.betavariate(acc["TN"] + 0.5, acc["FP"] + 0.5)
@@ -182,6 +201,8 @@ def differences(table, columns, groups, accuracy, reference=None, seed=2010, dra
                 for g, r in enumerate(rates_d):
                     if r is not None and rates_d[0] is not None:
                         sampled[g].append(r - rates_d[0])
+                    else:
+                        dropped[g] += 1
             base_value = values[0][0]
             for g in range(1, len(values)):
                 diffs = sorted(sampled[g])
@@ -194,8 +215,11 @@ def differences(table, columns, groups, accuracy, reference=None, seed=2010, dra
                                 difference=fmt(diff),
                                 ci_low=fmt(pick(0.025)) if pick else "",
                                 ci_high=fmt(pick(0.975)) if pick else "", tier=t,
-                                note=("same Se and Sp drawn for both groups; assumes they "
-                                      "are the same in every group")))
+                                note="; ".join(
+                                    ["same Se and Sp drawn for both groups; assumes they "
+                                     "are the same in every group"]
+                                    + ([f"{dropped[g]} of {draws} draws had Se + Sp <= 1"]
+                                       if dropped[g] else []))))
     return out
 
 
@@ -337,10 +361,14 @@ def pair_counts(table, a, b):
     return both, a_only, b_only, len(pairs) - both - a_only - b_only
 
 
-def cooccurrence(table, columns, accuracy=None, seed=2010, draws=4000, person=frozenset()):
+def cooccurrence(table, columns, accuracy=None, seed=2010, draws=4000, person=frozenset(),
+                 group="", reference=None):
     """One row per pair of items: observed counts and measures; with
     accuracy, for pairs where both items are in tier auto or map, the
-    corrected measures with 95% intervals (see corrected_pair)."""
+    corrected measures with 95% intervals (see corrected_pair). group
+    (for cooccurrence_by) goes into the random seed, so each group has
+    its own draws. reference only adds a note: the co-occurrence of the
+    papers in it is corrected too."""
     tiers = {c: tier(accuracy.get(c) if accuracy else None, base_item(c) in person)
              if accuracy or base_item(c) in person else ("not_measured",) for c in columns}
     out = []
@@ -367,7 +395,7 @@ def cooccurrence(table, columns, accuracy=None, seed=2010, draws=4000, person=fr
                 _, se_a, sp_a, _, _ = tiers[a]
                 _, se_b, sp_b, _, _ = tiers[b]
                 true = corrected_pair([c / n for c in counts], se_a, sp_a, se_b, sp_b)
-                rng = random.Random(f"{seed}:{a}:{b}")
+                rng = random.Random(f"{seed}:{a}:{b}" + (f":{group}" if group else ""))
                 (s_low, s_high), (p_low, p_high), dropped, no_phi = corrected_pair_interval(
                     counts, accuracy[a], accuracy[b], rng, draws)
                 notes = []
@@ -391,15 +419,17 @@ def cooccurrence(table, columns, accuracy=None, seed=2010, draws=4000, person=fr
                 if no_phi and p_low is not None:
                     notes.append(f"phi not defined in {no_phi} of {draws} draws (an item's "
                                  "corrected rate 0 or 1); its interval is over the others")
+                if reference:
+                    notes.append(REFERENCE_NOTE)
                 row["note"] = "; ".join(["assumes the two items' errors are independent "
                                          "given the true values"] + notes)
             out.append(row)
     return out
 
 
-def write(path, rows, columns=None):
+def write(path, rows, columns):
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=columns or (list(rows[0]) if rows else ["empty"]))
+        w = csv.DictWriter(f, fieldnames=columns)
         w.writeheader()
         w.writerows(rows)
 
@@ -460,15 +490,14 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
         reference = link_reference(ref_rows, [r["paper_id"] for r in table], reference_path)
     groups = groups_of(table, meta, by)
     rate_rows = rates(table, columns, groups, accuracy, seed, draws, person, reference)
-    write(out / "rates.csv", rate_rows)
+    write(out / "rates.csv", rate_rows, RATE_COLUMNS)
     if accuracy and by:
         write(out / "differences.csv",
               differences(table, columns, groups, accuracy, reference, seed, draws, person),
-              ["column", "item_id", "group_by", "group", "compared_with", "rate",
-               "rate_compared_with", "difference", "ci_low", "ci_high", "tier", "note"])
-    write(out / "item_tiers.csv", item_tiers(columns, accuracy, person))
-    pairs = cooccurrence(table, columns, accuracy, seed, draws, person)
-    write(out / "cooccurrence.csv", pairs)
+              DIFFERENCE_COLUMNS)
+    write(out / "item_tiers.csv", item_tiers(columns, accuracy, person), TIER_COLUMNS)
+    pairs = cooccurrence(table, columns, accuracy, seed, draws, person, reference=reference)
+    write(out / "cooccurrence.csv", pairs, PAIR_COLUMNS)
     title = f"Items reported together ({len(table)} papers)"
     (out / "cooccurrence.svg").write_text(heatmap_svg(columns, pairs, title), encoding="utf-8")
     (out / "cooccurrence_phi.svg").write_text(heatmap_svg(columns, pairs, title, measure="phi"),
@@ -487,9 +516,10 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                 continue
             ids = set(pids)
             sub = [r for r in table if r["paper_id"] in ids]
-            for row in cooccurrence(sub, columns, accuracy, seed, draws, person):
+            for row in cooccurrence(sub, columns, accuracy, seed, draws, person,
+                                    group=f"{column}={value}", reference=reference):
                 by_rows.append(dict(group_by=column, group=value, **row))
-        write(out / "cooccurrence_by.csv", by_rows)
+        write(out / "cooccurrence_by.csv", by_rows, ["group_by", "group"] + PAIR_COLUMNS)
     return rate_rows, pairs
 
 

@@ -129,11 +129,15 @@ def xlsx_paragraphs(path):
     with " | " (the values as stored; formulas give their last result)."""
     out = []
     with zipfile.ZipFile(path) as z:
+        # part names are matched without case ("xl/worksheets/Sheet1.xml"
+        # from some writers)
+        names = z.namelist()
         shared = []
-        if "xl/sharedStrings.xml" in z.namelist():
-            for si in ET.fromstring(z.read("xl/sharedStrings.xml")):
+        strings = next((n for n in names if n.lower() == "xl/sharedstrings.xml"), None)
+        if strings:
+            for si in ET.fromstring(z.read(strings)):
                 shared.append("".join(t.text or "" for t in si.iter() if local(t.tag) == "t"))
-        sheets = [n for n in z.namelist() if re.match(r"xl/worksheets/sheet\d+\.xml$", n)]
+        sheets = [n for n in names if re.match(r"xl/worksheets/sheet\d+\.xml$", n, re.I)]
         for name in sorted(sheets, key=_natural):
             for row in ET.fromstring(z.read(name)).iter():
                 if local(row.tag) != "row":

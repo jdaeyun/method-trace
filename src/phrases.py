@@ -27,7 +27,8 @@ Where phrases can be used in a profile:
     dimensions:      phrases (with pattern, if any), unless_phrases
                      (with unless), near_phrases (with near)
     stages:          phrases (with exact_patterns)
-    tool_uses, checking_stages:  phrases (with patterns)
+    tool_uses and the lists named in use_vocabularies (checking_stages
+                     ...): phrases (with patterns)
 
 Try phrases on a sentence:
 
@@ -37,6 +38,11 @@ import argparse
 import copy
 import re
 import sys
+
+if __package__:
+    from .profile_options import use_vocabularies
+else:
+    from profile_options import use_vocabularies
 
 SEPARATOR = r"[\s\-\u2010\u2011\u2013]+"   # spaces, hyphens, dashes (ASCII escapes)
 GAP_TAIL = r"[^\s.;]+"                     # a word skipped by "..."
@@ -167,7 +173,7 @@ def expand_phrases(profile):
             where = f"values, {entry.get('name', '?')}"
             if "phrases" in entry:
                 entry["pattern"] = _join(entry.get("pattern"), entry.pop("phrases"))
-        for vocab in ("tool_uses", "checking_stages"):
+        for vocab in use_vocabularies(profile):
             for use in profile.get(vocab) or []:
                 where = f"{vocab}, {use.get('id', '?')}"
                 if "phrases" in use:

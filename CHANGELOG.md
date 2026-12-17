@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- Negation: the text before a negation break reaches back to the last
+  break kept, so a list break before a clause break no longer hides it
+  ("titles and abstracts independently and excluded those that did not
+  meet": the negation no longer reaches "independently"). On the check
+  sets no cell changed and one row of an unannotated paper lost a false
+  negation_suspected.
+
 - Long functions split into helpers, with no change in behaviour:
   `citations.citation_rows` (reference targets, tool mask, where a
   sentence cites an item, the row), `map_svg.heatmap_svg` (scale,

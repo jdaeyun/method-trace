@@ -29,6 +29,7 @@ Corpus scripts, packaging, evaluation and tests:
 |---|---|---|
 | `src/pdf_text.py` | PDF text layer -> sentences, parts, sections | [pdf.md](pdf.md) |
 | `src/pdf_layout.py` | character boxes: tables, figures, captions, fonts, reading order | [pdf.md](pdf.md) |
+| `src/pdf_links.py` | citations from a PDF's internal links (opt-in) | [pdf.md](pdf.md) |
 | `src/xml_text.py` | JATS XML -> sentences (`XmlReader`) | [xml.md](xml.md) |
 | `src/table_grid.py` | table cells, headings and row labels | [tables-and-values.md](tables-and-values.md) |
 | `src/values.py` | numbers taken out next to a name | [tables-and-values.md](tables-and-values.md) |

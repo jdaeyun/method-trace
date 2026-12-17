@@ -68,7 +68,8 @@ decisions behind these rules are in [scope.md](scope.md).
   finds citations written differently from the name pattern. xml_text
   marks each citation's place while building the text (private-use
   characters, removed after), so it goes to the sentence it stands in. Author-year
-  PDFs: only the name patterns.
+  PDFs: only the name patterns, unless `pdf_reading.link_citations` is on
+  (links to the reference list; rule `pdf_link:...`, see pdf.md).
 - Checking by several people and q markers (0.1.0; decision by the user
   to promote these drafts): dimension `checking` (Independent, Checked,
   Discussed, Third person, Agreement statistic) and `q_markers` (Themes

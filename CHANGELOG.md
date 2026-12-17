@@ -7,6 +7,26 @@ versions.
 
 ## Unreleased
 
+- Numbered reference lists: one label the PDF or XML reader lost no
+  longer drops every entry after it (the entry before keeps the lost
+  one's text). On the check sets this completes several reference
+  lists and changes a few citation rows and cells of unannotated
+  papers; no annotated cell changed.
+- Citations by number: a number glued to Table, Fig, Stage, Phase or
+  Step is left out whatever the case ("TABLE1"); a sentence written
+  twice (abstract and Methods) is told apart by the sentences around it
+  when deciding whether it already has a row; an item listed twice
+  reports the numbers of both entries. No change on the check sets.
+- Tool uses: a tool ruled out in the sentence by its own unless or near
+  no longer counts as "another tool in the sentence". The comments on
+  default_use now say what it does: it decides before the steps named
+  around the phrase (only context_prefers comes first). No change on
+  the check sets.
+- PDF link citations (`pdf_reading.link_citations`): an author in
+  capitals agrees with the entry; a single R or B in a destination name
+  counts only with no letter before it ("chapter3"); links to no page
+  are left out. No change on the check PDFs.
+
 - values: two whole numbers in square brackets right after a value
   that lies between them are an interval, not a numbered citation
   ("75% [60-85]" lost its lower and upper); interval labels and levels

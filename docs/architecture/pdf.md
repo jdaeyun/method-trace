@@ -205,9 +205,9 @@
       point. About twice the reading time (the pages are read again).
       Tried in review 8 (December 2026) and not kept: naming a
       destination that has no name by its point, so links written
-      straight to a place could be used (10 of the 194 check PDFs have
-      such links): no row changed and one paper fewer passed the
-      check.
+      straight to a place could be used (a few check PDFs have such
+      links): no row changed, and the links of one more paper failed
+      the check.
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the

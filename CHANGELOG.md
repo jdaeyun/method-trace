@@ -7,6 +7,18 @@ versions.
 
 ## Unreleased
 
+- Fixes from a code review (no change to the extraction on the check
+  sets): an empty phrase list (`unless_phrases: []` and the like) is a
+  profile error, where it made a pattern that matched every sentence;
+  the corrected co-occurrence keeps cells that rounding left just below
+  0 at 0 (pair_measures failed on the square root); the viewer page
+  escapes every "<" in the embedded data ("<!--" could break the
+  script element) and refuses a template without a `<script>` tag;
+  supplement_cue tries the supplement_pattern of every entry with the
+  row's name; outline_titles closes the PDF. Old Office files and RTF
+  supplements: each LibreOffice conversion has its own user profile
+  (two batches at the same time made conversions fail), and the
+  byte-order mark at the start of LibreOffice's text is dropped.
 - Check sets can be scored with supplements: `compare.py
   --supplement-hits FOLDER` counts, for items with `supplements: true`,
   the supplement rows with supplement_cue "yes" (as the batch does);

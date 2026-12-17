@@ -202,7 +202,11 @@ def export(folder, items_path=DEFAULT_ITEMS):
 def html_page(data):
     """The viewer page with the data in a <script type="application/json">."""
     page = VIEWER.read_text(encoding="utf-8")
-    text = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    # every "<" escaped, so neither "</script>" nor "<!--" in a paper's
+    # text can end or change the script element (JSON reads \u003c as "<")
+    text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    if "<script>" not in page:
+        raise SystemExit(f"{VIEWER}: no <script> tag to put the data before")
     block = f'<script id="embedded-data" type="application/json">{text}</script>\n'
     return page.replace("<script>", block + "<script>", 1)
 

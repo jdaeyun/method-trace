@@ -34,6 +34,7 @@ decisions behind these rules are in [scope.md](scope.md).
   itself, not in a separate file). Keys: `phrases` (dimension entries,
   with or instead of `pattern`; stages, with exact_patterns; tool_uses /
   checking_stages, with patterns), `unless_phrases`, `near_phrases`.
+  An empty list is refused (it would match every sentence).
   matcher.load_profile turns them into patterns (`expand_phrases`) and
   removes the phrase keys, so the matcher is unchanged; a profile
   without phrases is read exactly as before. Syntax: space = spaces or

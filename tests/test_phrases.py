@@ -133,5 +133,24 @@ r = subprocess.run([sys.executable, str(ROOT / "src" / "cli.py"), "phrase", "fre
 check("methodtrace phrase shows the pattern and tries it",
       r.returncode == 0 and r"\bfree[" in r.stdout and "matches" in r.stdout, r.stdout + r.stderr)
 
+# an empty phrase list is a profile error, not "(?:...)|(?:)", which
+# matches every sentence (review 8)
+try:
+    expand_phrases({"dimensions": {"d": [{"name": "x", "pattern": "abc", "unless": "zzz",
+                                          "unless_phrases": []}]}})
+    check("empty unless_phrases refused", False)
+except PhraseError as e:
+    check("empty unless_phrases refused", "empty list" in str(e) and "x" in str(e), e)
+try:
+    phrases_regex([])
+    check("phrases_regex([]) refused", False)
+except PhraseError:
+    check("phrases_regex([]) refused", True)
+try:
+    to_regex("a//b")
+    check("an empty word between slashes named as such", False)
+except PhraseError as e:
+    check("an empty word between slashes named as such", "empty word" in str(e), e)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

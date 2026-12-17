@@ -217,5 +217,43 @@ with tempfile.TemporaryDirectory() as tmp:
     except SystemExit:
         check("a missing supplements folder is refused", True)
 
+# two entries with the same name: each one's supplement_pattern is tried
+# (review 8)
+twin = {"dimensions": {"d": [{"name": "X", "pattern": "x", "supplement_pattern": "^Alpha"},
+                             {"name": "X", "pattern": "y"},
+                             {"name": "X", "pattern": "z", "supplement_pattern": "^Beta"}]}}
+check("mark_cues: every entry of a name is tried",
+      [r["supplement_cue"] for r in mark_cues(
+          [dict(dimension="d", item="X", sentence=s) for s in ("Alpha.", "Beta.", "Gamma.")],
+          twin)] == ["yes", "yes", "no"])
+
+# old Office files and RTF through LibreOffice, several at the same time (two
+# batches at once): each conversion has its own LibreOffice profile
+# (review 8). Only where LibreOffice is installed.
+import shutil  # noqa: E402
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+
+from supplements import converted_paragraphs  # noqa: E402
+
+soffice = shutil.which("soffice") or shutil.which("libreoffice")
+if soffice:
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        copies = [tmp / f"plan{k}.rtf" for k in range(3)]
+        for c in copies:
+            c.write_text("{\\rtf1\\ansi S1 Table. PRISMA 2009 Checklist.\\par}", encoding="ascii")
+
+        def lines(path):
+            try:
+                return converted_paragraphs(path)
+            except Exception as e:      # noqa: BLE001
+                return repr(e)
+        with ThreadPoolExecutor(3) as ex:
+            got = list(ex.map(lines, copies))
+        check("three RTF files converted at the same time",
+              all(g == ["S1 Table. PRISMA 2009 Checklist."] for g in got), got)
+else:
+    print("skip: LibreOffice not installed (parallel conversion not tested)")
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

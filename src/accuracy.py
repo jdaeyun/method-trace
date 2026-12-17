@@ -217,7 +217,9 @@ def corrected_pair(shares, se_a, sp_a, se_b, sp_b):
     a = corrected(shares[0] + shares[1], se_a, sp_a)
     b = corrected(shares[0] + shares[2], se_b, sp_b)
     both = min(min(a, b), max(max(0.0, a + b - 1), both))
-    return [both, a - both, b - both, 1 - a - b + both]
+    # rounding can leave a cell a hair below 0 (-1e-17): keep it at 0, so
+    # pair_measures does not take the root of a negative number
+    return [max(0.0, x) for x in (both, a - both, b - both, 1 - a - b + both)]
 
 
 def corrected_pair_interval(counts, acc_a, acc_b, rng, draws):

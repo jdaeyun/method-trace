@@ -116,9 +116,14 @@ with tempfile.TemporaryDirectory() as tmp:
           '<script id="embedded-data" type="application/json">' in page
           and "methodtrace-review" in page)
     inside = page.split('type="application/json">', 1)[1].split("</script>", 1)[0]
-    check("no '</' inside the embedded data", "</" not in inside)
-    check("embedded data is the same JSON",
-          json.loads(inside.replace("<\\/", "</")) == data)
+    check("no '<' inside the embedded data", "<" not in inside)
+    check("embedded data is the same JSON", json.loads(inside) == data)
+    # "<!--" and "</script>" in a paper's text cannot break the element
+    from export_json import html_page  # noqa: E402
+    tricky = {"text": "a <!-- b <script> c </script> d"}
+    block = html_page(tricky).split('type="application/json">', 1)[1].split("</script>", 1)[0]
+    check("'<!--' and '</script>' in the data escaped",
+          "<" not in block and json.loads(block) == tricky, block)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -29,6 +29,12 @@ left out). Each file is read by its type:
     left out.
 Files not read are listed with the reason, so a person knows what was
 not seen.
+
+An item with `supplements: true` in the items file (PRISMA) counts a
+supplement hit only when the sentence matches its profile entry's
+`supplement_pattern` (column supplement_cue): the file must be the
+checklist or flow diagram itself (its title, caption or printed source
+line), not a mention of PRISMA.
 """
 import re
 import shutil
@@ -38,12 +44,14 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+import csv
+
 if __package__:
-    from .matcher import search
+    from .matcher import COLUMNS, rx, search
     from .paper import Paper
     from .pdf_text import file_sha256, split_sentences
 else:
-    from matcher import search
+    from matcher import COLUMNS, rx, search
     from paper import Paper
     from pdf_text import file_sha256, split_sentences
 
@@ -54,6 +62,10 @@ CONVERT = {".doc", ".ppt", ".pps", ".xls", ".rtf", ".odt"}
 TEXT = {".txt"}
 REVIEW = re.compile(r"reviewer_comments|draft_revisions|peer[-_]?review", re.I)
 CONVERT_TIMEOUT = 180   # seconds for one LibreOffice conversion
+# supplement_hits columns: the hits columns and supplement_cue (yes when
+# the profile entry's supplement_pattern is in the sentence, no when it is
+# not, empty when the entry has none)
+SUPPLEMENT_COLUMNS = COLUMNS + ["supplement_cue"]
 
 
 def local(tag):
@@ -234,7 +246,34 @@ def search_supplements(profile, folder, paper_id, paper_file=None):
         paper = Paper.from_records(records, meta=dict(paper_id=paper_id, file=path.name,
                                                       file_sha256=file_sha256(path)))
         rows += search(paper, profile)
-    return rows, files
+    return mark_cues(rows, profile), files
+
+
+def mark_cues(rows, profile):
+    """Set supplement_cue on each row: "yes" if its profile entry has a
+    supplement_pattern (e.g. a PRISMA checklist title or flow diagram
+    caption) and the sentence matches it, "no" if it does not, "" if the
+    entry has no supplement_pattern. Only rows with "yes" count for an
+    item with `supplements: true` (judge.supplement_rows)."""
+    entries = {(dim, e.get("name")): e
+               for dim, items in (profile.get("dimensions") or {}).items()
+               if isinstance(items, list) for e in items if isinstance(e, dict)}
+    for r in rows:
+        entry = entries.get((r.get("dimension"), r.get("item"))) or {}
+        pattern = entry.get("supplement_pattern")
+        if not pattern:
+            r["supplement_cue"] = ""
+            continue
+        found = rx(pattern, bool(entry.get("case_sensitive"))).search(r.get("sentence", ""))
+        r["supplement_cue"] = "yes" if found else "no"
+    return rows
+
+
+def write_supplement_hits(rows, stream):
+    """Write supplement hit rows (SUPPLEMENT_COLUMNS)."""
+    writer = csv.DictWriter(stream, fieldnames=SUPPLEMENT_COLUMNS, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(rows)
 
 
 def supplement_folder(root, paper_id):

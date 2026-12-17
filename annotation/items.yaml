@@ -42,7 +42,10 @@
 #                supplementary file of the paper (decision by the user,
 #                December 2026, for PRISMA: a checklist or flow diagram
 #                given as a file). The batch counts the paper's supplement
-#                hits for it when it reads supplements (--supplements);
+#                hits for it when it reads supplements (--supplements),
+#                only those whose sentence matches the profile entry's
+#                supplement_pattern (the checklist's title or source line,
+#                the flow diagram's caption; a mention does not count);
 #                without them only the text counts. Other items: an item
 #                only in a supplement is reported = no, outside_methods =
 #                yes

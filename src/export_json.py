@@ -13,7 +13,7 @@ item_tiers.csv, hits/, and values.csv when the profile takes values out). The ju
 the rule of src/judge.py, so it is the same as in paper_item_table.csv,
 and each judgement points to the hit rows behind it. Items with
 `supplements: true` (PRISMA) also count supplement_hits/ (batch
---supplements), as the batch does; those rows are added to the
+--supplements) rows with supplement_cue "yes", as the batch does; those rows are added to the
 evidence with part "supplement" and the file name in section.
 
 The JSON (format "methodtrace-review", schema_version 2):
@@ -63,13 +63,14 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.export_json
     from .paths import DEFAULT_ITEMS
-    from .judge import column_name, counts_supplements, found_rows, judged_items, modes
+    from .judge import (column_name, counts_supplements, found_rows, judged_items, modes,
+                        supplement_rows)
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
     sys.path.insert(0, str(HERE))
     from paths import DEFAULT_ITEMS  # noqa: E402
     from judge import (column_name, counts_supplements, found_rows, judged_items,  # noqa: E402
-                       modes)
+                       modes, supplement_rows)
     from version import __version__  # noqa: E402
 
 FORMAT, SCHEMA_VERSION = "methodtrace-review", 2
@@ -155,7 +156,7 @@ def export(folder, items_path=DEFAULT_ITEMS):
             # supplement has no parts, so match parts do not apply
             supp_rows = [dict(r, section=" | ".join(x for x in (r.get("file", ""),
                                                                r.get("section", "")) if x))
-                         for r in read_csv(supp_path)
+                         for r in supplement_rows(read_csv(supp_path))
                          if any(found_rows([r], supplement_item(i), "all", keep_negated=True)
                                 for i in items if counts_supplements(i))]
         rows = rows + supp_rows

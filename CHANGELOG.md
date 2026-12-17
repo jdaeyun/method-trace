@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- PRISMA from supplements counts only the checklist or flow diagram
+  itself: profile entries can have `supplement_pattern` (PRISMA: a
+  checklist title, the checklist's printed source line, a figure
+  caption); supplement_hits/ gets `supplement_cue`, and only rows with
+  "yes" count for items with `supplements: true`. A supplement that
+  only names PRISMA, or points to the paper's own flow diagram, no
+  longer makes PRISMA found.
+
 - PRISMA given as a supplementary file counts (decision by the user):
   items.yaml 0.2.0.dev0, guideline_prisma `supplements: true` and its
   definition. With `batch --supplements`, a PRISMA checklist or flow

@@ -260,6 +260,10 @@ Entry: PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited (profile
   - Any of:
     - `\banalogous\s+to\b`
     - `\bPICOS?\s+(framework|format|criteria|tool|model)\b(?![^.;]*\bPRISMA\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - Any of (In a supplementary file, PRISMA counts only when the file is a PRISMA checklist or flow diagram (decision by the user, December 2026): a title or caption that starts the sentence ("S1 Table. PRISMA 2009 Checklist", "Figure S1 PRISMA diagram of study flow", "PRISMA standards checklist"), or the source line printed under the checklist ("From: Moher D, Liberati A, ..."; PRISMA 2020: "From: Page MJ, ..."). Not a pointer to the paper's own figure ("presented in PRISMA chart (See Figure 1)", "See Figure 1 Prisma Flowchart"), nor PRISMA named in a table of the included studies or a reference list.):
+    - `^\W*(S\d+\s+)?((Supplementary|Additional|Online)\s+)?((Table|File|Appendix|Figure|Fig\.?|Material)\s*S?\d*\s*[.:]?\s*)?((A|The)\s+)?PRISMA([\s-]\w+){0,3}?\s+(checklist|flow\s*(diagram|chart)|flowchart|diagram)\b`
+    - `^\W*From:\s+(Moher\s+D|Page\s+MJ)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ## Outputs of the analysis

@@ -204,6 +204,8 @@ CONDITIONS = (
     ("reference_pattern", "Also a citation of the reference-list entry that "
                           "matches (numbered references; author-year XML)"),
     ("unless", "Not counted when the sentence has"),
+    ("supplement_pattern", "In a supplementary file, counts for the item (items "
+                           "with `supplements: true`) only when the sentence has"),
     ("near", "Counted only if the sentence, the sentences around it or the "
              "heading have"),
 )

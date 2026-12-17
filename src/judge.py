@@ -14,7 +14,9 @@ measured there apply to the judgements written here:
 - Only items with status "active" and a `match` are judged. Items without
   a match (draft items) are left to a person.
 - An item with `supplements: true` also counts the hits in the paper's
-  supplementary files, when the batch reads them (counts_supplements).
+  supplementary files, when the batch reads them (counts_supplements),
+  but only rows whose supplement_cue is "yes" (supplement_rows): the
+  sentence matches the profile entry's supplement_pattern.
 - A `match` may name `parts` (list): only rows from those parts of the
   paper count ("planned" in methods, "done" in results). Rows of a part
   are in the hits only if the profile's include_parts has it (or with
@@ -76,6 +78,13 @@ def counts_supplements(item):
     """Does a hit in a supplementary file count for this item (items
     file `supplements: true`)?"""
     return bool(item.get("supplements"))
+
+
+def supplement_rows(rows):
+    """The supplement hit rows that can count for an item with
+    `supplements: true`: those whose sentence matched the entry's
+    supplement_pattern (supplement_cue "yes")."""
+    return [r for r in rows if str(r.get("supplement_cue", "")).strip().lower() == "yes"]
 
 
 def modes(item):

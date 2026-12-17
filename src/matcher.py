@@ -8,11 +8,13 @@ import sys
 import yaml
 
 if __package__:                 # installed (pipx / pip): methodtrace.matcher
+    from .errors import MethodTraceError
     from .paper import Paper
     from .profile_options import check_options, scope_rule
     from .phrases import PhraseError, expand_phrases
     from .version import __version__
 else:                           # run as a script from src/
+    from errors import MethodTraceError
     from paper import Paper
     from profile_options import check_options, scope_rule
     from phrases import PhraseError, expand_phrases
@@ -40,11 +42,11 @@ def load_profile(path):
     try:
         check_options(profile)
     except ValueError as e:
-        raise SystemExit(f"{path}: {e}") from None
+        raise MethodTraceError(f"{path}: {e}") from None
     try:
         profile = expand_phrases(profile)
     except PhraseError as e:
-        raise SystemExit(f"{path}: {e}") from None
+        raise MethodTraceError(f"{path}: {e}") from None
     # value entries (values.py; imported here, as values imports this module)
     try:
         from .values import check_values
@@ -53,7 +55,7 @@ def load_profile(path):
     try:
         check_values(profile)
     except (ValueError, re.error) as e:
-        raise SystemExit(f"{path}: {e}") from None
+        raise MethodTraceError(f"{path}: {e}") from None
     return profile
 
 

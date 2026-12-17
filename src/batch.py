@@ -77,6 +77,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.batch
+    from .errors import MethodTraceError, reported
     from .judge import (column_name, counts_supplements, judge, judged_items, modes,
                         supplement_item, supplement_rows)
     from .accuracy import item_tiers, load_accuracy
@@ -90,6 +91,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .version import __version__
 else:                           # run as a script: python src/batch.py
     sys.path.insert(0, str(HERE))
+    from errors import MethodTraceError, reported  # noqa: E402
     from judge import (column_name, counts_supplements, judge, judged_items,  # noqa: E402
                        modes, supplement_item, supplement_rows)
     from accuracy import item_tiers, load_accuracy  # noqa: E402
@@ -131,7 +133,7 @@ def find_papers(inputs, recursive=False):
         elif path.is_file():
             papers.append(path)
         else:
-            raise SystemExit(f"Not found: {name}")
+            raise MethodTraceError(f"Not found: {name}")
     unique, seen = [], set()
     for p in papers:
         key = p.resolve()
@@ -151,8 +153,9 @@ def paper_ids(papers):
     for p in papers:
         pid = p.stem
         if pid.lower() in seen:
-            raise SystemExit(f"Two papers with the same id {pid!r}: {seen[pid.lower()]} and {p}. "
-                             "Run PDF and XML files in separate batches, or rename one.")
+            raise MethodTraceError(f"Two papers with the same id {pid!r}: {seen[pid.lower()]} "
+                                   f"and {p}. Run PDF and XML files in separate batches, "
+                                   "or rename one.")
         seen[pid.lower()] = p
         ids[p] = pid
     return ids
@@ -210,8 +213,8 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
           tables_too=False, supplements=None):
     if all_parts and accuracy_path:
         # the accuracy was measured on hits from include_parts only
-        raise SystemExit("--accuracy cannot be used with --all-parts: the measured error "
-                         "is for hits from the Methods part only")
+        raise MethodTraceError("--accuracy cannot be used with --all-parts: the measured error "
+                               "is for hits from the Methods part only")
     profile = load_profile(resolve_profile(profile_path))
     with open(items_path, encoding="utf-8") as f:
         items_file = yaml.safe_load(f)
@@ -227,11 +230,11 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
         old = sorted(p.stem for p in (out / folder).glob("*.csv")
                      if p.stem not in set(ids.values())) if (out / folder).is_dir() else []
         if old:
-            raise SystemExit(f"{out / folder} has hits files of papers not in this run "
-                             f"({', '.join(old[:5])}{' ...' if len(old) > 5 else ''}). "
-                             f"Use an empty output folder.")
+            raise MethodTraceError(f"{out / folder} has hits files of papers not in this run "
+                                   f"({', '.join(old[:5])}{' ...' if len(old) > 5 else ''}). "
+                                   f"Use an empty output folder.")
     if supplements is not None and not Path(supplements).is_dir():
-        raise SystemExit(f"Supplements folder not found: {supplements}")
+        raise MethodTraceError(f"Supplements folder not found: {supplements}")
     (out / "hits").mkdir(parents=True, exist_ok=True)
     if supplements is not None:
         (out / "supplement_hits").mkdir(parents=True, exist_ok=True)
@@ -395,6 +398,7 @@ def _write(path, columns, rows):
         w.writerows(rows)
 
 
+@reported
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Run the tool on many papers and write a paper x item table.")

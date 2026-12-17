@@ -105,6 +105,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.make_map
+    from .errors import MethodTraceError, reported
     from .accuracy import (MIN_NEGATIVES, MIN_POSITIVES, base_item, combined,
                            combined_interval, corrected_pair, corrected_pair_interval, fmt,
                            item_tiers, known_draw, load_accuracy, pair_measures, read_csv,
@@ -112,6 +113,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
     from .map_svg import heatmap_svg
     from .paths import DEFAULT_ITEMS as _ITEMS
 else:                           # run as a script: python src/make_map.py
+    from errors import MethodTraceError, reported  # noqa: E402
     sys.path.insert(0, str(HERE))
     from accuracy import (MIN_NEGATIVES, MIN_POSITIVES, base_item,  # noqa: E402
                           combined, combined_interval, corrected_pair,
@@ -277,7 +279,7 @@ def groups_of(table, meta, by):
     for column in by:
         in_meta = column in meta_columns
         if not in_meta and column not in table[0]:
-            raise SystemExit(f"--by {column}: not a column of --papers or of the table")
+            raise MethodTraceError(f"--by {column}: not a column of --papers or of the table")
         values = {}
         for pid in rows:
             if in_meta:
@@ -449,11 +451,11 @@ def link_reference(ref_rows, table_ids, path):
             unlinked += 1
             continue
         if found[0] in out:
-            raise SystemExit(f"{path}: two reference rows for paper {found[0]}")
+            raise MethodTraceError(f"{path}: two reference rows for paper {found[0]}")
         out[found[0]] = r
     if ref_rows and not out:
-        raise SystemExit(f"{path}: no paper id matches a paper in the table "
-                         f"({len(ref_rows)} reference rows, {len(ids)} papers)")
+        raise MethodTraceError(f"{path}: no paper id matches a paper in the table "
+                               f"({len(ref_rows)} reference rows, {len(ids)} papers)")
     if unlinked:
         print(f"Warning: {unlinked} of {len(ref_rows)} papers in {path} are not in the "
               f"table; {len(out)} papers counted by their reference value.", file=sys.stderr)
@@ -465,18 +467,18 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
              reference_path=None, cooccurrence_by=()):
     table = read_csv(table_path)
     if not table:
-        raise SystemExit(f"{table_path} has no papers")
+        raise MethodTraceError(f"{table_path} has no papers")
     meta = {}
     if papers_path:
         rows = read_csv(papers_path)
         if rows and id_column not in rows[0]:
-            raise SystemExit(f"{papers_path} has no column {id_column!r} (use --id-column)")
+            raise MethodTraceError(f"{papers_path} has no column {id_column!r} (use --id-column)")
         meta = {r[id_column]: r for r in rows}
         add_length_groups(meta)
         if accuracy_path and any(r.get("all_parts") == "yes" for r in rows):
-            raise SystemExit("--accuracy cannot be used with a batch run made with "
-                             "--all-parts (papers.csv all_parts = yes): the measured error "
-                             "is for hits from the Methods part only")
+            raise MethodTraceError("--accuracy cannot be used with a batch run made with "
+                                   "--all-parts (papers.csv all_parts = yes): the measured error "
+                                   "is for hits from the Methods part only")
     accuracy = load_accuracy(accuracy_path) if accuracy_path else None
     columns = item_columns(table, strict)
     out = Path(out)
@@ -486,7 +488,7 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     if reference_path:
         ref_rows = read_csv(reference_path)
         if ref_rows and "paper_id" not in ref_rows[0]:
-            raise SystemExit(f"{reference_path} has no column 'paper_id'")
+            raise MethodTraceError(f"{reference_path} has no column 'paper_id'")
         reference = link_reference(ref_rows, [r["paper_id"] for r in table], reference_path)
     groups = groups_of(table, meta, by)
     rate_rows = rates(table, columns, groups, accuracy, seed, draws, person, reference)
@@ -523,6 +525,7 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     return rate_rows, pairs
 
 
+@reported
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Make the map of reporting from a paper x item table.")
     ap.add_argument("table", help="paper_item_table.csv from src/batch.py")

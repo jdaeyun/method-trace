@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from errors import MethodTraceError  # noqa: E402
 from accuracy import accuracy_of, corrected, combined_interval, tier, wilson  # noqa: E402
 from make_map import cooccurrence, item_columns, make_map  # noqa: E402
 
@@ -64,7 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         load_accuracy(wrong)
         check("a file without accuracy rows is refused", False)
-    except SystemExit as e:
+    except MethodTraceError as e:
         check("a file without accuracy rows is refused", "no accuracy rows" in str(e), e)
 
 # Monte Carlo interval: repeats with the same seed, contains the estimate
@@ -334,7 +335,7 @@ check("reference ids: exact and suffix linked, others warned",
 try:
     link_reference([{"paper_id": "X1"}], ["PMC1"], "ref.csv")
     check("reference ids: none in common stops", False)
-except SystemExit as e:
+except MethodTraceError as e:
     check("reference ids: none in common stops", "no paper id" in str(e), str(e))
 
 # rounding left a cell a hair below 0, and pair_measures failed on its

@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
+from errors import MethodTraceError  # noqa: E402
 from batch import batch  # noqa: E402
 from export_json import export  # noqa: E402
 from make_pdf import make_pdf  # noqa: E402
@@ -219,7 +220,7 @@ with tempfile.TemporaryDirectory() as tmp:
         batch(PROFILE, [tmp / "in" / "PMC1.xml"], tmp / "out3", log=None,
               supplements=tmp / "nowhere")
         check("a missing supplements folder is refused", False)
-    except SystemExit:
+    except MethodTraceError:
         check("a missing supplements folder is refused", True)
 
 # docx text: a tab or line break separates words; a text box is its own

@@ -92,5 +92,27 @@ with _cl.redirect_stdout(_io.StringIO()):
         pass
 check("main puts sys.argv back", sys.argv == before, sys.argv)
 
+# library functions raise MethodTraceError (a ValueError); only main
+# turns it into a message and exit status 1, without a traceback
+import run as _run  # noqa: E402
+from errors import MethodTraceError  # noqa: E402
+try:
+    _run.resolve_profile("no_such_profile")
+    _raised = None
+except MethodTraceError as e:
+    _raised = e
+check("a library function raises MethodTraceError, a ValueError",
+      isinstance(_raised, ValueError) and "no_such_profile" in str(_raised), _raised)
+for _main, _args in ((_cli.main, ["run", "no_such_profile", "x.xml", "out.csv"]),
+                     (_run.main, ["no_such_profile", "x.xml", "out.csv"])):
+    try:
+        with _cl.redirect_stderr(_io.StringIO()):
+            _main(_args)
+        _code = None
+    except SystemExit as e:
+        _code = e.code
+    check(f"{_main.__module__}.main reports it as a message and exits",
+          isinstance(_code, str) and "Profile not found: no_such_profile" in _code, _code)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

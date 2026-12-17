@@ -7,6 +7,12 @@ versions.
 
 ## Unreleased
 
+- Library functions (load_profile, resolve_profile, load_accuracy,
+  find_papers, batch, make_map and others) raise `MethodTraceError`, a
+  ValueError, for wrong input instead of ending the program
+  (SystemExit), so code that calls them can catch it. The commands
+  still print the same message and exit with status 1 (new
+  `src/errors.py`).
 - batch writes tables.csv and values.csv paper by paper, and reads each
   file's SHA-256 once. XML tables are turned into cells once (they
   were read twice with `table_text: cells`). The matcher tests the tool

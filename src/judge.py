@@ -87,6 +87,24 @@ def supplement_rows(rows):
     return [r for r in rows if str(r.get("supplement_cue", "")).strip().lower() == "yes"]
 
 
+def supplement_item(item):
+    """The item as it is judged on supplement hits: without match parts
+    (a supplement has no parts)."""
+    return dict(item, match={k: v for k, v in item["match"].items() if k != "parts"})
+
+
+def found_with_supplements(rows, supp_rows, item, mode, keep_negated=False):
+    """The rows that make the item found: the paper's hit rows and, for an
+    item with `supplements: true`, its supplement hit rows that can count
+    (supplement_rows). supp_rows: the paper's supplement hits (empty or
+    None: no supplements read)."""
+    found = found_rows(rows, item, mode, keep_negated)
+    if supp_rows and counts_supplements(item):
+        found = found + found_rows(supplement_rows(supp_rows), supplement_item(item), mode,
+                                   keep_negated)
+    return found
+
+
 def modes(item):
     return (LENIENT, STRICT) if is_tool_item(item) else (ALL,)
 

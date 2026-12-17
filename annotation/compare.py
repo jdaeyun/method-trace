@@ -3,6 +3,7 @@
 Usage:
     python annotation/compare.py STANDARD.xlsx HITS.csv [HITS.csv ...] [--out DISAGREEMENTS.csv]
         [--results RESULTS.csv] [--reference-table REFERENCE.csv]
+        [--supplement-hits RUN/supplement_hits]
 
 For each item with a `match` field in items.yaml, a paper counts as
 "found by the tool" if hits.csv has at least one row that matches. This is
@@ -16,6 +17,12 @@ an exact match, or a paper_id that ends with "-" + the workbook's paper id
 Tool items are scored twice: lenient (use stated or from context) and
 strict (only rows where the workbook says use_basis "stated" and the tool
 says use_basis "stated").
+
+With --supplement-hits FOLDER (the batch's supplement_hits/, made with
+--supplements): for items with `supplements: true` in items.yaml
+(PRISMA, ENTREQ), the paper's supplement hits that can count (a
+checklist title or flow diagram caption, supplement_cue yes) count as
+found too, as in the batch's paper x item table.
 
 Rows the tool marks negation_suspected ("We did not use CERQual") do not
 count as found, as in items.yaml (a negation only is "no"). Use
@@ -37,12 +44,13 @@ from openpyxl import load_workbook
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.compare
-    from ..judge import (STRICT, column_name, found_rows, is_tool_item, judged_items,  # noqa: F401
-                         matches, modes, negated)
+    from ..judge import (STRICT, column_name, found_rows, found_with_supplements,  # noqa: F401
+                         is_tool_item, judged_items, matches, modes, negated)
 else:                           # python annotation/compare.py
     sys.path.insert(0, str(HERE.parent / "src"))
-    from judge import (STRICT, column_name, found_rows, is_tool_item, judged_items,  # noqa: E402,F401
-                       matches, modes, negated)
+    from judge import (STRICT, column_name, found_rows,  # noqa: E402,F401
+                       found_with_supplements, is_tool_item, judged_items, matches, modes,
+                       negated)
 
 
 REPORTED = {"yes", "no", "unclear", "n/a"}
@@ -139,9 +147,11 @@ def fmt(x):
     return "-" if x is None else f"{x:.2f}"
 
 
-def compare(records, hits, items, keep_negated=False):
+def compare(records, hits, items, keep_negated=False, supplements=None):
     """Return (lines of results, disagreement rows). The tool's judgement
-    comes from src/judge.py, the same rule as in the batch output."""
+    comes from src/judge.py, the same rule as in the batch output.
+    supplements: {paper id: supplement hit rows} (or None)."""
+    supplements = supplements or {}
     results, disagreements = [], []
     for item in judged_items(items):
         for mode in modes(item):
@@ -151,7 +161,8 @@ def compare(records, hits, items, keep_negated=False):
                 gold = (rec or {}).get("reported")
                 if gold not in ("yes", "no"):
                     continue
-                found = found_rows(rows, item, mode, keep_negated)
+                found = found_with_supplements(rows, supplements.get(paper), item, mode,
+                                               keep_negated)
                 said_yes = gold == "yes"
                 if mode == STRICT:
                     said_yes = said_yes and rec.get("use_basis") == "stated"
@@ -163,7 +174,8 @@ def compare(records, hits, items, keep_negated=False):
                         paper_id=paper, item_id=item["id"], mode=mode, kind=kind,
                         workbook_note=(rec or {}).get("evidence_note") or "",
                         tool_rows=" || ".join(
-                            f'[{r.get("part")}] {r.get("use") or ""} {r["sentence"]}'
+                            f'[{" | ".join(x for x in (r.get("part"), r.get("file")) if x)}] '
+                            f'{r.get("use") or ""} {r["sentence"]}'
                             for r in found)))
             recall, precision = score(counts)
             results.append(dict(item_id=item["id"], mode=mode, n=sum(counts.values()),
@@ -206,7 +218,7 @@ def _hypergeom(n, ea, eb):
             for k in range(min(ea, eb) + 1)]
 
 
-def pair_errors(records, hits, items, keep_negated=False):
+def pair_errors(records, hits, items, keep_negated=False, supplements=None):
     """Check of the assumption behind the corrected co-occurrence
     (src/make_map.py): are the tool's errors on two items independent
     given the true values? For each pair of judged items (lenient / all
@@ -229,6 +241,7 @@ def pair_errors(records, hits, items, keep_negated=False):
     too high; in the groups where they differ (yes / no, no / yes) they
     make it too low (an FN on one item with an FP on the other moves
     papers between the "one only" cells and out of "both")."""
+    supplements = supplements or {}
     errors, truth = {}, {}
     for item in judged_items(items):
         mode = modes(item)[0]
@@ -237,7 +250,8 @@ def pair_errors(records, hits, items, keep_negated=False):
             gold = (rec or {}).get("reported")
             if gold not in ("yes", "no"):
                 continue
-            found = bool(found_rows(rows, item, mode, keep_negated))
+            found = bool(found_with_supplements(rows, supplements.get(paper), item, mode,
+                                                keep_negated))
             errors.setdefault(item["id"], {})[paper] = found != (gold == "yes")
             truth.setdefault(item["id"], {})[paper] = gold == "yes"
     ids = list(errors)
@@ -290,6 +304,10 @@ def main(argv=None):
                          "column) are left out, as in the map")
     ap.add_argument("--keep-negated", action="store_true",
                     help="count rows marked negation_suspected as found")
+    ap.add_argument("--supplement-hits",
+                    help="the batch's supplement_hits/ folder (batch --supplements): for items "
+                         "with supplements: true, a checklist or flow diagram given as a "
+                         "file counts as found")
     args = ap.parse_args(argv)
 
     items = yaml.safe_load(Path(args.items).read_text(encoding="utf-8"))["items"]
@@ -302,7 +320,13 @@ def main(argv=None):
     for p in unread:
         del hits[p]
     missing = [p for p in papers if p not in hits and p not in unread]
-    results, disagreements = compare(records, hits, items, args.keep_negated)
+    supplements = {}
+    if args.supplement_hits:
+        folder = Path(args.supplement_hits)
+        if not folder.is_dir():
+            raise SystemExit(f"Supplement hits folder not found: {folder}")
+        supplements = read_hits(sorted(folder.glob("*.csv")), papers)
+    results, disagreements = compare(records, hits, items, args.keep_negated, supplements)
 
     cols = ["item_id", "mode", "n", "TP", "FP", "FN", "TN", "recall", "precision"]
     w = csv.DictWriter(sys.stdout, fieldnames=cols, lineterminator="\n")
@@ -331,7 +355,7 @@ def main(argv=None):
     print("Performance on these papers only. Use papers that were not used for "
           "tuning when you report recall and precision.")
     if args.pair_errors:
-        pairs = pair_errors(records, hits, items, args.keep_negated)
+        pairs = pair_errors(records, hits, items, args.keep_negated, supplements)
         Path(args.pair_errors).parent.mkdir(parents=True, exist_ok=True)
         with open(args.pair_errors, "w", encoding="utf-8-sig", newline="") as f:
             pw = csv.DictWriter(f, fieldnames=["item_a", "item_b", "papers", "errors_a",

@@ -41,7 +41,10 @@ rates, the export for the viewer and the rule book.
   for ENTREQ (also `supplements: true`) it keeps the 7 checklists and
   drops a protocol's plan and a reference line. export_json does the same
   (it reads supplement_hits/ and adds the rows that can count, part
-  "supplement", the file name in section; JSON schema unchanged).
+  "supplement", the file name in section; JSON schema unchanged), and
+  so does annotation/compare.py with --supplement-hits: one rule,
+  judge.found_with_supplements (judge.supplement_item: the item without
+  match parts).
   Readers: docx/pptx and xlsx from the XML in the zip (standard
   library), PDF through pdf_text.extract_sentences (parts set to
   "supplement"), .txt, old Office formats through LibreOffice when it

@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- Supplementary files (decision by the user): `batch --supplements
+  FOLDER` reads each paper's supplements from FOLDER/PAPER_ID/
+  (src/supplements.py: docx, pptx, xlsx, pdf, txt; old Office formats
+  through LibreOffice when installed; images not read) and searches
+  them with the profile. paper_items.csv gets `in_supplement` and
+  `supplement_evidence`, papers.csv the files read and not read, and
+  supplement_hits/ the hits. A flag for a person only: found and
+  paper_item_table.csv do not change. corpus/media_text.py uses the
+  same readers (xlsx now read without openpyxl).
+
 - QC flags for doubtful PDFs (src/pdf_quality.py): papers.csv gets the
   columns `qc` (ok / check), `qc_reasons` and the numbers behind them
   (private-use and control characters, characters without a Unicode

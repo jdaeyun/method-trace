@@ -9,9 +9,10 @@ reading of the article misses.
 
 PAPER_DIR is one article folder from corpus/fetch_aws.py (PMCxxxx/). The
 article's own files (PMCxxxx.N.xml/.pdf/.txt/.json) are skipped. Each other
-file is read by its type:
+file is read by its type (the readers are those of src/supplements.py,
+which the batch uses for --supplements; this script adds OCR):
   - .docx, .pptx, .ppsx: the XML inside the file (standard library);
-  - .xlsx: openpyxl;
+  - .xlsx: the XML inside the file (standard library);
   - .doc, .ppt, .xls, .rtf: converted to text with LibreOffice (soffice);
   - .pdf: pypdfium2 (if a page has no text layer, it is not read);
   - images (.jpg, .png, .gif, .tif): OCR with Tesseract.
@@ -30,82 +31,15 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
-import zipfile
 from pathlib import Path
-from xml.etree import ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from pdf_text import split_sentences  # noqa: E402
+from supplements import (CONVERT, IMAGES, OFFICE_ZIP, REVIEW,  # noqa: E402
+                         converted_paragraphs, paragraph_sentences, pdf_paragraphs,
+                         xlsx_paragraphs, zip_paragraphs)
 
-IMAGES = {".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff"}
-OFFICE_ZIP = {".docx", ".pptx", ".ppsx"}
-CONVERT = {".doc", ".ppt", ".pps", ".xls", ".rtf", ".odt"}
-REVIEW = re.compile(r"reviewer_comments|draft_revisions|peer[-_]?review", re.I)
 # PLOS "pone.0061475.t001.jpg", BMC "...-Tab1", Frontiers "Table1"
 TABLE_IMAGE = re.compile(r"(\.t\d{3}\.|[-_]tab(le)?\d|^table\d)", re.I)
-
-
-def local(tag):
-    return tag.rsplit("}", 1)[-1]
-
-
-def zip_paragraphs(path):
-    """Paragraphs of a .docx (w:p) or slides (a:p) as text."""
-    out = []
-    with zipfile.ZipFile(path) as z:
-        names = [n for n in z.namelist()
-                 if n == "word/document.xml" or re.match(r"(ppt/slides/slide\d+|word/(footnotes|endnotes))\.xml$", n)]
-        for name in sorted(names, key=lambda n: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", n)]):
-            root = ET.fromstring(z.read(name))
-            for p in root.iter():
-                if local(p.tag) != "p":
-                    continue
-                text = "".join(t.text or "" for t in p.iter() if local(t.tag) == "t")
-                if text.strip():
-                    out.append(text)
-    return out
-
-
-def xlsx_paragraphs(path):
-    from openpyxl import load_workbook
-    wb = load_workbook(path, read_only=True, data_only=True)
-    out = []
-    try:
-        for ws in wb.worksheets:
-            for row in ws.iter_rows(values_only=True):
-                cells = [str(c) for c in row if c not in (None, "")]
-                if cells:
-                    out.append(" | ".join(cells))
-    finally:
-        wb.close()   # read-only workbooks keep the file open
-    return out
-
-
-def converted_paragraphs(path):
-    soffice = shutil.which("soffice") or shutil.which("libreoffice")
-    if not soffice:
-        raise RuntimeError("LibreOffice (soffice) is needed for " + path.suffix)
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run([soffice, "--headless", "--convert-to", "txt:Text", "--outdir", tmp,
-                        str(path)], check=True, capture_output=True, timeout=180)
-        txt = next(Path(tmp).glob("*.txt"), None)
-        if not txt:
-            return []
-        return [x for x in txt.read_text(encoding="utf-8", errors="replace").splitlines() if x.strip()]
-
-
-def pdf_paragraphs(path):
-    import pypdfium2 as pdfium
-    out = []
-    pdf = pdfium.PdfDocument(str(path))
-    try:
-        for page in pdf:
-            text = page.get_textpage().get_text_range()
-            out += [x for x in re.split(r"\n\s*\n|\r\n\r\n", text) if x.strip()]
-    finally:
-        pdf.close()
-    return out
 
 
 def ocr_paragraphs(path):
@@ -125,7 +59,7 @@ def read_file(path):
     if s in OFFICE_ZIP:
         return "office_xml", zip_paragraphs(path)
     if s == ".xlsx":
-        return "openpyxl", xlsx_paragraphs(path)
+        return "xlsx_xml", xlsx_paragraphs(path)
     if s in CONVERT:
         return "libreoffice", converted_paragraphs(path)
     if s == ".pdf":
@@ -159,10 +93,7 @@ def paper_media(folder, with_review=False):
             method, paragraphs = read_file(path)
         except Exception as e:  # a broken file should not stop the batch
             method, paragraphs = f"error: {type(e).__name__}", []
-        sentences = []
-        for p in paragraphs:
-            p = re.sub(r"\s+", " ", p.replace("\u00ad", "")).strip()
-            sentences += [x for _, x in split_sentences(p) if x.strip()]
+        sentences = paragraph_sentences(paragraphs)
         if not sentences:
             rows.append(dict(paper_id=pmcid, file=path.name, kind=kind, method=method, sentence=""))
         rows += [dict(paper_id=pmcid, file=path.name, kind=kind, method=method, sentence=x)

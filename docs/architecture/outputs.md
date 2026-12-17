@@ -16,6 +16,29 @@ rates, the export for the viewer and the rule book.
   --accuracy with --all-parts is refused. An error in one paper is
   written in papers.csv and the batch goes on (`--stop-on-error` to stop). The profile is read once
   (run.run takes a loaded profile).
+  `--supplements FOLDER` (decision by the user, December 2026: an
+  item reported only in a supplement is reported = no, and supplement
+  hits stay out of the judgement, shown to a person as a flag):
+  src/supplements.py reads FOLDER/PAPER_ID/ (the folder name may differ
+  in case; fetch_aws.py's article files PAPER_ID.N.xml/.pdf/.txt/.json
+  and a file with the paper's own name are left out). One Paper per file
+  (context stays in the file), all sentences searched, part
+  "supplement", the file name in the hits column `file`, each file's
+  own file_sha256. paper_items.csv gets in_supplement (judge on the
+  supplement hits, with the items' match `parts` dropped: a supplement
+  has no parts) and supplement_evidence; supplement_hits/PAPER_ID.csv;
+  papers.csv supplement_files / supplement_sentences /
+  supplement_not_read. found and paper_item_table.csv are not changed.
+  Readers: docx/pptx and xlsx from the XML in the zip (standard
+  library), PDF through pdf_text.extract_sentences (parts set to
+  "supplement"), .txt, old Office formats through LibreOffice when it
+  is installed (a separate process; otherwise "not read"); images are
+  not read (OCR on hold, decision by the user, December 2026); peer
+  review files are left out. corpus/media_text.py uses the same readers
+  and adds OCR. On the PMC check papers every item a person had found
+  only in a supplement was flagged, but most flags were checklist
+  wording, tables of the included studies or search strategies (private
+  notes, evaluation.md).
   QC flags (decision by the user, December 2026: doubtful PDFs are read
   as usual and marked, not left out): papers.csv gets the QC columns of
   src/pdf_quality.py (`qc` ok / check, `qc_reasons` and the numbers)

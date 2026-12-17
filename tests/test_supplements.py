@@ -1,0 +1,177 @@
+"""Test the supplementary files of a paper (src/supplements.py) and the
+batch flag --supplements (src/batch.py), with made-up files."""
+import csv
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+from batch import batch  # noqa: E402
+from make_pdf import make_pdf  # noqa: E402
+from matcher import load_profile  # noqa: E402
+from supplements import (read_supplement, search_supplements, supplement_files,  # noqa: E402
+                         supplement_folder, xlsx_paragraphs, zip_paragraphs)
+
+PROFILE = ROOT / "config/profiles/thematic_synthesis.yaml"
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+
+
+def make_docx(path, paragraphs):
+    body = "".join(f"<w:p><w:r><w:t>{p[:10]}</w:t></w:r><w:r><w:t>{p[10:]}</w:t></w:r></w:p>"
+                   for p in paragraphs)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml",
+                   f'<w:document xmlns:w="{W}"><w:body>{body}</w:body></w:document>')
+
+
+def make_xlsx(path, rows):
+    """A .xlsx with shared strings, an inline string and a number."""
+    strings = sorted({c for r in rows for c in r if isinstance(c, str)})
+    sst = "".join(f"<si><t>{s}</t></si>" for s in strings)
+    xml_rows = ""
+    for n, r in enumerate(rows, 1):
+        cells = ""
+        for c in r:
+            if isinstance(c, str):
+                cells += f'<c t="s"><v>{strings.index(c)}</v></c>'
+            else:
+                cells += f"<c><v>{c}</v></c>"
+        xml_rows += f'<row r="{n}">{cells}</row>'
+    xml_rows += '<row r="99"><c t="inlineStr"><is><t>An inline note.</t></is></c></row>'
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{S}">{sst}</sst>')
+        z.writestr("xl/worksheets/sheet1.xml",
+                   f'<worksheet xmlns="{S}"><sheetData>{xml_rows}</sheetData></worksheet>')
+
+
+PAPER = """<?xml version="1.0" encoding="UTF-8"?>
+<article><body>
+  <sec sec-type="methods"><title>Methods</title>
+    <p>The review was registered with PROSPERO.</p>
+    <p>Findings were coded line by line in NVivo 12.</p></sec>
+  <sec sec-type="results"><title>Results</title><p>We found three themes.</p></sec>
+</body></article>
+"""
+
+profile = load_profile(PROFILE)
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "in").mkdir()
+    (tmp / "in" / "PMC1.xml").write_text(PAPER, encoding="utf-8")
+    (tmp / "in" / "PMC2.xml").write_text(PAPER, encoding="utf-8")
+    supp = tmp / "supp" / "pmc1"          # the case of the folder name may differ
+    supp.mkdir(parents=True)
+    make_docx(supp / "S1_checklist.docx",
+              ["The reporting of this review follows the PRISMA statement.",
+               "Each item is listed with its page."])
+    make_xlsx(supp / "S2_extraction.xlsx",
+              [["Study", "Year", "Notes"], ["Made-up study", 2012, "Coded with ATLAS.ti 7."]])
+    make_pdf(supp / "S3_protocol.pdf",
+             [["Protocol of a made-up review.",
+               "We will appraise the studies with the CASP checklist."]])
+    (supp / "S4_figure.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (supp / "bmj_reviewer_comments.pdf").write_bytes(b"%PDF-1.4")
+    (supp / "S5_data.zip").write_bytes(b"PK")
+    (supp / "PMC1.1.xml").write_text(PAPER, encoding="utf-8")   # the article itself
+    (supp / "PMC1.xml").write_text(PAPER, encoding="utf-8")
+
+    # --- reading the files ------------------------------------------------
+    check("docx: paragraphs, runs joined",
+          zip_paragraphs(supp / "S1_checklist.docx")[0]
+          == "The reporting of this review follows the PRISMA statement.")
+    check("xlsx: one line per row, shared and inline strings, numbers",
+          xlsx_paragraphs(supp / "S2_extraction.xlsx")
+          == ["Study | Year | Notes", "Made-up study | 2012 | Coded with ATLAS.ti 7.",
+              "An inline note."], xlsx_paragraphs(supp / "S2_extraction.xlsx"))
+    names = [p.name for p in supplement_files(supp, "PMC1", tmp / "in" / "PMC1.xml")]
+    check("the article's own files are left out",
+          names == ["bmj_reviewer_comments.pdf", "S1_checklist.docx", "S2_extraction.xlsx",
+                    "S3_protocol.pdf", "S4_figure.png", "S5_data.zip"], names)
+    records, reason = read_supplement(supp / "S3_protocol.pdf")
+    check("PDF supplement: its sentences, part supplement",
+          not reason and any("CASP" in r["sentence"] for r in records)
+          and {r["part"] for r in records} == {"supplement"}, (reason, records))
+    check("images are not read (no OCR)",
+          read_supplement(supp / "S4_figure.png") == ([], "not read: image (OCR is not done)"))
+    check("peer review files are left out",
+          read_supplement(supp / "bmj_reviewer_comments.pdf")[1] == "left out: peer review file")
+    check("other file types are noted",
+          read_supplement(supp / "S5_data.zip")[1] == "not read: file type .zip")
+    check("a broken file is noted, not raised",
+          read_supplement((lambda p: (p.write_bytes(b"not a zip"), p)[1])(tmp / "bad.docx"))[1]
+          .startswith("not read: BadZipFile"))
+    check("supplement folder: the case may differ; none if missing",
+          supplement_folder(tmp / "supp", "PMC1") == supp
+          and supplement_folder(tmp / "supp", "PMC2") is None)
+
+    rows, files = search_supplements(profile, supp, "PMC1")
+    items = {(r["file"], r["item"]) for r in rows}
+    check("hits in each readable file, with the file name",
+          {f for f, _ in items} == {"S1_checklist.docx", "S2_extraction.xlsx",
+                                    "S3_protocol.pdf"}, sorted(items))
+    check("hit rows have part supplement",
+          {r["part"] for r in rows} == {"supplement"}, {r["part"] for r in rows})
+
+    # --- the batch -----------------------------------------------------------
+    out = tmp / "out"
+    batch(PROFILE, [tmp / "in" / "PMC1.xml", tmp / "in" / "PMC2.xml"], out, log=None,
+          supplements=tmp / "supp")
+    read = lambda name: list(csv.DictReader(open(out / name, encoding="utf-8-sig")))  # noqa: E731
+    papers = {r["paper_id"]: r for r in read("papers.csv")}
+    check("papers.csv: supplement files and sentences",
+          papers["PMC1"]["supplement_files"] == "3"
+          and int(papers["PMC1"]["supplement_sentences"]) >= 5, papers["PMC1"])
+    check("papers.csv: files not read, with the reason",
+          "S4_figure.png (not read: image" in papers["PMC1"]["supplement_not_read"]
+          and "bmj_reviewer_comments.pdf (left out" in papers["PMC1"]["supplement_not_read"],
+          papers["PMC1"]["supplement_not_read"])
+    check("papers.csv: a paper without a folder says so",
+          papers["PMC2"]["supplement_not_read"] == "no supplement folder", papers["PMC2"])
+    long = {(r["paper_id"], r["item_id"], r["mode"]): r for r in read("paper_items.csv")}
+    prisma = long[("PMC1", "guideline_prisma", "all")]
+    check("item only in a supplement: found no, in_supplement yes, with evidence",
+          prisma["found"] == "no" and prisma["in_supplement"] == "yes"
+          and prisma["supplement_evidence"].startswith("[supplement | S1_checklist.docx]"),
+          prisma)
+    reg = long[("PMC1", "registration", "all")]
+    check("item in the text only: in_supplement no",
+          reg["found"] == "yes" and reg["in_supplement"] == "no", reg)
+    check("no supplement folder: in_supplement empty",
+          long[("PMC2", "guideline_prisma", "all")]["in_supplement"] == "")
+    table = {r["paper_id"]: r for r in read("paper_item_table.csv")}
+    check("the paper x item table does not count supplements",
+          table["PMC1"]["guideline_prisma"] == "0" and table["PMC1"]["registration"] == "1")
+    check("supplement hits written for papers with a folder",
+          sorted(p.name for p in (out / "supplement_hits").iterdir()) == ["PMC1.csv"])
+    check("hits of the paper itself have no supplement rows",
+          all(r["part"] != "supplement"
+              for r in csv.DictReader(open(out / "hits" / "PMC1.csv", encoding="utf-8-sig"))))
+
+    # without --supplements the columns are empty
+    out2 = tmp / "out2"
+    batch(PROFILE, [tmp / "in" / "PMC1.xml"], out2, log=None)
+    rows2 = list(csv.DictReader(open(out2 / "paper_items.csv", encoding="utf-8-sig")))
+    check("without --supplements: no flag, no folder",
+          all(r["in_supplement"] == "" for r in rows2)
+          and not (out2 / "supplement_hits").exists())
+    try:
+        batch(PROFILE, [tmp / "in" / "PMC1.xml"], tmp / "out3", log=None,
+              supplements=tmp / "nowhere")
+        check("a missing supplements folder is refused", False)
+    except SystemExit:
+        check("a missing supplements folder is refused", True)
+
+print(f"\n{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

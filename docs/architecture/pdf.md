@@ -177,16 +177,18 @@
       (an address shared by two names gives no name), page and point
       (x, y; often missing: a destination may be a whole page).
       resolve_targets uses only links to pages of the reference list
-      (part references). Numbered list (citations.numbered_entries and
+      (part references) and never a link with no page (dest_page 0). Numbered list (citations.numbered_entries and
       most link texts are numbers): each name gives its number, the
       last number after ref / bib / CR / CIT / R / B ("link_CR12",
-      "...indd:R7:1961"). Otherwise a destination with a point gives
+      "...indd:R7:1961"; a single R or B only with no letter before
+      it: "chapter3" has no number). Otherwise a destination with a point gives
       the entry starting at the nearest line at or just below it in
       its column (x - 15 to x + 40), up to the next entry that is a
       destination or 8 lines. Check (LINK_AGREEMENT 0.8): the share
       of checkable links that agree with their text (the name's number
       in the link's numbers; or a capitalised word of the link in the
-      entry's first 40 characters and its year in the entry); below
+      entry's first 40 characters, case left out ("THOMAS J"), and its
+      year in the entry); below
       it, the paper's links are not used. place_links finds each link
       in the running text of its page and the page before by its text
       with 12 (else 6) letters and digits on each side; found twice or
@@ -201,6 +203,11 @@
       rows, no cell changed. Rejected by the check: destinations
       pointing one entry too high (PMC4873062), link years without a
       point. About twice the reading time (the pages are read again).
+      Tried in review 8 (December 2026) and not kept: naming a
+      destination that has no name by its point, so links written
+      straight to a place could be used (10 of the 194 check PDFs have
+      such links): no row changed and one paper fewer passed the
+      check.
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the

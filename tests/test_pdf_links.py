@@ -9,7 +9,8 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from make_pdf import make_layout_pdf  # noqa: E402
 from matcher import load_profile  # noqa: E402
-from pdf_links import link_numbers, name_number, place_links, read_links  # noqa: E402
+from pdf_links import (_agrees_with_entry, link_numbers, name_number, place_links,  # noqa: E402
+                       read_links, resolve_targets)
 from run import run  # noqa: E402
 
 checks = []
@@ -24,11 +25,18 @@ def check(name, ok, detail=""):
 # Destination names and link texts
 for name, number in [("link_CR12", 12), ("bmk_R3", 3), ("Rpone.0127359.ref001", 1),
                      ("bibCIT0007", 7), ("cite.B1-journal-04-00032", 1), ("cite.bib41", 41),
-                     ("r55", 55), ("0a1b9333-17ab.indd:R7:1961", 7), ("table.1f", None)]:
+                     ("r55", 55), ("0a1b9333-17ab.indd:R7:1961", 7), ("table.1f", None),
+                     ("chapter3", None), ("sub2", None)]:
     check(f"number in destination name {name!r}", name_number(name) == number, name_number(name))
 for text, numbers in [("12", {12}), ("[3–5]", {3, 4, 5}), ("7 8", {7, 8}), ("[1", {1}),
                       ("Table 1", set()), ("a", set())]:
     check(f"numbers in link text {text!r}", link_numbers(text) == numbers, link_numbers(text))
+
+check("an author in capitals agrees with the entry",
+      _agrees_with_entry("THOMAS J, 2008", "Thomas J, Harden A. Methods. 2008."))
+check("a link to no page (dest_page 0) is left out",
+      resolve_targets([dict(name="ref1", text="1", dest_page=0, dest_x=None, dest_y=None)],
+                      [], True) == {})
 
 PROSE = ["The review followed the steps of a qualitative evidence synthesis and the",
          "two reviewers read every included paper in full before the analysis began.",

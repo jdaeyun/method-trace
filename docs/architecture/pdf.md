@@ -164,6 +164,37 @@
       letters checked: κ, μ, χ right; TeX maths fonts without a
       Unicode map (TeX-matha, TeX_CM_Maths_Symbols, about 70
       characters in the check-set PDFs) give wrong characters.
+    - Citations from internal links (`pdf_reading.link_citations`,
+      `src/pdf_links.py`, December 2026; opt-in and the way a link's
+      entry is found decided by the user). read_links: every link with
+      a destination (direct, by name or a GoTo action), the characters
+      whose centre is in its box (boxes stored upside down are turned
+      round) with 30 characters around them, the destination's name
+      (an address shared by two names gives no name), page and point
+      (x, y; often missing: a destination may be a whole page).
+      resolve_targets uses only links to pages of the reference list
+      (part references). Numbered list (citations.numbered_entries and
+      most link texts are numbers): each name gives its number, the
+      last number after ref / bib / CR / CIT / R / B ("link_CR12",
+      "...indd:R7:1961"). Otherwise a destination with a point gives
+      the entry starting at the nearest line at or just below it in
+      its column (x - 15 to x + 40), up to the next entry that is a
+      destination or 8 lines. Check (LINK_AGREEMENT 0.8): the share
+      of checkable links that agree with their text (the name's number
+      in the link's numbers; or a capitalised word of the link in the
+      entry's first 40 characters and its year in the entry); below
+      it, the paper's links are not used. place_links finds each link
+      in the running text of its page and the page before by its text
+      with 12 (else 6) letters and digits on each side; found twice or
+      not at all: left out. The sentence gets link_cites (name, link
+      text, offset) and link_targets; citations.py adds a row (rule
+      `pdf_link:N` or `pdf_link:NAME`) when the number patterns and
+      XML ids found none. On the PDF check sets (194): 157 papers
+      have links, 143 pass the check (141 numbered, 2 author-year), 93%
+      of their links found in the text; sentences unchanged, 2 new
+      rows, no cell changed. Rejected by the check: destinations
+      pointing one entry too high (PMC4873062), link years without a
+      point. About twice the reading time (the pages are read again).
     - Lists without full stops (`list_break`): a list item ("2.", a
       bullet) or a capitalised line after an item starts a new
       sentence if its first word would have fitted at the end of the

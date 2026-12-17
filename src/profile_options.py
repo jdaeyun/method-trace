@@ -16,8 +16,10 @@ TABLE_TEXT = ("rows", "cells")
 # found by their rules; pdf_layout.ruled_tables), heading_numbers
 # (numbered headings chosen for the whole paper; pdf_text.numbered_chain),
 # reading_order (running text in XY-cut order; pdf_layout.xy_order),
-# superscripts (raised digits as superscript digits; pdf_layout.superscript_text)
-PDF_READING = ("captionless_tables", "heading_numbers", "reading_order", "superscripts")
+# superscripts (raised digits as superscript digits; pdf_layout.superscript_text),
+# link_citations (citations from the PDF's internal links; pdf_links)
+PDF_READING = ("captionless_tables", "heading_numbers", "reading_order", "superscripts",
+               "link_citations")
 
 REQUIRED = object()
 

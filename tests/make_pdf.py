@@ -41,19 +41,24 @@ def _write(path, objects, kids):
         f.write(out)
 
 
-def make_layout_pdf(path, pages):
+def make_layout_pdf(path, pages, dests=None):
     """A PDF with text placed at given points and rectangles drawn, in
     the given order (pdfium reads text in this order). Each page is a
     list of ("text", x, y, size, string) and ("rect", x, y, width,
     height); ("text", x, y, size, string, "bold") sets the text in
     Helvetica-Bold; ("raw", operators) adds content stream operators as
-    they are (e.g. text rise for superscripts)."""
+    they are (e.g. text rise for superscripts); ("link", left, bottom,
+    right, top, name) adds a link box going to the named destination.
+    dests: {name: (page index, x, y)} (x and y may be None: the
+    destination is the page)."""
     objects = ["<< /Type /Catalog /Pages 2 0 R >>", None,
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"]
+    page_ids = [6 + 2 * k for k in range(len(pages))]   # content, page, content, page ...
+    annots_later = []
     kids = []
-    for ops in pages:
-        body = []
+    for n, ops in enumerate(pages):
+        body, links = [], []
         for op in ops:
             if op[0] == "raw":
                 body.append(op[1])  # content stream operators as given
@@ -61,6 +66,8 @@ def make_layout_pdf(path, pages):
                 _, x, y, size, text = op[:5]
                 font = "F2" if op[5:] == ("bold",) else "F1"
                 body.append(f"BT /{font} {size} Tf 1 0 0 1 {x} {y} Tm ({_escape(text)}) Tj ET")
+            elif op[0] == "link":
+                links.append(op[1:])
             else:
                 _, x, y, w, h = op
                 body.append(f"0.5 w {x} {y} {w} {h} re S")
@@ -68,7 +75,23 @@ def make_layout_pdf(path, pages):
         objects.append(f"<< /Length {len(stream.encode('latin-1'))} >>\n"
                        f"stream\n{stream}\nendstream")
         content_id = len(objects)
+        annots = ""
+        if links:
+            first = 4 + 2 * len(pages) + 1 + len(annots_later)
+            annots = " /Annots [" + " ".join(f"{first + k} 0 R" for k in range(len(links))) + "]"
+            annots_later += links
         objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
-                       f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R >>")
+                       f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R{annots} >>")
         kids.append(f"{len(objects)} 0 R")
+    for left, bottom, right, top, name in annots_later:
+        objects.append(f"<< /Type /Annot /Subtype /Link /Rect [{left} {bottom} {right} {top}] "
+                       f"/Border [0 0 0] /Dest ({_escape(name)}) >>")
+    if dests:
+        names = []
+        for name in sorted(dests):
+            page, x, y = dests[name]
+            where = (f"/XYZ {x} {y} 0" if y is not None else "/Fit")
+            names.append(f"({_escape(name)}) [{page_ids[page]} 0 R {where}]")
+        objects.append("<< /Names [" + " ".join(names) + "] >>")
+        objects[0] = f"<< /Type /Catalog /Pages 2 0 R /Names << /Dests {len(objects)} 0 R >> >>"
     _write(path, objects, kids)

@@ -37,6 +37,8 @@ BRACKETS = re.compile(r"\[\s*(\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*)\s*\]")
 # "v.", "ICD", "DSM", "SF": "Stage2", "ICD10", "SF36" are not citations)
 GLUED = re.compile(r"(?:(?<=[A-Za-z]{2})|(?<=[)\]’'\".,;:]))(?<!\d[.,;:])(?<!Fig\.)(?<!Figs\.)"
                    r"(?<!Fig)(?<!Figs)(?<!Table)(?<!Stage)(?<!Phase)(?<!Step)"
+                   r"(?<!FIG)(?<!FIGS)(?<!TABLE)(?<!STAGE)(?<!PHASE)(?<!STEP)"
+                   r"(?<!fig)(?<!figs)(?<!table)(?<!stage)(?<!phase)(?<!step)"
                    r"(?<!\bp\.)(?<!\bpp\.)(?<!\bv\.)(?<!ICD)(?<!DSM)(?<!SF)"
                    r"(\d{1,3}(?:[,–-]\d{1,3})*)(?=[\s.,;:)]|$)")
 # Numbers after "ref." / "refs." ("based on refs. 12–14", "(ref. 23,

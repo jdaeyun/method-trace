@@ -155,7 +155,8 @@ rows, _ = citation_rows(["Both authors coded [3] the studies separately.",
 check("citation in a checking sentence is found", len(rows) == 2, rows)
 
 # v0.38: "Stage2", "Table1", "ICD10", "SF36" are not glued citations
-for text in ["as shown in Table1, the", "In Stage2, codes were grouped.", "coded with ICD10.", "the SF36 score"]:
+for text in ["as shown in Table1, the", "In Stage2, codes were grouped.", "coded with ICD10.", "the SF36 score",
+             "as shown in TABLE1, the", "see table2 for", "in FIGS3 and", "STEP2 was"]:
     check(f"not a citation (v0.38): {text!r}", cited_numbers(text) == set(), cited_numbers(text))
 
 print(f"{sum(checks)}/{len(checks)} passed")

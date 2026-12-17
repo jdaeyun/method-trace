@@ -47,7 +47,9 @@ rates, the export for the viewer and the rule book.
   judge.found_with_supplements (judge.supplement_item: the item without
   match parts).
   Readers: docx/pptx and xlsx from the XML in the zip (standard
-  library), PDF through pdf_text.extract_sentences (parts set to
+  library; in docx / pptx a tab or line break is a space, and a text
+  box is a paragraph of its own, read once: not inside its anchor
+  paragraph and not again from mc:Fallback), PDF through pdf_text.extract_sentences (parts set to
   "supplement"), .txt, old Office formats through LibreOffice when it
   is installed (a separate process with its own user profile, so
   conversions can run at the same time; otherwise "not read"); images are

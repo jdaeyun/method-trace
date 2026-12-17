@@ -28,7 +28,12 @@ rates, the export for the viewer and the rule book.
   supplement hits, with the items' match `parts` dropped: a supplement
   has no parts) and supplement_evidence; supplement_hits/PAPER_ID.csv;
   papers.csv supplement_files / supplement_sentences /
-  supplement_not_read. found and paper_item_table.csv are not changed.
+  supplement_not_read. found and paper_item_table.csv are not changed,
+  except for items with `supplements: true` (judge.counts_supplements;
+  PRISMA, decision by the user, December 2026): their supplement hits
+  count as found and are in the evidence. export_json does the same
+  (it reads supplement_hits/ and adds the rows that can count, part
+  "supplement", the file name in section; JSON schema unchanged).
   Readers: docx/pptx and xlsx from the XML in the zip (standard
   library), PDF through pdf_text.extract_sentences (parts set to
   "supplement"), .txt, old Office formats through LibreOffice when it

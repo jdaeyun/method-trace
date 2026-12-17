@@ -28,7 +28,9 @@ INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
   --supplements also in_supplement (yes / no; empty if the paper has no
   supplement folder) and the supplement evidence (with the file name).
   in_supplement is a flag for a person, not part of found or of the
-  table (decision by the user, December 2026).
+  table (decision by the user, December 2026), except for items with
+  `supplements: true` in the items file (PRISMA): their supplement hits
+  count as found, and are in the evidence.
 - supplement_hits/PAPER_ID.csv (with --supplements): the hits in the
   paper's supplement files (src/supplements.py), part "supplement".
 - paper_item_table.csv: one row per paper, one column per item: 1 (found),
@@ -72,7 +74,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.batch
-    from .judge import column_name, judge, judged_items, modes
+    from .judge import column_name, counts_supplements, judge, judged_items, modes
     from .accuracy import item_tiers, load_accuracy
     from .matcher import load_profile, write_csv
     from .pdf_quality import QC_COLUMNS, qc_row
@@ -84,7 +86,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .version import __version__
 else:                           # run as a script: python src/batch.py
     sys.path.insert(0, str(HERE))
-    from judge import column_name, judge, judged_items, modes  # noqa: E402
+    from judge import (column_name, counts_supplements, judge, judged_items,  # noqa: E402
+                       modes)
     from accuracy import item_tiers, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
     from pdf_quality import QC_COLUMNS, qc_row  # noqa: E402
@@ -293,6 +296,8 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
             if error:
                 line[col] = ""
                 continue
+            if supp and counts_supplements(item):
+                found = found + supp       # e.g. a PRISMA checklist given as a file
             line[col] = 1 if found else 0
             item_rows.append(dict(paper_id=pid, item_id=item["id"], mode=mode,
                                   found="yes" if found else "no", tier=tier_of[col],

@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- PRISMA given as a supplementary file counts (decision by the user):
+  items.yaml 0.2.0.dev0, guideline_prisma `supplements: true` and its
+  definition. With `batch --supplements`, a PRISMA checklist or flow
+  diagram in a supplement makes the item found (paper_item_table.csv,
+  paper_items.csv, export JSON); other items stay a flag. judge.py:
+  `counts_supplements`; `supplements` must be true or false.
+
 - Supplementary files (decision by the user): `batch --supplements
   FOLDER` reads each paper's supplements from FOLDER/PAPER_ID/
   (src/supplements.py: docx, pptx, xlsx, pdf, txt; old Office formats

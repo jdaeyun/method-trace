@@ -54,7 +54,14 @@ decisions into code are in [matching.md](matching.md).
   reported = no (outside_methods = yes in the reference standard), as
   for other text outside the Methods. The batch can search supplements
   (`--supplements`) and flag such items for a person; the flag is not
-  part of the judgement.
+  part of the judgement. Exception (decision by the user, December
+  2026): a PRISMA checklist or PRISMA flow diagram given as a
+  supplementary file counts as PRISMA reported (items.yaml
+  `supplements: true` on guideline_prisma; items 0.2.0.dev0). Reason:
+  in 2010-2015 several papers gave the checklist without naming PRISMA
+  in the text, so a text-only count makes the rise of PRISMA over time
+  look larger than it was. Reference values made before this decision
+  do not have it (re-check PRISMA rows with supplements).
 - What was synthesised (decision by the user, December 2026): dimension
   `synthesised_data` in the profile, three yes/no items in items.yaml
   that encode the agreed five categories (all findings text; quotes

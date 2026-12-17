@@ -13,6 +13,8 @@ measured there apply to the judgements written here:
   by several people, with its stage as the use) are judged once, lenient.
 - Only items with status "active" and a `match` are judged. Items without
   a match (draft items) are left to a person.
+- An item with `supplements: true` also counts the hits in the paper's
+  supplementary files, when the batch reads them (counts_supplements).
 - A `match` may name `parts` (list): only rows from those parts of the
   paper count ("planned" in methods, "done" in results). Rows of a part
   are in the hits only if the profile's include_parts has it (or with
@@ -60,12 +62,20 @@ def judged_items(items):
     is not a list of part names (PART_NAMES) is refused (ValueError)."""
     chosen = [i for i in items if i.get("match") and i.get("status") == "active"]
     for item in chosen:
+        if not isinstance(item.get("supplements", False), bool):
+            raise ValueError(f"item {item.get('id')}: supplements must be true or false")
         parts = item["match"].get("parts")
         if parts is not None and (not isinstance(parts, list) or not parts
                                   or any(p not in PART_NAMES for p in parts)):
             raise ValueError(f"item {item.get('id')}: match parts must be a list of "
                              f"part names ({', '.join(PART_NAMES)})")
     return chosen
+
+
+def counts_supplements(item):
+    """Does a hit in a supplementary file count for this item (items
+    file `supplements: true`)?"""
+    return bool(item.get("supplements"))
 
 
 def modes(item):

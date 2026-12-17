@@ -372,6 +372,11 @@ Methods part). The results are a flag for a person, not a count: an
 item found only in a supplement is still `found` = no and 0 in
 `paper_item_table.csv` (decision by the user, December 2026: such an
 item is not reported in the paper, as other text outside the Methods).
+The exception is PRISMA (`supplements: true` in the items file): a
+PRISMA checklist or flow diagram given as a supplement counts as
+PRISMA reported, so its supplement hits count as `found` and in the
+table (decision by the user, December 2026). Without `--supplements`,
+PRISMA is judged on the text alone.
 
 - `paper_items.csv`: `in_supplement` (yes / no; empty when the paper
   has no supplement folder) and `supplement_evidence` (the sentences,

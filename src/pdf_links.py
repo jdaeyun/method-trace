@@ -31,7 +31,9 @@ ENTRY_LINES = 8        # an entry is at most this many lines
 # bib / CR / CIT / R / B ("link_CR12", "bmk_R3", "Rpone.0127359.ref001",
 # "bibCIT0007", "cite.B1-healthcare-04-00032", "cite.bib41", "r55",
 # "27ab9333-...-6902629c4c4a.indd:R7:1961")
-NAME_NUMBER = re.compile(r"(?i)(?:cite|ref|bib|cr|cit|r|b)[._-]?0*(\d{1,4})(?!\d)")
+# (a single R or B only where no letter comes before it: "chapter3" has
+# no number)
+NAME_NUMBER = re.compile(r"(?i)(?:cite|ref|bib|cr|cit|(?<![a-z])[rb])[._-]?0*(\d{1,4})(?!\d)")
 NUMBER_TEXT = re.compile(r"[\[(]?\s*(\d{1,3}(?:\s*[,;–-]\s*\d{1,3}|\s+\d{1,3})*)\s*[\])]?")
 YEAR = re.compile(r"\b(1[89]\d\d|20\d\d)")
 SURNAME = re.compile(r"[A-Z][A-Za-z\u00C0-\u024F'’-]{1,}")
@@ -195,8 +197,9 @@ def _agrees_with_entry(text, entry):
     year = YEAR.search(text)
     if not words and not year:
         return None                      # nothing to check ("a", "et al.,")
-    head = entry[:40]
-    return ((not words or any(w in head for w in words))
+    # case left out: an author in capitals ("THOMAS J") is still found
+    head = entry[:40].lower()
+    return ((not words or any(w.lower() in head for w in words))
             and (not year or year.group(1) in entry))
 
 
@@ -210,7 +213,7 @@ def resolve_targets(links, lines, numbered, ref_pages=None):
     author and year in the link's text). ref_pages: pages of the
     reference list; links to other pages (tables, figures, affiliations)
     are left out."""
-    named = [ln for ln in links if ln["name"]
+    named = [ln for ln in links if ln["name"] and ln["dest_page"] >= 1
              and (ref_pages is None or ln["dest_page"] in ref_pages)]
     if not named:
         return {}

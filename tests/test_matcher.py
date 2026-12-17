@@ -72,5 +72,16 @@ for sentence, is_i2, when_true, when_false in cases_brackets:
         failed += 1
         print(f"NG bracket_isolates_negation_dimensions: {sentence} -> "
               f"{[r['negation_suspected'] for r in rows]}, expected {want}")
+# a tool whose own unless rules it out is not "another tool in the
+# sentence": NVivo keeps both steps of its clause (review 8)
+unless_excel = {**profile, "dimensions": {**profile["dimensions"], "tools": [
+    dict(it, unless=r"\bExcel\s+at\b") if it["name"] == "Excel / Spreadsheet" else it
+    for it in profile["dimensions"]["tools"]]}}
+sentence = "Data were extracted and coded in NVivo by staff who Excel at it."
+rows = [r for r in search([sentence], unless_excel) if r["dimension"] == "tools"]
+cases.append(sentence)
+if [(r["item"], r["use"]) for r in rows] != [("NVivo", "analysis|data_extraction")]:
+    failed += 1
+    print(f"NG other tools ruled out by unless: {[(r['item'], r['use']) for r in rows]}")
 print(f"{len(cases) - failed}/{len(cases)} passed")
 sys.exit(1 if failed else 0)

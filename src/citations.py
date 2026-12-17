@@ -37,6 +37,8 @@ BRACKETS = re.compile(r"\[\s*(\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*)\s*\]")
 # "v.", "ICD", "DSM", "SF": "Stage2", "ICD10", "SF36" are not citations)
 GLUED = re.compile(r"(?:(?<=[A-Za-z]{2})|(?<=[)\]’'\".,;:]))(?<!\d[.,;:])(?<!Fig\.)(?<!Figs\.)"
                    r"(?<!Fig)(?<!Figs)(?<!Table)(?<!Stage)(?<!Phase)(?<!Step)"
+                   r"(?<!FIG)(?<!FIGS)(?<!TABLE)(?<!STAGE)(?<!PHASE)(?<!STEP)"
+                   r"(?<!fig)(?<!figs)(?<!table)(?<!stage)(?<!phase)(?<!step)"
                    r"(?<!\bp\.)(?<!\bpp\.)(?<!\bv\.)(?<!ICD)(?<!DSM)(?<!SF)"
                    r"(\d{1,3}(?:[,–-]\d{1,3})*)(?=[\s.,;:)]|$)")
 # Numbers after "ref." / "refs." ("based on refs. 12–14", "(ref. 23,
@@ -80,6 +82,13 @@ def numbered_entries(ref_sentences):
     starts = []                           # (number, start of label, end of label)
     while True:
         m = _marker(current + 1).search(text, pos)
+        if not m and current:
+            # one label the reader lost ("... 2019. 7 Doe" read without
+            # its "7"): go on from the next number, so the entries after
+            # it are not lost; the lost entry stays in the one before
+            m = _marker(current + 2).search(text, pos)
+            if m:
+                current += 1
         if not m:
             break
         current += 1
@@ -162,7 +171,10 @@ def citation_rows(paper, profile, existing=(), keep=None):
                   if p == "references" and paper.field(i, "ref_id")}
     if not entries and not by_rid and not link_entries:
         return [], {}
-    have = {(r["sentence"], r["item"]) for r in existing}
+    # a sentence's text and its context: a sentence written twice (in the
+    # abstract and in the Methods) is told apart by its neighbours
+    have = {(r["sentence"], r.get("context_before", ""), r.get("context_after", ""), r["item"])
+            for r in existing}
     # only tool names are masked ("NVivo12"); other use dimensions
     # (checking: "Both authors coded") have long patterns that would hide
     # a citation such as "[3]"
@@ -193,9 +205,12 @@ def citation_rows(paper, profile, existing=(), keep=None):
             if not wanted and not wanted_rids and not wanted_links:
                 continue
             if wanted:
-                numbers[item["name"]] = sorted(wanted)
+                # an item listed twice: the numbers of all its entries
+                numbers[item["name"]] = sorted(set(numbers.get(item["name"], [])) | wanted)
             for i, sent in enumerate(sentences):
-                if (parts[i] == "references" or (sent, item["name"]) in have
+                if (parts[i] == "references"
+                        or (sent, " ".join(sentences[max(0, i - 2):i]),
+                            " ".join(sentences[i + 1:i + 3]), item["name"]) in have
                         or (i, item["name"]) in done
                         or (keep is not None and i not in keep)):
                     continue

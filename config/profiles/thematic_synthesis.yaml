@@ -211,7 +211,8 @@ tool_uses:
   # Taking the findings (or the text) of the studies into a tool names no
   # step by itself (decision by the user, 0.9.2): the step comes from the
   # sentences around it (coding there: analysis, use_basis context);
-  # nothing there: unspecified. The phrase also hides the use words inside
+  # otherwise analysis too since revision 2 (default_use below; other
+  # steps around it do not count). The phrase also hides the use words inside
   # it ("extracted verbatim and imported into NVivo" is not data extraction).
   - id: import_findings
     neutral: true
@@ -237,7 +238,7 @@ tool_uses:
       - '\b(extract|export)\w*\s+[^.;]{0,50}?\b(findings|results|quot\w+|text|themes)\b[^.;]{0,80}?\b(into|onto)\b'
   # revision 2: full texts imported into software name no step by
   # themselves ("Full-text PDFs were imported into NVivo and coded"):
-  # the step comes from the words around them
+  # analysis if coding is named around them, otherwise screening
   - id: import_full_texts
     neutral: true
     context_prefers: analysis

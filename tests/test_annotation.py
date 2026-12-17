@@ -192,6 +192,44 @@ with tempfile.TemporaryDirectory() as tmp:
           "1 papers compared" in _out.getvalue()
           and "could not read (left out): paper-a" in _out.getvalue(), _out.getvalue()[-300:])
 
+    # --supplement-hits: for items with supplements: true (PRISMA), supplement
+    # rows with supplement_cue yes count; a row without the cue does not
+    book2 = tmp / "prisma.xlsx"
+    make_workbook(book2, ["paper-a", "paper-b"])
+    wb = load_workbook(book2)
+    ws = wb["Records"]
+    for r in range(2, ws.max_row + 1):
+        if ws.cell(row=r, column=2).value == "guideline_prisma":
+            ws.cell(row=r, column=5,
+                    value="yes" if ws.cell(row=r, column=1).value == "paper-a" else "no")
+    wb.save(book2)
+    supp = tmp / "supplement_hits"
+    supp.mkdir()
+    for name, cue in (("paper-a", "yes"), ("paper-b", "no")):
+        with open(supp / f"{name}.csv", "w", encoding="utf-8-sig", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=["paper_id", "dimension", "item", "part", "file",
+                                              "sentence", "supplement_cue"])
+            w.writeheader()
+            w.writerow(dict(paper_id=name, dimension="guidelines", item="PRISMA",
+                            part="supplement", file="S1.docx", sentence="s",
+                            supplement_cue=cue))
+    records2 = read_records(book2, [])
+    text_only = {r["item_id"]: r for r in compare(records2, hits, items)[0]}
+    with_supp, dis3 = compare(records2, hits, items,
+                              supplements=read_hits(sorted(supp.glob("*.csv")),
+                                                     ["paper-a", "paper-b"]))
+    with_supp = {r["item_id"]: r for r in with_supp}
+    check("compare: a supplement row with the cue counts for PRISMA, one without does not",
+          (text_only["guideline_prisma"]["FN"], text_only["guideline_prisma"]["TN"]) == (1, 1)
+          and (with_supp["guideline_prisma"]["TP"], with_supp["guideline_prisma"]["TN"])
+          == (1, 1) and with_supp["tool_screening"] == text_only["tool_screening"],
+          (text_only["guideline_prisma"], with_supp["guideline_prisma"]))
+    _out = io.StringIO()
+    with contextlib.redirect_stdout(_out), contextlib.redirect_stderr(io.StringIO()):
+        compare_main([str(book2), str(a), str(b), "--supplement-hits", str(supp)])
+    check("compare --supplement-hits on the command line",
+          "guideline_prisma,all,2,1,0,0,1" in _out.getvalue(), _out.getvalue()[:400])
+
     # upgrade: change one definition and add one item
     spec = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
     spec["items"][0]["reported_if"] = "Changed wording."

@@ -365,5 +365,25 @@ for name, back, front in [
         got = sorted((r["item"], r["use"]) for r in rows if r["dimension"] == "checking")
         check(f"contributions read: {name}", got == [("Independent", "selection")], got)
 
+# entity declarations are refused; a huge colspan is cut to 1000
+import xml.etree.ElementTree as _ET  # noqa: E402
+from xml_text import MAX_SPAN, parse_xml, table_cells_xml  # noqa: E402
+laughs = (b'<?xml version="1.0"?><!DOCTYPE article [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;">]>'
+          b'<article>&b;</article>')
+try:
+    parse_xml(laughs)
+    refused = False
+except _ET.ParseError as e:
+    refused = "entity" in str(e)
+check("entity declarations are refused", refused)
+check("an ordinary DOCTYPE is read",
+      parse_xml(b'<!DOCTYPE article PUBLIC "-//NLM//DTD JATS//EN" "JATS.dtd"><article/>').tag
+      == "article")
+wide = _ET.fromstring('<table-wrap><table><tr><td colspan="99999999">x</td><td>y</td></tr>'
+                      '</table></table-wrap>')
+cells = [c for t in [wide] for c in table_cells_xml(t)]
+check("colspan is at most MAX_SPAN", any(c["col"] == MAX_SPAN + 1 and c["text"] == "y"
+                                         for c in cells), cells)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

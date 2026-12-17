@@ -113,8 +113,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
     from .map_svg import heatmap_svg
     from .paths import DEFAULT_ITEMS as _ITEMS
 else:                           # run as a script: python src/make_map.py
-    from errors import MethodTraceError, reported  # noqa: E402
     sys.path.insert(0, str(HERE))
+    from errors import MethodTraceError, reported  # noqa: E402
     from accuracy import (MIN_NEGATIVES, MIN_POSITIVES, base_item,  # noqa: E402
                           combined, combined_interval, corrected_pair,
                           corrected_pair_interval, fmt, item_tiers, known_draw,
@@ -292,11 +292,27 @@ def groups_of(table, meta, by):
     return out
 
 
+def _no_repeated_ids(ids, path, column):
+    """A paper listed twice would be counted once, with one of its rows
+    chosen silently: refused."""
+    seen, repeated = set(), []
+    for pid in ids:
+        if pid in seen and pid not in repeated:
+            repeated.append(pid)
+        seen.add(pid)
+    if repeated:
+        raise MethodTraceError(f"{path}: {column} listed more than once: "
+                               f"{', '.join(map(str, repeated[:5]))}"
+                               f"{' ...' if len(repeated) > 5 else ''}")
+
+
 def _sort_key(value):
     try:
-        return (0, float(value), "")
+        number = float(value)
     except ValueError:
         return (1, 0.0, value)
+    # "nan" sorts as text: a NaN key would leave the order undefined
+    return (0, number, "") if number == number else (1, 0.0, value)
 
 
 def rates(table, columns, groups, accuracy, seed=2010, draws=4000, person=frozenset(),
@@ -465,14 +481,18 @@ def link_reference(ref_rows, table_ids, path):
 def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), strict=False,
              seed=2010, draws=4000, id_column="paper_id", items_path=DEFAULT_ITEMS,
              reference_path=None, cooccurrence_by=()):
+    if draws < 1:
+        raise MethodTraceError(f"draws must be at least 1 (got {draws})")
     table = read_csv(table_path)
     if not table:
         raise MethodTraceError(f"{table_path} has no papers")
+    _no_repeated_ids([r.get("paper_id") for r in table], table_path, "paper_id")
     meta = {}
     if papers_path:
         rows = read_csv(papers_path)
         if rows and id_column not in rows[0]:
             raise MethodTraceError(f"{papers_path} has no column {id_column!r} (use --id-column)")
+        _no_repeated_ids([r[id_column] for r in rows], papers_path, id_column)
         meta = {r[id_column]: r for r in rows}
         add_length_groups(meta)
         if accuracy_path and any(r.get("all_parts") == "yes" for r in rows):

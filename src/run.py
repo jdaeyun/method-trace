@@ -28,8 +28,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.run
     from .version import __version__
     from .xml_text import extract_sentences_xml
 else:                           # run as a script: python src/run.py
-    from errors import MethodTraceError, reported  # noqa: E402
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from errors import MethodTraceError, reported  # noqa: E402
     from citations import PLAIN_DIGITS, citation_rows  # noqa: E402
     from paper import Paper  # noqa: E402
     from profile_options import PDF_READING, TABLE_TEXT  # noqa: E402,F401 (run.PDF_READING)

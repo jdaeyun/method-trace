@@ -90,6 +90,11 @@ def main(argv=None):
             if only and Path(name).suffix.lower().lstrip(".") not in only:
                 continue
             target = folder / name
+            # a key name with ".." or an absolute part would write outside
+            # the article's folder: skip it
+            if not target.resolve().is_relative_to(folder.resolve()):
+                print(pmcid, "skipped (path outside its folder):", name)
+                continue
             if not (target.exists() and target.stat().st_size == length):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(get(f"{BUCKET}/{urllib.parse.quote(key)}"))

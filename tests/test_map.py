@@ -392,5 +392,26 @@ svg = heatmap_svg(["a", "b"], [undefined], "t", corrected=True, measure="phi")
 check("corrected phi map: the hatched legend covers both reasons",
       "not corrected (an item not in tier auto or map) or not defined" in svg)
 
+# a paper listed twice and draws below 1 are refused; "nan" sorts as text
+from make_map import _sort_key  # noqa: E402
+check("nan sorts as text", sorted(["2", "nan", "1", "b"], key=_sort_key) == ["1", "2", "b", "nan"],
+      sorted(["2", "nan", "1", "b"], key=_sort_key))
+with tempfile.TemporaryDirectory() as d:
+    tmp = Path(d)
+    (tmp / "t.csv").write_text("paper_id,a\nP1,1\nP1,0\n", encoding="utf-8")
+    try:
+        make_map(tmp / "t.csv", tmp / "o")
+        refused = False
+    except MethodTraceError as e:
+        refused = "more than once" in str(e)
+    check("a paper_id listed twice is refused", refused)
+    (tmp / "t.csv").write_text("paper_id,a\nP1,1\nP2,0\n", encoding="utf-8")
+    try:
+        make_map(tmp / "t.csv", tmp / "o", draws=0)
+        refused = False
+    except MethodTraceError as e:
+        refused = "draws" in str(e)
+    check("draws below 1 refused", refused)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

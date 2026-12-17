@@ -256,7 +256,9 @@ def table_cells_xml(wrap):
                 while (r, col) in taken:
                     col += 1
                 try:
-                    cspan = max(1, int(c.get("colspan") or 1))
+                    # at most MAX_SPAN columns, as in HTML (a huge colspan
+                    # would fill memory with covered cells)
+                    cspan = min(MAX_SPAN, max(1, int(c.get("colspan") or 1)))
                     rspan = max(1, int(c.get("rowspan") or 1))
                 except ValueError:
                     cspan = rspan = 1
@@ -527,6 +529,28 @@ class XmlReader:
                 self.floats(group, "")
 
 
+MAX_SPAN = 1000
+# An internal DTD subset (<!DOCTYPE article [ ... ]>) and an entity
+# declaration in it
+DOCTYPE_SUBSET = re.compile(rb"<!DOCTYPE[^\[>]*\[(.*?)\]\s*>", re.S)
+
+
+def parse_xml(source):
+    """The root element of an XML file (a path) or of bytes. A file that
+    declares entities of its own is refused (ET.ParseError): entities that
+    expand into entities ("billion laughs") can fill the memory with an
+    older expat, and JATS papers do not declare any."""
+    if isinstance(source, bytes):
+        data = source
+    else:
+        with open(source, "rb") as f:
+            data = f.read()
+    m = DOCTYPE_SUBSET.search(data)
+    if m and b"<!ENTITY" in m.group(1):
+        raise ET.ParseError("entity declarations in the DOCTYPE are not read")
+    return ET.fromstring(data)
+
+
 def extract_sentences_xml(path, tables=None, table_text="rows"):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     Parts are as in pdf_text, plus "title" for the article title. Headings
@@ -536,7 +560,7 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
     table_text: "rows" (one sentence per table row, cells joined with
     " | ") or "cells" (table_grid.cell_units: "row label | column
     heading: cell")."""
-    root = ET.parse(path).getroot()
+    root = parse_xml(path)
     if local(root.tag) != "article":
         # NCBI efetch wraps articles: <pmc-articleset><article>...
         article = find_deep(root, "article")

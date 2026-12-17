@@ -159,5 +159,19 @@ try:
 except PhraseError as e:
     check("an empty word between slashes named as such", "empty word" in str(e), e)
 
+# a run of hyphens after the words before a gap: no exponential backtracking
+import time as _time  # noqa: E402
+for ph in ("higher order ... theme", "higher ...9 theme"):
+    pattern = re.compile(to_regex(ph), re.I)
+    started = _time.time()
+    for text in ("higher order " + "-" * 400 + " x", "higher order " + "a-" * 400 + " x"):
+        pattern.search(text)
+    check(f"{ph}: a run of hyphens is searched quickly", _time.time() - started < 1,
+          _time.time() - started)
+pattern = re.compile(to_regex("higher order ...1 theme"), re.I)
+check("a skipped word holds no hyphen: well-known is two words",
+      pattern.search("higher order known theme")
+      and not pattern.search("higher order well-known theme"))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

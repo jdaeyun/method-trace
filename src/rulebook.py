@@ -33,8 +33,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .run import resolve_profile
     from .version import __version__
 else:                           # run as a script: python src/rulebook.py
-    from errors import reported  # noqa: E402
     sys.path.insert(0, str(HERE))
+    from errors import reported  # noqa: E402
     from paths import DEFAULT_ITEMS  # noqa: E402
     from phrases import to_regex  # noqa: E402
     from profile_options import use_vocabularies  # noqa: E402

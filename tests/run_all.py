@@ -16,7 +16,9 @@ for test in sorted(HERE.glob("test_*.py")):
     print(f"{test.name:24} {last}")
     if result.returncode != 0:
         failed.append(test.name)
-        print("\n".join(line for line in result.stdout.splitlines() if line.startswith("NG"))
-              or result.stderr[-2000:])
+        # the failed checks and, if it crashed, the end of its traceback
+        ng = "\n".join(line for line in result.stdout.splitlines() if line.startswith("NG"))
+        print("\n".join(x for x in (ng, result.stderr[-2000:].strip()) if x)
+              or "(no output: exit code %d)" % result.returncode)
 print("All tests passed." if not failed else f"Failed: {', '.join(failed)}")
 sys.exit(1 if failed else 0)

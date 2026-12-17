@@ -190,8 +190,10 @@
       it, the paper's links are not used. place_links finds each link
       in the running text of its page and the page before by its text
       with 12 (else 6) letters and digits on each side; found twice or
-      not at all: left out. The sentence gets link_cites (name, link
-      text, offset) and link_targets; citations.py adds a row (rule
+      not at all: left out. The sentence gets link_cites (name, the
+      citation as the sentence has it, offset: brackets around the
+      link's letters and digits included where the sentence has them,
+      so offset + length is the citation's end) and link_targets; citations.py adds a row (rule
       `pdf_link:N` or `pdf_link:NAME`) when the number patterns and
       XML ids found none. On the PDF check sets (194): 157 papers
       have links, 143 pass the check (141 numbered, 2 author-year), 93%

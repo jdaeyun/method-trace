@@ -242,6 +242,20 @@ def _norm(text):
     return "".join(keep), where
 
 
+def _widen(sentence, start, end, label):
+    """start, end span the link's letters and digits in the sentence;
+    widen them over the brackets or other marks the link text has around
+    them ("[12]", "(Smith, 2008)"), where the sentence has the same."""
+    plain = label.translate(PLAIN_DIGITS)
+    head = next((k for k, ch in enumerate(plain) if ch.isalnum()), 0)
+    tail = next((k for k, ch in enumerate(reversed(plain)) if ch.isalnum()), 0)
+    if head and sentence[max(0, start - head):start] == label[:head]:
+        start -= head
+    if tail and sentence[end:end + tail] == label[len(label) - tail:]:
+        end += tail
+    return start, end
+
+
 def place_links(sentences, links, targets):
     """Add to each sentence dict that holds a link to a resolved target
     `link_cites`: a list of (name, link text, offset in the sentence).
@@ -283,10 +297,17 @@ def place_links(sentences, links, targets):
                 starts.append(start)
                 start = flat.find(key, start + 1)
             if len(starts) == 1:
-                i, offset = where[starts[0] + len(lead)]
+                first = starts[0] + len(lead)
+                i, offset = where[first]
+                last_i, last = where[first + len(text) - 1]
+                sentence = sentences[i]["sentence"]
+                end = last + 1 if last_i == i else len(sentence)
+                offset, end = _widen(sentence, offset, end, ln["text"].strip())
                 cites = sentences[i].setdefault("link_cites", [])
                 if all(c[0] != ln["name"] or c[2] != offset for c in cites):
-                    cites.append((ln["name"], ln["text"].strip(), offset))
+                    # the label as the sentence has it, so offset + its
+                    # length is where the citation ends
+                    cites.append((ln["name"], sentence[offset:end], offset))
                 break
             if len(starts) > 1:
                 break

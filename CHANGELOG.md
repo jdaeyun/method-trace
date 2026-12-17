@@ -7,6 +7,12 @@ versions.
 
 ## Unreleased
 
+- PDF link citations (`pdf_reading.link_citations`): the citation's
+  offset and text are taken from the sentence, brackets included
+  ("[12]", "(Tong, 2007)"). The offset was that of the first letter or
+  digit, so the citation's end ran past it (used for clauses and
+  negation). No change on the check PDFs.
+
 - PDF part-heading style: only a style used on more than one page can
   be the part-heading style. The labels of a structured abstract on page
   1 (four parts in one style) won over the real part headings (three

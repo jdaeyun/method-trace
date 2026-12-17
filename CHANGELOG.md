@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- PDF part-heading style: only a style used on more than one page can
+  be the part-heading style. The labels of a structured abstract on page
+  1 (four parts in one style) won over the real part headings (three
+  parts) and were then refused for being on one page, so the paper had
+  no part style and its abstract labels were read as body headings. On
+  the check PDFs 2 papers change: their abstract sentences now go to
+  the abstract instead of the introduction and methods; no hit changes.
+
 - PRISMA from supplements counts only the checklist or flow diagram
   itself: profile entries can have `supplement_pattern` (PRISMA: a
   checklist title, the checklist's printed source line, a figure

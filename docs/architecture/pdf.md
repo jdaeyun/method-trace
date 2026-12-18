@@ -43,6 +43,15 @@
       too far, and the count starts again from it.
     - In the introduction, keywords (or before any part), a methods-like subheading
       starts the methods part. This covers Methods headings with other names.
+    - A back-matter heading ("Ethics approval", "Abbreviations") inside
+      the introduction, methods or results is a note, not the end of the
+      paper, if a later common heading starts a later body part or if it
+      comes within `NOTE_LINES` (15) lines of the part's own heading
+      ("Methods" then "Ethics approval" in papers with the Methods after
+      the Discussion): its own text is back_matter, and the next
+      subheading that is not a common name goes back to the part before
+      (`INTERRUPTED_PARTS`, `later_body_heading`; XML / PDF stress test,
+      December 2026).
     - "References" starts the reference list only in the second half of the
       paper (a table column called "Reference" once cut a paper short).
     - After the reference list, "Table N" / "Figure N" start their own section.

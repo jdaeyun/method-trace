@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from make_pdf import make_pdf  # noqa: E402
-from pdf_text import Vocabulary, split_sentences  # noqa: E402
+from pdf_text import Vocabulary, extract_sentences, split_sentences  # noqa: E402
 from run import run  # noqa: E402
 
 PAGES = [
@@ -179,6 +179,37 @@ check("Methods hits kept", {"NVivo", "Rayyan"} <= {r["item"] for r in rows2},
       sorted({r["item"] for r in rows2}))
 vocab2 = Vocabulary(["thematic synthesis was used"])
 check("hyphen THEMA|TIC joined in capitals", not vocab2.keep_hyphen("THEMA", "TIC"))
+
+# A back-matter heading inside the body is a note, not the end of the
+# paper (stress test, December 2026): "Ethics approval" right after
+# "Methods" (Methods after the Discussion), "Abbreviations" inside the
+# Methods with Results later; at the end of a paper the back matter stays.
+NOTE_PAGES = [
+    ["Introduction", "Reviews use many tools.", "Results", "We found twelve studies.",
+     "Discussion", "The findings were clear.", "Methods", "Ethics approval",
+     "The study was approved by the board.", "Data sources",
+     "We searched three registries of patients."],
+    ["Introduction", "Reviews use many tools.", "Methods", "We used a cohort.",
+     "Abbreviations", "IPW inverse probability weighting.", "Outcomes",
+     "The outcome was death within one year.", "Results", "We found twelve deaths.",
+     "Acknowledgements", "We thank the staff.", "Author roles",
+     "All authors wrote the paper."],
+]
+with tempfile.TemporaryDirectory() as tmp:
+    for n, page in enumerate(NOTE_PAGES):
+        npdf = Path(tmp) / f"note{n}.pdf"
+        make_pdf(npdf, [page])
+        parts = {x["sentence"]: x["part"] for x in extract_sentences(npdf)}
+        if n == 0:
+            check("Methods after the Discussion: 'Ethics approval' is a note",
+                  parts.get("The study was approved by the board.") == "back_matter"
+                  and parts.get("We searched three registries of patients.") == "methods", parts)
+        else:
+            check("'Abbreviations' inside the Methods is a note",
+                  parts.get("IPW inverse probability weighting.") == "back_matter"
+                  and parts.get("The outcome was death within one year.") == "methods", parts)
+            check("back matter at the end of the paper stays back matter",
+                  parts.get("All authors wrote the paper.") == "back_matter", parts)
 
 # v0.38: letter-spaced headings, "2 Methods", brackets with "Ltd."
 from pdf_text import common_part, numbered_heading, unspace_heading  # noqa: E402

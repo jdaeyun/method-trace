@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- PDF: a back-matter heading ("Ethics approval", "Abbreviations") inside
+  the introduction, methods or results no longer ends the part for the
+  rest of the paper: the next subheading of the paper's own goes back to
+  the part before, if a later body part follows or the heading comes
+  right after the part's own heading (Methods after the Discussion).
+  Found by comparing PDF with XML reading on papers from other fields;
+  on the check sets no cell or hit row changed.
 - `evaluation/structure_vs_xml.py`: PDF reading against XML reading of
   the same papers without a profile or reference standard (running
   text, parts, sentence ends, headings), so any paper with both formats

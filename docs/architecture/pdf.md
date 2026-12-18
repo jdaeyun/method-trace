@@ -248,6 +248,14 @@
     - A table of contents line ("Figure 1 ......", "……") does not
       cite a figure (matcher `cited_floats`). A caption's own label
       ("Figure 2", "Figure A1") decides whether it is kept.
+    - A paper without an "Introduction" heading
+      (`mark_unheaded_introduction`): if it has a methods part somewhere
+      and no introduction part, the "unknown" sentences before the first
+      body part (title, authors, an abstract without a heading, the
+      introduction) become "introduction", so they are not searched as
+      if they could be the Methods. Without a Methods heading the text
+      stays "unknown" (it may be a Methods section with another name).
+      XML / PDF stress test, December 2026.
     - An abstract without an "Abstract" heading (`mark_unheaded_abstract`):
       on page 1, before any part, two or more different labels at the
       start of sentences ("Background.", "Methods:") make part abstract

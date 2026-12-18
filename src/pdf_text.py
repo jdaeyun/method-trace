@@ -800,6 +800,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
             buffer += line
     flush()
     mark_unheaded_abstract(out)
+    mark_unheaded_introduction(out)
     mark_table_text(out)
     if (pdf_reading or {}).get("link_citations"):
         add_link_citations(path, out)
@@ -933,6 +934,26 @@ def mark_unheaded_abstract(rows):
                 or k > last + ABSTRACT_AFTER_LABEL or r["sentence"].lower().startswith("keywords")):
             break
         r["part"] = "abstract"
+
+
+def mark_unheaded_introduction(rows):
+    """A paper without an "Introduction" heading (Nature and other
+    journals start the text after the abstract with no heading): if the
+    paper has a methods part somewhere and no introduction part, the
+    "unknown" sentences before the first body part (title, authors, an
+    abstract without a heading, the introduction) become "introduction",
+    so they are not searched as if they could be the Methods. A paper
+    without a Methods heading keeps its "unknown" text (it may be a
+    Methods section with another name). XML / PDF stress test, December
+    2026."""
+    parts = {r["part"] for r in rows}
+    if "methods" not in parts or "introduction" in parts:
+        return
+    for r in rows:
+        if r["part"] not in ("unknown", "abstract", "keywords"):
+            break
+        if r["part"] == "unknown":
+            r["part"] = "introduction"
 
 
 def outline_key(text):

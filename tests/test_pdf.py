@@ -210,6 +210,28 @@ with tempfile.TemporaryDirectory() as tmp:
                   and parts.get("The outcome was death within one year.") == "methods", parts)
             check("back matter at the end of the paper stays back matter",
                   parts.get("All authors wrote the paper.") == "back_matter", parts)
+# No "Introduction" heading (stress test, December 2026): with a Methods
+# heading somewhere, the unknown text before the first body part is the
+# introduction; without one it stays unknown (it may be a Methods section
+# with another name).
+UNHEADED = [
+    ["Care at home after a stroke", "Reviews of care at home are few, and none use registries.",
+     "Results", "We found twelve deaths.", "Discussion", "The findings were clear.",
+     "Methods", "We used a cohort of patients."],
+    ["Care at home after a stroke", "Two reviewers screened all records independently.",
+     "Results", "We found twelve studies."],
+]
+with tempfile.TemporaryDirectory() as tmp:
+    found = []
+    for n, page in enumerate(UNHEADED):
+        updf = Path(tmp) / f"unheaded{n}.pdf"
+        make_pdf(updf, [page])
+        found.append({x["sentence"]: x["part"] for x in extract_sentences(updf)})
+check("no Introduction heading: text before Results is the introduction",
+      found[0].get("Reviews of care at home are few, and none use registries.") == "introduction"
+      and found[0].get("We used a cohort of patients.") == "methods", found[0])
+check("no Methods heading anywhere: text before Results stays unknown",
+      found[1].get("Two reviewers screened all records independently.") == "unknown", found[1])
 
 # v0.38: letter-spaced headings, "2 Methods", brackets with "Ltd."
 from pdf_text import common_part, numbered_heading, unspace_heading  # noqa: E402

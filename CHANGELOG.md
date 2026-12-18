@@ -7,6 +7,12 @@ versions.
 
 ## Unreleased
 
+- PDF: in a paper without an "Introduction" heading that has a Methods
+  heading somewhere, the text before the first body part (title,
+  authors, an abstract without a heading, the introduction) is now part
+  introduction, not unknown, so it is no longer searched with the
+  Methods. On the check sets one cell of an unannotated PDF changed (a
+  hit in the introduction is gone) and one abstract row is gone.
 - "Results and findings" (and "Findings and results") is a common
   heading name: it starts the results part in PDF and XML. Before, the
   whole Results of such a paper stayed in the Methods (PDF) or were

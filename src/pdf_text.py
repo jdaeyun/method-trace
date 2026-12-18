@@ -115,6 +115,16 @@ def common_part(title):
 
 
 BODY_PARTS = {"introduction", "methods", "results", "discussion"}
+# Parts that a back-matter heading ("Ethics approval", "Abbreviations")
+# may only interrupt: the next subheading that is not a common name goes
+# back to the part before it. Not the Discussion, after which the back
+# matter really starts.
+INTERRUPTED_PARTS = {"introduction", "methods", "results"}
+# ... if a later common heading starts a later body part, or if the
+# back-matter heading comes within this many lines of the part's own
+# heading ("Methods" then "Ethics approval" in papers with the Methods
+# after the Discussion).
+NOTE_LINES = 15
 
 
 def common_heading(title, buffer, next_line):
@@ -609,6 +619,22 @@ def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pag
     return heading, is_refs
 
 
+BODY_ORDER = ["introduction", "methods", "results", "discussion"]
+
+
+def later_body_heading(flat, i, part):
+    """Whether a line after flat[i] is a common heading of a body part
+    that comes after part ("Results" after the Methods): only then is a
+    back-matter heading at i a note inside the body (INTERRUPTED_PARTS)."""
+    later = set(BODY_ORDER[BODY_ORDER.index(part) + 1:])
+    for _, line in flat[i + 1:]:
+        numbered = chain_candidate(line)
+        title = numbered[1] if numbered else line
+        if common_part(title) in later:
+            return True
+    return False
+
+
 def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
     """The part after a heading that does not start the reference list
     and is not a numbered list item."""
@@ -682,6 +708,8 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     in_references = False
     top = None  # number of the last numbered top-level section
     list_top = None  # number of the last item of a numbered list of subsections
+    resume = None  # the part a back-matter heading inside the body interrupted
+    part_from = 0  # the line where the current part started
     pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading)
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
@@ -730,7 +758,22 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                     if numbered and len(numbered[0]) == 1:
                         top = numbered[0][0]
                     title = numbered[1] if numbered else line
+                    before = part
                     part = part_after_heading(title, part, numbered, new_top, i, page, part_lines)
+                    named = common_part(title)
+                    if (named == "back_matter" and before in INTERRUPTED_PARTS
+                            and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):
+                        # "Ethics approval" or "Abbreviations" inside the
+                        # Methods: a box or note, not the end of the paper
+                        resume = before
+                    elif resume and part == "back_matter" and not named:
+                        # The next subheading of the paper's own goes back
+                        # to the part before the note ("Study design")
+                        part, resume = resume, None
+                    elif part != "back_matter":
+                        resume = None
+                    if part != before:
+                        part_from = i
                 out.append({"page": page, "part": part, "section": section,
                             "sentence": normalise_hyphens(line), "is_heading": True})
                 continue

@@ -47,7 +47,12 @@ checked.
   replaced only with --overwrite and only if it has run_info.json),
   diff_runs.py (changed cells with FP / FN before and after; --rows),
   pdf_vs_xml.py, tables_vs_xml.py (PDF table cells against the XML
-  cells of the same papers, from two tables.csv). The sets file with real paths stays outside the
+  cells of the same papers, from two tables.csv). structure_vs_xml.py
+  (PDF reading against XML reading without a profile: running text
+  found and added, parts, sentence ends and headings per paper, from
+  two batch runs with --sentences --all-parts; parts are compared
+  through runs of 5 words without order, since tables and figures sit
+  in other places; summary by a column such as the publisher). The sets file with real paths stays outside the
   repository. This is how rule changes are checked (see Tests).
 - `examples/`: four made-up papers (XML, written for the example; the
   only XML files not ignored by .gitignore), made-up reference values

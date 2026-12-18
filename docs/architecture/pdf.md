@@ -77,6 +77,17 @@
       block). Running headers are never taken. Rows: part
       tables_figures, section = caption's first line, so cited figures
       are kept as in XML. About 0.3 s per PDF (was 0.07).
+    - Lines that turn (pdf_layout `split_turns`, December 2026): on a
+      page turned sideways (a landscape table) pdfium can join the
+      running header, set across the page, and the first line of the
+      table caption, set up the page, in one line. The caption then
+      does not start its line, is not found, and the table is read as
+      running text (often in the Methods). A line whose first and last
+      characters turn differently is split where the turn of the
+      characters changes. Found by comparing PDF with XML reading on
+      papers from other fields (stress test); on the check sets no
+      cell changed (the context of two unannotated papers lost a
+      header or a side note).
     - Headings by font (pdf_layout `line_style`): each line's font
       (first and last letter, pdfium font name, read at its full length;
       unknown if pdfium has none) and size; character boxes are put in

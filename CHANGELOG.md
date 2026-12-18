@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- PDF: on a page turned sideways, a running header that pdfium joins
+  to the table caption in one line is split off where the text turns,
+  so the caption is found and the table is no longer read as running
+  text (it often ended up in the Methods). Found by comparing PDF with
+  XML reading on papers from other fields. On the check sets no cell
+  changed; the context text of two unannotated papers lost a header or
+  a side note.
 - PDF: in a paper without an "Introduction" heading that has a Methods
   heading somewhere, the text before the first body part (title,
   authors, an abstract without a heading, the introduction) is now part

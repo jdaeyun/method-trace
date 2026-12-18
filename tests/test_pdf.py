@@ -585,6 +585,33 @@ with tempfile.TemporaryDirectory() as tmp:
     check("superscripts off: the raised citation is taken as a value (known limit)",
           ("Q", "32") in got_off, got_off)
 
+# A page turned sideways: pdfium can join the running header (across the
+# page) and the table caption (up the page) in one line; the line is split
+# where the text turns, so the caption starts its own line (stress test)
+from pdf_doc import PdfDoc  # noqa: E402
+
+
+def turned(x, y, size, text):
+    """Text set up the page (turned 90 degrees)."""
+    return ("raw", f"BT /F1 {size} Tf 0 1 -1 0 {x} {y} Tm ({text}) Tj ET")
+
+
+TURN_PAGE = [("text", 72, 800, 8, "Made-up et al. Journal (2026) 1:2 Page 5 of 9"),
+             turned(80, 60, 9, "Table 2 Summary of the made-up studies in this review"),
+             turned(100, 60, 8, "Study one      Country A      Interviews"),
+             ("text", 72, 30, 8, "Footer line")]
+with tempfile.TemporaryDirectory() as tmp:
+    tpdf = Path(tmp) / "turned.pdf"
+    make_layout_pdf(tpdf, [TURN_PAGE])
+    doc = PdfDoc(tpdf)
+    try:
+        got = [(ln.angle, ln.text) for ln in doc.lines(0)]
+    finally:
+        doc.close()
+    check("turned page: the header and the caption are split where the text turns",
+          got[0] == (0, "Made-up et al. Journal (2026) 1:2 Page 5 of 9")
+          and got[1][0] == 270 and got[1][1].startswith("Table 2 Summary"), got)
+
 # The part-heading style: the labels of a structured abstract (four parts,
 # all on page 1, one style) must not win over the part headings set in
 # another style on several pages (review 8)

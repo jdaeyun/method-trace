@@ -203,12 +203,7 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
         return []
     # mask every name match, so its own digits are not values, and
     # numbered citations ("I2 statistic [27]")
-    masked = list(text)
-    citations = [c.span() for c in CITATION.finditer(text) if not interval_after_value(text, c)]
-    for span in [n.span() for n in names] + citations:
-        for i in range(*span):
-            masked[i] = " "
-    masked = "".join(masked)
+    masked = mask_spans(text, [n.span() for n in names] + citation_spans(text))
     window = entry.get("window", 4)
     out, used = [], set()
     for n in names:
@@ -223,6 +218,21 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
         used.add(v["start"])
         out.append(((n.start(), n.end()), v))
     return out
+
+
+def citation_spans(text):
+    """Spans of the numbered citations in text ("[27]"), not intervals
+    right after a value ("75% [60-85]")."""
+    return [c.span() for c in CITATION.finditer(text) if not interval_after_value(text, c)]
+
+
+def mask_spans(text, spans):
+    """text with the characters of spans as spaces (same length)."""
+    masked = list(text)
+    for span in spans:
+        for i in range(*span):
+            masked[i] = " "
+    return "".join(masked)
 
 
 def interval_after_value(text, citation):
@@ -305,7 +315,9 @@ def extract_values(items, tables, profile, meta=None):
                 if pattern.search(c["text"]):
                     found = [v for _, v in values_in_text(c["text"], entry, reader, delimiters, keep_brackets)]
                 elif pattern.search(head) or (c["col"] != 1 and pattern.search(c["row_label"])):
-                    v = reader.read(c["text"], 0)
+                    # a numbered citation in the cell is not its value
+                    # ("[12] 75%"), as in running text
+                    v = reader.read(mask_spans(c["text"], citation_spans(c["text"])), 0)
                     found = [v] if v else []
                 else:
                     found = []

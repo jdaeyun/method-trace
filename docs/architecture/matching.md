@@ -7,7 +7,10 @@ decisions behind these rules are in [scope.md](scope.md).
 - `src/matcher.py`: searches a list of sentences and writes a CSV. One row per
   sentence and item; if an item matches twice in a sentence, the matches are
   joined with "; ". If the matches point to different stages (or uses), the
-  row is `unassigned` with rule `multiple_matches:conflict`. Stage items come
+  row is `unassigned` with rule `multiple_matches:conflict`; its
+  `use_candidates` include the uses of the other matches (December 2026).
+  `reference_pattern` and `pattern_if_listed` follow the item's
+  `case_sensitive`, like its `pattern`. Stage items come
   from the `stages` list in the profile. `assign_use` gives tools their use.
   `keep_parts` filters rows by part.
 - `src/paper.py` (`Paper`, December 2026 refactoring): the sentences

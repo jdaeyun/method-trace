@@ -91,7 +91,9 @@ of the text and tables.
   than" <=, "approximately" ~; December 2026, decision by the user);
   the relation's words do not count in `window`. Tables: from the cells (whatever
   table_text says), a body cell whose heading, row label (not for the
-  first column) or own text has the name; sentence rows from table
+  first column) or own text has the name (a numbered citation in the
+  cell, "[12] 75", is not its value, as in the text; December 2026,
+  code review); sentence rows from table
   cells are marked `in_table` (xml_text, pdf_text float_rows; notes and
   captions are not) and skipped in the text. Which analysis a value
   belongs to is not guessed. In the export JSON (schema 2) and the

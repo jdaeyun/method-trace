@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- Rule fixes from a code review, each tested alone on the check sets
+  with no change in output: `pattern_if_listed` and the reference-list
+  check of `reference_pattern` follow the item's `case_sensitive` (they
+  always ignored case; no bundled item has both); a tool named twice in
+  a sentence whose row is a conflict keeps the uses of its other
+  matches in `use_candidates`; in a table cell found by its heading or
+  row label, a numbered citation ("[12] 75") is not the value.
+
 - Negation: the text before a negation break reaches back to the last
   break kept, so a list break before a clause break no longer hides it
   ("titles and abstracts independently and excluded those that did not

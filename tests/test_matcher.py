@@ -83,5 +83,26 @@ cases.append(sentence)
 if [(r["item"], r["use"]) for r in rows] != [("NVivo", "analysis|data_extraction")]:
     failed += 1
     print(f"NG other tools ruled out by unless: {[(r['item'], r['use']) for r in rows]}")
+# pattern_if_listed and reference_pattern follow the item's case_sensitive
+from matcher import merge_uses  # noqa: E402
+th = {"name": "TH", "pattern": r"\bNOTHING\b", "reference_pattern": r"\bTHEMATIC\b",
+      "pattern_if_listed": r"\bTH2008\b", "case_sensitive": True}
+cased = {**profile, "dimensions": {**profile["dimensions"], "test_cited": [th]}}
+for refs, text, want in (("THEMATIC synthesis.", "As in TH2008.", 1),
+                         ("thematic synthesis.", "As in TH2008.", 0),
+                         ("THEMATIC synthesis.", "As in th2008.", 0)):
+    rows = [r for r in search([text, refs], cased, parts=["methods", "references"])
+            if r["item"] == "TH"]
+    cases.append(text + refs)
+    if len(rows) != want:
+        failed += 1
+        print(f"NG case_sensitive pattern_if_listed: {text} / {refs} -> {len(rows)}")
+# a conflict keeps the steps of the other matches as candidates
+got = merge_uses([("unassigned", "analysis|screening", "tie", "conflict"),
+                  ("data_extraction", "", "same_clause:nearest", "stated")])
+cases.append("merge_uses")
+if got["use_candidates"] != "analysis|data_extraction|screening":
+    failed += 1
+    print(f"NG merge_uses conflict candidates: {got}")
 print(f"{len(cases) - failed}/{len(cases)} passed")
 sys.exit(1 if failed else 0)

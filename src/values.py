@@ -72,7 +72,10 @@ WHOLE_INTERVAL = re.compile(r"\[\s*(\d+)\s*[-,\u2013\u2014]\s*(\d+)\s*\]")
 VALUE_BEFORE = re.compile(r"(?<![\w.])(\d+(?:[.·]\d+)?)\s?%?\s*$")
 # a comparison sign written right before the number ("I2 > 50%"): the
 # value is then a bound or a cut-off, not an estimate (column relation)
-RELATION = re.compile(r"(<=|>=|[<>\u2264\u2265=\u2248~])\s*$")
+# Between the sign (or words) and the number only spaces and numbered
+# citations ("I2 < [12] 50%", "I2 >=   50%")
+RELATION_GAP = r"(?:\s|\[\s*\d+(?:\s*[,\u2013\u2014-]\s*\d+)*\s*\])"
+RELATION = re.compile(r"(<=|>=|[<>\u2264\u2265=\u2248~])" + RELATION_GAP + "*$")
 # the same in words, as the sign they stand for; longer phrases first
 # (the earliest start wins: "no less than" before "less than")
 RELATION_WORDS = [
@@ -89,7 +92,8 @@ RELATION_WORDS = [
 ]
 RELATION_WORD = re.compile(
     r"(?<![\w-])(?:" + "|".join(f"(?P<r{i}>{words})" for i, (_, words) in
-                                 enumerate(RELATION_WORDS)) + r")\s+$", re.IGNORECASE)
+                                 enumerate(RELATION_WORDS)) + r")\s" + RELATION_GAP + "*$",
+    re.IGNORECASE)
 
 
 def number_regex(decimal_comma=False):
@@ -249,10 +253,12 @@ def relation_span(text, start):
     """The comparison right before a number at start: (sign, where it
     starts), or ("", start). A sign as written ("<", ">=", "\u2264",
     "=" included); words as the sign they stand for ("greater than" >)."""
-    m = RELATION.search(text[max(0, start - 4):start])
+    # search with pos, not a slice, so that ">=" is not read as "=" when
+    # the window starts between its two characters
+    lead = max(0, start - 60)
+    m = RELATION.search(text, lead, start)
     if m:
-        return m.group(1), max(0, start - 4) + m.start(1)
-    lead = max(0, start - 40)
+        return m.group(1), m.start(1)
     # search with pos, not a slice: the look-behind sees the letter
     # before lead ("hangover 5" is not "over")
     m = RELATION_WORD.search(text, lead, start)

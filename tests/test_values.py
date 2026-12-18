@@ -210,7 +210,12 @@ except ValueError:
     refused = True
 check("window: true is refused (not a number of words)", refused)
 
-from values import fmt  # noqa: E402
+from values import fmt, relation  # noqa: E402
+for text, want in (("I2 >=   50%", ">="), ("I2 < [12] 50%", "<"), ("x>=5", ">="),
+                   ("I2 above [27] 50%", ">"), ("I2 of 50%", ""), ("I2 [3] 50%", ""),
+                   ("I2 = 50%", "=")):
+    got = relation(text, text.rindex("5"))
+    check(f"relation of {text!r}", got == want, got)
 cited = dict(table="Table 3", page=6, caption="", cells=[
     cell(1, 1, "Outcome", "header"), cell(1, 2, "I2 (%)", "header"),
     cell(2, 1, "Pain", label="Pain"), cell(2, 2, "[12] 75", header="I2 (%)", label="Pain")])

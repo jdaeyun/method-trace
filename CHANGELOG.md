@@ -14,7 +14,10 @@ versions.
   a sentence whose row is a conflict keeps the uses of its other
   matches in `use_candidates`; in a table cell found by its heading or
   row label, a numbered citation ("[12] 75") is not the value.
-
+- Values: the comparison sign before a number is found after any
+  spaces or a numbered citation ("I2 >=   50%" was "=", "I2 < [12] 50%"
+  had none); it was looked for in the 4 characters before the number
+  only. No value row changed on the check sets.
 - Negation: the text before a negation break reaches back to the last
   break kept, so a list break before a clause break no longer hides it
   ("titles and abstracts independently and excluded those that did not

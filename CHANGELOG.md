@@ -11,7 +11,12 @@ versions.
   spaces or a numbered citation ("I2 >=   50%" was "=", "I2 < [12] 50%"
   had none); it was looked for in the 4 characters before the number
   only. No value row changed on the check sets.
-
+- Negation: the text before a negation break reaches back to the last
+  break kept, so a list break before a clause break no longer hides it
+  ("titles and abstracts independently and excluded those that did not
+  meet": the negation no longer reaches "independently"). On the check
+  sets no cell changed and one row of an unannotated paper lost a false
+  negation_suspected.
 - Safety fixes from a code review, with no change in output on the
   check sets:
   - Phrases: a word skipped by `...` holds no hyphen or dash, so a run

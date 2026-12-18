@@ -128,5 +128,9 @@ check("phrases are shown with their pattern",
       "phrase `transparency in reporting` = `\\btransparency[" in phrased
       and "phrase `not ... ENTREQ`" in phrased, phrased[phrased.find("### ENTREQ"):][:1500])
 
+from rulebook import code  # noqa: E402
+for text, want in (("a", "`a`"), ("a`b", "`` a`b ``"), ("a``b", "``` a``b ```")):
+    check(f"code() fence longer than any backtick run in {text!r}", code(text) == want, code(text))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

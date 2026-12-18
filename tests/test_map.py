@@ -423,5 +423,14 @@ d4 = [r for r in d4 if r["group"] == "2"][0]
 check("difference: a group with no paper read is named in the note",
       "no papers read in group 2" in d4["note"] and "Se + Sp" not in d4["note"], d4["note"])
 
+# papers read from a CSV as text: "0" is no papers; the phi legend has no
+# wide gap before the hatched box
+zero = dict(pair, papers="0")
+check("a pair with papers '0' (text) is an empty cell",
+      "no papers" in heatmap_svg(["a", "b"], [zero], "t"))
+svg = heatmap_svg(["a", "b"], [], "t", measure="phi")
+xs = sorted(float(x) for x in _re.findall(r"<rect x='([\d.]+)' y='[\d.]+' width='14'", svg))
+check("phi legend: the hatched box follows the scale", xs[-1] - xs[-2] < 100, xs[-3:])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

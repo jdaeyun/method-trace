@@ -7,6 +7,18 @@ versions.
 
 ## Unreleased
 
+- Small fixes from a code review: XML table rows and keywords get the
+  same hyphen normalising as the text (on the check sets only context
+  texts changed: Unicode hyphens and minus signs in table rows
+  became "-"); a table nested in a table cell is read once, as the
+  cell's text; LibreOffice is given
+  the supplement's full path and an output folder that exists; the
+  supplements folder is listed once per batch, not once per paper; the
+  rule book fences code with more backticks than the code holds and
+  takes items without a group or a profile without dimensions; the phi
+  heat map has no wide gap before its hatched-cell legend, and a pair
+  read from a CSV with papers "0" is an empty cell.
+
 - Values: the comparison sign before a number is found after any
   spaces or a numbered citation ("I2 >=   50%" was "=", "I2 < [12] 50%"
   had none); it was looked for in the 4 characters before the number

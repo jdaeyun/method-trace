@@ -229,6 +229,18 @@ def sec_part(sec, title, part, top_level):
     return part
 
 
+def outside_cells(el, tag):
+    """The elements named tag under el, not looking inside table cells
+    (td, th): a table nested in a cell is read as the cell's text, not a
+    second time as rows of its own."""
+    for child in el:
+        name = local(child.tag)
+        if name == tag:
+            yield child
+        if name not in ("td", "th"):
+            yield from outside_cells(child, tag)
+
+
 def table_cells_xml(wrap):
     """Cells of the tables in a <table-wrap>, as in table_grid: row and
     column (from 1, over the whole table), spans, role (header: rows in
@@ -239,13 +251,10 @@ def table_cells_xml(wrap):
     (a table in parts) follow each other, each with its own header."""
     cells = []
     row_base = 0
-    for table in (t for t in wrap.iter() if local(t.tag) == "table"):
-        rows = []  # (in thead, tr)
-        for el in table.iter():
-            if local(el.tag) == "tr":
-                rows.append(el)
-        head = {id(tr) for part in table.iter() if local(part.tag) == "thead"
-                for tr in part.iter() if local(tr.tag) == "tr"}
+    for table in outside_cells(wrap, "table"):
+        rows = list(outside_cells(table, "tr"))
+        head = {id(tr) for part in outside_cells(table, "thead")
+                for tr in outside_cells(part, "tr")}
         taken = set()  # (row, col) covered by an earlier cell
         part_cells = []
         for r, tr in enumerate(rows, 1):
@@ -364,16 +373,15 @@ class XmlReader:
                                          table=table, row=u["row"],
                                          col=u["col"] or ""))
             n_tr = 0
-            for tr in (f.iter() if self.table_text != "cells" or name != "table-wrap" else ()):
-                if local(tr.tag) == "tr":
-                    n_tr += 1
-                    cells = [text_of(c, skip=set()) for c in tr
-                             if local(c.tag) in ("td", "th")]
-                    row = " | ".join(c for c in cells if c)
-                    if row:
-                        self.out.append(dict(page="", part="tables_figures", section=sec,
-                                             sentence=row, is_heading=False, in_table=True,
-                                             table=table, row=n_tr, col=""))
+            for tr in (outside_cells(f, "tr")
+                       if self.table_text != "cells" or name != "table-wrap" else ()):
+                n_tr += 1
+                cells = [text_of(c, skip=set()) for c in tr if local(c.tag) in ("td", "th")]
+                row = normalise_hyphens(" | ".join(c for c in cells if c))
+                if row:
+                    self.out.append(dict(page="", part="tables_figures", section=sec,
+                                         sentence=row, is_heading=False, in_table=True,
+                                         table=table, row=n_tr, col=""))
             for fn in f.iter():
                 if local(fn.tag) == "table-wrap-foot":
                     self.add(text_of(fn, skip=set()), "tables_figures", sec)
@@ -485,7 +493,8 @@ class XmlReader:
             words = [text_of(k) for k in findall(kwd_group, "kwd")]
             if words:
                 self.out.append(dict(page="", part="keywords", section="Keywords",
-                                     sentence="; ".join(words), is_heading=False))
+                                     sentence=normalise_hyphens("; ".join(words)),
+                                     is_heading=False))
 
     def body(self):
         """Body: the parts come from the sections."""

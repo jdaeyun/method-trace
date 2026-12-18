@@ -58,7 +58,9 @@ the corpus scripts write store such text as text, not as a formula.
   paragraph and not again from mc:Fallback), PDF through pdf_text.extract_sentences (parts set to
   "supplement"), .txt, old Office formats through LibreOffice when it
   is installed (a separate process with its own user profile, so
-  conversions can run at the same time; otherwise "not read"); images are
+  conversions can run at the same time, given the file's full path;
+  otherwise "not read"); a paper's supplement folder is found from one
+  listing of the folder (kept while the folder is unchanged); images are
   not read (OCR on hold, decision by the user, December 2026); peer
   review files are left out. corpus/media_text.py uses the same readers
   and adds OCR. On the PMC check papers every item a person had found

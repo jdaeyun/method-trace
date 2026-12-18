@@ -53,7 +53,11 @@
       the Discussion): its own text is back_matter, and the next
       subheading that is not a common name goes back to the part before
       (`INTERRUPTED_PARTS`, `later_body_heading`; XML / PDF stress test,
-      December 2026).
+      December 2026). Such a note also ends with its page (a box of
+      abbreviations beside the running text, in papers whose
+      subheadings are run in and so never end it): a finished sentence
+      at the page end stays in the note, a sentence running on to the
+      next page goes back to the part before.
     - "References" starts the reference list only in the second half of the
       paper (a table column called "Reference" once cut a paper short).
     - After the reference list, "Table N" / "Figure N" start their own section.

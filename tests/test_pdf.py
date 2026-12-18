@@ -210,6 +210,19 @@ with tempfile.TemporaryDirectory() as tmp:
                   and parts.get("The outcome was death within one year.") == "methods", parts)
             check("back matter at the end of the paper stays back matter",
                   parts.get("All authors wrote the paper.") == "back_matter", parts)
+# A box of abbreviations beside the Methods, with run-in subheadings only
+# (no heading after it to go back on): it ends with its page
+with tempfile.TemporaryDirectory() as tmp:
+    bpdf = Path(tmp) / "box.pdf"
+    make_pdf(bpdf, [["Introduction", "Reviews use many tools.", "Methods", "We used a cohort.",
+                     "Abbreviations", "IPW inverse probability weighting."],
+                    ["The outcome was death within one year.", "Results", "We found twelve deaths.",
+                     "Acknowledgements", "We thank the staff."]])
+    parts = {x["sentence"]: x["part"] for x in extract_sentences(bpdf)}
+    check("a box of abbreviations ends with its page",
+          parts.get("IPW inverse probability weighting.") == "back_matter"
+          and parts.get("The outcome was death within one year.") == "methods"
+          and parts.get("We thank the staff.") == "back_matter", parts)
 # No "Introduction" heading (stress test, December 2026): with a Methods
 # heading somewhere, the unknown text before the first body part is the
 # introduction; without one it stays unknown (it may be a Methods section

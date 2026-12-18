@@ -215,6 +215,8 @@ with tempfile.TemporaryDirectory() as tmp:
 from pdf_text import common_part, numbered_heading, unspace_heading  # noqa: E402
 check("letter-spaced heading joined", unspace_heading("A B S T R A C T") == "ABSTRACT"
       and common_part("R E S U L T S") == "results")
+check("'Results and findings' starts the results (stress test)",
+      common_part("Results and findings") == "results" and common_part("FINDINGS AND RESULTS") == "results")
 check("mixed-case line not changed", unspace_heading("Data synthesis") == "Data synthesis")
 check("'2 Methods' is a heading", numbered_heading("2 Methods", 1) == ([2], "Methods"))
 check("'7 Holl and Burnett' after section 3 is not", numbered_heading("7 Holl and Burnett", 3) is None)

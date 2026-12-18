@@ -37,7 +37,9 @@ PARTS = [
     ("introduction", r"background|introduction"),
     ("methods", r"methods?|methodology|materials?\s+and\s+methods|"
                 r"methods\s+and\s+(analysis|design|materials)|patients\s+and\s+methods"),
-    ("results", r"results|findings|(results|findings)\s+and\s+discussion"),
+    ("results", r"results|findings|(results|findings)\s+and\s+discussion|"
+                # stress test, December 2026
+                r"results\s+and\s+findings|findings\s+and\s+results"),
     ("discussion", r"discussion|conclusions?|limitations|strengths\s+and\s+limitations"),
     ("back_matter", r"acknowledge?ments?|funding|supplementary\s+materials?|"
                     r"supporting\s+information|appendix|appendices|"

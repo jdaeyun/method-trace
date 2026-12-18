@@ -7,6 +7,10 @@ versions.
 
 ## Unreleased
 
+- "Results and findings" (and "Findings and results") is a common
+  heading name: it starts the results part in PDF and XML. Before, the
+  whole Results of such a paper stayed in the Methods (PDF) or were
+  "other" (XML). On the check sets no cell or hit row changed.
 - PDF: a back-matter heading ("Ethics approval", "Abbreviations") inside
   the introduction, methods or results no longer ends the part for the
   rest of the paper: the next subheading of the paper's own goes back to

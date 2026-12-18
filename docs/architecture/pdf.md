@@ -33,7 +33,9 @@
     be a subsection). Parts: abstract, keywords, introduction, methods,
     results, discussion, back_matter, references, tables_figures, other, or
     unknown before the first heading that sets a part (see `section_part`):
-    - Common heading names (`PARTS`) start their part, numbered or not.
+    - Common heading names (`PARTS`) start their part, numbered or not. "Results and
+      findings" is one of them (XML / PDF stress test, December 2026; the
+      XML reader uses the same names).
     - Numbered headings ("2 | METHOD", "2.4 | Screening", "1. Method") count
       only if the numbers go up in order, so numbered lists are not headings.
       A new numbered top-level section with another name is "methods" if its

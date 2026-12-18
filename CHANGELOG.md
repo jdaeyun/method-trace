@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- Rule fixes from a code review, each tested alone on the check sets
+  with no change in output: `pattern_if_listed` and the reference-list
+  check of `reference_pattern` follow the item's `case_sensitive` (they
+  always ignored case; no bundled item has both); a tool named twice in
+  a sentence whose row is a conflict keeps the uses of its other
+  matches in `use_candidates`; in a table cell found by its heading or
+  row label, a numbered citation ("[12] 75") is not the value.
 - Values: the comparison sign before a number is found after any
   spaces or a numbered citation ("I2 >=   50%" was "=", "I2 < [12] 50%"
   had none); it was looked for in the 4 characters before the number

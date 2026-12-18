@@ -659,6 +659,11 @@ def merge_uses(uses):
         return dict(use=use, use_candidates=candidates, use_rule=rule, use_basis=basis)
     candidates = "|".join(sorted({c for u in uses for c in u[1].split("|") if c}))
     if any(u[3] == "conflict" for u in uses):
+        # the steps of the other matches are candidates too: a match with
+        # a use of its own has no candidates of its own to add
+        candidates = "|".join(sorted(
+            {c for u in uses for c in u[1].split("|") if c}
+            | {s for u in uses if u[3] in ("stated", "context") for s in u[0].split("|")}))
         return dict(use="unassigned", use_candidates=candidates,
                     use_rule="multiple_matches:conflict", use_basis="conflict")
     for basis in ("stated", "context"):
@@ -692,7 +697,8 @@ def search(sentences, profile, heading="", pages=None, sections=None, parts=None
     # (reference_pattern on a sentence in the part "references")
     listed = {item["name"] for items in profile["dimensions"].values() for item in items
               if item.get("pattern_if_listed") and item.get("reference_pattern") and parts
-              and any(p == "references" and rx(item["reference_pattern"]).search(x)
+              and any(p == "references"
+                      and rx(item["reference_pattern"], item.get("case_sensitive", False)).search(x)
                       for x, p in zip(sentences, parts))}
     for i, sent in enumerate(sentences):
         if keep is not None and i not in keep:
@@ -753,7 +759,8 @@ def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, lis
             continue
         if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
                 not (item.get("pattern_if_listed") and item["name"] in listed
-                     and rx(item["pattern_if_listed"]).search(sent)):
+                     and rx(item["pattern_if_listed"],
+                            item.get("case_sensitive", False)).search(sent)):
             continue
         if not near_ok(item, sentences, i, profile, blocks, headings, sec or heading):
             continue

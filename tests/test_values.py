@@ -216,6 +216,11 @@ for text, want in (("I2 >=   50%", ">="), ("I2 < [12] 50%", "<"), ("x>=5", ">=")
                    ("I2 = 50%", "=")):
     got = relation(text, text.rindex("5"))
     check(f"relation of {text!r}", got == want, got)
+cited = dict(table="Table 3", page=6, caption="", cells=[
+    cell(1, 1, "Outcome", "header"), cell(1, 2, "I2 (%)", "header"),
+    cell(2, 1, "Pain", label="Pain"), cell(2, 2, "[12] 75", header="I2 (%)", label="Pain")])
+got = [r["value"] for r in extract_values([], [cited], PROFILE)]
+check("table: a numbered citation in a cell is not its value", got == ["75"], got)
 check("fmt of an infinite value", fmt(float("inf")) == "inf" and fmt(float("nan")) == "nan"
       and fmt(3.0) == "3", (fmt(float("inf")), fmt(float("nan"))))
 

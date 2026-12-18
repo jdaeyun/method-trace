@@ -56,7 +56,7 @@ def heatmap_svg(columns, pairs, title, corrected=False, measure="share"):
     hatched = hatched_label(corrected, phi)
     note = len(hatched)
     legend_end = (50 + steps * 16 + 4 + (50 if phi else 0)
-                  + (148 + note * 6.2 if corrected or phi else 130))
+                  + (_hatch_offset(phi) + 18 + note * 6.2 if corrected or phi else 130))
     width = int(max(label_w + n * cell + 40, 12 + len(subtitle) * 6.2 + 12,
                     len(title) * 8.5 + 24, legend_end + 12))
     out = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
@@ -109,7 +109,8 @@ def _scale(pairs, key, corrected, phi):
 def _cell(by_pair, a, b, key, corrected, phi, vmax):
     """(fill, tooltip) of the cell of items b (column) and a (row)."""
     p = by_pair.get((b, a)) or by_pair.get((a, b))
-    if p is None or not p["papers"]:
+    # papers may be a number or, read from a CSV, text ("0")
+    if p is None or not int(p["papers"] or 0):
         return EMPTY, f"{b} + {a}: no papers"
     a_only = p["b_only"] if (b, a) in by_pair else p["a_only"]
     b_only = p["a_only"] if (b, a) in by_pair else p["b_only"]
@@ -140,6 +141,13 @@ def _cell(by_pair, a, b, key, corrected, phi, vmax):
     return EMPTY, tip
 
 
+def _hatch_offset(phi):
+    """Where the hatched box starts after the scale: the phi scale ends
+    with its own short label (already counted), the share scale with
+    "up to N% of papers" (about 120 px)."""
+    return 10 if phi else 130
+
+
 def _legend(ly, vmax, corrected, phi, hatched):
     """The legend at height ly: for phi both arms and the midpoint, else
     grey = 0 and the ramp from light to dark; hatched = not corrected or
@@ -163,7 +171,8 @@ def _legend(ly, vmax, corrected, phi, hatched):
         end = 50 + len(RAMP) * 16 + 4
         out.append(f"<text x='{end}' y='{ly + 11}' fill='{MUTED}'>up to {vmax:.0%} of papers</text>")
     if corrected or phi:
-        out.append(f"<rect x='{end + 130}' y='{ly}' width='14' height='14' rx='2' "
-                   f"fill='url(#na)' stroke='{EMPTY}'/><text x='{end + 148}' y='{ly + 11}' "
+        x = end + _hatch_offset(phi)
+        out.append(f"<rect x='{x}' y='{ly}' width='14' height='14' rx='2' "
+                   f"fill='url(#na)' stroke='{EMPTY}'/><text x='{x + 18}' y='{ly + 11}' "
                    f"fill='{MUTED}'>{html.escape(hatched)}</text>")
     return out

@@ -385,5 +385,27 @@ cells = [c for t in [wide] for c in table_cells_xml(t)]
 check("colspan is at most MAX_SPAN", any(c["col"] == MAX_SPAN + 1 and c["text"] == "y"
                                          for c in cells), cells)
 
+# a table nested in a cell is read once (as the cell's text); keywords
+# and table rows get the same hyphens as the text
+from xml_text import extract_sentences_xml  # noqa: E402
+import tempfile as _tf  # noqa: E402
+nested = ('<article><front><article-meta><kwd-group><kwd>self\u2010report</kwd></kwd-group>'
+          '</article-meta></front><body><sec><title>Methods</title><p>Text.</p>'
+          '<table-wrap><label>Table 1</label><table><tr><td>outer\u2010cell</td><td>'
+          '<table><tr><td>inner</td></tr></table></td></tr></table></table-wrap></sec></body></article>')
+with _tf.TemporaryDirectory() as d:
+    p = Path(d) / "n.xml"
+    p.write_text(nested, encoding="utf-8")
+    tables = []
+    rows = extract_sentences_xml(p, tables=tables)
+    table_rows = [r["sentence"] for r in rows if r.get("in_table")]
+    check("nested table: one row, inner text in the outer cell",
+          table_rows == ["outer-cell | inner"], table_rows)
+    check("nested table: cells of the outer table only",
+          [c["text"] for c in tables[0]["cells"]] == ["outer-cell", "inner"],
+          [c["text"] for c in tables[0]["cells"]])
+    check("keywords: hyphens normalised",
+          [r["sentence"] for r in rows if r["part"] == "keywords"] == ["self-report"])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

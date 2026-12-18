@@ -45,6 +45,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import csv
+import functools
 
 if __package__:
     from .matcher import COLUMNS, rx, search
@@ -186,6 +187,8 @@ def _cell_text(cell, shared):
 
 def converted_paragraphs(path):
     """Lines of an old Office file or RTF, converted by LibreOffice."""
+    # a full path: a file name starting with "-" is not read as an option
+    path = Path(path).resolve()
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
     if not soffice:
         raise RuntimeError("LibreOffice (soffice) is needed for " + path.suffix + " files")
@@ -194,6 +197,7 @@ def converted_paragraphs(path):
         # time (two batches) share none, which made one of them fail
         profile = (Path(tmp) / "profile").resolve().as_uri()
         out = Path(tmp) / "out"
+        out.mkdir()
         subprocess.run([soffice, f"-env:UserInstallation={profile}", "--headless",
                         "--convert-to", "txt:Text", "--outdir", str(out), str(path)],
                        check=True, capture_output=True, timeout=CONVERT_TIMEOUT)
@@ -351,12 +355,19 @@ def supplement_folder(root, paper_id):
     if not root.is_dir():
         return None
     # the names as they are on disk (macOS and Windows ignore case when a
-    # path is looked up); an exact match first
-    folders = sorted(p for p in root.iterdir() if p.is_dir())
-    for p in folders:
-        if p.name == paper_id:
-            return p
-    for p in folders:
-        if p.name.lower() == paper_id.lower():
-            return p
-    return None
+    # path is looked up); an exact match first. The listing is kept per
+    # folder and its modification time, so a batch does not list the
+    # folder again for every paper
+    exact, by_lower = _folder_names(str(root), root.stat().st_mtime_ns)
+    return exact.get(paper_id) or by_lower.get(paper_id.lower())
+
+
+@functools.lru_cache(maxsize=8)
+def _folder_names(root, mtime):
+    """({name: path}, {lower-case name: first path in sorted order}) of
+    the subfolders of root (mtime: part of the cache key only)."""
+    exact, by_lower = {}, {}
+    for p in sorted(p for p in Path(root).iterdir() if p.is_dir()):
+        exact[p.name] = p
+        by_lower.setdefault(p.name.lower(), p)
+    return exact, by_lower

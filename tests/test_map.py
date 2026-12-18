@@ -413,5 +413,14 @@ with tempfile.TemporaryDirectory() as d:
         refused = "draws" in str(e)
     check("draws below 1 refused", refused)
 
+# papers read from a CSV as text: "0" is no papers; the phi legend has no
+# wide gap before the hatched box
+zero = dict(pair, papers="0")
+check("a pair with papers '0' (text) is an empty cell",
+      "no papers" in heatmap_svg(["a", "b"], [zero], "t"))
+svg = heatmap_svg(["a", "b"], [], "t", measure="phi")
+xs = sorted(float(x) for x in _re.findall(r"<rect x='([\d.]+)' y='[\d.]+' width='14'", svg))
+check("phi legend: the hatched box follows the scale", xs[-1] - xs[-2] < 100, xs[-3:])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

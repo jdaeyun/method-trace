@@ -7,6 +7,17 @@ versions.
 
 ## Unreleased
 
+- Small fixes from a code review: XML table rows and keywords get the
+  same hyphen normalising as the text (on the check sets only context
+  texts changed: Unicode hyphens and minus signs in table rows
+  became "-"); a table nested in a table cell is read once, as the
+  cell's text; LibreOffice is given
+  the supplement's full path and an output folder that exists; the
+  supplements folder is listed once per batch, not once per paper; the
+  rule book fences code with more backticks than the code holds and
+  takes items without a group or a profile without dimensions; the phi
+  heat map has no wide gap before its hatched-cell legend, and a pair
+  read from a CSV with papers "0" is an empty cell.
 - Rule fixes from a code review, each tested alone on the check sets
   with no change in output: `pattern_if_listed` and the reference-list
   check of `reference_pattern` follow the item's `case_sensitive` (they

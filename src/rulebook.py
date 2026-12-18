@@ -167,8 +167,10 @@ def _balanced(text):
 def code(text):
     """Inline code that survives backticks and "|" in the pattern."""
     text = str(text)
-    fence = "``" if "`" in text else "`"
-    pad = " " if fence == "``" else ""
+    # a fence one backtick longer than the longest run in the text
+    longest = max((len(r) for r in re.findall(r"`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    pad = " " if longest else ""
     return f"{fence}{pad}{text}{pad}{fence}"
 
 
@@ -421,7 +423,7 @@ def other_dimensions(profile, notes, items):
         out += [f"### {code(dimension)}", ""]
         if notes.get(("dimensions", dimension)):
             out += [joined(notes[("dimensions", dimension)]), ""]
-        for i, entry in enumerate(profile["dimensions"].get(dimension) or []):
+        for i, entry in enumerate((profile.get("dimensions") or {}).get(dimension) or []):
             path = ("dimensions", dimension, i)
             out.append(f"**{entry['name']}**" + (f": {joined(notes[path])}"
                                                  if notes.get(path) else ""))
@@ -479,12 +481,12 @@ def rulebook(profile_path, items_path):
     for item in items:
         if item.get("status") == "retired":
             continue
-        if item["group"] not in groups:
-            groups.append(item["group"])
+        if item.get("group", "other") not in groups:
+            groups.append(item.get("group", "other"))
     for group in groups:
         out += [f"## {GROUP_TITLES.get(group, group)}", ""]
         for item in items:
-            if item["group"] == group and item.get("status") != "retired":
+            if item.get("group", "other") == group and item.get("status") != "retired":
                 out += item_lines(item, profile, notes)
     out += tool_lines(profile, notes)
     out += other_dimensions(profile, notes, items)

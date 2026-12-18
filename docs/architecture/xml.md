@@ -18,7 +18,9 @@
   subsection in introduction / other / unknown starts methods. Headings in
   the abstract and the back matter do not change the part. Article title
   is part "title". Tables and figures (also those inside a paragraph) go
-  to tables_figures: caption, then one row per table row. References: one
+  to tables_figures: caption, then one row per table row (a table nested
+  in a cell is read once, as that cell's text; rows and keywords get the
+  same hyphen normalising as the text, December 2026). References: one
   row per reference. Europe PMC puts the back matter in the body with
   sec-type (ack, contrib-info, ref-list): handled. Tested with made-up
   papers (`tests/test_xml.py`) and one real file (Thomas & Harden 2008 from

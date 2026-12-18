@@ -89,7 +89,10 @@ of the text and tables.
   comparison sign right before the number, or words before it given as
   the sign (`RELATION_WORDS`: "greater than" >, "at least" >=, "no more
   than" <=, "approximately" ~; December 2026, decision by the user);
-  the relation's words do not count in `window`. Tables: from the cells (whatever
+  the relation's words do not count in `window`. Between the sign (or
+  words) and the number may stand any spaces and numbered citations
+  ("I2 >=   50%", "I2 < [12] 50%"; December 2026, code review: the sign
+  was looked for in the 4 characters before the number only). Tables: from the cells (whatever
   table_text says), a body cell whose heading, row label (not for the
   first column) or own text has the name; sentence rows from table
   cells are marked `in_table` (xml_text, pdf_text float_rows; notes and

@@ -14,6 +14,18 @@ as a starting point for close reading, not as a substitute for it. What
 authors actually did, and how they interpreted their data, needs a
 researcher to read the papers.
 
+**Papers with IMRaD-like sections only.** MethodTrace is written for
+research papers laid out as Introduction, Methods, Results and Discussion
+(IMRaD), or close to it (the Methods after the Discussion, other names for
+the Methods heading). It treats such a paper as semi-structured text:
+headings give the parts and sections, the parts are split into sentences,
+and the words of a field, kept in a YAML profile, are searched in the
+parts that matter (by default the Methods). So the same code can serve
+other fields through other profiles. Papers without these sections
+(essays, commentaries, books, reports with their own layout) are not
+supported; for them the parts are guessed badly and the results should
+not be used.
+
 For some items, the tool's yes / no may be used without a person's check.
 We allow this for an item only after we have measured its recall and
 precision and found them good enough. For the other items, the sentences
@@ -163,6 +175,19 @@ often each item's 1 / 0 agrees with a person who read the paper.
   preregistered on the Open Science Framework (OSF); the link will be
   added here. The results will be published with that evaluation;
   until then the tool reports raw results only.
+
+- **PDF reading is checked against XML.** Papers in PubMed Central's
+  open access subset come as both XML (with tagged sections) and PDF. On
+  such papers the XML stands in for the answer, like labelled data in
+  supervised learning, except that the rules are written and changed by
+  hand: the PDF reader's text, parts and sentences are compared with the
+  XML reader's (`evaluation/structure_vs_xml.py`), the PDF rules are
+  changed where they disagree, and the effect is measured on papers kept
+  apart for the purpose. This is done on papers of two fields published
+  in different journals and layouts: qualitative evidence syntheses
+  (thematic synthesis) and studies that emulate a target trial. How well
+  PDF reading works in other fields, and on PDFs of journals that are
+  not in PubMed Central, has not been measured.
 
 To repeat the development checks on your own annotated papers, see
 "Check a rule change on your check sets" below.

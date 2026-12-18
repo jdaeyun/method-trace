@@ -1,4 +1,5 @@
-"""Tests for evaluation/ (run_sets.py, diff_runs.py, pdf_vs_xml.py), with
+"""Tests for evaluation/ (run_sets.py, diff_runs.py, pdf_vs_xml.py,
+structure_vs_xml.py), with
 made-up papers and a made-up workbook."""
 import contextlib
 import csv
@@ -16,6 +17,7 @@ from diff_runs import cell_changes, row_changes  # noqa: E402
 from make_workbook import make_workbook  # noqa: E402
 from pdf_vs_xml import compare_pair  # noqa: E402
 from run_sets import load_sets, main as run_main  # noqa: E402
+from structure_vs_xml import compare as structure_compare  # noqa: E402
 
 checks = []
 
@@ -189,6 +191,45 @@ with tempfile.TemporaryDirectory() as tmp:
     check("pdf_vs_xml counts (same input: all cells in both)",
           counts["papers"] == 2 and counts["pdf_only"] == counts["xml_only"] == 0
           and counts["both"] > 0 and not one_input, counts)
+
+    # structure_vs_xml: made-up sentence files. The PDF text has the
+    # Methods heading with a section number, a running header, the table
+    # before the Methods instead of after it, and the Results sentence
+    # read as Methods.
+    def sentences(path, rows):
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["page", "part", "section", "is_heading", "sentence"])
+            w.writerows(rows)
+    intro = "Little is known about how reviews report the steps of their analysis in health research."
+    meth = ["Two reviewers screened all titles and abstracts against the inclusion criteria.",
+            "Data were coded line by line and grouped into descriptive themes by the team."]
+    res = "Three analytical themes were developed from the descriptive themes across all studies."
+    table = "Table 1 Characteristics of the included studies by country and year of publication"
+    sentences(tmp / "x.csv", [["", "introduction", "Introduction", "True", "Introduction"],
+                              ["", "introduction", "Introduction", "False", intro],
+                              ["", "methods", "Methods", "True", "Methods"],
+                              ["", "methods", "Methods", "False", meth[0]],
+                              ["", "methods", "Methods", "False", meth[1]],
+                              ["", "results", "Results", "True", "Results"],
+                              ["", "results", "Results", "False", res],
+                              ["", "tables_figures", "Table 1", "False", table]])
+    sentences(tmp / "p.csv", [["1", "introduction", "Introduction", "True", "1 Introduction"],
+                              ["1", "introduction", "Introduction", "False", intro],
+                              ["1", "tables_figures", "Table 1", "False", table],
+                              ["2", "methods", "Methods", "True", "2 Methods"],
+                              ["2", "methods", "Methods", "False", "Journal of Made-up Reviews 2026"],
+                              ["2", "methods", "Methods", "False", meth[0] + " " + meth[1]],
+                              ["2", "methods", "Methods", "False", res]])
+    st = structure_compare(tmp / "x.csv", tmp / "p.csv")
+    check("structure: all running text found, the header is extra",
+          st["body_recall"] == 1.0 and st["body_precision"] < 1.0, st)
+    check("structure: Methods found, Results lost to Methods (parts without order)",
+          st["part_recall_methods"] == 1.0 and st["part_recall_results"] == 0.0
+          and st["part_precision_methods"] < 1.0 and st["methods_pdf"] == "yes", st)
+    check("structure: a numbered PDF heading counts as found, the lost Results heading not; "
+          "a joined sentence lowers sentence_f1",
+          abs(st["headings_found"] - 2 / 3) < 1e-9 and st["sentence_f1"] < 1.0, st)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

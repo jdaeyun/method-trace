@@ -14,6 +14,11 @@ versions.
   right after the part's own heading (Methods after the Discussion).
   Found by comparing PDF with XML reading on papers from other fields;
   on the check sets no cell or hit row changed.
+- `evaluation/structure_vs_xml.py`: PDF reading against XML reading of
+  the same papers without a profile or reference standard (running
+  text, parts, sentence ends, headings), so any paper with both formats
+  can be used to test PDF reading; summary by a column such as the
+  publisher. Test in tests/test_evaluation.py.
 - Remaining medium fixes from a code review:
   - PDF figure and table labels get their line-end hyphens resolved
     like captions (on the check sets one figure label lost a stray

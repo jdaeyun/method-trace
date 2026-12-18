@@ -173,5 +173,18 @@ check("a skipped word holds no hyphen: well-known is two words",
       pattern.search("higher order known theme")
       and not pattern.search("higher order well-known theme"))
 
+# one phrase as text is a list of one; null or a number is refused
+one = expand_phrases({"stages": [{"id": "s", "phrases": "line by line"}],
+                      "dimensions": {"d": [{"name": "x", "phrases": "abc"}]}})
+check("one phrase as text: a list of one",
+      one["stages"][0]["exact_patterns"] == [to_regex("line by line")]
+      and one["dimensions"]["d"][0]["pattern"] == to_regex("abc"), one)
+for bad in (None, 5, ["a", None]):
+    try:
+        expand_phrases({"stages": [{"id": "s", "phrases": bad}]})
+        check(f"stage phrases {bad!r} refused", False)
+    except PhraseError as e:
+        check(f"stage phrases {bad!r} refused", "list of phrases" in str(e), e)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

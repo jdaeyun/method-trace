@@ -80,5 +80,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("load_profile refuses it with the file and the key named",
           "bad.yaml" in message and "lookback_sentence" in message, message)
 
+for bad in (-1, "2", True, 1.5):
+    check(f"lookback_sentences {bad!r} refused",
+          refused({"scope_rules": {"lookback_sentences": bad, "lookahead_sentences": 1}}))
+check("lookahead_sentences 0 accepted",
+      not refused({"scope_rules": {"lookback_sentences": 0, "lookahead_sentences": 0}}))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

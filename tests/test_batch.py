@@ -241,5 +241,11 @@ except ValueError as e:
     refused = "dimension" in str(e)
 check("a match without a dimension is refused", refused)
 
+# match parts: null is no part condition (it raised TypeError)
+from judge import matches  # noqa: E402
+check("match parts null: no part condition",
+      matches({"dimension": "tools", "item": "NVivo", "part": "methods"},
+              {"dimension": "tools", "parts": None}))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

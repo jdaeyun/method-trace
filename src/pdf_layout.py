@@ -185,8 +185,12 @@ def page_lines(textpage):
         while k < min(n, ci + MATCH_AHEAD):
             u, used = unit(k)
             if u == ord(ch) or (u == 2 and ch == "\ufffe"):
-                raw.FPDFText_GetLooseCharBox(textpage.raw, k, ctypes.byref(rect))
-                box = (rect.left, rect.bottom, rect.right, rect.top, k)
+                if raw.FPDFText_GetLooseCharBox(textpage.raw, k, ctypes.byref(rect)):
+                    # in order, whatever the PDF says (left <= right, bottom <= top)
+                    box = (min(rect.left, rect.right), min(rect.bottom, rect.top),
+                           max(rect.left, rect.right), max(rect.bottom, rect.top), k)
+                else:      # no box: the last one (or none), as for a character not matched
+                    box = current[-1][1:5] + (k,) if current else (0.0, 0.0, 0.0, 0.0, k)
                 ci = k + used
                 break
             k += used
@@ -247,9 +251,13 @@ def superscript_text(line):
 
 def char_font(textpage, index):
     import pypdfium2.raw as raw
-    buf = ctypes.create_string_buffer(128)
     flags = ctypes.c_int()
-    raw.FPDFText_GetFontInfo(textpage.raw, index, buf, 128, ctypes.byref(flags))
+    # the length first (0: no font), so a long name is not cut short
+    size = raw.FPDFText_GetFontInfo(textpage.raw, index, None, 0, ctypes.byref(flags))
+    if not size:
+        return None
+    buf = ctypes.create_string_buffer(size)
+    raw.FPDFText_GetFontInfo(textpage.raw, index, buf, size, ctypes.byref(flags))
     return buf.value.decode("latin-1")
 
 
@@ -261,7 +269,7 @@ def line_font(textpage, line):
     if not letters:
         return None
     first = char_font(textpage, letters[0][5])
-    return first if first == char_font(textpage, letters[-1][5]) else None
+    return first if first is not None and first == char_font(textpage, letters[-1][5]) else None
 
 
 def body_size(pages):
@@ -747,7 +755,9 @@ def xy_order(lines):
         if down:
             at = max(down)[1]
             first = [ln for ln in items if ln.right <= at]
-            return cut(first) + cut([ln for ln in items if ln.right > at])
+            rest = [ln for ln in items if ln.right > at]
+            if first and rest:      # (a cut that leaves a part empty would never end)
+                return cut(first) + cut(rest)
         across = gaps([(-ln.top, -ln.bottom) for ln in items], XY_ROW_GAP * size)
         if not across:
             return items
@@ -761,7 +771,8 @@ def xy_order(lines):
 
         at = max(across, key=by_wide)[1]
         first = [ln for ln in items if -ln.bottom <= at]
-        return cut(first) + cut([ln for ln in items if -ln.bottom > at])
+        rest = [ln for ln in items if -ln.bottom > at]
+        return cut(first) + cut(rest) if first and rest else items
 
     return head + cut(flat) + foot + turned
 

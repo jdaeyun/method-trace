@@ -36,7 +36,7 @@ def matches(row, match):
     """Does a hit row belong to an item (its `match` in the items file)?"""
     if row["dimension"] != match["dimension"]:
         return False
-    if "parts" in match and row.get("part") not in match["parts"]:
+    if match.get("parts") is not None and row.get("part") not in match["parts"]:
         return False
     if "item" in match and "use" in match:   # an item at one stage (checking)
         return (row["item"] == match["item"]

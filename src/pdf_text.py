@@ -1084,7 +1084,7 @@ def float_rows(floats, vocab, table_cells=None):
     rows = []
     tables = iter(table_cells) if table_cells is not None else None
     for fl in floats:
-        section = normalise_hyphens(resolve_breaks(fl["label"].replace(BREAK, "-"), vocab))
+        section = normalise_hyphens(resolve_breaks(fl["label"], vocab).replace(BREAK, "-"))
         caption = normalise_hyphens(resolve_breaks(fl["caption"], vocab).replace(BREAK, "-"))
         texts = [(s, False, {}) for _, s in split_sentences(caption)]
         cells = next(tables) if tables is not None and fl["kind"] == "table" else None

@@ -128,7 +128,8 @@ the corpus scripts write store such text as text, not as a formula.
   others corrected (`combined`); their share is drawn from its Jeffreys
   beta in the intervals (superpopulation, decision by the user).
   differences.csv: group minus first
-  group with shared Se / Sp draws. A warning if the accuracy file has
+  group with shared Se / Sp draws (a group with no paper read is named
+  in the note). A warning if the accuracy file has
   fewer than 80 papers (MIN_SAMPLE). cooccurrence_phi(_corrected).svg: phi on
   a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
   (cooccurrence_by.csv; the group is part of the random seed, so each

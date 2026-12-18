@@ -41,7 +41,9 @@ decisions behind these rules are in [scope.md](scope.md).
   An empty list is refused (it would match every sentence).
   matcher.load_profile turns them into patterns (`expand_phrases`) and
   removes the phrase keys, so the matcher is unchanged; a profile
-  without phrases is read exactly as before. Syntax: space = spaces or
+  without phrases is read exactly as before. One phrase may be given
+  as text instead of a list; anything else that is not a list of text
+  is refused. Syntax: space = spaces or
   hyphens, `word*` any ending, `a/b` any one, `[word]` optional, `...`
   up to 5 words in the sentence (`...N`, only between two words that
   must be there; a skipped word holds no hyphen or dash, so

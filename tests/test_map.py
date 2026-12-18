@@ -413,6 +413,16 @@ with tempfile.TemporaryDirectory() as d:
         refused = "draws" in str(e)
     check("draws below 1 refused", refused)
 
+# a group with no paper read: the difference note says so
+tab4 = [dict(paper_id="p1", stage_3="1"), dict(paper_id="p2", stage_3="0"),
+        dict(paper_id="p3", stage_3="")]
+meta4 = {"p1": dict(paper_id="p1", period="1"), "p2": dict(paper_id="p2", period="1"),
+         "p3": dict(paper_id="p3", period="2")}
+d4 = differences(tab4, ["stage_3"], _groups(tab4, meta4, ["period"]), acc3, draws=50)
+d4 = [r for r in d4 if r["group"] == "2"][0]
+check("difference: a group with no paper read is named in the note",
+      "no papers read in group 2" in d4["note"] and "Se + Sp" not in d4["note"], d4["note"])
+
 # papers read from a CSV as text: "0" is no papers; the phi legend has no
 # wide gap before the hatched box
 zero = dict(pair, papers="0")

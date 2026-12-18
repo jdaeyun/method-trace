@@ -7,6 +7,21 @@ versions.
 
 ## Unreleased
 
+- Remaining medium fixes from a code review:
+  - PDF figure and table labels get their line-end hyphens resolved
+    like captions (on the check sets one figure label lost a stray
+    hyphen, "des-criptive"; no cell changed).
+  - pdfium return values are checked: a character without a box takes
+    the one before it, font names are read at full length (unknown
+    when pdfium has none), and boxes are put in order. The XY-cut
+    reading order stops instead of recursing when a cut leaves a part
+    empty.
+  - A match with `parts: null` has no part condition (it raised
+    TypeError); one phrase may be given as text, and other non-lists
+    are refused; `lookback_sentences` / `lookahead_sentences` must be
+    whole numbers >= 0.
+  - make_map: a difference whose group has no paper read says so in
+    its note instead of "Se + Sp <= 1".
 - Small fixes from a code review: XML table rows and keywords get the
   same hyphen normalising as the text (on the check sets only context
   texts changed: Unicode hyphens and minus signs in table rows

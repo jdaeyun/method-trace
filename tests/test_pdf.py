@@ -547,5 +547,11 @@ check("part-heading style: the headings on several pages, not the abstract label
 check("part-heading style: none when every candidate is on one page",
       part_heading_lines(flat[:5], styles[:5]) == {})
 
+# xy_order: a column cut that would leave a part empty (lines with their
+# right edge left of their left edge) ends instead of recursing for ever
+from pdf_layout import Line, xy_order  # noqa: E402
+odd = [Line([("a", 100.0, 700.0, 10.0, 710.0, 0)]), Line([("b", 300.0, 700.0, 50.0, 710.0, 1)])]
+check("xy_order ends with inverted boxes", len(xy_order(odd)) == 2)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

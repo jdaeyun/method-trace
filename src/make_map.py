@@ -207,6 +207,9 @@ def differences(table, columns, groups, accuracy, reference=None, seed=2010, dra
                         dropped[g] += 1
             base_value = values[0][0]
             for g in range(1, len(values)):
+                # a group (or the first) with no paper read has no rate:
+                # say so, not that its draws had Se + Sp <= 1
+                empty = [values[k][0] for k in (0, g) if not counts[k][1] + counts[k][3]]
                 diffs = sorted(sampled[g])
                 pick = (lambda q, d=diffs: d[min(len(d) - 1, int(q * len(d)))]) if diffs else None
                 diff = (point[g] - point[0]) if point[g] is not None and point[0] is not None \
@@ -220,7 +223,9 @@ def differences(table, columns, groups, accuracy, reference=None, seed=2010, dra
                                 note="; ".join(
                                     ["same Se and Sp drawn for both groups; assumes they "
                                      "are the same in every group"]
-                                    + ([f"{dropped[g]} of {draws} draws had Se + Sp <= 1"]
+                                    + ([f"no papers read in group {', '.join(empty)}"]
+                                       if empty else
+                                       [f"{dropped[g]} of {draws} draws had Se + Sp <= 1"]
                                        if dropped[g] else []))))
     return out
 

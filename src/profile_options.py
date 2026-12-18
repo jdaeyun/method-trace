@@ -83,6 +83,13 @@ def check_options(profile):
     if unknown:
         raise ValueError(f"scope_rules has unknown keys: {', '.join(unknown)} "
                          f"(known: {', '.join(SCOPE_RULES)})")
+    for key in ("lookback_sentences", "lookahead_sentences"):
+        if key not in rules:      # (scope_rule names a missing one when it is read)
+            continue
+        value = rules[key]
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError(f"scope_rules.{key} must be a whole number >= 0 "
+                             f"(got {value!r})")
     by_dimension = rules.get("bracket_isolates_negation_dimensions") or {}
     dimensions = set(profile.get("dimensions") or {}) | {"stages"}
     if not isinstance(by_dimension, dict) or any(

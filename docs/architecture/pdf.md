@@ -67,7 +67,10 @@
       tables_figures, section = caption's first line, so cited figures
       are kept as in XML. About 0.3 s per PDF (was 0.07).
     - Headings by font (pdf_layout `line_style`): each line's font
-      (first and last letter, pdfium font name) and size; running-text
+      (first and last letter, pdfium font name, read at its full length;
+      unknown if pdfium has none) and size; character boxes are put in
+      order (left <= right, bottom <= top), and a character without a
+      box takes the one before it; running-text
       style = most characters in long lines of running-text size.
       Used only if >= 2 lines named like a body part are in another
       style (`heading_style`). Then a running-text-style line is not

@@ -210,11 +210,35 @@ with tempfile.TemporaryDirectory() as tmp:
                   and parts.get("The outcome was death within one year.") == "methods", parts)
             check("back matter at the end of the paper stays back matter",
                   parts.get("All authors wrote the paper.") == "back_matter", parts)
+# No "Introduction" heading (stress test, December 2026): with a Methods
+# heading somewhere, the unknown text before the first body part is the
+# introduction; without one it stays unknown (it may be a Methods section
+# with another name).
+UNHEADED = [
+    ["Care at home after a stroke", "Reviews of care at home are few, and none use registries.",
+     "Results", "We found twelve deaths.", "Discussion", "The findings were clear.",
+     "Methods", "We used a cohort of patients."],
+    ["Care at home after a stroke", "Two reviewers screened all records independently.",
+     "Results", "We found twelve studies."],
+]
+with tempfile.TemporaryDirectory() as tmp:
+    found = []
+    for n, page in enumerate(UNHEADED):
+        updf = Path(tmp) / f"unheaded{n}.pdf"
+        make_pdf(updf, [page])
+        found.append({x["sentence"]: x["part"] for x in extract_sentences(updf)})
+check("no Introduction heading: text before Results is the introduction",
+      found[0].get("Reviews of care at home are few, and none use registries.") == "introduction"
+      and found[0].get("We used a cohort of patients.") == "methods", found[0])
+check("no Methods heading anywhere: text before Results stays unknown",
+      found[1].get("Two reviewers screened all records independently.") == "unknown", found[1])
 
 # v0.38: letter-spaced headings, "2 Methods", brackets with "Ltd."
 from pdf_text import common_part, numbered_heading, unspace_heading  # noqa: E402
 check("letter-spaced heading joined", unspace_heading("A B S T R A C T") == "ABSTRACT"
       and common_part("R E S U L T S") == "results")
+check("'Results and findings' starts the results (stress test)",
+      common_part("Results and findings") == "results" and common_part("FINDINGS AND RESULTS") == "results")
 check("mixed-case line not changed", unspace_heading("Data synthesis") == "Data synthesis")
 check("'2 Methods' is a heading", numbered_heading("2 Methods", 1) == ([2], "Methods"))
 check("'7 Holl and Burnett' after section 3 is not", numbered_heading("7 Holl and Burnett", 3) is None)
@@ -560,6 +584,33 @@ with tempfile.TemporaryDirectory() as tmp:
     got_off = {(v["item"], v["value"]) for v in extract_values(off_rows, [], vprof)}
     check("superscripts off: the raised citation is taken as a value (known limit)",
           ("Q", "32") in got_off, got_off)
+
+# A page turned sideways: pdfium can join the running header (across the
+# page) and the table caption (up the page) in one line; the line is split
+# where the text turns, so the caption starts its own line (stress test)
+from pdf_doc import PdfDoc  # noqa: E402
+
+
+def turned(x, y, size, text):
+    """Text set up the page (turned 90 degrees)."""
+    return ("raw", f"BT /F1 {size} Tf 0 1 -1 0 {x} {y} Tm ({text}) Tj ET")
+
+
+TURN_PAGE = [("text", 72, 800, 8, "Made-up et al. Journal (2026) 1:2 Page 5 of 9"),
+             turned(80, 60, 9, "Table 2 Summary of the made-up studies in this review"),
+             turned(100, 60, 8, "Study one      Country A      Interviews"),
+             ("text", 72, 30, 8, "Footer line")]
+with tempfile.TemporaryDirectory() as tmp:
+    tpdf = Path(tmp) / "turned.pdf"
+    make_layout_pdf(tpdf, [TURN_PAGE])
+    doc = PdfDoc(tpdf)
+    try:
+        got = [(ln.angle, ln.text) for ln in doc.lines(0)]
+    finally:
+        doc.close()
+    check("turned page: the header and the caption are split where the text turns",
+          got[0] == (0, "Made-up et al. Journal (2026) 1:2 Page 5 of 9")
+          and got[1][0] == 270 and got[1][1].startswith("Table 2 Summary"), got)
 
 # The part-heading style: the labels of a structured abstract (four parts,
 # all on page 1, one style) must not win over the part headings set in

@@ -7,6 +7,23 @@ versions.
 
 ## Unreleased
 
+- PDF: on a page turned sideways, a running header that pdfium joins
+  to the table caption in one line is split off where the text turns,
+  so the caption is found and the table is no longer read as running
+  text (it often ended up in the Methods). Found by comparing PDF with
+  XML reading on papers from other fields. On the check sets no cell
+  changed; the context text of two unannotated papers lost a header or
+  a side note.
+- PDF: in a paper without an "Introduction" heading that has a Methods
+  heading somewhere, the text before the first body part (title,
+  authors, an abstract without a heading, the introduction) is now part
+  introduction, not unknown, so it is no longer searched with the
+  Methods. On the check sets one cell of an unannotated PDF changed (a
+  hit in the introduction is gone) and one abstract row is gone.
+- "Results and findings" (and "Findings and results") is a common
+  heading name: it starts the results part in PDF and XML. Before, the
+  whole Results of such a paper stayed in the Methods (PDF) or were
+  "other" (XML). On the check sets no cell or hit row changed.
 - PDF: a back-matter heading ("Ethics approval", "Abbreviations") inside
   the introduction, methods or results no longer ends the part for the
   rest of the paper: the next subheading of the paper's own goes back to

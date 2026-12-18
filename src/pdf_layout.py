@@ -199,11 +199,44 @@ def page_lines(textpage):
         current.append((ch,) + tuple(box))
     if current:
         lines.append(current)
-    out = [Line(c) for c in lines]
-    for ln in out:
-        ln.font = line_font(textpage, ln)
-        ln.angle = line_angle(textpage, ln)
+    out = []
+    for chars in lines:
+        for piece in split_turns(textpage, chars):
+            ln = Line(piece)
+            ln.font = line_font(textpage, ln)
+            ln.angle = line_angle(textpage, ln)
+            out.append(ln)
     return out
+
+
+def char_angle(textpage, k):
+    """The turn of character k in degrees (0, 90, 180, 270)."""
+    import math
+    import pypdfium2.raw as raw
+    rad = raw.FPDFText_GetCharAngle(textpage.raw, k)
+    return 0 if rad < 0 else int(round(math.degrees(rad) / 90.0)) % 4 * 90
+
+
+def split_turns(textpage, chars):
+    """The characters of one of pdfium's lines, split where the text
+    turns: on a page turned sideways pdfium can join the running header
+    (across the page) and the first line of the table caption (up the
+    page) in one line, and a caption that does not start its line is not
+    found. Only a line whose first and last characters turn differently
+    is looked at."""
+    marked = [k for k, c in enumerate(chars) if c[5] >= 0 and not c[0].isspace()]
+    if len(marked) < 2 or char_angle(textpage, chars[marked[0]][5]) == \
+            char_angle(textpage, chars[marked[-1]][5]):
+        return [chars]
+    pieces, start, last = [], 0, None
+    for k in marked:
+        a = char_angle(textpage, chars[k][5])
+        if last is not None and a != last:
+            pieces.append(chars[start:k])
+            start = k
+        last = a
+    pieces.append(chars[start:])
+    return [p for p in pieces if "".join(c[0] for c in p).strip()]
 
 
 def line_angle(textpage, line):

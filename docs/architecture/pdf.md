@@ -33,7 +33,9 @@
     be a subsection). Parts: abstract, keywords, introduction, methods,
     results, discussion, back_matter, references, tables_figures, other, or
     unknown before the first heading that sets a part (see `section_part`):
-    - Common heading names (`PARTS`) start their part, numbered or not.
+    - Common heading names (`PARTS`) start their part, numbered or not. "Results and
+      findings" is one of them (XML / PDF stress test, December 2026; the
+      XML reader uses the same names).
     - Numbered headings ("2 | METHOD", "2.4 | Screening", "1. Method") count
       only if the numbers go up in order, so numbered lists are not headings.
       A new numbered top-level section with another name is "methods" if its
@@ -75,6 +77,17 @@
       block). Running headers are never taken. Rows: part
       tables_figures, section = caption's first line, so cited figures
       are kept as in XML. About 0.3 s per PDF (was 0.07).
+    - Lines that turn (pdf_layout `split_turns`, December 2026): on a
+      page turned sideways (a landscape table) pdfium can join the
+      running header, set across the page, and the first line of the
+      table caption, set up the page, in one line. The caption then
+      does not start its line, is not found, and the table is read as
+      running text (often in the Methods). A line whose first and last
+      characters turn differently is split where the turn of the
+      characters changes. Found by comparing PDF with XML reading on
+      papers from other fields (stress test); on the check sets no
+      cell changed (the context of two unannotated papers lost a
+      header or a side note).
     - Headings by font (pdf_layout `line_style`): each line's font
       (first and last letter, pdfium font name, read at its full length;
       unknown if pdfium has none) and size; character boxes are put in
@@ -246,6 +259,14 @@
     - A table of contents line ("Figure 1 ......", "……") does not
       cite a figure (matcher `cited_floats`). A caption's own label
       ("Figure 2", "Figure A1") decides whether it is kept.
+    - A paper without an "Introduction" heading
+      (`mark_unheaded_introduction`): if it has a methods part somewhere
+      and no introduction part, the "unknown" sentences before the first
+      body part (title, authors, an abstract without a heading, the
+      introduction) become "introduction", so they are not searched as
+      if they could be the Methods. Without a Methods heading the text
+      stays "unknown" (it may be a Methods section with another name).
+      XML / PDF stress test, December 2026.
     - An abstract without an "Abstract" heading (`mark_unheaded_abstract`):
       on page 1, before any part, two or more different labels at the
       start of sentences ("Background.", "Methods:") make part abstract

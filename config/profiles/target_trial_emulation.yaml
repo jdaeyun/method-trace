@@ -88,7 +88,7 @@ dimensions:
   # user, December 2026)
   confounding:
     - name: Inverse probability weighting
-      pattern: '\b(inverse[\s-]+probability(\s+of\s+(treatment|censoring|exposure))?\s+weight\w*|IP[TC]?W|stabili[sz]ed\s+weights?|overlap\s+weight\w*)\b'
+      pattern: '\b(inverse[\s-]+probability(\s+of\s+(treatment|censoring|exposure)(\s+(and|or)\s+(treatment|censoring|exposure))?)?\s+weight\w*|IP[TC]?W|stabili[sz]ed\s+weights?|overlap\s+weight\w*)\b'
       case_sensitive: false
     - name: G-methods (g-formula, g-estimation)
       pattern: '\b(parametric\s+)?g[\s-](formula|computation|estimation|methods?)\b'

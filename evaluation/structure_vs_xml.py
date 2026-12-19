@@ -1,6 +1,7 @@
 """PDF reading against XML reading of the same papers: structure only.
 
     python evaluation/structure_vs_xml.py XML_RUN PDF_RUN --out OUT.csv [--by PAPERS.csv COLUMN]
+        [--pdf-group PDF_FOLDER creator|producer]
 
 XML_RUN and PDF_RUN are batch output folders made with --sentences
 --all-parts (OUT/sentences/PAPER.csv). The XML stands in for the answer;
@@ -32,8 +33,12 @@ out) are aligned
 - headings_found: XML headings whose words are a PDF heading too
   (leading section numbers left out).
 
-A summary over papers (median and mean of each share, and how many
-papers are under 0.9) is printed, by the --by column if given (e.g. publisher).
+A summary over papers (median and mean of each share, how many papers
+are under 0.9, and the Methods and Results recall and precision pooled
+over words) is printed, by the --by column if given (e.g. publisher),
+or by the program that made each PDF (--pdf-group: the PDF's Creator or
+Producer, shortened to its name without versions; PAPER.pdf in
+PDF_FOLDER), so weak spots of one layout family can be counted.
 """
 import argparse
 import csv
@@ -152,6 +157,29 @@ def compare(xml_path, pdf_path):
     return out
 
 
+def pdf_maker(path, field):
+    """The program that made a PDF (its Creator or Producer), shortened to
+    the name before the first version number or ";" ("Adobe InDesign",
+    "pdfTeX"); "" if the file or the field is missing."""
+    if not path.exists():
+        return ""
+    import pypdfium2 as pdfium
+    pdf = pdfium.PdfDocument(str(path))
+    try:
+        value = pdf.get_metadata_dict().get(field.capitalize(), "") or ""
+    finally:
+        pdf.close()
+    return short_maker(value)
+
+
+def short_maker(value):
+    """A PDF's Creator or Producer without versions: "Adobe InDesign 15.1
+    (Windows)" and "Adobe InDesign CS5.5" -> "Adobe InDesign",
+    "pdfTeX-1.40.21" -> "pdfTeX"."""
+    name = re.split(r"[;(]|\s+(?=[vV]?\d)|\s+(?:CS|CC)(?:\d|\b)|-(?=\d)", value, maxsplit=1)[0]
+    return name.strip()
+
+
 def summary(rows, label):
     print(f"\n{label}: {len(rows)} papers")
     keys = ["body_recall", "body_precision", "text_recall", "text_precision", "part_agreement", "sentence_f1",
@@ -162,6 +190,13 @@ def summary(rows, label):
         if vals:
             print(f"  {k:26s} median {statistics.median(vals):.3f}  mean {statistics.mean(vals):.3f}"
                   f"  under 0.9: {sum(v < 0.9 for v in vals)}/{len(vals)}")
+    for p in ("methods", "results"):
+        xml = sum(r[f"xml_{p}_words"] for r in rows)
+        pdf = sum(r[f"pdf_{p}_words"] for r in rows)
+        rec = sum((r[f"part_recall_{p}"] or 0) * r[f"xml_{p}_words"] for r in rows)
+        prec = sum((r[f"part_precision_{p}"] or 0) * r[f"pdf_{p}_words"] for r in rows)
+        if xml and pdf:
+            print(f"  {p} pooled over words: recall {rec / xml:.3f}  precision {prec / pdf:.3f}")
     both = sum(r["methods_xml"] == r["methods_pdf"] == "yes" for r in rows)
     print(f"  methods part in both {both}; XML only "
           f"{sum(r['methods_xml'] == 'yes' and r['methods_pdf'] == 'no' for r in rows)}; PDF only "
@@ -175,6 +210,9 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--by", nargs=2, metavar=("PAPERS_CSV", "COLUMN"),
                     help="a CSV with paper_id and a column to group the summary by")
+    ap.add_argument("--pdf-group", nargs=2, metavar=("PDF_FOLDER", "FIELD"),
+                    help="group the summary by the program that made each PDF "
+                         "(FIELD: creator or producer)")
     a = ap.parse_args(argv)
     rows = []
     for x in sorted(Path(a.xml_run, "sentences").glob("*.csv")):
@@ -185,20 +223,29 @@ def main(argv=None):
     if not rows:
         sys.exit("no paper has both a XML and a PDF sentences file")
     group = {}
+    by = None
     if a.by:
         with open(a.by[0], encoding="utf-8-sig", newline="") as f:
             group = {r["paper_id"]: r.get(a.by[1], "") for r in csv.DictReader(f)}
+        by = a.by[1]
+    elif a.pdf_group:
+        if a.pdf_group[1] not in ("creator", "producer"):
+            sys.exit("--pdf-group FIELD must be creator or producer")
+        by = "pdf_" + a.pdf_group[1]
+        group = {r["paper_id"]: pdf_maker(Path(a.pdf_group[0], r["paper_id"] + ".pdf"),
+                                          a.pdf_group[1]) for r in rows}
+    if by:
         for r in rows:
-            r[a.by[1]] = group.get(r["paper_id"], "")
+            r[by] = group.get(r["paper_id"], "")
     with open(a.out, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
     summary(rows, "all")
-    if a.by:
+    if by:
         groups = defaultdict(list)
         for r in rows:
-            groups[r[a.by[1]]].append(r)
+            groups[r[by]].append(r)
         for g, rs in sorted(groups.items(), key=lambda kv: -len(kv[1])):
             summary(rs, g or "(none)")
 

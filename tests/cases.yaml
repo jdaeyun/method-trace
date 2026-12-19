@@ -330,3 +330,5 @@
 - {s: ["Themes were drafted with GPT-5."], items: [LLM chatbot]}
 - {s: ["Themes were drafted with DeepSeek and Llama 3."], items: [LLM chatbot]}
 - {s: ["The perplexity of the model and a llama farm were described."], items: []}
+- {s: ["Children with PDD-NOS were included."], items: []}
+- {s: ["Quality was assessed with the NOS."], items: [Newcastle-Ottawa Scale]}

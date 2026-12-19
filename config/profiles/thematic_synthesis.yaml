@@ -558,7 +558,11 @@ dimensions:
     # external review (0.1.0): tools for quantitative studies and
     # for included reviews, found in unannotated 2016-2020 papers
     - {name: AMSTAR, pattern: '\bAMSTAR(\s*-?\s*2)?\b', case_sensitive: true}
-    - {name: Newcastle-Ottawa Scale, phrases: ["Newcastle Ottawa", "NOS"], case_sensitive: true}
+    - {name: Newcastle-Ottawa Scale, phrases: ["Newcastle Ottawa"], case_sensitive: true}
+    # "NOS" alone also means "not otherwise specified": only near words of
+    # appraisal (idea tried December 2026)
+    - {name: Newcastle-Ottawa Scale, phrases: ["NOS"], case_sensitive: true,
+       near: '\b([Qq]uality|[Aa]pprais\w*|[Ss]cale|[Bb]ias|[Ss]cores?|[Ss]tars?|[Aa]ssess\w*)\b'}
     - {name: QATSDD, phrases: ["QATSDD", "Quality Assessment Tool for Studies with/of Diverse Designs"]}
     - name: Dixon-Woods et al. prompts
       pattern: '\bDixon-?Woods\b[^.;]{0,30}?\b2004\b'

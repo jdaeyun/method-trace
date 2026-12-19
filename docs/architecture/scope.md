@@ -89,7 +89,7 @@ Decisions by the user, December 2026, for the second profile
   assignment, start and end of follow-up, outcomes, causal contrast,
   statistical analysis), time zero aligned with eligibility and
   assignment, a method for confounding (one grouped item), sensitivity
-  analysis, E-value, negative control, data source, registration, code
+  analysis, E-value and negative control (three items), data source, registration, code
   or data availability, a reporting guideline, software. "Labelled as
   target trial emulation" is not an item: it is the inclusion
   criterion.
@@ -98,8 +98,8 @@ Decisions by the user, December 2026, for the second profile
 - Tables cited from the Methods are read (`include_cited_floats:
   [figure, table]`): the protocol is often given as a table, and a
   component given only there counts as reported. A Methods sentence
-  that points to the protocol table (also a supplementary table) makes
-  the protocol-table item found.
+  that points to the protocol table makes the protocol-table item
+  found; a supplementary table counts too.
 - Code and data availability are also read in their own sections
   ("Data availability statement"; `dimension_sections`).
 

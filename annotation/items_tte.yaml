@@ -11,8 +11,9 @@ items:
   group: protocol
   label: Target trial protocol given as a table
   reported_if: A table cited from the Methods sets out the target trial protocol,
-    or its components next to their emulation ("Specification and emulation of the
-    target trial").
+    or its components next to their emulation ("Specification and emulation of
+    the target trial"). A supplementary table counts when the Methods point to it
+    (decision by the user, December 2026).
   not_if: A table of baseline characteristics or results of the emulated trial.
   tool_output: dimension protocol_table
   match:
@@ -174,8 +175,10 @@ items:
 - id: code_or_data_available
   group: transparency
   label: Code or data availability
-  reported_if: The paper says whether its analysis code or data are available (in
-    the Methods or a data / code availability section).
+  reported_if: The paper says whether its analysis code or data are available,
+    in the Methods or in a data / code availability section (that section is
+    read for this item although it is outside the Methods; decision by the user,
+    December 2026).
   tool_output: dimension availability
   match:
     dimension: availability

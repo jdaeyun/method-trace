@@ -10,7 +10,7 @@ How to read it: for each item, *Reported if* and *Not if* are the definition a p
 
 Id `protocol_table`; status active.
 
-**Reported if:** A table cited from the Methods sets out the target trial protocol, or its components next to their emulation ("Specification and emulation of the target trial").
+**Reported if:** A table cited from the Methods sets out the target trial protocol, or its components next to their emulation ("Specification and emulation of the target trial"). A supplementary table counts when the Methods point to it (decision by the user, December 2026).
 
 **Not if:** A table of baseline characteristics or results of the emulated trial.
 
@@ -285,7 +285,7 @@ Any entry of the dimension (see `registration` under Other dimensions): Register
 
 Id `code_or_data_available`; status active.
 
-**Reported if:** The paper says whether its analysis code or data are available (in the Methods or a data / code availability section).
+**Reported if:** The paper says whether its analysis code or data are available, in the Methods or in a data / code availability section (that section is read for this item although it is outside the Methods; decision by the user, December 2026).
 
 **What the tool counts** (dimension `availability`):
 

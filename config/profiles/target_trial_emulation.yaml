@@ -18,7 +18,7 @@ include_cited_floats: [figure, table]
 # Code and data availability are mostly stated in their own section after
 # the Discussion: those sections are read for that dimension too.
 dimension_sections:
-  availability: '^(\d+(\.\d+)*\.?\s*\|?\s*)?\W*((data|code|software|materials?)(\s*(,|and|&)\s*(data|code|software|materials?))*\s+(availability|sharing|access)(\s+statement)?|availability\s+of\s+(data|code)(\s+and\s+(data|code|materials?))*)\b'
+  availability: '^(\d+(\.\d+)*\.?\s*\|?\s*)?\W*((data|code|software|materials?)(\s*(,\s*and|,|and|&|/)\s*(data|code|software|materials?))*\s+(availability|sharing|access)(\s+statement)?|availability\s+of\s+(data|code)((\s*,\s*and|\s*,|\s+and|\s*/)\s*(data|code|materials?))*)\b'
 
 scope_rules:
   lookback_sentences: 2

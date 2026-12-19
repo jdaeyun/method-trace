@@ -16,7 +16,8 @@ versions.
     a quote, bracket or citation after the full stop counts as
     finished; the check for a later body heading skips lines that do
     not start with a capital or number and stops at the references.
-  - Values: a lone "=" before a number is read as the relation.
+  - Values: the "=" of a ">=" or "<=" cut by the search window is no
+    longer read as "=".
   - Target trial emulation (draft) word lists: code and data
     availability ignore negation ("data are not publicly available"
     is a statement of availability); the protocol table also counts

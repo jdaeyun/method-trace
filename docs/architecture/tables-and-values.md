@@ -92,8 +92,9 @@ of the text and tables.
   the relation's words do not count in `window`. Between the sign (or
   words) and the number may stand any spaces and numbered citations
   ("I2 >=   50%", "I2 < [12] 50%"; December 2026, code review: the sign
-  was looked for in the 4 characters before the number only). A lone "=" counts as a sign too ("I2 = 50%"); it is not taken
-  from "<=" or ">=" (code review 9). Tables: from the cells (whatever
+  was looked for in the 4 characters before the number only). An "=" is not read as the sign when it is the second half of
+  "<=" or ">=" and the search window starts between the two
+  characters (code review 9). Tables: from the cells (whatever
   table_text says), a body cell whose heading, row label (not for the
   first column) or own text has the name (a numbered citation in the
   cell, "[12] 75", is not its value, as in the text; December 2026,

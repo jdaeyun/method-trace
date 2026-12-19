@@ -7,6 +7,10 @@ versions.
 
 ## Unreleased
 
+- Publishing: `.github/workflows/publish.yml` puts each GitHub release
+  on PyPI as `methodtrace` by trusted publishing (a manual run goes to
+  TestPyPI). pyproject.toml gains the project links; the README links
+  are full GitHub addresses, so they work on the PyPI page.
 - PDF reading (each tried on its own on the stress test and the check
   sets; no cell changed on the check sets):
   - A run-in heading in another font than the text after it ("Data

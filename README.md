@@ -44,7 +44,7 @@ the other items, the sentences are shown and a person decides.
 > Until the accuracy is measured on new papers, a person must check every
 > result, the 1 / 0 judgements of `batch` included, against the evidence
 > sentences. "No hit" does not mean "not reported".
-> Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+> Changes are listed in [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
 
 ## What it can do now
 
@@ -105,7 +105,7 @@ table rows). Use
 
 First profile: thematic synthesis (Thomas & Harden 2008). The rules
 are in a YAML profile and `annotation/items.yaml`; to read them, see the
-[rule book](docs/rulebook.md): for each item, the definition a person
+[rule book](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook.md): for each item, the definition a person
 uses next to what the tool counts (its patterns split into their
 alternatives, its conditions, and the notes on why). It is made from the
 two files (`methodtrace rulebook`), so it always shows the rules in use;
@@ -124,7 +124,7 @@ have not been evaluated. The profile names its own items file
 
     methodtrace batch target_trial_emulation papers/ --out results/
 
-Its rule book is [docs/rulebook_tte.md](docs/rulebook_tte.md).
+Its rule book is [docs/rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md).
 
 Rules can also be written as phrases instead of regular expressions.
 An entry of the profile lists them under `phrases` (and `unless_phrases`,
@@ -151,7 +151,7 @@ checked like any other.
 
 ## Try it
 
-[examples/](examples/README.md) has four made-up papers (written for the
+[examples/](https://github.com/jdaeyun/method-trace/blob/main/examples/README.md) has four made-up papers (written for the
 example, not real studies) and made-up reference values. Its README
 walks through the whole flow: run the tool on the papers, fill in a
 reference-standard workbook, compare, and make the map. One paper shows
@@ -772,7 +772,7 @@ copied from papers, to this repository.
 
 ## How it is built
 
-[docs/architecture](docs/architecture/README.md) describes the code:
+[docs/architecture](https://github.com/jdaeyun/method-trace/blob/main/docs/architecture/README.md) describes the code:
 the pipeline from a paper to the map, every module, the decisions on
 what counts, and the known limits.
 

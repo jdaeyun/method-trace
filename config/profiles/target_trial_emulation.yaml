@@ -154,7 +154,7 @@ dimensions:
   # Software for the analysis named
   software:
     - name: R
-      pattern: '\bR\s+(version|software|v?\d+\.\d+|statistical|package|Core|Foundation|environment|programming|language|\(R\s+Foundation|\(version)|\bRStudio\b|\bR\s*\(v'
+      pattern: '\bR\s+(version|software|v?\d+\.\d+|statistical|package|Core|Foundation|environment|programming|language|\(R\s+Foundation|\(version)|\bRStudio\b|\bR\s*\(v|\bR,\s+(version\s+)?v?\d+\.\d+|\bR\s*\(\d+\.\d+\.\d+'
       case_sensitive: true
     - {name: SAS, pattern: '\bSAS\b', case_sensitive: true}
     - {name: Stata, pattern: '\b(Stata|STATA)\b', case_sensitive: true}

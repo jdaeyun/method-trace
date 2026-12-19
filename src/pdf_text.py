@@ -171,6 +171,9 @@ SUPERSCRIPT = (r"(?:(?<=[A-Za-z)][.!?])(?:\d{1,3}(?:[,–-]\d{1,3})*"
 SENTENCE_END = re.compile(r"[.!?][\"')\]’”]*" + SUPERSCRIPT +
                           r"\s+(?!\[\d)(?=[\"'(\[‘“]?[A-Z0-9])")
 ENDS_SENTENCE = re.compile(r"[.!?:][\"')\]’”]*" + SUPERSCRIPT + r"$")
+# ... a finished sentence (no colon): quotes, brackets and citations after
+# the full stop allowed ('."', ".[12]", ".¹²")
+FINISHED = re.compile(r"[.!?][\"')\]’”]*" + SUPERSCRIPT + r"$")
 # First parts of words that are usually written with a hyphen
 HYPHEN_PREFIXES = {"self", "non", "meta", "semi", "multi", "cross", "quasi", "well"}
 # Second parts of words that are usually written with a hyphen
@@ -632,6 +635,10 @@ def later_body_heading(flat, i, part):
     back-matter heading at i a note inside the body (INTERRUPTED_PARTS)."""
     later = set(BODY_ORDER[BODY_ORDER.index(part) + 1:])
     for _, line in flat[i + 1:]:
+        if REFERENCE_TITLES.match(unspace_heading(line)):
+            return False        # the reference list: the paper's end
+        if not line[:1].isupper() and not line[:1].isdigit():
+            continue            # a heading starts with a capital or a number
         numbered = chain_candidate(line)
         title = numbered[1] if numbered else line
         if common_part(title) in later:
@@ -715,6 +722,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     resume = None  # the part a back-matter heading inside the body interrupted
     part_from = 0  # the line where the current part started
     resume_page = None  # the page of that back-matter heading
+    resume_section = ""  # the section that heading interrupted
     pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading)
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
@@ -752,6 +760,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                                               buffer, styled, len(pages), outline)
             if heading:
                 flush()
+                section_before = section
                 section = normalise_hyphens(line)
                 if is_refs:
                     in_references, part = True, "references"
@@ -770,7 +779,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                             and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):
                         # "Ethics approval" or "Abbreviations" inside the
                         # Methods: a box or note, not the end of the paper
-                        resume, resume_page = before, page
+                        resume, resume_page, resume_section = before, page, section_before
                     elif resume and part == "back_matter" and not named:
                         # The next subheading of the paper's own goes back
                         # to the part before the note ("Study design")
@@ -786,9 +795,10 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
             # A box of abbreviations or a note set beside the running
             # text ends with its page; the sentence running on from it
             # is the part's own (a finished sentence stays in the box)
-            if re.search(r"[.!?]\d*$", buffer):
+            if FINISHED.search(buffer.rstrip()):
                 flush()
             part, resume = resume, None
+            section = resume_section    # and the section it interrupted
         if (buffer and list_break(flat, flat_styles, i, buffer_marker)):
             # A list item without a full stop ends here: the next item,
             # or the running text after the list

@@ -121,11 +121,15 @@ dimensions:
       pattern: '\b(pre-?registered|(study|protocol|analysis|analyses|emulation|plan)\s+(was\s+|were\s+|has\s+been\s+)?(prospectively\s+)?registered|(this|our|the\s+present)\s+([\w-]+\s+){0,2}(was|is|has\s+been)\s+(prospectively\s+)?registered|registration\s+(number|no\.?|ID)|(published|registered)\s+(study\s+)?protocol|protocol\s+(was\s+|has\s+been\s+)?(published|registered|pre-?registered))\b'
       unless: '\bnot\s+(been\s+)?(pre-?|prospectively\s+)?registered\b|\btrials?\s+registered\s+(in|at|on)\b'
 
-  # Code or data availability
+  # Code or data availability. The item counts a statement either way
+  # ("data are not publicly available", "code is not shared"), so the
+  # negation is part of the item and not checked
   availability:
     - name: Code available
+      ignore_negation: true
       pattern: '\b((analytic(al)?|statistical|analysis|R|SAS|Stata|computer|source)\s+)?(code|codes|scripts?|syntax)\b[^.;]{0,80}\b(available|GitHub|repository|shared|request|provided|Zenodo|OSF)\b|github\.com'
     - name: Data available
+      ignore_negation: true
       pattern: '\bdata\s+(are|is|will\s+be|can\s+be|may\s+be)\s+(publicly\s+|openly\s+|freely\s+)?(available|accessible|shared|obtained)\b|\bdata\b[^.;]{0,60}\b(up)?on\s+(reasonable\s+)?request\b|\bdata\s+(sharing|availability)\b|\bdata\b[^.;]{0,40}\b(cannot|can\s+not|could\s+not)\s+be\s+(shared|made\s+available)\b|\bnot\s+publicly\s+available\b|\bopen\s+access\s+repository\b|\bindividual[\s-]level\s+data\s+are\s+not\b'
 
   # A reporting guideline cited

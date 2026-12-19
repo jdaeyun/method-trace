@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- make_map: `--ppi` writes rates_ppi.csv, each item's rate by
+  prediction-powered inference (PPI++) from the tool and the judged
+  papers of `--reference`, which must be a random sample of the papers
+  mapped; no Se / Sp from another sample is assumed. `--dsl` writes
+  dsl_input.csv (one row per paper: reference and tool values,
+  labelled, sample_prob) for regressions with design-based supervised
+  learning. New module `src/ppi.py`.
 - Rule fixes after code review 9, each tested on its own:
   - Negation: after a break with a comma, the text after runs on over
     a bare " and " to the next comma break ("Grey literature was not

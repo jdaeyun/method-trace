@@ -590,6 +590,17 @@ papers not linked are counted in a warning. With `--by`,
 group's, with an interval in which both groups share the same Se and
 Sp: compare periods with it, not by whether two rate intervals overlap.
 The `ppv` column is the evaluation sample's PPV in every group.
+With `--reference` and `--ppi`, `rates_ppi.csv` gives each item's rate
+by prediction-powered inference: the tool's values on the papers nobody
+judged, corrected by how the tool differed from the reference on the
+judged ones. It does not assume that Se and Sp carry over from another
+sample, but the judged papers must be a random sample of the papers in
+the table (not tuning papers). `--dsl` writes `dsl_input.csv` (one row
+per paper: reference and tool values, `labelled`, `sample_prob`, the
+`--papers` columns) for regressions with design-based supervised
+learning (the `dsl` R package); give `--sample-prob` or
+`--sample-prob-column` if the papers were not chosen with equal
+probability.
 `cooccurrence_phi.svg` shows phi on a diverging scale (blue: together
 more often than if independent; red: less), which does not follow each
 item's own rate as the share of both does. `--cooccurrence-by

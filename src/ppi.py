@@ -1,0 +1,143 @@
+"""Rates from the tool and a random sample of hand-judged papers:
+prediction-powered inference (PPI++), and the input for design-based
+supervised learning (DSL). Used by src/make_map.py; standard library only.
+
+PPI (Angelopoulos et al. 2023, Science; PPI++, Angelopoulos, Duchi and
+Zrnic 2023): the share of papers that report an item is estimated from
+the tool's values on the papers nobody judged (U, N papers) and the
+reference values of a random sample of papers (L, n papers) where the
+tool's values are known too:
+
+    rate = lam * mean_U(tool) + mean_L(reference - lam * tool)
+
+The second term corrects the tool's error as measured on the sample
+itself, so no Se / Sp has to hold for other papers; it only needs L to
+be a random sample of the same papers as U. lam (power tuning, kept
+within 0 and 1) makes the interval no wider than with L alone (lam = 0
+is the sample's own rate); with a tool that agrees with the reference,
+lam is near 1 and the interval is narrower. 95% interval: normal,
+
+    var = lam^2 * var_U(tool) / N + var_L(reference - lam * tool) / n,
+
+kept within 0 and 1. The rate is that of the population the papers come
+from (superpopulation), as the Rogan-Gladen rates of make_map.
+
+DSL (Egami et al. 2023, NeurIPS): regressions on such data (rate by year,
+by journal) need, for each paper, the tool's value, the reference value
+where a person judged it, and the probability that the paper was chosen
+to be judged. dsl_rows gives that table (one row per paper) for the
+`dsl` R package or other tools; the tool itself fits no regression.
+"""
+import math
+
+Z = 1.959963984540054
+MIN_LABELLED = 10   # fewer judged papers in a group: no PPI rate
+
+
+def _mean(xs):
+    return sum(xs) / len(xs)
+
+
+def _var(xs):
+    """Sample variance (n - 1); 0 for fewer than 2 values."""
+    if len(xs) < 2:
+        return 0.0
+    m = _mean(xs)
+    return sum((x - m) ** 2 for x in xs) / (len(xs) - 1)
+
+
+def _cov(xs, ys):
+    if len(xs) < 2:
+        return 0.0
+    mx, my = _mean(xs), _mean(ys)
+    return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / (len(xs) - 1)
+
+
+def ppi_mean(labelled, unlabelled):
+    """PPI++ estimate of a mean. labelled: [(reference, tool)] for the
+    judged papers; unlabelled: [tool] for the others. Returns dict(rate,
+    ci_low, ci_high, lam, n, N, sample_rate, sample_ci_low,
+    sample_ci_high, gain) or None if there are fewer than MIN_LABELLED
+    judged papers. sample_rate is the judged papers' own rate (normal
+    interval, for comparison); gain = how many times more judged papers
+    the sample alone would need for the same width (1 = no gain)."""
+    n, big_n = len(labelled), len(unlabelled)
+    if n < MIN_LABELLED:
+        return None
+    y = [float(a) for a, _ in labelled]
+    f_l = [float(b) for _, b in labelled]
+    f_u = [float(b) for b in unlabelled]
+    if big_n:
+        var_f = _var(f_l + f_u)
+        lam = _cov(y, f_l) / ((1 + n / big_n) * var_f) if var_f > 0 else 0.0
+        lam = min(1.0, max(0.0, lam))
+    else:
+        lam = 0.0
+    rect = [a - lam * b for a, b in zip(y, f_l)]
+    rate = (lam * _mean(f_u) if big_n else 0.0) + _mean(rect)
+    var = (lam * lam * _var(f_u) / big_n if big_n else 0.0) + _var(rect) / n
+    half = Z * math.sqrt(var)
+    sample = _mean(y)
+    sample_var = _var(y) / n
+    s_half = Z * math.sqrt(sample_var)
+    return dict(rate=rate, ci_low=max(0.0, rate - half), ci_high=min(1.0, rate + half),
+                lam=lam, n=n, N=big_n, sample_rate=sample,
+                sample_ci_low=max(0.0, sample - s_half), sample_ci_high=min(1.0, sample + s_half),
+                gain=(sample_var / var) if var > 0 else None)
+
+
+def split_values(pids, rows_by_id, column, reference):
+    """(labelled, unlabelled) of one column over the papers pids:
+    labelled = [(reference, tool)] for papers with both values, unlabelled
+    = [tool] for papers with only the tool's value. A judged paper the
+    tool could not read is left out (its tool value is missing)."""
+    labelled, unlabelled = [], []
+    for p in pids:
+        tool = rows_by_id[p].get(column)
+        if tool not in ("0", "1"):
+            continue
+        ref = reference.get(p, {}).get(column)
+        if ref in ("0", "1"):
+            labelled.append((int(ref), int(tool)))
+        else:
+            unlabelled.append(int(tool))
+    return labelled, unlabelled
+
+
+def dsl_rows(table, columns, reference, meta=None, sample_prob=None, prob_column=None):
+    """One row per paper: paper_id, labelled (1 / 0), sample_prob, for
+    each column COL the reference value (COL, empty where nobody judged
+    the paper) and the tool's value (COL_pred), then the --papers
+    columns. sample_prob: the probability a paper was chosen to be judged,
+    from prob_column of meta, else the number sample_prob, else the
+    judged share of the papers (simple random sample). Returns (rows,
+    header, note)."""
+    meta = meta or {}
+    ids = [r["paper_id"] for r in table]
+    judged = [p for p in ids if p in reference]
+    if prob_column:
+        note = f"sample_prob from the column {prob_column} of --papers"
+    elif sample_prob is not None:
+        note = f"sample_prob {sample_prob} for every paper (given)"
+    else:
+        sample_prob = len(judged) / len(ids) if ids else 0.0
+        note = (f"sample_prob {sample_prob:.6g} for every paper: {len(judged)} judged of "
+                f"{len(ids)} (assumes a simple random sample; give --sample-prob or "
+                "--sample-prob-column otherwise)")
+    extra = [c for c in (next(iter(meta.values())) if meta else {}) if c != "paper_id"]
+    header = (["paper_id", "labelled", "sample_prob"]
+              + [x for c in columns for x in (c, c + "_pred")] + extra)
+    rows = []
+    for r in table:
+        p = r["paper_id"]
+        m = meta.get(p, {})
+        prob = m.get(prob_column, "") if prob_column else sample_prob
+        row = dict(paper_id=p, labelled=1 if p in reference else 0, sample_prob=prob)
+        for c in columns:
+            ref = reference.get(p, {}).get(c, "")
+            row[c] = ref if ref in ("0", "1") else ""
+            row[c + "_pred"] = r.get(c, "") if r.get(c) in ("0", "1") else ""
+        for c in extra:
+            row[c] = m.get(c, "")
+        rows.append(row)
+    return rows, header, note

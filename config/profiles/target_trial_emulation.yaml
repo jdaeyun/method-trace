@@ -50,8 +50,11 @@ dimensions:
     # words are also Methods headings ("Specification of the target
     # trial").
     - name: Protocol table cited
-      pattern: '\b(protocols?|specif\w+|components?|elements?|emulat\w+)\b[^.]{0,120}?\b(e?Tables?|TABLES?)\s*(S|A|e)?\d|\b(e?Tables?|TABLES?)\s*(S|A|e)?\d+\b[^.]{0,80}?\b(protocols?|specif\w+|components?)\b'
+      pattern: '\b(protocols?|specif\w+|components?|elements?|emulat\w+)\b[^.]{0,120}?\b(e?Tables?|TABLES?)\s*(S|A|e)?\d|\b(e?Tables?|TABLES?)\s*(S|A|e)?\d+\b[^.]{0,80}?\b(protocols?|specif\w+|components?|elements?|emulat\w+)\b'
       near: '\btarget[\s-]+trials?\b|\bemulat'
+      # a table of baseline characteristics of the emulated trial is not the
+      # protocol (items_tte.yaml, not_if)
+      unless: '\bbaseline\s+characteristics\b'
 
   # The components of the protocol, one item each
   protocol:

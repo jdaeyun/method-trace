@@ -317,6 +317,8 @@
 - {s: ["The licence was not renewed, so coding was done by hand."], items: [Manual], negation: false}
 - {s: ["Disagreements were resolved by discussion, and where no agreement was reached a third reviewer decided."], items: [Discussed, Third person], negation: false}
 - {s: ["We did not use NVivo, Atlas.ti, and MAXQDA."], items: [NVivo, ATLAS.ti, MAXQDA], negation: true}
+# the clause after ", and" may start with names joined by " and " (review 9)
+- {s: ["Grey literature was not searched, and NVivo and EndNote were used for coding."], items: [NVivo, EndNote], negation: false}
 # a list break before the clause break does not hide it: the text before
 # a break reaches back to the last break kept
 - {s: ["Two reviewers screened the titles and abstracts independently and excluded those that did not meet the criteria."], items: [Independent], negation: false}

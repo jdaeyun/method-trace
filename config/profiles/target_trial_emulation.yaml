@@ -21,7 +21,7 @@ include_cited_floats: [figure, table]
 # Code and data availability are mostly stated in their own section after
 # the Discussion: those sections are read for that dimension too.
 dimension_sections:
-  availability: '^(\d+(\.\d+)*\.?\s*\|?\s*)?\W*((data|code|software|materials?)(\s*(,|and|&)\s*(data|code|software|materials?))*\s+(availability|sharing|access)(\s+statement)?|availability\s+of\s+(data|code)(\s+and\s+(data|code|materials?))*)\b'
+  availability: '^(\d+(\.\d+)*\.?\s*\|?\s*)?\W*((data|code|software|materials?)(\s*(,\s*and|,|and|&|/)\s*(data|code|software|materials?))*\s+(availability|sharing|access)(\s+statement)?|availability\s+of\s+(data|code)((\s*,\s*and|\s*,|\s+and|\s*/)\s*(data|code|materials?))*)\b'
 
 scope_rules:
   lookback_sentences: 2
@@ -53,8 +53,11 @@ dimensions:
     # words are also Methods headings ("Specification of the target
     # trial").
     - name: Protocol table cited
-      pattern: '\b(protocols?|specif\w+|components?|elements?|emulat\w+)\b[^.]{0,120}?\b(e?Tables?|TABLES?)\s*(S|A|e)?\d|\b(e?Tables?|TABLES?)\s*(S|A|e)?\d+\b[^.]{0,80}?\b(protocols?|specif\w+|components?)\b'
+      pattern: '\b(protocols?|specif\w+|components?|elements?|emulat\w+)\b[^.]{0,120}?\b(e?Tables?|TABLES?)\s*(S|A|e)?\d|\b(e?Tables?|TABLES?)\s*(S|A|e)?\d+\b[^.]{0,80}?\b(protocols?|specif\w+|components?|elements?|emulat\w+)\b'
       near: '\btarget[\s-]+trials?\b|\bemulat'
+      # a table of baseline characteristics of the emulated trial is not the
+      # protocol (items_tte.yaml, not_if)
+      unless: '\bbaseline\s+characteristics\b'
 
   # The components of the protocol, one item each
   protocol:
@@ -88,14 +91,18 @@ dimensions:
   # user, December 2026)
   confounding:
     - name: Inverse probability weighting
-      pattern: '\b(inverse[\s-]+probability(\s+of\s+(treatment|censoring|exposure))?\s+weight\w*|IP[TC]?W|stabili[sz]ed\s+weights?|overlap\s+weight\w*)\b'
+      pattern: '\b(inverse[\s-]+probability(\s+of\s+(treatment|censoring|exposure)(\s+(and|or)\s+(treatment|censoring|exposure))?)?\s+weight\w*|IP[TC]?W|stabili[sz]ed\s+weights?|overlap\s+weight\w*)\b'
       case_sensitive: false
     - name: G-methods (g-formula, g-estimation)
       pattern: '\b(parametric\s+)?g[\s-](formula|computation|estimation|methods?)\b'
     - name: Propensity score
       pattern: '\bpropensity[\s-]+scores?\b'
+    # "matched" also means "agreed with": not the strategy that matched
+    # their data, criteria that matched the trial, or predictive mean
+    # matching (an imputation method)
     - name: Matching
       pattern: '\b(matched|matching)\b'
+      unless: '\bpredictive\s+mean\s+matching\b|\b(that|which)\s+(best\s+)?matched\s+(their|the|its)\b|\b(criteria|strategy|strategies|definitions?)\s+matched\b'
     - name: Clone-censor-weight
       pattern: '\b(clon(e|es|ed|ing)|clone[\s-]+censor[\s-]+weight\w*)\b'
     - name: Targeted maximum likelihood
@@ -124,17 +131,23 @@ dimensions:
       pattern: '\b(pre-?registered|(study|protocol|analysis|analyses|emulation|plan)\s+(was\s+|were\s+|has\s+been\s+)?(prospectively\s+)?registered|(this|our|the\s+present)\s+([\w-]+\s+){0,2}(was|is|has\s+been)\s+(prospectively\s+)?registered|registration\s+(number|no\.?|ID)|(published|registered)\s+(study\s+)?protocol|protocol\s+(was\s+|has\s+been\s+)?(published|registered|pre-?registered))\b'
       unless: '\bnot\s+(been\s+)?(pre-?|prospectively\s+)?registered\b|\btrials?\s+registered\s+(in|at|on)\b'
 
-  # Code or data availability
+  # Code or data availability. The item counts a statement either way
+  # ("data are not publicly available", "code is not shared"), so the
+  # negation is part of the item and not checked
   availability:
     - name: Code available
+      ignore_negation: true
       pattern: '\b((analytic(al)?|statistical|analysis|R|SAS|Stata|computer|source)\s+)?(code|codes|scripts?|syntax)\b[^.;]{0,80}\b(available|GitHub|repository|shared|request|provided|Zenodo|OSF)\b|github\.com'
     - name: Data available
+      ignore_negation: true
       pattern: '\bdata\s+(are|is|will\s+be|can\s+be|may\s+be)\s+(publicly\s+|openly\s+|freely\s+)?(available|accessible|shared|obtained)\b|\bdata\b[^.;]{0,60}\b(up)?on\s+(reasonable\s+)?request\b|\bdata\s+(sharing|availability)\b|\bdata\b[^.;]{0,40}\b(cannot|can\s+not|could\s+not)\s+be\s+(shared|made\s+available)\b|\bnot\s+publicly\s+available\b|\bopen\s+access\s+repository\b|\bindividual[\s-]level\s+data\s+are\s+not\b'
 
   # A reporting guideline cited
   guidelines:
     - name: TARGET
-      pattern: '\bTARGET\b(?=[^.;]{0,40}\b(guideline|statement|checklist|reporting|framework))|Transparent\s+Reporting\s+of\s+Observational\s+Studies\s+Emulating\s+a\s+Target\s+Trial'
+      # the acronym in capitals, the words after it in any case ("TARGET
+      # Statement", "TARGET guideline")
+      pattern: '\bTARGET\b(?=(?i:[^.;]{0,40}\b(guideline|statement|checklist|reporting|framework)))|Transparent\s+Reporting\s+of\s+Observational\s+Studies\s+Emulating\s+a\s+Target\s+Trial'
       case_sensitive: true
     - {name: STROBE, phrases: ["STROBE", "Strengthening the Reporting of Observational Studies in Epidemiology"]}
     - name: RECORD
@@ -144,7 +157,7 @@ dimensions:
   # Software for the analysis named
   software:
     - name: R
-      pattern: '\bR\s+(version|software|v?\d+\.\d+|statistical|package|Core|Foundation|environment|programming|language|\(R\s+Foundation|\(version)|\bRStudio\b|\bR\s*\(v'
+      pattern: '\bR\s+(version|software|v?\d+\.\d+|statistical|package|Core|Foundation|environment|programming|language|\(R\s+Foundation|\(version)|\bRStudio\b|\bR\s*\(v|\bR,\s+(version\s+)?v?\d+\.\d+|\bR\s*\(\d+\.\d+\.\d+'
       case_sensitive: true
     - {name: SAS, pattern: '\bSAS\b', case_sensitive: true}
     - {name: Stata, pattern: '\b(Stata|STATA)\b', case_sensitive: true}

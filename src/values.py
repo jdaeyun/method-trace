@@ -75,7 +75,9 @@ VALUE_BEFORE = re.compile(r"(?<![\w.])(\d+(?:[.·]\d+)?)\s?%?\s*$")
 # Between the sign (or words) and the number only spaces and numbered
 # citations ("I2 < [12] 50%", "I2 >=   50%")
 RELATION_GAP = r"(?:\s|\[\s*\d+(?:\s*[,\u2013\u2014-]\s*\d+)*\s*\])"
-RELATION = re.compile(r"(<=|>=|[<>\u2264\u2265=\u2248~])" + RELATION_GAP + "*$")
+# "=" not as the second half of ">=" or "<=" (the window may start
+# between the two characters; search with pos sees the one before)
+RELATION = re.compile(r"(<=|>=|[<>\u2264\u2265\u2248~]|(?<![<>])=)" + RELATION_GAP + "*$")
 # the same in words, as the sign they stand for; longer phrases first
 # (the earliest start wins: "no less than" before "less than")
 RELATION_WORDS = [

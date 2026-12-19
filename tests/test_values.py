@@ -216,6 +216,10 @@ for text, want in (("I2 >=   50%", ">="), ("I2 < [12] 50%", "<"), ("x>=5", ">=")
                    ("I2 = 50%", "=")):
     got = relation(text, text.rindex("5"))
     check(f"relation of {text!r}", got == want, got)
+# the 60-character window starts between ">" and "=": not read as "="
+split = "I2 >=" + " " * 59 + "50%"
+got = relation(split, split.rindex("5"))
+check("relation: '=' of a '>=' cut by the window is not '='", got != "=", got)
 cited = dict(table="Table 3", page=6, caption="", cells=[
     cell(1, 1, "Outcome", "header"), cell(1, 2, "I2 (%)", "header"),
     cell(2, 1, "Pain", label="Pain"), cell(2, 2, "[12] 75", header="I2 (%)", label="Pain")])

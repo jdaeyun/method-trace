@@ -46,6 +46,21 @@ CASES = [
     ("The analysis code is available on GitHub.",
      {("availability", "Code available")}),
     ("Data were available from 2007 to 2018.", set()),
+    # a statement that data or code are not shared counts (the item is
+    # whether availability is stated), so the negation is not checked
+    ("Individual-level data are not publicly available because of privacy rules.",
+     {("availability", "Data available")}),
+    ("Analysis code is not available.", {("availability", "Code available")}),
+    ("The study is reported following the TARGET Statement.", {("guidelines", "TARGET")}),
+    ("Table 1 summarizes the emulated target trial.", {("protocol_table", "Protocol table cited")}),
+    ("Table 1 shows baseline characteristics of patients in the emulated target trial.", set()),
+    ("Eligible individuals were assigned at baseline to the treatment strategy that matched "
+     "their data.", {("protocol", "Treatment strategies"), ("protocol", "Eligibility criteria")}),
+    ("Missing covariates were imputed by predictive mean matching.", set()),
+    ("We used inverse probability of treatment and censoring weights.",
+     {("confounding", "Inverse probability weighting")}),
+    ("All analyses were performed using R, version 4.4.0.", {("software", "R")}),
+    ("Analyses were done in R (4.3.1).", {("software", "R")}),
     ("The study is reported following the STROBE guidelines.",
      {("guidelines", "STROBE")}),
     ("Analyses were done in R version 4.3.1 and SAS 9.4.",
@@ -55,7 +70,8 @@ CASES = [
 failed = 0
 for sentence, want in CASES:
     rows = search([sentence], profile, sections=["Methods"], parts=["methods"])
-    got = {(r["dimension"], r["item"]) for r in rows}
+    # rows marked as a possible negation do not count (as in judge.py)
+    got = {(r["dimension"], r["item"]) for r in rows if not r.get("negation_suspected")}
     if got != want:
         failed += 1
         print(f"NG {sentence} -> {sorted(got)} (want {sorted(want)})")

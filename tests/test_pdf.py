@@ -218,11 +218,28 @@ with tempfile.TemporaryDirectory() as tmp:
                      "Abbreviations", "IPW inverse probability weighting."],
                     ["The outcome was death within one year.", "Results", "We found twelve deaths.",
                      "Acknowledgements", "We thank the staff."]])
-    parts = {x["sentence"]: x["part"] for x in extract_sentences(bpdf)}
+    got = extract_sentences(bpdf)
+    parts = {x["sentence"]: x["part"] for x in got}
+    sections = {x["sentence"]: x["section"] for x in got}
     check("a box of abbreviations ends with its page",
           parts.get("IPW inverse probability weighting.") == "back_matter"
           and parts.get("The outcome was death within one year.") == "methods"
           and parts.get("We thank the staff.") == "back_matter", parts)
+    check("after the box, the section it interrupted comes back",
+          sections.get("The outcome was death within one year.") == "Methods", sections)
+    # a box ending in a citation after the full stop (".[12]") is a
+    # finished sentence: it stays in the box
+    cpdf = Path(tmp) / "box_cite.pdf"
+    make_pdf(cpdf, [["Introduction", "Reviews use many tools.", "Methods", "We used a cohort.",
+                     "Abbreviations",
+                     "IPW, inverse probability weighting, as defined by the authors of the method.[12]"],
+                    ["The outcome was death within one year.", "Results",
+                     "We found twelve deaths."]])
+    parts = {x["sentence"]: x["part"] for x in extract_sentences(cpdf)}
+    check("a box ending in '.[12]' keeps its sentence",
+          parts.get("IPW, inverse probability weighting, as defined by the authors of the "
+                    "method.[12]") == "back_matter"
+          and parts.get("The outcome was death within one year.") == "methods", parts)
 # No "Introduction" heading (stress test, December 2026): with a Methods
 # heading somewhere, the unknown text before the first body part is the
 # introduction; without one it stays unknown (it may be a Methods section

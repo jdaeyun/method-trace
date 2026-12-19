@@ -46,6 +46,10 @@ def _var(xs):
     return sum((x - m) ** 2 for x in xs) / (len(xs) - 1)
 
 
+def _clip(x):
+    return min(1.0, max(0.0, x))
+
+
 def _cov(xs, ys):
     if len(xs) < 2:
         return 0.0
@@ -56,11 +60,12 @@ def _cov(xs, ys):
 def ppi_mean(labelled, unlabelled):
     """PPI++ estimate of a mean. labelled: [(reference, tool)] for the
     judged papers; unlabelled: [tool] for the others. Returns dict(rate,
-    ci_low, ci_high, lam, n, N, sample_rate, sample_ci_low,
+    ci_low, ci_high, clamped, lam, n, N, sample_rate, sample_ci_low,
     sample_ci_high, gain) or None if there are fewer than MIN_LABELLED
     judged papers. sample_rate is the judged papers' own rate (normal
     interval, for comparison); gain = how many times more judged papers
-    the sample alone would need for the same width (1 = no gain)."""
+    the sample alone would need for the same width (1 = no gain); clamped:
+    the estimate fell outside 0 and 1 and was set to the nearer end."""
     n, big_n = len(labelled), len(unlabelled)
     if n < MIN_LABELLED:
         return None
@@ -75,14 +80,21 @@ def ppi_mean(labelled, unlabelled):
         lam = 0.0
     rect = [a - lam * b for a, b in zip(y, f_l)]
     rate = (lam * _mean(f_u) if big_n else 0.0) + _mean(rect)
-    var = (lam * lam * _var(f_u) / big_n if big_n else 0.0) + _var(rect) / n
+    # one unjudged paper has no variance of its own: use that of all the
+    # tool's values (as for lam)
+    var_u = (_var(f_u) if big_n >= 2 else var_f) if big_n else 0.0
+    var = (lam * lam * var_u / big_n if big_n else 0.0) + _var(rect) / n
     half = Z * math.sqrt(var)
     sample = _mean(y)
     sample_var = _var(y) / n
     s_half = Z * math.sqrt(sample_var)
-    return dict(rate=rate, ci_low=max(0.0, rate - half), ci_high=min(1.0, rate + half),
+    # a rate (and so its interval) is kept within 0 and 1: the correction
+    # term can push the estimate past them; clamped says so
+    clamped = not 0.0 <= rate <= 1.0
+    return dict(rate=_clip(rate), ci_low=_clip(rate - half), ci_high=_clip(rate + half),
+                clamped=clamped,
                 lam=lam, n=n, N=big_n, sample_rate=sample,
-                sample_ci_low=max(0.0, sample - s_half), sample_ci_high=min(1.0, sample + s_half),
+                sample_ci_low=_clip(sample - s_half), sample_ci_high=_clip(sample + s_half),
                 gain=(sample_var / var) if var > 0 else None)
 
 
@@ -108,7 +120,7 @@ def dsl_rows(table, columns, reference, meta=None, sample_prob=None, prob_column
     """One row per paper: paper_id, labelled (1 / 0), sample_prob, for
     each column COL the reference value (COL, empty where nobody judged
     the paper) and the tool's value (COL_pred), then the --papers
-    columns. sample_prob: the probability a paper was chosen to be judged,
+    columns (but those named like one of ours). sample_prob: the probability a paper was chosen to be judged,
     from prob_column of meta, else the number sample_prob, else the
     judged share of the papers (simple random sample). Returns (rows,
     header, note)."""
@@ -124,7 +136,11 @@ def dsl_rows(table, columns, reference, meta=None, sample_prob=None, prob_column
         note = (f"sample_prob {sample_prob:.6g} for every paper: {len(judged)} judged of "
                 f"{len(ids)} (assumes a simple random sample; give --sample-prob or "
                 "--sample-prob-column otherwise)")
-    extra = [c for c in (next(iter(meta.values())) if meta else {}) if c != "paper_id"]
+    # --papers columns with a name of our own (sample_prob, an item) are
+    # left out: they would repeat a header and overwrite the value
+    reserved = {"paper_id", "labelled", "sample_prob"} | {x for c in columns
+                                                         for x in (c, c + "_pred")}
+    extra = [c for c in (next(iter(meta.values())) if meta else {}) if c not in reserved]
     header = (["paper_id", "labelled", "sample_prob"]
               + [x for c in columns for x in (c, c + "_pred")] + extra)
     rows = []

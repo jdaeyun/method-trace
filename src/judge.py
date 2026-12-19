@@ -84,7 +84,7 @@ def match_problems(profile, items):
         if "parts" in match and (not isinstance(match["parts"], list)
                                  or any(p not in PART_NAMES for p in match["parts"])):
             out.append((item["id"], f"parts {match['parts']!r} are not part names"))
-        if "use" in match:
+        if "use" in match and dim in dimensions:
             if dim not in profile.get("use_dimensions", []):
                 out.append((item["id"], f"dimension {dim!r} has no uses"))
             if match["use"] not in uses_of(dim):

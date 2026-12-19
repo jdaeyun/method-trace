@@ -782,8 +782,27 @@ XY_MARGIN_LINES = 3
 # licence, copyright, DOI, link or dates is a page note, not text
 MARGIN_NOTE = re.compile(
     r"\u00a9|\bcopyright\b|\bcreative\s+commons\b|\blicen[cs]\w*|\bdoi\b|https?://|www\.|"
-    r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bcorrespond\w*|e-?mail\b|\bpage\s+\d+",
+    r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bcorrespond\w*|\be-?mail\b|\bpage\s+\d+",
     re.IGNORECASE)
+# ... unless it is a statement set in small type below the text ("Data are
+# available at https://osf.io/...", "from the corresponding author upon
+# request"): only a link, DOI, e-mail or "corresponding" in it is not
+# enough to drop it (review 10, December 2026)
+STRONG_NOTE = re.compile(
+    r"\u00a9|\bcopyright\b|\bcreative\s+commons\b|\blicen[cs]\w*|"
+    r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bpage\s+\d+", re.IGNORECASE)
+STATEMENT_WORDS = re.compile(
+    r"\b(available|availability|request|deposited|repository|archived|code|scripts?|data(set)?s?|"
+    r"funded|supported|grant|registered|registration)\b", re.IGNORECASE)
+
+
+def is_page_note(text):
+    """Whether a small line outside the running text is a page note
+    (MARGIN_NOTE): a licence, copyright or dates always; a link, DOI
+    or e-mail only in a line without STATEMENT_WORDS."""
+    if not MARGIN_NOTE.search(text) or REFERENCE_LIKE.search(text):
+        return False
+    return bool(STRONG_NOTE.search(text)) or not STATEMENT_WORDS.search(text)
 
 
 # ... but not an entry of a reference list ("12. Smith J, et al. ... 2019;")
@@ -793,8 +812,8 @@ REFERENCE_LIKE = re.compile(r"^\s*(\[\d{1,3}\]|\d{1,3}[.)]?\s)|\bet\s+al\b|\b(19
 def drop_margin_notes(lines, body):
     """lines without the page notes: lines smaller than the running text,
     wholly above or below the running text of the page (its lines of
-    running-text size and PROSE_LENGTH characters), that match
-    MARGIN_NOTE."""
+    running-text size and PROSE_LENGTH characters), that are page notes
+    (is_page_note)."""
     prose = [ln for ln in lines if ln.size >= PROSE_SIZE * body and len(ln.text) >= PROSE_LENGTH]
     if len(prose) < 3:
         return lines
@@ -802,7 +821,7 @@ def drop_margin_notes(lines, body):
     bottom = min(ln.bottom for ln in prose)
     return [ln for ln in lines
             if not (ln.size < PROSE_SIZE * body and (ln.bottom >= top or ln.top <= bottom)
-                    and MARGIN_NOTE.search(ln.text) and not REFERENCE_LIKE.search(ln.text))]
+                    and is_page_note(ln.text))]
 
 
 def xy_order(lines):

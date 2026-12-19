@@ -103,8 +103,10 @@ def main(argv=None):
                 continue
             target = folder / name
             # a key name with ".." or an absolute part would write outside
-            # the article's folder: skip it
-            if not target.resolve().is_relative_to(folder.resolve()):
+            # the article's folder, and "." would write over the folder
+            # itself: skip it
+            if (not target.resolve().is_relative_to(folder.resolve())
+                    or target.resolve() == folder.resolve()):
                 print(pmcid, "skipped (path outside its folder):", name)
                 continue
             if not (target.exists() and target.stat().st_size == length):

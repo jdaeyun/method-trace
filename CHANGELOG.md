@@ -7,6 +7,22 @@ versions.
 
 ## Unreleased
 
+- Review 10 fixes: PPI rates and their intervals stay within 0 and 1
+  (a clamped estimate is noted) and one unjudged paper still adds the
+  tool's variance; dsl_input.csv no longer repeats a --papers column
+  named like its own; `--sample-prob` with `--sample-prob-column` and
+  a missing or wrong probability are refused; a wrong `--items` name
+  gives a message, not a traceback (make_map, export_json, annotation
+  scripts). PDF reading: a run-in heading must differ in style from
+  the running text and may be followed by "(1)"; the labels of BMJ /
+  JAMA / Lancet / Cochrane abstracts no longer end the abstract; a
+  run-in heading after a back-matter box returns to its part; a small
+  data or code statement with a link below the text is no longer
+  dropped as a page note. structure_vs_xml.py survives a damaged PDF
+  and refuses --by with --pdf-group; fetch_aws.py skips a key named
+  "."; publish.yml passes event values through env, refuses GitHub
+  pre-releases and also installs the source archive. No cell or row
+  changed on the check sets.
 - New draft profile `transparency` (`config/profiles/transparency.yaml`,
   `annotation/items_transparency.yaml`, `docs/rulebook_transparency.md`):
   competing interests, funding, registration, data sharing, code

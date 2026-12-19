@@ -454,6 +454,22 @@ _noise = ppi_mean([(1, 0), (0, 0)] * 6, [1] * 50)
 check("ppi: a tool unrelated to the reference gives the sample's own rate",
       _noise["lam"] == 0.0 and abs(_noise["rate"] - 0.5) < 1e-9, _noise)
 check("ppi: too few judged papers give no rate", ppi_mean(_lab[:9], [1, 0]) is None)
+# review 10: a correction that pushes the estimate below 0 is clamped,
+# with the interval kept in order; one unjudged paper still adds variance
+_neg = ppi_mean([(1, 1)] * 2 + [(0, 1)] * 6 + [(0, 0)] * 2, [0] * 100)
+check("ppi: an estimate below 0 is set to 0 and the interval stays in order",
+      _neg["clamped"] and _neg["rate"] == 0.0 and 0.0 <= _neg["ci_low"] <= _neg["ci_high"] <= 1.0,
+      _neg)
+_one = ppi_mean(_lab, [1])
+check("ppi: one unjudged paper still adds the tool's variance",
+      _one["lam"] == 0.0 or _one["ci_high"] - _one["ci_low"] > 0, _one)
+from ppi import dsl_rows  # noqa: E402
+_rows_d, _head_d, _ = dsl_rows([dict(paper_id="P1", a="1")], ["a"], {"P1": {"a": "1"}},
+                               {"P1": dict(paper_id="P1", sample_prob="0.5", a="x", year="2020")},
+                               prob_column="sample_prob")
+check("dsl: --papers columns named like ours are not repeated or written over",
+      _head_d == ["paper_id", "labelled", "sample_prob", "a", "a_pred", "year"]
+      and _rows_d[0]["a"] == "1" and _rows_d[0]["sample_prob"] == "0.5", (_head_d, _rows_d))
 with tempfile.TemporaryDirectory() as _d:
     _d = Path(_d)
     _rows = [dict(paper_id=f"P{i}", a="1" if i % 3 == 0 else "0") for i in range(60)]
@@ -475,6 +491,20 @@ with tempfile.TemporaryDirectory() as _d:
           len(_dsl) == 60 and _dsl[0]["labelled"] == "1" and _dsl[0]["a"] == "1"
           and _dsl[1]["labelled"] == "0" and _dsl[1]["a"] == "" and _dsl[1]["a_pred"] == "0"
           and float(_dsl[0]["sample_prob"]) == 0.25 and _dsl[0]["year"] == "2020", _dsl[:2])
+    for _kw, _want in ((dict(sample_prob=0.5, sample_prob_column="year"), "not both"),
+                       (dict(sample_prob_column="year"), "no number above 0")):
+        try:
+            make_map(_d / "t.csv", _d / "o3", papers_path=_d / "p.csv", reference_path=_d / "r.csv",
+                     dsl=True, items_path=None, **_kw)
+            check(f"dsl: refused ({_want})", False)
+        except MethodTraceError as _e:
+            check(f"dsl: refused ({_want})", _want in str(_e), str(_e))
+    from paths import items_file  # noqa: E402
+    try:
+        items_file("items_nonexistent")
+        check("a wrong --items name: a clear error", False)
+    except MethodTraceError as _e:
+        check("a wrong --items name: a clear error", "items_tte" in str(_e), str(_e))
     try:
         make_map(_d / "t.csv", _d / "o2", ppi=True, items_path=None)
         check("ppi: refused without --reference", False)

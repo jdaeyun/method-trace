@@ -28,10 +28,12 @@ checked.
   `annotation`). A new module must follow the same import pattern.
 - Publishing (`.github/workflows/publish.yml`): a published GitHub
   release builds the sdist and wheel, checks them with `twine check`,
-  installs the wheel and runs `methodtrace --version`, then uploads
+  installs each of them and runs `methodtrace --version` and
+  `methodtrace profiles`, then uploads
   them to PyPI by trusted publishing (no token in the repository). The
-  tag must be v + the version in `src/version.py`, and a development
-  version is refused. A manual run uploads to TestPyPI instead, with
+  tag must be v + the version in `src/version.py`; a development
+  version and a GitHub pre-release are refused. Event values reach the
+  script through env, not inside its text. A manual run uploads to TestPyPI instead, with
   the development number set to the run number, since a version
   number can be uploaded only once. PyPI and TestPyPI list the
   repository, `publish.yml` and the environment (`pypi`, `testpypi`)
@@ -66,7 +68,8 @@ checked.
   through runs of 5 words without order, since tables and figures sit
   in other places; summary by a column such as the publisher, or by
   the program that made each PDF with --pdf-group PDF_FOLDER
-  creator|producer; the summary also gives Methods and Results recall
+  creator|producer (not both; a PDF pdfium cannot open is grouped as
+  "(unreadable)"); the summary also gives Methods and Results recall
   and precision pooled over words). The sets file with real paths stays outside the
   repository. This is how rule changes are checked (see Tests).
 - `examples/`: four made-up papers (XML, written for the example; the

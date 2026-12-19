@@ -36,6 +36,20 @@ def resolve_items(name):
     return None
 
 
+def items_file(name):
+    """resolve_items, or a MethodTraceError that names the bundled items
+    files when name is neither a file nor one of them."""
+    path = resolve_items(name)
+    if path is None:
+        try:
+            from .errors import MethodTraceError
+        except ImportError:
+            from errors import MethodTraceError
+        raise MethodTraceError(f"Items file not found: {name}. Give a YAML file or one of: "
+                               f"{', '.join(bundled_items()) or 'none'}.")
+    return path
+
+
 def bundled_items():
     """Names of the bundled items files."""
     return sorted({p.stem for folder in ITEM_FOLDERS if folder.is_dir()

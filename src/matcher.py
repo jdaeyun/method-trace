@@ -239,7 +239,9 @@ def negation_part(sent, cs, ce, start, end, profile):
     ") end it, but only if the text on both sides is a clause of its own
     (matches negation_break_clause): "Grey literature was not searched,
     and EndNote was used" stops the negation; "We did not use NVivo,
-    Atlas.ti, and MAXQDA" does not. The clause itself (and so the use of
+    Atlas.ti, and MAXQDA" does not. The text after a break with a comma
+    runs on over a bare " and " to the next break with a comma ("..., and
+    NVivo and EndNote were used" is a clause). The clause itself (and so the use of
     a tool) is not changed. A break inside the match is ignored."""
     breaks = scope_rule(profile, "negation_breaks")
     if not breaks:
@@ -261,7 +263,18 @@ def negation_part(sent, cs, ce, start, end, profile):
         # Atlas.ti, and EndNote was used" breaks at the second ", and "
         start_before = keep[-1][1] if keep else cs
         before = sent[start_before:edges[k][0]]
-        after = sent[edges[k][1]:edges[k + 1][0]]
+        # after a break with a comma, the text after runs on over bare
+        # list breaks (" and ") to the next break with a comma: "..., and
+        # NVivo and EndNote were used" is a clause after ", and", although
+        # "NVivo" alone is not. A bare " and " looks only to the next break
+        # ("the titles and abstracts independently and excluded ...")
+        def has_comma(e):
+            return sent[e[0]:e[1]].lstrip().startswith(",")
+        j = k + 1
+        if has_comma(edges[k]):
+            while j < len(edges) - 1 and not has_comma(edges[j]):
+                j += 1
+        after = sent[edges[k][1]:edges[j][0]]
         if not clause_rx or (rx(clause_rx).search(before) and rx(clause_rx).search(after)):
             keep.append(edges[k])
     lo, hi = cs, ce

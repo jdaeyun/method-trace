@@ -26,7 +26,12 @@
   - Line-end hyphens: pdfium marks them with U+FFFE. Keep or drop the hyphen
     using the paper's own words (see `Vocabulary`), plus a few general English
     rules (capital or all-caps parts, prefixes like self-, suffixes like -based,
-    an "-ly" adverb the paper uses + a word of 4+ letters: previously-validated).
+    an "-ly" adverb the paper uses + a word of 4+ letters: previously-validated;
+    re-, co-, pre-, de- before the same vowel: re-engagement, co-occurrence;
+    intra-: intra-aortic). "anti-" was tried and left out: on the stress
+    test it was right in half the cases (anticoagulant, antivirals are
+    one word); other prefixes (inter-, sub-, de- before another letter)
+    are common breaks inside one word (inter-views, de-scriptive).
   - A small number right after a period is a superscript citation and ends
     the sentence ("Dedoose.35 Synthesis of findings").
   - Each sentence has a `part` and a `section` (the latest heading, which may
@@ -99,6 +104,35 @@
       papers from other fields (stress test); on the check sets no
       cell changed (the context of two unannotated papers lost a
       header or a side note).
+    - Run-in headings (pdf_layout `split_run_in`, December 2026): a line
+      that starts with a capital, has "." or ":" within 60 characters
+      and after at most 6 words, with the letters before it in one font
+      and the text after it in another ("**Data sources.** We
+      searched", "**Methods:** We searched") is split there; lines
+      starting "Table", "Figure", "Fig", "Box", "Panel" or
+      "Supplementa..." are not (their captions must stay whole). The
+      first piece may be a heading without its end punctuation
+      (`run_in` style); the second piece is never a heading (`rest`).
+      A run-in heading sets the section only, never the part, so a
+      structured abstract's "Methods:" stays in the abstract
+      (mark_unheaded_abstract counts run-in abstract labels as labels).
+      Letting it set the part was tried: abstracts became Methods.
+      Stress test: more headings found, no part measure worse; check
+      sets: no cell changed (PLOS "Validation: name" author lines no
+      longer give Checked rows).
+    - Page notes in the margin (pdf_layout `drop_margin_notes`,
+      December 2026): a line smaller than the running text, wholly
+      above or below the page's running text (its lines of
+      running-text size and 25+ characters, at least 3), that names a
+      licence, copyright, DOI, link, received / accepted / published
+      date, correspondence, e-mail or a page number (MARGIN_NOTE) is
+      left out, unless it looks like a reference entry (REFERENCE_LIKE:
+      a number first, "et al.", a year before ";", ":" or "("). The
+      first form also took reference entries under the last line of
+      running text on a page, and lost hits that came through citations.
+      Stress test: running text added by the PDF and Methods precision
+      better on both halves; check sets: no cell changed, licence and
+      DOI fragments gone from sentences.
     - Headings by font (pdf_layout `line_style`): each line's font
       (first and last letter, pdfium font name, read at its full length;
       unknown if pdfium has none) and size; character boxes are put in
@@ -198,7 +232,13 @@
       reference list under both columns read before the end of the
       right column; page-1 BMJ sidebar), 2 gained. Known limits: a
       full-width block under two columns with the gutter running
-      through it; sidebars. Tuning numbers.
+      through it; sidebars. Tuning numbers. A gutter-first order was
+      tried and not kept (December 2026): find the page's widest gap
+      between columns that only wide lines cross, read each band
+      between lines across it left column then right. It lost the
+      Methods heading of an annotated paper (a page with a box) and
+      changed more cells than XY-cut; neither beats pdfium's order on
+      the check sets, so both stay off.
     - Superscripts (`pdf_reading.superscripts`, pdf_layout
       `superscript_text`, December 2026): a digit whose loose box
       starts >= 0.25 x the line's median letter height above the

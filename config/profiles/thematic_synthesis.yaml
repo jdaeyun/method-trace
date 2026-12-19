@@ -99,7 +99,7 @@ scope_rules:
   lookback_sentences: 2
   lookahead_sentences: 1
   allow_heading_scope: true
-  clause_delimiters: [";", ", whereas ", ", while ", ", and then ", " followed by "]
+  clause_delimiters: [";", ", whereas ", ", while ", ", and then ", " and then ", " followed by "]
   # One tool, several steps: a tool gets all the steps in its clause only if
   # the step words are joined by one of these words, at most
   # coordination_window words apart, with the tool name not between them
@@ -255,6 +255,13 @@ tool_uses:
     neutral: true
     patterns:
       - '^\W*(after|following|once)\s+(the\s+)?(data\s+extraction|extraction|screening|quality\s+appraisal|appraisal)\b'
+  # A purpose named after a thing ("categories relevant to data
+  # synthesis", "fields to inform the analysis") says what the thing is
+  # for, not what the tool did (idea tried December 2026)
+  - id: purpose_phrase
+    neutral: true
+    patterns:
+      - '\b(relevant\s+(to|for)|for\s+the\s+purposes?\s+of|to\s+inform|needed\s+for|useful\s+for)\s+(the\s+)?(later\s+|subsequent\s+)?(data\s+)?(synthes\w+|analys\w+)\b'
   # Keeping a record of the work: tracking decisions or studies, logs,
   # audit trails, reflexive journals (profile 0.8.0, decision by the user).
   # Not a step of the review, but a stated use. "Memo" is left out: memos
@@ -405,7 +412,7 @@ dimensions:
     - {name: Paperpile, phrases: ["Paperpile"]}
     - {name: JabRef, phrases: ["JabRef"]}
     - {name: Sciwheel, phrases: ["Sciwheel"]}
-    - {name: LLM chatbot, pattern: '\b(ChatGPT|GPT-?[34](\.\d)?o?|Claude\s+(\d|AI|Sonnet|Opus|Haiku)|Gemini\s+(\d|Pro|AI|Advanced)|Bard\s+\(Google|Copilot\s+\(Microsoft)', case_sensitive: true}
+    - {name: LLM chatbot, pattern: '\b(ChatGPT|GPT-?([345](\.\d)?o?|4o)|OpenAI\s+o\d|Claude\s+(\d|AI|Sonnet|Opus|Haiku)|Gemini\s+(\d|Pro|AI|Advanced|Flash)|Bard\s+\(Google|Copilot\s+\(Microsoft|(Llama|LLaMA)[\s-]?\d|DeepSeek|Mistral\s+(AI|Large|\d)|Perplexity\s+AI)', case_sensitive: true}
     - {name: Elicit, pattern: '\bElicit\s+(\(|AI|tool|software|platform)|\b(using|via|with)\s+Elicit\b', case_sensitive: true}
     - {name: Consensus (AI), pattern: '\bConsensus\s+(AI|app|\(https?|\.app)', case_sensitive: true}
     - {name: Connected Papers, phrases: ["Connected Papers"], case_sensitive: true}
@@ -551,7 +558,11 @@ dimensions:
     # external review (0.1.0): tools for quantitative studies and
     # for included reviews, found in unannotated 2016-2020 papers
     - {name: AMSTAR, pattern: '\bAMSTAR(\s*-?\s*2)?\b', case_sensitive: true}
-    - {name: Newcastle-Ottawa Scale, phrases: ["Newcastle Ottawa", "NOS"], case_sensitive: true}
+    - {name: Newcastle-Ottawa Scale, phrases: ["Newcastle Ottawa"], case_sensitive: true}
+    # "NOS" alone also means "not otherwise specified": only near words of
+    # appraisal (idea tried December 2026)
+    - {name: Newcastle-Ottawa Scale, phrases: ["NOS"], case_sensitive: true,
+       near: '\b([Qq]uality|[Aa]pprais\w*|[Ss]cale|[Bb]ias|[Ss]cores?|[Ss]tars?|[Aa]ssess\w*)\b'}
     - {name: QATSDD, phrases: ["QATSDD", "Quality Assessment Tool for Studies with/of Diverse Designs"]}
     - name: Dixon-Woods et al. prompts
       pattern: '\bDixon-?Woods\b[^.;]{0,30}?\b2004\b'
@@ -768,7 +779,9 @@ dimensions:
     # two entries: "not inductive" or "deductive rather than inductive" is
     # a negation; "without a priori codes" has its negation in the item
     - name: Inductive
-      pattern: '\binductiv(e|ely)\b|\b(set|setting|put|putting)\s+(\w+\s+){0,4}aside\b|\bdata[\s-]driven\b'
+      # "set aside" only with what was set aside ("time was set aside" is
+      # not; idea tried December 2026)
+      pattern: '\binductiv(e|ely)\b|\b(set|setting|put|putting)\s+((\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+aside|aside\s+(\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?))\b|\b(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+(\w+\s+){0,2}(set|put)\s+aside\b|\bdata[\s-]driven\b'
     - name: Inductive
       pattern: '\bwithout\s+(an?\s+|any\s+)?(a\s+priori|pre-?(determined|defined|existing|formulated|conceived)|predetermined|prior)\s+(\w+\s+)?(codes?|framework|frameworks|categories|structures?|themes|assumptions|theor(y|ies)|models?)\b'
       ignore_negation: true

@@ -175,7 +175,10 @@ ENDS_SENTENCE = re.compile(r"[.!?:][\"')\]’”]*" + SUPERSCRIPT + r"$")
 # the full stop allowed ('."', ".[12]", ".¹²")
 FINISHED = re.compile(r"[.!?][\"')\]’”]*" + SUPERSCRIPT + r"$")
 # First parts of words that are usually written with a hyphen
-HYPHEN_PREFIXES = {"self", "non", "meta", "semi", "multi", "cross", "quasi", "well"}
+HYPHEN_PREFIXES = {"self", "non", "meta", "semi", "multi", "cross", "quasi", "well",
+                   "intra"}
+# ... and these when the next letter is the same vowel (re-engage, co-occur)
+SAME_VOWEL_PREFIXES = {"re", "co", "pre", "de"}
 # Second parts of words that are usually written with a hyphen
 HYPHEN_SUFFIXES = {"based", "related", "focused", "enabled", "specific", "level",
                    "term", "scale", "wide", "oriented", "centred", "centered", "led",
@@ -312,6 +315,8 @@ class Vocabulary:
             return True                                # previously-validated
         if len(a) >= 3 and len(b) >= 3 and a in self.words and b in self.words:
             return True                                # patient-clinician
+        if a in SAME_VOWEL_PREFIXES and b[0] == a[-1]:
+            return True                                # re-engagement, co-occur
         return a in HYPHEN_PREFIXES                    # self-management
 
 
@@ -600,6 +605,8 @@ def numbered_line(line, i, chain, top, list_top, part):
 def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pages, outline):
     """Whether a line is a heading, and whether it starts the reference
     list (is_refs)."""
+    if style.get("rest"):
+        return False, False     # the text after a run-in heading
     title = numbered[1] if numbered else line
     # With fonts: a line set like the running text is not a
     # heading if it is a top-level numbered line ("2. Caregivers
@@ -621,7 +628,7 @@ def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pag
     outlined = not plain and outline_heading(line, page, outline)
     heading = bool(is_refs or outlined or (not plain_numbered and (numbered or common_heading(title, buffer, next_line) or (
         not plain_long and (not buffer or ENDS_SENTENCE.search(buffer))
-        and is_heading(line, next_line)
+        and is_heading(line.rstrip(".:") if style.get("run_in") else line, next_line)
         and not REFERENCE_TITLES.match(unspace_heading(line))))))
     return heading, is_refs
 
@@ -758,6 +765,15 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
             numbered, list_heading = numbered_line(line, i, chain, top, list_top, part)
             heading, is_refs = starts_section(line, next_line, page, flat_styles[i], numbered,
                                               buffer, styled, len(pages), outline)
+            if heading and flat_styles[i].get("run_in"):
+                # A run-in heading ("Data sources. We searched ...")
+                # names a subsection; it starts no part (a structured
+                # abstract's "Methods:" stays in the abstract)
+                flush()
+                section = normalise_hyphens(line)
+                out.append({"page": page, "part": part, "section": section,
+                            "sentence": section, "is_heading": True})
+                continue
             if heading:
                 flush()
                 section_before = section
@@ -928,6 +944,13 @@ ABSTRACT_LABEL = re.compile(
 ABSTRACT_AFTER_LABEL = 3  # sentences after the last label
 
 
+def is_label_heading(row):
+    """A run-in heading split off its line that is an abstract label
+    ("Methods:")."""
+    return row["is_heading"] and bool(ABSTRACT_LABEL.match(row["sentence"])) \
+        and row["sentence"].rstrip()[-1:] in ".:"
+
+
 def mark_unheaded_abstract(rows):
     """An abstract without an "Abstract" heading (Hindawi and others): on
     the first page, before any heading that sets a part, sentences that
@@ -942,7 +965,7 @@ def mark_unheaded_abstract(rows):
         if r["part"] != "unknown" or r["page"] != 1:
             break
         m = ABSTRACT_LABEL.match(r["sentence"])
-        if m and not r["is_heading"]:
+        if m and (not r["is_heading"] or is_label_heading(r)):
             labels.add(m.group(1).lower().rstrip("s"))
             first = k if first is None else first
             last = k
@@ -950,8 +973,8 @@ def mark_unheaded_abstract(rows):
         return
     for k in range(first, len(rows)):
         r = rows[k]
-        if (r["part"] != "unknown" or r["page"] != 1 or r["is_heading"]
-                or k > last + ABSTRACT_AFTER_LABEL or r["sentence"].lower().startswith("keywords")):
+        if (r["part"] != "unknown" or r["page"] != 1
+                or (r["is_heading"] and not is_label_heading(r)) or k > last + ABSTRACT_AFTER_LABEL or r["sentence"].lower().startswith("keywords")):
             break
         r["part"] = "abstract"
 

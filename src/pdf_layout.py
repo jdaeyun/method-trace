@@ -79,6 +79,8 @@ class Line:
         self.chars = chars  # (char, left, bottom, right, top, index in pdfium's list)
         self.font = None
         self.angle = 0
+        self.run_in_head = False
+        self.run_in_rest = False
         self.text = "".join(c[0] for c in chars).strip()
         heights = sorted(round(c[4] - c[2], 1) for c in chars if not c[0].isspace())
         self.size = heights[len(heights) // 2] if heights else 0.0
@@ -201,11 +203,15 @@ def page_lines(textpage):
         lines.append(current)
     out = []
     for chars in lines:
-        for piece in split_turns(textpage, chars):
-            ln = Line(piece)
-            ln.font = line_font(textpage, ln)
-            ln.angle = line_angle(textpage, ln)
-            out.append(ln)
+        for turn in split_turns(textpage, chars):
+            pieces = split_run_in(textpage, turn)
+            for k, piece in enumerate(pieces):
+                ln = Line(piece)
+                ln.run_in_head = len(pieces) > 1 and k == 0   # a run-in heading
+                ln.run_in_rest = k > 0      # the text after it
+                ln.font = line_font(textpage, ln)
+                ln.angle = line_angle(textpage, ln)
+                out.append(ln)
     return out
 
 
@@ -237,6 +243,39 @@ def split_turns(textpage, chars):
         last = a
     pieces.append(chars[start:])
     return [p for p in pieces if "".join(c[0] for c in p).strip()]
+
+
+RUN_IN_CHARS = 60   # a run-in heading ends within this many characters
+RUN_IN_WORDS = 6    # and has at most this many words
+
+
+def split_run_in(textpage, chars):
+    """The characters of one line, split after a run-in heading
+    ("Data source. We used ...", "Methods: We searched ..."): the line
+    starts with a capital letter, a full stop or colon comes within
+    RUN_IN_CHARS characters and after at most RUN_IN_WORDS words, the
+    letters before it are in one font and the text after it in another
+    (the bold heading, then the running text). Only lines whose first
+    and last letters differ in font are looked at."""
+    letters = [k for k, c in enumerate(chars) if c[0].isalpha() and c[5] >= 0]
+    if len(letters) < 2 or not chars[letters[0]][0].isupper():
+        return [chars]
+    head_font = char_font(textpage, chars[letters[0]][5])
+    if head_font is None or head_font == char_font(textpage, chars[letters[-1]][5]):
+        return [chars]
+    text = "".join(c[0] for c in chars)
+    m = re.match(r"\s*([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])" % RUN_IN_CHARS, text)
+    if (not m or len(m.group(1).split()) > RUN_IN_WORDS
+            or re.match(r"\s*(Table|TABLE|Figure|FIGURE|Fig|Box|BOX|Panel|Supplementa)", text)):
+        return [chars]
+    cut = m.end()
+    head = [k for k in letters if k < cut]
+    rest = [k for k in letters if k >= cut]
+    if not rest or any(char_font(textpage, chars[k][5]) != head_font for k in head):
+        return [chars]
+    if char_font(textpage, chars[rest[0]][5]) == head_font:
+        return [chars]
+    return [chars[:cut], chars[cut:]]
 
 
 def line_angle(textpage, line):
@@ -739,6 +778,33 @@ XY_MARGIN = 0.5
 XY_MARGIN_LINES = 3
 
 
+# A small line above or below the running text of its page that names a
+# licence, copyright, DOI, link or dates is a page note, not text
+MARGIN_NOTE = re.compile(
+    r"\u00a9|\bcopyright\b|\bcreative\s+commons\b|\blicen[cs]\w*|\bdoi\b|https?://|www\.|"
+    r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bcorrespond\w*|e-?mail\b|\bpage\s+\d+",
+    re.IGNORECASE)
+
+
+# ... but not an entry of a reference list ("12. Smith J, et al. ... 2019;")
+REFERENCE_LIKE = re.compile(r"^\s*(\[\d{1,3}\]|\d{1,3}[.)]?\s)|\bet\s+al\b|\b(19|20)\d{2}\s*[;:(]")
+
+
+def drop_margin_notes(lines, body):
+    """lines without the page notes: lines smaller than the running text,
+    wholly above or below the running text of the page (its lines of
+    running-text size and PROSE_LENGTH characters), that match
+    MARGIN_NOTE."""
+    prose = [ln for ln in lines if ln.size >= PROSE_SIZE * body and len(ln.text) >= PROSE_LENGTH]
+    if len(prose) < 3:
+        return lines
+    top = max(ln.top for ln in prose)
+    bottom = min(ln.bottom for ln in prose)
+    return [ln for ln in lines
+            if not (ln.size < PROSE_SIZE * body and (ln.bottom >= top or ln.top <= bottom)
+                    and MARGIN_NOTE.search(ln.text) and not REFERENCE_LIKE.search(ln.text))]
+
+
 def xy_order(lines):
     """The lines of a page in reading order by recursive XY-cut. A region
     is cut down at its widest gap between columns that no line crosses
@@ -841,10 +907,12 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             taken, found = (find_floats(page, lines, body, repeated, is_heading_text, captionless,
                                         n) if body else (set(), []))
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
+            kept = drop_margin_notes(kept, body) if body else kept
             if reading_order:
                 kept = xy_order(kept)
             texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))
-            page_styles = [line_style(ln, body, font) for ln in kept]
+            page_styles = [dict(line_style(ln, body, font), run_in=ln.run_in_head,
+                                rest=ln.run_in_rest) for ln in kept]
             for st, (room, lead) in zip(page_styles, line_room(kept)):
                 st["room"], st["lead"] = room, lead
             styles.append(page_styles)

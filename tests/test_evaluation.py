@@ -246,5 +246,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("structure: no matched text gives an empty sentence_f1, not 1.0",
           st3["sentence_f1"] == "", st3)
 
+from structure_vs_xml import short_maker  # noqa: E402
+check("structure: PDF maker names without versions",
+      [short_maker(v) for v in ("Adobe InDesign 15.1 (Windows)", "Adobe InDesign CS5.5",
+                                "pdfTeX-1.40.21", "Adobe PDF Library 15.0; modified", "")]
+      == ["Adobe InDesign", "Adobe InDesign", "pdfTeX", "Adobe PDF Library", ""])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -53,7 +53,10 @@ checked.
   found and added, parts, sentence ends and headings per paper, from
   two batch runs with --sentences --all-parts; parts are compared
   through runs of 5 words without order, since tables and figures sit
-  in other places; summary by a column such as the publisher). The sets file with real paths stays outside the
+  in other places; summary by a column such as the publisher, or by
+  the program that made each PDF with --pdf-group PDF_FOLDER
+  creator|producer; the summary also gives Methods and Results recall
+  and precision pooled over words). The sets file with real paths stays outside the
   repository. This is how rule changes are checked (see Tests).
 - `examples/`: four made-up papers (XML, written for the example; the
   only XML files not ignored by .gitignore), made-up reference values

@@ -14,6 +14,31 @@ versions.
   dsl_input.csv (one row per paper: reference and tool values,
   labelled, sample_prob) for regressions with design-based supervised
   learning. New module `src/ppi.py`.
+- PDF reading (each tried on its own on the stress test and the check
+  sets; no cell changed on the check sets):
+  - A run-in heading in another font than the text after it ("Data
+    sources. We searched ...") is split off its line. It sets the
+    section only, so a structured abstract stays the abstract.
+  - Small licence, copyright, DOI, link and date lines above or below
+    the running text of a page are left out (reference entries kept).
+  - A line-end hyphen is kept after re-, co-, pre-, de- before the same
+    vowel ("re-engagement", "co-occurrence") and after intra-.
+- structure_vs_xml.py: `--pdf-group PDF_FOLDER creator|producer`
+  groups the summary by the program that made each PDF; the summary
+  gives Methods and Results recall and precision pooled over words.
+- Thematic synthesis profile word lists (each tried on its own on the
+  check sets):
+  - " and then " without a comma ends a clause for tool uses (one false
+    "independent analysis" fewer in an annotated paper).
+  - A purpose after a thing ("categories relevant to data synthesis")
+    names no tool use (the extraction spreadsheet was taken for
+    analysis).
+  - Newer LLM names (GPT-5, GPT-4o, OpenAI o-series, Llama, DeepSeek,
+    Mistral, Perplexity AI).
+  - "NOS" alone counts as the Newcastle-Ottawa Scale only near words of
+    appraisal (not "PDD-NOS").
+  - "set aside" counts as inductive only with what was set aside
+    ("assumptions", "questions"; not "articles were put aside").
 - Rule fixes after code review 9, each tested on its own:
   - Negation: after a break with a comma, the text after runs on over
     a bare " and " to the next comma break ("Grey literature was not

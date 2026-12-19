@@ -7,6 +7,29 @@ versions.
 
 ## Unreleased
 
+- New draft profile `transparency` (`config/profiles/transparency.yaml`,
+  `annotation/items_transparency.yaml`, `docs/rulebook_transparency.md`):
+  competing interests, funding, registration, data sharing, code
+  sharing and reporting guideline, read in the whole paper. Not
+  evaluated. The target trial emulation profile is on hold.
+- XML reading: statements in the front matter are read as back matter:
+  all `<author-notes>` footnotes, the `<funding-group>` (section
+  "Funding"), a `<custom-meta>` statement (PLOS "Data Availability",
+  read once when the front notes repeat it) and `<notes>` in `<front>`.
+  A funder's `<institution-id>` is no longer text, and an award group's
+  funder and award id get a space between them. No cell or row changed
+  on the check sets.
+- Transparency profile, more wording (December 2026): a flow diagram
+  named after a guideline counts, figure captions are read for the
+  reporting guideline, guideline names written in full, funding thanked
+  for in the acknowledgements, a repository address next to "on
+  request" still counts as shared. English only (decisions by the user).
+- XML reading: a `<funding-group>` inside `<support-group>` (JATS 1.3)
+  is read. Sentence splitting: "U.S." and "U.K." do not end a sentence.
+  No cell or row changed on the check sets.
+- Profile entries take `sections` (only in sections whose title
+  matches, not on the heading line) and `not_sections` (never in such
+  sections); the rule book shows both.
 - Publishing: `.github/workflows/publish.yml` puts each GitHub release
   on PyPI as `methodtrace` by trusted publishing (a manual run goes to
   TestPyPI). pyproject.toml gains the project links; the README links

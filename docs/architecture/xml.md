@@ -25,7 +25,20 @@
   in a cell is read once, as that cell's text; rows and keywords get the
   same hyphen normalising as the text, December 2026). References: one
   row per reference. Europe PMC puts the back matter in the body with
-  sec-type (ack, contrib-info, ref-list): handled. Tested with made-up
+  sec-type (ack, contrib-info, ref-list): handled. Statements kept in the
+  front matter are read as back matter (`front_statements`, December
+  2026; before, only the authors' contributions): every `<author-notes>`
+  footnote (section: its title, else its fn-type, e.g. "COI-statement"),
+  the `<funding-group>`, also inside a JATS 1.3 `<support-group>`
+  (section "Funding": the funding statement and
+  each award group's funder and award id, with spaces between them), a
+  `<custom-meta>` whose value has at least four words (PLOS "Data
+  Availability"; flags such as "OPEN-ACCESS: TRUE" are left out) and
+  `<notes>` in `<front>`; a custom-meta statement already given in the
+  front notes is read once. A funder's `<institution-id>` (a registry
+  DOI before its name) is not text. On the check sets no cell or row
+  changed; on the TTE tuning papers one code_or_data_available cell
+  0 -> 1 (a PLOS data availability statement). Tested with made-up
   papers (`tests/test_xml.py`) and one real file (Thomas & Harden 2008 from
   Europe PMC). XML now comes from Europe PMC (www.ebi.ac.uk) or the PMC
   AWS bucket, both reachable from the cloud environment.

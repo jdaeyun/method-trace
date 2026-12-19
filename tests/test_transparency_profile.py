@@ -1,0 +1,88 @@
+"""The transparency profile (draft): made-up sentences, each with the
+(dimension, item) rows it should give, and the section it stands in."""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from matcher import load_profile, search  # noqa: E402
+
+profile = load_profile(ROOT / "config/profiles/transparency.yaml")
+
+# (sentence, section, part, rows wanted)
+CASES = [
+    ("The authors declare no competing financial interests.", "Notes", "back_matter",
+     {("coi", "Competing interests statement")}),
+    ("None.", "Conflicts of interest", "back_matter",
+     {("coi", "Competing interests section")}),
+    ("Financial disclosures: the authors had nothing to disclose.", "Notes", "back_matter",
+     {("coi", "Competing interests statement")}),
+    ("This work was supported by the National Science Foundation (grant no. 1234567).",
+     "Acknowledgements", "back_matter", {("funding", "Funded by")}),
+    ("Grant Agency of Somewhere 98765", "Funding", "back_matter",
+     {("funding", "Funding section")}),
+    ("The authors received no specific funding for this work.", "Funding", "back_matter", set()),
+    ("This finding is supported by earlier studies.", "Discussion", "discussion", set()),
+    ("AB has received grants from a device company.", "Competing interests", "back_matter",
+     {("coi", "Competing interests section")}),
+    ("Open access funding provided by the university library.", "Funding", "back_matter",
+     set()),
+    ("The trial was registered at ClinicalTrials.gov (NCT01234567).", "Methods", "methods",
+     {("registration", "Registry identifier"), ("registration", "Registered")}),
+    ("A trial of a similar drug is under way (NCT07654321).", "Discussion", "discussion",
+     set()),
+    ("Images were registered to the anatomical scan.", "Methods", "methods", set()),
+    ("The review protocol was registered in PROSPERO.", "Methods", "methods",
+     {("registration", "Registered")}),
+    ("The sequencing data have been deposited in the Gene Expression Omnibus under accession "
+     "number GSE123456.", "Data availability", "back_matter",
+     {("data_sharing", "Data in a repository or accession"), ("data_sharing", "Accession number"),
+      ("data_sharing", "Data availability section")}),
+    ("Expression data were downloaded from GEO (GSE654321).", "Methods", "methods", set()),
+    ("All relevant data are within the paper and its supporting information files.",
+     "Data availability", "back_matter",
+     {("data_sharing", "Data in the article or its supplements")}),
+    ("The data are available from the corresponding author on reasonable request.",
+     "Data availability", "back_matter", set()),
+    ("The analysis code is available on GitHub (https://github.com/example/analysis).",
+     "Methods", "methods", {("code_sharing", "Code available")}),
+    ("Reads were trimmed with a published tool (https://github.com/example/trimmer).",
+     "Methods", "methods", set()),
+    ("This paper does not report original code.", "Data and code availability", "back_matter",
+     set()),
+    ("The study is reported according to the STROBE guidelines.", "Methods", "methods",
+     {("reporting_guideline", "Reporting guideline followed")}),
+    ("Two reviewers assessed the quality of reporting with the CONSORT checklist.",
+     "Methods", "methods", set()),
+    # December 2026: flow diagrams, full names, more funding and sharing wording
+    ("Figure 1. CONSORT flow diagram of the participants.", "Figure 1.", "tables_figures",
+     {("reporting_guideline", "Reporting guideline followed")}),
+    ("The trial is reported following the Consolidated Standards of Reporting Trials.",
+     "Methods", "methods", {("reporting_guideline", "Reporting guideline named in full")}),
+    ("JD acknowledges funding from the Example Research Council.", "Acknowledgements",
+     "back_matter", {("funding", "Funding acknowledged")}),
+    ("We thank the Example Trust for funding this project.", "Acknowledgements",
+     "back_matter", {("funding", "Funding acknowledged")}),
+    ("This work was supported in part by the U.S. Department of Energy.", "Acknowledgements",
+     "back_matter", {("funding", "Funded by")}),
+    ("One or more authors declared a potential conflict of interest or source of funding: "
+     "AB received speaking fees.", "Notes", "back_matter",
+     {("coi", "Competing interests statement")}),
+    ("Data and analysis scripts can be found at https://osf.io/abcde/.", "Methods", "methods",
+     {("data_sharing", "Data in a repository or accession"),
+      ("code_sharing", "Code available")}),
+    ("Simulation codes are available on Zenodo (https://zenodo.org/records/1234567) "
+     "or on request.", "Methods", "methods", {("code_sharing", "Code available")}),
+    ("Disclosure statement: the authors hold no relevant affiliations.", "Notes",
+     "back_matter", {("coi", "Competing interests statement")}),
+]
+
+failed = 0
+for sentence, section, part, want in CASES:
+    rows = search([sentence], profile, sections=[section], parts=[part])
+    got = {(r["dimension"], r["item"]) for r in rows if not r.get("negation_suspected")}
+    if got != want:
+        failed += 1
+        print(f"NG {sentence} -> {sorted(got)} (want {sorted(want)})")
+print(f"{len(CASES) - failed}/{len(CASES)} passed")
+sys.exit(1 if failed else 0)

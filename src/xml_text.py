@@ -37,7 +37,9 @@ SEC_TYPES = {
 }
 # Elements whose text is not part of the running text around them
 FLOATS = {"table-wrap", "fig", "table-wrap-group", "fig-group", "disp-formula",
-          "supplementary-material", "graphic", "media"}
+          "supplementary-material", "graphic", "media",
+          # a funder's registry DOI ("10.13039/501100003453") before its name
+          "institution-id"}
 # Elements that hold blocks of text (walked into, not read as one sentence)
 CONTAINERS = {"list", "list-item", "disp-quote", "boxed-text", "statement",
               "def-list", "def-item", "def", "glossary", "notes", "app", "app-group"}
@@ -48,7 +50,9 @@ CONTAINERS = {"list", "list-item", "disp-quote", "boxed-text", "statement",
 BLOCKS = {"p", "title", "label", "caption", "list-item", "td", "th", "tr", "sec",
           "table-wrap-foot", "fn", "ref", "mixed-citation", "element-citation",
           "person-group", "name", "surname", "given-names", "source", "year",
-          "article-title", "kwd", "break"}
+          "article-title", "kwd", "break",
+          # an award group's funder and award number ("Council AB-123")
+          "funding-source", "award-id", "principal-award-recipient"}
 
 
 # The text of a citation by number: "3", "[3]", "3-5", "3,5"
@@ -72,6 +76,11 @@ def findall(el, name):
 
 
 CONTRIB_SECTION = "Author contributions"
+FUNDING_SECTION = "Funding"
+# a <custom-meta> value with at least this many words is a statement
+# ("Data Availability: All relevant data are within the paper"), not a
+# flag ("OPEN-ACCESS: TRUE")
+META_SENTENCE_WORDS = 4
 
 
 def is_contrib(fn):
@@ -474,7 +483,7 @@ class XmlReader:
         self.front(meta)
         self.body()
         self.back()
-        self.contrib_footnotes(meta)
+        self.front_statements(meta)
         self.floats_groups()
         return self.out
 
@@ -522,15 +531,61 @@ class XmlReader:
                     self.add(section, "back_matter", section, heading=True)
                 self.block(child, {"part": "back_matter", "section": section}, fixed_part=True)
 
-    def contrib_footnotes(self, meta):
-        """Authors' contributions written as a footnote in the front matter
-        (<author-notes><fn fn-type="con">): read as back matter, so profiles
-        can keep them for some dimensions (dimension_sections; 0.1.0)."""
+    def front_statements(self, meta):
+        """Statements kept in the front matter, read as back matter so that
+        profiles can keep them by section (dimension_sections) or by part:
+        the footnotes of <author-notes> (authors' contributions as section
+        "Author contributions", others under their title or fn-type, e.g.
+        "COI-statement"), the <funding-group> (section "Funding": the
+        funding statement and each award group's funder and award id) and
+        a <custom-meta> whose value is a sentence (PLOS: "Data
+        Availability"), and <notes> in <front> beside the article-meta.
+        December 2026; before, only the contributions."""
         if meta is None:
             return
-        for fn in meta.iter():
-            if local(fn.tag) == "fn" and is_contrib(fn):
-                self.footnote(fn, {"part": "back_matter", "section": CONTRIB_SECTION})
+        for notes in findall(meta, "author-notes"):
+            for fn in notes.iter():
+                if local(fn.tag) != "fn":
+                    continue
+                if is_contrib(fn):
+                    section = CONTRIB_SECTION
+                else:
+                    title = find(fn, "title")
+                    section = (text_of(title) if title is not None else "") \
+                        or fn.get("fn-type") or "Author notes"
+                self.footnote(fn, {"part": "back_matter", "section": section})
+        # JATS 1.3 puts the funding group inside <support-group>
+        groups = findall(meta, "funding-group") + [
+            g for sg in findall(meta, "support-group") for g in findall(sg, "funding-group")]
+        for group in groups:
+            for child in group:
+                name = local(child.tag)
+                if name in ("funding-statement", "award-group"):
+                    text = text_of(child)
+                    if text:
+                        self.add(text, "back_matter", FUNDING_SECTION)
+        # <front><notes> (beside the article-meta): read like <back><notes>
+        front = find_deep(self.root, "front")
+        notes_text = ""
+        for notes in findall(front, "notes") if front is not None else []:
+            heading = find(notes, "title")
+            section = text_of(heading) if heading is not None else "notes"
+            if heading is not None:
+                self.add(section, "back_matter", section, heading=True)
+            self.block(notes, {"part": "back_matter", "section": section}, fixed_part=True)
+            notes_text += " " + text_of(notes)
+        for meta_group in findall(meta, "custom-meta-group"):
+            for item in findall(meta_group, "custom-meta"):
+                name = find(item, "meta-name")
+                value = find(item, "meta-value")
+                if name is None or value is None:
+                    continue
+                label, text = text_of(name), text_of(value)
+                # PLOS gives the data availability statement in the front
+                # notes too: read once
+                if label and len(text.split()) >= META_SENTENCE_WORDS \
+                        and text[:80] not in notes_text:
+                    self.add(text, "back_matter", label)
 
     def floats_groups(self):
         """Tables and figures collected at the end of the article."""

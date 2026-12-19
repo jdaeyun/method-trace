@@ -422,5 +422,50 @@ with _tf.TemporaryDirectory() as d:
     check("keywords: hyphens normalised",
           [r["sentence"] for r in rows if r["part"] == "keywords"] == ["self-report"])
 
+# front-matter statements (December 2026): author-notes footnotes, the
+# funding group, a custom-meta statement, front notes (read once even
+# when PLOS repeats them in custom-meta); a funder's institution-id DOI
+# is not text
+front = ('<article><front><article-meta><title-group><article-title>T</article-title>'
+         '</title-group><author-notes><fn fn-type="COI-statement"><p>The authors declare no '
+         'competing interests.</p></fn></author-notes><funding-group><award-group>'
+         '<funding-source><institution-wrap><institution-id>10.13039/501100000001'
+         '</institution-id><institution>Example Research Council</institution>'
+         '</institution-wrap></funding-source><award-id>AB-123</award-id></award-group>'
+         '<funding-statement>This work was supported by the Example Research Council.'
+         '</funding-statement></funding-group><custom-meta-group><custom-meta>'
+         '<meta-name>Data Availability</meta-name><meta-value>All relevant data are within '
+         'the paper.</meta-value></custom-meta><custom-meta><meta-name>OPEN-ACCESS</meta-name>'
+         '<meta-value>TRUE</meta-value></custom-meta><custom-meta><meta-name>Note</meta-name>'
+         '<meta-value>A statement given only here, in four words.</meta-value></custom-meta>'
+         '</custom-meta-group></article-meta><notes><title>Data Availability</title><p>All '
+         'relevant data are within the paper.</p></notes></front><body><sec><title>Methods'
+         '</title><p>Text.</p></sec></body></article>')
+with _tf.TemporaryDirectory() as d:
+    p = Path(d) / "front.xml"
+    p.write_text(front, encoding="utf-8")
+    rows = [(r["part"], r["section"], r["sentence"]) for r in extract_sentences_xml(p)
+            if not r.get("is_heading") and r["part"] == "back_matter"]
+    check("front statements: COI footnote, funding, custom-meta, front notes",
+          rows == [("back_matter", "COI-statement", "The authors declare no competing interests."),
+                   ("back_matter", "Funding", "Example Research Council AB-123"),
+                   ("back_matter", "Funding",
+                    "This work was supported by the Example Research Council."),
+                   ("back_matter", "Data Availability", "All relevant data are within the paper."),
+                   ("back_matter", "Note", "A statement given only here, in four words.")], rows)
+
+# JATS 1.3: the funding group inside <support-group>
+support = ('<article><front><article-meta><title-group><article-title>T</article-title>'
+           '</title-group><support-group><funding-group><funding-statement>Funded by the '
+           'Example Trust.</funding-statement></funding-group></support-group></article-meta>'
+           '</front><body><sec><title>Methods</title><p>Text.</p></sec></body></article>')
+with _tf.TemporaryDirectory() as d:
+    p = Path(d) / "support.xml"
+    p.write_text(support, encoding="utf-8")
+    rows = [(r["section"], r["sentence"]) for r in extract_sentences_xml(p)
+            if r["part"] == "back_matter"]
+    check("funding group inside support-group", rows == [("Funding", "Funded by the Example Trust.")],
+          rows)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

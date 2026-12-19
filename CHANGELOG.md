@@ -7,6 +7,9 @@ versions.
 
 ## Unreleased
 
+- Transparency profile: its development and evaluation samples are
+  English-language papers only, by the language the article declares
+  (decision by the user, December 2026; `docs/architecture/scope.md`).
 - Review 10 fixes: PPI rates and their intervals stay within 0 and 1
   (a clamped estimate is noted) and one unjudged paper still adds the
   tool's variance; dsl_input.csv no longer repeats a --papers column

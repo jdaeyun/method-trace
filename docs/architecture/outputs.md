@@ -141,6 +141,28 @@ the corpus scripts write store such text as text, not as a formula.
   a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
   (cooccurrence_by.csv; the group is part of the random seed, so each
   group has its own draws); methods_length added from methods_words.
+  `--ppi` (needs `--reference`; `src/ppi.py`, December 2026, asked
+  by the user): rates_ppi.csv, PPI++ (Angelopoulos et al. 2023) per
+  item and group: rate = lam x mean of the tool over the papers not
+  judged + mean of (reference - lam x tool) over the judged ones; lam
+  = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1
+  (lam 0 = the sample's own rate, so never wider than it); normal 95%
+  interval from lam^2 var/N + var(reference - lam tool)/n, kept
+  within 0 and 1. A judged paper the tool could not read is left out.
+  Fewer than MIN_LABELLED (10) judged papers in a group: no rate. The
+  tier is shown but not used; person_decides items are noted.
+  Assumes the judged papers are a random sample of the table's
+  papers. Checked against the authors' package (ppi_python, not a
+  dependency): same point within 0.001, interval ends within 0.003 (it
+  estimates lam slightly differently); in simulation with 40 judged
+  and 500 other papers coverage was close to 95% (about 0.93, as for
+  the sample's own normal interval) and the interval about a third
+  narrower. `--dsl` (needs `--reference`): dsl_input.csv, one row per
+  paper (paper_id, labelled, sample_prob, ITEM = reference value or
+  empty, ITEM_pred = tool value, the --papers columns) for the `dsl`
+  R package (Egami et al. 2023); sample_prob from
+  `--sample-prob-column` of --papers, `--sample-prob`, or the judged
+  share (printed). The tool fits no regression.
   The co-occurrence does not use `--reference`: the pairs of papers in
   it are corrected like the others, and the note of each corrected pair
   says so. Draws that give no rate (Se + Sp <= 1) are left out of a

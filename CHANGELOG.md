@@ -11,6 +11,13 @@ versions.
   on PyPI as `methodtrace` by trusted publishing (a manual run goes to
   TestPyPI). pyproject.toml gains the project links; the README links
   are full GitHub addresses, so they work on the PyPI page.
+- make_map: `--ppi` writes rates_ppi.csv, each item's rate by
+  prediction-powered inference (PPI++) from the tool and the judged
+  papers of `--reference`, which must be a random sample of the papers
+  mapped; no Se / Sp from another sample is assumed. `--dsl` writes
+  dsl_input.csv (one row per paper: reference and tool values,
+  labelled, sample_prob) for regressions with design-based supervised
+  learning. New module `src/ppi.py`.
 - PDF reading (each tried on its own on the stress test and the check
   sets; no cell changed on the check sets):
   - A run-in heading in another font than the text after it ("Data

@@ -5,6 +5,7 @@ Usage:
         [--accuracy RESULTS.csv] [--papers PAPERS.csv [--id-column NAME]] [--by COLUMN ...]
         [--items ITEMS.yaml] [--reference REFERENCE.csv] [--cooccurrence-by COLUMN ...]
         [--strict] [--seed N] [--draws N]
+        [--ppi] [--dsl [--sample-prob P | --sample-prob-column NAME]]
 
 TABLE.csv is paper_item_table.csv from src/batch.py (1 / 0 per paper and
 item; empty cells, papers that could not be read, are left out of that
@@ -77,6 +78,25 @@ the Se of new papers would push their rates up.
   in every group; it is not the group's own PPV (PPV changes with the
   rate).
 
+--ppi (with --reference): rates_ppi.csv, the rate of each item (and
+group) by prediction-powered inference (src/ppi.py): the tool's values on
+the papers nobody judged, corrected by the difference between reference
+and tool on the judged papers. It needs no Se / Sp from another sample,
+but the judged papers in --reference must be a random sample of the
+papers in the table (not tuning papers, not chosen by hand). Groups with
+fewer than ppi.MIN_LABELLED judged papers get no PPI rate. The judged
+papers' own rate is given next to it (sample_rate), with gain: how many
+times more judged papers that rate would need for the same width.
+
+--dsl (with --reference): dsl_input.csv, one row per paper with the
+reference value of each item (empty where nobody judged it), the tool's
+value (ITEM_pred), labelled, sample_prob and the --papers columns: the
+input for design-based supervised learning (the `dsl` R package of Egami
+et al.) to fit regressions (rate by year, journal ...) that stay valid
+with the tool's errors. sample_prob is each paper's probability of being
+judged: --sample-prob P for all, --sample-prob-column NAME of --papers,
+or else the judged share (a simple random sample).
+
 Assumptions to state when the numbers are reported: Se and Sp measured
 on the evaluation sample hold for the papers mapped, and are the same in
 every group (non-differential error). Tool items use the lenient columns
@@ -111,6 +131,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            item_tiers, known_draw, load_accuracy, pair_measures, read_csv,
                            tier, wilson)
     from .map_svg import heatmap_svg
+    from .ppi import MIN_LABELLED, dsl_rows, ppi_mean, split_values
     from .paths import DEFAULT_ITEMS as _ITEMS, resolve_items
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
@@ -120,6 +141,7 @@ else:                           # run as a script: python src/make_map.py
                           corrected_pair_interval, fmt, item_tiers, known_draw,
                           load_accuracy, pair_measures, read_csv, tier, wilson)
     from map_svg import heatmap_svg  # noqa: E402
+    from ppi import MIN_LABELLED, dsl_rows, ppi_mean, split_values  # noqa: E402
     from paths import DEFAULT_ITEMS as _ITEMS, resolve_items  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
@@ -154,6 +176,9 @@ DIFFERENCE_COLUMNS = ["column", "item_id", "group_by", "group", "compared_with",
                       "rate_compared_with", "difference", "ci_low", "ci_high", "tier", "note"]
 TIER_COLUMNS = ["column", "item_id", "tier", "se", "sp", "ppv", "ref_positives",
                 "ref_negatives", "person_decides"]
+PPI_COLUMNS = ["column", "item_id", "mode", "group_by", "group", "judged", "tool_only",
+               "ppi_rate", "ppi_ci_low", "ppi_ci_high", "lambda", "sample_rate",
+               "sample_ci_low", "sample_ci_high", "gain", "tier", "note"]
 PAIR_COLUMNS = ["item_a", "item_b", "papers", "both", "a_only", "b_only", "neither",
                 "share_both", "b_given_a", "a_given_b", "jaccard", "phi", "tier_a", "tier_b",
                 "corrected_share_both", "corrected_share_both_ci_low",
@@ -375,6 +400,44 @@ def rates(table, columns, groups, accuracy, seed=2010, draws=4000, person=frozen
     return out
 
 
+def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset()):
+    """rates_ppi.csv rows: PPI rate of each column in each group (see
+    src/ppi.py). The tier is given for reference only: PPI does not use
+    the measured Se / Sp."""
+    rows_by_id = {r["paper_id"]: r for r in table}
+    out = []
+    for (by, value), pids in groups.items():
+        for column in columns:
+            labelled, unlabelled = split_values(pids, rows_by_id, column, reference)
+            decides = base_item(column) in person
+            t = tier(accuracy.get(column) if accuracy else None, decides)[0] \
+                if accuracy or decides else "not_measured"
+            row = dict(column=column, item_id=base_item(column),
+                       mode="strict" if column.endswith("_strict") else "lenient_or_all",
+                       group_by=by, group=value, judged=len(labelled), tool_only=len(unlabelled),
+                       ppi_rate="", ppi_ci_low="", ppi_ci_high="", **{"lambda": ""},
+                       sample_rate="", sample_ci_low="", sample_ci_high="", gain="", tier=t,
+                       note="")
+            est = ppi_mean(labelled, unlabelled)
+            notes = []
+            if est is None:
+                notes.append(f"fewer than {MIN_LABELLED} judged papers: no PPI rate")
+            else:
+                row.update(ppi_rate=fmt(est["rate"]), ppi_ci_low=fmt(est["ci_low"]),
+                           ppi_ci_high=fmt(est["ci_high"]), **{"lambda": fmt(est["lam"])},
+                           sample_rate=fmt(est["sample_rate"]),
+                           sample_ci_low=fmt(est["sample_ci_low"]),
+                           sample_ci_high=fmt(est["sample_ci_high"]), gain=fmt(est["gain"]))
+                notes.append("assumes the judged papers are a random sample of these papers")
+                if not unlabelled:
+                    notes.append("every paper judged: the sample's own rate")
+            if decides:
+                notes.append("person_decides in the items file")
+            row["note"] = "; ".join(notes)
+            out.append(row)
+    return out
+
+
 def pair_counts(table, a, b):
     """(both, a_only, b_only, neither) over papers with both cells filled."""
     pairs = [(r[a], r[b]) for r in table if r[a] in ("0", "1") and r[b] in ("0", "1")]
@@ -485,7 +548,8 @@ def link_reference(ref_rows, table_ids, path):
 
 def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), strict=False,
              seed=2010, draws=4000, id_column="paper_id", items_path=DEFAULT_ITEMS,
-             reference_path=None, cooccurrence_by=()):
+             reference_path=None, cooccurrence_by=(), ppi=False, dsl=False, sample_prob=None,
+             sample_prob_column=None):
     if draws < 1:
         raise MethodTraceError(f"draws must be at least 1 (got {draws})")
     table = read_csv(table_path)
@@ -518,7 +582,26 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
         if ref_rows and "paper_id" not in ref_rows[0]:
             raise MethodTraceError(f"{reference_path} has no column 'paper_id'")
         reference = link_reference(ref_rows, [r["paper_id"] for r in table], reference_path)
+    if (ppi or dsl) and not reference:
+        raise MethodTraceError("--ppi and --dsl need --reference: the reference values of a "
+                               "random sample of the papers in the table")
+    if sample_prob is not None and not 0 < sample_prob <= 1:
+        raise MethodTraceError(f"--sample-prob must be above 0 and at most 1 (got {sample_prob})")
+    if sample_prob_column:
+        if not meta:
+            raise MethodTraceError("--sample-prob-column needs --papers")
+        if sample_prob_column not in next(iter(meta.values())):
+            raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: not a column "
+                                   f"of {papers_path}")
     groups = groups_of(table, meta, by)
+    if ppi:
+        write(out / "rates_ppi.csv",
+              ppi_rates(table, columns, groups, reference, accuracy, person), PPI_COLUMNS)
+    if dsl:
+        rows, header, note = dsl_rows(table, columns, reference, meta, sample_prob,
+                                      sample_prob_column)
+        write(out / "dsl_input.csv", rows, header)
+        print(f"dsl_input.csv: {note}.", file=sys.stderr)
     rate_rows = rates(table, columns, groups, accuracy, seed, draws, person, reference)
     write(out / "rates.csv", rate_rows, RATE_COLUMNS)
     if accuracy and by:
@@ -578,13 +661,26 @@ def main(argv=None):
                     help="paper x item table of reference values (annotation/compare.py "
                          "--reference-table): papers in it are counted by their reference "
                          "value, the others corrected")
+    ap.add_argument("--ppi", action="store_true",
+                    help="rates_ppi.csv: rates by prediction-powered inference from the tool "
+                         "and the judged papers of --reference (a random sample)")
+    ap.add_argument("--dsl", action="store_true",
+                    help="dsl_input.csv: one row per paper with reference and tool values and "
+                         "sample_prob, for design-based supervised learning")
+    ap.add_argument("--sample-prob", type=float,
+                    help="with --dsl: each paper's probability of being judged (default: the "
+                         "judged share)")
+    ap.add_argument("--sample-prob-column",
+                    help="with --dsl: the column of --papers with each paper's probability "
+                         "of being judged")
     ap.add_argument("--seed", type=int, default=2010, help="seed of the Monte Carlo intervals")
     ap.add_argument("--draws", type=int, default=4000, help="Monte Carlo draws per rate")
     args = ap.parse_args(argv)
     rate_rows, pairs = make_map(args.table, args.out, args.accuracy, args.papers, args.by,
                                 args.strict, args.seed, args.draws, args.id_column,
                                 (resolve_items(args.items) or args.items) if args.items else None,
-                                args.reference, args.cooccurrence_by)
+                                args.reference, args.cooccurrence_by, args.ppi, args.dsl,
+                                args.sample_prob, args.sample_prob_column)
     print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}.")
 
 

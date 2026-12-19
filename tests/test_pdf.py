@@ -668,5 +668,33 @@ from pdf_layout import Line, xy_order  # noqa: E402
 odd = [Line([("a", 100.0, 700.0, 10.0, 710.0, 0)]), Line([("b", 300.0, 700.0, 50.0, 710.0, 1)])]
 check("xy_order ends with inverted boxes", len(xy_order(odd)) == 2)
 
+# Run-in headings: a bold "Data sources." at the start of a line of
+# running text is split off as a heading; a bold "Table 2." is not
+def run_in(x, y, head, text):
+    esc = lambda s: s.replace("(", "\\(").replace(")", "\\)")
+    return ("raw", f"BT 1 0 0 1 {x} {y} Tm /F2 10 Tf ({esc(head)}) Tj /F1 10 Tf ({esc(text)}) Tj ET")
+
+
+RUN_IN = [[("text", 72, 780, 12, "Methods", "bold"),
+           ("text", 72, 760, 10, "The review followed the three stages of a thematic synthesis study."),
+           ("text", 72, 746, 10, "Two reviewers worked on each stage and met to compare their work."),
+           run_in(72, 724, "Data sources.", " We searched three databases for studies of nurses."),
+           ("text", 72, 710, 10, "The searches were run again before the analysis to find new studies."),
+           run_in(72, 688, "Table 2.", " Studies by country and the setting of the care given."),
+           ("text", 72, 674, 10, "Most of the included studies came from hospitals in three countries.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    rpdf = Path(tmp) / "run_in.pdf"
+    make_layout_pdf(rpdf, RUN_IN)
+    rrows = extract_sentences(rpdf)
+searched = [r for r in rrows if r["sentence"].startswith("We searched three databases")]
+check("a run-in heading is split off its line",
+      any(r["is_heading"] and r["sentence"] == "Data sources." for r in rrows)
+      and bool(searched) and searched[0]["section"] == "Data sources."
+      and searched[0]["part"] == "methods" and not searched[0]["is_heading"],
+      [(r["is_heading"], r["section"], r["sentence"]) for r in rrows])
+check("a bold table label at the start of a line is not a run-in heading",
+      not any(r["is_heading"] and r["sentence"].startswith("Table 2") for r in rrows),
+      [(r["is_heading"], r["sentence"]) for r in rrows])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

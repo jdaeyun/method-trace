@@ -79,6 +79,8 @@ class Line:
         self.chars = chars  # (char, left, bottom, right, top, index in pdfium's list)
         self.font = None
         self.angle = 0
+        self.run_in_head = False
+        self.run_in_rest = False
         self.text = "".join(c[0] for c in chars).strip()
         heights = sorted(round(c[4] - c[2], 1) for c in chars if not c[0].isspace())
         self.size = heights[len(heights) // 2] if heights else 0.0
@@ -201,11 +203,15 @@ def page_lines(textpage):
         lines.append(current)
     out = []
     for chars in lines:
-        for piece in split_turns(textpage, chars):
-            ln = Line(piece)
-            ln.font = line_font(textpage, ln)
-            ln.angle = line_angle(textpage, ln)
-            out.append(ln)
+        for turn in split_turns(textpage, chars):
+            pieces = split_run_in(textpage, turn)
+            for k, piece in enumerate(pieces):
+                ln = Line(piece)
+                ln.run_in_head = len(pieces) > 1 and k == 0   # a run-in heading
+                ln.run_in_rest = k > 0      # the text after it
+                ln.font = line_font(textpage, ln)
+                ln.angle = line_angle(textpage, ln)
+                out.append(ln)
     return out
 
 
@@ -237,6 +243,39 @@ def split_turns(textpage, chars):
         last = a
     pieces.append(chars[start:])
     return [p for p in pieces if "".join(c[0] for c in p).strip()]
+
+
+RUN_IN_CHARS = 60   # a run-in heading ends within this many characters
+RUN_IN_WORDS = 6    # and has at most this many words
+
+
+def split_run_in(textpage, chars):
+    """The characters of one line, split after a run-in heading
+    ("Data source. We used ...", "Methods: We searched ..."): the line
+    starts with a capital letter, a full stop or colon comes within
+    RUN_IN_CHARS characters and after at most RUN_IN_WORDS words, the
+    letters before it are in one font and the text after it in another
+    (the bold heading, then the running text). Only lines whose first
+    and last letters differ in font are looked at."""
+    letters = [k for k, c in enumerate(chars) if c[0].isalpha() and c[5] >= 0]
+    if len(letters) < 2 or not chars[letters[0]][0].isupper():
+        return [chars]
+    head_font = char_font(textpage, chars[letters[0]][5])
+    if head_font is None or head_font == char_font(textpage, chars[letters[-1]][5]):
+        return [chars]
+    text = "".join(c[0] for c in chars)
+    m = re.match(r"\s*([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])" % RUN_IN_CHARS, text)
+    if (not m or len(m.group(1).split()) > RUN_IN_WORDS
+            or re.match(r"\s*(Table|TABLE|Figure|FIGURE|Fig|Box|BOX|Panel|Supplementa)", text)):
+        return [chars]
+    cut = m.end()
+    head = [k for k in letters if k < cut]
+    rest = [k for k in letters if k >= cut]
+    if not rest or any(char_font(textpage, chars[k][5]) != head_font for k in head):
+        return [chars]
+    if char_font(textpage, chars[rest[0]][5]) == head_font:
+        return [chars]
+    return [chars[:cut], chars[cut:]]
 
 
 def line_angle(textpage, line):
@@ -844,7 +883,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             if reading_order:
                 kept = xy_order(kept)
             texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))
-            page_styles = [line_style(ln, body, font) for ln in kept]
+            page_styles = [dict(line_style(ln, body, font), run_in=ln.run_in_head,
+                                rest=ln.run_in_rest) for ln in kept]
             for st, (room, lead) in zip(page_styles, line_room(kept)):
                 st["room"], st["lead"] = room, lead
             styles.append(page_styles)

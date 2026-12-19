@@ -106,6 +106,17 @@ saved = (ROOT / "docs" / "rulebook.md").read_text(encoding="utf-8")
 check("docs/rulebook.md is up to date (python src/rulebook.py --out docs/rulebook.md)",
       saved == book)
 
+# the target trial emulation profile (draft): every item finds its rules,
+# the rule book says tables are read, and docs/rulebook_tte.md is up to date
+TTE_ITEMS = ROOT / "annotation" / "items_tte.yaml"
+tte = rulebook(ROOT / "config" / "profiles" / "target_trial_emulation.yaml", TTE_ITEMS)
+check("TTE: every active item finds its rules", "Nothing in the profile matches" not in tte
+      and "No word list" not in tte and "No stage named" not in tte)
+check("TTE: the rule book says cited tables are read",
+      "figures and tables those parts cite" in tte and "tables are left out" not in tte)
+check("docs/rulebook_tte.md is up to date",
+      (ROOT / "docs" / "rulebook_tte.md").read_text(encoding="utf-8") == tte)
+
 with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / "new" / "book.md"     # a folder that is not there yet
     r = subprocess.run([sys.executable, str(ROOT / "src" / "cli.py"), "rulebook",

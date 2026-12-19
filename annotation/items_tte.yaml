@@ -1,0 +1,199 @@
+# Items for the target trial emulation profile (draft, December 2026).
+# Agreed with the user (19 December 2026): objective items only; the
+# Methods only (and tables cited from them, such as the protocol table);
+# the Results are not compared with the protocol. Fields as in
+# annotation/items.yaml. The word lists are in
+# config/profiles/target_trial_emulation.yaml.
+version: "0.2.0.dev0"
+
+items:
+- id: protocol_table
+  group: protocol
+  label: Target trial protocol given as a table
+  reported_if: A table cited from the Methods sets out the target trial protocol,
+    or its components next to their emulation ("Specification and emulation of the
+    target trial").
+  not_if: A table of baseline characteristics or results of the emulated trial.
+  tool_output: dimension protocol_table
+  match:
+    dimension: protocol_table
+  status: active
+- id: protocol_eligibility
+  group: protocol
+  label: Eligibility criteria
+  reported_if: The Methods (or the protocol table) state who was eligible for the
+    target trial or its emulation (inclusion and exclusion criteria).
+  not_if: Only the selection of the data source, without criteria for individuals.
+  tool_output: dimension protocol, item Eligibility criteria
+  match:
+    dimension: protocol
+    item: Eligibility criteria
+  status: active
+- id: protocol_treatment_strategies
+  group: protocol
+  label: Treatment strategies
+  reported_if: The treatment strategies compared are stated (e.g. initiate drug
+    A versus no initiation, or a dosing strategy).
+  not_if: Only the exposure named, without the strategies being compared.
+  tool_output: dimension protocol, item Treatment strategies
+  match:
+    dimension: protocol
+    item: Treatment strategies
+  status: active
+- id: protocol_assignment
+  group: protocol
+  label: Assignment procedure
+  reported_if: How individuals were assigned to the strategies is stated (randomised
+    in the target trial; how the emulation assigned them, e.g. by the treatment
+    at baseline, with adjustment for confounding).
+  not_if: Randomised trials named only as background.
+  tool_output: dimension protocol, item Assignment procedure
+  match:
+    dimension: protocol
+    item: Assignment procedure
+  status: active
+- id: protocol_time_zero
+  group: protocol
+  label: Start of follow-up (time zero)
+  reported_if: When follow-up starts is stated (time zero, baseline, index date,
+    trial entry).
+  tool_output: dimension protocol, item Start of follow-up (time zero)
+  match:
+    dimension: protocol
+    item: Start of follow-up (time zero)
+  status: active
+- id: protocol_end_of_followup
+  group: protocol
+  label: End of follow-up
+  reported_if: When follow-up ends is stated (the outcome, death, loss to follow-up,
+    a set time or date, whichever came first).
+  tool_output: dimension protocol, item End of follow-up
+  match:
+    dimension: protocol
+    item: End of follow-up
+  status: active
+- id: protocol_outcomes
+  group: protocol
+  label: Outcomes
+  reported_if: The outcomes are stated (primary, secondary), with or without their
+    definition.
+  tool_output: dimension protocol, item Outcomes
+  match:
+    dimension: protocol
+    item: Outcomes
+  status: active
+- id: protocol_causal_contrast
+  group: protocol
+  label: Causal contrast
+  reported_if: The causal contrast or estimand is stated (intention-to-treat, per-protocol,
+    or another named effect).
+  tool_output: dimension protocol, item Causal contrast
+  match:
+    dimension: protocol
+    item: Causal contrast
+  status: active
+- id: protocol_statistical_analysis
+  group: protocol
+  label: Statistical analysis
+  reported_if: The statistical analysis is described (models, estimates, curves).
+  tool_output: dimension protocol, item Statistical analysis
+  match:
+    dimension: protocol
+    item: Statistical analysis
+  status: active
+- id: time_zero_aligned
+  group: design
+  label: Time zero aligned with eligibility and assignment
+  reported_if: The paper says that eligibility, treatment assignment and the start
+    of follow-up were aligned (happen at the same time), or that the design avoids
+    immortal time bias.
+  not_if: Time zero only defined, without saying it is aligned with eligibility
+    and assignment.
+  tool_output: dimension time_zero_alignment
+  match:
+    dimension: time_zero_alignment
+  status: active
+- id: confounding_method
+  group: design
+  label: Method for confounding named
+  reported_if: 'A method used to deal with confounding is named: inverse probability
+    weighting, g-formula or g-estimation, propensity scores, matching, cloning-censoring-weighting,
+    targeted maximum likelihood, standardisation or regression adjustment. One grouped
+    item (decision by the user, December 2026).'
+  not_if: Confounding only discussed as a limitation.
+  tool_output: dimension confounding
+  match:
+    dimension: confounding
+  status: active
+- id: sensitivity_analysis
+  group: design
+  label: Sensitivity analysis
+  reported_if: A sensitivity analysis is reported in the Methods.
+  tool_output: dimension sensitivity, item Sensitivity analysis
+  match:
+    dimension: sensitivity
+    item: Sensitivity analysis
+  status: active
+- id: e_value
+  group: design
+  label: E-value
+  reported_if: An E-value is computed for unmeasured confounding.
+  tool_output: dimension sensitivity, item E-value
+  match:
+    dimension: sensitivity
+    item: E-value
+  status: active
+- id: negative_control
+  group: design
+  label: Negative control
+  reported_if: A negative control outcome or exposure is used.
+  tool_output: dimension sensitivity, item Negative control
+  match:
+    dimension: sensitivity
+    item: Negative control
+  status: active
+- id: data_source
+  group: data
+  label: Data source named
+  reported_if: The source of the data is named (a registry, claims or insurance
+    data, electronic health records, a cohort or other database).
+  tool_output: dimension data_source
+  match:
+    dimension: data_source
+  status: active
+- id: registration
+  group: transparency
+  label: Protocol registered or published
+  reported_if: The study protocol was registered (e.g. ClinicalTrials.gov, OSF,
+    EU PAS) or published.
+  not_if: Only the trials being emulated were registered.
+  tool_output: dimension registration
+  match:
+    dimension: registration
+  status: active
+- id: code_or_data_available
+  group: transparency
+  label: Code or data availability
+  reported_if: The paper says whether its analysis code or data are available (in
+    the Methods or a data / code availability section).
+  tool_output: dimension availability
+  match:
+    dimension: availability
+  status: active
+- id: guideline_cited
+  group: transparency
+  label: Reporting guideline cited
+  reported_if: TARGET, STROBE or RECORD is named or cited as followed.
+  tool_output: dimension guidelines
+  match:
+    dimension: guidelines
+  status: active
+- id: software_named
+  group: transparency
+  label: Software named
+  reported_if: The software used for the analysis is named (R, SAS, Stata, SPSS,
+    Python).
+  tool_output: dimension software
+  match:
+    dimension: software
+  status: active

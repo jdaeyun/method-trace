@@ -448,6 +448,21 @@ def other_uses(profile, notes, items):
     return out
 
 
+def cited_floats_text(profile):
+    """The rule book's words for include_cited_floats."""
+    kinds = list(profile.get("include_cited_floats") or [])
+    if not kinds:
+        return "no figures or tables (`include_cited_floats` is empty)"
+    names = " and ".join("tables" if k == "table" else "figures" if k == "figure" else k
+                         for k in kinds)
+    text = f"{names} those parts cite (`include_cited_floats`)"
+    if "table" not in kinds:
+        text = (f"{names} those parts cite (`include_cited_floats`; tables are left "
+                "out, although the definitions count tables a part cites, since those "
+                "tables often list the included studies)")
+    return text
+
+
 def rulebook(profile_path, items_path):
     text = Path(profile_path).read_text(encoding="utf-8")
     profile = yaml.safe_load(text)
@@ -469,10 +484,8 @@ def rulebook(profile_path, items_path):
            "up to 60 characters within the sentence. Phrases (`phrases:` in the "
            "profile, see `methodtrace phrase --help`) are shown as written, with "
            "the pattern they become. A row is counted only in "
-           "the parts of the paper listed in `include_parts`, in figures "
-           "those parts cite (`include_cited_floats`; tables are left out, "
-           "although the definitions count tables a part cites, since those "
-           "tables often list the included studies) and, for the dimensions in "
+           "the parts of the paper listed in `include_parts`, in "
+           + cited_floats_text(profile) + " and, for the dimensions in "
            "`dimension_sections`, in those sections (see General rules). The "
            "tool also writes rows for profile entries that no active item "
            "uses (draft or retired items); the paper x item table counts "

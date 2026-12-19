@@ -1,0 +1,149 @@
+profile_name: "Target trial emulation (Methods reporting)"
+# Draft (December 2026): items agreed with the user; the word lists were
+# written on the stress-test TTE papers (tuning) and are not evaluated
+# yet. Based on the components of a target trial protocol and the TARGET
+# reporting guideline (2025). Only what the Methods say is counted; the
+# Results are not compared with the protocol (decision by the user).
+version: "0.2.0.dev0"
+
+# The Methods only (decision by the user, December 2026)
+include_parts: [methods, unknown]
+
+# Tables cited from the Methods are read (decision by the user, December
+# 2026): many papers give the target trial protocol as a table ("Table 1
+# Specification and emulation of the target trial"), and a component
+# given only there counts as reported.
+include_cited_floats: [figure, table]
+
+# Code and data availability are mostly stated in their own section after
+# the Discussion: those sections are read for that dimension too.
+dimension_sections:
+  availability: '^(\d+(\.\d+)*\.?\s*\|?\s*)?\W*((data|code|software|materials?)(\s*(,|and|&)\s*(data|code|software|materials?))*\s+(availability|sharing|access)(\s+statement)?|availability\s+of\s+(data|code)(\s+and\s+(data|code|materials?))*)\b'
+
+scope_rules:
+  lookback_sentences: 2
+  lookahead_sentences: 1
+  allow_heading_scope: true
+  clause_delimiters: [";"]
+  negation_window: 5
+  # "We did not adjust for ... (IPW)": a word outside the brackets
+  # negates a match inside them too
+  bracket_isolates_negation: false
+
+negation_pattern: '\b(not(?!\s+only\b)|no|never|without|neither|nor)\b'
+negation_after_needs: '\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might)\s+$'
+
+# Not used (this profile has no stages or tool uses), but read by the matcher
+ordinal_context: '(?!)'
+
+dimensions:
+  # The protocol given as a table: its caption or its column headings
+  # name the target trial and the protocol or its emulation
+  protocol_table:
+    # The column headings of the protocol table ("Protocol component |
+    # Target trial | Emulation")
+    - name: Protocol table headings
+      pattern: '^\W*(protocol\s+)?(components?|items?|elements?)\s*\|\s*(target[\s-]+trial|hypothetical)|\|\s*(target[\s-]+trial|hypothetical\s+(target\s+)?trial)[^|]{0,40}\|\s*(\w+\s+)?(emulat|observational)'
+    # A sentence that points to the table of the protocol ("the protocol
+    # of the target trial and its emulation are summarised in Table 1",
+    # "Supplementary Table S1"). A caption alone is not used: the same
+    # words are also Methods headings ("Specification of the target
+    # trial").
+    - name: Protocol table cited
+      pattern: '\b(protocols?|specif\w+|components?|elements?|emulat\w+)\b[^.]{0,120}?\b(e?Tables?|TABLES?)\s*(S|A|e)?\d|\b(e?Tables?|TABLES?)\s*(S|A|e)?\d+\b[^.]{0,80}?\b(protocols?|specif\w+|components?)\b'
+      near: '\btarget[\s-]+trials?\b|\bemulat'
+
+  # The components of the protocol, one item each
+  protocol:
+    - name: Eligibility criteria
+      pattern: '\b(eligibility(\s+criteria)?|inclusion\s+(and\s+exclusion\s+)?criteria|exclusion\s+criteria|eligible\s+(individuals|patients|participants|persons|people|population|for\s+inclusion)|(were|was)\s+(considered\s+)?eligible|study\s+population\s+(included|comprised|consisted))\b'
+    - name: Treatment strategies
+      pattern: '\b((treatment|intervention|therapeutic|dosing|exposure)\s+strateg(y|ies)|strateg(y|ies)\s+(of|to)\s+(initiat\w*|start\w*|continu\w*|discontinu\w*|switch\w*|delay\w*|receiv\w*|us(e|ing))|(compared|comparing)\s+(two|the\s+following|three)\s+strategies)\b'
+    - name: Assignment procedure
+      pattern: '\b(treatment\s+assignment|assignment\s+(procedures?|to\s+(the\s+)?(treatment|strateg\w*|arms?|groups?))|(were|was)\s+(randomly\s+)?assigned\s+to\s+(the\s+|a\s+|one\s+of\s+the\s+|each\s+|either\s+)?([\w-]+\s+){0,2}(treatment|strateg\w*|arms?|groups?)|(emulat\w*|mimic\w*)\s+(the\s+)?(time\s+of\s+)?randomi[sz]ation|time\s+of\s+randomi[sz]ation|random(ly)?\s+assign\w*|(were|was)\s+randomi[sz]ed\s+to)\b'
+    - name: Start of follow-up (time zero)
+      pattern: '\b(time[\s-]*(zero|0)|start\s+of\s+(the\s+)?follow[\s-]?up|follow[\s-]?up\s+(started|starts|began|begins|commenced|was\s+started|start(ed)?\s+at)|(baseline|index)\s+date|trial\s+(entry|baseline)|start\s+of\s+(the\s+)?(trial|study\s+period\s+for\s+each))\b'
+    - name: End of follow-up
+      pattern: '\b(end\s+of\s+(the\s+)?follow[\s-]?up|followed\s+(up\s+)?(from\s+[^.;]{1,80}?\s+)?(until|to|for\s+up\s+to)|follow[\s-]?up\s+(ended|ends|continued|lasted|was\s+(censored|truncated))|until\s+(the\s+)?(earliest|first)\s+of|administrative(ly)?\s+censor\w*|censored\s+at|maximum\s+(of\s+)?follow[\s-]?up|follow[\s-]?up\s+(period|time)\s+(was|of))\b'
+    - name: Outcomes
+      pattern: '\b((primary|secondary|main|co-?primary|safety|clinical)\s+(outcomes?|end\s?points?)|outcomes?\s+(of\s+interest|measures?|definitions?|(was|were)\s+(defined|ascertained|identified|assessed))|end\s?points?\s+(was|were|included))\b'
+    - name: Causal contrast
+      pattern: '\b(intention[\s-]+to[\s-]+treat|per[\s-]+protocol|causal\s+contrasts?|estimands?|as[\s-]treated|observational\s+analog(ue)?\s+of\s+(the\s+)?(intention|per)|average\s+treatment\s+effects?|treatment\s+effects?\s+(in|among)\s+the\s+treated)\b'
+    - name: Statistical analysis
+      pattern: '\b(statistical\s+analys[ie]s|data\s+analys[ie]s|analytic(al)?\s+(approach|strategy|plan)|(Cox|logistic|Poisson|pooled\s+logistic|linear|Fine[\s-]+Gray)\s+((proportional[\s-]+)?hazards?\s+)?(regression|models?)|Kaplan[\s-]+Meier|hazard\s+ratios?|risk\s+(differences?|ratios?)|cumulative\s+incidence|survival\s+curves?|bootstrap\w*)\b'
+
+  # Time zero aligned with eligibility and treatment assignment (often
+  # said as avoiding immortal time bias)
+  time_zero_alignment:
+    - name: Time zero aligned
+      pattern: '\b(align\w*|coincid\w*|synchroni[sz]\w*|at\s+the\s+same\s+time|simultaneous\w*)\b'
+      near: '\b(time[\s-]*(zero|0)|start\s+of\s+(the\s+)?follow[\s-]?up|eligib\w*|assignment)\b'
+    - name: Immortal time bias addressed
+      pattern: '\bimmortal[\s-]+time(\s+bias)?\b'
+
+  # A method for confounding named: one grouped item (decision by the
+  # user, December 2026)
+  confounding:
+    - name: Inverse probability weighting
+      pattern: '\b(inverse[\s-]+probability(\s+of\s+(treatment|censoring|exposure))?\s+weight\w*|IP[TC]?W|stabili[sz]ed\s+weights?|overlap\s+weight\w*)\b'
+      case_sensitive: false
+    - name: G-methods (g-formula, g-estimation)
+      pattern: '\b(parametric\s+)?g[\s-](formula|computation|estimation|methods?)\b'
+    - name: Propensity score
+      pattern: '\bpropensity[\s-]+scores?\b'
+    - name: Matching
+      pattern: '\b(matched|matching)\b'
+    - name: Clone-censor-weight
+      pattern: '\b(clon(e|es|ed|ing)|clone[\s-]+censor[\s-]+weight\w*)\b'
+    - name: Targeted maximum likelihood
+      pattern: '\b(targeted\s+(maximum\s+likelihood|minimum\s+loss)(\s+estimation)?|TMLE)\b'
+    - name: Standardisation or regression adjustment
+      pattern: '\b(standardi[sz](ed|ation)\s+(to|over|of\s+the)|(adjust(ed|ing|ment)|controll?(ed|ing))\s+for\s+(potential\s+|measured\s+|baseline\s+)?(confound\w*|covariates))\b'
+
+  # Sensitivity analyses, E-value and negative control outcome
+  sensitivity:
+    - name: Sensitivity analysis
+      pattern: '\bsensitivity\s+analys[ie]s\b'
+    - name: E-value
+      pattern: '\bE[\s-]values?\b'
+      case_sensitive: true
+    - name: Negative control
+      pattern: '\bnegative[\s-]+control(\s+(outcomes?|exposures?))?\b'
+
+  # The source of the data named (a registry, claims, records, a cohort)
+  data_source:
+    - name: Data source
+      pattern: '\b(data\s+(source|sources|were\s+(obtained|drawn|extracted|derived|collected)\s+from|from\s+the)|registr(y|ies)|claims\s+(data|database)|insurance\s+(claims|database)|electronic\s+(health|medical|patient)\s+records?|EHRs?|EMRs?|databases?|biobank|cohort\s+study\s+(of|in))\b'
+
+  # Protocol registration or a published protocol
+  registration:
+    - name: Registered or published protocol
+      pattern: '\b(pre-?registered|(study|protocol|analysis|analyses|emulation|plan)\s+(was\s+|were\s+|has\s+been\s+)?(prospectively\s+)?registered|(this|our|the\s+present)\s+([\w-]+\s+){0,2}(was|is|has\s+been)\s+(prospectively\s+)?registered|registration\s+(number|no\.?|ID)|(published|registered)\s+(study\s+)?protocol|protocol\s+(was\s+|has\s+been\s+)?(published|registered|pre-?registered))\b'
+      unless: '\bnot\s+(been\s+)?(pre-?|prospectively\s+)?registered\b|\btrials?\s+registered\s+(in|at|on)\b'
+
+  # Code or data availability
+  availability:
+    - name: Code available
+      pattern: '\b((analytic(al)?|statistical|analysis|R|SAS|Stata|computer|source)\s+)?(code|codes|scripts?|syntax)\b[^.;]{0,80}\b(available|GitHub|repository|shared|request|provided|Zenodo|OSF)\b|github\.com'
+    - name: Data available
+      pattern: '\bdata\s+(are|is|will\s+be|can\s+be|may\s+be)\s+(publicly\s+|openly\s+|freely\s+)?(available|accessible|shared|obtained)\b|\bdata\b[^.;]{0,60}\b(up)?on\s+(reasonable\s+)?request\b|\bdata\s+(sharing|availability)\b|\bdata\b[^.;]{0,40}\b(cannot|can\s+not|could\s+not)\s+be\s+(shared|made\s+available)\b|\bnot\s+publicly\s+available\b|\bopen\s+access\s+repository\b|\bindividual[\s-]level\s+data\s+are\s+not\b'
+
+  # A reporting guideline cited
+  guidelines:
+    - name: TARGET
+      pattern: '\bTARGET\b(?=[^.;]{0,40}\b(guideline|statement|checklist|reporting|framework))|Transparent\s+Reporting\s+of\s+Observational\s+Studies\s+Emulating\s+a\s+Target\s+Trial'
+      case_sensitive: true
+    - {name: STROBE, phrases: ["STROBE", "Strengthening the Reporting of Observational Studies in Epidemiology"]}
+    - name: RECORD
+      pattern: '\bRECORD(-PE)?\b|REporting\s+of\s+studies\s+Conducted\s+using\s+Observational\s+Routinely[\s-]collected'
+      case_sensitive: true
+
+  # Software for the analysis named
+  software:
+    - name: R
+      pattern: '\bR\s+(version|software|v?\d+\.\d+|statistical|package|Core|Foundation|environment|programming|language|\(R\s+Foundation|\(version)|\bRStudio\b|\bR\s*\(v'
+      case_sensitive: true
+    - {name: SAS, pattern: '\bSAS\b', case_sensitive: true}
+    - {name: Stata, pattern: '\b(Stata|STATA)\b', case_sensitive: true}
+    - {name: SPSS, pattern: '\bSPSS\b', case_sensitive: true}
+    - {name: Python, pattern: '\bPython\b', case_sensitive: true}

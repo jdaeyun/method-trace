@@ -113,6 +113,18 @@ make it again after changing them:
 
     methodtrace rulebook thematic_synthesis --out docs/rulebook.md
 
+Second profile (draft): target trial emulation, for observational
+studies that emulate a target trial. It counts what the Methods report
+of the trial protocol (eligibility, treatment strategies, assignment,
+start and end of follow-up, outcomes, causal contrast, analysis) and a
+few design and transparency items, and it also reads tables that the
+Methods cite (the protocol is often given as a table). Its word lists
+have not been evaluated. Give it its own items file:
+
+    methodtrace batch target_trial_emulation papers/ --out results/ --items annotation/items_tte.yaml
+
+Its rule book is [docs/rulebook_tte.md](docs/rulebook_tte.md).
+
 Rules can also be written as phrases instead of regular expressions.
 An entry of the profile lists them under `phrases` (and `unless_phrases`,
 `near_phrases`; `phrases` in stages and in the use word lists); they

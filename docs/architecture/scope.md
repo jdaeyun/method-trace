@@ -74,3 +74,35 @@ decisions into code are in [matching.md](matching.md).
   reference standard). The tool keeps hits in figures cited by kept
   sentences (`include_cited_floats: [figure]`); tables are not kept,
   because tables cited from Methods often list the included studies.
+
+## Target trial emulation profile (draft)
+
+Decisions by the user, December 2026, for the second profile
+(`config/profiles/target_trial_emulation.yaml`, items in
+`annotation/items_tte.yaml`, rule book `docs/rulebook_tte.md`):
+
+- Papers: original studies that call themselves an emulation of a
+  target trial.
+- Objective items only, based on the components of a target trial
+  protocol and the TARGET reporting guideline: the protocol given as a
+  table, eight protocol components (eligibility, treatment strategies,
+  assignment, start and end of follow-up, outcomes, causal contrast,
+  statistical analysis), time zero aligned with eligibility and
+  assignment, a method for confounding (one grouped item), sensitivity
+  analysis, E-value, negative control, data source, registration, code
+  or data availability, a reporting guideline, software. "Labelled as
+  target trial emulation" is not an item: it is the inclusion
+  criterion.
+- The Methods only. Whether the Results follow the protocol is not
+  checked.
+- Tables cited from the Methods are read (`include_cited_floats:
+  [figure, table]`): the protocol is often given as a table, and a
+  component given only there counts as reported. A Methods sentence
+  that points to the protocol table (also a supplementary table) makes
+  the protocol-table item found.
+- Code and data availability are also read in their own sections
+  ("Data availability statement"; `dimension_sections`).
+
+The word lists were written on papers set apart for tuning; they have
+not been evaluated.
+

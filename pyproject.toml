@@ -39,7 +39,7 @@ packages = ["methodtrace", "methodtrace.profiles", "methodtrace.annotation",
 
 [tool.setuptools.package-data]
 "methodtrace.profiles" = ["*.yaml"]
-"methodtrace.annotation" = ["items.yaml"]
+"methodtrace.annotation" = ["items.yaml", "items_tte.yaml"]
 "methodtrace.viewer" = ["index.html"]
 
 [tool.setuptools.dynamic]

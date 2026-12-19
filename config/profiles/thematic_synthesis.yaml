@@ -99,7 +99,7 @@ scope_rules:
   lookback_sentences: 2
   lookahead_sentences: 1
   allow_heading_scope: true
-  clause_delimiters: [";", ", whereas ", ", while ", ", and then ", " followed by "]
+  clause_delimiters: [";", ", whereas ", ", while ", ", and then ", " and then ", " followed by "]
   # One tool, several steps: a tool gets all the steps in its clause only if
   # the step words are joined by one of these words, at most
   # coordination_window words apart, with the tool name not between them

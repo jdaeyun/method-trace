@@ -19,6 +19,14 @@ versions.
   A funder's `<institution-id>` is no longer text, and an award group's
   funder and award id get a space between them. No cell or row changed
   on the check sets.
+- Transparency profile, more wording (December 2026): a flow diagram
+  named after a guideline counts, figure captions are read for the
+  reporting guideline, guideline names written in full, funding thanked
+  for in the acknowledgements, a repository address next to "on
+  request" still counts as shared. English only (decisions by the user).
+- XML reading: a `<funding-group>` inside `<support-group>` (JATS 1.3)
+  is read. Sentence splitting: "U.S." and "U.K." do not end a sentence.
+  No cell or row changed on the check sets.
 - Profile entries take `sections` (only in sections whose title
   matches, not on the heading line) and `not_sections` (never in such
   sections); the rule book shows both.

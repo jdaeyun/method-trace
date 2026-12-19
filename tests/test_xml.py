@@ -454,5 +454,18 @@ with _tf.TemporaryDirectory() as d:
                    ("back_matter", "Data Availability", "All relevant data are within the paper."),
                    ("back_matter", "Note", "A statement given only here, in four words.")], rows)
 
+# JATS 1.3: the funding group inside <support-group>
+support = ('<article><front><article-meta><title-group><article-title>T</article-title>'
+           '</title-group><support-group><funding-group><funding-statement>Funded by the '
+           'Example Trust.</funding-statement></funding-group></support-group></article-meta>'
+           '</front><body><sec><title>Methods</title><p>Text.</p></sec></body></article>')
+with _tf.TemporaryDirectory() as d:
+    p = Path(d) / "support.xml"
+    p.write_text(support, encoding="utf-8")
+    rows = [(r["section"], r["sentence"]) for r in extract_sentences_xml(p)
+            if r["part"] == "back_matter"]
+    check("funding group inside support-group", rows == [("Funding", "Funded by the Example Trust.")],
+          rows)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

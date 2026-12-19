@@ -28,7 +28,7 @@ Id `fund`; status active.
 
 **What the tool counts** (dimension `funding`):
 
-Any entry of the dimension (see `funding` under Other dimensions): Funded by, Funding section.
+Any entry of the dimension (see `funding` under Other dimensions): Funded by, Funding acknowledged, Funding section.
 
 ## Registration and sharing
 
@@ -80,7 +80,7 @@ Id `reporting`; status active.
 
 **What the tool counts** (dimension `reporting_guideline`):
 
-Any entry of the dimension (see `reporting_guideline` under Other dimensions): Reporting guideline followed.
+Any entry of the dimension (see `reporting_guideline` under Other dimensions): Reporting guideline followed, Reporting guideline named in full.
 
 ## Other dimensions
 
@@ -98,6 +98,7 @@ A statement on competing interests, declared or denied: "none" counts
     - `\bnothing\s+to\s+(declare|disclose)\b`
     - `\bdeclarations?\s+of\s+interests?\b`
     - `\b(financial\s+)?disclosures?\s*:`
+    - `\bdisclosures?\s+(statement|of\s+(potential\s+)?interests?)\b`
     - `\b(no|any)\s+(relevant\s+)?(financial\s+)?disclosures?\b`
 - Negation: not checked (the negation is part of the item).
 
@@ -122,7 +123,7 @@ The work received funding: a funder, a grant, support from the authors' institut
 - Matches (case ignored):
   - Any of:
     - `\b(funded|sponsored|financed|co-?funded)\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b`
-    - `\bsupported\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b(?=[^.]{0,150}\b(grants?|fund\w*|foundation|council|ministry|institutes?|agency|programm?e?s?|fellowships?|awards?|trust|scholarships?|NIH|NSF|NSFC|ERC|NIHR|national|university|department|government|commission|society|charity|project)\b)`
+    - `\bsupported\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b(?=(?:[^.]|\b\w\.){0,150}\b(grants?|fund\w*|foundation|council|ministry|institutes?|agency|programm?e?s?|fellowships?|awards?|trust|scholarships?|NIH|NSF|NSFC|ERC|NIHR|national|university|department|government|commission|society|charity|projects?|office|DoD|DOE)\b)`
     - `\b(grants?|awards?|fellowships?|scholarships?)\s+(no\.?|number|numbers|nos\.?|#|ID|IDs)\s*[:.]?\s*\w*\d`
     - `\breceived\s+(financial\s+|research\s+)?(support|funding|grants?)\s+from\b`
     - `\bfunding\s+(was\s+|is\s+)?(provided|received|obtained)\s+(by|from)\b`
@@ -130,6 +131,9 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\bfinancial\s+support\s+(of|from)\b`
     - `\bwith\s+the\s+(financial\s+)?support\s+of\b`
     - `\b(supported|funded|sponsored|financed)\s+(this|the|our)\s+(work|study|research|project|trial)\b`
+    - `\b(this|the|our)\s+(work|study|research|project|trial)\s+(was|is|has\s+been)\s+((in\s+part|partly|partially|financially|jointly)\s+)?(supported|funded)\s+by\b`
+    - `\b(provided|provides|gave)\s+(the\s+)?(financial|funding)\s+support\b`
+    - `\bfunding\s+for\s+(this|the)\s+(work|study|research|project|trial)\s+(was|is)\s+(provided|received|obtained)\b`
 - Not counted when the sentence has:
   - Any of:
     - `\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|financial\s+support)\b`
@@ -137,6 +141,30 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b`
     - `\bunfunded\b`
     - `\bself-funded\b`
+    - `\bopen[\s-]+access\s+(funding|publication|fees?)\b`
+    - `\barticle\s+processing\s+charges?\b`
+- Never in a section whose title has:
+  - Any of:
+    - `\b(competing|conflicts?|conflicting|dualit(y|ies))\b`
+    - `\bdisclosures?\b`
+    - `\binterests?\b`
+- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+
+**Funding acknowledged**: funding thanked for, or a funding label inside a sentence
+
+- Matches (case ignored):
+  - Any of:
+    - `\b(acknowledges?|acknowledged|acknowledging|grateful|gratitude|thanks?)\b[^.]{0,80}\b(financial\s+support|funding|financing)\s+(from|by|of|under|provided|towards|for|to)\b`
+    - `\b(acknowledges?|acknowledged|thanks?|grateful\s+to)\b[^.]{0,120}\bfor\s+(providing\s+)?(the\s+)?(funding|financial\s+support)\b`
+    - `\bsupported\s*,\s*in\s+part\s*,\s*by\b`
+    - `(?<!\bof\s)\b(funding|grant)(\s*/\s*support|\s+support)?\s*:\s*(?!(none|no|nil|n/?a|not|this|the\s+authors?)\b)[A-Z]`
+    - `\bsalary\s+(is\s+|was\s+)?supported\s+by\b`
+- Not counted when the sentence has:
+  - Any of:
+    - `\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|financial\s+support)\b`
+    - `\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared)\b`
+    - `\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b`
+    - `\bunfunded\b`
     - `\bopen[\s-]+access\s+(funding|publication|fees?)\b`
     - `\barticle\s+processing\s+charges?\b`
 - Never in a section whose title has:
@@ -236,13 +264,11 @@ The data of this study are available: a repository or accession, a supplement, o
 
 - Matches (case ignored):
   - Any of:
-    - `\b(data(\s*sets?)?|raw\s+data|sequenc\w+|reads|datasets?|maps?|models?|structures?|images?)\b[^.]{0,120}\b(deposited|available|accessible|uploaded|archived|submitted|shared|released)\b[^.]{0,120}\b(Dryad|Zenodo|figshare|Figshare|OSF|Open\s+Science\s+Framework|GEO|Gene\s+Expression\s+Omnibus|SRA|Sequence\s+Read\s+Archive|ENA|European\s+Nucleotide\s+Archive|ArrayExpress|PRIDE|ProteomeXchange|MetaboLights|GenBank|DDBJ|BioProject|PDB|Protein\s+Data\s*Bank|EMDB|Electron\s+Microscopy\s+Data\s*Bank|Mendeley\s+Data|Harvard\s+Dataverse|Dataverse|ICPSR|UK\s+Data\s+Service|Synapse|OpenNeuro|repository|database\s+under|accession)\b`
+    - `\b(data(\s*sets?)?|raw\s+data|sequenc\w+|reads|datasets?|maps?|models?|structures?|images?)\b[^.]{0,120}\b(deposited|available|accessible|uploaded|archived|submitted|shared|released|found|posted|hosted|stored)\b[^.]{0,120}\b(osf\.io|Dryad|Zenodo|figshare|Figshare|OSF|Open\s+Science\s+Framework|GEO|Gene\s+Expression\s+Omnibus|SRA|Sequence\s+Read\s+Archive|ENA|European\s+Nucleotide\s+Archive|ArrayExpress|PRIDE|ProteomeXchange|MetaboLights|GenBank|DDBJ|BioProject|PDB|Protein\s+Data\s*Bank|EMDB|Electron\s+Microscopy\s+Data\s*Bank|Mendeley\s+Data|Harvard\s+Dataverse|Dataverse|ICPSR|UK\s+Data\s+Service|Synapse|OpenNeuro|repository|database\s+under|accession)\b`
     - `\bdoi\.org/10\.(5061|5281|6084|17632|7910|17605|3886)/`
 - Not counted when the sentence has:
   - Any of:
-    - `\b(up)?on\s+(reasonable\s+)?request\b`
-    - `\brequested\b`
-    - `\bfrom\s+the\s+(corresponding\s+)?authors?\b`
+    - `^(?!.*(https?://|doi\.org/|osf\.io/))(.*?\b(up)?on\s+(reasonable\s+)?request\b|.*?\brequested\b|.*?\bfrom\s+the\s+(corresponding\s+)?authors?\b)`
     - `\bpreviously\s+published\b`
     - `\b(obtained|downloaded|retrieved|collected|acquired|extracted|derived|integrated|reanaly[sz]ed|re-analy[sz]ed|sourced)\s+(from|via|through|using)\b`
     - `\b(were|was)\s+from\b`
@@ -328,12 +354,11 @@ The authors' own analysis code is available; "on request" and naming the softwar
 
 - Matches (case ignored):
   - Any of:
-    - `\b(code|scripts?|source\s+code|syntax|notebooks?|pipeline|software|(R|Python|software|open[\s-]source)\s+packages?|toolkit|toolbox|implementation\s+of)\b[^.]{0,120}\b(available|deposited|accessible|accessed|released|shared|provided|hosted|found|archived|installed)\b[^.]{0,120}\b(GitHub|GitLab|Bitbucket|Zenodo|figshare|OSF|Open\s+Science\s+Framework|Code\s+Ocean|CRAN|PyPI|Bioconductor|repository|supplement\w*|https?://|github\.com)`
+    - `\b(codes?|scripts?|source\s+code|syntax|notebooks?|pipeline|software|(R|Python|software|open[\s-]source)[\s-]packages?|toolkit|toolbox|implementation\s+of)\b[^.]{0,120}\b(available|deposited|accessible|accessed|released|shared|provided|hosted|found|archived|installed)\b[^.]{0,120}\b(GitHub|GitLab|Bitbucket|Zenodo|figshare|OSF|Open\s+Science\s+Framework|Code\s+Ocean|CRAN|PyPI|Bioconductor|repository|supplement\w*|https?://|github\.com)`
     - `\b(GitHub|GitLab|Zenodo|OSF|repository)\b[^.]{0,80}\b(code|scripts?)\b[^.]{0,40}\b(used|to\s+(reproduce|replicate|run|perform))`
 - Not counted when the sentence has:
   - Any of:
-    - `\b(up)?on\s+(reasonable\s+)?request\b`
-    - `\bfrom\s+the\s+(corresponding\s+)?authors?\b`
+    - `^(?!.*(https?://|doi\.org/|github\.com))(.*?\b(up)?on\s+(reasonable\s+)?request\b|.*?\bfrom\s+the\s+(corresponding\s+)?authors?\b)`
     - `\b(does|do|did)\s+not\s+report\s+(any\s+)?(original|custom|new)\s+code\b`
     - `\b(was|were)\s+(used|performed)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -410,7 +435,23 @@ The paper says it followed a reporting guideline
 - Not counted when the sentence has:
   - `(?i)\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b` (a guideline used to judge the reporting of other studies)
 - Counted only if the sentence, the sentences around it or the heading have:
-  - `(?i)\b(guidelines?|statement|checklist|reporting|followed|adhered|according|accordance|complie[sd]|compliance|conform\w*|in\s+line\s+with|recommendations?|guided|based\s+on)\b`
+  - `(?i)\b(guidelines?|statement|checklist|reporting|followed|adhered|according|accordance|complie[sd]|compliance|conform\w*|in\s+line\s+with|recommendations?|guided|based\s+on|flow\s*(chart|diagram)s?|flowcharts?)\b`
+- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+
+**Reporting guideline named in full**: the full name of a guideline, without its acronym
+
+- Matches (case ignored):
+  - Any of:
+    - `\bconsolidated\s+standards\s+of\s+reporting\s+trials`
+    - `\bpreferred\s+reporting\s+items\s+for\s+systematic`
+    - `\bstrengthening\s+the\s+reporting\s+of\s+observational`
+    - `\bstandards\s+for\s+(the\s+)?reporting\s+(of\s+)?(diagnostic\s+accuracy|qualitative\s+research)`
+    - `\bconsolidated\s+criteria\s+for\s+reporting\s+qualitative`
+    - `\breporting\s+of\s+in\s+vivo\s+experiments`
+    - `\btransparent\s+reporting\s+of\s+a\s+multivariable`
+    - `\bconsolidated\s+health\s+economic\s+evaluation\s+reporting`
+- Not counted when the sentence has:
+  - `(?i)\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ## General rules
@@ -426,6 +467,12 @@ These apply to every item.
 The whole paper except the title, keywords, references and floats: these statements are mostly in the back matter (and the front-matter notes, read as back matter), registration often in the abstract.
 
 -: `abstract`, `introduction`, `methods`, `results`, `discussion`, `other`, `unknown`, `back_matter`
+
+### `dimension_sections`
+
+Figure captions are read for the reporting guideline only: a flow diagram named after a guideline ("CONSORT flow diagram") counts as following it (decision by the user, December 2026).
+
+- `reporting_guideline`: `^\s*(fig(ure)?s?\b|fig\.)`
 
 ### `scope_rules`
 

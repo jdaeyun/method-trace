@@ -29,7 +29,8 @@
   front matter are read as back matter (`front_statements`, December
   2026; before, only the authors' contributions): every `<author-notes>`
   footnote (section: its title, else its fn-type, e.g. "COI-statement"),
-  the `<funding-group>` (section "Funding": the funding statement and
+  the `<funding-group>`, also inside a JATS 1.3 `<support-group>`
+  (section "Funding": the funding statement and
   each award group's funder and award id, with spaces between them), a
   `<custom-meta>` whose value has at least four words (PLOS "Data
   Availability"; flags such as "OPEN-ACCESS: TRUE" are left out) and

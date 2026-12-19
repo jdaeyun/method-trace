@@ -130,7 +130,13 @@ MethodTrace with another rule-based tool on a blind sample
   used), a reporting guideline followed.
 - The whole paper is read except the title, keywords, references and
   floats (`include_parts`), since these statements are mostly in the
-  back matter and the front-matter notes.
+  back matter and the front-matter notes. Figure captions are read for
+  the reporting guideline only (`dimension_sections`).
+- A flow diagram named after a guideline ("CONSORT flow diagram",
+  "PRISMA flowchart") counts as following the guideline, also when it
+  is only in a figure caption (decision by the user, December 2026).
+- English only: the word lists are not translated, so a statement in
+  another language is missed (decision by the user, December 2026).
 - The word lists are our own, written from these definitions on a
   development sample; no pattern is taken from another tool.
 

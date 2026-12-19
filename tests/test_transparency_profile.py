@@ -54,6 +54,27 @@ CASES = [
      {("reporting_guideline", "Reporting guideline followed")}),
     ("Two reviewers assessed the quality of reporting with the CONSORT checklist.",
      "Methods", "methods", set()),
+    # December 2026: flow diagrams, full names, more funding and sharing wording
+    ("Figure 1. CONSORT flow diagram of the participants.", "Figure 1.", "tables_figures",
+     {("reporting_guideline", "Reporting guideline followed")}),
+    ("The trial is reported following the Consolidated Standards of Reporting Trials.",
+     "Methods", "methods", {("reporting_guideline", "Reporting guideline named in full")}),
+    ("JD acknowledges funding from the Example Research Council.", "Acknowledgements",
+     "back_matter", {("funding", "Funding acknowledged")}),
+    ("We thank the Example Trust for funding this project.", "Acknowledgements",
+     "back_matter", {("funding", "Funding acknowledged")}),
+    ("This work was supported in part by the U.S. Department of Energy.", "Acknowledgements",
+     "back_matter", {("funding", "Funded by")}),
+    ("One or more authors declared a potential conflict of interest or source of funding: "
+     "AB received speaking fees.", "Notes", "back_matter",
+     {("coi", "Competing interests statement")}),
+    ("Data and analysis scripts can be found at https://osf.io/abcde/.", "Methods", "methods",
+     {("data_sharing", "Data in a repository or accession"),
+      ("code_sharing", "Code available")}),
+    ("Simulation codes are available on Zenodo (https://zenodo.org/records/1234567) "
+     "or on request.", "Methods", "methods", {("code_sharing", "Code available")}),
+    ("Disclosure statement: the authors hold no relevant affiliations.", "Notes",
+     "back_matter", {("coi", "Competing interests statement")}),
 ]
 
 failed = 0

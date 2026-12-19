@@ -52,6 +52,9 @@ def check(name, ok, detail=""):
 check("split: abbreviations",
       [s for _, s in split_sentences("We used e.g. NVivo (Smith et al. 2020). Then we stopped.")]
       == ["We used e.g. NVivo (Smith et al. 2020).", "Then we stopped."])
+check("split: U.S. does not end a sentence",
+      [s for _, s in split_sentences("Funded by the U.S. Department of Energy. We thank them.")]
+      == ["Funded by the U.S. Department of Energy.", "We thank them."])
 check("split: superscript citation",
       [s for _, s in split_sentences("Data went into Dedoose.35 We then met. It was 3.5 Hz.")]
       == ["Data went into Dedoose.35", "We then met.", "It was 3.5 Hz."])

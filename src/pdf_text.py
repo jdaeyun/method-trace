@@ -24,6 +24,8 @@ ABBREVIATIONS = {
     "ltd", "inc", "corp", "co", "reg", "ver", "dept", "univ",
     "jan", "feb", "mar", "apr", "aug", "sept", "oct", "nov", "dec",
     "mr", "ms", "mrs",
+    # December 2026: "the U.S. Department of Defense"
+    "u.s", "u.k",
 }
 REFERENCE_TITLES = re.compile(
     r"^(references|bibliography|reference\s+list|literature\s+cited|works\s+cited)$", re.I)

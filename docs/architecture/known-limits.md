@@ -24,8 +24,9 @@ when a paper looks wrong.
 - Transparency profile (draft): English words only (a statement in
   Spanish or Portuguese is missed); a funder named in the acknowledgements
   without "funded" or "supported by" words and outside a "Funding"
-  section is missed; a reporting-guideline flow diagram alone ("CONSORT
-  flow diagram") is not counted as following the guideline.
+  section is missed; a guideline whose name is misspelt ("PRIMSA") is
+  missed; a Zenodo or figshare DOI given for code alone is also counted
+  as data shared.
 - Not done yet in the tool: OCR of scanned PDFs, figures and table
   images (only corpus/media_text.py, for checking; on hold, decision by
   the user, December 2026). Supplements are read (batch --supplements)

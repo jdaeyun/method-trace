@@ -554,7 +554,10 @@ class XmlReader:
                     section = (text_of(title) if title is not None else "") \
                         or fn.get("fn-type") or "Author notes"
                 self.footnote(fn, {"part": "back_matter", "section": section})
-        for group in findall(meta, "funding-group"):
+        # JATS 1.3 puts the funding group inside <support-group>
+        groups = findall(meta, "funding-group") + [
+            g for sg in findall(meta, "support-group") for g in findall(sg, "funding-group")]
+        for group in groups:
             for child in group:
                 name = local(child.tag)
                 if name in ("funding-statement", "award-group"):

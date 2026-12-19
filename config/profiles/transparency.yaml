@@ -14,6 +14,11 @@ items: items_transparency.yaml
 # notes, read as back matter), registration often in the abstract.
 include_parts: [abstract, introduction, methods, results, discussion, other, unknown,
                 back_matter]
+# Figure captions are read for the reporting guideline only: a flow
+# diagram named after a guideline ("CONSORT flow diagram") counts as
+# following it (decision by the user, December 2026).
+dimension_sections:
+  reporting_guideline: '^\s*(fig(ure)?s?\b|fig\.)'
 
 scope_rules:
   lookback_sentences: 1
@@ -34,7 +39,7 @@ dimensions:
   coi:
     - name: Competing interests statement
       ignore_negation: true
-      pattern: '\b(competing|conflicts?|conflicting|dualit(y|ies))\s+((financial|commercial|personal|potential|non-?financial)\s+(and\s+non-?financial\s+)?)?(of\s+)?interests?\b|\b(potential|possible|apparent)\s+conflicts?\b|\b(financial|commercial|personal)\s+(interests?|relationships?)\b[^.]{0,80}\b(declare|disclose|report|exist|influence)|\bnothing\s+to\s+(declare|disclose)\b|\bdeclarations?\s+of\s+interests?\b|\b(financial\s+)?disclosures?\s*:|\b(no|any)\s+(relevant\s+)?(financial\s+)?disclosures?\b'
+      pattern: '\b(competing|conflicts?|conflicting|dualit(y|ies))\s+((financial|commercial|personal|potential|non-?financial)\s+(and\s+non-?financial\s+)?)?(of\s+)?interests?\b|\b(potential|possible|apparent)\s+conflicts?\b|\b(financial|commercial|personal)\s+(interests?|relationships?)\b[^.]{0,80}\b(declare|disclose|report|exist|influence)|\bnothing\s+to\s+(declare|disclose)\b|\bdeclarations?\s+of\s+interests?\b|\b(financial\s+)?disclosures?\s*:|\bdisclosures?\s+(statement|of\s+(potential\s+)?interests?)\b|\b(no|any)\s+(relevant\s+)?(financial\s+)?disclosures?\b'
     # the text of a section titled so ("Competing interests: None.")
     - name: Competing interests section
       ignore_negation: true
@@ -45,9 +50,14 @@ dimensions:
   # authors' institution. "No funding" is not.
   funding:
     - name: Funded by
-      pattern: '\b(funded|sponsored|financed|co-?funded)\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b|\bsupported\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b(?=[^.]{0,150}\b(grants?|fund\w*|foundation|council|ministry|institutes?|agency|programm?e?s?|fellowships?|awards?|trust|scholarships?|NIH|NSF|NSFC|ERC|NIHR|national|university|department|government|commission|society|charity|project)\b)|\b(grants?|awards?|fellowships?|scholarships?)\s+(no\.?|number|numbers|nos\.?|#|ID|IDs)\s*[:.]?\s*\w*\d|\breceived\s+(financial\s+|research\s+)?(support|funding|grants?)\s+from\b|\bfunding\s+(was\s+|is\s+)?(provided|received|obtained)\s+(by|from)\b|\bthanks?\s+[^.]{0,80}\bfor\s+(the\s+)?(financial|funding)\s+support\b|\bfinancial\s+support\s+(of|from)\b|\bwith\s+the\s+(financial\s+)?support\s+of\b|\b(supported|funded|sponsored|financed)\s+(this|the|our)\s+(work|study|research|project|trial)\b'
+      pattern: '\b(funded|sponsored|financed|co-?funded)\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b|\bsupported\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b(?=(?:[^.]|\b\w\.){0,150}\b(grants?|fund\w*|foundation|council|ministry|institutes?|agency|programm?e?s?|fellowships?|awards?|trust|scholarships?|NIH|NSF|NSFC|ERC|NIHR|national|university|department|government|commission|society|charity|projects?|office|DoD|DOE)\b)|\b(grants?|awards?|fellowships?|scholarships?)\s+(no\.?|number|numbers|nos\.?|#|ID|IDs)\s*[:.]?\s*\w*\d|\breceived\s+(financial\s+|research\s+)?(support|funding|grants?)\s+from\b|\bfunding\s+(was\s+|is\s+)?(provided|received|obtained)\s+(by|from)\b|\bthanks?\s+[^.]{0,80}\bfor\s+(the\s+)?(financial|funding)\s+support\b|\bfinancial\s+support\s+(of|from)\b|\bwith\s+the\s+(financial\s+)?support\s+of\b|\b(supported|funded|sponsored|financed)\s+(this|the|our)\s+(work|study|research|project|trial)\b|\b(this|the|our)\s+(work|study|research|project|trial)\s+(was|is|has\s+been)\s+((in\s+part|partly|partially|financially|jointly)\s+)?(supported|funded)\s+by\b|\b(provided|provides|gave)\s+(the\s+)?(financial|funding)\s+support\b|\bfunding\s+for\s+(this|the)\s+(work|study|research|project|trial)\s+(was|is)\s+(provided|received|obtained)\b'
       not_sections: '\b(competing|conflicts?|conflicting|dualit(y|ies))\b|\bdisclosures?\b|\binterests?\b'
       unless: '\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|financial\s+support)\b|\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared)\b|\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b|\bunfunded\b|\bself-funded\b|\bopen[\s-]+access\s+(funding|publication|fees?)\b|\barticle\s+processing\s+charges?\b'
+    # funding thanked for, or a funding label inside a sentence
+    - name: Funding acknowledged
+      pattern: '\b(acknowledges?|acknowledged|acknowledging|grateful|gratitude|thanks?)\b[^.]{0,80}\b(financial\s+support|funding|financing)\s+(from|by|of|under|provided|towards|for|to)\b|\b(acknowledges?|acknowledged|thanks?|grateful\s+to)\b[^.]{0,120}\bfor\s+(providing\s+)?(the\s+)?(funding|financial\s+support)\b|\bsupported\s*,\s*in\s+part\s*,\s*by\b|(?<!\bof\s)\b(funding|grant)(\s*/\s*support|\s+support)?\s*:\s*(?!(none|no|nil|n/?a|not|this|the\s+authors?)\b)[A-Z]|\bsalary\s+(is\s+|was\s+)?supported\s+by\b'
+      not_sections: '\b(competing|conflicts?|conflicting|dualit(y|ies))\b|\bdisclosures?\b|\binterests?\b'
+      unless: '\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|financial\s+support)\b|\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared)\b|\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b|\bunfunded\b|\bopen[\s-]+access\s+(funding|publication|fees?)\b|\barticle\s+processing\s+charges?\b'
     # the text of a section titled so: the funder and award number alone
     - name: Funding section
       sections: '\b(funding|funders?|financial\s+(support|disclosure)|grant\s+(support|information)|sources?\s+of\s+(funding|support))\b'
@@ -71,8 +81,8 @@ dimensions:
   # a supplement, or "the data are in the article"; "on request" is not
   data_sharing:
     - name: Data in a repository or accession
-      pattern: '\b(data(\s*sets?)?|raw\s+data|sequenc\w+|reads|datasets?|maps?|models?|structures?|images?)\b[^.]{0,120}\b(deposited|available|accessible|uploaded|archived|submitted|shared|released)\b[^.]{0,120}\b(Dryad|Zenodo|figshare|Figshare|OSF|Open\s+Science\s+Framework|GEO|Gene\s+Expression\s+Omnibus|SRA|Sequence\s+Read\s+Archive|ENA|European\s+Nucleotide\s+Archive|ArrayExpress|PRIDE|ProteomeXchange|MetaboLights|GenBank|DDBJ|BioProject|PDB|Protein\s+Data\s*Bank|EMDB|Electron\s+Microscopy\s+Data\s*Bank|Mendeley\s+Data|Harvard\s+Dataverse|Dataverse|ICPSR|UK\s+Data\s+Service|Synapse|OpenNeuro|repository|database\s+under|accession)\b|\bdoi\.org/10\.(5061|5281|6084|17632|7910|17605|3886)/'
-      unless: '\b(up)?on\s+(reasonable\s+)?request\b|\brequested\b|\bfrom\s+the\s+(corresponding\s+)?authors?\b|\bpreviously\s+published\b|\b(obtained|downloaded|retrieved|collected|acquired|extracted|derived|integrated|reanaly[sz]ed|re-analy[sz]ed|sourced)\s+(from|via|through|using)\b|\b(were|was)\s+from\b|\bpublicly\s+available\s+(data|datasets?|databases?)\b'
+      pattern: '\b(data(\s*sets?)?|raw\s+data|sequenc\w+|reads|datasets?|maps?|models?|structures?|images?)\b[^.]{0,120}\b(deposited|available|accessible|uploaded|archived|submitted|shared|released|found|posted|hosted|stored)\b[^.]{0,120}\b(osf\.io|Dryad|Zenodo|figshare|Figshare|OSF|Open\s+Science\s+Framework|GEO|Gene\s+Expression\s+Omnibus|SRA|Sequence\s+Read\s+Archive|ENA|European\s+Nucleotide\s+Archive|ArrayExpress|PRIDE|ProteomeXchange|MetaboLights|GenBank|DDBJ|BioProject|PDB|Protein\s+Data\s*Bank|EMDB|Electron\s+Microscopy\s+Data\s*Bank|Mendeley\s+Data|Harvard\s+Dataverse|Dataverse|ICPSR|UK\s+Data\s+Service|Synapse|OpenNeuro|repository|database\s+under|accession)\b|\bdoi\.org/10\.(5061|5281|6084|17632|7910|17605|3886)/'
+      unless: '^(?!.*(https?://|doi\.org/|osf\.io/))(.*?\b(up)?on\s+(reasonable\s+)?request\b|.*?\brequested\b|.*?\bfrom\s+the\s+(corresponding\s+)?authors?\b)|\bpreviously\s+published\b|\b(obtained|downloaded|retrieved|collected|acquired|extracted|derived|integrated|reanaly[sz]ed|re-analy[sz]ed|sourced)\s+(from|via|through|using)\b|\b(were|was)\s+from\b|\bpublicly\s+available\s+(data|datasets?|databases?)\b'
     # an accession number with words of depositing this study's data
     - name: Accession number
       pattern: '\baccession\s+(numbers?|codes?|nos?\.?|IDs?)\b[^.]{0,40}\w*\d|\b(PRJNA|PRJEB|PRJDB|PRJCA|SRP|ERP|GSE|PXD|E-MTAB-|EMD-?)\s?\d{3,}'
@@ -93,8 +103,8 @@ dimensions:
     # code (scripts, a pipeline) said to be available somewhere; a tool of
     # others cited by its GitHub address is not the authors' code
     - name: Code available
-      pattern: '\b(code|scripts?|source\s+code|syntax|notebooks?|pipeline|software|(R|Python|software|open[\s-]source)\s+packages?|toolkit|toolbox|implementation\s+of)\b[^.]{0,120}\b(available|deposited|accessible|accessed|released|shared|provided|hosted|found|archived|installed)\b[^.]{0,120}\b(GitHub|GitLab|Bitbucket|Zenodo|figshare|OSF|Open\s+Science\s+Framework|Code\s+Ocean|CRAN|PyPI|Bioconductor|repository|supplement\w*|https?://|github\.com)|\b(GitHub|GitLab|Zenodo|OSF|repository)\b[^.]{0,80}\b(code|scripts?)\b[^.]{0,40}\b(used|to\s+(reproduce|replicate|run|perform))'
-      unless: '\b(up)?on\s+(reasonable\s+)?request\b|\bfrom\s+the\s+(corresponding\s+)?authors?\b|\b(does|do|did)\s+not\s+report\s+(any\s+)?(original|custom|new)\s+code\b|\b(was|were)\s+(used|performed)\b'
+      pattern: '\b(codes?|scripts?|source\s+code|syntax|notebooks?|pipeline|software|(R|Python|software|open[\s-]source)[\s-]packages?|toolkit|toolbox|implementation\s+of)\b[^.]{0,120}\b(available|deposited|accessible|accessed|released|shared|provided|hosted|found|archived|installed)\b[^.]{0,120}\b(GitHub|GitLab|Bitbucket|Zenodo|figshare|OSF|Open\s+Science\s+Framework|Code\s+Ocean|CRAN|PyPI|Bioconductor|repository|supplement\w*|https?://|github\.com)|\b(GitHub|GitLab|Zenodo|OSF|repository)\b[^.]{0,80}\b(code|scripts?)\b[^.]{0,40}\b(used|to\s+(reproduce|replicate|run|perform))'
+      unless: '^(?!.*(https?://|doi\.org/|github\.com))(.*?\b(up)?on\s+(reasonable\s+)?request\b|.*?\bfrom\s+the\s+(corresponding\s+)?authors?\b)|\b(does|do|did)\s+not\s+report\s+(any\s+)?(original|custom|new)\s+code\b|\b(was|were)\s+(used|performed)\b'
     - name: Code availability section
       sections: '\b(code|software)\b[^|]{0,40}\b(availability|sharing)\b'
       pattern: '\b(code|codes|scripts?|software|pipeline|notebooks?|github|gitlab)\b'
@@ -105,6 +115,10 @@ dimensions:
     - name: Reporting guideline followed
       case_sensitive: true
       pattern: '\b(CONSORT|PRISMA(-\w+)?|STROBE|STARD|TRIPOD|COREQ|SRQR|SPIRIT|ARRIVE|CARE|CHEERS|SQUIRE|AGREE|RECORD|MOOSE|ENTREQ|STREGA|REMARK|MIAME|GRIPP2?|TREND|CHERRIES|RIGHT|PRISMA-ScR|PRISMA-P|SAMPL|MDAR|STROCSS|PROCESS|RAMESES|JARS|CROSS|GATHER|MIBBI|STREAM|SWiM)\b'
-      near: '(?i)\b(guidelines?|statement|checklist|reporting|followed|adhered|according|accordance|complie[sd]|compliance|conform\w*|in\s+line\s+with|recommendations?|guided|based\s+on)\b'
+      near: '(?i)\b(guidelines?|statement|checklist|reporting|followed|adhered|according|accordance|complie[sd]|compliance|conform\w*|in\s+line\s+with|recommendations?|guided|based\s+on|flow\s*(chart|diagram)s?|flowcharts?)\b'
       # a guideline used to judge the reporting of other studies
+      unless: '(?i)\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b'
+    # the full name of a guideline, without its acronym
+    - name: Reporting guideline named in full
+      pattern: '\b(consolidated\s+standards\s+of\s+reporting\s+trials|preferred\s+reporting\s+items\s+for\s+systematic|strengthening\s+the\s+reporting\s+of\s+observational|standards\s+for\s+(the\s+)?reporting\s+(of\s+)?(diagnostic\s+accuracy|qualitative\s+research)|consolidated\s+criteria\s+for\s+reporting\s+qualitative|reporting\s+of\s+in\s+vivo\s+experiments|transparent\s+reporting\s+of\s+a\s+multivariable|consolidated\s+health\s+economic\s+evaluation\s+reporting)'
       unless: '(?i)\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b'

@@ -73,6 +73,7 @@ CASES = [
       ("code_sharing", "Code available")}),
     ("Simulation codes are available on Zenodo (https://zenodo.org/records/1234567) "
      "or on request.", "Methods", "methods", {("code_sharing", "Code available")}),
+    ("Financial support", "Funding", "back_matter", set()),
     ("Disclosure statement: the authors hold no relevant affiliations.", "Notes",
      "back_matter", {("coi", "Competing interests statement")}),
 ]

@@ -192,6 +192,7 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\bviews\s+expressed\b`
     - `\bfunders?\s+(had|have|played)\s+no\s+role\b`
     - `^\s*https?://\S+\s*$`
+    - `^\W*((research\s+)?funding(\s+(statement|information|sources?))?|financial\s+(support|disclosures?)(\s+and\s+sponsorship)?|sources?\s+of\s+(funding|support)|grant\s+(support|information))\W*$`
 - Only in a section whose title has (not its heading line):
   - Any of:
     - `\bfunding\b`

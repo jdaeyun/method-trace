@@ -63,7 +63,7 @@ dimensions:
       sections: '\b(funding|funders?|financial\s+(support|disclosure)|grant\s+(support|information)|sources?\s+of\s+(funding|support))\b'
       not_sections: '\b(competing|conflicts?|conflicting|dualit(y|ies))\b|\binterests?\b'
       pattern: '\w'
-      unless: '\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|support|sources?)\b|\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared|receive)\b|\b(none|nil|n/?a|not\s+applicable)\.?\s*$|^\W*none\b|\bunfunded\b|\bself-funded\b|\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b|\bopen[\s-]+access\s+(funding|publication|fees?)\b|\barticle\s+processing\s+charges?\b|\bviews\s+expressed\b|\bfunders?\s+(had|have|played)\s+no\s+role\b|^\s*https?://\S+\s*$'
+      unless: '\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|support|sources?)\b|\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared|receive)\b|\b(none|nil|n/?a|not\s+applicable)\.?\s*$|^\W*none\b|\bunfunded\b|\bself-funded\b|\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b|\bopen[\s-]+access\s+(funding|publication|fees?)\b|\barticle\s+processing\s+charges?\b|\bviews\s+expressed\b|\bfunders?\s+(had|have|played)\s+no\s+role\b|^\s*https?://\S+\s*$|^\W*((research\s+)?funding(\s+(statement|information|sources?))?|financial\s+(support|disclosures?)(\s+and\s+sponsorship)?|sources?\s+of\s+(funding|support)|grant\s+(support|information))\W*$'
 
   # The study itself (or the trial it analyses) was registered
   registration:

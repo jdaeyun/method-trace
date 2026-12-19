@@ -23,6 +23,13 @@ versions.
   "."; publish.yml passes event values through env, refuses GitHub
   pre-releases and also installs the source archive. No cell or row
   changed on the check sets.
+- XML reading: footnotes and notes without a title are read under the
+  name of their statement type ("Competing interests", "Funding",
+  "Data availability") instead of "fn-group" or the raw fn-type, and a
+  custom-meta statement of two words ("None declared.") is read. The
+  transparency Funding section entry skips a line that is only its
+  heading ("Financial support"). No cell or row changed on the check
+  sets.
 - New draft profile `transparency` (`config/profiles/transparency.yaml`,
   `annotation/items_transparency.yaml`, `docs/rulebook_transparency.md`):
   competing interests, funding, registration, data sharing, code

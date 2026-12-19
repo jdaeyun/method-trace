@@ -57,12 +57,15 @@ def list_keys(prefix):
 
 def latest_version(pmcid):
     """(version folder, [(key, size)]) of the latest version, or (None, [])."""
-    keys = [k for k in list_keys(pmcid + ".") if re.match(rf"{pmcid}\.\d+/", k[0])]
+    keys = [k for k in list_keys(pmcid + ".") if re.match(rf"{re.escape(pmcid)}\.\d+/", k[0])]
     if not keys:
         return None, []
     versions = sorted({k[0].split("/")[0] for k in keys}, key=lambda v: int(v.split(".")[1]))
     v = versions[-1]
     return v, [k for k in keys if k[0].startswith(v + "/")]
+
+
+PMCID = re.compile(r"PMC\d+", re.I)
 
 
 def main(argv=None):
@@ -77,6 +80,13 @@ def main(argv=None):
     ids = [x.strip() for x in Path(a.ids).read_text(encoding="utf-8-sig").split() if x.strip()]
     log = []
     for pmcid in ids:
+        # only a PMC id names a folder: anything else ("../x", "a/b") could
+        # write outside OUT
+        if not PMCID.fullmatch(pmcid):
+            log.append(dict(pmcid=pmcid, version="", files=0, bytes=0, status="bad_id"))
+            print(pmcid, "skipped (not a PMC id)")
+            continue
+        pmcid = pmcid.upper()
         version, keys = latest_version(pmcid)
         if not version:
             log.append(dict(pmcid=pmcid, version="", files=0, bytes=0, status="not_in_bucket"))
@@ -87,6 +97,8 @@ def main(argv=None):
         n = size = 0
         for key, length in keys:
             name = key.split("/", 1)[1]
+            if not name or name.endswith("/"):
+                continue        # a folder key, not a file
             if only and Path(name).suffix.lower().lstrip(".") not in only:
                 continue
             target = folder / name

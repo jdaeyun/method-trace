@@ -2,6 +2,9 @@ profile_name: "Thematic Synthesis (Thomas & Harden 2008)"
 # 0.1.0 is the first release; before it the profile was numbered up to
 # 0.12.0 (see CHANGELOG.md)
 version: "0.2.0.dev0"
+# the items file made for this profile (annotation/items.yaml); batch and
+# rulebook use it when --items is not given
+items: items.yaml
 
 # Write a row for each sentence that reports a stage (dimension "stages")
 stages_as_items: true

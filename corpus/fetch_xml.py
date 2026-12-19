@@ -12,7 +12,7 @@ request) which papers are open access, and downloads only those. Europe
 PMC is slow (often 10-40 seconds per paper).
 
 Writes `fetch_log.csv` in the folder: one row per paper with the result
-(saved, exists, not_open_access, not_found, not_available, no_pmcid,
+(saved, exists, not_open_access, not_found, not_available, no_pmcid, bad_pmcid,
 error). Report how many papers could not be read.
 
 Uses only the Python standard library. Keep the folder out of Git: the
@@ -21,6 +21,7 @@ files are copies of papers.
 import argparse
 import csv
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -32,6 +33,7 @@ from pathlib import Path
 URL = "https://www.ebi.ac.uk/europepmc/webservices/rest/{}/fullTextXML"
 SEARCH = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?"
 BATCH = 50
+PMCID = re.compile(r"PMC\d+", re.I)
 
 
 def get_json(url, tries=4):
@@ -96,14 +98,19 @@ def is_article_xml(data):
 def fetch_all(rows, folder, fetch=download, search=get_json, pause=0.2):
     folder.mkdir(parents=True, exist_ok=True)
     wanted = [(r.get("pmcid") or "").strip().upper() for r in rows]
-    missing = [p for p in wanted if p and not (folder / f"{p}.xml").exists()]
+    missing = [p for p in wanted if PMCID.fullmatch(p) and not (folder / f"{p}.xml").exists()]
     oa = open_access(missing, fetch=search) if missing else {}
     log = []
     for row in rows:
-        pmcid = (row.get("pmcid") or "").strip()
+        # one spelling (upper case) for the file name and the lookup, so
+        # "pmc123" finds PMC123.xml on a case-sensitive file system
+        pmcid = (row.get("pmcid") or "").strip().upper()
         entry = {"openalex_id": row.get("openalex_id", ""), "pmcid": pmcid, "file": ""}
         if not pmcid:
             entry["status"] = "no_pmcid"
+        elif not PMCID.fullmatch(pmcid):
+            # only a PMC id names a file: anything else could leave the folder
+            entry["status"] = "bad_pmcid"
         else:
             path = folder / f"{pmcid}.xml"
             if path.exists():
@@ -113,7 +120,7 @@ def fetch_all(rows, folder, fetch=download, search=get_json, pause=0.2):
             elif not oa[pmcid.upper()]:
                 entry["status"] = "not_open_access"
             else:
-                status, data = fetch(URL.format(pmcid))
+                status, data = fetch(URL.format(urllib.parse.quote(pmcid)))
                 if data is not None and not is_article_xml(data):
                     status, data = "not_available", None
                 if data is not None:

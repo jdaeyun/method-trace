@@ -113,6 +113,10 @@ def compare(xml_path, pdf_path):
     same = sum(xp[i] == pp[j] for i, j in xmap.items())
     out["part_agreement"] = same / len(xmap) if xmap else ""
     xcount, pcount, both = defaultdict(int), defaultdict(int), defaultdict(int)
+    # PDF words matched with the same part, each counted once: several XML
+    # words can map to one PDF word (a repeated 5-gram), so precision
+    # counts PDF positions, recall XML positions
+    both_pdf = defaultdict(set)
     for p in xp:
         xcount[p] += 1
     for p in pp:
@@ -120,11 +124,12 @@ def compare(xml_path, pdf_path):
     for i, j in xmap.items():
         if xp[i] == pp[j]:
             both[xp[i]] += 1
+            both_pdf[xp[i]].add(j)
     for p in PARTS:
         out[f"xml_{p}_words"] = xcount[p]
         out[f"pdf_{p}_words"] = pcount[p]
         out[f"part_recall_{p}"] = both[p] / xcount[p] if xcount[p] else ""
-        out[f"part_precision_{p}"] = both[p] / pcount[p] if pcount[p] else ""
+        out[f"part_precision_{p}"] = len(both_pdf[p]) / pcount[p] if pcount[p] else ""
     out["methods_xml"] = "yes" if xcount["methods"] else "no"
     out["methods_pdf"] = "yes" if pcount["methods"] else "no"
     # Sentence ends, counted only inside matched blocks (not at their last
@@ -134,9 +139,14 @@ def compare(xml_path, pdf_path):
     xends = {i for i in xe if i in inner and xp[i] in BODY}
     pends = {i for i, j in inner.items() if j in pe and xp[i] in BODY}
     hit = len(xends & pends)
-    prec = hit / len(pends) if pends else 1.0
-    rec = hit / len(xends) if xends else 1.0
-    out["sentence_f1"] = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
+    if not (pends or xends):
+        # no sentence end inside matched text (e.g. a scanned PDF): not
+        # measured, rather than a perfect score
+        out["sentence_f1"] = ""
+    else:
+        prec = hit / len(pends) if pends else 1.0
+        rec = hit / len(xends) if xends else 1.0
+        out["sentence_f1"] = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
     out["xml_headings"] = len(xh)
     out["headings_found"] = len(xh & ph) / len(xh) if xh else ""
     return out

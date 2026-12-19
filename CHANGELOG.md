@@ -7,6 +7,30 @@ versions.
 
 ## Unreleased
 
+- Items files: each profile names its own (`items:` in the profile), and
+  batch and rulebook use it when `--items` is not given, so
+  `methodtrace batch target_trial_emulation ...` no longer uses the
+  thematic synthesis items quietly. `--items` takes a file or a bundled
+  name (`items_tte`), also when installed with pip or pipx; every
+  `annotation/items*.yaml` is packaged. An items file whose matches are
+  not in the profile is refused with a message.
+- XML: entity declarations are now found by expat itself, so a comment
+  with "]>" in the DOCTYPE or a UTF-16 file cannot hide one.
+- Rule book: a single phrase written as a string is shown whole (it was
+  split into letters); a profile without tools has no empty "Tools" or
+  "Other use words" section; the TTE groups have titles
+  (`group_titles` in the items file).
+- evaluation/structure_vs_xml.py: part precision counts each PDF word
+  once (it could exceed 1 when the XML repeats a passage), and
+  sentence_f1 is empty, not 1.0, when no sentence end falls in matched
+  text.
+- make_map: a table without a paper_id column gets a clear error.
+- Reference-standard workbook: without tool items, the two strict-count
+  columns of the Summary sheet are left blank and narrow.
+- corpus/fetch_aws.py and fetch_xml.py: only PMC ids name folders and
+  files (other ids are skipped as bad_id / bad_pmcid); a lower-case id
+  finds the file saved under the upper-case one; S3 folder keys are not
+  written as files.
 - Reference-standard workbook: the guidance that belongs to one method
   (scope, extra notes, example row) now comes from the items file
   (`annotation_guide`), and the tool and analysis-step columns are

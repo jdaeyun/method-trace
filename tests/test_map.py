@@ -432,5 +432,16 @@ svg = heatmap_svg(["a", "b"], [], "t", measure="phi")
 xs = sorted(float(x) for x in _re.findall(r"<rect x='([\d.]+)' y='[\d.]+' width='14'", svg))
 check("phi legend: the hatched box follows the scale", xs[-1] - xs[-2] < 100, xs[-3:])
 
+# a table without paper_id (not a paper x item table) is refused with a message
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "t.csv").write_text("id,stage_1\na,1\nb,0\n", encoding="utf-8")
+    try:
+        make_map(tmp / "t.csv", tmp / "out")
+        said = ""
+    except MethodTraceError as e:
+        said = str(e)
+    check("table without paper_id: a clear error", "no column 'paper_id'" in said, said)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

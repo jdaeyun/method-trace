@@ -61,6 +61,66 @@ with tempfile.TemporaryDirectory() as tmp:
     row = ids.index("stage_1") + 2
     check("no strict count for other items", summary.cell(row=row, column=8).value is None)
 
+# a workbook for another items file: its own guide, no tool or analysis-step columns
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    spec = {"version": "9.9", "annotation_guide": {
+        "scope": "Only the made-up part.",
+        "notes": [{"label": "Extra note", "text": "Something to know."}],
+        "example": {"item_id": "thing_a", "evidence_note": "Made-up reason"}},
+        "items": [{"id": "thing_a", "group": "things", "label": "Thing A",
+                   "reported_if": "a", "not_if": "b", "tool_output": "-", "status": "active"},
+                  {"id": "thing_b", "group": "things", "label": "Thing B",
+                   "reported_if": "a", "not_if": "b", "tool_output": "-", "status": "draft"}]}
+    other = tmp / "items_other.yaml"
+    other.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    n = make_workbook(tmp / "other.xlsx", ["paper-a"], items_path=other)
+    wb = load_workbook(tmp / "other.xlsx")
+    check("other items: rows", n == 2, n)
+    names = [c.value for c in wb["Records"][1]]
+    check("other items: no tool or analysis-step columns",
+          not {"tool_names", "use_basis", "analysis_step"} & set(names), names)
+    check("other items: outside_methods kept", names[-1] == "outside_methods", names)
+    guide = {r[0]: r[1] for r in wb["How to use"].iter_rows(values_only=True) if r[0]}
+    check("other items: scope from the items file", guide.get("Scope") == "Only the made-up part.",
+          guide.get("Scope"))
+    check("other items: extra note", guide.get("Extra note") == "Something to know.", guide)
+    check("other items: no guidance for missing columns",
+          not {"tool_names", "use_basis", "analysis_step", "Authors' contributions"} & set(guide),
+          sorted(guide))
+    check("other items: reported choices in the reported column",
+          any(str(dv.sqref).startswith("E2") and "unclear" in dv.formula1
+              for dv in wb["Records"].data_validations.dataValidation))
+    row = [r for r in wb["How to use"].iter_rows(values_only=True) if r[1] == "example-paper"]
+    check("other items: example row from the guide",
+          row and "thing_a" in row[0] and "Made-up reason" in row[0], row)
+    check("other items: no strict-count headers", wb["Summary"]["H1"].value is None,
+          wb["Summary"]["H1"].value)
+    # an upgrade keeps the filled cells in the narrower columns
+    ws = wb["Records"]
+    ws.cell(row=2, column=names.index("reported") + 1, value="yes")
+    ws.cell(row=2, column=names.index("comment") + 1, value="my note")
+    wb.save(tmp / "other.xlsx")
+    spec["items"].append(dict(spec["items"][0], id="thing_c", label="Thing C"))
+    other.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    from upgrade_workbook import upgrade as upgrade_other  # noqa: E402
+    upgrade_other(tmp / "other.xlsx", tmp / "other2.xlsx", other)
+    ws2 = load_workbook(tmp / "other2.xlsx")["Records"]
+    rows2 = {(r[0], r[1]): r for r in ws2.iter_rows(min_row=2, values_only=True)}
+    kept = rows2.get(("paper-a", "thing_a"))
+    check("other items: upgrade keeps reported and comment",
+          kept and kept[names.index("reported")] == "yes"
+          and kept[names.index("comment")] == "my note", kept)
+    check("other items: upgrade adds the new item", ("paper-a", "thing_c") in rows2)
+
+# the TTE items file has a guide of its own
+with tempfile.TemporaryDirectory() as tmp:
+    make_workbook(Path(tmp) / "tte.xlsx", ["paper-a"], items_path=ROOT / "annotation/items_tte.yaml")
+    guide = {r[0]: r[1] for r in load_workbook(Path(tmp) / "tte.xlsx")["How to use"]
+             .iter_rows(values_only=True) if r[0]}
+    check("TTE workbook: scope names the protocol table", "protocol" in guide.get("Scope", ""))
+    check("TTE workbook: availability section note", "Availability section" in guide)
+
 # compare.py and upgrade_workbook.py, with made-up records and hits
 import csv  # noqa: E402
 

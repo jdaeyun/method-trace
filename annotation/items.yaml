@@ -65,6 +65,28 @@
 # before the release show the old numbers, e.g. 0.6.1)
 version: "0.2.0.dev0"
 
+annotation_guide:
+  # text for the reference-standard workbook (annotation/make_workbook.py)
+  scope: Only the part that says how the review was done (usually Methods), and
+    figures and tables that this part cites. Ignore the abstract, introduction,
+    results, discussion, references and tables of included studies.
+  notes:
+  - label: Authors' contributions
+    text: "Checking items (check_*) only: the Authors' contributions section (or
+      similar, e.g. 'Author roles') also counts when it says who did a step (e.g.
+      'AB and CD screened the records independently'). Write in the comment that
+      the evidence is from there. For all other items it does not count."
+  na_example: e.g. 'cites Thomas & Harden' in Thomas & Harden 2008
+  example:
+    item_id: tool_analysis
+    label: Tool for coding or analysis
+    status: active
+    tool_names: NVivo 12
+    use_basis: stated
+    section: 2.6 Data analysis
+    evidence_note: Says NVivo 12 was used to code the findings
+    analysis_step: (check_analysis_* rows only)
+
 items:
   # --- Tools, by what they were used for ---
   - id: tool_reference_management

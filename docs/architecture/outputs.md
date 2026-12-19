@@ -183,3 +183,16 @@ the corpus scripts write store such text as text, not as a formula.
   tests/test_rulebook.py fails if docs/rulebook.md is not up to date:
   after changing the profile or items.yaml, run
   `python src/rulebook.py --out docs/rulebook.md`.
+
+## Reference-standard workbook
+
+- `annotation/make_workbook.py` writes the workbook for recording the
+  reference standard by hand: one row per paper and item of an items
+  file (`--items`, default annotation/items.yaml). What belongs to one
+  method comes from the items file's `annotation_guide`: the scope,
+  extra notes (the Authors' contributions for TS checking items; the
+  availability section for TTE), the "n/a" example and the example row.
+  The columns tool_names and use_basis are added only when an item is
+  in the tools group, analysis_step only with check_analysis_* items, so
+  a TTE workbook has neither. `annotation/upgrade_workbook.py` copies
+  the filled cells by column name into the new workbook's columns.

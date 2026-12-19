@@ -7,6 +7,18 @@ versions.
 
 ## Unreleased
 
+- A second profile, target trial emulation (draft):
+  `config/profiles/target_trial_emulation.yaml`, items in
+  `annotation/items_tte.yaml` (19 items: the protocol table, eight
+  protocol components, time zero alignment, a method for confounding,
+  sensitivity analyses, data source, registration, code or data
+  availability, reporting guideline, software), rule book
+  `docs/rulebook_tte.md`. It reads tables cited from the Methods. The
+  word lists were written on tuning papers and are not evaluated.
+- Rule book: the general rules now say which floats a profile reads
+  (`include_cited_floats`), instead of always saying tables are left
+  out.
+- tests/test_consistency.py checks each items file against its profile.
 - PDF: a methods-like subheading inside a numbered section with another
   name ("3 | THE REVIEW", then "3.2 | Search methods") now starts the
   methods part, as in the XML reader. Before, the whole Methods of such

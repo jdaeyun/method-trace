@@ -59,8 +59,12 @@
       December 2026). Such a note also ends with its page (a box of
       abbreviations beside the running text, in papers whose
       subheadings are run in and so never end it): a finished sentence
-      at the page end stays in the note, a sentence running on to the
-      next page goes back to the part before.
+      at the page end stays in the note (also with a quote, bracket or
+      citation after the full stop: `FINISHED`), a sentence running on
+      to the next page goes back to the part before, and so does the
+      section the note interrupted. `later_body_heading` counts only
+      lines that start with a capital or a number, and stops at the
+      reference list (code review 9).
     - "References" starts the reference list only in the second half of the
       paper (a table column called "Reference" once cut a paper short).
     - After the reference list, "Table N" / "Figure N" start their own section.

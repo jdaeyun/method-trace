@@ -101,7 +101,10 @@ Decisions by the user, December 2026, for the second profile
   that points to the protocol table makes the protocol-table item
   found; a supplementary table counts too.
 - Code and data availability are also read in their own sections
-  ("Data availability statement"; `dimension_sections`).
+  ("Data availability statement"; `dimension_sections`). A statement
+  that data or code are not shared counts: the item is whether
+  availability is stated, so the negation is not checked
+  (`ignore_negation`).
 
 The word lists were written on papers set apart for tuning; they have
 not been evaluated.

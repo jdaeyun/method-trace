@@ -335,7 +335,9 @@ The protocol given as a table: its caption or its column headings name the targe
 - Matches (case ignored):
   - Any of:
     - `\b(protocols?|specif\w+|components?|elements?|emulat\w+)\b[^.]{0,120}?\b(e?Tables?|TABLES?)\s*(S|A|e)?\d`
-    - `\b(e?Tables?|TABLES?)\s*(S|A|e)?\d+\b[^.]{0,80}?\b(protocols?|specif\w+|components?)\b`
+    - `\b(e?Tables?|TABLES?)\s*(S|A|e)?\d+\b[^.]{0,80}?\b(protocols?|specif\w+|components?|elements?|emulat\w+)\b`
+- Not counted when the sentence has:
+  - `\bbaseline\s+characteristics\b` (a table of baseline characteristics of the emulated trial is not the protocol (items_tte.yaml, not_if))
 - Counted only if the sentence, the sentences around it or the heading have:
   - Any of:
     - `\btarget[\s-]+trials?\b`
@@ -377,7 +379,7 @@ A method for confounding named: one grouped item (decision by the user, December
 
 - Matches (case ignored):
   - Any of:
-    - `\binverse[\s-]+probability(\s+of\s+(treatment|censoring|exposure))?\s+weight\w*\b`
+    - `\binverse[\s-]+probability(\s+of\s+(treatment|censoring|exposure)(\s+(and|or)\s+(treatment|censoring|exposure))?)?\s+weight\w*\b`
     - `\bIP[TC]?W\b`
     - `\bstabili[sz]ed\s+weights?\b`
     - `\boverlap\s+weight\w*\b`
@@ -395,12 +397,17 @@ A method for confounding named: one grouped item (decision by the user, December
   - `\bpropensity[\s-]+scores?\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-**Matching**
+**Matching**: "matched" also means "agreed with": not the strategy that matched their data, criteria that matched the trial, or predictive mean matching (an imputation method)
 
 - Matches (case ignored):
   - Any of:
     - `\bmatched\b`
     - `\bmatching\b`
+- Not counted when the sentence has:
+  - Any of:
+    - `\bpredictive\s+mean\s+matching\b`
+    - `\b(that|which)\s+(best\s+)?matched\s+(their|the|its)\b`
+    - `\b(criteria|strategy|strategies|definitions?)\s+matched\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Clone-censor-weight**
@@ -469,7 +476,7 @@ Protocol registration or a published protocol
 
 ### `availability`
 
-Code or data availability
+Code or data availability. The item counts a statement either way ("data are not publicly available", "code is not shared"), so the negation is part of the item and not checked
 
 **Code available**
 
@@ -477,7 +484,7 @@ Code or data availability
   - Any of:
     - `\b((analytic(al)?|statistical|analysis|R|SAS|Stata|computer|source)\s+)?(code|codes|scripts?|syntax)\b[^.;]{0,80}\b(available|GitHub|repository|shared|request|provided|Zenodo|OSF)\b`
     - `github\.com`
-- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+- Negation: not checked (the negation is part of the item).
 
 **Data available**
 
@@ -490,7 +497,7 @@ Code or data availability
     - `\bnot\s+publicly\s+available\b`
     - `\bopen\s+access\s+repository\b`
     - `\bindividual[\s-]level\s+data\s+are\s+not\b`
-- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+- Negation: not checked (the negation is part of the item).
 
 ### `guidelines`
 
@@ -499,8 +506,8 @@ A reporting guideline cited
 **TARGET**
 
 - Matches (case matters):
-  - Any of:
-    - `\bTARGET\b(?=[^.;]{0,40}\b(guideline|statement|checklist|reporting|framework))`
+  - Any of (the acronym in capitals, the words after it in any case ("TARGET Statement", "TARGET guideline")):
+    - `\bTARGET\b(?=(?i:[^.;]{0,40}\b(guideline|statement|checklist|reporting|framework)))`
     - `Transparent\s+Reporting\s+of\s+Observational\s+Studies\s+Emulating\s+a\s+Target\s+Trial`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
@@ -530,6 +537,8 @@ Software for the analysis named
     - `\bR\s+(version|software|v?\d+\.\d+|statistical|package|Core|Foundation|environment|programming|language|\(R\s+Foundation|\(version)`
     - `\bRStudio\b`
     - `\bR\s*\(v`
+    - `\bR,\s+(version\s+)?v?\d+\.\d+`
+    - `\bR\s*\(\d+\.\d+\.\d+`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **SAS**
@@ -583,7 +592,7 @@ Tables cited from the Methods are read (decision by the user, December 2026): ma
 Code and data availability are mostly stated in their own section after the Discussion: those sections are read for that dimension too.
 
 - `availability`, any of:
-  - `^(\d+(\.\d+)*\.?\s*\|?\s*)?\W*((data|code|software|materials?)(\s*(,|and|&)\s*(data|code|software|materials?))*\s+(availability|sharing|access)(\s+statement)?|availability\s+of\s+(data|code)(\s+and\s+(data|code|materials?))*)\b`
+  - `^(\d+(\.\d+)*\.?\s*\|?\s*)?\W*((data|code|software|materials?)(\s*(,\s*and|,|and|&|/)\s*(data|code|software|materials?))*\s+(availability|sharing|access)(\s+statement)?|availability\s+of\s+(data|code)((\s*,\s*and|\s*,|\s+and|\s*/)\s*(data|code|materials?))*)\b`
 
 ### `scope_rules`
 

@@ -121,7 +121,13 @@ decisions behind these rules are in [scope.md](scope.md).
   keeps EndNote. The text before a break reaches back to the last
   break kept, so a list break before it does not hide a clause break
   ("titles and abstracts independently and excluded those that did not
-  meet"; December 2026, code review). Separate from clause_delimiters, so uses do not change
+  meet"; December 2026, code review). After a break with a comma the
+  text after runs on over a bare " and " to the next break with a comma,
+  so "not searched, and NVivo and EndNote were used" keeps NVivo too;
+  a bare " and " still looks only to the next break (code review 9).
+  `ignore_negation: true` on an entry turns the check off where the
+  negation is part of the item (TTE availability: "data are not
+  publicly available" is a statement of availability). Separate from clause_delimiters, so uses do not change
   (sixth review). " and " without a comma changed no cell on the check
   sets; kept by the user.
   A match inside round or square brackets is negated only by a word

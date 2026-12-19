@@ -7,6 +7,26 @@ versions.
 
 ## Unreleased
 
+- Rule fixes after code review 9, each tested on its own:
+  - Negation: after a break with a comma, the text after runs on over
+    a bare " and " to the next comma break ("Grey literature was not
+    searched, and NVivo and EndNote were used" keeps NVivo).
+  - PDF: the section interrupted by a box or note is restored when
+    the body resumes on the next page; a note sentence that ends with
+    a quote, bracket or citation after the full stop counts as
+    finished; the check for a later body heading skips lines that do
+    not start with a capital or number and stops at the references.
+  - Values: a lone "=" before a number is read as the relation.
+  - Target trial emulation (draft) word lists: code and data
+    availability ignore negation ("data are not publicly available"
+    is a statement of availability); the protocol table also counts
+    "elements" and "emulation" tables and not baseline characteristics
+    tables; availability headings with "and", "&" or "/"; matching
+    leaves out predictive mean matching and "criteria matched";
+    inverse probability weighting "of treatment and censoring"; R
+    written as "R, version 4.3" or "R (4.3.1)"; the reporting guideline
+    lookahead ignores case.
+  No cell changed on the thematic synthesis check sets.
 - Reference-standard workbook: the guidance that belongs to one method
   (scope, extra notes, example row) now comes from the items file
   (`annotation_guide`), and the tool and analysis-step columns are

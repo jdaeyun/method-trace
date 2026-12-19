@@ -255,6 +255,13 @@ tool_uses:
     neutral: true
     patterns:
       - '^\W*(after|following|once)\s+(the\s+)?(data\s+extraction|extraction|screening|quality\s+appraisal|appraisal)\b'
+  # A purpose named after a thing ("categories relevant to data
+  # synthesis", "fields to inform the analysis") says what the thing is
+  # for, not what the tool did (idea tried December 2026)
+  - id: purpose_phrase
+    neutral: true
+    patterns:
+      - '\b(relevant\s+(to|for)|for\s+the\s+purposes?\s+of|to\s+inform|needed\s+for|useful\s+for)\s+(the\s+)?(later\s+|subsequent\s+)?(data\s+)?(synthes\w+|analys\w+)\b'
   # Keeping a record of the work: tracking decisions or studies, logs,
   # audit trails, reflexive journals (profile 0.8.0, decision by the user).
   # Not a step of the review, but a stated use. "Memo" is left out: memos

@@ -326,3 +326,4 @@
 - {s: ["The analysis was repeated, and no new codes emerged."], items: [Themes emerged], negation: true}
 - {s: ["No language limits were applied and Covidence was used for screening."], items: [Covidence], negation: false}
 - {s: ["Meta-analysis was not possible and a narrative synthesis was used."], items: [Narrative synthesis], negation: false}
+- {s: ["Data were extracted into a spreadsheet.", "The spreadsheet will also include categories relevant to data synthesis."], items: [Excel / Spreadsheet], uses: {Excel / Spreadsheet: data_extraction}}

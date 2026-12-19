@@ -3,9 +3,10 @@
 What the tool gets wrong or does not do yet. Check with `--all-parts`
 when a paper looks wrong.
 
-- Known PDF reading issues: "re-engagement" and "navigator-provider" lose their
-  hyphen; title, authors and affiliations on page 1 are mixed together;
-  inline headings ("Theme 1: ... The first theme") are not split off; an
+- Known PDF reading issues: "navigator-provider" and "anti-inflammatory"
+  lose their hyphen; title, authors and affiliations on page 1 are mixed
+  together; inline headings ("Theme 1: ... The first theme") are split off
+  only when the heading is in another font than the text after it; an
   abstract with "Methods" on its own line counts as the Methods part
   unless the paper's part-heading style is found (see pdf.md).
   Papers whose Methods heading has an unusual name ("Review approach") stay in
@@ -13,11 +14,11 @@ when a paper looks wrong.
   outline names the heading. Check with `--all-parts`.
 - Known dictionary issue: "free codes were grouped into descriptive themes"
   gives stage 1 and stage 2 rows, and tool hits in it are `unassigned`.
-- Known use errors: "exported to EndNote, and duplicates were removed and
+- Known use error: "exported to EndNote, and duplicates were removed and
   then imported into Covidence" gives Covidence `reference_management`
-  (it was the screening tool; the section heading says Screening). "The
-  spreadsheet will also include categories relevant to data synthesis" gives
-  `analysis` (it was the extraction spreadsheet).
+  (it was the screening tool; the section heading says Screening): its
+  own clause has no use word, so the nearest one in the sentence is
+  taken.
 - If a numbered heading is missed, later numbered sections are missed too
   (the order breaks). They stay in the part before them.
 - Not done yet in the tool: OCR of scanned PDFs, figures and table

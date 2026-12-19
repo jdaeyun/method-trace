@@ -327,3 +327,6 @@
 - {s: ["No language limits were applied and Covidence was used for screening."], items: [Covidence], negation: false}
 - {s: ["Meta-analysis was not possible and a narrative synthesis was used."], items: [Narrative synthesis], negation: false}
 - {s: ["Data were extracted into a spreadsheet.", "The spreadsheet will also include categories relevant to data synthesis."], items: [Excel / Spreadsheet], uses: {Excel / Spreadsheet: data_extraction}}
+- {s: ["Themes were drafted with GPT-5."], items: [LLM chatbot]}
+- {s: ["Themes were drafted with DeepSeek and Llama 3."], items: [LLM chatbot]}
+- {s: ["The perplexity of the model and a llama farm were described."], items: []}

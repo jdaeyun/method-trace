@@ -412,7 +412,7 @@ dimensions:
     - {name: Paperpile, phrases: ["Paperpile"]}
     - {name: JabRef, phrases: ["JabRef"]}
     - {name: Sciwheel, phrases: ["Sciwheel"]}
-    - {name: LLM chatbot, pattern: '\b(ChatGPT|GPT-?[34](\.\d)?o?|Claude\s+(\d|AI|Sonnet|Opus|Haiku)|Gemini\s+(\d|Pro|AI|Advanced)|Bard\s+\(Google|Copilot\s+\(Microsoft)', case_sensitive: true}
+    - {name: LLM chatbot, pattern: '\b(ChatGPT|GPT-?([345](\.\d)?o?|4o)|OpenAI\s+o\d|Claude\s+(\d|AI|Sonnet|Opus|Haiku)|Gemini\s+(\d|Pro|AI|Advanced|Flash)|Bard\s+\(Google|Copilot\s+\(Microsoft|(Llama|LLaMA)[\s-]?\d|DeepSeek|Mistral\s+(AI|Large|\d)|Perplexity\s+AI)', case_sensitive: true}
     - {name: Elicit, pattern: '\bElicit\s+(\(|AI|tool|software|platform)|\b(using|via|with)\s+Elicit\b', case_sensitive: true}
     - {name: Consensus (AI), pattern: '\bConsensus\s+(AI|app|\(https?|\.app)', case_sensitive: true}
     - {name: Connected Papers, phrases: ["Connected Papers"], case_sensitive: true}

@@ -390,7 +390,7 @@ Id `appraisal_tool_named`; status active.
 
 **What the tool counts** (dimension `appraisal_tools`):
 
-Any entry of the dimension (see `appraisal_tools` under Other dimensions): CASP, JBI, MMAT, COREQ, SRQR, Hawker et al., Kmet et al. (QualSyst), Wallace et al., NICE checklist, EPPI-Centre criteria, Spencer et al. (Quality in qualitative evaluation), Walsh & Downe, Weight of Evidence (Gough), Mays & Pope, Other cited criteria, Long et al. (HCPRDU), Letts et al., GATE, EPHPP, Malterud, QuaRT, RAMESES, Parry & Land, Cochrane checklist or tool, AMSTAR, Newcastle-Ottawa Scale, QATSDD, Dixon-Woods et al. prompts.
+Any entry of the dimension (see `appraisal_tools` under Other dimensions): CASP, JBI, MMAT, COREQ, SRQR, Hawker et al., Kmet et al. (QualSyst), Wallace et al., NICE checklist, EPPI-Centre criteria, Spencer et al. (Quality in qualitative evaluation), Walsh & Downe, Weight of Evidence (Gough), Mays & Pope, Other cited criteria, Long et al. (HCPRDU), Letts et al., GATE, EPHPP, Malterud, QuaRT, RAMESES, Parry & Land, Cochrane checklist or tool, AMSTAR, Newcastle-Ottawa Scale, Newcastle-Ottawa Scale, QATSDD, Dixon-Woods et al. prompts.
 
 ### Studies excluded on quality
 
@@ -1428,9 +1428,9 @@ Id `q_inductive`; status active.
 Entry 1 of 2: inductive analysis, a prior framework or the questions set aside ("without a priori codes", "data-driven"); a hybrid counts two entries: "not inductive" or "deductive rather than inductive" is a negation; "without a priori codes" has its negation in the item
 
 - Matches (case ignored):
-  - Any of:
+  - Any of ("set aside" only with what was set aside ("time was set aside" is not; idea tried December 2026)):
     - `\binductiv(e|ely)\b`
-    - `\b(set|setting|put|putting)\s+(\w+\s+){0,4}aside\b`
+    - `\b(set|setting|put|putting)\s+((\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+aside|aside\s+(\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?))\b`
     - `\bdata[\s-]driven\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
@@ -1619,11 +1619,16 @@ A tool row gets its use from the use words (see the items under Tools): the near
   - phrase `Sciwheel` = `\bSciwheel\b`
 - **LLM chatbot** (case matters)
   - `\bChatGPT`
-  - `\bGPT-?[34](\.\d)?o?`
+  - `\bGPT-?([345](\.\d)?o?|4o)`
+  - `\bOpenAI\s+o\d`
   - `\bClaude\s+(\d|AI|Sonnet|Opus|Haiku)`
-  - `\bGemini\s+(\d|Pro|AI|Advanced)`
+  - `\bGemini\s+(\d|Pro|AI|Advanced|Flash)`
   - `\bBard\s+\(Google`
   - `\bCopilot\s+\(Microsoft`
+  - `\b(Llama|LLaMA)[\s-]?\d`
+  - `\bDeepSeek`
+  - `\bMistral\s+(AI|Large|\d)`
+  - `\bPerplexity\s+AI`
 - **Elicit** (case matters)
   - `\bElicit\s+(\(|AI|tool|software|platform)`
   - `\b(using|via|with)\s+Elicit\b`
@@ -1893,7 +1898,21 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0, de
 
 - Matches (case matters):
   - phrase `Newcastle Ottawa` = `\bNewcastle[\s\-\u2010\u2011\u2013]+Ottawa\b`
+- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+
+**Newcastle-Ottawa Scale**: "NOS" alone also means "not otherwise specified": only near words of appraisal (idea tried December 2026)
+
+- Matches (case matters):
   - phrase `NOS` = `\bNOS\b`
+- Counted only if the sentence, the sentences around it or the heading have:
+  - Any of:
+    - `\b[Qq]uality\b`
+    - `\b[Aa]pprais\w*\b`
+    - `\b[Ss]cale\b`
+    - `\b[Bb]ias\b`
+    - `\b[Ss]cores?\b`
+    - `\b[Ss]tars?\b`
+    - `\b[Aa]ssess\w*\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **QATSDD**
@@ -1954,6 +1973,14 @@ revision 2: "After data extraction, ..." at the start of a sentence says when, n
 - Use words (`tool_uses`), any of:
   - `^\W*(after|following|once)\s+(the\s+)?(data\s+extraction|extraction|screening|quality\s+appraisal|appraisal)\b`
 
+### `tool_uses`: `purpose_phrase`
+
+A purpose named after a thing ("categories relevant to data synthesis", "fields to inform the analysis") says what the thing is for, not what the tool did (idea tried December 2026)
+
+- Kind: neutral.
+- Use words (`tool_uses`), any of:
+  - `\b(relevant\s+(to|for)|for\s+the\s+purposes?\s+of|to\s+inform|needed\s+for|useful\s+for)\s+(the\s+)?(later\s+|subsequent\s+)?(data\s+)?(synthes\w+|analys\w+)\b`
+
 ## General rules
 
 These apply to every item.
@@ -2009,7 +2036,7 @@ An ordinal that names a set of studies ("the 33 papers included in Stage 2") is 
 - `lookback_sentences`: `2`
 - `lookahead_sentences`: `1`
 - `allow_heading_scope`: `True`
-- `clause_delimiters`: `;`, `, whereas `, `, while `, `, and then `, ` followed by `
+- `clause_delimiters`: `;`, `, whereas `, `, while `, `, and then `, ` and then `, ` followed by `
 - `use_coordinators` (One tool, several steps: a tool gets all the steps in its clause only if the step words are joined by one of these words, at most coordination_window words apart, with the tool name not between them ("duplicates were removed prior to screening using Covidence"). Steps that are not joined ("Extracted data were coded in NVivo", "Full-text articles were imported into NVivo for synthesis") give the nearest step.): `\band\b`, `\bor\b`, `\bas\s+well\s+as\b`, `\bbefore\b`, `\bprior\s+to\b`, `\bthen\b`, `\bplus\b`, `&`, `,`
 - `coordination_window`: `8`
 - `agent_breaks` (A phrase that says who did a step, between two step words: they are not joined ("Records were screened by one reviewer and coded in NVivo": NVivo is analysis only; "screened by one author and coded independently by two authors": independent analysis only)), any of:

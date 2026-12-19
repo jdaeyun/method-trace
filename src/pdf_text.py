@@ -175,7 +175,10 @@ ENDS_SENTENCE = re.compile(r"[.!?:][\"')\]’”]*" + SUPERSCRIPT + r"$")
 # the full stop allowed ('."', ".[12]", ".¹²")
 FINISHED = re.compile(r"[.!?][\"')\]’”]*" + SUPERSCRIPT + r"$")
 # First parts of words that are usually written with a hyphen
-HYPHEN_PREFIXES = {"self", "non", "meta", "semi", "multi", "cross", "quasi", "well"}
+HYPHEN_PREFIXES = {"self", "non", "meta", "semi", "multi", "cross", "quasi", "well",
+                   "intra"}
+# ... and these when the next letter is the same vowel (re-engage, co-occur)
+SAME_VOWEL_PREFIXES = {"re", "co", "pre", "de"}
 # Second parts of words that are usually written with a hyphen
 HYPHEN_SUFFIXES = {"based", "related", "focused", "enabled", "specific", "level",
                    "term", "scale", "wide", "oriented", "centred", "centered", "led",
@@ -312,6 +315,8 @@ class Vocabulary:
             return True                                # previously-validated
         if len(a) >= 3 and len(b) >= 3 and a in self.words and b in self.words:
             return True                                # patient-clinician
+        if a in SAME_VOWEL_PREFIXES and b[0] == a[-1]:
+            return True                                # re-engagement, co-occur
         return a in HYPHEN_PREFIXES                    # self-management
 
 

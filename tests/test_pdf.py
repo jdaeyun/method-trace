@@ -179,6 +179,11 @@ check("Methods hits kept", {"NVivo", "Rayyan"} <= {r["item"] for r in rows2},
       sorted({r["item"] for r in rows2}))
 vocab2 = Vocabulary(["thematic synthesis was used"])
 check("hyphen THEMA|TIC joined in capitals", not vocab2.keep_hyphen("THEMA", "TIC"))
+check("hyphen kept after re, co, pre before the same vowel",
+      vocab2.keep_hyphen("re", "engagement") and vocab2.keep_hyphen("co", "occurrence")
+      and vocab2.keep_hyphen("pre", "existing") and vocab2.keep_hyphen("intra", "aortic"))
+check("hyphen dropped after re, de before another letter",
+      not vocab2.keep_hyphen("re", "search") and not vocab2.keep_hyphen("de", "scriptive"))
 
 # A back-matter heading inside the body is a note, not the end of the
 # paper (stress test, December 2026): "Ethics approval" right after

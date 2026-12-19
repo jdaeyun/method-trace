@@ -268,6 +268,9 @@ check("numbered other heading after a long list is still not taken",
       numbered_heading("3 | Holl and Burnett", 7) is None)
 check("methods-like heading after keywords starts methods",
       section_part("Search strategy", "keywords", None) == "methods")
+check("methods-like subheading in an 'other' section starts methods (as in XML)",
+      section_part("Search methods", "other", None) == "methods"
+      and section_part("Theme one", "other", None) == "other")
 check("Summary inside the Methods stays in the Methods",
       section_part("Summary", "methods", None) == "methods"
       and section_part("Summary", "unknown", None) == "abstract")

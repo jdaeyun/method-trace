@@ -43,8 +43,11 @@
       line ending with "?" is a list item. A numbered common heading
       ("3 | RESULTS") is taken even if a list before it pushed the count
       too far, and the count starts again from it.
-    - In the introduction, keywords (or before any part), a methods-like subheading
-      starts the methods part. This covers Methods headings with other names.
+    - In the introduction, keywords, a numbered section with another name
+      ("other"; added December 2026, XML / PDF stress test: "3 | THE
+      REVIEW" then "3.1 | Design"; the XML reader already did this) or
+      before any part, a methods-like subheading starts the methods
+      part. This covers Methods headings with other names.
     - A back-matter heading ("Ethics approval", "Abbreviations") inside
       the introduction, methods or results is a note, not the end of the
       paper, if a later common heading starts a later body part or if it

@@ -521,8 +521,10 @@ def section_part(title, part, top_level_number):
     - Common names start their part ("Methods", "3 | RESULTS").
     - A new numbered top-level section with another name is "methods" if the
       name is about methods ("2. Search strategy"), else "other".
-    - A methods-like subheading in the introduction (or before any common
-      heading) starts the methods part ("Review approach" papers).
+    - A methods-like subheading in the introduction, in "other" (or before
+      any common heading) starts the methods part ("Review approach"
+      papers; "3 | THE REVIEW" then "3.2 | Search methods"), as in the
+      XML reader.
     - "Summary" (or "Abstract") inside the body keeps the part.
     """
     common = common_part(title)
@@ -534,7 +536,7 @@ def section_part(title, part, top_level_number):
         return common
     if top_level_number:
         return top_level_part(title, part)
-    if part in ("unknown", "keywords", "introduction") and METHODS_LIKE.search(unspace_heading(title)):
+    if part in ("unknown", "keywords", "introduction", "other") and METHODS_LIKE.search(unspace_heading(title)):
         return "methods"
     return part
 

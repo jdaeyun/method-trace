@@ -94,8 +94,12 @@ dimensions:
       pattern: '\b(parametric\s+)?g[\s-](formula|computation|estimation|methods?)\b'
     - name: Propensity score
       pattern: '\bpropensity[\s-]+scores?\b'
+    # "matched" also means "agreed with": not the strategy that matched
+    # their data, criteria that matched the trial, or predictive mean
+    # matching (an imputation method)
     - name: Matching
       pattern: '\b(matched|matching)\b'
+      unless: '\bpredictive\s+mean\s+matching\b|\b(that|which)\s+(best\s+)?matched\s+(their|the|its)\b|\b(criteria|strategy|strategies|definitions?)\s+matched\b'
     - name: Clone-censor-weight
       pattern: '\b(clon(e|es|ed|ing)|clone[\s-]+censor[\s-]+weight\w*)\b'
     - name: Targeted maximum likelihood

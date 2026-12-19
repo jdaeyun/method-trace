@@ -778,6 +778,33 @@ XY_MARGIN = 0.5
 XY_MARGIN_LINES = 3
 
 
+# A small line above or below the running text of its page that names a
+# licence, copyright, DOI, link or dates is a page note, not text
+MARGIN_NOTE = re.compile(
+    r"\u00a9|\bcopyright\b|\bcreative\s+commons\b|\blicen[cs]\w*|\bdoi\b|https?://|www\.|"
+    r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bcorrespond\w*|e-?mail\b|\bpage\s+\d+",
+    re.IGNORECASE)
+
+
+# ... but not an entry of a reference list ("12. Smith J, et al. ... 2019;")
+REFERENCE_LIKE = re.compile(r"^\s*(\[\d{1,3}\]|\d{1,3}[.)]?\s)|\bet\s+al\b|\b(19|20)\d{2}\s*[;:(]")
+
+
+def drop_margin_notes(lines, body):
+    """lines without the page notes: lines smaller than the running text,
+    wholly above or below the running text of the page (its lines of
+    running-text size and PROSE_LENGTH characters), that match
+    MARGIN_NOTE."""
+    prose = [ln for ln in lines if ln.size >= PROSE_SIZE * body and len(ln.text) >= PROSE_LENGTH]
+    if len(prose) < 3:
+        return lines
+    top = max(ln.top for ln in prose)
+    bottom = min(ln.bottom for ln in prose)
+    return [ln for ln in lines
+            if not (ln.size < PROSE_SIZE * body and (ln.bottom >= top or ln.top <= bottom)
+                    and MARGIN_NOTE.search(ln.text) and not REFERENCE_LIKE.search(ln.text))]
+
+
 def xy_order(lines):
     """The lines of a page in reading order by recursive XY-cut. A region
     is cut down at its widest gap between columns that no line crosses
@@ -880,6 +907,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             taken, found = (find_floats(page, lines, body, repeated, is_heading_text, captionless,
                                         n) if body else (set(), []))
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
+            kept = drop_margin_notes(kept, body) if body else kept
             if reading_order:
                 kept = xy_order(kept)
             texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))

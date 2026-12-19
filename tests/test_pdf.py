@@ -696,5 +696,20 @@ check("a bold table label at the start of a line is not a run-in heading",
       not any(r["is_heading"] and r["sentence"].startswith("Table 2") for r in rrows),
       [(r["is_heading"], r["sentence"]) for r in rrows])
 
+# Page notes in the margin: a small licence line under the running text
+# is left out; a small reference entry there is kept
+NOTES = [[("text", 72, 780, 10, "The review followed the three stages of a thematic synthesis study."),
+          ("text", 72, 766, 10, "Two reviewers worked on each stage and met to compare their work."),
+          ("text", 72, 752, 10, "The searches were run again before the analysis to find new studies."),
+          ("text", 72, 738, 10, "Most of the included studies came from hospitals in three countries."),
+          ("text", 72, 700, 7, "12. Smith J, Jones K, et al. Coding in reviews. J Rev. 2019;4:1-9. doi:10.1/x"),
+          ("text", 72, 60, 7, "Published under a Creative Commons licence. https://example.org/notes")]]
+with tempfile.TemporaryDirectory() as tmp:
+    npdf = Path(tmp) / "notes.pdf"
+    make_layout_pdf(npdf, NOTES)
+    ntext = read_pages_and_floats(npdf)[0][0]
+check("a small licence line under the running text is left out",
+      "Creative Commons" not in ntext and "Smith J, Jones K" in ntext, ntext)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

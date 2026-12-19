@@ -135,7 +135,9 @@ dimensions:
   # A reporting guideline cited
   guidelines:
     - name: TARGET
-      pattern: '\bTARGET\b(?=[^.;]{0,40}\b(guideline|statement|checklist|reporting|framework))|Transparent\s+Reporting\s+of\s+Observational\s+Studies\s+Emulating\s+a\s+Target\s+Trial'
+      # the acronym in capitals, the words after it in any case ("TARGET
+      # Statement", "TARGET guideline")
+      pattern: '\bTARGET\b(?=(?i:[^.;]{0,40}\b(guideline|statement|checklist|reporting|framework)))|Transparent\s+Reporting\s+of\s+Observational\s+Studies\s+Emulating\s+a\s+Target\s+Trial'
       case_sensitive: true
     - {name: STROBE, phrases: ["STROBE", "Strengthening the Reporting of Observational Studies in Epidemiology"]}
     - name: RECORD

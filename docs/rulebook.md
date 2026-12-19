@@ -1431,6 +1431,7 @@ Entry 1 of 2: inductive analysis, a prior framework or the questions set aside (
   - Any of ("set aside" only with what was set aside ("time was set aside" is not; idea tried December 2026)):
     - `\binductiv(e|ely)\b`
     - `\b(set|setting|put|putting)\s+((\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+aside|aside\s+(\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?))\b`
+    - `\b(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+(\w+\s+){0,2}(set|put)\s+aside\b`
     - `\bdata[\s-]driven\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 

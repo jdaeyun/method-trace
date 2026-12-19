@@ -781,7 +781,7 @@ dimensions:
     - name: Inductive
       # "set aside" only with what was set aside ("time was set aside" is
       # not; idea tried December 2026)
-      pattern: '\binductiv(e|ely)\b|\b(set|setting|put|putting)\s+((\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+aside|aside\s+(\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?))\b|\bdata[\s-]driven\b'
+      pattern: '\binductiv(e|ely)\b|\b(set|setting|put|putting)\s+((\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+aside|aside\s+(\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?))\b|\b(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+(\w+\s+){0,2}(set|put)\s+aside\b|\bdata[\s-]driven\b'
     - name: Inductive
       pattern: '\bwithout\s+(an?\s+|any\s+)?(a\s+priori|pre-?(determined|defined|existing|formulated|conceived)|predetermined|prior)\s+(\w+\s+)?(codes?|framework|frameworks|categories|structures?|themes|assumptions|theor(y|ies)|models?)\b'
       ignore_negation: true

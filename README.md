@@ -252,6 +252,7 @@ Then:
 
     methodtrace --version
     methodtrace profiles
+    methodtrace items
     methodtrace run thematic_synthesis paper.pdf hits.csv
     methodtrace batch thematic_synthesis papers/ --out results/
     methodtrace map results/paper_item_table.csv --out map/

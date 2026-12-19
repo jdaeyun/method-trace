@@ -22,7 +22,8 @@ when a paper looks wrong.
 - If a numbered heading is missed, later numbered sections are missed too
   (the order breaks). They stay in the part before them.
 - Transparency profile (draft): English words only (a statement in
-  Spanish or Portuguese is missed); a funder named in the acknowledgements
+  Spanish or Portuguese is missed, and a "no funding" statement in
+  those languages under a "Funding" section is counted as funding); a funder named in the acknowledgements
   without "funded" or "supported by" words and outside a "Funding"
   section is missed; a guideline whose name is misspelt ("PRIMSA") is
   missed; a Zenodo or figshare DOI given for code alone is also counted

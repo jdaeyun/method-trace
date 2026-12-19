@@ -18,7 +18,7 @@ CASES = [
     ("Financial disclosures: the authors had nothing to disclose.", "Notes", "back_matter",
      {("coi", "Competing interests statement")}),
     ("This work was supported by the National Science Foundation (grant no. 1234567).",
-     "Acknowledgements", "back_matter", {("funding", "Funded by")}),
+     "Acknowledgements", "back_matter", {("funding", "Funded by"), ("funding", "Study funded by")}),
     ("Grant Agency of Somewhere 98765", "Funding", "back_matter",
      {("funding", "Funding section")}),
     ("The authors received no specific funding for this work.", "Funding", "back_matter", set()),
@@ -64,7 +64,7 @@ CASES = [
     ("We thank the Example Trust for funding this project.", "Acknowledgements",
      "back_matter", {("funding", "Funding acknowledged")}),
     ("This work was supported in part by the U.S. Department of Energy.", "Acknowledgements",
-     "back_matter", {("funding", "Funded by")}),
+     "back_matter", {("funding", "Funded by"), ("funding", "Study funded by")}),
     ("One or more authors declared a potential conflict of interest or source of funding: "
      "AB received speaking fees.", "Notes", "back_matter",
      {("coi", "Competing interests statement")}),
@@ -74,6 +74,24 @@ CASES = [
     ("Simulation codes are available on Zenodo (https://zenodo.org/records/1234567) "
      "or on request.", "Methods", "methods", {("code_sharing", "Code available")}),
     ("Financial support", "Funding", "back_matter", set()),
+    # review 10
+    ("The R code that was used for this analysis is available on GitHub "
+     "(https://github.com/example/analysis).", "Methods", "methods",
+     {("code_sharing", "Code available")}),
+    ("Source data are provided with this paper.", "Data availability", "back_matter",
+     {("data_sharing", "Data in the article or its supplements"),
+      ("data_sharing", "Data availability section")}),
+    ("We deposited the raw data in Zenodo.", "Methods", "methods",
+     {("data_sharing", "Data in a repository or accession")}),
+    ("The raw data supporting the conclusions of this article will be made available by the "
+     "authors, without undue reservation.", "Data availability statement", "back_matter", set()),
+    ("The data can be downloaded from Zenodo (https://zenodo.org/records/1).", "Methods",
+     "methods", {("data_sharing", "Data in a repository or accession")}),
+    ("AB received a grant from the Example Trust.", "Acknowledgements", "back_matter",
+     {("funding", "Funded by")}),
+    ("This work was supported by the Example Trust.", "Conclusion", "discussion",
+     {("funding", "Study funded by")}),
+    ("Earlier trials were funded by the manufacturer.", "Introduction", "introduction", set()),
     ("Disclosure statement: the authors hold no relevant affiliations.", "Notes",
      "back_matter", {("coi", "Competing interests statement")}),
 ]

@@ -10,6 +10,7 @@
     methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]
     methodtrace compare WORKBOOK.xlsx HITS.csv [...] [--out D.csv] [--results R.csv]
     methodtrace profiles        (list the bundled profiles)
+    methodtrace items           (list the bundled items files)
     methodtrace --version
 
 Each subcommand takes the same options as src/run.py, src/batch.py,
@@ -85,6 +86,9 @@ def main(argv=None):
     if argv[0] == "profiles":
         print("\n".join(run.bundled_profiles()) or "No bundled profiles found.")
         return
+    if argv[0] == "items":
+        print("\n".join(run.bundled_items()) or "No bundled items files found.")
+        return
     if argv[0] in ANNOTATION:
         module, call = ANNOTATION[argv[0]]
         with _program_name(f"methodtrace {argv[0]}", argv[1:]):
@@ -93,7 +97,7 @@ def main(argv=None):
     command = COMMANDS.get(argv[0])
     if command is None:
         sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, map, export, rulebook, phrase, workbook, "
-                 "upgrade-workbook, compare, profiles (methodtrace --help).")
+                 "upgrade-workbook, compare, profiles, items (methodtrace --help).")
     with _program_name(f"methodtrace {argv[0]}", argv[1:]):
         command(argv[1:])
 

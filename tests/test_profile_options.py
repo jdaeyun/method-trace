@@ -86,5 +86,21 @@ for bad in (-1, "2", True, 1.5):
 check("lookahead_sentences 0 accepted",
       not refused({"scope_rules": {"lookback_sentences": 0, "lookahead_sentences": 0}}))
 
+# entry parts / not_parts (review 10): part names only, and they work
+check("entry parts with a wrong part name are refused",
+      refused({"dimensions": {"d": [{"name": "x", "pattern": "a", "parts": ["method"]}]}}))
+check("entry not_parts that is not a list is refused",
+      refused({"dimensions": {"d": [{"name": "x", "pattern": "a", "not_parts": "results"}]}}))
+from matcher import search  # noqa: E402
+_prof = dict(load_profile(ROOT / "config/profiles/transparency.yaml"), dimensions={"d": [{"name": "only methods", "pattern": "grant", "parts": ["methods"]},
+                              {"name": "not intro", "pattern": "grant",
+                               "not_parts": ["introduction"]}]})
+_rows = search(["A grant paid.", "A grant paid.", "A grant paid."], _prof,
+               parts=["methods", "introduction", "back_matter"], sections=["M", "I", "B"])
+_got = sorted((r["part"], r["item"]) for r in _rows)
+check("entry parts and not_parts keep rows to the right parts",
+      _got == [("back_matter", "not intro"), ("methods", "not intro"),
+               ("methods", "only methods")], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

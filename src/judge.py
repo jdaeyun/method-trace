@@ -28,8 +28,10 @@ measured there apply to the judgements written here:
 
 LENIENT, STRICT, ALL = "lenient", "strict", "all"
 # The parts a sentence can be in (pdf_text / xml_text), for match.parts
-PART_NAMES = ("title", "abstract", "keywords", "introduction", "methods", "results",
-              "discussion", "back_matter", "references", "tables_figures", "other", "unknown")
+try:
+    from .profile_options import PART_NAMES  # noqa: F401
+except ImportError:
+    from profile_options import PART_NAMES  # noqa: F401
 
 
 def matches(row, match):

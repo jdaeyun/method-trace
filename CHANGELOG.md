@@ -23,6 +23,20 @@ versions.
   "."; publish.yml passes event values through env, refuses GitHub
   pre-releases and also installs the source archive. No cell or row
   changed on the check sets.
+- Profile entries take `parts` and `not_parts` (lists of part names,
+  checked when the profile is loaded); the rule book shows them. New
+  command `methodtrace items` lists the bundled items files.
+- Transparency profile, review 10: "Funded by" no longer counts in the
+  introduction or discussion, and a new "Study funded by" entry
+  counts "This work was supported by" anywhere; "received a grant
+  from"; single-word Funding section titles (Grants, Sponsorship,
+  Support); code that "was used" still counts when it is the authors'
+  own; more code wording (workflow, replication package, downloaded,
+  posted); data "can be downloaded from" a repository, "Source data
+  are provided with this paper", "We deposited the data in ...", "cannot
+  be publicly shared"; a data availability section no longer counts
+  "made available by the authors, without undue reservation",
+  restricted access, code sentences or data that "come from" others.
 - XML reading: footnotes and notes without a title are read under the
   name of their statement type ("Competing interests", "Funding",
   "Data availability") instead of "fn-group" or the raw fn-type, and a

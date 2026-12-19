@@ -443,5 +443,43 @@ with tempfile.TemporaryDirectory() as tmp:
         said = str(e)
     check("table without paper_id: a clear error", "no column 'paper_id'" in said, said)
 
+# Prediction-powered rates (src/ppi.py) and the DSL input
+from ppi import ppi_mean  # noqa: E402
+_lab = [(1, 1)] * 6 + [(0, 0)] * 12 + [(1, 0), (0, 1)]
+_est = ppi_mean(_lab, [1] * 30 + [0] * 70)
+check("ppi: a tool that agrees with the sample moves the rate towards the tool's",
+      _est["lam"] > 0.5 and 0.30 < _est["rate"] < 0.35 and _est["gain"] > 1
+      and _est["ci_low"] < _est["rate"] < _est["ci_high"], _est)
+_noise = ppi_mean([(1, 0), (0, 0)] * 6, [1] * 50)
+check("ppi: a tool unrelated to the reference gives the sample's own rate",
+      _noise["lam"] == 0.0 and abs(_noise["rate"] - 0.5) < 1e-9, _noise)
+check("ppi: too few judged papers give no rate", ppi_mean(_lab[:9], [1, 0]) is None)
+with tempfile.TemporaryDirectory() as _d:
+    _d = Path(_d)
+    _rows = [dict(paper_id=f"P{i}", a="1" if i % 3 == 0 else "0") for i in range(60)]
+    _write(_d / "t.csv", _rows, ["paper_id", "a"])
+    _write(_d / "r.csv", [dict(paper_id=f"P{i}", a="1" if i % 3 == 0 else "0")
+                          for i in range(0, 60, 4)], ["paper_id", "a"])
+    _write(_d / "p.csv", [dict(paper_id=f"P{i}", year=str(2020 + i % 2)) for i in range(60)],
+           ["paper_id", "year"])
+    make_map(_d / "t.csv", _d / "o", papers_path=_d / "p.csv", by=["year"],
+             reference_path=_d / "r.csv", ppi=True, dsl=True, items_path=None)
+    _ppi = {r["group"]: r for r in csv.DictReader(open(_d / "o" / "rates_ppi.csv",
+                                                       encoding="utf-8-sig"))}
+    _dsl = list(csv.DictReader(open(_d / "o" / "dsl_input.csv", encoding="utf-8-sig")))
+    check("ppi: rates_ppi.csv for all papers; a group with few judged papers has none",
+          _ppi["all"]["judged"] == "15" and _ppi["all"]["tool_only"] == "45"
+          and _ppi["all"]["ppi_rate"] != "" and _ppi["2021"]["ppi_rate"] == ""
+          and "fewer than" in _ppi["2021"]["note"], _ppi)
+    check("dsl: one row per paper with reference, prediction and sample_prob",
+          len(_dsl) == 60 and _dsl[0]["labelled"] == "1" and _dsl[0]["a"] == "1"
+          and _dsl[1]["labelled"] == "0" and _dsl[1]["a"] == "" and _dsl[1]["a_pred"] == "0"
+          and float(_dsl[0]["sample_prob"]) == 0.25 and _dsl[0]["year"] == "2020", _dsl[:2])
+    try:
+        make_map(_d / "t.csv", _d / "o2", ppi=True, items_path=None)
+        check("ppi: refused without --reference", False)
+    except MethodTraceError as _e:
+        check("ppi: refused without --reference", "--reference" in str(_e), str(_e))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

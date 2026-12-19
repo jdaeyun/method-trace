@@ -26,6 +26,17 @@ checked.
   on sys.path, and checks that its list names every module. `src/cli.py` is the `methodtrace` command (run, batch, map,
   export, rulebook, phrase, profiles; workbook, upgrade-workbook, compare need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
+- Publishing (`.github/workflows/publish.yml`): a published GitHub
+  release builds the sdist and wheel, checks them with `twine check`,
+  installs the wheel and runs `methodtrace --version`, then uploads
+  them to PyPI by trusted publishing (no token in the repository). The
+  tag must be v + the version in `src/version.py`, and a development
+  version is refused. A manual run uploads to TestPyPI instead, with
+  the development number set to the run number, since a version
+  number can be uploaded only once. PyPI and TestPyPI list the
+  repository, `publish.yml` and the environment (`pypi`, `testpypi`)
+  as the trusted publisher. The README links use full GitHub
+  addresses, so they also work on the PyPI page.
 - Errors (`src/errors.py`): a library function that meets wrong input
   (a missing file, a profile that does not load, options that cannot go
   together) raises `MethodTraceError`, a ValueError, so code that calls

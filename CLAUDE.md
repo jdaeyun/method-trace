@@ -87,6 +87,11 @@ month. A new module goes in the module table of
   merge, then make a GitHub release with tag vX.Y.Z. Zenodo archives
   each release and gives it a DOI (the concept DOI covers all
   versions); add the DOI to CITATION.cff and the README once known.
+  The release also starts .github/workflows/publish.yml, which builds
+  the package and puts it on PyPI (`methodtrace`) by trusted
+  publishing; it stops if the tag is not v + the version. A version
+  on PyPI cannot be replaced, so try a manual run of the workflow
+  (TestPyPI) first when the packaging has changed.
 
 ## Tests
 - Run all with `python tests/run_all.py` (Python 3.9-3.13). GitHub

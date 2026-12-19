@@ -1,0 +1,101 @@
+# Builds the package and publishes it with PyPI's trusted publishing
+# (no API token is stored in the repository).
+# - A published GitHub release (tag vX.Y.Z) goes to PyPI. The tag must
+#   equal the version in src/version.py, and a development version
+#   ("0.2.0.dev0") is refused.
+# - A manual run (Actions > publish > Run workflow) goes to TestPyPI, to
+#   try the steps before a release. A version number can be uploaded only
+#   once, so the manual run sets the development number to the run
+#   number ("0.2.0.dev0" becomes "0.2.0.dev17") in its own copy.
+# PyPI and TestPyPI must each list this repository, this file
+# (publish.yml) and the environment below (pypi or testpypi) as a
+# trusted publisher; the environments are made under Settings >
+# Environments.
+name: publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: check the version
+        shell: bash
+        run: |
+          version=$(python -c 'exec(open("src/version.py").read()); print(__version__)')
+          echo "version in src/version.py: $version"
+          if [ "${{ github.event_name }}" = "release" ]; then
+            tag="${{ github.event.release.tag_name }}"
+            if [ "$tag" != "v$version" ]; then
+              echo "The tag $tag does not match the version $version." >&2
+              exit 1
+            fi
+            case "$version" in
+              *dev*) echo "A development version is not released." >&2; exit 1 ;;
+            esac
+          else
+            case "$version" in
+              *.dev*) ;;
+              *) echo "A manual run (TestPyPI) needs a development version." >&2; exit 1 ;;
+            esac
+            sed -i "s/\.dev[0-9]*\"/.dev${{ github.run_number }}\"/" src/version.py
+            grep __version__ src/version.py
+          fi
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: install the wheel and run the command
+        shell: bash
+        run: |
+          python -m venv /tmp/try
+          /tmp/try/bin/pip install dist/*.whl
+          /tmp/try/bin/methodtrace --version
+          /tmp/try/bin/methodtrace profiles
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/methodtrace/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  testpypi:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/methodtrace/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/

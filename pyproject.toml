@@ -18,6 +18,12 @@ dependencies = [
     "pypdfium2>=5.0,<6",
 ]
 
+[project.urls]
+Homepage = "https://github.com/jdaeyun/method-trace"
+Documentation = "https://github.com/jdaeyun/method-trace/tree/main/docs"
+Changelog = "https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md"
+Issues = "https://github.com/jdaeyun/method-trace/issues"
+
 [project.optional-dependencies]
 # the reference-standard workbooks (annotation/ scripts) need openpyxl
 annotation = ["openpyxl>=3.1.0"]

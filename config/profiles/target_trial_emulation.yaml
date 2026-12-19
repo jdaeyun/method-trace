@@ -5,6 +5,9 @@ profile_name: "Target trial emulation (Methods reporting)"
 # reporting guideline (2025). Only what the Methods say is counted; the
 # Results are not compared with the protocol (decision by the user).
 version: "0.2.0.dev0"
+# the items file made for this profile (annotation/items_tte.yaml); batch and
+# rulebook use it when --items is not given
+items: items_tte.yaml
 
 # The Methods only (decision by the user, December 2026)
 include_parts: [methods, unknown]

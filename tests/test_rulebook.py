@@ -145,3 +145,29 @@ for text, want in (("a", "`a`"), ("a`b", "`` a`b ``"), ("a``b", "``` a``b ```"))
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)
+
+# a single phrase written as a string (phrases.py allows it) is one phrase
+with tempfile.TemporaryDirectory() as tmp:
+    data = yaml.safe_load(PROFILE.read_text(encoding="utf-8"))
+    entreq = next(e for e in data["dimensions"]["guidelines"] if e["name"] == "ENTREQ")
+    entreq["phrases"] = "transparency in reporting"
+    path = Path(tmp) / "p.yaml"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    one = rulebook(path, ITEMS)
+check("a phrase given as a string is shown whole",
+      "phrase `transparency in reporting`" in one)
+
+# without --items the profile's own items file is used; another method's
+# items file is refused
+from errors import MethodTraceError  # noqa: E402
+tte_default = rulebook(ROOT / "config" / "profiles" / "target_trial_emulation.yaml")
+check("TTE rule book without --items uses items_tte.yaml", tte_default == tte)
+check("TTE rule book has no empty Tools or Other use words sections",
+      "## Tools" not in tte and "## Other use words" not in tte)
+check("TTE rule book: group titles from the items file", "## Target trial protocol" in tte)
+try:
+    rulebook(ROOT / "config" / "profiles" / "target_trial_emulation.yaml", ITEMS)
+    refused = False
+except MethodTraceError as e:
+    refused = "does not fit" in str(e)
+check("TTE profile with the thematic synthesis items is refused", refused)

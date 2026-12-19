@@ -1958,6 +1958,12 @@ revision 2: "After data extraction, ..." at the start of a sentence says when, n
 
 These apply to every item.
 
+### `items`
+
+the items file made for this profile (annotation/items.yaml); batch and rulebook use it when --items is not given
+
+-: `items.yaml`
+
 ### `stages_as_items`
 
 Write a row for each sentence that reports a stage (dimension "stages")

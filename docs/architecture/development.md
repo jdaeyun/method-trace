@@ -33,10 +33,11 @@ checked.
   `@reported` (run, batch, map, export, rulebook and the `methodtrace`
   command), turn it into the message and exit status 1, with no
   traceback.
-- `src/paths.py`: where the bundled profiles and items.yaml are (the
+- `src/paths.py`: where the bundled profiles and items files are (the
   installed package first, then the repository: installed, the folder
-  above is site-packages); standard library only, so any module can
-  import it.
+  above is site-packages); `resolve_items` finds an items file by path
+  or bundled name. Standard library only, so any module can import it.
+  pyproject.toml packages every `annotation/items*.yaml`.
 - `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
   (changes in CHANGELOG.md)
 - `evaluation/` (not packaged): run_sets.py (batch + compare.py on the

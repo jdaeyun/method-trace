@@ -68,6 +68,16 @@ ANALYSIS_STEPS = ["coding", "descriptive_themes", "analytical_themes", "confiden
 PAPER_SUFFIXES = (".pdf", ".xml", ".nxml")
 
 
+def items_file(name):
+    """An items file: the path given, or a bundled one by name ("items_tte"
+    or "items_tte.yaml", in annotation/)."""
+    path = Path(name)
+    if path.is_file() or path.name != str(name):
+        return path
+    bundled = HERE / (path.name if path.suffix in (".yaml", ".yml") else f"{path.name}.yaml")
+    return bundled if bundled.is_file() else path
+
+
 def paper_id(name):
     """"paper.pdf" or "folder/paper.nxml" -> "paper" (as run.py names it)."""
     return Path(name).stem if name.lower().endswith(PAPER_SUFFIXES) else name
@@ -244,6 +254,11 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
                   "yes, stated" if strict else "", "share yes, stated" if strict else "",
                   "n/a"],
            [26, 44, 7, 7, 9, 11, 11, 12, 16, 7])
+    if not strict:
+        # no tool items: the two strict-count columns stay empty and narrow
+        for col in ("H", "I"):
+            wsum[f"{col}1"].fill = PatternFill(fill_type=None)
+            wsum.column_dimensions[col].width = 2
     rng = f"Records!$B$2:$B${last_record}"
     rep = f"Records!${letter('reported')}$2:${letter('reported')}${last_record}"
     bas = (f"Records!${letter('use_basis')}$2:${letter('use_basis')}${last_record}"
@@ -287,8 +302,10 @@ def main(argv=None):
                     help="paper ids or file names (.pdf, .xml, .nxml; the id is the name "
                          "without the ending)")
     ap.add_argument("--items", default=HERE / "items.yaml",
-                    help="items file (default: %(default)s)")
+                    help="items file: a YAML file or a bundled name, e.g. items_tte "
+                         "(default: %(default)s)")
     args = ap.parse_args(argv)
+    args.items = items_file(args.items)
     if not args.out.lower().endswith(".xlsx"):
         ap.error(f"OUT must be an .xlsx file, not {args.out!r}")
     papers = [paper_id(p) for p in args.papers]

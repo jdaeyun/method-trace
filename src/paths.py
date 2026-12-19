@@ -16,3 +16,27 @@ PROFILE_FOLDERS = (HERE / "profiles", HERE.parent / "config" / "profiles")
 DEFAULT_ITEMS = next((p for p in (HERE / "annotation" / "items.yaml",
                                   HERE.parent / "annotation" / "items.yaml") if p.exists()),
                      HERE.parent / "annotation" / "items.yaml")
+# bundled items files (items.yaml, items_tte.yaml): the installed folder
+# first, as for profiles
+ITEM_FOLDERS = (HERE / "annotation", HERE.parent / "annotation")
+
+
+def resolve_items(name):
+    """An items file: the path given, or the name of a bundled items file
+    ("items_tte" or "items_tte.yaml"). None if neither exists."""
+    path = Path(name)
+    if path.is_file():
+        return path
+    file_name = path.name if path.suffix in (".yaml", ".yml") else f"{path.name}.yaml"
+    if path.name == str(name):          # a bare name, not a path to a missing file
+        for folder in ITEM_FOLDERS:
+            candidate = folder / file_name
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def bundled_items():
+    """Names of the bundled items files."""
+    return sorted({p.stem for folder in ITEM_FOLDERS if folder.is_dir()
+                   for p in folder.glob("items*.yaml")})

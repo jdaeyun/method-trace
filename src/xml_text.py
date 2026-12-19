@@ -11,6 +11,7 @@ external files or DTDs.
 """
 import re
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 
 if __package__:
     from .pdf_text import (METHODS_LIKE, top_level_part, REFERENCE_TITLES, common_part,
@@ -539,9 +540,31 @@ class XmlReader:
 
 
 MAX_SPAN = 1000
-# An internal DTD subset (<!DOCTYPE article [ ... ]>) and an entity
-# declaration in it
-DOCTYPE_SUBSET = re.compile(rb"<!DOCTYPE[^\[>]*\[(.*?)\]\s*>", re.S)
+
+
+class _Prolog(Exception):
+    """The root element starts: the DOCTYPE (where entities are declared)
+    is behind us."""
+
+
+def _refuse_entities(data):
+    """Raise ET.ParseError if the document declares an entity. expat reads
+    the prolog itself, so a comment inside the DOCTYPE or another encoding
+    (UTF-16) cannot hide a declaration; reading stops at the root element."""
+    parser = expat.ParserCreate()
+
+    def entity(*args):
+        raise ET.ParseError("entity declarations in the DOCTYPE are not read")
+
+    def root(*args):
+        raise _Prolog
+
+    parser.EntityDeclHandler = entity
+    parser.StartElementHandler = root
+    try:
+        parser.Parse(data, True)
+    except (_Prolog, expat.ExpatError):
+        pass        # an error in the XML itself is reported by ET below
 
 
 def parse_xml(source):
@@ -554,9 +577,7 @@ def parse_xml(source):
     else:
         with open(source, "rb") as f:
             data = f.read()
-    m = DOCTYPE_SUBSET.search(data)
-    if m and b"<!ENTITY" in m.group(1):
-        raise ET.ParseError("entity declarations in the DOCTYPE are not read")
+    _refuse_entities(data)
     return ET.fromstring(data)
 
 

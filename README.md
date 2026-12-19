@@ -119,9 +119,10 @@ of the trial protocol (eligibility, treatment strategies, assignment,
 start and end of follow-up, outcomes, causal contrast, analysis) and a
 few design and transparency items, and it also reads tables that the
 Methods cite (the protocol is often given as a table). Its word lists
-have not been evaluated. Give it its own items file:
+have not been evaluated. The profile names its own items file
+(`annotation/items_tte.yaml`), which is used when `--items` is not given:
 
-    methodtrace batch target_trial_emulation papers/ --out results/ --items annotation/items_tte.yaml
+    methodtrace batch target_trial_emulation papers/ --out results/
 
 Its rule book is [docs/rulebook_tte.md](docs/rulebook_tte.md).
 
@@ -505,7 +506,9 @@ is read as without links. Off by default and in the bundled profile.
 On the PDF check sets it changed no paper x item cell.
 
 The items and the hits that count for each are in `annotation/items.yaml`
-(`match`; use `--items` for another file). An item is found if at least
+(`match`; each profile names its own items file, and `--items` takes
+another file or a bundled name such as `items_tte`; an items file that
+does not fit the profile is refused). An item is found if at least
 one hit matches it and is not marked as a possible negation. This is the
 rule used to compare the tool with the reference standard
 (`annotation/compare.py` uses the same code, `src/judge.py`), so the
@@ -613,7 +616,7 @@ paper and item; the items are in `annotation/items.yaml`):
 
     python annotation/make_workbook.py annotation_data/standard.xlsx paper1.pdf paper2.pdf
 
-For the target trial emulation profile, add `--items annotation/items_tte.yaml`.
+For the target trial emulation profile, add `--items items_tte`.
 
 Filled workbooks hold your judgements and notes about papers. Keep them in
 `annotation_data/`, which is not uploaded to Git.

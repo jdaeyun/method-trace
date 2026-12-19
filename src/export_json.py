@@ -63,14 +63,14 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.export_json
     from .errors import MethodTraceError, reported
-    from .paths import DEFAULT_ITEMS
+    from .paths import DEFAULT_ITEMS, resolve_items
     from .judge import (column_name, counts_supplements, found_rows, found_with_supplements,
                         judged_items, modes, supplement_item, supplement_rows)
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
     sys.path.insert(0, str(HERE))
     from errors import MethodTraceError, reported  # noqa: E402
-    from paths import DEFAULT_ITEMS  # noqa: E402
+    from paths import DEFAULT_ITEMS, resolve_items  # noqa: E402
     from judge import (column_name, counts_supplements, found_rows,  # noqa: E402
                        found_with_supplements, judged_items, modes, supplement_item,
                        supplement_rows)
@@ -243,13 +243,15 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, help="JSON file to write")
     parser.add_argument("--html", type=Path,
                         help="also (or instead) write the viewer with the data inside, as one HTML file")
-    parser.add_argument("--items", type=Path, default=DEFAULT_ITEMS)
+    parser.add_argument("--items", default=str(DEFAULT_ITEMS),
+                        help="items file of the batch run: a YAML file or a bundled name "
+                             "(e.g. items_tte; default: %(default)s)")
     args = parser.parse_args(argv)
     if not (args.folder / "papers.csv").exists():
         sys.exit(f"{args.folder} has no papers.csv: give the output folder of a batch run.")
     if not args.out and not args.html:
         parser.error("give --out (JSON), --html (viewer with the data), or both")
-    data = export(args.folder, args.items)
+    data = export(args.folder, resolve_items(args.items) or args.items)
     for path in (args.out, args.html):
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)

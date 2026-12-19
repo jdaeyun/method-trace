@@ -4,7 +4,7 @@ Profile version 0.2.0.dev0, items version 0.2.0.dev0. Made with `methodtrace rul
 
 How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in figures and tables those parts cite (`include_cited_floats`) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for profile entries that no active item uses (draft or retired items); the paper x item table counts active items only.
 
-## protocol
+## Target trial protocol
 
 ### Target trial protocol given as a table
 
@@ -187,7 +187,7 @@ Entry:
     - `\bbootstrap\w*\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-## design
+## Design and analysis
 
 ### Time zero aligned with eligibility and assignment
 
@@ -255,7 +255,7 @@ Entry:
   - `\bnegative[\s-]+control(\s+(outcomes?|exposures?))?\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-## data
+## Data source and registration
 
 ### Data source named
 
@@ -267,7 +267,7 @@ Id `data_source`; status active.
 
 Any entry of the dimension (see `data_source` under Other dimensions): Data source.
 
-## transparency
+## Transparency
 
 ### Protocol registered or published
 
@@ -310,11 +310,6 @@ Id `software_named`; status active.
 **What the tool counts** (dimension `software`):
 
 Any entry of the dimension (see `software` under Other dimensions): R, SAS, Stata, SPSS, Python.
-
-## Tools
-
-A tool row gets its use from the use words (see the items under Tools): the nearest use word wins, in the same clause, then the same sentence, then the sentences around it, then the heading. The names of tools:
-
 
 ## Other dimensions
 
@@ -567,13 +562,15 @@ Software for the analysis named
   - `\bPython\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-## Other use words
-
-Words that decide no item themselves but change the use of a tool (or the stage of a check).
-
 ## General rules
 
 These apply to every item.
+
+### `items`
+
+the items file made for this profile (annotation/items_tte.yaml); batch and rulebook use it when --items is not given
+
+-: `items_tte.yaml`
 
 ### `include_parts`
 

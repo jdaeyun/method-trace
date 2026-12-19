@@ -376,6 +376,21 @@ try:
 except _ET.ParseError as e:
     refused = "entity" in str(e)
 check("entity declarations are refused", refused)
+# a comment holding "]>" in the DOCTYPE, or UTF-16, does not hide one
+hidden = (b'<?xml version="1.0"?><!DOCTYPE article [<!-- ]> --><!ENTITY a "aaaa">]>'
+          b'<article>&a;</article>')
+utf16 = ('<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE article [<!ENTITY a "aaaa">]>'
+         '<article>&a;</article>').encode("utf-16")
+for name, data in (("after a comment with ]>", hidden), ("in UTF-16", utf16)):
+    try:
+        parse_xml(data)
+        refused = False
+    except _ET.ParseError as e:
+        refused = "entity" in str(e)
+    check(f"entity declarations are refused {name}", refused)
+check("a UTF-16 file without entities is read",
+      parse_xml('<?xml version="1.0" encoding="UTF-16"?><article><p>x</p></article>'
+                .encode("utf-16")).tag == "article")
 check("an ordinary DOCTYPE is read",
       parse_xml(b'<!DOCTYPE article PUBLIC "-//NLM//DTD JATS//EN" "JATS.dtd"><article/>').tag
       == "article")

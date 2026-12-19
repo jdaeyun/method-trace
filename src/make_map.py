@@ -111,7 +111,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            item_tiers, known_draw, load_accuracy, pair_measures, read_csv,
                            tier, wilson)
     from .map_svg import heatmap_svg
-    from .paths import DEFAULT_ITEMS as _ITEMS
+    from .paths import DEFAULT_ITEMS as _ITEMS, resolve_items
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
     from errors import MethodTraceError, reported  # noqa: E402
@@ -120,7 +120,7 @@ else:                           # run as a script: python src/make_map.py
                           corrected_pair_interval, fmt, item_tiers, known_draw,
                           load_accuracy, pair_measures, read_csv, tier, wilson)
     from map_svg import heatmap_svg  # noqa: E402
-    from paths import DEFAULT_ITEMS as _ITEMS  # noqa: E402
+    from paths import DEFAULT_ITEMS as _ITEMS, resolve_items  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
 
@@ -491,6 +491,9 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     table = read_csv(table_path)
     if not table:
         raise MethodTraceError(f"{table_path} has no papers")
+    if "paper_id" not in table[0]:
+        raise MethodTraceError(f"{table_path} has no column 'paper_id': give the "
+                               "paper_item_table.csv of a batch run")
     _no_repeated_ids([r.get("paper_id") for r in table], table_path, "paper_id")
     meta = {}
     if papers_path:
@@ -568,7 +571,8 @@ def main(argv=None):
     ap.add_argument("--strict", action="store_true",
                     help="tool items: use the strict columns (use stated in the sentence)")
     ap.add_argument("--items", default=DEFAULT_ITEMS,
-                    help="items file; items marked person_decides are never in tier auto or map "
+                    help="items file (a YAML file or a bundled name, e.g. items_tte); items "
+                         "marked person_decides are never in tier auto or map "
                          "(default: %(default)s)")
     ap.add_argument("--reference",
                     help="paper x item table of reference values (annotation/compare.py "
@@ -578,7 +582,8 @@ def main(argv=None):
     ap.add_argument("--draws", type=int, default=4000, help="Monte Carlo draws per rate")
     args = ap.parse_args(argv)
     rate_rows, pairs = make_map(args.table, args.out, args.accuracy, args.papers, args.by,
-                                args.strict, args.seed, args.draws, args.id_column, args.items,
+                                args.strict, args.seed, args.draws, args.id_column,
+                                (resolve_items(args.items) or args.items) if args.items else None,
                                 args.reference, args.cooccurrence_by)
     print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}.")
 

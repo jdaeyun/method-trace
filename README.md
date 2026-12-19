@@ -3,9 +3,11 @@
 [![tests](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml/badge.svg)](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25194295.svg)](https://doi.org/10.5281/zenodo.25194295)
 
-MethodTrace is a rule-based tool. It finds where research papers report
-their methods, tools and procedures. The rules are kept in plain YAML files,
-so you can read and change them without changing the code.
+MethodTrace is a rule-based tool for research papers laid out as
+Introduction, Methods, Results and Discussion (IMRaD). It finds where such
+papers report their methods, tools and procedures. The rules are kept in
+plain YAML files, so you can read and change them without changing the
+code.
 
 MethodTrace draws a rough map of how papers report their methods: for
 each paper and item, whether the item is reported and where, across many
@@ -26,12 +28,14 @@ other fields through other profiles. Papers without these sections
 supported; for them the parts are guessed badly and the results should
 not be used.
 
-For some items, the tool's yes / no may be used without a person's check.
-We allow this for an item only after we have measured its recall and
-precision and found them good enough. For the other items, the sentences
-are shown and a person decides.
+For some items, the tool's yes / no will be used without a person's
+check, but only after the item's recall and precision have been measured
+on new papers and found good enough. No item has been measured that way
+yet (see the status below), so for now a person checks every result. For
+the other items, the sentences are shown and a person decides.
 
-> **Status (version 0.1.1): experimental. Performance on new papers has not
+> **Status (release 0.1.1; main carries the development version
+> 0.2.0.dev0): experimental. Performance on new papers has not
 > been measured yet.** Two evaluations were done on papers from 2010-2020
 > (26 and 100 papers, each with a tool frozen before the comparison), and
 > the rules were then revised on those papers. All 145 annotated papers are
@@ -62,7 +66,9 @@ are shown and a person decides.
   analysis), and markers of the analysis approach ("themes emerged",
   inductive analysis, going beyond the primary studies, reflexivity)
 - Keep only hits in the Methods part of the paper (change this with
-  `include_parts` in the profile, or keep all with `--all-parts`)
+  `include_parts` in the profile, or keep all with `--all-parts`); the
+  bundled profile also reads the authors' contributions for checking by
+  several people (`dimension_sections`)
 - Suggest the analysis stage for each hit, or `unassigned` when it cannot decide
 - Mark hits that may be negated (for example, "NVivo was not used")
 - Keep two sentences before and after each hit as context
@@ -81,17 +87,20 @@ are shown and a person decides.
   and item, whether the tool found the item (1 / 0), with the evidence
   sentences in a long table next to it
 
-Not yet: OCR (scanned PDFs, figures and table images), table cells as columns,
-reliable section detection. The paper x item table says what the tool found; which items
+Not yet: OCR in the tool (scanned PDFs, figures and table images;
+`corpus/media_text.py` reads them for checking only), reliable section
+detection. The paper x item table says what the tool found; which items
 can be counted as "reported" without a person's check depends on each
 item's measured error, which has not been measured on new papers yet.
 
 Known limits of PDF reading: running headers and page numbers are removed
 only when they repeat; two-column pages are read in the order stored in
-the PDF; a hyphen at the end of a line is kept or dropped by simple rules,
-which are sometimes wrong; section names are a guess; a table without a
-caption on its page, or whose caption comes after it, stays in the running
-text (a few simple rules move rows that look like table rows). Use
+the PDF (unless `reading_order` is set, below); a hyphen at the end of a
+line is kept or dropped by simple rules, which are sometimes wrong;
+section names are a guess; a table without a caption on its page (unless
+`captionless_tables` is set, below), or whose caption comes after it,
+stays in the running text (a few simple rules move rows that look like
+table rows). Use
 `--sentences` to see what was read.
 
 First profile: thematic synthesis (Thomas & Harden 2008). The rules
@@ -164,8 +173,10 @@ often each item's 1 / 0 agrees with a person who read the paper.
   include the uncertainty of Se and Sp (Monte Carlo) and, with
   `--reference`, papers counted by their reference value. Details at
   `src/make_map.py` below.
-- **Tuning and evaluation papers are kept apart.** The rules were
-  developed on papers from 2010-2020. Two evaluations on them (26 and
+- **Tuning and evaluation papers are kept apart.** The item rules were
+  developed on papers from 2010-2020; the PDF reading rules also on
+  papers from 2021-2025 drawn for that purpose and kept out of the
+  evaluation sample (see the next point). Two evaluations on them (26 and
   100 papers) were done with a frozen tool, but the rules were revised
   afterwards, so all 145 annotated papers are now tuning papers and
   their numbers are not reported as the tool's accuracy. The next
@@ -233,7 +244,7 @@ environment.
 
     python -m pip install -r requirements.txt
 
-To repeat the reported evaluations exactly, install the versions in
+To repeat our development runs exactly, install the versions in
 `requirements-lock.txt` instead. The scripts below (`python src/run.py`
 and so on) are the same code as the `methodtrace` commands.
 
@@ -479,8 +490,7 @@ written in any form is found through the item's `reference_pattern`
 of them agree with their own text (the number in the destination's
 name, or the first author and year of the entry); otherwise the paper
 is read as without links. Off by default and in the bundled profile.
-On the PDF check sets (194 papers), 157 have links, 143 pass the
-check, and no paper x item cell changed (2 new rows).
+On the PDF check sets it changed no paper x item cell.
 
 The items and the hits that count for each are in `annotation/items.yaml`
 (`match`; use `--items` for another file). An item is found if at least

@@ -107,10 +107,11 @@ def upgrade(old_path, new_path, items_path=HERE / "items.yaml", drop=False):
             old_records[target] = dict(rec, moved_from=item_id)
         elif there.get("moved_from"):
             there["moved_from"] += f" (also filled: {item_id}, not copied)"
-    to_fill = [(col, name) for col, (name, _, fill) in enumerate(RECORD_COLUMNS, 1) if fill]
-    comment_col = next(col for col, (name, _, _) in enumerate(RECORD_COLUMNS, 1)
-                       if name == "comment")
     wr = new["Records"]
+    # the new workbook's own columns (some columns belong to some items only)
+    new_names = [c.value for c in wr[1]]
+    to_fill = [(col, name) for col, name in enumerate(new_names, 1) if name in to_fill_names]
+    comment_col = new_names.index("comment") + 1
     copied = 0
     for r in range(2, wr.max_row + 1):
         key = (wr.cell(row=r, column=1).value, wr.cell(row=r, column=2).value)

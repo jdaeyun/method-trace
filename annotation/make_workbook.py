@@ -5,7 +5,11 @@ Usage:
 
 Each PAPER is a paper id or a file name (.pdf, .xml or .nxml; the id is the
 file name without the ending, the same as paper_id in the tool's output). The workbook has one row
-for each paper and item in annotation/items.yaml.
+for each paper and item in annotation/items.yaml (or the items file given).
+The guidance that belongs to one method (what the scope is, extra notes,
+the example row) comes from the items file's annotation_guide; the
+columns for tools and for checked analysis steps are added only when the
+items file has such items.
 
 Keep filled-in workbooks out of the repository: they hold your judgements
 and notes about papers. The folder annotation_data/ is ignored by Git.
@@ -48,6 +52,15 @@ RECORD_COLUMNS = [
     # (decision by the user, evaluation round 1)
     ("outside_methods", 16, True),
 ]
+# columns that belong to some items only: {column: test on the items}
+ITEM_COLUMNS = {
+    "tool_names": lambda items: any(i.get("group") == "tools" for i in items),
+    "use_basis": lambda items: any(i.get("group") == "tools" for i in items),
+    "analysis_step": lambda items: any(i["id"].startswith("check_analysis") for i in items),
+}
+DEFAULT_SCOPE = ("Only the Methods section, and figures and tables that it cites. Ignore "
+                 "the abstract, introduction, results, discussion and references.")
+DEFAULT_NA = "e.g. an item about a step that the study design does not have"
 ANALYSIS_STEPS = ["coding", "descriptive_themes", "analytical_themes", "confidence",
                   "several", "not_stated"]
 
@@ -58,6 +71,13 @@ PAPER_SUFFIXES = (".pdf", ".xml", ".nxml")
 def paper_id(name):
     """"paper.pdf" or "folder/paper.nxml" -> "paper" (as run.py names it)."""
     return Path(name).stem if name.lower().endswith(PAPER_SUFFIXES) else name
+
+
+def record_columns(items):
+    """The Records columns for these items (RECORD_COLUMNS without the
+    columns that no item needs)."""
+    return [c for c in RECORD_COLUMNS
+            if c[0] not in ITEM_COLUMNS or ITEM_COLUMNS[c[0]](items)]
 
 
 def header(ws, names, widths):
@@ -88,6 +108,9 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
             return True
         return bool(include_retired) and i["id"] in include_retired
     items = [i for i in spec["items"] if keep(i)]
+    columns = record_columns(items)
+    names = [c[0] for c in columns]
+    guide = spec.get("annotation_guide") or {}
     wb = Workbook()
 
     # --- How to use ---
@@ -101,23 +124,13 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
         ("Items version", spec["version"]),
         ("Goal", "Record, for each paper and item, whether the item is reported. "
                  "We compare this with the tool's output to measure recall and precision."),
-        ("Scope", "Only the part that says how the review was done (usually Methods), "
-                  "and figures and tables that this part cites. Ignore the abstract, "
-                  "introduction, results, discussion, references and tables of included "
-                  "studies."),
-        ("Authors' contributions", "Checking items (check_*) only: the Authors' "
-                                   "contributions section (or similar, e.g. 'Author "
-                                   "roles') also counts when it says who did a step "
-                                   "(e.g. 'AB and CD screened the records "
-                                   "independently'). Write in the comment that the "
-                                   "evidence is from there. For all other items it does "
-                                   "not count."),
+        ("Scope", guide.get("scope") or DEFAULT_SCOPE),
         ("Do not", "Do not run the tool or look at its output before you finish a paper."),
         ("Cells to fill", "Yellow cells in the Records and Papers sheets. Other cells are "
                           "filled in for you."),
         ("reported", "yes = reported; no = not reported; unclear = you cannot decide "
                      "(write why in comment); n/a = the item cannot apply to this paper "
-                     "(e.g. 'cites Thomas & Harden' in Thomas & Harden 2008). n/a rows are "
+                     f"({guide.get('na_example') or DEFAULT_NA}). n/a rows are "
                      "left out of all counts."),
         ("annotator", "In the Papers sheet: the person who made the judgements in this file. "
                       "Keep judgements by an LLM (or another person) in a separate file, "
@@ -134,11 +147,12 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
                           "several (say which in the comment), not_stated (the paper "
                           "does not say which step)."),
         ("outside_methods", "yes when the item is reported only outside the Methods "
-                            "heading (e.g. the synthesis described under Results, or "
+                            "heading (e.g. described only under Results, or "
                             "only in the abstract). Then reported = no: the scope is the "
                             "section headed Methods (decision by the user). This lets us "
                             "count what the scope leaves out."),
-        ("page, section", "Where you found it: PDF page number and the nearest heading."),
+        ("page, section", "Where you found it: PDF page number (if you read a PDF) and "
+                          "the nearest heading."),
         ("evidence_note", "A few words on why. This file may hold text from papers: "
                           "keep it out of the public repository (folder annotation_data/)."),
         ("Items", "Definitions are in the Items sheet. Items with status draft are not "
@@ -146,19 +160,23 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
         ("", None),
         ("Example row", "(made up; not a real paper)"),
     ]
+    for note in reversed(guide.get("notes") or []):
+        lines.insert(5, (note["label"], note["text"]))
+    lines = [(a, b) for a, b in lines if a not in ITEM_COLUMNS or a in names]
     for r, (a, b) in enumerate(lines, 1):
         ws.cell(row=r, column=1, value=a).font = TITLE if r == 1 else BOLD
         cell = ws.cell(row=r, column=2, value=b)
         cell.font, cell.alignment = FONT, WRAP
-    example = ["example-paper", "tool_analysis", "Tool for coding or analysis", "active",
-               "yes", "NVivo 12", "stated", 4, "2.6 Data analysis",
-               "Says NVivo 12 was used to code the findings", "",
-               "(check_analysis_* rows only)", ""]
+    first = items[0] if items else {"id": "", "label": "", "status": ""}
+    example = {"paper_id": "example-paper", "item_id": first["id"], "label": first["label"],
+               "status": first.get("status", ""), "reported": "yes", "page": 4,
+               "section": "2 Methods"}
+    example.update(guide.get("example") or {})
     r0 = len(lines) + 1
-    for col, ((name, width, _), value) in enumerate(zip(RECORD_COLUMNS, example), 1):
+    for col, name in enumerate(names, 1):
         ws.cell(row=r0, column=col + 1, value=name).font = BOLD
-        ws.cell(row=r0 + 1, column=col + 1, value=value).font = FONT
-    for col in range(3, len(RECORD_COLUMNS) + 2):
+        ws.cell(row=r0 + 1, column=col + 1, value=example.get(name, "")).font = FONT
+    for col in range(3, len(columns) + 2):
         ws.column_dimensions[ws.cell(row=r0, column=col).column_letter].width = 16
 
     # --- Items ---
@@ -185,9 +203,7 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
 
     # --- Records ---
     wr = wb.create_sheet("Records")
-    header(wr, [c[0] for c in RECORD_COLUMNS], [c[1] for c in RECORD_COLUMNS])
-    choice = DataValidation(type="list", formula1='"yes,no,unclear,n/a"', allow_blank=True)
-    wr.add_data_validation(choice)
+    header(wr, names, [c[1] for c in columns])
     row = 2
     for paper in papers:
         for item in items:
@@ -198,38 +214,40 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
                     value=f"=INDEX(Items!$C$2:$C${last_item},MATCH(B{row},Items!$A$2:$A${last_item},0))")
             wr.cell(row=row, column=4,
                     value=f"=INDEX(Items!$G$2:$G${last_item},MATCH(B{row},Items!$A$2:$A${last_item},0))")
-            for col, (_, _, to_fill) in enumerate(RECORD_COLUMNS, 1):
+            for col, (_, _, to_fill) in enumerate(columns, 1):
                 cell = wr.cell(row=row, column=col)
                 cell.font = FONT
                 if to_fill:
                     cell.fill = FILL_INPUT
             row += 1
     last_record = row - 1
-    choice.add(f"E2:E{max(last_record, 2)}")
-    basis = DataValidation(type="list", formula1='"stated,context"', allow_blank=True)
-    wr.add_data_validation(basis)
-    basis.add(f"G2:G{max(last_record, 2)}")
-    steps = DataValidation(type="list", formula1='"' + ",".join(ANALYSIS_STEPS) + '"',
-                           allow_blank=True)
-    wr.add_data_validation(steps)
-    step_col = next(wr.cell(row=1, column=i).column_letter
-                    for i, c in enumerate(RECORD_COLUMNS, 1) if c[0] == "analysis_step")
-    steps.add(f"{step_col}2:{step_col}{max(last_record, 2)}")
-    outside = DataValidation(type="list", formula1='"yes"', allow_blank=True)
-    wr.add_data_validation(outside)
-    out_col = next(wr.cell(row=1, column=i).column_letter
-                   for i, c in enumerate(RECORD_COLUMNS, 1) if c[0] == "outside_methods")
-    outside.add(f"{out_col}2:{out_col}{max(last_record, 2)}")
-    wr.auto_filter.ref = f"A1:{wr.cell(row=1, column=len(RECORD_COLUMNS)).column_letter}{last_record}"
+    def letter(name):
+        return wr.cell(row=1, column=names.index(name) + 1).column_letter
+
+    def dropdown(name, values):
+        if name in names:
+            dv = DataValidation(type="list", formula1='"' + ",".join(values) + '"',
+                                allow_blank=True)
+            wr.add_data_validation(dv)
+            dv.add(f"{letter(name)}2:{letter(name)}{max(last_record, 2)}")
+
+    dropdown("reported", ["yes", "no", "unclear", "n/a"])
+    dropdown("use_basis", ["stated", "context"])
+    dropdown("analysis_step", ANALYSIS_STEPS)
+    dropdown("outside_methods", ["yes"])
+    wr.auto_filter.ref = f"A1:{letter(names[-1])}{last_record}"
 
     # --- Summary ---
     wsum = wb.create_sheet("Summary")
+    strict = "use_basis" in names
     header(wsum, ["item_id", "label", "yes", "no", "unclear", "not filled", "share yes",
-                  "yes, stated", "share yes, stated", "n/a"],
+                  "yes, stated" if strict else "", "share yes, stated" if strict else "",
+                  "n/a"],
            [26, 44, 7, 7, 9, 11, 11, 12, 16, 7])
     rng = f"Records!$B$2:$B${last_record}"
-    rep = f"Records!$E$2:$E${last_record}"
-    bas = f"Records!$G$2:$G${last_record}"
+    rep = f"Records!${letter('reported')}$2:${letter('reported')}${last_record}"
+    bas = (f"Records!${letter('use_basis')}$2:${letter('use_basis')}${last_record}"
+           if "use_basis" in names else None)
     for r, item in enumerate(items, 2):
         wsum.cell(row=r, column=1, value=item["id"])
         wsum.cell(row=r, column=2, value=item["label"])
@@ -239,7 +257,7 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
         wsum.cell(row=r, column=6, value=f'=COUNTIFS({rng},$A{r})-SUM(C{r}:E{r})-J{r}')
         wsum.cell(row=r, column=7, value=f'=IF(C{r}+D{r}=0,"",C{r}/(C{r}+D{r}))')
         wsum.cell(row=r, column=7).number_format = "0%"
-        if item["group"] == "tools" and item["id"] != "tool_use_unspecified":
+        if bas and item["group"] == "tools" and item["id"] != "tool_use_unspecified":
             # strict count: the use is stated in the sentence itself
             wsum.cell(row=r, column=8, value=f'=COUNTIFS({rng},$A{r},{rep},"yes",{bas},"stated")')
             wsum.cell(row=r, column=9, value=f'=IF(C{r}+D{r}=0,"",H{r}/(C{r}+D{r}))')
@@ -249,9 +267,10 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
     note = len(items) + 3
     wsum.cell(row=note, column=1,
               value="share yes = yes / (yes + no). Unclear and empty rows are left out.").font = FONT
-    wsum.cell(row=note + 1, column=1,
-              value="Tool items: 'yes, stated' counts only rows with use_basis stated "
-                    "(strict); 'yes' also counts context (lenient).").font = FONT
+    if bas:
+        wsum.cell(row=note + 1, column=1,
+                  value="Tool items: 'yes, stated' counts only rows with use_basis stated "
+                        "(strict); 'yes' also counts context (lenient).").font = FONT
 
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     wb.save(out_path)

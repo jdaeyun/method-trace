@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- Reference-standard workbook: the guidance that belongs to one method
+  (scope, extra notes, example row) now comes from the items file
+  (`annotation_guide`), and the tool and analysis-step columns are
+  added only when the items file has such items. A workbook for
+  `annotation/items_tte.yaml` has its own scope (the Methods and the
+  tables they cite, such as the protocol table) and a note on the
+  availability section. The thematic synthesis workbook is unchanged
+  apart from one example. upgrade_workbook.py copies cells by column
+  name.
 - A second profile, target trial emulation (draft):
   `config/profiles/target_trial_emulation.yaml`, items in
   `annotation/items_tte.yaml` (19 items: the protocol table, eight

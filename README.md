@@ -613,6 +613,8 @@ paper and item; the items are in `annotation/items.yaml`):
 
     python annotation/make_workbook.py annotation_data/standard.xlsx paper1.pdf paper2.pdf
 
+For the target trial emulation profile, add `--items annotation/items_tte.yaml`.
+
 Filled workbooks hold your judgements and notes about papers. Keep them in
 `annotation_data/`, which is not uploaded to Git.
 

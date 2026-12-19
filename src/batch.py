@@ -6,7 +6,10 @@ Usage:
         [--supplements FOLDER]
 
 INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
---recursive, also its subfolders). The output folder gets:
+--recursive, also its subfolders). --items is a YAML file or a bundled
+name (items, items_tte); without it, the items file the profile names
+(key `items`) is used. An items file whose matches are not in the profile
+is refused. The output folder gets:
 
 - hits/PAPER_ID.csv: the hits of each paper (as src/run.py writes them).
 - papers.csv: one row per paper: file, input type, number of sentences,
@@ -85,8 +88,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .matcher import load_profile, write_csv
     from .pdf_quality import QC_COLUMNS, qc_row
     from .pdf_text import file_sha256
-    from .paths import DEFAULT_ITEMS
-    from .run import TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run, table_csv_rows
+    from .run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,
+                      table_csv_rows)
     from .supplements import search_supplements, supplement_folder, write_supplement_hits
     from .values import VALUE_COLUMNS
     from .version import __version__
@@ -99,8 +102,7 @@ else:                           # run as a script: python src/batch.py
     from matcher import load_profile, write_csv  # noqa: E402
     from pdf_quality import QC_COLUMNS, qc_row  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
-    from paths import DEFAULT_ITEMS  # noqa: E402
-    from run import (TABLE_COLUMNS, XML_SUFFIXES, resolve_profile, run,  # noqa: E402
+    from run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,  # noqa: E402
                      table_csv_rows)
     from supplements import (search_supplements, supplement_folder,  # noqa: E402
                              write_supplement_hits)
@@ -212,7 +214,7 @@ def read_one(profile, path, all_parts, stop_on_error=False, tables=None, values=
         return [], [], f"error while reading: {type(e).__name__}: {e}".replace("\n", " ")
 
 
-def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
+def batch(profile_path, papers, out, items_path=None, all_parts=False,
           sentences_too=False, log=print, accuracy_path=None, stop_on_error=False,
           tables_too=False, supplements=None):
     if all_parts and accuracy_path:
@@ -220,6 +222,8 @@ def batch(profile_path, papers, out, items_path=DEFAULT_ITEMS, all_parts=False,
         raise MethodTraceError("--accuracy cannot be used with --all-parts: the measured error "
                                "is for hits from the Methods part only")
     profile = load_profile(resolve_profile(profile_path))
+    # the items file given, or the one the profile names (key items)
+    items_path = choose_items(items_path, profile, f"the profile {Path(str(profile_path)).stem}")
     with open(items_path, encoding="utf-8") as f:
         items_file = yaml.safe_load(f)
     items = judged_items(items_file["items"])
@@ -447,8 +451,10 @@ def main(argv=None):
                     "(e.g. thematic_synthesis)")
     ap.add_argument("inputs", nargs="+", help="paper files (.pdf, .xml, .nxml) or folders")
     ap.add_argument("--out", required=True, help="output folder")
-    ap.add_argument("--items", default=str(DEFAULT_ITEMS),
-                    help="items file with the match of each item (default: %(default)s)")
+    ap.add_argument("--items",
+                    help="items file with the match of each item: a YAML file or a bundled "
+                         "name (e.g. items_tte); default: the one the profile names, else "
+                         "items.yaml")
     ap.add_argument("--accuracy",
                     help="annotation/compare.py results on an evaluation sample: gives each "
                          "item its tier (auto, map, person, not_estimable) in item_tiers.csv "

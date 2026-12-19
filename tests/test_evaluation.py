@@ -231,5 +231,20 @@ with tempfile.TemporaryDirectory() as tmp:
           "a joined sentence lowers sentence_f1",
           abs(st["headings_found"] - 2 / 3) < 1e-9 and st["sentence_f1"] < 1.0, st)
 
+    # a sentence the XML has twice and the PDF once: two XML words map to
+    # one PDF word, and the part precision stays at most 1
+    twice = "Data were extracted by two reviewers working independently of each other."
+    sentences(tmp / "x2.csv", [["", "methods", "Methods", "False", twice],
+                               ["", "methods", "Methods", "False", twice]])
+    sentences(tmp / "p2.csv", [["1", "methods", "Methods", "False", twice]])
+    st2 = structure_compare(tmp / "x2.csv", tmp / "p2.csv")
+    check("structure: part precision counts each PDF word once",
+          st2["part_precision_methods"] == 1.0 and st2["part_recall_methods"] == 1.0, st2)
+    # no text in common (e.g. a scanned PDF): sentence_f1 not measured
+    sentences(tmp / "p3.csv", [["1", "unknown", "", "False", "zzz yyy xxx www vvv uuu"]])
+    st3 = structure_compare(tmp / "x2.csv", tmp / "p3.csv")
+    check("structure: no matched text gives an empty sentence_f1, not 1.0",
+          st3["sentence_f1"] == "", st3)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

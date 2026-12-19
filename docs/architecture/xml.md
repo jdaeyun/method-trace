@@ -6,7 +6,10 @@
   standard library only, and gives the same output as pdf_text (page is
   empty). `parse_xml` refuses a file whose DOCTYPE declares entities
   (ET.ParseError, "not readable as XML"): nested entities can fill the
-  memory with an older expat, and JATS papers declare none; the
+  memory with an older expat, and JATS papers declare none. expat reads
+  the prolog itself for this (an EntityDeclHandler, stopping at the root
+  element), so a comment with "]>" in the DOCTYPE or a UTF-16 file
+  cannot hide a declaration; the
   supplement readers use it for the XML inside docx / pptx / xlsx. Tags are matched without their namespace, so publisher files with
   a default namespace work. Block elements (p, title, caption, cells, and
   `<break/>`) get a space around their text, so "</p><p>" does not join

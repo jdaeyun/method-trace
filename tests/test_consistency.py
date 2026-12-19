@@ -10,7 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from matcher import load_profile  # noqa: E402
-from judge import PART_NAMES  # noqa: E402
+from judge import match_problems  # noqa: E402
 
 PAIRS = [("config/profiles/thematic_synthesis.yaml", "annotation/items.yaml"),
          ("config/profiles/target_trial_emulation.yaml", "annotation/items_tte.yaml")]
@@ -20,35 +20,21 @@ for profile_file, items_file in PAIRS:
     profile = load_profile(ROOT / profile_file)
     items = yaml.safe_load((ROOT / items_file).read_text(encoding="utf-8"))["items"]
 
-    dimensions = {d: {i["name"] for i in its} for d, its in profile["dimensions"].items()}
-    if profile.get("stages_as_items"):
-        dimensions["stages"] = {s.get("name", s["id"]) for s in profile.get("stages", [])}
-
-    def uses_of(dimension):
-        """The use ids of a dimension: its own word list or tool_uses."""
-        vocab = profile.get("use_vocabularies", {}).get(dimension, "tool_uses")
-        return {u["id"] for u in profile.get(vocab, [])}
-
+    problems = {}
+    for item_id, problem in match_problems(profile, items):
+        problems.setdefault(item_id, []).append(problem)
     for item in items:
-        match = item.get("match")
-        if not match:
+        if not item.get("match"):
             continue
-        problems = []
-        if match.get("dimension") not in dimensions:
-            problems.append(f"dimension {match.get('dimension')!r} is not in the profile")
-        elif "item" in match and match["item"] not in dimensions[match["dimension"]]:
-            problems.append(f"item {match['item']!r} is not in dimension {match['dimension']!r}")
-        if "parts" in match and (not isinstance(match["parts"], list)
-                                 or any(p not in PART_NAMES for p in match["parts"])):
-            problems.append(f"parts {match['parts']!r} are not part names")
-        if "use" in match:
-            if match["dimension"] not in profile.get("use_dimensions", []):
-                problems.append(f"dimension {match['dimension']!r} has no uses")
-            if match["use"] not in uses_of(match["dimension"]):
-                problems.append(f"use {match['use']!r} is not a use of {match['dimension']!r}")
-        checks.append(not problems)
-        print(("ok  " if not problems else "NG  ") + item["id"]
-              + ("" if not problems else "\n    " + "; ".join(problems)))
+        found = problems.get(item["id"], [])
+        checks.append(not found)
+        print(("ok  " if not found else "NG  ") + item["id"]
+              + ("" if not found else "\n    " + "; ".join(found)))
+
+    # the profile names this items file (batch and rulebook use it by default)
+    named = profile.get("items") == Path(items_file).name
+    checks.append(named)
+    print(("ok  " if named else "NG  ") + f"profile names {Path(items_file).name}")
 
     # an active item without a match would be left out of the table quietly
     unmatched = [i["id"] for i in items if i.get("status") == "active" and not i.get("match")]

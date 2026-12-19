@@ -44,10 +44,12 @@ from openpyxl import load_workbook
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.compare
+    from ..paths import resolve_items
     from ..judge import (STRICT, column_name, found_rows, found_with_supplements,  # noqa: F401
                          is_tool_item, judged_items, matches, modes, negated)
 else:                           # python annotation/compare.py
     sys.path.insert(0, str(HERE.parent / "src"))
+    from paths import resolve_items  # noqa: E402
     from judge import (STRICT, column_name, found_rows,  # noqa: E402,F401
                        found_with_supplements, is_tool_item, judged_items, matches, modes,
                        negated)
@@ -310,6 +312,7 @@ def main(argv=None):
                          "file counts as found")
     args = ap.parse_args(argv)
 
+    args.items = resolve_items(args.items) or args.items
     items = yaml.safe_load(Path(args.items).read_text(encoding="utf-8"))["items"]
     warnings = []
     records = read_records(args.workbook, warnings)

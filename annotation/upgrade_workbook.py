@@ -24,10 +24,10 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 if __package__:                 # installed: methodtrace.annotation.upgrade_workbook
-    from .make_workbook import HERE, RECORD_COLUMNS, make_workbook
+    from .make_workbook import HERE, RECORD_COLUMNS, items_file, make_workbook
 else:                           # python annotation/upgrade_workbook.py
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from make_workbook import HERE, RECORD_COLUMNS, make_workbook  # noqa: E402
+    from make_workbook import HERE, RECORD_COLUMNS, items_file, make_workbook  # noqa: E402
 
 import yaml  # noqa: E402
 
@@ -150,8 +150,10 @@ def main(argv=None):
     ap.add_argument("--drop", action="store_true",
                     help="drop filled rows of items that are no longer in the items file")
     ap.add_argument("--items", default=HERE / "items.yaml",
-                    help="items file (default: %(default)s)")
+                    help="items file: a YAML file or a bundled name, e.g. items_tte "
+                         "(default: %(default)s)")
     args = ap.parse_args(argv)
+    args.items = items_file(args.items)
     try:
         copied, changed, added, dropped = upgrade(args.old, args.new, items_path=args.items,
                                                   drop=args.drop)
@@ -159,7 +161,7 @@ def main(argv=None):
         sys.exit(str(e))
     except DroppedRows as e:
         rows = ", ".join(f"{p}/{i}" for p, i in e.args[0])
-        sys.exit(f"These filled rows belong to items that are no longer in items.yaml: "
+        sys.exit(f"These filled rows belong to items that are no longer in {Path(args.items).name}: "
                  f"{rows}. Nothing was written. Move them by hand, or run again "
                  f"with --drop.")
     if dropped:

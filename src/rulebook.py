@@ -1,7 +1,7 @@
 """Write the rules of a profile as a rule book that people can read.
 
 Usage:
-    python src/rulebook.py [PROFILE] [--items annotation/items.yaml] [--out RULEBOOK.md]
+    python src/rulebook.py [PROFILE] [--items ITEMS] [--out RULEBOOK.md]
 
 PROFILE is a YAML file or the name of a bundled profile (default:
 thematic_synthesis). Without --out the rule book is printed.
@@ -27,18 +27,18 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .errors import reported
-    from .paths import DEFAULT_ITEMS
     from .phrases import to_regex
     from .profile_options import use_vocabularies
-    from .run import resolve_profile
+    from .matcher import load_profile
+    from .run import choose_items, resolve_profile
     from .version import __version__
 else:                           # run as a script: python src/rulebook.py
     sys.path.insert(0, str(HERE))
     from errors import reported  # noqa: E402
-    from paths import DEFAULT_ITEMS  # noqa: E402
     from phrases import to_regex  # noqa: E402
     from profile_options import use_vocabularies  # noqa: E402
-    from run import resolve_profile  # noqa: E402
+    from matcher import load_profile  # noqa: E402
+    from run import choose_items, resolve_profile  # noqa: E402
     from version import __version__  # noqa: E402
 
 GROUP_TITLES = {
@@ -187,6 +187,8 @@ def pattern_block(pattern, note=None, indent=""):
 def phrases_block(phrases, notes, path, indent=""):
     """Phrases (src/phrases.py) as written, each with its pattern; a note
     above the phrases key comes first."""
+    if isinstance(phrases, str):    # one phrase written as a string, as phrases.py allows
+        phrases = [phrases]
     out = [f"{indent}- ({joined(notes[path])})"] if phrases and notes.get(path) else []
     for k, phrase in enumerate(phrases or []):
         note = notes.get(path + (k,))
@@ -395,6 +397,8 @@ def _value_lines(name, value, note):
 
 
 def tool_lines(profile, notes):
+    if not (profile.get("dimensions") or {}).get("tools"):
+        return []           # a profile without tools (e.g. target trial emulation)
     out = ["## Tools", "",
            "A tool row gets its use from the use words (see the items under "
            "Tools): the nearest use word wins, in the same clause, then the "
@@ -436,16 +440,18 @@ def other_dimensions(profile, notes, items):
 def other_uses(profile, notes, items):
     """Use words that no item refers to (generic and neutral ones)."""
     used = {(i.get("match") or {}).get("use") for i in items}
-    out = ["## Other use words", "",
-           "Words that decide no item themselves but change the use of a "
-           "tool (or the stage of a check).", ""]
+    out = []
     for vocab in use_vocabularies(profile):
         for use in profile.get(vocab) or []:
             if use["id"] in used:
                 continue
             out += [f"### {code(vocab)}: {code(use['id'])}", ""]
             out += vocab_lines(profile, notes, vocab, use["id"]) + [""]
-    return out
+    if not out:
+        return []           # no use words outside the items (or none at all)
+    return ["## Other use words", "",
+            "Words that decide no item themselves but change the use of a "
+            "tool (or the stage of a check).", ""] + out
 
 
 def cited_floats_text(profile):
@@ -463,10 +469,14 @@ def cited_floats_text(profile):
     return text
 
 
-def rulebook(profile_path, items_path):
+def rulebook(profile_path, items_path=None):
+    """The rule book of a profile with its items file (the one given, else
+    the one the profile names; see run.choose_items)."""
     text = Path(profile_path).read_text(encoding="utf-8")
     profile = yaml.safe_load(text)
     notes = profile_notes(text)
+    items_path = choose_items(items_path, load_profile(profile_path),
+                              f"the profile {Path(profile_path).stem}")
     with open(items_path, encoding="utf-8") as f:
         items_file = yaml.safe_load(f)
     items = items_file["items"]
@@ -497,7 +507,9 @@ def rulebook(profile_path, items_path):
         if item.get("group", "other") not in groups:
             groups.append(item.get("group", "other"))
     for group in groups:
-        out += [f"## {GROUP_TITLES.get(group, group)}", ""]
+        # a title from the items file (group_titles), else a known one
+        title = (items_file.get("group_titles") or {}).get(group) or GROUP_TITLES.get(group)
+        out += [f"## {title or group.replace('_', ' ').capitalize()}", ""]
         for item in items:
             if item.get("group", "other") == group and item.get("status") != "retired":
                 out += item_lines(item, profile, notes)
@@ -516,7 +528,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Write the rules of a profile as a rule book.")
     ap.add_argument("profile", nargs="?", default="thematic_synthesis",
                     help="profile YAML or bundled profile name (default: thematic_synthesis)")
-    ap.add_argument("--items", default=str(DEFAULT_ITEMS), help="items file (items.yaml)")
+    ap.add_argument("--items", help="items file: a YAML file or a bundled name (e.g. "
+                    "items_tte); default: the one the profile names")
     ap.add_argument("--out", help="write the rule book here (Markdown); default: print it")
     args = ap.parse_args(argv)
     book = rulebook(resolve_profile(args.profile), args.items)

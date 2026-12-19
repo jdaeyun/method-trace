@@ -16,13 +16,16 @@ from pathlib import Path
 
 import xml.etree.ElementTree as ET
 
+import yaml
+
 if __package__:                 # installed (pipx / pip): methodtrace.run
     from .errors import MethodTraceError, reported
     from .citations import PLAIN_DIGITS, citation_rows
     from .matcher import cited_floats, keep_parts, kept_indices, load_profile, search, write_csv
     from .paper import Paper
     from .profile_options import PDF_READING, TABLE_TEXT  # noqa: F401 (run.PDF_READING)
-    from .paths import PROFILE_FOLDERS
+    from .paths import DEFAULT_ITEMS, PROFILE_FOLDERS, bundled_items, resolve_items
+    from .judge import match_problems
     from .pdf_text import file_sha256
     from .values import extract_values, write_values
     from .version import __version__
@@ -35,7 +38,9 @@ else:                           # run as a script: python src/run.py
     from profile_options import PDF_READING, TABLE_TEXT  # noqa: E402,F401 (run.PDF_READING)
     from matcher import (cited_floats, keep_parts, kept_indices, load_profile,  # noqa: E402
                          search, write_csv)
-    from paths import PROFILE_FOLDERS  # noqa: E402
+    from paths import (DEFAULT_ITEMS, PROFILE_FOLDERS, bundled_items,  # noqa: E402
+                       resolve_items)
+    from judge import match_problems  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
     from values import extract_values, write_values  # noqa: E402
     from version import __version__  # noqa: E402
@@ -60,6 +65,30 @@ def resolve_profile(name):
             return candidate
     raise MethodTraceError(f"Profile not found: {name}. Give a YAML file or one of: "
                            f"{', '.join(bundled_profiles()) or 'none'}.")
+
+def choose_items(given, profile, profile_name="the profile"):
+    """The items file for a run: the one given (a path or a bundled name,
+    e.g. "items_tte"), else the one the profile names (key `items`), else
+    annotation/items.yaml. Refused (MethodTraceError) when it is missing
+    or when an active item's match is not in the profile, so that a
+    profile is not run with another method's items by mistake."""
+    name = given or profile.get("items")
+    path = resolve_items(name) if name else DEFAULT_ITEMS
+    if path is None or not Path(path).is_file():
+        raise MethodTraceError(f"Items file not found: {name or path}. Give a YAML file or "
+                               f"one of: {', '.join(bundled_items()) or 'none'}.")
+    with open(path, encoding="utf-8") as f:
+        items = (yaml.safe_load(f) or {}).get("items") or []
+    active = [i for i in items if i.get("status") == "active"]
+    problems = match_problems(profile, active)
+    if problems:
+        shown = "; ".join(f"{i}: {p}" for i, p in problems[:5])
+        more = f" (and {len(problems) - 5} more)" if len(problems) > 5 else ""
+        raise MethodTraceError(f"The items file {Path(path).name} does not fit {profile_name}: "
+                               f"{shown}{more}. Give the items file made for this profile "
+                               "with --items.")
+    return Path(path)
+
 
 XML_SUFFIXES = {".xml", ".nxml"}
 

@@ -6,6 +6,13 @@
 # config/profiles/target_trial_emulation.yaml.
 version: "0.2.0.dev0"
 
+# headings of the groups in the rule book (docs/rulebook_tte.md)
+group_titles:
+  protocol: Target trial protocol
+  design: Design and analysis
+  data: Data source and registration
+  transparency: Transparency
+
 annotation_guide:
   # text for the reference-standard workbook (annotation/make_workbook.py)
   scope: Only the Methods section, and figures and tables that the Methods cite,

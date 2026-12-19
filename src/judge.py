@@ -59,6 +59,39 @@ def is_tool_item(item):
     return "use" in match and "item" not in match and match["use"] != "unspecified"
 
 
+def match_problems(profile, items):
+    """[(item id, problem)] for items whose match names a dimension, item
+    or use that the profile (as load_profile gives it) does not have, or
+    whose parts are not part names."""
+    dimensions = {d: {i["name"] for i in its} for d, its in profile["dimensions"].items()}
+    if profile.get("stages_as_items"):
+        dimensions["stages"] = {s.get("name", s["id"]) for s in profile.get("stages", [])}
+
+    def uses_of(dimension):
+        vocab = profile.get("use_vocabularies", {}).get(dimension, "tool_uses")
+        return {u["id"] for u in profile.get(vocab, [])}
+
+    out = []
+    for item in items:
+        match = item.get("match")
+        if not isinstance(match, dict):
+            continue
+        dim = match.get("dimension")
+        if dim not in dimensions:
+            out.append((item["id"], f"dimension {dim!r} is not in the profile"))
+        elif "item" in match and match["item"] not in dimensions[dim]:
+            out.append((item["id"], f"item {match['item']!r} is not in dimension {dim!r}"))
+        if "parts" in match and (not isinstance(match["parts"], list)
+                                 or any(p not in PART_NAMES for p in match["parts"])):
+            out.append((item["id"], f"parts {match['parts']!r} are not part names"))
+        if "use" in match:
+            if dim not in profile.get("use_dimensions", []):
+                out.append((item["id"], f"dimension {dim!r} has no uses"))
+            if match["use"] not in uses_of(dim):
+                out.append((item["id"], f"use {match['use']!r} is not a use of {dim!r}"))
+    return out
+
+
 def judged_items(items):
     """Items the tool judges: active, with a match. A match without a
     dimension, or whose parts is not a list of part names (PART_NAMES),

@@ -15,7 +15,12 @@ the corpus scripts write store such text as text, not as a formula.
   (found yes/no with evidence sentences) and paper_item_table.csv
   (paper x item, 1/0; ITEM_strict for tool items; empty if the paper
   could not be read). The items and their `match` come from
-  annotation/items.yaml (`--items`). Same id twice (a.pdf, a.xml) is
+  the items file: `--items` (a YAML file or a bundled name, e.g.
+  items_tte), else the one the profile names (key `items`), else
+  annotation/items.yaml (`run.choose_items`). An items file whose active
+  matches name dimensions, items or uses the profile does not have is
+  refused (`judge.match_problems`), so a profile is not run with another
+  method's items by mistake. Same id twice (a.pdf, a.xml) is
   refused, also when only the case differs; a file named twice is read
   once. An output folder with hits files of other papers is refused;
   --accuracy with --all-parts is refused. An error in one paper is
@@ -168,7 +173,8 @@ the corpus scripts write store such text as text, not as a formula.
   papers. Choosing the same file again reloads it; a paper that could
   not be read says so, not "No Methods part found". `tests/test_export.py` checks the JSON and the embedded page;
   look at the page in a browser after changing it.
-- `src/rulebook.py` (`methodtrace rulebook`): profile + items.yaml ->
+- `src/rulebook.py` (`methodtrace rulebook`): profile + its items file
+  (chosen as in batch) ->
   a Markdown rule book for people (docs/rulebook.md for the bundled
   profile). Per item: label, reported_if / not_if, and what the tool
   counts (patterns split into top-level alternatives, unless / near /
@@ -179,10 +185,16 @@ the corpus scripts write store such text as text, not as a formula.
   A pattern that is one group, capturing or not (`\b(?:a|b)\b`), is
   split inside it. The word lists are tool_uses and those named in
   use_vocabularies; "Other dimensions" lists each dimension once and
-  leaves out retired items.
+  leaves out retired items. A profile without tools or without use words
+  outside the items gets no "Tools" or "Other use words" section. Group
+  headings come from the items file's `group_titles`, else from
+  GROUP_TITLES. A single phrase written as a string is shown whole.
   tests/test_rulebook.py fails if docs/rulebook.md is not up to date:
   after changing the profile or items.yaml, run
-  `python src/rulebook.py --out docs/rulebook.md`.
+  `python src/rulebook.py --out docs/rulebook.md` (and
+  `python src/rulebook.py target_trial_emulation --out docs/rulebook_tte.md`).
+- export_json, make_map, compare, make_workbook and upgrade_workbook
+  take `--items` as a file or a bundled name too.
 
 ## Reference-standard workbook
 

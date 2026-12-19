@@ -118,6 +118,37 @@ with tempfile.TemporaryDirectory() as tmp:
                                        "not_available", "exists", "no_pmcid"], status)
     check("only open access downloaded", len(fetched) == 2, fetched)
     check("non-article answer not saved", not (folder / "PMC4.xml").exists())
+    # a lower-case id finds the file saved under the upper-case one; an id
+    # that is not a PMC id is not used as a file name
+    log = fetch_xml.fetch_all([{"pmcid": "pmc5"}, {"pmcid": "../PMC9"}], folder,
+                              fetch=fake_download, search=fake_search, pause=0)
+    check("fetch: lower-case id finds the saved file; a bad id is refused",
+          [e["status"] for e in log] == ["exists", "bad_pmcid"], log)
+
+# fetch_aws: ids that are not PMC ids are skipped before anything is listed,
+# and folder keys are not written as files
+import fetch_aws  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "ids.txt").write_text("../evil\npmc7\n", encoding="utf-8")
+    listed = []
+    real_versions, real_get = fetch_aws.latest_version, fetch_aws.get
+
+    def fake_versions(pmcid):
+        listed.append(pmcid)
+        return f"{pmcid}.1", [(f"{pmcid}.1/", 0), (f"{pmcid}.1/{pmcid}.1.xml", 3)]
+    fetch_aws.latest_version = fake_versions
+    fetch_aws.get = lambda url, tries=4: b"abc"
+    try:
+        fetch_aws.main([str(tmp / "ids.txt"), str(tmp / "out")])
+    finally:
+        fetch_aws.latest_version, fetch_aws.get = real_versions, real_get
+    log = (tmp / "out" / "fetch_log.csv").read_text(encoding="utf-8-sig")
+    check("fetch_aws: a bad id is skipped, a lower-case id is upper-cased",
+          listed == ["PMC7"] and "bad_id" in log, (listed, log))
+    check("fetch_aws: the file is saved, the folder key is not",
+          (tmp / "out" / "PMC7" / "PMC7.1.xml").read_bytes() == b"abc" and "PMC7,PMC7.1,1," in log,
+          log)
 
 # Screening hints
 config = load_config()

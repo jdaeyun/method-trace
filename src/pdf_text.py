@@ -521,8 +521,10 @@ def section_part(title, part, top_level_number):
     - Common names start their part ("Methods", "3 | RESULTS").
     - A new numbered top-level section with another name is "methods" if the
       name is about methods ("2. Search strategy"), else "other".
-    - A methods-like subheading in the introduction (or before any common
-      heading) starts the methods part ("Review approach" papers).
+    - A methods-like subheading in the introduction, in "other" (or before
+      any common heading) starts the methods part ("Review approach"
+      papers; "3 | THE REVIEW" then "3.2 | Search methods"), as in the
+      XML reader.
     - "Summary" (or "Abstract") inside the body keeps the part.
     """
     common = common_part(title)
@@ -534,7 +536,7 @@ def section_part(title, part, top_level_number):
         return common
     if top_level_number:
         return top_level_part(title, part)
-    if part in ("unknown", "keywords", "introduction") and METHODS_LIKE.search(unspace_heading(title)):
+    if part in ("unknown", "keywords", "introduction", "other") and METHODS_LIKE.search(unspace_heading(title)):
         return "methods"
     return part
 
@@ -712,6 +714,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     list_top = None  # number of the last item of a numbered list of subsections
     resume = None  # the part a back-matter heading inside the body interrupted
     part_from = 0  # the line where the current part started
+    resume_page = None  # the page of that back-matter heading
     pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading)
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
@@ -767,7 +770,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                             and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):
                         # "Ethics approval" or "Abbreviations" inside the
                         # Methods: a box or note, not the end of the paper
-                        resume = before
+                        resume, resume_page = before, page
                     elif resume and part == "back_matter" and not named:
                         # The next subheading of the paper's own goes back
                         # to the part before the note ("Study design")
@@ -779,6 +782,13 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                 out.append({"page": page, "part": part, "section": section,
                             "sentence": normalise_hyphens(line), "is_heading": True})
                 continue
+        if resume and part == "back_matter" and page > resume_page:
+            # A box of abbreviations or a note set beside the running
+            # text ends with its page; the sentence running on from it
+            # is the part's own (a finished sentence stays in the box)
+            if re.search(r"[.!?]\d*$", buffer):
+                flush()
+            part, resume = resume, None
         if (buffer and list_break(flat, flat_styles, i, buffer_marker)):
             # A list item without a full stop ends here: the next item,
             # or the running text after the list

@@ -43,8 +43,11 @@
       line ending with "?" is a list item. A numbered common heading
       ("3 | RESULTS") is taken even if a list before it pushed the count
       too far, and the count starts again from it.
-    - In the introduction, keywords (or before any part), a methods-like subheading
-      starts the methods part. This covers Methods headings with other names.
+    - In the introduction, keywords, a numbered section with another name
+      ("other"; added December 2026, XML / PDF stress test: "3 | THE
+      REVIEW" then "3.1 | Design"; the XML reader already did this) or
+      before any part, a methods-like subheading starts the methods
+      part. This covers Methods headings with other names.
     - A back-matter heading ("Ethics approval", "Abbreviations") inside
       the introduction, methods or results is a note, not the end of the
       paper, if a later common heading starts a later body part or if it
@@ -53,7 +56,11 @@
       the Discussion): its own text is back_matter, and the next
       subheading that is not a common name goes back to the part before
       (`INTERRUPTED_PARTS`, `later_body_heading`; XML / PDF stress test,
-      December 2026).
+      December 2026). Such a note also ends with its page (a box of
+      abbreviations beside the running text, in papers whose
+      subheadings are run in and so never end it): a finished sentence
+      at the page end stays in the note, a sentence running on to the
+      next page goes back to the part before.
     - "References" starts the reference list only in the second half of the
       paper (a table column called "Reference" once cut a paper short).
     - After the reference list, "Table N" / "Figure N" start their own section.

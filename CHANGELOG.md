@@ -7,6 +7,17 @@ versions.
 
 ## Unreleased
 
+- PDF: a methods-like subheading inside a numbered section with another
+  name ("3 | THE REVIEW", then "3.2 | Search methods") now starts the
+  methods part, as in the XML reader. Before, the whole Methods of such
+  a paper was "other" and not searched. Found by comparing PDF with XML
+  reading on papers from other fields. On the check sets no cell or hit
+  row changed.
+- PDF: a back-matter note inside a body part ("Abbreviations" in a box
+  beside the Methods) now also ends with its page. Before, in papers
+  whose subheadings are run in, the rest of the Methods stayed back
+  matter. Found by comparing PDF with XML reading on papers from other
+  fields. On the check sets no cell or hit row changed.
 - PDF: on a page turned sideways, a running header that pdfium joins
   to the table caption in one line is split off where the text turns,
   so the caption is found and the table is no longer read as running

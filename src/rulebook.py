@@ -215,6 +215,8 @@ CONDITIONS = (
                            "with `supplements: true`) only when the sentence has"),
     ("near", "Counted only if the sentence, the sentences around it or the "
              "heading have"),
+    ("sections", "Only in a section whose title has (not its heading line)"),
+    ("not_sections", "Never in a section whose title has"),
 )
 
 

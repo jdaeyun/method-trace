@@ -1,0 +1,93 @@
+# Items for the transparency profile (draft, December 2026). Agreed with
+# the user (19 December 2026) for a comparison with rtransparency on a
+# blind sample: each indicator is about the paper's own study, and the
+# whole paper is read (back matter and front-matter notes included).
+# Fields as in annotation/items.yaml. The word lists are in
+# config/profiles/transparency.yaml.
+version: "0.2.0.dev0"
+
+group_titles:
+  disclosure: Disclosures
+  sharing: Registration and sharing
+  reporting: Reporting
+
+annotation_guide:
+  scope: The whole article page, including the abstract, back matter,
+    footnotes and the list of supplements. Ignore the references.
+  notes:
+  - label: Own study
+    text: Label what the paper reports about its own study, not about studies
+      it cites.
+  example:
+    item_id: coi
+    label: Competing interests statement
+    status: active
+    section: Competing interests
+    evidence_note: '"The authors declare no competing interests." (TRUE: a
+      denial counts)'
+
+items:
+- id: coi
+  group: disclosure
+  label: Competing interests statement
+  reported_if: The paper has a statement on competing or conflicting interests,
+    whether interests are declared or denied ("none declared" counts).
+  not_if: No such statement anywhere in the paper.
+  tool_output: dimension coi
+  match:
+    dimension: coi
+  status: active
+- id: fund
+  group: disclosure
+  label: Funding received
+  reported_if: The paper says the work received funding (a grant, a funder, a
+    sponsor, or support from the authors' own institution).
+  not_if: '"No specific funding", "unfunded", or no statement.'
+  tool_output: dimension funding
+  match:
+    dimension: funding
+  status: active
+- id: reg
+  group: sharing
+  label: Registration
+  reported_if: The paper says its own protocol or study was registered (trial
+    registry id, PROSPERO, OSF registration), or gives the registry id of the
+    trial it analyses (decision by the user, December 2026).
+  not_if: Only citing a registered trial of others as background.
+  tool_output: dimension registration
+  match:
+    dimension: registration
+  status: active
+- id: data
+  group: sharing
+  label: Data shared
+  reported_if: The data of this study are available in a repository or under
+    an accession number, in a supplement, or stated to be in the article or its
+    supplements (decision by the user, December 2026).
+  not_if: '"On reasonable request", "available from the authors", or no
+    statement.'
+  tool_output: dimension data_sharing
+  match:
+    dimension: data_sharing
+  status: active
+- id: code
+  group: sharing
+  label: Code shared
+  reported_if: The authors' own analysis code is available (a repository or a
+    supplement).
+  not_if: '"On request", or only naming the software used.'
+  tool_output: dimension code_sharing
+  match:
+    dimension: code_sharing
+  status: active
+- id: reporting
+  group: reporting
+  label: Reporting guideline followed
+  reported_if: The paper says it followed or reported according to a reporting
+    guideline (CONSORT, PRISMA, STROBE, COREQ, ARRIVE, ...).
+  not_if: A guideline only cited or discussed, or used to assess the reporting
+    of other studies.
+  tool_output: dimension reporting_guideline
+  match:
+    dimension: reporting_guideline
+  status: active

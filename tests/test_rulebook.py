@@ -117,6 +117,17 @@ check("TTE: the rule book says cited tables are read",
 check("docs/rulebook_tte.md is up to date",
       (ROOT / "docs" / "rulebook_tte.md").read_text(encoding="utf-8") == tte)
 
+# the transparency profile (draft): every item finds its rules, the
+# section conditions are shown, and docs/rulebook_transparency.md is up to date
+TR_ITEMS = ROOT / "annotation" / "items_transparency.yaml"
+tr = rulebook(ROOT / "config" / "profiles" / "transparency.yaml", TR_ITEMS)
+check("transparency: every active item finds its rules", "Nothing in the profile matches" not in tr
+      and "No word list" not in tr)
+check("transparency: section conditions shown",
+      "Only in a section whose title has" in tr and "Never in a section whose title has" in tr)
+check("docs/rulebook_transparency.md is up to date",
+      (ROOT / "docs" / "rulebook_transparency.md").read_text(encoding="utf-8") == tr)
+
 with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / "new" / "book.md"     # a folder that is not there yet
     r = subprocess.run([sys.executable, str(ROOT / "src" / "cli.py"), "rulebook",

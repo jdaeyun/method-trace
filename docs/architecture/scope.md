@@ -109,3 +109,30 @@ Decisions by the user, December 2026, for the second profile
 The word lists were written on papers set apart for tuning; they have
 not been evaluated.
 
+The TTE profile is on hold (decision by the user, December 2026): it
+stays in the repository as a draft, and its evaluation waits.
+
+## Transparency profile (draft)
+
+Decisions by the user, December 2026, for a profile used to compare
+MethodTrace with another rule-based tool on a blind sample
+(`config/profiles/transparency.yaml`, items in
+`annotation/items_transparency.yaml`, rule book
+`docs/rulebook_transparency.md`):
+
+- Six items about the paper's own study: a competing-interests
+  statement (a denial counts), funding received (a statement of no
+  funding does not count; support from the authors' own institution
+  does), registration (also the registry id of the trial a secondary
+  analysis uses), data shared (a repository or accession, a supplement,
+  or a statement that the data are in the article; "on request" does
+  not count), code shared (not "on request", not naming the software
+  used), a reporting guideline followed.
+- The whole paper is read except the title, keywords, references and
+  floats (`include_parts`), since these statements are mostly in the
+  back matter and the front-matter notes.
+- The word lists are our own, written from these definitions on a
+  development sample; no pattern is taken from another tool.
+
+The word lists have not been evaluated.
+

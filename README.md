@@ -125,6 +125,19 @@ have not been evaluated. The profile names its own items file
     methodtrace batch target_trial_emulation papers/ --out results/
 
 Its rule book is [docs/rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md).
+This profile is on hold: its evaluation waits.
+
+Third profile (draft): transparency indicators in the whole paper, for
+any field: a competing-interests statement, funding received,
+registration, data shared, code shared, and a reporting guideline
+followed, each about the paper's own study. It reads the back matter
+and the statements kept in the front matter of the XML (funding,
+author notes). Its word lists were written on a development sample and
+have not been evaluated:
+
+    methodtrace batch transparency papers/ --out results/
+
+Its rule book is [docs/rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md).
 
 Rules can also be written as phrases instead of regular expressions.
 An entry of the profile lists them under `phrases` (and `unless_phrases`,

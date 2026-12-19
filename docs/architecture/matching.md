@@ -125,6 +125,13 @@ decisions behind these rules are in [scope.md](scope.md).
   text after runs on over a bare " and " to the next break with a comma,
   so "not searched, and NVivo and EndNote were used" keeps NVivo too;
   a bare " and " still looks only to the next break (code review 9).
+  `sections: PATTERN` on an entry: it is tried only in sentences of a
+  section whose title matches, and not on the heading line itself
+  (transparency profile: the text of a "Funding" section, often a
+  funder and an award number alone, counts unless it says there was no
+  funding). `not_sections: PATTERN`: never in such a section (grants
+  named under "Competing interests" are not the study's funding). Both
+  December 2026; the rule book shows them.
   `ignore_negation: true` on an entry turns the check off where the
   negation is part of the item (TTE availability: "data are not
   publicly available" is a statement of availability). Separate from clause_delimiters, so uses do not change

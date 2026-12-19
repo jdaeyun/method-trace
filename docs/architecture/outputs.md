@@ -214,7 +214,8 @@ the corpus scripts write store such text as text, not as a formula.
   tests/test_rulebook.py fails if docs/rulebook.md is not up to date:
   after changing the profile or items.yaml, run
   `python src/rulebook.py --out docs/rulebook.md` (and
-  `python src/rulebook.py target_trial_emulation --out docs/rulebook_tte.md`).
+  `python src/rulebook.py target_trial_emulation --out docs/rulebook_tte.md`,
+  `python src/rulebook.py transparency --out docs/rulebook_transparency.md`).
 - export_json, make_map, compare, make_workbook and upgrade_workbook
   take `--items` as a file or a bundled name too.
 

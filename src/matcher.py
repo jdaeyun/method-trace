@@ -770,6 +770,16 @@ def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, lis
         # unless / unless_list: the sentence gives no row for the item
         if excluded(item, sent):
             continue
+        # sections (per entry): only sentences in a section whose title
+        # matches ("Funding": the funder and award number alone); the
+        # heading line itself is not a statement
+        if item.get("sections") and (not rx(item["sections"]).search(sec or "")
+                                     or (headings and headings[i])):
+            continue
+        # not_sections (per entry): never in a section whose title matches
+        # (grants named in "Competing interests" are not the study's funding)
+        if item.get("not_sections") and rx(item["not_sections"]).search(sec or ""):
+            continue
         if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
                 not (item.get("pattern_if_listed") and item["name"] in listed
                      and rx(item["pattern_if_listed"],

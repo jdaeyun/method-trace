@@ -130,9 +130,14 @@ decisions behind these rules are in [scope.md](scope.md).
   named under "Competing interests" are not the study's funding). Both
   December 2026; the rule book shows them. `parts: [PART, ...]` and
   `not_parts: [PART, ...]` on an entry (review 10, December 2026):
-  only in, or never in, these parts of the paper; a sentence of no
-  known part is kept; part names are checked when the profile is
-  loaded (profile_options.PART_NAMES). Transparency: "Funded by" is
+  only in, or never in, these parts of the paper. A sentence without
+  part information (a list of sentences given with no parts) is kept;
+  the part "unknown" (before the first heading that sets a part) is a
+  part like the others, so it must be listed in `parts` to be kept.
+  Part names are checked when the profile is loaded
+  (profile_options.PART_NAMES), and an empty list is refused (it would
+  mean every part). An entry outside its parts is also not counted as
+  another tool named in the sentence (`named`, for tool uses). Transparency: "Funded by" is
   not counted in the introduction or discussion (other studies'
   funding), while "Study funded by" ("This work was supported by")
   counts in every part.

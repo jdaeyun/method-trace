@@ -15,7 +15,7 @@ authors:
   - family-names: Jeong
     given-names: Dae Yun
     orcid: "https://orcid.org/0009-0004-0432-4675"
-version: 0.2.0
+version: 0.2.1
 date-released: "2026-12-20"
 license: MIT
 # the DOI for all versions (Zenodo concept DOI); each version has its own

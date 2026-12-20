@@ -91,7 +91,16 @@ check("entry parts with a wrong part name are refused",
       refused({"dimensions": {"d": [{"name": "x", "pattern": "a", "parts": ["method"]}]}}))
 check("entry not_parts that is not a list is refused",
       refused({"dimensions": {"d": [{"name": "x", "pattern": "a", "not_parts": "results"}]}}))
-from matcher import search  # noqa: E402
+check("entry parts that is an empty list is refused (it would mean every part)",
+      refused({"dimensions": {"d": [{"name": "x", "pattern": "a", "parts": []}]}}))
+check("entry not_parts that is an empty list is refused",
+      refused({"dimensions": {"d": [{"name": "x", "pattern": "a", "not_parts": []}]}}))
+from matcher import search, in_parts  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+_paper = SimpleNamespace(parts=["unknown", "methods", ""])
+check("in_parts: the part 'unknown' is a part like the others; no part is kept",
+      [in_parts({"parts": ["methods"]}, _paper, i) for i in range(3)] == [False, True, True]
+      and in_parts({"parts": ["methods"]}, SimpleNamespace(parts=None), 0))
 _prof = dict(load_profile(ROOT / "config/profiles/transparency.yaml"), dimensions={"d": [{"name": "only methods", "pattern": "grant", "parts": ["methods"]},
                               {"name": "not intro", "pattern": "grant",
                                "not_parts": ["introduction"]}]})

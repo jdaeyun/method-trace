@@ -5,7 +5,32 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
-## 0.2.0 - 2026-12-20
+## 0.2.1 - 2026-12-20
+
+The first release of the 0.2 series: 0.2.0 was prepared but not
+published, and its changes (below) are part of this release.
+
+- PPI rates: when no judged paper has the tool and the reference
+  disagreeing, the variance of the correction term is at least 1/n^2,
+  the variance of one disagreement among n judged papers (decision by
+  the user, December 2026, after a review found such intervals too
+  narrow: coverage 0.89-0.90 for coi at n = 50 and code at n = 100 in
+  the coverage simulation, now 0.96-0.98). `make_map` notes it.
+  docs/ppi_coverage.md: tables rerun, and why the PPI++ rate has a
+  small bias at small n.
+- Profiles: an entry's `parts` or `not_parts` given as an empty list is
+  refused (it silently meant every part). An entry outside its parts is
+  no longer counted as another tool named in the sentence. The docs and
+  code comments now say that the part "unknown" must be listed to be
+  kept. No output changed on the check sets or the development sample.
+- XML reading: back matter, `<notes>` and footnotes with an empty
+  `<title/>` are read under the name of their statement type
+  ("Data availability"), as those without a title; before, their
+  section was empty. No output changed on the development sample.
+- `evaluation/structure_vs_xml.py` does not stop at a PDF with damaged
+  metadata; `annotation/compare.py` resolves the items file once.
+
+## 0.2.0 - 2026-12-20 (not published; released as 0.2.1)
 
 - Documentation: the docs, rule books, profiles and items files describe
   each rule as it is, without saying who decided or asked for it; that

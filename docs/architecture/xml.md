@@ -37,8 +37,8 @@
   Availability", "None declared."; flags such as "OPEN-ACCESS: TRUE"
   are left out; four words before review 10) and
   `<notes>` in `<front>`; a custom-meta statement already given in the
-  front notes is read once. Footnotes and notes without a title, in the
-  front and the back, are read under the name of their fn-type or
+  front notes is read once. Footnotes and notes without a title (or
+  with an empty `<title/>`), in the front and the back, are read under the name of their fn-type or
   notes-type when it is a statement type (STATEMENT_TYPES:
   COI-statement and conflict -> "Competing interests",
   financial-disclosure, supported-by and funding-information ->

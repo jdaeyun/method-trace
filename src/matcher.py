@@ -331,6 +331,14 @@ def clause_span_at(sent, spans, pos):
     return next(((s, e) for s, e in spans if s <= pos < e), (0, len(sent)))
 
 
+def in_parts(item, paper, i):
+    """Whether sentence i may give a hit of this entry by its parts /
+    not_parts: True when the paper has no part information."""
+    part = paper.parts[i] if paper.parts else None
+    return not (part and ((item.get("parts") and part not in item["parts"])
+                          or (item.get("not_parts") and part in item["not_parts"])))
+
+
 def excluded(item, sent):
     """True if the sentence gives no row for the item, whatever matches:
     its `unless` pattern is in the sentence ("We found it difficult to
@@ -781,10 +789,10 @@ def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, lis
         if item.get("not_sections") and rx(item["not_sections"]).search(sec or ""):
             continue
         # parts / not_parts (per entry, review 10): only in, or never in,
-        # these parts of the paper (a sentence of unknown part is kept)
-        part = paper.parts[i] if paper.parts else None
-        if part and ((item.get("parts") and part not in item["parts"])
-                     or (item.get("not_parts") and part in item["not_parts"])):
+        # these parts of the paper. A sentence without a part (no part
+        # information given) is kept; the part "unknown" (before the
+        # first heading that sets one) is a part like the others
+        if not in_parts(item, paper, i):
             continue
         if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
                 not (item.get("pattern_if_listed") and item["name"] in listed
@@ -816,6 +824,7 @@ def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, lis
                         it["name"] for it in items
                         if rx(it["pattern"], it.get("case_sensitive", False)).search(sent)
                         and not excluded(it, sent)
+                        and in_parts(it, paper, i)
                         and near_ok(it, sentences, i, profile, blocks, headings,
                                     sec or heading)}
                 uses.append(assign_use(sentences, i, clause_span, m.span(),

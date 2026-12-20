@@ -312,9 +312,10 @@ def main(argv=None):
                          "file counts as found")
     args = ap.parse_args(argv)
 
-    if resolve_items(args.items) is None:
+    items_path = resolve_items(args.items)
+    if items_path is None:
         sys.exit(f"Items file not found: {args.items}.")
-    args.items = resolve_items(args.items)
+    args.items = items_path
     items = yaml.safe_load(Path(args.items).read_text(encoding="utf-8"))["items"]
     warnings = []
     records = read_records(args.workbook, warnings)

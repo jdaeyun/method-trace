@@ -486,6 +486,17 @@ with _tf.TemporaryDirectory() as d:
           and ("Funding", "Example Trust grant 12.") in rows
           and ("Data availability", "Data are on Zenodo.") in rows
           and ("Competing Interests", "None declared.") in rows, rows)
+# an empty <title/> does not hide the statement type
+empty_title = types.replace('<notes notes-type="data-availability">',
+                            '<notes notes-type="data-availability"><title/>')
+with _tf.TemporaryDirectory() as d:
+    p = Path(d) / "empty.xml"
+    p.write_text(empty_title, encoding="utf-8")
+    rows = [(r["section"], r["sentence"], bool(r.get("is_heading"))) for r in extract_sentences_xml(p)
+            if r["part"] == "back_matter"]
+    check("an empty title falls back to the statement type, with no empty heading row",
+          ("Data availability", "Data are on Zenodo.", False) in rows
+          and not any(h and not s.strip() for _, s, h in rows), rows)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

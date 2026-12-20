@@ -171,6 +171,8 @@ def pdf_maker(path, field):
         return "(unreadable)"
     try:
         value = pdf.get_metadata_dict().get(field.capitalize(), "") or ""
+    except Exception:       # damaged metadata: no maker, the summary goes on
+        value = ""
     finally:
         pdf.close()
     return short_maker(value)

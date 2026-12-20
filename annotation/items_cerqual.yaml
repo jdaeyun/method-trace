@@ -1,0 +1,271 @@
+# Items for the GRADE-CERQual profile (draft): how a qualitative evidence
+# synthesis reports its GRADE-CERQual assessments, in the exact words of
+# the guidance (Lewin et al. 2015; Implementation Science series 2018).
+# The items follow the reporting questions of Wainwright et al. 2023
+# (Health Research Policy and Systems 21:77); the texts are our own.
+# Fields as in annotation/items.yaml. The word lists are in
+# config/profiles/cerqual.yaml.
+version: "0.1.0.dev0"
+
+group_titles:
+  naming: Naming the approach
+  guidance: Guidance cited
+  words: Words of the approach
+  components: The four components (exact names)
+  concern_levels: Levels of concern (exact words)
+  confidence_levels: Levels of confidence (exact words)
+  tables: The two tables (exact names)
+  fidelity: Signals for a person
+
+annotation_guide:
+  scope: The whole article, including the abstract, tables, figures and
+    supplementary files (the tables of the approach are often in a
+    supplement). Ignore the references.
+  notes:
+  - label: Exact words
+    text: Most items ask whether the paper uses the words of the guidance.
+      Record "yes" only for the exact words (case and hyphens aside); record
+      other wording in the notes.
+  - label: Any use counts
+    text: A word counts wherever it is used in the paper, also in a table cell
+      or a list of levels ("minor, moderate or serious concerns"), and also
+      when the sentence is negative ("no or very minor concerns").
+  example:
+    item_id: cerq_full_name
+    label: Full name of the approach
+    status: active
+    section: Methods
+    evidence_note: '"Confidence in each finding was assessed with GRADE-CERQual."
+      (TRUE)'
+
+items:
+- id: cerq_named
+  group: naming
+  label: CERQual named
+  reported_if: The paper names the approach in any form (CERQual,
+    GRADE-CERQual, GRADE CERQual).
+  not_if: Only its full name in words with no abbreviation; only the reference
+    list.
+  tool_output: dimension naming, item CERQual named
+  match: {dimension: naming, item: CERQual named}
+  status: active
+- id: cerq_full_name
+  group: naming
+  label: Full name of the approach
+  reported_if: The paper writes "GRADE-CERQual" (with a hyphen, a space or
+    neither) at least once.
+  not_if: Only "CERQual".
+  tool_output: dimension naming, item GRADE-CERQual named
+  match: {dimension: naming, item: GRADE-CERQual named}
+  status: active
+- id: cerq_title_abstract
+  group: naming
+  label: CERQual in the title, abstract or keywords
+  reported_if: CERQual (in any form) is in the title, the abstract or the
+    keywords.
+  not_if: Only in the body of the paper.
+  tool_output: dimension naming, item CERQual named, in the title, abstract or
+    keywords
+  match: {dimension: naming, item: CERQual named, parts: [title, abstract, keywords]}
+  status: active
+- id: cerq_cites_2018
+  group: guidance
+  label: Cites the 2018 guidance
+  reported_if: The paper cites at least one paper of the Implementation Science
+    series "Applying GRADE-CERQual to qualitative evidence synthesis findings"
+    (2018).
+  not_if: Only other CERQual papers (2015, reviews that used it, translations).
+  tool_output: dimension guidance, item Implementation Science series (2018)
+  match: {dimension: guidance, item: "Implementation Science series (2018)"}
+  status: active
+- id: cerq_cites_2015
+  group: guidance
+  label: Cites the 2015 guidance
+  reported_if: The paper cites Lewin et al. 2015, "Using qualitative evidence in
+    decision making for health and social interventions" (PLOS Medicine).
+  not_if: Only other CERQual papers.
+  tool_output: dimension guidance, item Lewin et al. 2015
+  match: {dimension: guidance, item: "Lewin et al. 2015"}
+  status: active
+- id: cerq_confidence_word
+  group: words
+  label: '"Confidence" used for the approach'
+  reported_if: The paper speaks of confidence in the (review) findings, or uses
+    "confidence" in a sentence that names CERQual.
+  not_if: '"Confidence" only as part of the name written out ("Confidence in the
+    Evidence from Reviews of Qualitative research"); confidence intervals.'
+  tool_output: dimension words, item Confidence used
+  match: {dimension: words, item: Confidence used}
+  status: active
+- id: cerq_other_word
+  group: words
+  label: Quality, certainty or strength with CERQual
+  reported_if: A sentence that names CERQual speaks of the quality, certainty,
+    strength, trustworthiness or credibility of the evidence or findings.
+  not_if: These words only about the included studies, away from CERQual.
+  tool_output: dimension words, item Other word with CERQual
+  match: {dimension: words, item: Other word with CERQual}
+  status: active
+  person_decides: true
+- id: cerq_comp_methodological_limitations
+  group: components
+  label: '"Methodological limitations" (component)'
+  reported_if: The component is named "methodological limitations".
+  not_if: '"Methodological quality" or other names; methodological limitations
+    of the review itself, away from the approach.'
+  tool_output: dimension components, item Methodological limitations
+  match: {dimension: components, item: Methodological limitations}
+  status: active
+- id: cerq_comp_coherence
+  group: components
+  label: '"Coherence" (component)'
+  reported_if: The component is named "coherence".
+  not_if: '"Cohesion", "consistency" or other names; coherence of the themes,
+    away from the approach.'
+  tool_output: dimension components, item Coherence
+  match: {dimension: components, item: Coherence}
+  status: active
+- id: cerq_comp_adequacy
+  group: components
+  label: '"Adequacy" (component)'
+  reported_if: The component is named "adequacy" or "adequacy of data".
+  not_if: '"Richness", "quantity of data" or other names; adequacy of the search
+    or of other things, away from the approach.'
+  tool_output: dimension components, item Adequacy
+  match: {dimension: components, item: Adequacy}
+  status: active
+- id: cerq_comp_relevance
+  group: components
+  label: '"Relevance" (component)'
+  reported_if: The component is named "relevance".
+  not_if: '"Applicability" or other names; relevance of the studies to the
+    question, away from the approach.'
+  tool_output: dimension components, item Relevance
+  match: {dimension: components, item: Relevance}
+  status: active
+- id: cerq_concern_none
+  group: concern_levels
+  label: '"No or very minor concerns"'
+  reported_if: The level is written "no or very minor concerns" (also at the
+    head of a list of levels ending in "concerns").
+  not_if: '"No concerns", "very minor concerns" alone, "low concerns".'
+  tool_output: dimension concern_levels, item No or very minor concerns
+  match: {dimension: concern_levels, item: No or very minor concerns}
+  status: active
+  supplements: true
+- id: cerq_concern_minor
+  group: concern_levels
+  label: '"Minor concerns"'
+  reported_if: The level is written "minor concerns" (also in a list of levels
+    ending in "concerns").
+  not_if: The "very minor" of "no or very minor concerns".
+  tool_output: dimension concern_levels, item Minor concerns
+  match: {dimension: concern_levels, item: Minor concerns}
+  status: active
+  supplements: true
+- id: cerq_concern_moderate
+  group: concern_levels
+  label: '"Moderate concerns"'
+  reported_if: The level is written "moderate concerns" (also in a list of
+    levels ending in "concerns").
+  not_if: '"Medium concerns" or other names.'
+  tool_output: dimension concern_levels, item Moderate concerns
+  match: {dimension: concern_levels, item: Moderate concerns}
+  status: active
+  supplements: true
+- id: cerq_concern_serious
+  group: concern_levels
+  label: '"Serious concerns"'
+  reported_if: The level is written "serious concerns" (also in a list of
+    levels ending in "concerns").
+  not_if: '"Major", "substantial" or "significant" concerns.'
+  tool_output: dimension concern_levels, item Serious concerns
+  match: {dimension: concern_levels, item: Serious concerns}
+  status: active
+  supplements: true
+- id: cerq_confidence_high
+  group: confidence_levels
+  label: '"High confidence"'
+  reported_if: The level is written "high confidence" (also in a list of levels
+    ending in "confidence").
+  not_if: '"High certainty", "high quality".'
+  tool_output: dimension confidence_levels, item High confidence
+  match: {dimension: confidence_levels, item: High confidence}
+  status: active
+  supplements: true
+- id: cerq_confidence_moderate
+  group: confidence_levels
+  label: '"Moderate confidence"'
+  reported_if: The level is written "moderate confidence" (also in a list of
+    levels ending in "confidence").
+  not_if: '"Medium confidence", "moderate certainty".'
+  tool_output: dimension confidence_levels, item Moderate confidence
+  match: {dimension: confidence_levels, item: Moderate confidence}
+  status: active
+  supplements: true
+- id: cerq_confidence_low
+  group: confidence_levels
+  label: '"Low confidence"'
+  reported_if: The level is written "low confidence" (also in a list of levels
+    ending in "confidence").
+  not_if: The "low" of "very low confidence".
+  tool_output: dimension confidence_levels, item Low confidence
+  match: {dimension: confidence_levels, item: Low confidence}
+  status: active
+  supplements: true
+- id: cerq_confidence_very_low
+  group: confidence_levels
+  label: '"Very low confidence"'
+  reported_if: The level is written "very low confidence" (also in a list of
+    levels ending in "confidence").
+  not_if: '"Very low certainty".'
+  tool_output: dimension confidence_levels, item Very low confidence
+  match: {dimension: confidence_levels, item: Very low confidence}
+  status: active
+  supplements: true
+- id: cerq_soqf_name
+  group: tables
+  label: '"Summary of Qualitative Findings" named'
+  reported_if: The paper names a "Summary of Qualitative Findings" table (or
+    SoQF), in the text, a caption or a supplementary file.
+  not_if: '"Summary of findings table" without "qualitative" (a flag for a
+    person); a table with these contents under another name.'
+  tool_output: dimension tables, item Summary of Qualitative Findings
+  match: {dimension: tables, item: Summary of Qualitative Findings}
+  status: active
+  supplements: true
+- id: cerq_ep_name
+  group: tables
+  label: '"Evidence Profile" named'
+  reported_if: The paper names an "Evidence Profile" (table), in the text, a
+    caption or a supplementary file.
+  not_if: A table with these contents under another name.
+  tool_output: dimension tables, item Evidence Profile
+  match: {dimension: tables, item: Evidence Profile}
+  status: active
+  supplements: true
+- id: cerq_in_appraisal_section
+  group: fidelity
+  label: CERQual under quality appraisal
+  reported_if: CERQual is named in a section about the quality appraisal of the
+    included studies (a sign it may have been used to appraise studies).
+  not_if: A section about confidence in the findings, also when it follows the
+    appraisal.
+  tool_output: dimension fidelity_signals, item CERQual in a quality appraisal
+    section
+  match: {dimension: fidelity_signals, item: CERQual in a quality appraisal section}
+  status: active
+  person_decides: true
+- id: cerq_coherence_as_consistency
+  group: fidelity
+  label: Coherence described as consistency across studies
+  reported_if: Coherence is described as consistency within or across (or
+    between) the included studies, not as the fit between the data and the
+    review finding.
+  not_if: The fit between the data and the finding, with consistency only as an
+    example.
+  tool_output: dimension fidelity_signals, item Coherence as consistency across
+    studies
+  match: {dimension: fidelity_signals, item: Coherence as consistency across studies}
+  status: active
+  person_decides: true

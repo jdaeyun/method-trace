@@ -128,6 +128,17 @@ check("transparency: section conditions shown",
 check("docs/rulebook_transparency.md is up to date",
       (ROOT / "docs" / "rulebook_transparency.md").read_text(encoding="utf-8") == tr)
 
+# the GRADE-CERQual profile (draft): every item finds its rules, and
+# docs/rulebook_cerqual.md is up to date
+CQ_ITEMS = ROOT / "annotation" / "items_cerqual.yaml"
+cq = rulebook(ROOT / "config" / "profiles" / "cerqual.yaml", CQ_ITEMS)
+check("cerqual: every active item finds its rules", "Nothing in the profile matches" not in cq
+      and "No word list" not in cq)
+check("cerqual: no negation shown as none",
+      "none in this profile" in cq and "leaves the row out" not in cq)
+check("docs/rulebook_cerqual.md is up to date",
+      (ROOT / "docs" / "rulebook_cerqual.md").read_text(encoding="utf-8") == cq)
+
 with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / "new" / "book.md"     # a folder that is not there yet
     r = subprocess.run([sys.executable, str(ROOT / "src" / "cli.py"), "rulebook",

@@ -243,12 +243,16 @@ the corpus scripts write store such text as text, not as a formula.
   after changing the profile or items.yaml, run
   `python src/rulebook.py --out docs/rulebook_ts.md` (and
   `python src/rulebook.py target_trial_emulation --out docs/rulebook_tte.md`,
-  `python src/rulebook.py transparency --out docs/rulebook_transparency.md`).
+  `python src/rulebook.py transparency --out docs/rulebook_transparency.md`,
+  `python src/rulebook.py cerqual --out docs/rulebook_cerqual.md`). A
+  profile with no negation (`negation_pattern: '(?!)'`) says so for
+  each entry.
 - export_json, make_map, compare, make_workbook and upgrade_workbook
   take `--items` as a file or a bundled name too. Unlike batch, which
   takes the items file the profile names, they default to items.yaml
-  (thematic synthesis): give `--items items_tte` or
-  `--items items_transparency` for the other profiles.
+  (thematic synthesis): give `--items items_tte`,
+  `--items items_transparency` or `--items items_cerqual` for the other
+  profiles.
 
 ## Reference-standard workbook
 

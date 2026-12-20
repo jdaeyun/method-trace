@@ -5,7 +5,10 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
-## Unreleased
+## 0.2.1 - 2026-12-20
+
+The first release of the 0.2 series: 0.2.0 was prepared but not
+published, and its changes (below) are part of this release.
 
 - PPI rates: when no judged paper has the tool and the reference
   disagreeing, the variance of the correction term is at least 1/n^2,
@@ -27,7 +30,7 @@ versions.
 - `evaluation/structure_vs_xml.py` does not stop at a PDF with damaged
   metadata; `annotation/compare.py` resolves the items file once.
 
-## 0.2.0 - 2026-12-20
+## 0.2.0 - 2026-12-20 (not published; released as 0.2.1)
 
 - Documentation: the docs, rule books, profiles and items files describe
   each rule as it is, without saying who decided or asked for it; that

@@ -34,7 +34,7 @@ on new papers and found good enough. No item has been measured that way
 yet (see the status below), so for now a person checks every result. For
 the other items, the sentences are shown and a person decides.
 
-> **Status (release 0.2.0): experimental. Performance on new papers has
+> **Status (release 0.2.1): experimental. Performance on new papers has
 > not been measured yet.** Two evaluations were done on papers from 2010-2020
 > (26 and 100 papers, each with a tool frozen before the comparison), and
 > the rules were then revised on those papers. All 145 annotated papers are

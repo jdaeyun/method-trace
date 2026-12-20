@@ -88,10 +88,11 @@ def check_options(profile):
         for entry in entries or []:
             for key in ("parts", "not_parts"):
                 value = entry.get(key) if isinstance(entry, dict) else None
-                if value is not None and (not isinstance(value, list)
+                # an empty list would silently mean every part
+                if value is not None and (not isinstance(value, list) or not value
                                           or any(p not in PART_NAMES for p in value)):
-                    raise ValueError(f"{dimension} / {entry.get('name')}: {key} must be a list "
-                                     f"of part names ({', '.join(PART_NAMES)})")
+                    raise ValueError(f"{dimension} / {entry.get('name')}: {key} must be a "
+                                     f"non-empty list of part names ({', '.join(PART_NAMES)})")
     rules = profile.get("scope_rules") or {}
     unknown = sorted(set(rules) - set(SCOPE_RULES))
     if unknown:

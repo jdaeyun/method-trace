@@ -448,6 +448,9 @@ def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset
                                  "the interval is the sample's Wilson interval")
                 elif est["gain"] is None:
                     notes.append("no variance: the interval has no width")
+                if est["floor"]:
+                    notes.append("no judged paper where the tool and the reference disagree: "
+                                 "variance floor 1/n^2 (one disagreement) for the correction term")
                 if not unlabelled:
                     notes.append("every paper judged: the sample's own rate")
             if decides:

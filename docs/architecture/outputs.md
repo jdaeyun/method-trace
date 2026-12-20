@@ -164,7 +164,15 @@ the corpus scripts write store such text as text, not as a formula.
   times, found these zero-width intervals behind all the misses for a
   rare item with 25 to 50 judged papers). With fewer than FEW_MINORITY
   (5) judged papers with the item (or without it) the normal interval
-  can still be too narrow: the note says so. Widening such intervals to
+  can still be too narrow: the note says so. When no judged paper has
+  the tool and the reference disagreeing, the variance of the
+  correction term (var_L(reference - lam * tool) / n) is at least 1/n^2:
+  the variance one disagreement among n papers gives with
+  lam = 1, so zero and one disagreement give about the same width; the
+  tool's error in the sample is unseen, not known to be zero. It is a
+  finite-sample floor of order 1/n^2 (the variance is of order 1/n), so
+  large-sample behaviour is unchanged; the result has `floor` and the
+  note says so. Widening such intervals to
   the Wilson interval was tried and dropped: it gave back most of the
   narrower interval for rare items. Results of that simulation:
   docs/ppi_coverage.md (optimistic, development sample). `--dsl` (needs `--reference`): dsl_input.csv, one row per

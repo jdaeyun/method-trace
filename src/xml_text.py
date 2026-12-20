@@ -548,10 +548,10 @@ class XmlReader:
                          "references", "References", heading=True)
                 self.refs(child)
             elif name in ("ack", "fn-group", "app-group", "sec", "notes", "glossary"):
+                # an empty <title/> falls back to the statement type too
                 heading = find(child, "title")
-                section = text_of(heading) if heading is not None else \
-                    statement_section(child, name)
-                if heading is not None:
+                section = statement_section(child, name)
+                if heading is not None and text_of(heading):
                     self.add(section, "back_matter", section, heading=True)
                 self.block(child, {"part": "back_matter", "section": section}, fixed_part=True)
 
@@ -591,8 +591,8 @@ class XmlReader:
         notes_text = ""
         for notes in findall(front, "notes") if front is not None else []:
             heading = find(notes, "title")
-            section = text_of(heading) if heading is not None else statement_section(notes, "notes")
-            if heading is not None:
+            section = statement_section(notes, "notes")
+            if heading is not None and text_of(heading):
                 self.add(section, "back_matter", section, heading=True)
             self.block(notes, {"part": "back_matter", "section": section}, fixed_part=True)
             notes_text += " " + text_of(notes)

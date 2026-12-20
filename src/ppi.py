@@ -19,8 +19,11 @@ lam is near 1 and the interval is narrower. 95% interval: normal,
 
     var = lam^2 * var_U(tool) / N + var_L(reference - lam * tool) / n,
 
-kept within 0 and 1. The rate is that of the population the papers come
-from (superpopulation), as the Rogan-Gladen rates of make_map.
+kept within 0 and 1; with no disagreement between tool and reference in
+L, the second term is at least 1 / n^2 (one disagreement). When every
+judged paper has the same reference value, the sample's Wilson interval.
+The rate is that of the population the papers come from
+(superpopulation), as the Rogan-Gladen rates of make_map.
 
 DSL (Egami et al. 2023, NeurIPS): regressions on such data (rate by year,
 by journal) need, for each paper, the tool's value, the reference value
@@ -35,6 +38,9 @@ MIN_LABELLED = 10   # fewer judged papers in a group: no PPI rate
 # Fewer judged papers than this with the item (or without it): the normal
 # interval can be too narrow (coverage simulation, December 2026), noted
 FEW_MINORITY = 5
+# No judged paper where the tool and the reference disagree: the
+# variance of the correction term is at least that of one disagreement
+# among n papers, 1 / n^2 (see ppi_mean)
 
 
 def _mean(xs):
@@ -74,10 +80,12 @@ def ppi_mean(labelled, unlabelled):
     """PPI++ estimate of a mean. labelled: [(reference, tool)] for the
     judged papers; unlabelled: [tool] for the others. Returns dict(rate,
     ci_low, ci_high, clamped, lam, n, N, sample_rate, sample_ci_low,
-    sample_ci_high, gain) or None if there are fewer than MIN_LABELLED
+    sample_ci_high, gain, wilson, floor) or None if there are fewer than MIN_LABELLED
     judged papers. sample_rate is the judged papers' own rate (normal
     interval, for comparison); wilson: every judged paper has the same
-    reference value, so both intervals are the sample's Wilson interval; gain = how many times more judged papers
+    reference value, so both intervals are the sample's Wilson interval;
+    floor: no judged paper where tool and reference disagree, so the
+    variance of the correction term was raised to 1 / n^2; gain = how many times more judged papers
     the sample alone would need for the same width (1 = no gain); clamped:
     the estimate fell outside 0 and 1 and was set to the nearer end."""
     n, big_n = len(labelled), len(unlabelled)
@@ -97,7 +105,18 @@ def ppi_mean(labelled, unlabelled):
     # one unjudged paper has no variance of its own: use that of all the
     # tool's values (as for lam)
     var_u = (_var(f_u) if big_n >= 2 else var_f) if big_n else 0.0
-    var = (lam * lam * var_u / big_n if big_n else 0.0) + _var(rect) / n
+    var_rect = _var(rect) / n
+    # No disagreement in the judged sample: the tool's error there is
+    # unseen, not known to be zero, and var_rect falls to about 0 (lam
+    # near 1). It is raised to 1 / n^2, the value one disagreement gives
+    # with lam = 1 (sample variance 1 / n of n - 1 zeros and one +-1,
+    # divided by n), so 0 and 1 disagreements give about the same width.
+    # A finite-sample floor of order 1/n^2: as n grows a tool with any
+    # error rate has disagreements and the floor no longer applies
+    floor = big_n > 0 and not any(a != b for a, b in zip(y, f_l)) and var_rect < 1 / (n * n)
+    if floor:
+        var_rect = 1 / (n * n)
+    var = (lam * lam * var_u / big_n if big_n else 0.0) + var_rect
     half = Z * math.sqrt(var)
     sample = _mean(y)
     sample_var = _var(y) / n
@@ -116,7 +135,7 @@ def ppi_mean(labelled, unlabelled):
         # and few judged papers the zero-width intervals missed the rate)
         ci = s_ci = wilson(sum(y), n)
     return dict(rate=_clip(rate), ci_low=ci[0], ci_high=ci[1],
-                clamped=clamped, wilson=same,
+                clamped=clamped, wilson=same, floor=floor and not same,
                 lam=lam, n=n, N=big_n, sample_rate=sample,
                 sample_ci_low=s_ci[0], sample_ci_high=s_ci[1],
                 gain=(sample_var / var) if var > 0 else None)

@@ -34,9 +34,8 @@ on new papers and found good enough. No item has been measured that way
 yet (see the status below), so for now a person checks every result. For
 the other items, the sentences are shown and a person decides.
 
-> **Status (release 0.1.1; main carries the development version
-> 0.2.0.dev0): experimental. Performance on new papers has not
-> been measured yet.** Two evaluations were done on papers from 2010-2020
+> **Status (release 0.2.0): experimental. Performance on new papers has
+> not been measured yet.** Two evaluations were done on papers from 2010-2020
 > (26 and 100 papers, each with a tool frozen before the comparison), and
 > the rules were then revised on those papers. All 145 annotated papers are
 > now tuning papers, so their numbers are optimistic. An evaluation on new
@@ -44,6 +43,11 @@ the other items, the sentences are shown and a person decides.
 > Until the accuracy is measured on new papers, a person must check every
 > result, the 1 / 0 judgements of `batch` included, against the evidence
 > sentences. "No hit" does not mean "not reported".
+> The draft transparency profile has so far been tuned on a development
+> sample only; a blind sample of 2025 papers is being labelled. How the
+> corrected rates (`make_map --ppi`) behave on that development sample:
+> [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md)
+> (optimistic numbers).
 > Changes are listed in [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
 
 ## What it can do now

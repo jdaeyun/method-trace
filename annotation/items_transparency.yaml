@@ -4,7 +4,7 @@
 # whole paper is read (back matter and front-matter notes included).
 # Fields as in annotation/items.yaml. The word lists are in
 # config/profiles/transparency.yaml.
-version: "0.2.0.dev0"
+version: "0.2.0"
 
 group_titles:
   disclosure: Disclosures

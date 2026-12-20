@@ -4,7 +4,7 @@
 # the Results are not compared with the protocol. Fields as in
 # annotation/items.yaml. The word lists are in
 # config/profiles/target_trial_emulation.yaml.
-version: "0.2.0.dev0"
+version: "0.2.0"
 
 # headings of the groups in the rule book (docs/rulebook_tte.md)
 group_titles:

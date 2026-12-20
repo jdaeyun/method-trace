@@ -70,7 +70,12 @@ checked.
   the program that made each PDF with --pdf-group PDF_FOLDER
   creator|producer (not both; a PDF pdfium cannot open is grouped as
   "(unreadable)"); the summary also gives Methods and Results recall
-  and precision pooled over words). The sets file with real paths stays outside the
+  and precision pooled over words). ppi_coverage.py (December 2026:
+  on a sample where every paper has a reference value, plays out many
+  studies that judge n random papers and reports the coverage and width
+  of the PPI++ interval and of the judged sample's own interval, the
+  bias and the width ratio, per item and n; from a batch table and a
+  reference CSV). The sets file with real paths stays outside the
   repository. This is how rule changes are checked (see Tests).
 - `examples/`: four made-up papers (XML, written for the example; the
   only XML files not ignored by .gitignore), made-up reference values

@@ -32,6 +32,9 @@ import math
 
 Z = 1.959963984540054
 MIN_LABELLED = 10   # fewer judged papers in a group: no PPI rate
+# Fewer judged papers than this with the item (or without it): the normal
+# interval can be too narrow (coverage simulation, December 2026), noted
+FEW_MINORITY = 5
 
 
 def _mean(xs):
@@ -50,6 +53,16 @@ def _clip(x):
     return min(1.0, max(0.0, x))
 
 
+def wilson(k, n):
+    """Wilson 95% interval of k positives in n."""
+    p = k / n
+    d = 1 + Z * Z / n
+    centre = (p + Z * Z / (2 * n)) / d
+    half = Z * math.sqrt(p * (1 - p) / n + Z * Z / (4 * n * n)) / d
+    # exact ends for none or all (the formula leaves a rounding error)
+    return (0.0 if k == 0 else _clip(centre - half)), (1.0 if k == n else _clip(centre + half))
+
+
 def _cov(xs, ys):
     if len(xs) < 2:
         return 0.0
@@ -63,7 +76,8 @@ def ppi_mean(labelled, unlabelled):
     ci_low, ci_high, clamped, lam, n, N, sample_rate, sample_ci_low,
     sample_ci_high, gain) or None if there are fewer than MIN_LABELLED
     judged papers. sample_rate is the judged papers' own rate (normal
-    interval, for comparison); gain = how many times more judged papers
+    interval, for comparison); wilson: every judged paper has the same
+    reference value, so both intervals are the sample's Wilson interval; gain = how many times more judged papers
     the sample alone would need for the same width (1 = no gain); clamped:
     the estimate fell outside 0 and 1 and was set to the nearer end."""
     n, big_n = len(labelled), len(unlabelled)
@@ -91,10 +105,20 @@ def ppi_mean(labelled, unlabelled):
     # a rate (and so its interval) is kept within 0 and 1: the correction
     # term can push the estimate past them; clamped says so
     clamped = not 0.0 <= rate <= 1.0
-    return dict(rate=_clip(rate), ci_low=_clip(rate - half), ci_high=_clip(rate + half),
-                clamped=clamped,
+    ci = (_clip(rate - half), _clip(rate + half))
+    s_ci = (_clip(sample - s_half), _clip(sample + s_half))
+    same = sum(y) in (0, n)
+    if same:
+        # every judged paper has the same reference value (none reports the
+        # item, or all do): lam is 0, the rate is the sample's and both
+        # normal intervals have no width. The sample's Wilson interval
+        # instead (coverage simulation, December 2026: with a rare item
+        # and few judged papers the zero-width intervals missed the rate)
+        ci = s_ci = wilson(sum(y), n)
+    return dict(rate=_clip(rate), ci_low=ci[0], ci_high=ci[1],
+                clamped=clamped, wilson=same,
                 lam=lam, n=n, N=big_n, sample_rate=sample,
-                sample_ci_low=_clip(sample - s_half), sample_ci_high=_clip(sample + s_half),
+                sample_ci_low=s_ci[0], sample_ci_high=s_ci[1],
                 gain=(sample_var / var) if var > 0 else None)
 
 

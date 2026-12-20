@@ -131,7 +131,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            item_tiers, known_draw, load_accuracy, pair_measures, read_csv,
                            tier, wilson)
     from .map_svg import heatmap_svg
-    from .ppi import MIN_LABELLED, dsl_rows, ppi_mean, split_values
+    from .ppi import FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean, split_values
     from .paths import DEFAULT_ITEMS as _ITEMS, items_file
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
@@ -141,7 +141,7 @@ else:                           # run as a script: python src/make_map.py
                           corrected_pair_interval, fmt, item_tiers, known_draw,
                           load_accuracy, pair_measures, read_csv, tier, wilson)
     from map_svg import heatmap_svg  # noqa: E402
-    from ppi import MIN_LABELLED, dsl_rows, ppi_mean, split_values  # noqa: E402
+    from ppi import FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean, split_values  # noqa: E402
     from paths import DEFAULT_ITEMS as _ITEMS, items_file  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
@@ -439,7 +439,14 @@ def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset
                 notes.append("assumes the judged papers are a random sample of these papers")
                 if est["clamped"]:
                     notes.append("the estimate fell outside 0 and 1 and was set to the nearer end")
-                if est["gain"] is None:
+                minority = min(sum(a for a, _ in labelled), len(labelled) - sum(a for a, _ in labelled))
+                if 0 < minority < FEW_MINORITY:
+                    notes.append(f"fewer than {FEW_MINORITY} judged papers with (or without) the item: "
+                                 "the interval may be too narrow; judge more papers")
+                if est["wilson"]:
+                    notes.append("every judged paper has the same reference value: "
+                                 "the interval is the sample's Wilson interval")
+                elif est["gain"] is None:
                     notes.append("no variance: the interval has no width")
                 if not unlabelled:
                     notes.append("every paper judged: the sample's own rate")

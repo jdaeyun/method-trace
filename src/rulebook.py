@@ -14,7 +14,7 @@ near, the reference list) and the notes written above them in the
 profile. The patterns stay regular expressions; the notes say in words
 what they are for.
 
-docs/rulebook.md is this output for the bundled profile;
+docs/rulebook_ts.md is this output for the bundled profile;
 tests/test_rulebook.py checks that it is up to date.
 """
 import argparse

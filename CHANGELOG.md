@@ -7,6 +7,8 @@ versions.
 
 ## Unreleased
 
+- The thematic synthesis rule book is now `docs/rulebook_ts.md` (was
+  `docs/rulebook.md`), named like the other profiles' rule books.
 - New draft profile `cerqual` (GRADE-CERQual reporting, December
   2026), items in `annotation/items_cerqual.yaml`, rule book
   `docs/rulebook_cerqual.md`: 23 items on how a qualitative evidence
@@ -16,7 +18,6 @@ versions.
 - Rule book: a profile with no negation (`negation_pattern: '(?!)'`)
   says "none in this profile" for each entry, not that a negation
   leaves the row out.
-
 - Thematic synthesis: three new items count the stages in Thomas &
   Harden's own words (group `stage_terms`, dimension `stage_terms`):
   `stage_1_term` ("line-by-line coding", hyphens or spaces, or "coded

@@ -160,11 +160,15 @@ def compare(xml_path, pdf_path):
 def pdf_maker(path, field):
     """The program that made a PDF (its Creator or Producer), shortened to
     the name before the first version number or ";" ("Adobe InDesign",
-    "pdfTeX"); "" if the file or the field is missing."""
+    "pdfTeX"); "" if the file or the field is missing, "(unreadable)" if
+    pdfium cannot open it."""
     if not path.exists():
         return ""
     import pypdfium2 as pdfium
-    pdf = pdfium.PdfDocument(str(path))
+    try:
+        pdf = pdfium.PdfDocument(str(path))
+    except Exception:       # a damaged PDF: no maker, the summary goes on
+        return "(unreadable)"
     try:
         value = pdf.get_metadata_dict().get(field.capitalize(), "") or ""
     finally:
@@ -208,9 +212,10 @@ def main(argv=None):
     ap.add_argument("xml_run")
     ap.add_argument("pdf_run")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--by", nargs=2, metavar=("PAPERS_CSV", "COLUMN"),
+    grouping = ap.add_mutually_exclusive_group()
+    grouping.add_argument("--by", nargs=2, metavar=("PAPERS_CSV", "COLUMN"),
                     help="a CSV with paper_id and a column to group the summary by")
-    ap.add_argument("--pdf-group", nargs=2, metavar=("PDF_FOLDER", "FIELD"),
+    grouping.add_argument("--pdf-group", nargs=2, metavar=("PDF_FOLDER", "FIELD"),
                     help="group the summary by the program that made each PDF "
                          "(FIELD: creator or producer)")
     a = ap.parse_args(argv)

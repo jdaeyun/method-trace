@@ -131,7 +131,14 @@ decisions behind these rules are in [scope.md](scope.md).
   funder and an award number alone, counts unless it says there was no
   funding). `not_sections: PATTERN`: never in such a section (grants
   named under "Competing interests" are not the study's funding). Both
-  December 2026; the rule book shows them.
+  December 2026; the rule book shows them. `parts: [PART, ...]` and
+  `not_parts: [PART, ...]` on an entry (review 10, December 2026):
+  only in, or never in, these parts of the paper; a sentence of no
+  known part is kept; part names are checked when the profile is
+  loaded (profile_options.PART_NAMES). Transparency: "Funded by" is
+  not counted in the introduction or discussion (other studies'
+  funding), while "Study funded by" ("This work was supported by")
+  counts in every part.
   `ignore_negation: true` on an entry turns the check off where the
   negation is part of the item (TTE availability: "data are not
   publicly available" is a statement of availability). Separate from clause_delimiters, so uses do not change

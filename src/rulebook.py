@@ -236,6 +236,10 @@ def entry_lines(entry, notes, path, indent="  "):
             if phrase_key:
                 out += phrases_block(entry.get(phrase_key), notes, path + (phrase_key,),
                                      indent + "  ")
+    if entry.get("parts"):
+        out.append(f"{indent}- Only in the parts: {', '.join(entry['parts'])}.")
+    if entry.get("not_parts"):
+        out.append(f"{indent}- Never in the parts: {', '.join(entry['not_parts'])}.")
     if entry.get("unless_list"):
         rule = entry["unless_list"]
         out.append(f"{indent}- Not counted in a list that names "

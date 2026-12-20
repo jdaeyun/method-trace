@@ -52,6 +52,9 @@ PARTS = [
                     r"credit\s+author(ship)?(\s+contributions?)?(\s+statement)?|"
                     r"pre-publication\s+history|contributor\s+information|"
                     r"availability\s+of\s+data(\s+and\s+materials)?|"
+                    # December 2026: statement headings in Springer and Wiley PDFs
+                    r"(data|code|data\s+and\s+code)\s+availability(\s+statements?)?|"
+                    r"data\s+sharing(\s+statements?)?|open\s+access|"
                     r"ethics\s+approval(\s+and\s+consent\s+to\s+participate)?|"
                     r"consent\s+for\s+publication|"
                     # v0.38: Cochrane reviews
@@ -604,11 +607,24 @@ def numbered_line(line, i, chain, top, list_top, part):
     return numbered, list_heading
 
 
+def run_in_next(next_line):
+    """The text after a run-in heading may start with a number or a
+    bracket ("Funding: (1) ..."), as split_run_in allows: for is_heading
+    it counts as starting with a capital."""
+    if next_line and re.match(r"[0-9(]", next_line):
+        return "X" + next_line
+    return next_line
+
+
 def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pages, outline):
     """Whether a line is a heading, and whether it starts the reference
     list (is_refs)."""
     if style.get("rest"):
         return False, False     # the text after a run-in heading
+    if style.get("run_in") and style.get("styled") is False:
+        # split off in the running text's font ("We searched MEDLINE.",
+        # then an italic sentence): a sentence, not a run-in heading
+        return False, False
     title = numbered[1] if numbered else line
     # With fonts: a line set like the running text is not a
     # heading if it is a top-level numbered line ("2. Caregivers
@@ -630,7 +646,8 @@ def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pag
     outlined = not plain and outline_heading(line, page, outline)
     heading = bool(is_refs or outlined or (not plain_numbered and (numbered or common_heading(title, buffer, next_line) or (
         not plain_long and (not buffer or ENDS_SENTENCE.search(buffer))
-        and is_heading(line.rstrip(".:") if style.get("run_in") else line, next_line)
+        and is_heading(line.rstrip(".:") if style.get("run_in") else line,
+                       run_in_next(next_line) if style.get("run_in") else next_line)
         and not REFERENCE_TITLES.match(unspace_heading(line))))))
     return heading, is_refs
 
@@ -772,7 +789,25 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                 # names a subsection; it starts no part (a structured
                 # abstract's "Methods:" stays in the abstract)
                 flush()
+                if resume and part == "back_matter" and not common_part(line.rstrip(".: ")):
+                    # the paper's own subsection after a note ("Ethics
+                    # approval" box, then "Data extraction. We ..."):
+                    # back to the part before the note
+                    part, resume = resume, None
+                section_before = section
                 section = normalise_hyphens(line)
+                before = part
+                if (common_part(line.rstrip(".: ")) == "back_matter" and page > len(pages) / 2
+                        and part in BODY_PARTS | {"unknown", "other"}):
+                    # a back-matter statement in the second half of the
+                    # paper ("Funding This study ...", Springer): the back
+                    # matter starts, unless it is a note inside the body
+                    # (as for a heading on its own line)
+                    part = "back_matter"
+                    if (before in INTERRUPTED_PARTS
+                            and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):
+                        resume, resume_page, resume_section = before, page, section_before
+                    part_from = i
                 out.append({"page": page, "part": part, "section": section,
                             "sentence": section, "is_heading": True})
                 continue
@@ -940,7 +975,14 @@ def list_break(flat, styles, i, in_item):
 # or colon ("Background. Tuberculosis remains ...", "Methods: We searched")
 ABSTRACT_LABEL = re.compile(
     r"^(Background|Objectives?|Aims?|Purpose|Context|Introduction|Methods?|Design|"
-    r"Data sources|Review methods|Results|Findings|Conclusions?|Implications)\s*[.:](\s|$)")
+    r"Data sources|Review methods|Results|Findings|Conclusions?|Implications|"
+    # BMJ, JAMA, Lancet, Cochrane labels (run-in headings since
+    # split_run_in): they must not end the abstract
+    r"Settings?|Participants|Patients|Interventions?|Exposures?|Main outcomes?(?: measures?)?|"
+    r"Outcomes?(?: measures?)?|Measurements|Study selection|Data extraction|Data synthesis|"
+    r"Eligibility criteria|Interpretation|Limitations|Funding|Trial registration|Registration|"
+    r"Search methods|Selection criteria|Main results|Data collection and analysis|"
+    r"Authors' conclusions)\s*[.:](\s|$)")
 
 
 ABSTRACT_AFTER_LABEL = 3  # sentences after the last label

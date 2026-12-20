@@ -21,6 +21,11 @@ TABLE_TEXT = ("rows", "cells")
 PDF_READING = ("captionless_tables", "heading_numbers", "reading_order", "superscripts",
                "link_citations")
 
+# The parts a sentence can be in (pdf_text / xml_text): for include_parts,
+# an entry's parts / not_parts and an item's match.parts
+PART_NAMES = ("title", "abstract", "keywords", "introduction", "methods", "results",
+              "discussion", "back_matter", "references", "tables_figures", "other", "unknown")
+
 REQUIRED = object()
 
 # scope_rules keys and their defaults (None: not used). REQUIRED keys
@@ -69,8 +74,9 @@ def scope_rule(profile, key):
 
 def check_options(profile):
     """Raise ValueError if the profile's options are not ones the tool
-    knows: table_text, pdf_reading, scope_rules keys and
-    bracket_isolates_negation_dimensions."""
+    knows: table_text, pdf_reading, scope_rules keys,
+    bracket_isolates_negation_dimensions and the parts / not_parts of
+    dimension entries."""
     profile = profile or {}
     if profile.get("table_text", "rows") not in TABLE_TEXT:
         raise ValueError(f"table_text must be {' or '.join(TABLE_TEXT)}")
@@ -78,6 +84,14 @@ def check_options(profile):
     if not isinstance(reading, dict) or any(k not in PDF_READING or not isinstance(v, bool)
                                             for k, v in reading.items()):
         raise ValueError(f"pdf_reading takes {', '.join(PDF_READING)} (true or false)")
+    for dimension, entries in (profile.get("dimensions") or {}).items():
+        for entry in entries or []:
+            for key in ("parts", "not_parts"):
+                value = entry.get(key) if isinstance(entry, dict) else None
+                if value is not None and (not isinstance(value, list)
+                                          or any(p not in PART_NAMES for p in value)):
+                    raise ValueError(f"{dimension} / {entry.get('name')}: {key} must be a list "
+                                     f"of part names ({', '.join(PART_NAMES)})")
     rules = profile.get("scope_rules") or {}
     unknown = sorted(set(rules) - set(SCOPE_RULES))
     if unknown:

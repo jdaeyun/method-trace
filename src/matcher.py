@@ -780,6 +780,12 @@ def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, lis
         # (grants named in "Competing interests" are not the study's funding)
         if item.get("not_sections") and rx(item["not_sections"]).search(sec or ""):
             continue
+        # parts / not_parts (per entry, review 10): only in, or never in,
+        # these parts of the paper (a sentence of unknown part is kept)
+        part = paper.parts[i] if paper.parts else None
+        if part and ((item.get("parts") and part not in item["parts"])
+                     or (item.get("not_parts") and part in item["not_parts"])):
+            continue
         if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
                 not (item.get("pattern_if_listed") and item["name"] in listed
                      and rx(item["pattern_if_listed"],

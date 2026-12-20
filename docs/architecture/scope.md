@@ -136,7 +136,10 @@ MethodTrace with another rule-based tool on a blind sample
   "PRISMA flowchart") counts as following the guideline, also when it
   is only in a figure caption (decision by the user, December 2026).
 - English only: the word lists are not translated, so a statement in
-  another language is missed (decision by the user, December 2026).
+  another language is missed. The development and evaluation samples
+  hold English-language papers only, chosen by the language the article
+  declares (`xml:lang` on `<article>`), so a bilingual paper counts by
+  that language (decisions by the user, December 2026).
 - The word lists are our own, written from these definitions on a
   development sample; no pattern is taken from another tool.
 

@@ -28,14 +28,25 @@
   sec-type (ack, contrib-info, ref-list): handled. Statements kept in the
   front matter are read as back matter (`front_statements`, December
   2026; before, only the authors' contributions): every `<author-notes>`
-  footnote (section: its title, else its fn-type, e.g. "COI-statement"),
+  footnote (section: its title, else the name of its statement type,
+  else its fn-type),
   the `<funding-group>`, also inside a JATS 1.3 `<support-group>`
   (section "Funding": the funding statement and
   each award group's funder and award id, with spaces between them), a
-  `<custom-meta>` whose value has at least four words (PLOS "Data
-  Availability"; flags such as "OPEN-ACCESS: TRUE" are left out) and
+  `<custom-meta>` whose value has at least two words (PLOS "Data
+  Availability", "None declared."; flags such as "OPEN-ACCESS: TRUE"
+  are left out; four words before review 10) and
   `<notes>` in `<front>`; a custom-meta statement already given in the
-  front notes is read once. A funder's `<institution-id>` (a registry
+  front notes is read once. Footnotes and notes without a title, in the
+  front and the back, are read under the name of their fn-type or
+  notes-type when it is a statement type (STATEMENT_TYPES:
+  COI-statement and conflict -> "Competing interests",
+  financial-disclosure, supported-by and funding-information ->
+  "Funding", data-availability -> "Data availability", ...; review 10,
+  December 2026): before, a back footnote was read under "fn-group".
+  The address of an `<ext-link>` whose text is not the address, and
+  the captions of `<supplementary-material>`, are not read: both were
+  tried on the transparency development set and found nothing more. A funder's `<institution-id>` (a registry
   DOI before its name) is not text. On the check sets no cell or row
   changed; on the TTE tuning papers one code_or_data_available cell
   0 -> 1 (a PLOS data availability statement). Tested with made-up

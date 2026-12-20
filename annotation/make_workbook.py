@@ -306,6 +306,8 @@ def main(argv=None):
                          "(default: %(default)s)")
     args = ap.parse_args(argv)
     args.items = items_file(args.items)
+    if not Path(args.items).is_file():
+        sys.exit(f"Items file not found: {args.items}.")
     if not args.out.lower().endswith(".xlsx"):
         ap.error(f"OUT must be an .xlsx file, not {args.out!r}")
     papers = [paper_id(p) for p in args.papers]

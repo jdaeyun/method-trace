@@ -132,7 +132,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            tier, wilson)
     from .map_svg import heatmap_svg
     from .ppi import MIN_LABELLED, dsl_rows, ppi_mean, split_values
-    from .paths import DEFAULT_ITEMS as _ITEMS, resolve_items
+    from .paths import DEFAULT_ITEMS as _ITEMS, items_file
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
     from errors import MethodTraceError, reported  # noqa: E402
@@ -142,7 +142,7 @@ else:                           # run as a script: python src/make_map.py
                           load_accuracy, pair_measures, read_csv, tier, wilson)
     from map_svg import heatmap_svg  # noqa: E402
     from ppi import MIN_LABELLED, dsl_rows, ppi_mean, split_values  # noqa: E402
-    from paths import DEFAULT_ITEMS as _ITEMS, resolve_items  # noqa: E402
+    from paths import DEFAULT_ITEMS as _ITEMS, items_file  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
 
@@ -400,6 +400,14 @@ def rates(table, columns, groups, accuracy, seed=2010, draws=4000, person=frozen
     return out
 
 
+def _probability(value):
+    """True if value is a number above 0 and at most 1."""
+    try:
+        return 0 < float(value) <= 1
+    except (TypeError, ValueError):
+        return False
+
+
 def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset()):
     """rates_ppi.csv rows: PPI rate of each column in each group (see
     src/ppi.py). The tier is given for reference only: PPI does not use
@@ -429,6 +437,10 @@ def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset
                            sample_ci_low=fmt(est["sample_ci_low"]),
                            sample_ci_high=fmt(est["sample_ci_high"]), gain=fmt(est["gain"]))
                 notes.append("assumes the judged papers are a random sample of these papers")
+                if est["clamped"]:
+                    notes.append("the estimate fell outside 0 and 1 and was set to the nearer end")
+                if est["gain"] is None:
+                    notes.append("no variance: the interval has no width")
                 if not unlabelled:
                     notes.append("every paper judged: the sample's own rate")
             if decides:
@@ -587,12 +599,19 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                                "random sample of the papers in the table")
     if sample_prob is not None and not 0 < sample_prob <= 1:
         raise MethodTraceError(f"--sample-prob must be above 0 and at most 1 (got {sample_prob})")
+    if sample_prob is not None and sample_prob_column:
+        raise MethodTraceError("give --sample-prob or --sample-prob-column, not both")
     if sample_prob_column:
         if not meta:
             raise MethodTraceError("--sample-prob-column needs --papers")
         if sample_prob_column not in next(iter(meta.values())):
             raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: not a column "
                                    f"of {papers_path}")
+        bad = [r["paper_id"] for r in table
+               if not _probability(meta.get(r["paper_id"], {}).get(sample_prob_column))]
+        if dsl and bad:
+            raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: no number above 0 "
+                                   f"and at most 1 for {len(bad)} papers (e.g. {bad[0]})")
     groups = groups_of(table, meta, by)
     if ppi:
         write(out / "rates_ppi.csv",
@@ -678,7 +697,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     rate_rows, pairs = make_map(args.table, args.out, args.accuracy, args.papers, args.by,
                                 args.strict, args.seed, args.draws, args.id_column,
-                                (resolve_items(args.items) or args.items) if args.items else None,
+                                items_file(args.items) if args.items else None,
                                 args.reference, args.cooccurrence_by, args.ppi, args.dsl,
                                 args.sample_prob, args.sample_prob_column)
     print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}.")

@@ -255,8 +255,10 @@ def split_run_in(textpage, chars):
     starts with a capital letter, a full stop or colon comes within
     RUN_IN_CHARS characters and after at most RUN_IN_WORDS words, the
     letters before it are in one font and the text after it in another
-    (the bold heading, then the running text). Only lines whose first
-    and last letters differ in font are looked at."""
+    (the bold heading, then the running text); or the letters before
+    the first change of font are a back-matter title without a stop
+    (_back_matter_cut). Only lines whose first and last letters differ
+    in font are looked at."""
     letters = [k for k, c in enumerate(chars) if c[0].isalpha() and c[5] >= 0]
     if len(letters) < 2 or not chars[letters[0]][0].isupper():
         return [chars]
@@ -264,18 +266,43 @@ def split_run_in(textpage, chars):
     if head_font is None or head_font == char_font(textpage, chars[letters[-1]][5]):
         return [chars]
     text = "".join(c[0] for c in chars)
+    cut = (_stop_cut(textpage, chars, letters, head_font, text)
+           or _back_matter_cut(textpage, chars, letters, head_font, text))
+    return [chars[:cut], chars[cut:]] if cut else [chars]
+
+
+def _stop_cut(textpage, chars, letters, head_font, text):
+    """Where a run-in heading ending in a full stop or colon ends, or None."""
     m = re.match(r"\s*([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])" % RUN_IN_CHARS, text)
     if (not m or len(m.group(1).split()) > RUN_IN_WORDS
             or re.match(r"\s*(Table|TABLE|Figure|FIGURE|Fig|Box|BOX|Panel|Supplementa)", text)):
-        return [chars]
+        return None
     cut = m.end()
     head = [k for k in letters if k < cut]
     rest = [k for k in letters if k >= cut]
     if not rest or any(char_font(textpage, chars[k][5]) != head_font for k in head):
-        return [chars]
+        return None
     if char_font(textpage, chars[rest[0]][5]) == head_font:
-        return [chars]
-    return [chars[:cut], chars[cut:]]
+        return None
+    return cut
+
+
+def _back_matter_cut(textpage, chars, letters, head_font, text):
+    """Where a back-matter heading without a stop ends, or None: the
+    letters before the first change of font are a back-matter title
+    ("Funding This study was funded by ...", "Acknowledgements We
+    thank ...", Springer) and the text after it starts with a capital."""
+    if __package__:     # pdf_text imports this module through pdf_doc
+        from .pdf_text import common_part
+    else:
+        from pdf_text import common_part
+    change = next((k for k in letters if char_font(textpage, chars[k][5]) != head_font), None)
+    if change is None or not chars[change][0].isupper():
+        return None
+    head_text = text[:change].strip()
+    if not head_text or len(head_text) > RUN_IN_CHARS or common_part(head_text) != "back_matter":
+        return None
+    return change
 
 
 def line_angle(textpage, line):
@@ -782,8 +809,27 @@ XY_MARGIN_LINES = 3
 # licence, copyright, DOI, link or dates is a page note, not text
 MARGIN_NOTE = re.compile(
     r"\u00a9|\bcopyright\b|\bcreative\s+commons\b|\blicen[cs]\w*|\bdoi\b|https?://|www\.|"
-    r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bcorrespond\w*|e-?mail\b|\bpage\s+\d+",
+    r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bcorrespond\w*|\be-?mail\b|\bpage\s+\d+",
     re.IGNORECASE)
+# ... unless it is a statement set in small type below the text ("Data are
+# available at https://osf.io/...", "from the corresponding author upon
+# request"): only a link, DOI, e-mail or "corresponding" in it is not
+# enough to drop it (review 10, December 2026)
+STRONG_NOTE = re.compile(
+    r"\u00a9|\bcopyright\b|\bcreative\s+commons\b|\blicen[cs]\w*|"
+    r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bpage\s+\d+", re.IGNORECASE)
+STATEMENT_WORDS = re.compile(
+    r"\b(available|availability|request|deposited|repository|archived|code|scripts?|data(set)?s?|"
+    r"funded|supported|grant|registered|registration)\b", re.IGNORECASE)
+
+
+def is_page_note(text):
+    """Whether a small line outside the running text is a page note
+    (MARGIN_NOTE): a licence, copyright or dates always; a link, DOI
+    or e-mail only in a line without STATEMENT_WORDS."""
+    if not MARGIN_NOTE.search(text) or REFERENCE_LIKE.search(text):
+        return False
+    return bool(STRONG_NOTE.search(text)) or not STATEMENT_WORDS.search(text)
 
 
 # ... but not an entry of a reference list ("12. Smith J, et al. ... 2019;")
@@ -793,8 +839,8 @@ REFERENCE_LIKE = re.compile(r"^\s*(\[\d{1,3}\]|\d{1,3}[.)]?\s)|\bet\s+al\b|\b(19
 def drop_margin_notes(lines, body):
     """lines without the page notes: lines smaller than the running text,
     wholly above or below the running text of the page (its lines of
-    running-text size and PROSE_LENGTH characters), that match
-    MARGIN_NOTE."""
+    running-text size and PROSE_LENGTH characters), that are page notes
+    (is_page_note)."""
     prose = [ln for ln in lines if ln.size >= PROSE_SIZE * body and len(ln.text) >= PROSE_LENGTH]
     if len(prose) < 3:
         return lines
@@ -802,7 +848,7 @@ def drop_margin_notes(lines, body):
     bottom = min(ln.bottom for ln in prose)
     return [ln for ln in lines
             if not (ln.size < PROSE_SIZE * body and (ln.bottom >= top or ln.top <= bottom)
-                    and MARGIN_NOTE.search(ln.text) and not REFERENCE_LIKE.search(ln.text))]
+                    and is_page_note(ln.text))]
 
 
 def xy_order(lines):

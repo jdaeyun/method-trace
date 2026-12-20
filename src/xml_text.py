@@ -35,6 +35,28 @@ SEC_TYPES = {
     "funding-information": "back_matter", "data-availability": "back_matter",
     "ref-list": "references",
 }
+# fn-type and notes-type values of statements, and the section name each
+# is read under when the footnote or notes have no title of their own
+# (review 10, December 2026): profiles find them by section title
+STATEMENT_TYPES = {
+    "coi-statement": "Competing interests", "conflict": "Competing interests",
+    "conflict-of-interest": "Competing interests", "conflicts-of-interest": "Competing interests",
+    "financial-disclosure": "Funding", "supported-by": "Funding",
+    "funding-information": "Funding", "funding": "Funding", "funding-statement": "Funding",
+    "data-availability": "Data availability", "accession-codes": "Accession codes",
+    "code-availability": "Code availability",
+}
+
+
+def statement_section(el, default):
+    """The section of a footnote or notes: its title, else the name of a
+    statement type (STATEMENT_TYPES), else default."""
+    title = find(el, "title")
+    text = text_of(title) if title is not None else ""
+    kind = (el.get("fn-type") or el.get("notes-type") or "").lower()
+    return text or STATEMENT_TYPES.get(kind) or default
+
+
 # Elements whose text is not part of the running text around them
 FLOATS = {"table-wrap", "fig", "table-wrap-group", "fig-group", "disp-formula",
           "supplementary-material", "graphic", "media",
@@ -80,7 +102,7 @@ FUNDING_SECTION = "Funding"
 # a <custom-meta> value with at least this many words is a statement
 # ("Data Availability: All relevant data are within the paper"), not a
 # flag ("OPEN-ACCESS: TRUE")
-META_SENTENCE_WORDS = 4
+META_SENTENCE_WORDS = 2
 
 
 def is_contrib(fn):
@@ -456,6 +478,7 @@ class XmlReader:
                 kind = (child.get("notes-type") or "").lower()
                 if not title and "contrib" in kind:
                     title = CONTRIB_SECTION
+                title = title or STATEMENT_TYPES.get(kind, "")
                 inner = dict(state, section=title or state["section"], top=False)
                 if title_el is not None and title:
                     self.add(title, state["part"], title, heading=True)
@@ -470,8 +493,8 @@ class XmlReader:
     def footnote(self, fn, state, fixed_part=True):
         """A footnote: the authors' contributions get their own section.
         Its text may be in paragraphs or written straight in the <fn>."""
-        inner = dict(state, section=CONTRIB_SECTION if is_contrib(fn) else state["section"],
-                     top=False)
+        inner = dict(state, section=CONTRIB_SECTION if is_contrib(fn)
+                     else statement_section(fn, state["section"]), top=False)
         if any(local(c.tag) == "p" or local(c.tag) in CONTAINERS for c in fn):
             self.block(fn, inner, fixed_part)
         else:
@@ -526,7 +549,8 @@ class XmlReader:
                 self.refs(child)
             elif name in ("ack", "fn-group", "app-group", "sec", "notes", "glossary"):
                 heading = find(child, "title")
-                section = text_of(heading) if heading is not None else name
+                section = text_of(heading) if heading is not None else \
+                    statement_section(child, name)
                 if heading is not None:
                     self.add(section, "back_matter", section, heading=True)
                 self.block(child, {"part": "back_matter", "section": section}, fixed_part=True)
@@ -550,9 +574,7 @@ class XmlReader:
                 if is_contrib(fn):
                     section = CONTRIB_SECTION
                 else:
-                    title = find(fn, "title")
-                    section = (text_of(title) if title is not None else "") \
-                        or fn.get("fn-type") or "Author notes"
+                    section = statement_section(fn, fn.get("fn-type") or "Author notes")
                 self.footnote(fn, {"part": "back_matter", "section": section})
         # JATS 1.3 puts the funding group inside <support-group>
         groups = findall(meta, "funding-group") + [
@@ -569,7 +591,7 @@ class XmlReader:
         notes_text = ""
         for notes in findall(front, "notes") if front is not None else []:
             heading = find(notes, "title")
-            section = text_of(heading) if heading is not None else "notes"
+            section = text_of(heading) if heading is not None else statement_section(notes, "notes")
             if heading is not None:
                 self.add(section, "back_matter", section, heading=True)
             self.block(notes, {"part": "back_matter", "section": section}, fixed_part=True)

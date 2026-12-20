@@ -1,8 +1,8 @@
 # Builds the package and publishes it with PyPI's trusted publishing
 # (no API token is stored in the repository).
 # - A published GitHub release (tag vX.Y.Z) goes to PyPI. The tag must
-#   equal the version in src/version.py, and a development version
-#   ("0.2.0.dev0") is refused.
+#   equal the version in src/version.py; a development version
+#   ("0.2.0.dev0") and a GitHub pre-release are refused.
 # - A manual run (Actions > publish > Run workflow) goes to TestPyPI, to
 #   try the steps before a release. A version number can be uploaded only
 #   once, so the manual run sets the development number to the run
@@ -31,11 +31,22 @@ jobs:
           python-version: "3.13"
       - name: check the version
         shell: bash
+        # values from the event go in through env, not into the script
+        # text, so a tag name cannot run as a command
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           version=$(python -c 'exec(open("src/version.py").read()); print(__version__)')
           echo "version in src/version.py: $version"
-          if [ "${{ github.event_name }}" = "release" ]; then
-            tag="${{ github.event.release.tag_name }}"
+          if [ "$EVENT" = "release" ]; then
+            tag="$TAG"
+            if [ "$PRERELEASE" = "true" ]; then
+              echo "A GitHub pre-release is not put on PyPI." >&2
+              exit 1
+            fi
             if [ "$tag" != "v$version" ]; then
               echo "The tag $tag does not match the version $version." >&2
               exit 1
@@ -48,19 +59,21 @@ jobs:
               *.dev*) ;;
               *) echo "A manual run (TestPyPI) needs a development version." >&2; exit 1 ;;
             esac
-            sed -i "s/\.dev[0-9]*\"/.dev${{ github.run_number }}\"/" src/version.py
+            sed -i "s/\.dev[0-9]*\"/.dev${RUN_NUMBER}\"/" src/version.py
             grep __version__ src/version.py
           fi
       - run: python -m pip install build twine
       - run: python -m build
       - run: python -m twine check --strict dist/*
-      - name: install the wheel and run the command
+      - name: install the wheel and the source archive, and run the command
         shell: bash
         run: |
-          python -m venv /tmp/try
-          /tmp/try/bin/pip install dist/*.whl
-          /tmp/try/bin/methodtrace --version
-          /tmp/try/bin/methodtrace profiles
+          for kind in whl tar.gz; do
+            python -m venv "/tmp/try-$kind"
+            "/tmp/try-$kind/bin/pip" install dist/*."$kind"
+            "/tmp/try-$kind/bin/methodtrace" --version
+            "/tmp/try-$kind/bin/methodtrace" profiles
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: dist

@@ -112,14 +112,41 @@
       starting "Table", "Figure", "Fig", "Box", "Panel" or
       "Supplementa..." are not (their captions must stay whole). The
       first piece may be a heading without its end punctuation
-      (`run_in` style); the second piece is never a heading (`rest`).
+      (`run_in` style), only when its style differs from the running
+      text (review 10: "We searched MEDLINE." in the running text's
+      font before an italic sentence is a sentence), and the text after
+      it may start with a number or a bracket ("**Funding:** (1) ...",
+      as split_run_in allows); the second piece is never a heading
+      (`rest`). After a back-matter box inside a body part, a run-in
+      heading of the paper's own goes back to that part, as other
+      headings do.
       A run-in heading sets the section only, never the part, so a
       structured abstract's "Methods:" stays in the abstract
-      (mark_unheaded_abstract counts run-in abstract labels as labels).
+      (mark_unheaded_abstract counts run-in abstract labels as labels;
+      review 10 added the labels of BMJ, JAMA, Lancet and Cochrane
+      abstracts, "Setting:", "Participants:", "Funding:", "Trial
+      registration:" ..., which as run-in headings ended the abstract).
       Letting it set the part was tried: abstracts became Methods.
       Stress test: more headings found, no part measure worse; check
       sets: no cell changed (PLOS "Validation: name" author lines no
       longer give Checked rows).
+      A back-matter heading without a stop (December 2026, Springer:
+      "**Funding** This study was funded ...", "**Acknowledgements** We
+      thank ...") is split where the font changes, if the letters
+      before it are a back-matter title (PARTS) and the text after it
+      starts with a capital. A run-in back-matter heading in the second
+      half of the paper, in a body part, starts the back matter (the
+      exception to "never the part"; as for a heading on its own line,
+      one soon after a body part's heading or before a later body
+      heading is a note, and the paper's next own heading goes back).
+      Before, these statements stayed in the Conclusion section, where
+      the transparency profile's back-matter rules did not see them.
+      The back-matter titles also gained "data availability", "code
+      availability", "data sharing" (with "statement") and "open
+      access" (the BMJ licence note, which otherwise ran on in the
+      data statement). Development PDFs (2023 sample): more funding
+      statements found; TS check sets: one cell changed (a Covidence
+      seat in an author-contributions note, now back matter).
     - Page notes in the margin (pdf_layout `drop_margin_notes`,
       December 2026): a line smaller than the running text, wholly
       above or below the page's running text (its lines of
@@ -127,7 +154,12 @@
       licence, copyright, DOI, link, received / accepted / published
       date, correspondence, e-mail or a page number (MARGIN_NOTE) is
       left out, unless it looks like a reference entry (REFERENCE_LIKE:
-      a number first, "et al.", a year before ";", ":" or "("). The
+      a number first, "et al.", a year before ";", ":" or "("). A line
+      whose only note word is a link, DOI, e-mail or "corresponding" is
+      kept when it has words of a statement ("available", "request",
+      "repository", "data", "code", "funded" ...: "Data are available
+      at https://osf.io/...", review 10); a licence, copyright, date or
+      page number always makes it a note. The
       first form also took reference entries under the last line of
       running text on a page, and lost hits that came through citations.
       Stress test: running text added by the PDF and Methods precision

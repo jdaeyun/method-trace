@@ -63,14 +63,14 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.export_json
     from .errors import MethodTraceError, reported
-    from .paths import DEFAULT_ITEMS, resolve_items
+    from .paths import DEFAULT_ITEMS, items_file
     from .judge import (column_name, counts_supplements, found_rows, found_with_supplements,
                         judged_items, modes, supplement_item, supplement_rows)
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
     sys.path.insert(0, str(HERE))
     from errors import MethodTraceError, reported  # noqa: E402
-    from paths import DEFAULT_ITEMS, resolve_items  # noqa: E402
+    from paths import DEFAULT_ITEMS, items_file  # noqa: E402
     from judge import (column_name, counts_supplements, found_rows,  # noqa: E402
                        found_with_supplements, judged_items, modes, supplement_item,
                        supplement_rows)
@@ -251,7 +251,7 @@ def main(argv=None):
         sys.exit(f"{args.folder} has no papers.csv: give the output folder of a batch run.")
     if not args.out and not args.html:
         parser.error("give --out (JSON), --html (viewer with the data), or both")
-    data = export(args.folder, resolve_items(args.items) or args.items)
+    data = export(args.folder, items_file(args.items))
     for path in (args.out, args.html):
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)

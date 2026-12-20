@@ -28,8 +28,10 @@ measured there apply to the judgements written here:
 
 LENIENT, STRICT, ALL = "lenient", "strict", "all"
 # The parts a sentence can be in (pdf_text / xml_text), for match.parts
-PART_NAMES = ("title", "abstract", "keywords", "introduction", "methods", "results",
-              "discussion", "back_matter", "references", "tables_figures", "other", "unknown")
+try:
+    from .profile_options import PART_NAMES  # noqa: F401
+except ImportError:
+    from profile_options import PART_NAMES  # noqa: F401
 
 
 def matches(row, match):
@@ -84,7 +86,7 @@ def match_problems(profile, items):
         if "parts" in match and (not isinstance(match["parts"], list)
                                  or any(p not in PART_NAMES for p in match["parts"])):
             out.append((item["id"], f"parts {match['parts']!r} are not part names"))
-        if "use" in match:
+        if "use" in match and dim in dimensions:
             if dim not in profile.get("use_dimensions", []):
                 out.append((item["id"], f"dimension {dim!r} has no uses"))
             if match["use"] not in uses_of(dim):

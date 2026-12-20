@@ -147,8 +147,10 @@ the corpus scripts write store such text as text, not as a formula.
   judged + mean of (reference - lam x tool) over the judged ones; lam
   = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1
   (lam 0 = the sample's own rate, so never wider than it); normal 95%
-  interval from lam^2 var/N + var(reference - lam tool)/n, kept
-  within 0 and 1. A judged paper the tool could not read is left out.
+  interval from lam^2 var/N + var(reference - lam tool)/n (with one
+  unjudged paper, var of all the tool's values), kept within 0 and 1;
+  an estimate outside 0 and 1 is set to the nearer end and the note
+  says so, as it does for an interval of no width (review 10). A judged paper the tool could not read is left out.
   Fewer than MIN_LABELLED (10) judged papers in a group: no rate. The
   tier is shown but not used; person_decides items are noted.
   Assumes the judged papers are a random sample of the table's
@@ -161,8 +163,10 @@ the corpus scripts write store such text as text, not as a formula.
   paper (paper_id, labelled, sample_prob, ITEM = reference value or
   empty, ITEM_pred = tool value, the --papers columns) for the `dsl`
   R package (Egami et al. 2023); sample_prob from
-  `--sample-prob-column` of --papers, `--sample-prob`, or the judged
-  share (printed). The tool fits no regression.
+  `--sample-prob-column` of --papers (each value must be a number
+  above 0 and at most 1), `--sample-prob` (not both), or the judged
+  share (printed); --papers columns named like ours (sample_prob, an
+  item) are left out. The tool fits no regression.
   The co-occurrence does not use `--reference`: the pairs of papers in
   it are corrected like the others, and the note of each corrected pair
   says so. Draws that give no rate (Se + Sp <= 1) are left out of a

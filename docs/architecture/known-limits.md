@@ -21,8 +21,16 @@ when a paper looks wrong.
   taken.
 - If a numbered heading is missed, later numbered sections are missed too
   (the order breaks). They stay in the part before them.
+- PDFs with peer-review reports after the paper (F1000, Wellcome Open
+  Research): when the reference list has no heading we find, its
+  numbered entries read as numbered headings, and the reports'
+  "Methods" headings can start a Methods part again.
+- A back-matter heading set in the running text's font, without a stop
+  ("Funding This study ..." all in one font), is not found: the
+  statement stays in the section before it.
 - Transparency profile (draft): English words only (a statement in
-  Spanish or Portuguese is missed); a funder named in the acknowledgements
+  Spanish or Portuguese is missed, and a "no funding" statement in
+  those languages under a "Funding" section is counted as funding); a funder named in the acknowledgements
   without "funded" or "supported by" words and outside a "Funding"
   section is missed; a guideline whose name is misspelt ("PRIMSA") is
   missed; a Zenodo or figshare DOI given for code alone is also counted

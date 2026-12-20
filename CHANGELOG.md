@@ -7,6 +7,53 @@ versions.
 
 ## Unreleased
 
+- PDF reading: a back-matter heading without a stop, in its own font
+  ("Funding This study was funded ...", Springer), is split off its
+  line, and a run-in back-matter heading in the second half of the
+  paper starts the back matter. "Data availability", "code
+  availability", "data sharing" and "open access" are back-matter
+  titles. On the check sets one cell changed (an author-contributions
+  note is now back matter).
+- Transparency profile: its development and evaluation samples are
+  English-language papers only, by the language the article declares
+  (decision by the user, December 2026; `docs/architecture/scope.md`).
+- Review 10 fixes: PPI rates and their intervals stay within 0 and 1
+  (a clamped estimate is noted) and one unjudged paper still adds the
+  tool's variance; dsl_input.csv no longer repeats a --papers column
+  named like its own; `--sample-prob` with `--sample-prob-column` and
+  a missing or wrong probability are refused; a wrong `--items` name
+  gives a message, not a traceback (make_map, export_json, annotation
+  scripts). PDF reading: a run-in heading must differ in style from
+  the running text and may be followed by "(1)"; the labels of BMJ /
+  JAMA / Lancet / Cochrane abstracts no longer end the abstract; a
+  run-in heading after a back-matter box returns to its part; a small
+  data or code statement with a link below the text is no longer
+  dropped as a page note. structure_vs_xml.py survives a damaged PDF
+  and refuses --by with --pdf-group; fetch_aws.py skips a key named
+  "."; publish.yml passes event values through env, refuses GitHub
+  pre-releases and also installs the source archive. No cell or row
+  changed on the check sets.
+- Profile entries take `parts` and `not_parts` (lists of part names,
+  checked when the profile is loaded); the rule book shows them. New
+  command `methodtrace items` lists the bundled items files.
+- Transparency profile, review 10: "Funded by" no longer counts in the
+  introduction or discussion, and a new "Study funded by" entry
+  counts "This work was supported by" anywhere; "received a grant
+  from"; single-word Funding section titles (Grants, Sponsorship,
+  Support); code that "was used" still counts when it is the authors'
+  own; more code wording (workflow, replication package, downloaded,
+  posted); data "can be downloaded from" a repository, "Source data
+  are provided with this paper", "We deposited the data in ...", "cannot
+  be publicly shared"; a data availability section no longer counts
+  "made available by the authors, without undue reservation",
+  restricted access, code sentences or data that "come from" others.
+- XML reading: footnotes and notes without a title are read under the
+  name of their statement type ("Competing interests", "Funding",
+  "Data availability") instead of "fn-group" or the raw fn-type, and a
+  custom-meta statement of two words ("None declared.") is read. The
+  transparency Funding section entry skips a line that is only its
+  heading ("Financial support"). No cell or row changed on the check
+  sets.
 - New draft profile `transparency` (`config/profiles/transparency.yaml`,
   `annotation/items_transparency.yaml`, `docs/rulebook_transparency.md`):
   competing interests, funding, registration, data sharing, code

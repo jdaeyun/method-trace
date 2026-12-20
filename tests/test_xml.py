@@ -447,7 +447,7 @@ with _tf.TemporaryDirectory() as d:
     rows = [(r["part"], r["section"], r["sentence"]) for r in extract_sentences_xml(p)
             if not r.get("is_heading") and r["part"] == "back_matter"]
     check("front statements: COI footnote, funding, custom-meta, front notes",
-          rows == [("back_matter", "COI-statement", "The authors declare no competing interests."),
+          rows == [("back_matter", "Competing interests", "The authors declare no competing interests."),
                    ("back_matter", "Funding", "Example Research Council AB-123"),
                    ("back_matter", "Funding",
                     "This work was supported by the Example Research Council."),
@@ -466,6 +466,26 @@ with _tf.TemporaryDirectory() as d:
             if r["part"] == "back_matter"]
     check("funding group inside support-group", rows == [("Funding", "Funded by the Example Trust.")],
           rows)
+
+# review 10: back footnotes and notes without a title get the section
+# of their statement type; a two-word custom-meta statement is read
+types = ('<article><front><article-meta><title-group><article-title>T</article-title>'
+         '</title-group><custom-meta-group><custom-meta><meta-name>Competing Interests'
+         '</meta-name><meta-value>None declared.</meta-value></custom-meta></custom-meta-group>'
+         '</article-meta></front><body><sec><title>Methods</title><p>Text.</p></sec></body>'
+         '<back><fn-group><fn fn-type="conflict"><p>The authors declare none.</p></fn>'
+         '<fn fn-type="supported-by"><p>Example Trust grant 12.</p></fn></fn-group>'
+         '<notes notes-type="data-availability"><p>Data are on Zenodo.</p></notes></back></article>')
+with _tf.TemporaryDirectory() as d:
+    p = Path(d) / "types.xml"
+    p.write_text(types, encoding="utf-8")
+    rows = [(r["section"], r["sentence"]) for r in extract_sentences_xml(p)
+            if r["part"] == "back_matter" and not r.get("is_heading")]
+    check("statement types name the section of untitled footnotes and notes",
+          ("Competing interests", "The authors declare none.") in rows
+          and ("Funding", "Example Trust grant 12.") in rows
+          and ("Data availability", "Data are on Zenodo.") in rows
+          and ("Competing Interests", "None declared.") in rows, rows)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

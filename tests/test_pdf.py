@@ -500,6 +500,14 @@ one = [dict(page=1, part="unknown", is_heading=False, sentence=t)
        for t in ("Methods: we searched.", "Methods: we coded.", "More text.")]
 mark_unheaded_abstract(one)
 check("one kind of label is not an abstract", all(r["part"] == "unknown" for r in one))
+# review 10: a run-in "Setting:" (a heading row) of a BMJ-style abstract
+# does not end it
+bmj = [dict(page=1, part="unknown", is_heading=h, sentence=t) for h, t in (
+    (False, "A Trial"), (True, "Objective:"), (False, "To test a drug."), (True, "Setting:"),
+    (False, "Two hospitals."), (True, "Results:"), (False, "The drug worked."))]
+mark_unheaded_abstract(bmj)
+check("a structured abstract label such as Setting: does not end the abstract",
+      [r["part"] for r in bmj] == ["unknown"] + ["abstract"] * 6, [r["part"] for r in bmj])
 
 from pdf_text import outline_heading, outline_key  # noqa: E402
 outline = {outline_key("Methods/design"): {2}, outline_key("Data synthesis"): set()}
@@ -700,9 +708,63 @@ check("a run-in heading is split off its line",
       and bool(searched) and searched[0]["section"] == "Data sources."
       and searched[0]["part"] == "methods" and not searched[0]["is_heading"],
       [(r["is_heading"], r["section"], r["sentence"]) for r in rrows])
+# review 10: a sentence in the running text's font followed by a sentence
+# in another font is not a run-in heading; a bold "Funding:" followed by
+# "(1) ..." is
+def plain_then_bold(x, y, head, text):
+    esc = lambda s: s.replace("(", "\\(").replace(")", "\\)")
+    return ("raw", f"BT 1 0 0 1 {x} {y} Tm /F1 10 Tf ({esc(head)}) Tj /F2 10 Tf ({esc(text)}) Tj ET")
+
+
+RUN_IN2 = [[("text", 72, 780, 12, "Methods", "bold"),
+            ("text", 72, 760, 10, "The review followed the three stages of a thematic synthesis study."),
+            ("text", 72, 746, 10, "Two reviewers worked on each stage and met to compare their work."),
+            plain_then_bold(72, 724, "We searched MEDLINE.", " In addition we searched two more sources."),
+            ("text", 72, 710, 10, "The searches were run again before the analysis to find new studies."),
+            run_in(72, 688, "Funding:", " (1) a grant from the Example Trust paid for the reviewers."),
+            ("text", 72, 674, 10, "Most of the included studies came from hospitals in three countries.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    rpdf2 = Path(tmp) / "run_in2.pdf"
+    make_layout_pdf(rpdf2, RUN_IN2)
+    rrows2 = extract_sentences(rpdf2)
+check("a plain sentence before a sentence in another font is not a heading",
+      not any(r["is_heading"] and r["sentence"].startswith("We searched") for r in rrows2),
+      [(r["is_heading"], r["sentence"]) for r in rrows2])
+check("a run-in heading before text that starts with a bracket",
+      any(r["is_heading"] and r["sentence"] == "Funding:" for r in rrows2),
+      [(r["is_heading"], r["sentence"]) for r in rrows2])
 check("a bold table label at the start of a line is not a run-in heading",
       not any(r["is_heading"] and r["sentence"].startswith("Table 2") for r in rrows),
       [(r["is_heading"], r["sentence"]) for r in rrows])
+
+# December 2026: a back-matter heading without a stop, in its own font
+# ("Funding This study ...", Springer) is split off and, in the second half
+# of the paper, starts the back matter; a bold word that is not a
+# back-matter title is not split off
+RUN_IN3 = [[("text", 72, 780, 12, "Methods", "bold"),
+            ("text", 72, 760, 10, "The review followed the three stages of a thematic synthesis study."),
+            ("text", 72, 746, 10, "Two reviewers worked on each stage and met to compare their work.")],
+           [("text", 72, 780, 12, "Conclusion", "bold"),
+            ("text", 72, 760, 10, "Nurses need more time with patients, as the included studies show."),
+            run_in(72, 738, "Funding", " This study was funded by the Example Trust for nurses."),
+            run_in(72, 716, "Nurses", " in the included studies worked in hospitals in three countries."),
+            run_in(72, 694, "Data availability", " All data are in the article and its tables.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    rpdf3 = Path(tmp) / "run_in3.pdf"
+    make_layout_pdf(rpdf3, RUN_IN3)
+    rrows3 = extract_sentences(rpdf3)
+funded = [r for r in rrows3 if r["sentence"].startswith("This study was funded")]
+check("a back-matter heading without a stop is split off and starts the back matter",
+      any(r["is_heading"] and r["sentence"] == "Funding" for r in rrows3)
+      and bool(funded) and funded[0]["section"] == "Funding" and funded[0]["part"] == "back_matter",
+      [(r["is_heading"], r["part"], r["section"], r["sentence"]) for r in rrows3])
+check("a bold word that is not a back-matter title is not split off",
+      not any(r["is_heading"] and r["sentence"] == "Nurses" for r in rrows3),
+      [(r["is_heading"], r["sentence"]) for r in rrows3])
+shared = [r for r in rrows3 if r["sentence"].startswith("All data are in the article")]
+check("a data availability heading without a stop is split off",
+      bool(shared) and shared[0]["section"] == "Data availability",
+      [(r["is_heading"], r["part"], r["section"], r["sentence"]) for r in rrows3])
 
 # Page notes in the margin: a small licence line under the running text
 # is left out; a small reference entry there is kept
@@ -711,6 +773,7 @@ NOTES = [[("text", 72, 780, 10, "The review followed the three stages of a thema
           ("text", 72, 752, 10, "The searches were run again before the analysis to find new studies."),
           ("text", 72, 738, 10, "Most of the included studies came from hospitals in three countries."),
           ("text", 72, 700, 7, "12. Smith J, Jones K, et al. Coding in reviews. J Rev. 2019;4:1-9. doi:10.1/x"),
+          ("text", 72, 74, 7, "Data are available at https://osf.io/abcde and on request."),
           ("text", 72, 60, 7, "Published under a Creative Commons licence. https://example.org/notes")]]
 with tempfile.TemporaryDirectory() as tmp:
     npdf = Path(tmp) / "notes.pdf"
@@ -718,6 +781,8 @@ with tempfile.TemporaryDirectory() as tmp:
     ntext = read_pages_and_floats(npdf)[0][0]
 check("a small licence line under the running text is left out",
       "Creative Commons" not in ntext and "Smith J, Jones K" in ntext, ntext)
+check("a small data statement with a link under the running text is kept",
+      "osf.io/abcde" in ntext, ntext)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

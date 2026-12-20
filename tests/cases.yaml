@@ -1,9 +1,9 @@
 # items: items that must match (empty means nothing may match)
 # stage, negation, rows (number of rows), uses (use of each tool): optional
-- {s: ["We used NVivo 12 for line-by-line coding."], items: [NVivo, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
-- {s: ["Line by line coding was done in ATLAS.ti."], items: [ATLAS.ti, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
-- {s: ["Descriptive themes were developed using MAXQDA."], items: [MAXQDA, "Stage 2: descriptive themes"], stage: stage_2_descriptive}
-- {s: ["Analytical themes were drafted on a whiteboard."], items: [Manual, "Stage 3: analytical themes"], stage: stage_3_analytical}
+- {s: ["We used NVivo 12 for line-by-line coding."], items: ["Term: line-by-line coding", NVivo, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
+- {s: ["Line by line coding was done in ATLAS.ti."], items: ["Term: line-by-line coding", ATLAS.ti, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
+- {s: ["Descriptive themes were developed using MAXQDA."], items: ["Term: descriptive themes", MAXQDA, "Stage 2: descriptive themes"], stage: stage_2_descriptive}
+- {s: ["Analytical themes were drafted on a whiteboard."], items: ["Term: analytical themes", Manual, "Stage 3: analytical themes"], stage: stage_3_analytical}
 - {s: ["Text was coded manually."], items: [Manual]}
 - {s: ["In the first stage of synthesis, we used Dedoose."], items: [Dedoose, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
 - {s: ["In step one of screening, we used Excel."], items: [Excel / Spreadsheet], stage: unassigned}
@@ -13,8 +13,8 @@
 - {s: ["Reporting followed the ENTREQ statement."], items: [ENTREQ]}
 - {s: ["A coding tree is provided in the supplement."], items: [Codebook / Coding tree]}
 - {s: ["We developed third-order constructs."], items: [Going beyond, Meta-ethnography terms used]}
-- {s: ["We then developed analytical themes.", "These were mapped in a thematic map."], items: [Thematic map / Model, "Stage 3: analytical themes"], stage: stage_3_analytical}
-- {s: ["Free codes were entered into NVivo; descriptive themes were charted in Excel."], items: [NVivo, Excel / Spreadsheet, "Stage 1: line-by-line coding", "Stage 2: descriptive themes"], stages: {NVivo: stage_1_line_by_line, Excel / Spreadsheet: stage_2_descriptive}}
+- {s: ["We then developed analytical themes.", "These were mapped in a thematic map."], items: ["Term: analytical themes", Thematic map / Model, "Stage 3: analytical themes"], stage: stage_3_analytical}
+- {s: ["Free codes were entered into NVivo; descriptive themes were charted in Excel."], items: ["Term: descriptive themes", NVivo, Excel / Spreadsheet, "Stage 1: line-by-line coding", "Stage 2: descriptive themes"], stages: {NVivo: stage_1_line_by_line, Excel / Spreadsheet: stage_2_descriptive}}
 - {s: ["Our nurses excel at communication."], items: []}
 - {s: ["Data were charted in a Spreadsheet."], items: [Excel / Spreadsheet]}
 - {s: ["Transcripts were typed in Microsoft Word."], items: [Word]}
@@ -28,7 +28,7 @@
 - {s: ["See the endnote for details."], items: []}
 - {s: ["Codes were listed in Google Sheets."], items: [Excel / Spreadsheet]}
 - {s: ["The third stage of synthesis went beyond the primary studies."], items: [Going beyond, "Stage 3: analytical themes"], stage: stage_3_analytical}
-- {s: ["Free codes were then grouped into descriptive themes."], items: ["Stage 1: line-by-line coding", "Stage 2: descriptive themes"], rows: 2}
+- {s: ["Free codes were then grouped into descriptive themes."], items: ["Term: descriptive themes", "Stage 1: line-by-line coding", "Stage 2: descriptive themes"], rows: 3}
 - {s: ["NVivo 12 was used to code the data."], items: [NVivo], uses: {NVivo: analysis}}
 - {s: ["Titles and abstracts were screened in Rayyan."], items: [Rayyan], uses: {Rayyan: screening}}
 - {s: ["References were managed in Zotero."], items: [Zotero], uses: {Zotero: reference_management}}
@@ -45,7 +45,7 @@
 - {s: ["NVivo was used to facilitate the synthesis."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
 - {s: ["Software supported data analysis; we used NVivo 12."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
 - {s: ["References were managed in EndNote."], items: [EndNote], uses: {EndNote: reference_management}, bases: {EndNote: stated}}
-- {s: ["Descriptive themes were developed.", "Data were managed in NVivo."], items: [NVivo, "Stage 2: descriptive themes"], uses: {NVivo: analysis}, bases: {NVivo: context}}
+- {s: ["Descriptive themes were developed.", "Data were managed in NVivo."], items: ["Term: descriptive themes", NVivo, "Stage 2: descriptive themes"], uses: {NVivo: analysis}, bases: {NVivo: context}}
 - {s: ["Data were managed in NVivo and screened in Rayyan."], items: [NVivo, Rayyan], uses: {NVivo: unassigned, Rayyan: screening}, bases: {NVivo: conflict}}
 - {s: ["We used NVivo 12 to manage and analyse data."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
 - {s: ["NVivo was used to manage data and support thematic analysis."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: stated}}
@@ -76,8 +76,8 @@
 # Tuning set fixes (profile 0.7.0), made-up sentences
 - {s: ["We coded each line of the findings."], items: ["Stage 1: line-by-line coding"]}
 - {s: ["Codes were grouped into ‘descriptive’ themes and then ‘analytical’ themes."], items: ["Stage 2: descriptive themes", "Stage 3: analytical themes"]}
-- {s: ["We developed descriptive and analytical themes."], items: ["Stage 2: descriptive themes", "Stage 3: analytical themes"]}
-- {s: ["Initial line-by-line coding was used, and codes were merged until no new codes were found."], items: ["Stage 1: line-by-line coding"], negation: false}
+- {s: ["We developed descriptive and analytical themes."], items: ["Term: analytical themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
+- {s: ["Initial line-by-line coding was used, and codes were merged until no new codes were found."], items: ["Term: line-by-line coding", "Stage 1: line-by-line coding"], negation: false}
 - {s: ["Coding was done on paper rather than in NVivo."], items: [Manual, NVivo]}
 - {s: ["Coding was done on paper rather than in software."], items: [Manual], negation: false}
 - {s: ["We did not keep a coding frame."], items: [Codebook / Coding tree], negation: true}
@@ -108,13 +108,13 @@
 - {s: ["Study details were entered into an excel spreadsheet."], items: [Excel / Spreadsheet]}
 - {s: ["We examined each line of the findings."], items: ["Stage 1: line-by-line coding"]}
 - {s: ["Two reviewers applied open codes to the text."], items: ["Stage 1: line-by-line coding"]}
-- {s: ["Descriptive and draft analytical themes were then developed."], items: ["Stage 2: descriptive themes", "Stage 3: analytical themes"]}
+- {s: ["Descriptive and draft analytical themes were then developed."], items: ["Term: analytical themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
 - {s: ["Codes were grouped into descriptive sub-themes."], items: ["Stage 2: descriptive themes"]}
 - {s: ["Interpretive themes were developed by the team."], items: ["Stage 3: analytical themes"]}
 - {s: ["A coding manual was kept."], items: [Codebook / Coding tree]}
 - {s: ["The themes were drawn as a conceptual map."], items: [Thematic map / Model]}
 - {s: ["This yields ‘third-order’ concepts not found in any single paper."], items: [Going beyond, Meta-ethnography terms used], negation: false}
-- {s: ["Line-by-line coding produced free codes without a hierarchy."], items: ["Stage 1: line-by-line coding"], negation: false}
+- {s: ["Line-by-line coding produced free codes without a hierarchy."], items: ["Term: line-by-line coding", "Stage 1: line-by-line coding"], negation: false}
 - {s: ["Coding and grouping of themes were done by hand and no software was used."], items: [Manual], negation: false}
 - {s: ["NVivo was not used."], items: [NVivo], negation: true}
 - {s: ["Abstracts identified were extracted to an EndNote database."], items: [EndNote], uses: {EndNote: reference_management}}
@@ -130,7 +130,7 @@
 - {s: ["Two reviewers created a rich picture of how the themes co-exist."], items: ["Thematic map / Model"]}
 - {s: ["The analytic themes were then developed to build a conceptual-level model of care."], items: ["Thematic map / Model", "Stage 3: analytical themes"]}
 - {s: ["The PRISMA flow diagram shows the selection of studies."], items: [PRISMA]}
-- {s: ["Line-by-line coding was done.", "The findings were extracted verbatim and imported into NVivo 9."], items: ["Stage 1: line-by-line coding", NVivo, All results / findings text], uses: {NVivo: analysis}, bases: {NVivo: context}}
+- {s: ["Line-by-line coding was done.", "The findings were extracted verbatim and imported into NVivo 9."], items: ["Term: line-by-line coding", "Stage 1: line-by-line coding", NVivo, All results / findings text], uses: {NVivo: analysis}, bases: {NVivo: context}}
 - {s: ["The text of each study was imported into NVivo 10."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: context}}  # 0.11.0 (definition a)
 - {s: ["Participant and setting details were stored as case attributes in NVivo."], items: [NVivo], uses: {NVivo: data_extraction}}
 - {s: ["Findings were extracted into Excel."], items: [Excel / Spreadsheet], uses: {"Excel / Spreadsheet": data_extraction}}
@@ -252,7 +252,7 @@
 - {s: ["Two reviewers independently screened all titles and abstracts."], items: [Independent], uses: {Independent: selection}}
 - {s: ["Two authors independently coded the findings of each study."], items: [Independent], uses: {Independent: analysis}}
 - {s: ["Disagreements about eligibility were resolved by discussion."], items: [Discussed], uses: {Discussed: selection}}
-- {s: ["The team met regularly to agree on the descriptive themes."], items: ["Stage 2: descriptive themes", Discussed], uses: {Discussed: analysis}}
+- {s: ["The team met regularly to agree on the descriptive themes."], items: ["Term: descriptive themes", "Stage 2: descriptive themes", Discussed], uses: {Discussed: analysis}}
 - {s: ["A third reviewer settled any disagreement about inclusion."], items: [Third person], uses: {Third person: selection}}
 - {s: ["Where the two reviewers disagreed about quality, another author was consulted."], items: [Third person], uses: {Third person: selection}}
 - {s: ["Disagreements about inclusion were resolved by a third reviewer; disagreements about coding were arbitrated by the senior author."], items: [Third person], uses: {Third person: "analysis|selection"}}   # two entries of one item, each at its own stage (review 0.1.0)
@@ -288,7 +288,7 @@
 - {s: ["The analysis was deductive rather than inductive."], items: [Inductive], negation: true}   # review 0.1.0: only the "without a priori" entry ignores negation
 - {s: ["Studies not reporting inductively derived data were excluded."], items: [Inductive], negation: true}
 - {s: ["We did not start from a framework but coded without any a priori codes."], items: [Inductive], negation: false}
-- {s: ["The analytical themes went beyond the content of the original studies."], items: ["Stage 3: analytical themes", Going beyond]}
+- {s: ["The analytical themes went beyond the content of the original studies."], items: ["Term: analytical themes", "Stage 3: analytical themes", Going beyond]}
 - {s: ["This produced new explanations of why carers stop."], items: [Going beyond]}
 - {s: ["Reference lists of included studies were checked for further studies."], items: []}
 - {s: ["Text was coded into existing concepts, and new concepts were created when needed."], items: []}
@@ -334,3 +334,10 @@
 - {s: ["Quality was assessed with the NOS."], items: [Newcastle-Ottawa Scale]}
 - {s: ["Time was set aside each week for reading."], items: []}
 - {s: ["We set our own assumptions aside while coding."], items: [Inductive]}
+
+- {s: ["We coded the data line by line."], items: ["Stage 1: line-by-line coding"]}
+- {s: ["The findings were coded line by line."], items: ["Stage 1: line-by-line coding", "Term: line-by-line coding"]}
+- {s: ["Analytic themes were then generated."], items: ["Stage 3: analytical themes"]}
+- {s: ["A single descriptive theme was found."], items: ["Stage 2: descriptive themes", "Term: descriptive themes"]}
+- {s: ["Line-by-line codes were made."], items: ["Stage 1: line-by-line coding"]}
+- {s: ["We did not use line by line coding."], items: ["Stage 1: line-by-line coding", "Term: line-by-line coding"], negation: true}

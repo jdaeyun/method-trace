@@ -220,7 +220,13 @@ CONDITIONS = (
 )
 
 
-def entry_lines(entry, notes, path, indent="  "):
+def negation_on(profile):
+    """False when the profile turns negation off (`negation_pattern: '(?!)'`,
+    a pattern that never matches)."""
+    return profile.get("negation_pattern") != "(?!)"
+
+
+def entry_lines(entry, notes, path, indent="  ", negation=True):
     """One dimension entry: what matches, and its conditions."""
     case = "case matters" if entry.get("case_sensitive") else "case ignored"
     out = [f"{indent}- Matches ({case}):"]
@@ -246,6 +252,7 @@ def entry_lines(entry, notes, path, indent="  "):
                    f"{rule.get('min', 3)} or more of:")
         out += pattern_block(rule["pattern"], None, indent + "  ")
     out.append(f"{indent}- Negation: " + (
+        "none in this profile (`negation_pattern` never matches)." if not negation else
         "not checked (the negation is part of the item)."
         if entry.get("ignore_negation") else
         "a negation near the match leaves the row out (see `negation_pattern`)."))
@@ -330,7 +337,7 @@ def item_lines(item, profile, notes):
             head = "Entry" if len(chosen) == 1 else f"Entry {n} of {len(chosen)}"
             out.append(f"{head}" + (f": {joined(notes[path])}" if notes.get(path) else ":"))
             out.append("")
-            out += entry_lines(entry, notes, path, "")
+            out += entry_lines(entry, notes, path, "", negation_on(profile))
             out.append("")
     else:
         out += [f"Any entry of the dimension (see {code(dimension)} under "
@@ -448,7 +455,7 @@ def other_dimensions(profile, notes, items):
             out.append(f"**{entry['name']}**" + (f": {joined(notes[path])}"
                                                  if notes.get(path) else ""))
             out.append("")
-            out += entry_lines(entry, notes, path, "")
+            out += entry_lines(entry, notes, path, "", negation_on(profile))
             out.append("")
     return out
 

@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- New draft profile `cerqual` (GRADE-CERQual reporting, December
+  2026), items in `annotation/items_cerqual.yaml`, rule book
+  `docs/rulebook_cerqual.md`: 23 items on how a qualitative evidence
+  synthesis reports its GRADE-CERQual assessments, mostly in the exact
+  words of the guidance, after the reporting questions of Wainwright et
+  al. 2023. Profile and items 0.1.0.dev0. Not evaluated.
+- Rule book: a profile with no negation (`negation_pattern: '(?!)'`)
+  says "none in this profile" for each entry, not that a negation
+  leaves the row out.
+
 - PPI rates: when every judged paper has the same reference value, the
   tool agrees with all of them and some papers are not judged, the
   `gain` column of rates_ppi.csv is empty, as for any other one-valued

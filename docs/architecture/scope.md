@@ -146,3 +146,39 @@ MethodTrace with another rule-based tool on a blind sample
 
 The word lists have not been evaluated.
 
+## GRADE-CERQual profile (draft)
+
+How a qualitative evidence synthesis reports its GRADE-CERQual
+assessments (`config/profiles/cerqual.yaml`, items in
+`annotation/items_cerqual.yaml`, rule book `docs/rulebook_cerqual.md`).
+The items follow the reporting questions of Wainwright et al. 2023
+(Health Research Policy and Systems 21:77); the item texts and word
+lists are our own.
+
+- Most items ask whether the paper uses the exact words of the guidance
+  (Lewin et al. 2015; Implementation Science series 2018): the full
+  name "GRADE-CERQual", "confidence", the component names, the levels
+  of concern ("no or very minor", "minor", "moderate", "serious"
+  concerns) and of confidence ("high", "moderate", "low", "very low"),
+  the table names "Summary of Qualitative Findings" and "Evidence
+  Profile". Other wording ("major concerns", "methodological quality",
+  "summary of findings table") is not counted; some of it is written as
+  rows with no item, for a person to read.
+- A level counts also at the end of a list ("minor, moderate or serious
+  concerns"), and also in a negative sentence: the profile has no
+  negation (`negation_pattern: '(?!)'`), since the items are about the
+  words used.
+- A component name counts only near the approach (CERQual, "component",
+  "domain", "confidence", one of the tables or another component in the
+  sentence, the sentences around it or the heading): "relevance" and
+  "coherence" are common words.
+- The whole paper is read except the references; tables count, since
+  the assessments are mostly in the Summary of Qualitative Findings and
+  the Evidence Profile. With `--supplements`, the levels and the table
+  names count in a supplementary file too (`supplements: true`).
+- The guidance is cited through the reference list
+  (`reference_pattern`) or by first author and year when the reference
+  list has the work (`pattern_if_listed`).
+- Two items are signals for a person (`person_decides`): CERQual named
+  in a section on the quality appraisal of studies, and coherence
+  described as consistency within or across studies.

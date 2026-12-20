@@ -33,6 +33,12 @@ when a paper looks wrong.
 - A back-matter heading set in the running text's font, without a stop
   ("Funding This study ..." all in one font), is not found: the
   statement stays in the section before it.
+- GRADE-CERQual profile (draft): exact words only, by design, so a
+  paper that reports the assessments in other words scores no on those
+  items; a table whose contents match a Summary of Qualitative Findings
+  or an Evidence Profile under another name is not counted (the
+  tables' columns are not checked); a supplementary file is read only
+  with `--supplements`, and a table given as a picture is missed.
 - Transparency profile (draft): English words only (a statement in
   Spanish or Portuguese is missed, and a "no funding" statement in
   those languages under a "Funding" section is counted as funding); a funder named in the acknowledgements

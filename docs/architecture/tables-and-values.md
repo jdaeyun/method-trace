@@ -42,7 +42,7 @@ of the text and tables.
     also wraps; a header of several lines without a rule (only the
     first row); tables without a caption on their page (unless
     `pdf_reading.captionless_tables`, in pdf.md).
-  - Matching in tables (decision by the user, December 2026): the
+  - Matching in tables: the
     profile key `table_text` (run.TABLE_TEXT; matcher.load_profile
     refuses other values) is `rows` (default: XML one sentence per
     `<tr>`, cells joined with " | "; PDF the table's lines as pdfium
@@ -56,26 +56,24 @@ of the text and tables.
     The bundled profile keeps `rows` and does not count tables anyway:
     every hits file identical on the check sets. With cells, the
     (paper, table, item) sets of PDF and XML agree better on pdf_e26
-    / e26 (`--all-parts`; private notes). Hits have the columns
-    `table`, `row`, `col` (matcher.COLUMNS; December 2026, decision by
-    the user): table label, and row / column of a cell (cells), the
+    / e26 (`--all-parts`). Hits have the columns
+    `table`, `row`, `col` (matcher.COLUMNS; December 2026): table label, and row / column of a cell (cells), the
     row of an XML table (rows), the table only (PDF lines); empty for
     text. The readers put them on the sentence dicts; matcher.hit_row
     takes them from the Paper (paper.CELL_FIELDS). An XML table
     without a label is named "Table (no label: SECTION)", from the
     second in a paper "Table (no label 2: SECTION)" (xml_text
-    `table_name`; decision by the user, December 2026), in hits,
+    `table_name`), in hits,
     tables.csv and values.csv; the section column stays the section. Bundled hits
     identical apart from the new columns.
-- Values (`src/values.py`, decision by the user, December 2026; design
-  agreed in the private notes): the tool takes numbers out and does no
+- Values (`src/values.py`, December 2026): the tool takes numbers out and does no
   statistics. Profile key `values`: entries with name, pattern (or
   phrases, expanded by phrases.expand_phrases), parts (default all but
   references), window (4 words), decimal_comma (false);
   matcher.load_profile checks them (`check_values`). batch writes
   values.csv (VALUE_COLUMNS) when the profile has values; run.run
   takes `values=[]` (and then reads tables too); run.py --values.
-  Rules agreed with the user: the first number after the name in the
+  Rules: the first number after the name in the
   same clause (clause_delimiters), at most `window` words between;
   numbers before the name are not taken; other name matches and
   numbered citations "[27]" are masked (but not two whole numbers in
@@ -88,7 +86,7 @@ of the text and tables.
   hyphen with no space on either side) are ranges (value empty). `relation` = a
   comparison sign right before the number, or words before it given as
   the sign (`RELATION_WORDS`: "greater than" >, "at least" >=, "no more
-  than" <=, "approximately" ~; December 2026, decision by the user);
+  than" <=, "approximately" ~; December 2026);
   the relation's words do not count in `window`. Between the sign (or
   words) and the number may stand any spaces and numbered citations
   ("I2 >=   50%", "I2 < [12] 50%"; December 2026, code review: the sign

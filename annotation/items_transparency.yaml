@@ -1,5 +1,4 @@
-# Items for the transparency profile (draft, December 2026). Agreed with
-# the user (19 December 2026) for a comparison with rtransparency on a
+# Items for the transparency profile (draft, December 2026), for a comparison with rtransparency on a
 # blind sample: each indicator is about the paper's own study, and the
 # whole paper is read (back matter and front-matter notes included).
 # Fields as in annotation/items.yaml. The word lists are in
@@ -52,7 +51,7 @@ items:
   label: Registration
   reported_if: The paper says its own protocol or study was registered (trial
     registry id, PROSPERO, OSF registration), or gives the registry id of the
-    trial it analyses (decision by the user, December 2026).
+    trial it analyses.
   not_if: Only citing a registered trial of others as background.
   tool_output: dimension registration
   match:
@@ -63,7 +62,7 @@ items:
   label: Data shared
   reported_if: The data of this study are available in a repository or under
     an accession number, in a supplement, or stated to be in the article or its
-    supplements (decision by the user, December 2026).
+    supplements.
   not_if: '"On reasonable request", "available from the authors", or no
     statement.'
   tool_output: dimension data_sharing

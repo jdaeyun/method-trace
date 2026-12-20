@@ -16,7 +16,7 @@ stages_as_items: true
 include_parts: [methods, unknown]
 
 # Also keep hits of a dimension in sections whose title matches its
-# pattern, whatever the part (decision by the user, 0.1.0): checking by
+# pattern, whatever the part: checking by
 # several people is often reported only in the authors' contributions
 # ("AB and CD screened the studies independently"), more so with CRediT
 # statements. Also numbered ("5. Authors' contributions"), "CRediT author
@@ -72,7 +72,7 @@ stages:
   - id: stage_3_analytical
     name: "Stage 3: analytical themes"
     exact_patterns:
-      # "interpretive themes" count (decision by the user, evaluation round 1)
+      # "interpretive themes" count
       # revision 2: one word between ("analytical overarching themes")
       - '\b(analytic(al)?|interpret(ive|ative))[\u2018\u2019\u201C\u201D"'']?\s+([\w-]+\s+)?(sub-?)?themes?\b'
       # revision 2: "go beyond" in quotation marks, and beyond the data,
@@ -136,7 +136,7 @@ scope_rules:
   # not use NVivo, Atlas.ti, and MAXQDA" (all negated). Separate from
   # clause_delimiters, so the use of a tool does not change. " and "
   # without a comma: "No language limits were applied and Covidence was
-  # used" (no cell changed on the check sets; kept by the user).
+  # used" (no cell changed on the check sets).
   negation_breaks: [", and ", ", but ", ", so ", " and "]
   negation_break_clause: '\b(was|were|is|are|been|had|has|have|did|does|do|could|would|will|should|can|may|might|must|we|they|it|\w{3,}ed)\b'
   # A generic use word ("support", "facilitate") followed by a specific one
@@ -160,7 +160,7 @@ tool_definition_pattern: '\bis\s+a\s+(?:web-based\s+|free\s+|online\s+)?(?:[\w-]
 use_dimensions: [tools, checking]
 # A dimension can take its use from its own word list instead of
 # tool_uses (0.1.0): checking by several people is placed at the
-# selection or the analysis stage (items.yaml, decision by the user)
+# selection or the analysis stage (items.yaml)
 use_vocabularies:
   checking: checking_stages
 # Word lists whose section heading comes before the sentences around the
@@ -212,7 +212,7 @@ tool_uses:
       - "theme/themes/thematic"
       - "synthes*"
   # Taking the findings (or the text) of the studies into a tool names no
-  # step by itself (decision by the user, 0.9.2): the step comes from the
+  # step by itself: the step comes from the
   # sentences around it (coding there: analysis, use_basis context);
   # otherwise analysis too since revision 2 (default_use below; other
   # steps around it do not count). The phrase also hides the use words inside
@@ -221,7 +221,7 @@ tool_uses:
     neutral: true
     # coding in any sentence around it wins over a nearer extraction word
     context_prefers: analysis
-    # revision 2 (definition a, decision by the user): findings taken into
+    # revision 2 (definition a): findings taken into
     # software are analysis. Also quotations, themes, "These were
     # entered", "copied ... and uploaded into". If no sentence around it
     # names a step, the use is still analysis (default_use), use_basis
@@ -263,7 +263,7 @@ tool_uses:
     patterns:
       - '\b(relevant\s+(to|for)|for\s+the\s+purposes?\s+of|to\s+inform|needed\s+for|useful\s+for)\s+(the\s+)?(later\s+|subsequent\s+)?(data\s+)?(synthes\w+|analys\w+)\b'
   # Keeping a record of the work: tracking decisions or studies, logs,
-  # audit trails, reflexive journals (profile 0.8.0, decision by the user).
+  # audit trails, reflexive journals (profile 0.8.0).
   # Not a step of the review, but a stated use. "Memo" is left out: memos
   # are often part of the analysis.
   - id: record_keeping
@@ -282,8 +282,7 @@ tool_uses:
       - "audit trail/trails"
       - "reflexive/reflective/research/researcher/field journal/journals/diary/diaries/notes"
       - "decision record/records/trail/trails"
-      # "all decisions were documented using EPPI-Reviewer" (decision by the
-      # user, evaluation round 1: record keeping, not screening)
+      # "all decisions were documented using EPPI-Reviewer" (record keeping, not screening)
       - "documented using/in/with/on"
       - "documented by means of"
   # Words that name no step of the review. If one of these is the nearest
@@ -303,8 +302,8 @@ tool_uses:
       - "aid/aided/aids"
       - "handle/handled/handles/handling"
 
-# The stage of a check by several people (dimension checking; 0.1.0,
-# decision by the user: two stages). Selection = screening, data
+# The stage of a check by several people (dimension checking; 0.1.0:
+# two stages). Selection = screening, data
 # extraction and quality appraisal; analysis = coding, developing themes,
 # synthesis, writing the findings and assessing confidence (CERQual).
 # Same rules as tool_uses: the nearest word wins (clause, sentence,
@@ -376,7 +375,7 @@ dimensions:
     - {name: DistillerSR, phrases: ["DistillerSR", "Distiller SR"]}
     - {name: Abstrackr, phrases: ["Abstrackr"]}
     - {name: ASReview, phrases: ["ASReview"]}
-    # revision 2: names missed in round 2, and the user's list of tools
+    # revision 2: names missed in round 2, and a list of tools
     # seen since 2016 (RevMan and SPSS left out: quantitative part).
     # Names that are also words need a strict form.
     - {name: HyperRESEARCH, phrases: ["HyperRESEARCH", "Hyper RESEARCH"]}
@@ -424,7 +423,7 @@ dimensions:
     - name: ENTREQ
       phrases: ["ENTREQ", "Enhance/Enhancing/Enhanced Transparency in/of [the] Reporting [of] [the] Synthesis of Qualitative Research"]
       # In a supplementary file, ENTREQ counts only when the file is the
-      # ENTREQ checklist (decision by the user, December 2026): its title
+      # ENTREQ checklist: its title
       # at the start of the sentence ("S1 Table - ENTREQ Checklist",
       # "ENTREQ statement.", "S2 Table. Enhancing transparency in
       # reporting the synthesis of qualitative research checklist",
@@ -434,7 +433,7 @@ dimensions:
       # ("Enhancing the transparency ...: the ENTREQ statement.").
       supplement_pattern: '^\W*(S\d+\s+)?((Supplementary|Additional|Online)\s+)?((Table|File|Appendix|Material)\s*S?\d*\s*[.:\u2013-]?\s*)?(the\s+)?(ENTREQ\b[^.]{0,80}?\b(checklist|statement)\b|Enhanc\w*\s+(the\s+)?transparency\s+(in|of)\s+(the\s+)?reporting[^.]{0,80}?\bchecklist\b)|^\W*Reporting\s+according\s+to\s+the\b[^.]{0,40}(ENTREQ|Enhanc\w*\s+transparency)'
     # PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited
-    # (profile 0.10.0, decision by the user: some reviews cite only PRISMA)
+    # (profile 0.10.0: some reviews cite only PRISMA)
     - name: PRISMA
       # revision 2: final \b ("prismatic"); not PRISMA named only by
       # analogy, nor a PICO(S) framework cited to a PRISMA paper
@@ -442,8 +441,7 @@ dimensions:
       reference_pattern: '\b(PRISMA|Preferred\s+reporting\s+items\s+for\s+systematic\s+review)'
       unless: '\banalogous\s+to\b|\bPICOS?\s+(framework|format|criteria|tool|model)\b(?![^.;]*\bPRISMA\b)'
       # In a supplementary file, PRISMA counts only when the file is a
-      # PRISMA checklist or flow diagram (decision by the user, December
-      # 2026): a title or caption that starts the sentence ("S1 Table.
+      # PRISMA checklist or flow diagram: a title or caption that starts the sentence ("S1 Table.
       # PRISMA 2009 Checklist", "Figure S1 PRISMA diagram of study
       # flow", "PRISMA standards checklist"), or the source line printed
       # under the checklist ("From: Moher D, Liberati A, ..."; PRISMA
@@ -452,7 +450,7 @@ dimensions:
       # 1 Prisma Flowchart"), nor PRISMA named in a table of the
       # included studies or a reference list.
       supplement_pattern: '^\W*(S\d+\s+)?((Supplementary|Additional|Online)\s+)?((Table|File|Appendix|Figure|Fig\.?|Material)\s*S?\d*\s*[.:\u2013-]?\s*)?((A|The)\s+)?PRISMA([\s-]\w+){0,3}?\s+(checklist|flow\s*(diagram|chart)|flowchart|diagram)\b|^\W*From:\s+(Moher\s+D|Page\s+MJ)\b'
-  # Protocol registration (profile 0.10.0, decision by the user)
+  # Protocol registration (profile 0.10.0)
   registration:
     # revision 2: final \b ("prosperous"); not PROSPERO searched for
     # ongoing reviews
@@ -472,7 +470,7 @@ dimensions:
       pattern: '\b(protocol\s+(?:[\w-]+\s+){0,5}?(was\s+|is\s+|has\s+been\s+)?(prospectively\s+|previously\s+)?(registered|published)|review\s+(was\s+|is\s+|has\s+been\s+)?(prospectively\s+|previously\s+)?registered|(registered|published)\s+protocol|(registered|published)\s+(and\s+(registered|published)\s+)?(a|the|our)\s+([\w-]+\s+){0,2}protocol|registration\s+(number|no\.?|ID))\b'
       unless: '\bnot\s+(been\s+)?(prospectively\s+)?(registered|published)\b'
   # Checklists or criteria used to appraise the included studies (profile
-  # 0.10.0, decision by the user). Named, or cited by number where the
+  # 0.10.0). Named, or cited by number where the
   # reference list has the work. GRADE-CERQual is in assessments.
   appraisal_tools:
     - name: CASP
@@ -567,7 +565,7 @@ dimensions:
     - name: Dixon-Woods et al. prompts
       pattern: '\bDixon-?Woods\b[^.;]{0,30}?\b2004\b'
       reference_pattern: '\bThe\s+problem\s+of\s+appraising\s+qualitative\s+research'
-  # How the appraisal was used (profile 0.10.0, decision by the user;
+  # How the appraisal was used (profile 0.10.0;
   # expected to be "evidence shown, a person decides")
   appraisal_use:
     # profile 0.10.1 (tuning papers): "rated low ... excluded", "included
@@ -625,7 +623,7 @@ dimensions:
     - name: Codebook / Coding tree
       pattern: '\b(code[\s-]?books?|coding\s+(trees?|frameworks?|frames?|matrix|matrices|schemes?|manuals?|dictionar(y|ies)|lists?|systems?|structures?)|(hierarchical\s+)?tree\s+(structures?|forms?)|bank[\u201C\u201D"'']?\s+of\s+codes|code\s+banks?|lists?\s+of\s+codes)\b'
       unless: '\b(excluded|included)\s+(studies|papers|articles)\s+(which|that)\b'
-    # 0.9.2 (decision by the user): diagrams of the themes, "rich picture",
+    # 0.9.2: diagrams of the themes, "rich picture",
     # "build/develop a ... model". Not a flow diagram (PRISMA); "model" alone
     # is too common.
     # revision 2: "thematic schema", "thematic mapping", "visualise the
@@ -635,7 +633,7 @@ dimensions:
     # Confidence in the findings of the synthesis
     - {name: GRADE-CERQual, phrases: ["[GRADE] CERQual", "GRADECERQual", "Confidence in the Evidence from Reviews of Qualitative research"]}
   # Other synthesis or analysis methods named, or their key sources cited
-  # (profile 0.10.0, decision by the user): the border with thematic
+  # (profile 0.10.0): the border with thematic
   # synthesis. "Also names or cites", not "mixes": a person decides what
   # the paper did with it.
   other_methods:
@@ -694,8 +692,7 @@ dimensions:
       unless_list: *design_list
       phrases: ["grounded theory", "Glaser and/& Strauss", "Strauss and/& Corbin", "Charmaz"]
       reference_pattern: '\b(The\s+discovery\s+of\s+grounded\s+theory|Basics\s+of\s+qualitative\s+research|Constructing\s+grounded\s+theory)'
-  # What was synthesised (draft, profile 0.1.0; decision by the
-  # user, December 2026): evidence for a person first. Categories:
+  # What was synthesised (draft, profile 0.1.0): evidence for a person first. Categories:
   # all results / findings text; participant quotes only; authors'
   # interpretations only; quotes and interpretations; not stated (see
   # annotation/items.yaml, group synthesised_data).
@@ -707,8 +704,7 @@ dimensions:
     - name: Authors' interpretations
       pattern: '\b(study\s+|primary\s+|original\s+)?authors?[\x27\u2019]?\s+(own\s+)?(interpretations?|observations|analys[ie]s|descriptions|themes|concepts|explanations)\b|\bsecond[- ]order\s+(constructs?|interpretations?|data)\b|\binterpretations?\s+(of|by)\s+the\s+(study\s+|primary\s+|original\s+)?(authors|researchers)\b'
 
-  # Checking by several people (0.1.0; items.yaml check_*, decision by
-  # the user): what was done, by stage. The stage is the use
+  # Checking by several people (0.1.0; items.yaml check_*): what was done, by stage. The stage is the use
   # (checking_stages): selection or analysis. Evidence for a person until
   # measured on the 2021-2025 sample.
   checking:

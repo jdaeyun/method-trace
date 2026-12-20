@@ -36,8 +36,7 @@ when a paper looks wrong.
   missed; a Zenodo or figshare DOI given for code alone is also counted
   as data shared.
 - Not done yet in the tool: OCR of scanned PDFs, figures and table
-  images (only corpus/media_text.py, for checking; on hold, decision by
-  the user, December 2026). Supplements are read (batch --supplements)
+  images (only corpus/media_text.py, for checking; on hold). Supplements are read (batch --supplements)
   but only as a flag for a person; XML supplements (Elsevier mmc1.xml)
   and images are not read (a PRISMA flow diagram given only as an image
   is missed), and the browser viewer shows supplement hits only for

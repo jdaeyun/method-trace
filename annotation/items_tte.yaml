@@ -1,5 +1,5 @@
-# Items for the target trial emulation profile (draft, December 2026).
-# Agreed with the user (19 December 2026): objective items only; the
+# Items for the target trial emulation profile (draft, December 2026):
+# objective items only; the
 # Methods only (and tables cited from them, such as the protocol table);
 # the Results are not compared with the protocol. Fields as in
 # annotation/items.yaml. The word lists are in
@@ -37,8 +37,7 @@ items:
   label: Target trial protocol given as a table
   reported_if: A table cited from the Methods sets out the target trial protocol,
     or its components next to their emulation ("Specification and emulation of
-    the target trial"). A supplementary table counts when the Methods point to it
-    (decision by the user, December 2026).
+    the target trial"). A supplementary table counts when the Methods point to it.
   not_if: A table of baseline characteristics or results of the emulated trial.
   tool_output: dimension protocol_table
   match:
@@ -145,7 +144,7 @@ items:
   reported_if: 'A method used to deal with confounding is named: inverse probability
     weighting, g-formula or g-estimation, propensity scores, matching, cloning-censoring-weighting,
     targeted maximum likelihood, standardisation or regression adjustment. One grouped
-    item (decision by the user, December 2026).'
+    item.'
   not_if: Confounding only discussed as a limitation.
   tool_output: dimension confounding
   match:
@@ -202,8 +201,7 @@ items:
   label: Code or data availability
   reported_if: The paper says whether its analysis code or data are available,
     in the Methods or in a data / code availability section (that section is
-    read for this item although it is outside the Methods; decision by the user,
-    December 2026).
+    read for this item although it is outside the Methods).
   tool_output: dimension availability
   match:
     dimension: availability

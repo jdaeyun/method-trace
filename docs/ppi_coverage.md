@@ -5,8 +5,7 @@ sample of papers judged by hand (prediction-powered inference, PPI++;
 see `docs/architecture/outputs.md`). This page checks how often its 95%
 interval holds the true rate, and how much narrower it is than the
 interval from the judged papers alone, on a sample where every paper has
-a reference value. Publishing these numbers was a decision by the user
-(December 2026).
+a reference value.
 
 **These numbers are optimistic.** The sample is the development sample
 of the transparency profile: its rules were written and revised on these

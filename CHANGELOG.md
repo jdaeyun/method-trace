@@ -7,8 +7,14 @@ versions.
 
 ## Unreleased
 
-Documentation and rule-book wording only; no rule changed and no
-hit, judgement or rate changed.
+- PPI rates: when every judged paper has the same reference value, the
+  tool agrees with all of them and some papers are not judged, the
+  `gain` column of rates_ppi.csv is empty, as for any other one-valued
+  sample (both intervals are the sample's Wilson interval). Before, the
+  variance floor made it 0.0000.
+
+Otherwise documentation and rule-book wording only; no rule changed and
+no hit or judgement changed.
 
 - README: install from PyPI first (`pipx install methodtrace`, with
   the `annotation` extra for the workbook commands); a table of the
@@ -43,7 +49,8 @@ hit, judgement or rate changed.
   change were removed from these docs (they are kept here).
 - Comments: profile YAML comments without revision history (versions
   unchanged); the workbook's outside_methods text.
-- `src/version.py` 0.2.2.dev0 (the rule-book output changed).
+- `src/version.py` 0.2.2.dev0 (the rule-book output and the PPI `gain`
+  column changed).
 
 ## 0.2.1 - 2026-12-20
 

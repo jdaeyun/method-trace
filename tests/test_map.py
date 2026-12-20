@@ -485,6 +485,13 @@ check("ppi: no disagreement gives the 1/n^2 floor and a width near that of one d
       (_agree, _one_dis))
 check("ppi: the floor does not apply to a one-valued sample (Wilson interval)",
       not _none["floor"], _none)
+# every judged paper the same and the tool agreeing on all of them, with
+# unjudged papers: the floor raises the variance, but both intervals are
+# the Wilson interval, so there is no gain to give (None, not 0)
+_same_agree = ppi_mean([(0, 0)] * 25, [0] * 900 + [1] * 30)
+check("ppi: one-valued sample with the tool agreeing gives no gain",
+      _same_agree["wilson"] and _same_agree["gain"] is None and not _same_agree["floor"],
+      _same_agree)
 from ppi import dsl_rows  # noqa: E402
 _rows_d, _head_d, _ = dsl_rows([dict(paper_id="P1", a="1")], ["a"], {"P1": {"a": "1"}},
                                {"P1": dict(paper_id="P1", sample_prob="0.5", a="x", year="2020")},

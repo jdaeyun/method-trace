@@ -36,7 +36,7 @@ of the text and tables.
     (`continue_table`). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 127 of 130 tables; XML body cells
     with the same text 75%, also same heading and row label 61%,
-    inside a larger PDF cell 13% (tuning numbers, December 2026).
+    inside a larger PDF cell 13%.
     Known limits: tables as pictures; narrow column gaps that pieces
     cross; long wrapped cells with no spacing and a first column that
     also wraps; a header of several lines without a rule (only the
@@ -57,16 +57,15 @@ of the text and tables.
     every hits file identical on the check sets. With cells, the
     (paper, table, item) sets of PDF and XML agree better on pdf_e26
     / e26 (`--all-parts`). Hits have the columns
-    `table`, `row`, `col` (matcher.COLUMNS; December 2026): table label, and row / column of a cell (cells), the
+    `table`, `row`, `col` (matcher.COLUMNS): table label, and row / column of a cell (cells), the
     row of an XML table (rows), the table only (PDF lines); empty for
     text. The readers put them on the sentence dicts; matcher.hit_row
     takes them from the Paper (paper.CELL_FIELDS). An XML table
     without a label is named "Table (no label: SECTION)", from the
     second in a paper "Table (no label 2: SECTION)" (xml_text
     `table_name`), in hits,
-    tables.csv and values.csv; the section column stays the section. Bundled hits
-    identical apart from the new columns.
-- Values (`src/values.py`, December 2026): the tool takes numbers out and does no
+    tables.csv and values.csv; the section column stays the section.
+- Values (`src/values.py`): the tool takes numbers out and does no
   statistics. Profile key `values`: entries with name, pattern (or
   phrases, expanded by phrases.expand_phrases), parts (default all but
   references), window (4 words), decimal_comma (false);
@@ -86,21 +85,19 @@ of the text and tables.
   hyphen with no space on either side) are ranges (value empty). `relation` = a
   comparison sign right before the number, or words before it given as
   the sign (`RELATION_WORDS`: "greater than" >, "at least" >=, "no more
-  than" <=, "approximately" ~; December 2026);
+  than" <=, "approximately" ~);
   the relation's words do not count in `window`. Between the sign (or
   words) and the number may stand any spaces and numbered citations
-  ("I2 >=   50%", "I2 < [12] 50%"; December 2026, code review: the sign
-  was looked for in the 4 characters before the number only). An "=" is not read as the sign when it is the second half of
+  ("I2 >=   50%", "I2 < [12] 50%"). An "=" is not read as the sign when it is the second half of
   "<=" or ">=" and the search window starts between the two
-  characters (code review 9). Tables: from the cells (whatever
+  characters. Tables: from the cells (whatever
   table_text says), a body cell whose heading, row label (not for the
   first column) or own text has the name (a numbered citation in the
-  cell, "[12] 75", is not its value, as in the text; December 2026,
-  code review); sentence rows from table
+  cell, "[12] 75", is not its value, as in the text); sentence rows from table
   cells are marked `in_table` (xml_text, pdf_text float_rows; notes and
   captions are not) and skipped in the text. Which analysis a value
-  belongs to is not guessed. In the export JSON (schema 2) and the
-  viewer since December 2026. The rule book
+  belongs to is not guessed. Values are in the export JSON (schema 2)
+  and the viewer. The rule book
   has a "Values taken out" section. Known limits: superscript citations
   without brackets ("statistic 32.") are taken as values (PDF: not with `pdf_reading.superscripts`); values only
   in figures (forest plots as pictures) are out of reach.

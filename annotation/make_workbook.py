@@ -159,7 +159,7 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
         ("outside_methods", "yes when the item is reported only outside the Methods "
                             "heading (e.g. described only under Results, or "
                             "only in the abstract). Then reported = no: the scope is the "
-                            "section headed Methods (decision by the user). This lets us "
+                            "section headed Methods. This lets us "
                             "count what the scope leaves out."),
         ("page, section", "Where you found it: PDF page number (if you read a PDF) and "
                           "the nearest heading."),

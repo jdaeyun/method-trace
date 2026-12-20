@@ -43,7 +43,9 @@ path to this `examples` folder.
        methodtrace compare reference.xlsx out/hits/*.csv --papers out/papers.csv --out disagreements.csv --results results.csv
 
    `disagreements.csv` lists the cells where the tool and the reference
-   differ: here only example_d (tool_analysis, stage_1, stage_2, all FN).
+   differ, one row per item and mode: here only example_d, four rows,
+   all FN (tool_analysis twice, lenient and strict, then stage_1 and
+   stage_2).
    `results.csv` has recall, precision and specificity for each item.
    Four papers are far too few for real numbers; the tool needs at least
    30 reference positives per item before it judges the item on its own.
@@ -53,7 +55,15 @@ path to this `examples` folder.
        methodtrace map out/paper_item_table.csv --papers out/papers.csv --out map
 
    Without measured accuracy (`--accuracy`), `map/rates.csv` gives raw
-   rates only, with the note "no accuracy given".
+   rates only, with the note "no accuracy given: raw rate only".
+
+5. Read the results closely in a browser:
+
+       methodtrace export out --html review.html
+
+   `review.html` opens by double-click and shows, by paper or by item,
+   the tool's judgement and the sentences behind it. It holds sentences
+   from the papers (here made up).
 
 On Windows, if the shell does not expand `out/hits/*.csv`, name the four
 files (`out/hits/example_a.csv` and so on).

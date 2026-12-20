@@ -87,6 +87,9 @@ with tempfile.TemporaryDirectory() as tmp:
           rates["tool_screening"]["found"] == "2" and rates["tool_screening"]["papers"] == "4",
           rates.get("tool_screening"))
 
+    code, out = run(tmp, CLI, "export", "out", "--html", "review.html")
+    check("export wrote the viewer page", code == 0 and (tmp / "review.html").is_file(), out)
+
     # a reference file naming a paper that is not in the workbook is refused
     (tmp / "bad.yaml").write_text("example_x:\n  stage_1: yes\n", encoding="utf-8")
     code, out = run(tmp, EX / "fill_workbook.py", "reference.xlsx", "bad.yaml")

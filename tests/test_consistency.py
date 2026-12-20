@@ -1,7 +1,7 @@
 """Check that each items file and its profile agree (annotation/items.yaml
 with thematic_synthesis, annotation/items_tte.yaml with
 target_trial_emulation, annotation/items_transparency.yaml with
-transparency): every `match` must name a dimension, item or use
+transparency, annotation/items_cerqual.yaml with cerqual): every `match` must name a dimension, item or use
 that exists in the profile. Run after changing either file."""
 import sys
 from pathlib import Path
@@ -15,7 +15,8 @@ from judge import match_problems  # noqa: E402
 
 PAIRS = [("config/profiles/thematic_synthesis.yaml", "annotation/items.yaml"),
          ("config/profiles/target_trial_emulation.yaml", "annotation/items_tte.yaml"),
-         ("config/profiles/transparency.yaml", "annotation/items_transparency.yaml")]
+         ("config/profiles/transparency.yaml", "annotation/items_transparency.yaml"),
+         ("config/profiles/cerqual.yaml", "annotation/items_cerqual.yaml")]
 checks = []
 for profile_file, items_file in PAIRS:
     print(f"-- {items_file} against {profile_file}")

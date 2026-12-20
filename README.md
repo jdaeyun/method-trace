@@ -48,6 +48,9 @@ the other items, the sentences are shown and a person decides.
 > corrected rates (`methodtrace map --ppi`) behave on that development sample:
 > [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md)
 > (optimistic numbers).
+> The draft GRADE-CERQual profile has not been evaluated: its word lists
+> were written on development papers only; an evaluation sample of
+> 2021-2025 reviews is being prepared.
 > Changes are listed in [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
 
 ## Install
@@ -84,15 +87,15 @@ it is on main. Running the scripts from the repository, and the tests:
     methodtrace upgrade-workbook standard.xlsx standard_new.xlsx
 
 A profile can be named (`thematic_synthesis`, `target_trial_emulation`,
-`transparency`: the bundled ones) or given as a YAML file. Each command
+`transparency`, `cerqual`: the bundled ones) or given as a YAML file. Each command
 takes the options described below (`methodtrace COMMAND --help`).
 
 > **Profiles other than thematic synthesis: give `--items`.** `batch`
 > and `rulebook` take the items file the profile names. `export`,
 > `map`, `workbook`, `compare` and `upgrade-workbook` do not know the
 > profile and use `items.yaml` (thematic synthesis) unless told
-> otherwise: add `--items items_transparency` or `--items items_tte`
-> (see the table below), or their items and tiers will not match.
+> otherwise: add `--items items_transparency`, `--items items_tte` or
+> `--items items_cerqual` (see the table below), or their items and tiers will not match.
 
 ## Profiles
 
@@ -100,6 +103,7 @@ takes the options described below (`methodtrace COMMAND --help`).
 |---|---|---|---|---|
 | `thematic_synthesis` | `items` (default) | first profile; tuned, new-paper evaluation planned | Methods; authors' contributions (checking by several people); figures cited from the Methods | [rulebook.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook.md) |
 | `target_trial_emulation` | `items_tte` | draft, on hold | Methods; figures and tables cited from the Methods; data / code availability sections | [rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md) |
+| `cerqual` | `items_cerqual` | draft; not evaluated, evaluation sample being prepared | the whole paper but the references, tables included; supplements with `--supplements` (levels and table names) | [rulebook_cerqual.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_cerqual.md) |
 | `transparency` | `items_transparency` | draft; tuned on a development sample, blind sample being labelled | the whole paper but title, keywords and references, back matter and front-matter statements included; figure captions (guidelines only) | [rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md) |
 
 **Thematic synthesis** (the first profile; Thomas & Harden 2008). The rules
@@ -138,6 +142,23 @@ have not been evaluated:
     methodtrace batch transparency papers/ --out results/
 
 Its rule book is [docs/rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md).
+
+**GRADE-CERQual** (draft): how a qualitative evidence synthesis
+reports its GRADE-CERQual assessments, mostly in the exact words of the
+guidance (Lewin et al. 2015; the Implementation Science series, 2018).
+The items follow the reporting questions of Wainwright et al. (2023,
+Health Research Policy and Systems 21:77): the approach named (and in
+the title or abstract), the guidance cited, "confidence" used, the four
+components, the four levels of concern and of confidence, and the
+Summary of Qualitative Findings and Evidence Profile tables named; two
+signals for a person (CERQual named under quality appraisal; coherence
+described as consistency across studies). It reads the whole paper but
+the references, tables included, and counts a word also in a negative
+sentence ("no or very minor concerns" is a level). Not evaluated:
+
+    methodtrace batch cerqual papers/ --out results/ --supplements supplements/
+
+Its rule book is [docs/rulebook_cerqual.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_cerqual.md).
 
 ### Writing rules as phrases
 
@@ -621,7 +642,8 @@ paper and item; the items are in `annotation/items.yaml`):
 
     methodtrace workbook annotation_data/standard.xlsx paper1.pdf paper2.pdf
 
-For another profile, add `--items items_tte` or `--items items_transparency`
+For another profile, add `--items items_tte`, `--items items_transparency`
+or `--items items_cerqual`
 (and the same `--items` to `compare` and `upgrade-workbook`).
 
 Filled workbooks hold your judgements and notes about papers. Keep them in

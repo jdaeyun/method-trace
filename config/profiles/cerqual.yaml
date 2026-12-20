@@ -1,0 +1,140 @@
+profile_name: "GRADE-CERQual reporting (whole paper)"
+# Draft: how qualitative evidence syntheses report their GRADE-CERQual
+# assessments, item by item in the exact words of the published guidance
+# (Lewin et al. 2015, PLOS Medicine; the Implementation Science series,
+# 2018). The items follow the reporting questions of Wainwright et al.
+# 2023 (Health Research Policy and Systems 21:77); the item texts and the
+# word lists are our own. Not evaluated yet.
+version: "0.1.0.dev0"
+items: items_cerqual.yaml
+
+# The whole paper except the references: the assessments are mostly in
+# the Results and in tables (Summary of Qualitative Findings, Evidence
+# Profile), often in a supplementary file.
+include_parts: [title, abstract, keywords, introduction, methods, results, discussion,
+                back_matter, tables_figures, other, unknown]
+
+scope_rules:
+  lookback_sentences: 1
+  lookahead_sentences: 1
+  allow_heading_scope: true
+  clause_delimiters: [";"]
+  negation_window: 5
+
+# The items are about the words used, not about what was done: a word
+# counts even in a negative sentence ("no or very minor concerns" is
+# itself a level of concern). So no negation.
+negation_pattern: '(?!)'
+
+# Not used (no stages or tool uses), but read by the matcher
+ordinal_context: '(?!)'
+
+dimensions:
+  # The approach named, in any form
+  naming:
+    # "CERQual", "GRADE-CERQual", "GRADE CERQual", "GRADECERQual"
+    - name: CERQual named
+      pattern: '(?<![a-z])CERQual\b|\bGRADECERQual\b'
+    # The full name of the approach since 2018
+    - name: GRADE-CERQual named
+      pattern: '\bGRADE[\s\-‐‑–—]*CERQual\b'
+
+  # The guidance cited: the reference list has the work, and the text
+  # cites it (by number, by xref, or by the first author and year)
+  guidance:
+    - name: "Implementation Science series (2018)"
+      pattern: '(?!)'
+      reference_pattern: '\bApplying\s+GRADE[\s\-‐‑–—]*CERQual\s+to\s+qualitative\s+evidence\s+synthesis\s+findings'
+      pattern_if_listed: '\b(Lewin|Munthe[\s\-‐‑–—]*Kaas|Colvin|Glenton|Noyes|Booth)\s*(\(\s*)?(et\s+al\.?\s*)?,?\s*\(?2018[a-z]?\b'
+    - name: "Lewin et al. 2015"
+      pattern: '(?!)'
+      reference_pattern: '\bUsing\s+qualitative\s+evidence\s+in\s+decision\s+making\s+for\s+health\s+and\s+social\s+interventions'
+      pattern_if_listed: '\bLewin\s*(\(\s*)?(et\s+al\.?\s*)?,?\s*\(?2015[a-z]?\b'
+
+  # The words of the approach
+  words:
+    # "confidence in the (review) findings", or "confidence" in a sentence
+    # that names CERQual; not the words of its name ("Confidence in the
+    # Evidence from Reviews of Qualitative research")
+    - name: Confidence used
+      pattern: '\bconfidence\s+in\s+(the\s+|each\s+|these\s+|our\s+|all\s+)?(individual\s+)?(review\s+|synthesis\s+|synthesi[sz]ed\s+|qualitative\s+)?(findings?|evidence\s+from\s+the\s+review)\b(?!\s+(of|from)\s+reviews\s+of\s+qualitative)'
+    # the same item, by a second rule
+    - name: Confidence used
+      pattern: '\bconfidence\b(?!\s+in\s+the\s+evidence\s+from\s+reviews)(?=[^.;]*CERQual)|CERQual\b[^.;]*\bconfidence\b(?!\s+in\s+the\s+evidence\s+from\s+reviews)'
+    # quality / certainty / strength of the evidence or findings, in a
+    # sentence that names CERQual (for a person to read)
+    - name: Other word with CERQual
+      pattern: '\b(quality|certainty|strength|trustworthiness|credibility)\s+of\s+(the\s+)?(qualitative\s+|review\s+|synthesis\s+)?(evidence|findings?)\b(?=[^.;]*CERQual)|CERQual\b[^.;]*\b(quality|certainty|strength|trustworthiness|credibility)\s+of\s+(the\s+)?(qualitative\s+|review\s+|synthesis\s+)?(evidence|findings?)\b'
+
+  # The four components, by their exact names. Each counts only near the
+  # approach: CERQual, "component", "domain", "confidence", one of the
+  # tables or another component in the sentence, the sentences around it
+  # or the heading (common words alone, "relevance", are not enough).
+  components:
+    - name: Methodological limitations
+      pattern: '\bmethodological\s+limitations?\b'
+      near: 'CERQual\b|\bcomponents?\b|\bdomains?\b|\bconfidence\b|\bsummar(y|ies)\s+of\s+qualitative\s+findings\b|\bevidence\s+profiles?\b|\bcoherence\b|\badequacy\b|\brelevance\b'
+    - name: Coherence
+      pattern: '\bcoherence\b'
+      near: 'CERQual\b|\bcomponents?\b|\bdomains?\b|\bconfidence\b|\bsummar(y|ies)\s+of\s+qualitative\s+findings\b|\bevidence\s+profiles?\b|\bmethodological\s+limitations?\b|\badequacy\b|\brelevance\b'
+    # "adequacy" or "adequacy of (the) data"
+    - name: Adequacy
+      pattern: '\badequacy\b'
+      near: 'CERQual\b|\bcomponents?\b|\bdomains?\b|\bconfidence\b|\bsummar(y|ies)\s+of\s+qualitative\s+findings\b|\bevidence\s+profiles?\b|\bmethodological\s+limitations?\b|\bcoherence\b|\brelevance\b'
+    - name: Relevance
+      pattern: '\brelevance\b'
+      near: 'CERQual\b|\bcomponents?\b|\bdomains?\b|\bconfidence\b|\bsummar(y|ies)\s+of\s+qualitative\s+findings\b|\bevidence\s+profiles?\b|\bmethodological\s+limitations?\b|\bcoherence\b|\badequacy\b'
+    # Other names for a component (for a person to read; no item):
+    # "methodological quality", "cohesion"
+    - name: Component under another name
+      pattern: '\bmethodological\s+quality\b|\bcohesion\b'
+      near: 'CERQual\b|\bcomponents?\b|\bcoherence\b|\badequacy\b|\brelevance\b'
+
+  # Levels of concern for each component, in the words of the guidance:
+  # the level followed by "concern(s)", also at the end of a list of
+  # levels ("minor, moderate or serious concerns")
+  concern_levels:
+    - name: No or very minor concerns
+      pattern: '\bno\s+or\s+very\s+minor(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(minor|moderate|serious))*\s+concerns?\b)'
+    - name: Minor concerns
+      pattern: '(?<!very\s)\bminor(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(no\s+or\s+very\s+minor|moderate|serious))*\s+concerns?\b)'
+    - name: Moderate concerns
+      pattern: '\bmoderate(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(no\s+or\s+very\s+minor|minor|serious))*\s+concerns?\b)'
+    - name: Serious concerns
+      pattern: '\bserious(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(no\s+or\s+very\s+minor|minor|moderate))*\s+concerns?\b)'
+
+  # The overall assessment in the four levels of the guidance: the level
+  # followed by "confidence", also at the end of a list of levels
+  confidence_levels:
+    - name: High confidence
+      pattern: '\bhigh(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(moderate|low|very\s+low))*\s+confidence\b)'
+    - name: Moderate confidence
+      pattern: '\bmoderate(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(high|low|very\s+low))*\s+confidence\b)'
+    - name: Low confidence
+      pattern: '(?<!very\s)\blow(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(high|moderate|very\s+low))*\s+confidence\b)'
+    - name: Very low confidence
+      pattern: '\bvery\s+low(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(high|moderate|low))*\s+confidence\b)'
+
+  # The two tables of the approach, by their names
+  tables:
+    - name: Summary of Qualitative Findings
+      pattern: '\bsummar(y|ies)\s+of\s+qualitative\s+findings?\b|\bSoQFs?\b'
+      supplement_pattern: '\w'
+    - name: Evidence Profile
+      pattern: '\bevidence\s+profiles?\b'
+      supplement_pattern: '\w'
+    # "summary of findings table" without "qualitative" (for a person to
+    # read; no item)
+    - name: Summary of findings table (other name)
+      pattern: '\bsummar(y|ies)\s+of\s+findings\s+(\(\s*SoF\s*\)\s+)?tables?\b|\bSoF\s+tables?\b'
+
+  # Signals for a person: CERQual used as a quality appraisal of studies,
+  # or coherence described as consistency between studies
+  fidelity_signals:
+    - name: CERQual in a quality appraisal section
+      pattern: '(?<![a-z])CERQual\b|\bGRADECERQual\b'
+      sections: '\b(quality|critical|methodological)\s+(appraisal|assessment)\b|\brisk\s+of\s+bias\b|\bappraisal\b'
+      not_sections: '\bconfidence\b|CERQual\b|\bcertainty\b'
+    - name: Coherence as consistency across studies
+      pattern: '\bconsisten(t|cy)\s+(with)?in\s+(and|or)\s+(across|between)\s+(the\s+)?(included\s+|primary\s+|individual\s+)?studies\b|\bconsisten(t|cy)\s+(across|between)\s+(the\s+)?(included\s+|primary\s+|individual\s+)?studies\b'
+      near: '\bcoherence\b'

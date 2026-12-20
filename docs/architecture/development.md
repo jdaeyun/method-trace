@@ -54,8 +54,9 @@ checked.
   pyproject.toml packages every `annotation/items*.yaml`.
 - `config/profiles/`: the bundled profiles: thematic_synthesis.yaml
   (items in annotation/items.yaml), target_trial_emulation.yaml (draft,
-  annotation/items_tte.yaml) and transparency.yaml (draft,
-  annotation/items_transparency.yaml); changes in CHANGELOG.md.
+  annotation/items_tte.yaml), transparency.yaml (draft,
+  annotation/items_transparency.yaml) and cerqual.yaml (draft,
+  annotation/items_cerqual.yaml); changes in CHANGELOG.md.
 - `evaluation/` (not packaged): run_sets.py (batch + compare.py on the
   sets of a YAML file; a set may name a `supplements` folder: batch
   --supplements and compare --supplement-hits, so a PRISMA / ENTREQ

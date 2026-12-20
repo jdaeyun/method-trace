@@ -7,6 +7,9 @@ versions.
 
 ## Unreleased
 
+- The thematic synthesis rule book is now `docs/rulebook_ts.md` (was
+  `docs/rulebook.md`), named like the other profiles' rule books.
+
 - PPI rates: when every judged paper has the same reference value, the
   tool agrees with all of them and some papers are not judged, the
   `gain` column of rates_ppi.csv is empty, as for any other one-valued

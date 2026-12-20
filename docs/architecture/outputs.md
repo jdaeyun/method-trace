@@ -225,7 +225,7 @@ the corpus scripts write store such text as text, not as a formula.
 
 - `src/rulebook.py` (`methodtrace rulebook`): profile + its items file
   (chosen as in batch) ->
-  a Markdown rule book for people (docs/rulebook.md for the thematic synthesis
+  a Markdown rule book for people (docs/rulebook_ts.md for the thematic synthesis
   profile). Per item: label, reported_if / not_if, and what the tool
   counts (patterns split into top-level alternatives, unless / near /
   reference_pattern / unless_list, negation), with the comments of the
@@ -239,9 +239,9 @@ the corpus scripts write store such text as text, not as a formula.
   outside the items gets no "Tools" or "Other use words" section. Group
   headings come from the items file's `group_titles`, else from
   GROUP_TITLES. A single phrase written as a string is shown whole.
-  tests/test_rulebook.py fails if docs/rulebook.md is not up to date:
+  tests/test_rulebook.py fails if docs/rulebook_ts.md is not up to date:
   after changing the profile or items.yaml, run
-  `python src/rulebook.py --out docs/rulebook.md` (and
+  `python src/rulebook.py --out docs/rulebook_ts.md` (and
   `python src/rulebook.py target_trial_emulation --out docs/rulebook_tte.md`,
   `python src/rulebook.py transparency --out docs/rulebook_transparency.md`).
 - export_json, make_map, compare, make_workbook and upgrade_workbook

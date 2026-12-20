@@ -98,19 +98,19 @@ takes the options described below (`methodtrace COMMAND --help`).
 
 | Profile | `--items` name | Status | Parts read | Rule book |
 |---|---|---|---|---|
-| `thematic_synthesis` | `items` (default) | first profile; tuned, new-paper evaluation planned | Methods; authors' contributions (checking by several people); figures cited from the Methods | [rulebook.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook.md) |
+| `thematic_synthesis` | `items` (default) | first profile; tuned, new-paper evaluation planned | Methods; authors' contributions (checking by several people); figures cited from the Methods | [rulebook_ts.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_ts.md) |
 | `target_trial_emulation` | `items_tte` | draft, on hold | Methods; figures and tables cited from the Methods; data / code availability sections | [rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md) |
 | `transparency` | `items_transparency` | draft; tuned on a development sample, blind sample being labelled | the whole paper but title, keywords and references, back matter and front-matter statements included; figure captions (guidelines only) | [rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md) |
 
 **Thematic synthesis** (the first profile; Thomas & Harden 2008). The rules
 are in a YAML profile and `annotation/items.yaml`; to read them, see the
-[rule book](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook.md): for each item, the definition a person
+[rule book](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_ts.md): for each item, the definition a person
 uses next to what the tool counts (its patterns split into their
 alternatives, its conditions, and the notes on why). It is made from the
 two files (`methodtrace rulebook`), so it always shows the rules in use;
 make it again after changing them:
 
-    methodtrace rulebook thematic_synthesis --out docs/rulebook.md
+    methodtrace rulebook thematic_synthesis --out docs/rulebook_ts.md
 
 **Target trial emulation** (draft), for observational
 studies that emulate a target trial. It counts what the Methods report

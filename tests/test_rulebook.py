@@ -1,5 +1,5 @@
 """Test src/rulebook.py (the rule book made from the profile and the
-items) and that docs/rulebook.md is up to date."""
+items) and that docs/rulebook_ts.md is up to date."""
 import os
 import re
 import subprocess
@@ -102,8 +102,8 @@ check("every active item finds its rules", "Nothing in the profile matches" not 
       and "No word list" not in book and "No stage named" not in book)
 check("retired items are left out", "cites_thomas_harden" not in book)
 
-saved = (ROOT / "docs" / "rulebook.md").read_text(encoding="utf-8")
-check("docs/rulebook.md is up to date (python src/rulebook.py --out docs/rulebook.md)",
+saved = (ROOT / "docs" / "rulebook_ts.md").read_text(encoding="utf-8")
+check("docs/rulebook_ts.md is up to date (python src/rulebook.py --out docs/rulebook_ts.md)",
       saved == book)
 
 # the target trial emulation profile (draft): every item finds its rules,

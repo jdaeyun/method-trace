@@ -391,7 +391,17 @@ def general_lines(profile, notes):
 
 
 def _value_lines(name, value, note):
-    head = f"- {code(name)}" if name else "-"
+    """One list item for a named value of a setting; a setting with one
+    value (name None) gets a plain line, so no bare "-" starts it."""
+    if name is None:
+        if isinstance(value, str) and len(value) > 40:
+            return ["Any of:", ""] + [f"- {code(a)}" for a in alternatives(value)]
+        if isinstance(value, list):
+            return ["Value: " + ", ".join(code(v) for v in value)]
+        if isinstance(value, dict):
+            return ["Value: " + ", ".join(f"{k} = {code(v)}" for k, v in value.items())]
+        return [f"Value: {code(value)}"]
+    head = f"- {code(name)}"
     tail = f" ({joined(note)})" if note else ""
     if isinstance(value, str) and len(value) > 40:
         return [f"{head}{tail}, any of:"] + [f"  - {code(a)}" for a in alternatives(value)]
@@ -464,7 +474,7 @@ def cited_floats_text(profile):
     """The rule book's words for include_cited_floats."""
     kinds = list(profile.get("include_cited_floats") or [])
     if not kinds:
-        return "no figures or tables (`include_cited_floats` is empty)"
+        return "no cited figures or tables (`include_cited_floats` is empty)"
     names = " and ".join("tables" if k == "table" else "figures" if k == "figure" else k
                          for k in kinds)
     text = f"{names} those parts cite (`include_cited_floats`)"
@@ -503,9 +513,9 @@ def rulebook(profile_path, items_path=None):
            "the parts of the paper listed in `include_parts`, in "
            + cited_floats_text(profile) + " and, for the dimensions in "
            "`dimension_sections`, in those sections (see General rules). The "
-           "tool also writes rows for profile entries that no active item "
-           "uses (draft or retired items); the paper x item table counts "
-           "active items only.", ""]
+           "tool also writes rows for any profile entries that no active item "
+           "uses (such as entries kept for draft or retired items); the paper x "
+           "item table counts active items only.", ""]
     groups = []
     for item in items:
         if item.get("status") == "retired":

@@ -12,7 +12,45 @@ versions.
   `gain` column of rates_ppi.csv is empty, as for any other one-valued
   sample (both intervals are the sample's Wilson interval). Before, the
   variance floor made it 0.0000.
-- `src/version.py` 0.2.2.dev0.
+
+Otherwise documentation and rule-book wording only; no rule changed and
+no hit or judgement changed.
+
+- README: install from PyPI first (`pipx install methodtrace`, with
+  the `annotation` extra for the workbook commands); a table of the
+  three profiles (items file, status, parts read, rule book) and of
+  the four ways to get a rate (raw, Rogan-Gladen, PPI++, DSL input); a
+  warning that `export`, `map`, `workbook`, `compare` and
+  `upgrade-workbook` use the thematic synthesis items unless given
+  `--items`; the commands written as `methodtrace` commands
+  throughout; the map's full list of output files; `differences.csv`
+  needs `--accuracy` and `--by`, `--dsl` needs `--reference`; the
+  thematic synthesis profile named where "the bundled profile" was
+  ambiguous (the target trial emulation profile does read cited
+  tables); the tier cut-offs and the evaluation history given once;
+  the 145 annotated papers explained (19 tuning, 26 and 100 evaluated).
+  The corpus scripts moved to docs/corpus.md.
+- examples/README.md: the export step to the viewer; the disagreements
+  file described as it is (four rows). tests/test_examples.py runs the
+  export step too.
+- Rule books: alternatives listed under "Any of:" without a bare "-"
+  line; "no cited figures or tables"; the TTE group "Data source"; the
+  wording for profile entries no active item uses.
+- docs/architecture: section headings in pdf.md and xml.md; matching.md
+  rewritten by topic; corrections: several matches in one sentence
+  (merge_uses), `same_clause:after_generic` (one clause only), the
+  conditions of captionless tables (two rules at 30% of the text
+  width, a double rule within 4 points, any first line starting
+  "Table N" as the label), the reading time of PDF links (the PDF is
+  opened once), the PDF outline (it finds a heading but does not
+  change the part), supplements (PRISMA and ENTREQ), where the tier
+  constants are (accuracy.py), the viewer's escaping of "<", and the
+  packaged viewer and `items` command. The month and review of each
+  change were removed from these docs (they are kept here).
+- Comments: profile YAML comments without revision history (versions
+  unchanged); the workbook's outside_methods text.
+- `src/version.py` 0.2.2.dev0 (the rule-book output and the PPI `gain`
+  column changed).
 
 ## 0.2.1 - 2026-12-20
 

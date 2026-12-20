@@ -11,19 +11,21 @@ checked.
   exclusion rules that only exclude), make_fulltext_screening.py
   (full screening, or `--light`: the light full-text check of a whole
   frame, two questions; column
-  material_sentences from hint `material`), make_split.py. Usage in README.md. fetch_aws.py skips a
+  material_sentences from hint `material`), make_split.py. Usage in docs/corpus.md. fetch_aws.py skips a
   bucket file whose name would land outside the article's folder; the
   screening workbooks store text starting with "=" as text, and the
   full-text pages escape every value from the sample file.
 - Packaging (pipx / pip): pyproject.toml maps src/ to the package
   `methodtrace`, config/profiles/ to methodtrace.profiles and
-  annotation/ to methodtrace.annotation (items.yaml as data). Modules
+  annotation/ to methodtrace.annotation (the items files as data) and
+  viewer/ to methodtrace.viewer (index.html, which `methodtrace export
+  --html` fills). Modules
   import relatively when `__package__` is set, plainly as scripts, so
   both ways keep working (a script puts its own folder on sys.path
   before its first plain import, so `python -I src/run.py` works too);
   `tests/test_cli.py` imports every module as a package, without src/
   on sys.path, and checks that its list names every module. `src/cli.py` is the `methodtrace` command (run, batch, map,
-  export, rulebook, phrase, profiles; workbook, upgrade-workbook, compare need openpyxl, extra
+  export, rulebook, phrase, profiles, items; workbook, upgrade-workbook, compare need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
 - Publishing (`.github/workflows/publish.yml`): a published GitHub
   release builds the sdist and wheel, checks them with `twine check`,
@@ -50,8 +52,10 @@ checked.
   above is site-packages); `resolve_items` finds an items file by path
   or bundled name. Standard library only, so any module can import it.
   pyproject.toml packages every `annotation/items*.yaml`.
-- `config/profiles/thematic_synthesis.yaml`: dictionary for thematic synthesis
-  (changes in CHANGELOG.md)
+- `config/profiles/`: the bundled profiles: thematic_synthesis.yaml
+  (items in annotation/items.yaml), target_trial_emulation.yaml (draft,
+  annotation/items_tte.yaml) and transparency.yaml (draft,
+  annotation/items_transparency.yaml); changes in CHANGELOG.md.
 - `evaluation/` (not packaged): run_sets.py (batch + compare.py on the
   sets of a YAML file; a set may name a `supplements` folder: batch
   --supplements and compare --supplement-hits, so a PRISMA / ENTREQ
@@ -69,13 +73,13 @@ checked.
   the program that made each PDF with --pdf-group PDF_FOLDER
   creator|producer (not both; a PDF pdfium cannot open is grouped as
   "(unreadable)"); the summary also gives Methods and Results recall
-  and precision pooled over words). ppi_coverage.py (December 2026:
-  on a sample where every paper has a reference value, plays out many
+  and precision pooled over words). ppi_coverage.py (on a sample where every paper has a reference value, plays out many
   studies that judge n random papers and reports the coverage and width
   of the PPI++ interval and of the judged sample's own interval, the
   bias and the width ratio, per item and n; from a batch table and a
-  reference CSV). The sets file with real paths stays outside the
-  repository. This is how rule changes are checked (see Tests).
+  reference CSV; results in docs/ppi_coverage.md). The sets file with real paths stays outside the
+  repository. This is how rule changes are checked: one change at a
+  time, on the annotated and the unannotated sets (CLAUDE.md, Tests).
 - `examples/`: four made-up papers (XML, written for the example; the
   only XML files not ignored by .gitignore), made-up reference values
   (`reference.yaml`), `fill_workbook.py` (fills a workbook with them)

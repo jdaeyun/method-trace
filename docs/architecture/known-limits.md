@@ -10,8 +10,10 @@ when a paper looks wrong.
   abstract with "Methods" on its own line counts as the Methods part
   unless the paper's part-heading style is found (see pdf.md).
   Papers whose Methods heading has an unusual name ("Review approach") stay in
-  the part before it, so their hits are dropped, unless the PDF's
-  outline names the heading. Check with `--all-parts`.
+  the part before it, so their hits are dropped. The PDF's outline does
+  not change this: it helps find a heading, but the part still follows
+  the heading's name (a methods-like name starts the Methods part; see
+  pdf.md). Check with `--all-parts`.
 - Known dictionary issue: "free codes were grouped into descriptive themes"
   gives stage 1 and stage 2 rows, and tool hits in it are `unassigned`.
 - Known use error: "exported to EndNote, and duplicates were removed and
@@ -20,7 +22,10 @@ when a paper looks wrong.
   own clause has no use word, so the nearest one in the sentence is
   taken.
 - If a numbered heading is missed, later numbered sections are missed too
-  (the order breaks). They stay in the part before them.
+  (the order breaks). They stay in the part before them. The opt-in
+  `pdf_reading.heading_numbers` (numbered headings chosen for the
+  whole paper) is meant for this, but no profile turns it on: it
+  changed nothing on the check sets.
 - PDFs with peer-review reports after the paper (F1000, Wellcome Open
   Research): when the reference list has no heading we find, its
   numbered entries read as numbered headings, and the reports'
@@ -36,14 +41,18 @@ when a paper looks wrong.
   missed; a Zenodo or figshare DOI given for code alone is also counted
   as data shared.
 - Not done yet in the tool: OCR of scanned PDFs, figures and table
-  images (only corpus/media_text.py, for checking; on hold). Supplements are read (batch --supplements)
-  but only as a flag for a person; XML supplements (Elsevier mmc1.xml)
-  and images are not read (a PRISMA flow diagram given only as an image
-  is missed), and the browser viewer shows supplement hits only for
-  PRISMA (the item with `supplements: true`). PRISMA from supplements
-  counts only with a checklist title, its printed source line or a
-  figure caption (supplement_pattern): a checklist whose title is only
-  in a picture or a page header that was not read is missed. The
-  measured accuracy of PRISMA is from the text alone; PDF tables without a caption and without rules, and
-  captionless tables when `pdf_reading.captionless_tables` is off
-  (neither taken out of the text nor in tables.csv).
+  images (only corpus/media_text.py, for checking; on hold).
+- Supplements (batch --supplements): for most items a supplement hit
+  is only a flag for a person (in_supplement, supplement_evidence);
+  only the items with `supplements: true` (PRISMA and ENTREQ in the
+  thematic synthesis profile) count it, and only these show
+  supplement hits in the browser viewer. They count only with a
+  checklist title, a printed source line or a figure caption
+  (supplement_pattern): a checklist whose title is only in a picture
+  or in a page header that was not read is missed. XML supplements
+  (Elsevier mmc1.xml) and images are not read (a PRISMA flow diagram
+  given only as an image is missed). The measured accuracy of PRISMA
+  and ENTREQ is from the text alone.
+- PDF tables without a caption and without rules, and captionless
+  tables when `pdf_reading.captionless_tables` is off, are neither
+  taken out of the text nor in tables.csv.

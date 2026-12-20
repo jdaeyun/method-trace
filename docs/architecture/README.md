@@ -53,16 +53,16 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/cli.py`, `src/paths.py`, `src/version.py`, `src/errors.py` | the `methodtrace` command, bundled files, version, errors for wrong input | [development.md](development.md) |
 
 ## Code structure
-- Long reader and matcher functions are split into named steps
-  (December 2026 refactoring): xml_text `XmlReader` (one method per
+- Long reader and matcher functions are split into named steps: xml_text `XmlReader` (one method per
   part of the article; extract_sentences_xml makes one and calls
   read), pdf_text extract_sentences (flat_lines, heading_chain,
   numbered_line, starts_section, part_after_heading), matcher search
   (stage_rows, dimension_rows, merged_row) and assign_use
   (use_in_sentence, then use_from_context).
-- make_map.py is split by kind of work (December 2026 refactoring):
+- make_map.py is split by kind of work:
   accuracy.py has the tiers and the statistics (Se / Sp, Rogan-Gladen,
   combined rates, the pair correction and their Monte Carlo
-  intervals), map_svg.py draws the heat maps, and make_map.py reads
+  intervals), map_svg.py draws the heat maps, ppi.py has the PPI++ estimator
+  (`--ppi`), and make_map.py reads
   the tables, groups the papers and writes the files. batch.py takes
   item_tiers and load_accuracy from accuracy.py.

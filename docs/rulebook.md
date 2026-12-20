@@ -2,7 +2,7 @@
 
 Profile version 0.2.0, items version 0.2.0. Made with `methodtrace rulebook` from `thematic_synthesis.yaml` and `items.yaml`; do not edit by hand (change the profile or the items and make it again).
 
-How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in figures those parts cite (`include_cited_floats`; tables are left out, although the definitions count tables a part cites, since those tables often list the included studies) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for profile entries that no active item uses (draft or retired items); the paper x item table counts active items only.
+How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in figures those parts cite (`include_cited_floats`; tables are left out, although the definitions count tables a part cites, since those tables often list the included studies) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for any profile entries that no active item uses (such as entries kept for draft or retired items); the paper x item table counts active items only.
 
 ## Tools, by what they were used for
 
@@ -24,9 +24,9 @@ Any tool (see Tools) whose use is `reference_management`.
   - phrase `bibliograph*` = `\bbibliograph\w*\b`
   - phrase `references/records/citations were/was imported/exported/stored/managed` = `\b(?:references|records|citations)[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed)\b`
   - phrase `search results were/was imported/exported/stored/managed` = `\bsearch[\s\-\u2010\u2011\u2013]+results[\s\-\u2010\u2011\u2013]+(?:were|was)[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed)\b`
-  - phrase `abstracts/records/citations/references/titles/searches [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded` = `\b(?:abstracts|records|citations|references|titles|searches)(?:[\s\-\u2010\u2011\u2013]+identified)?[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+[^\s\-\u2010\u2011\u2013.;]+){0,1}?[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b` ("Abstracts identified were extracted to an EndNote database" (0.9.0; a longer use phrase wins over a use word inside it))
+  - phrase `abstracts/records/citations/references/titles/searches [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded` = `\b(?:abstracts|records|citations|references|titles|searches)(?:[\s\-\u2010\u2011\u2013]+identified)?[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+[^\s\-\u2010\u2011\u2013.;]+){0,1}?[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b` ("Abstracts identified were extracted to an EndNote database" (a longer use phrase wins over a use word inside it))
   - phrase `search results [identified] were/was ...1 imported/exported/stored/managed/extracted/downloaded/saved/entered/uploaded` = `\bsearch[\s\-\u2010\u2011\u2013]+results(?:[\s\-\u2010\u2011\u2013]+identified)?[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+[^\s\-\u2010\u2011\u2013.;]+){0,1}?[\s\-\u2010\u2011\u2013]+(?:imported|exported|stored|managed|extracted|downloaded|saved|entered|uploaded)\b`
-  - phrase `manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] references/citations/records/search/searches/bibliograph*` = `\b(?:manage|managed|manages|managing|organise|organised|organises|organising|organize|organized|organizes|organizing)(?:[\s\-\u2010\u2011\u2013]+(?:the|all))?[\s\-\u2010\u2011\u2013]+(?:references|citations|records|search|searches|bibliograph\w*)\b` (revision 2: "used to manage citations", "to organize the search")
+  - phrase `manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] references/citations/records/search/searches/bibliograph*` = `\b(?:manage|managed|manages|managing|organise|organised|organises|organising|organize|organized|organizes|organizing)(?:[\s\-\u2010\u2011\u2013]+(?:the|all))?[\s\-\u2010\u2011\u2013]+(?:references|citations|records|search|searches|bibliograph\w*)\b` ("used to manage citations", "to organize the search")
   - phrase `manage/managed/manages/managing/organise/organised/organises/organising/organize/organized/organizes/organizing [the/all] search results` = `\b(?:manage|managed|manages|managing|organise|organised|organises|organising|organize|organized|organizes|organizing)(?:[\s\-\u2010\u2011\u2013]+(?:the|all))?[\s\-\u2010\u2011\u2013]+search[\s\-\u2010\u2011\u2013]+results\b`
 
 ### Tool for screening records
@@ -42,7 +42,7 @@ Id `tool_screening`; status active.
 Any tool (see Tools) whose use is `screening`.
 
 - Use words (`tool_uses`), any of:
-  - `(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\binclusion\s+criteria\b` ("studies that met the inclusion criteria were coded" describes the studies, not a screening step (0.9.1))
+  - `(?<!met\sthe\s)(?<!meet\sthe\s)(?<!meeting\sthe\s)(?<!fulfilled\sthe\s)(?<!fulfilling\sthe\s)\binclusion\s+criteria\b` ("studies that met the inclusion criteria were coded" describes the studies, not a screening step)
   - phrase `screen/screens/screened/screening` = `\b(?:screen|screens|screened|screening)\b`
   - phrase `title/titles and abstract/abstracts` = `\b(?:title|titles)[\s\-\u2010\u2011\u2013]+and[\s\-\u2010\u2011\u2013]+(?:abstract|abstracts)\b`
   - phrase `full text/texts` = `\bfull[\s\-\u2010\u2011\u2013]+(?:text|texts)\b`
@@ -66,7 +66,7 @@ Any tool (see Tools) whose use is `data_extraction`.
   - phrase `extract*` = `\bextract\w*\b`
   - phrase `data charting` = `\bdata[\s\-\u2010\u2011\u2013]+charting\b`
   - phrase `charted/charting [the] data` = `\b(?:charted|charting)(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+data\b`
-  - phrase `case/source attribute/attributes/classification/classifications` = `\b(?:case|source)[\s\-\u2010\u2011\u2013]+(?:attribute|attributes|classification|classifications)\b` (study characteristics stored as NVivo case attributes (0.9.2))
+  - phrase `case/source attribute/attributes/classification/classifications` = `\b(?:case|source)[\s\-\u2010\u2011\u2013]+(?:attribute|attributes|classification|classifications)\b` (study characteristics stored as NVivo case attributes)
 
 ### Tool for recording quality appraisal
 
@@ -115,7 +115,7 @@ Id `tool_record_keeping`; status active.
 
 Any tool (see Tools) whose use is `record_keeping`.
 
-Keeping a record of the work: tracking decisions or studies, logs, audit trails, reflexive journals (profile 0.8.0). Not a step of the review, but a stated use. "Memo" is left out: memos are often part of the analysis.
+Keeping a record of the work: tracking decisions or studies, logs, audit trails, reflexive journals. Not a step of the review, but a stated use. "Memo" is left out: memos are often part of the analysis.
 
 - `object_window`: `6` (step words up to this many words after a record-keeping word, in a phrase that starts with "of", "on", "about" or "for", are what was recorded ("keep track of ... the quality assessment process"), not uses of their own; "and to ..." starts a new phrase)
 - `object_lead`: `(of|on|about|for)\b`
@@ -173,9 +173,9 @@ Id `stage_1`; status active.
   - phrase `free code/codes/coded/coding` = `\bfree[\s\-\u2010\u2011\u2013]+(?:code|codes|coded|coding)\b`
   - phrase `initial line code/codes/coding` = `\binitial[\s\-\u2010\u2011\u2013]+line[\s\-\u2010\u2011\u2013]+(?:code|codes|coding)\b`
   - phrase `code/coded/coding each line` = `\b(?:code|coded|coding)[\s\-\u2010\u2011\u2013]+each[\s\-\u2010\u2011\u2013]+line\b`
-  - phrase `examin*/read*/inspect* each line` = `\b(?:examin\w*|read\w*|inspect\w*)[\s\-\u2010\u2011\u2013]+each[\s\-\u2010\u2011\u2013]+line\b` (evaluation round 1 (profile 0.9.0): "examined each line", "open codes"; only the noun "open codes" (0.9.1): "open coding" alone was coded no in two tuning papers)
+  - phrase `examin*/read*/inspect* each line` = `\b(?:examin\w*|read\w*|inspect\w*)[\s\-\u2010\u2011\u2013]+each[\s\-\u2010\u2011\u2013]+line\b` ("examined each line", "open codes"; only the noun "open codes": "open coding" alone was coded no)
   - phrase `open codes` = `\bopen[\s\-\u2010\u2011\u2013]+codes\b`
-  - phrase `coding of [the] text` = `\bcoding[\s\-\u2010\u2011\u2013]+of(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+text\b` (post-evaluation revision 2 (round 2 papers): "the coding of text", "each line of text ... was coded")
+  - phrase `coding of [the] text` = `\bcoding[\s\-\u2010\u2011\u2013]+of(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+text\b` ("the coding of text", "each line of text ... was coded")
   - phrase `each line of [the] text` = `\beach[\s\-\u2010\u2011\u2013]+line[\s\-\u2010\u2011\u2013]+of(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+text\b`
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(1|one|i)\b`
@@ -192,11 +192,11 @@ Id `stage_2`; status active.
 **What the tool counts** (dimension `stages`, item `Stage 2: descriptive themes`):
 
 - Matches (case ignored), any of:
-  - `\bdescriptive[\u2018\u2019\u201C\u201D"']?\s+(and\s+(\w+\s+)?[\u2018\u2019\u201C\u201D"']?analytic(al)?[\u2018\u2019\u201C\u201D"']?\s+)?(sub-?)?(themes?|categor(y|ies))\b` (quotes allowed ("'descriptive' themes"), and "descriptive and analytical themes" (0.9.0: "descriptive and draft analytical themes", "descriptive sub-themes"))
-  - `\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b` (revision 2: "grouping the descriptive codes into organising codes")
+  - `\bdescriptive[\u2018\u2019\u201C\u201D"']?\s+(and\s+(\w+\s+)?[\u2018\u2019\u201C\u201D"']?analytic(al)?[\u2018\u2019\u201C\u201D"']?\s+)?(sub-?)?(themes?|categor(y|ies))\b` (quotes allowed ("'descriptive' themes"), and "descriptive and analytical themes" ("descriptive and draft analytical themes", "descriptive sub-themes"))
+  - `\b(group|cluster)(ing|ed|s)?\s+(the\s+)?([\w-]+\s+)?codes\s+(\(n\s*=\s*\d+\)\s+)?(in)?to\b` ("grouping the descriptive codes into organising codes")
   - phrase `grouping/grouped [the] free codes` = `\b(?:grouping|grouped)(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+free[\s\-\u2010\u2011\u2013]+codes\b`
   - phrase `free codes were/was [then] grouped` = `\bfree[\s\-\u2010\u2011\u2013]+codes[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+then)?[\s\-\u2010\u2011\u2013]+grouped\b`
-  - phrase `codes were/was [then] grouped/clustered [together] into` = `\bcodes[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+then)?[\s\-\u2010\u2011\u2013]+(?:grouped|clustered)(?:[\s\-\u2010\u2011\u2013]+together)?[\s\-\u2010\u2011\u2013]+into\b` (revision 2: "initial codes were clustered into categories")
+  - phrase `codes were/was [then] grouped/clustered [together] into` = `\bcodes[\s\-\u2010\u2011\u2013]+(?:were|was)(?:[\s\-\u2010\u2011\u2013]+then)?[\s\-\u2010\u2011\u2013]+(?:grouped|clustered)(?:[\s\-\u2010\u2011\u2013]+together)?[\s\-\u2010\u2011\u2013]+into\b` ("initial codes were clustered into categories")
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(2|two|ii)\b`
   - `\bsecond\s+(stage|step|phase)\b`
@@ -212,8 +212,8 @@ Id `stage_3`; status active.
 **What the tool counts** (dimension `stages`, item `Stage 3: analytical themes`):
 
 - Matches (case ignored), any of:
-  - `\b(analytic(al)?|interpret(ive|ative))[\u2018\u2019\u201C\u201D"']?\s+([\w-]+\s+)?(sub-?)?themes?\b` ("interpretive themes" count revision 2: one word between ("analytical overarching themes"))
-  - `\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"']?\s+[\u2018\u2019\u201C\u201D"']?beyond[\u2018\u2019\u201C\u201D"']?\s+(the\s+)?([\w-]+\s+){0,3}(studies|data|findings|themes|interpretations|content)\b` (revision 2: "go beyond" in quotation marks, and beyond the data, findings, themes or interpretations, not only the studies)
+  - `\b(analytic(al)?|interpret(ive|ative))[\u2018\u2019\u201C\u201D"']?\s+([\w-]+\s+)?(sub-?)?themes?\b` ("interpretive themes" count one word between ("analytical overarching themes"))
+  - `\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"']?\s+[\u2018\u2019\u201C\u201D"']?beyond[\u2018\u2019\u201C\u201D"']?\s+(the\s+)?([\w-]+\s+){0,3}(studies|data|findings|themes|interpretations|content)\b` ("go beyond" in quotation marks, and beyond the data, findings, themes or interpretations, not only the studies)
   - phrase `higher order/level ...1 theme/themes` = `\bhigher[\s\-\u2010\u2011\u2013]+(?:order|level)(?:[\s\-\u2010\u2011\u2013]+[^\s\-\u2010\u2011\u2013.;]+){0,1}?[\s\-\u2010\u2011\u2013]+(?:theme|themes)\b`
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(3|three|iii)\b`
@@ -229,7 +229,7 @@ Id `guideline_entreq`; status active.
 
 **What the tool counts** (dimension `guidelines`, item `ENTREQ`):
 
-Entry: revision 2: the name written in full. Not by citation number: the ENTREQ paper is also cited for other things (quality, metasynthesis)
+Entry: the name written in full. Not by citation number: the ENTREQ paper is also cited for other things (quality, metasynthesis)
 
 - Matches (case ignored):
   - phrase `ENTREQ` = `\bENTREQ\b`
@@ -250,10 +250,10 @@ Id `guideline_prisma`; status active.
 
 **What the tool counts** (dimension `guidelines`, item `PRISMA`):
 
-Entry: PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited (profile 0.10.0: some reviews cite only PRISMA)
+Entry: PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited (some reviews cite only PRISMA)
 
 - Matches (case ignored):
-  - Any of (revision 2: final \b ("prismatic"); not PRISMA named only by analogy, nor a PICO(S) framework cited to a PRISMA paper):
+  - Any of (final \b ("prismatic"); not PRISMA named only by analogy, nor a PICO(S) framework cited to a PRISMA paper):
     - `\bPRISMA(-\w+)?\b`
     - `\bPreferred\s+Reporting\s+Items\s+for\s+Systematic\s+Reviews?\b`
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
@@ -280,7 +280,7 @@ Id `output_codebook`; status active.
 
 **What the tool counts** (dimension `outputs`, item `Codebook / Coding tree`):
 
-Entry: revision 2: "bank of codes", "coding dictionary / list / system / structure", "list of codes" ("thematic framework" was tried: false hits in the 2010-2015 papers); not in inclusion criteria ("studies which solely used coding frameworks")
+Entry: "bank of codes", "coding dictionary / list / system / structure", "list of codes" ("thematic framework" was tried: false hits in the 2010-2015 papers); not in inclusion criteria ("studies which solely used coding frameworks")
 
 - Matches (case ignored):
   - Any of:
@@ -304,7 +304,7 @@ Id `output_thematic_map`; status active.
 
 **What the tool counts** (dimension `outputs`, item `Thematic map / Model`):
 
-Entry: 0.9.2: diagrams of the themes, "rich picture", "build/develop a ... model". Not a flow diagram (PRISMA); "model" alone is too common. revision 2: "thematic schema", "thematic mapping", "visualise the themes"; not a PRISMA flow diagram caption
+Entry: Diagrams of the themes, "rich picture", "build/develop a ... model". Not a flow diagram (PRISMA); "model" alone is too common. "thematic schema", "thematic mapping", "visualise the themes"; not a PRISMA flow diagram caption
 
 - Matches (case ignored):
   - Any of:
@@ -402,7 +402,7 @@ Id `appraisal_excluded`; status active.
 
 **What the tool counts** (dimension `appraisal_use`, item `Excluded on quality`):
 
-Entry 1 of 2: profile 0.10.1 (tuning papers): "rated low ... excluded", "included if ... of sufficient quality", "the quality", "as a result of"; not when the sentence says excluding was difficult or not agreed
+Entry 1 of 2: "rated low ... excluded", "included if ... of sufficient quality", "the quality", "as a result of"; not when the sentence says excluding was difficult or not agreed
 
 - Matches (case ignored):
   - Any of:
@@ -415,7 +415,7 @@ Entry 1 of 2: profile 0.10.1 (tuning papers): "rated low ... excluded", "include
     - `\bexclud\w*\b[^.;]{0,80}?\bquality\s+(rating|score|grade)`
     - `\bexclud\w*\b[^.;]{0,80}?\b(appraised|assessed|judged|rated)\s+as\s+(having\s+)?(serious|major|significant|fatal|low|poor)`
 - Not counted when the sentence has:
-  - Any of (revision 2: not background ("the appropriateness of excluding ... has been questioned")):
+  - Any of (not background ("the appropriateness of excluding ... has been questioned")):
     - `\bdifficult\b`
     - `\bnot\s+possible\b`
     - `\bno\s+consensus\b`
@@ -426,7 +426,7 @@ Entry 1 of 2: profile 0.10.1 (tuning papers): "rated low ... excluded", "include
     - `\bcontrovers\w*\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-Entry 2 of 2: revision 2 (round 2 papers): "only moderate-to-high quality studies were included", cut-off scores, "scored lower than 50% ... excluded", "only included articles scoring 4 or higher". Only near an appraisal word (sentence, sentences around it, or heading).
+Entry 2 of 2: "only moderate-to-high quality studies were included", cut-off scores, "scored lower than 50% ... excluded", "only included articles scoring 4 or higher". Only near an appraisal word (sentence, sentences around it, or heading).
 
 - Matches (case ignored):
   - Any of:
@@ -474,7 +474,7 @@ Entry 1 of 2: "No studies were excluded on the basis of quality": the negation i
     - `\brather\s+than\s+(to\s+)?exclud\w*`
 - Negation: not checked (the negation is part of the item).
 
-Entry 2 of 2: revision 2 (round 2 papers; 18 missed): "all studies were included (regardless of quality)", "no articles were excluded on quality", "not based on the CASP score", "not used to discard", "weaker studies were still included". Only near an appraisal word.
+Entry 2 of 2: "all studies were included (regardless of quality)", "no articles were excluded on quality", "not based on the CASP score", "not used to discard", "weaker studies were still included". Only near an appraisal word.
 
 - Matches (case ignored):
   - Any of:
@@ -548,7 +548,7 @@ Id `other_braun_clarke`; status active.
 
 **What the tool counts** (dimension `other_methods`, item `Braun & Clarke`):
 
-Entry: revision 2: a method named in a list of study designs or search terms (3 or more of these words) is not a method of the review; nor a method named only as rejected (definition c)
+Entry: a method named in a list of study designs or search terms (3 or more of these words) is not a method of the review; nor a method named only as rejected (definition c)
 
 - Matches (case ignored):
   - phrase `Braun and/& Clarke` = `\bBraun[\s\-\u2010\u2011\u2013]+(?:and|\&)[\s\-\u2010\u2011\u2013]+Clarke\b`
@@ -681,7 +681,7 @@ Entry:
     - `\bmeta-?aggregat\w*`
     - `\bQualitative\s+research\s+synthesis:\s+methodological\s+guidance`
 - Not counted when the sentence has:
-  - `^(?!.*\bmeta-?aggregat).*\b(apprais\w*|checklists?|critical\s+assessment|quality\s+(assessment|of\s+(the\s+)?(included\s+)?(studies|articles|papers))|data\s+extraction|PICo)\b` (not a citation of the JBI guidance for the appraisal checklist, data extraction or PICo, unless the sentence names meta-aggregation (items.yaml not_if; external review, December 2026))
+  - `^(?!.*\bmeta-?aggregat).*\b(apprais\w*|checklists?|critical\s+assessment|quality\s+(assessment|of\s+(the\s+)?(included\s+)?(studies|articles|papers))|data\s+extraction|PICo)\b` (not a citation of the JBI guidance for the appraisal checklist, data extraction or PICo, unless the sentence names meta-aggregation (items.yaml not_if))
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ### Names critical interpretive synthesis
@@ -713,7 +713,7 @@ Id `other_narrative_synthesis`; status active.
 Entry:
 
 - Matches (case ignored):
-  - Any of (revision 2: "synthesised narratively", "narrative summary / analysis / format" (not "narrative review")):
+  - Any of ("synthesised narratively", "narrative summary / analysis / format" (not "narrative review")):
     - `\bnarrative\s+(synthes[ie]s|summar(y|ies)|analys[ie]s|format)\b`
     - `\bsynthesi[sz]ed\s+narratively\b`
     - `\bnarratively\s+synthesi[sz]ed\b`
@@ -818,7 +818,7 @@ Entry:
     - `\bBasics\s+of\s+qualitative\s+research`
     - `\bConstructing\s+grounded\s+theory`
 - Not counted when the sentence has:
-  - Any of (not a list of the designs of included studies ("phenomenology, grounded theory, or ethnography") (0.10.1). Revision 2 (definition b): grounded theory named in the lineage of thematic synthesis ("draws on meta-ethnography and grounded theory") counts, so the old rule against "ethnography and grounded theory" is gone; design lists are caught by the list rule; not a method used by the included studies ("two studies used grounded theory")):
+  - Any of (not a list of the designs of included studies ("phenomenology, grounded theory, or ethnography"). Definition b: grounded theory named in the lineage of thematic synthesis ("draws on meta-ethnography and grounded theory") counts, so the old rule against "ethnography and grounded theory" is gone; design lists are caught by the list rule; not a method used by the included studies ("two studies used grounded theory")):
     - `(e\.g\.|for\s+instance|for\s+example|such\s+as)[^.;)]{0,80}?grounded\s+theory`
     - `\b(studies|authors)\s+(\w+\s+){0,4}(used|employed|adopted|applied)\s+grounded\s+theory`
 - Not counted in a list that names 3 or more of:
@@ -1428,7 +1428,7 @@ Id `q_inductive`; status active.
 Entry 1 of 2: inductive analysis, a prior framework or the questions set aside ("without a priori codes", "data-driven"); a hybrid counts two entries: "not inductive" or "deductive rather than inductive" is a negation; "without a priori codes" has its negation in the item
 
 - Matches (case ignored):
-  - Any of ("set aside" only with what was set aside ("time was set aside" is not; idea tried December 2026)):
+  - Any of ("set aside" only with what was set aside ("time was set aside" is not; idea tried)):
     - `\binductiv(e|ely)\b`
     - `\b(set|setting|put|putting)\s+((\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+aside|aside\s+(\w+\s+){0,3}(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?))\b`
     - `\b(assumptions?|preconceptions?|pre-?conceptions?|frameworks?|theor(y|ies)|questions?|bias(es)?|beliefs?|knowledge|expectations?|views?|ideas?|experiences?|interests?|perspectives?|judge?ments?|opinions?)\s+(\w+\s+){0,2}(set|put)\s+aside\b`
@@ -1482,7 +1482,7 @@ The tool does not look for this item yet.
 
 A tool row gets its use from the use words (see the items under Tools): the nearest use word wins, in the same clause, then the same sentence, then the sentences around it, then the heading. The names of tools:
 
-- **NVivo**: "N-Vivo" (revision 2)
+- **NVivo**: "N-Vivo"
   - `\bN-?Vivo(\s*\d+(\.\d+)?)?\b`
 - **ATLAS.ti**
   - phrase `ATLAS.ti` = `\bATLAS\.ti\b`
@@ -1539,7 +1539,7 @@ A tool row gets its use from the use words (see the items under Tools): the near
   - phrase `Abstrackr` = `\bAbstrackr\b`
 - **ASReview**
   - phrase `ASReview` = `\bASReview\b`
-- **HyperRESEARCH**: revision 2: names missed in round 2, and a list of tools seen since 2016 (RevMan and SPSS left out: quantitative part). Names that are also words need a strict form.
+- **HyperRESEARCH**: names that were missed, and a list of tools seen since 2016 (RevMan and SPSS left out: quantitative part). Names that are also words need a strict form.
   - phrase `HyperRESEARCH` = `\bHyperRESEARCH\b`
   - phrase `Hyper RESEARCH` = `\bHyper[\s\-\u2010\u2011\u2013]+RESEARCH\b`
 - **EROS** (case matters)
@@ -1647,9 +1647,9 @@ A tool row gets its use from the use words (see the items under Tools): the near
 
 ### `registration`
 
-Protocol registration (profile 0.10.0)
+Protocol registration
 
-**PROSPERO**: revision 2: final \b ("prosperous"); not PROSPERO searched for ongoing reviews
+**PROSPERO**: final \b ("prosperous"); not PROSPERO searched for ongoing reviews
 
 - Matches (case ignored):
   - Any of:
@@ -1678,7 +1678,7 @@ Protocol registration (profile 0.10.0)
   - phrase `researchregistry` = `\bresearchregistry\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-**Registered or published protocol**: revision 2: "registered and published a peer-reviewed protocol" 0.12.0: "review ... published" matched "a review published in 2012" and "REVIEW published: 12 May 2015": only a review "registered"; "protocol (for this review) ... registered / published" allowed; not "not registered / published"
+**Registered or published protocol**: "registered and published a peer-reviewed protocol" 0.12.0: "review ... published" matched "a review published in 2012" and "REVIEW published: 12 May 2015": only a review "registered"; "protocol (for this review) ... registered / published" allowed; not "not registered / published"
 
 - Matches (case ignored):
   - Any of:
@@ -1763,7 +1763,7 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0). N
   - `\bMeeting\s+the\s+challenge:\s+developing\s+systematic\s+reviewing\s+in\s+social\s+policy`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-**NICE checklist**: revision 2: case matters ("a nice checklist"); the name in full
+**NICE checklist**: case matters ("a nice checklist"); the name in full
 
 - Matches (case matters):
   - Any of:
@@ -1817,7 +1817,7 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0). N
     - `\bQualitative\s+research\s+in\s+health\s+care:\s+assessing\s+quality`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-**Other cited criteria**: Any other source: an appraisal word, then criteria / checklist / tool ..., then a citation or a named author ("an adaptation of quality criteria [26,30]", "criteria established by Mays and Pope", "the 12 criteria suggested by Thomas and Harden [34]") (0.10.1) A superscript citation glued to a word in a PDF ("checklist for qualitative studies18 was used") counts like "[18]", but not "Fig.1", "Table2", "Stage2", "Phase2", "Step2" (0.1.0)
+**Other cited criteria**: Any other source: an appraisal word, then criteria / checklist / tool ..., then a citation or a named author ("an adaptation of quality criteria [26,30]", "criteria established by Mays and Pope", "the 12 criteria suggested by Thomas and Harden [34]") A superscript citation glued to a word in a PDF ("checklist for qualitative studies18 was used") counts like "[18]", but not "Fig.1", "Table2", "Stage2", "Phase2", "Step2" (0.1.0)
 
 - Matches (case matters):
   - `\b([Qq]uality|QUALITY|[Aa]pprais\w*|[Rr]igou?r|[Vv]alidity)\b[^.;]{0,60}?\b([Cc]riteria|[Cc]hecklists?|[Tt]ools?|[Ff]rameworks?|[Ss]cales?|[Ii]nstruments?|[Pp]rompts?|[Gg]uidelines?|[Ss]tandards?)\b[^;]{0,60}?(\[\d|\b(?![Ff]igs?\.?\d|[Tt]ables?\d|[Ss]tages?\d|[Pp]hases?\d|[Ss]teps?\d)[A-Za-z]*[a-z]{2}[.,]?\d{1,3}(?:[,\u2013-]\d{1,3})*(?=[\s.,;:)]|$)|\(\s*[A-Z][\w\u2019'-]+[^()]{0,40}?\d{4}|\b(by|of|from)\s+[A-Z][\w\u2019'-]+(\s+(et\s+al|and|&)|\s*\[\d))`
@@ -1831,7 +1831,7 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0). N
   - `\bHCPRDU\s+evaluation\s+tool`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-**Letts et al.**: revision 2: tools missed in round 2
+**Letts et al.**: tools that were missed
 
 - Matches (case ignored):
   - phrase `Letts` = `\bLetts\b`
@@ -1901,7 +1901,7 @@ Checklists or criteria used to appraise the included studies (profile 0.10.0). N
   - phrase `Newcastle Ottawa` = `\bNewcastle[\s\-\u2010\u2011\u2013]+Ottawa\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-**Newcastle-Ottawa Scale**: "NOS" alone also means "not otherwise specified": only near words of appraisal (idea tried December 2026)
+**Newcastle-Ottawa Scale**: "NOS" alone also means "not otherwise specified": only near words of appraisal (idea tried)
 
 - Matches (case matters):
   - phrase `NOS` = `\bNOS\b`
@@ -1937,7 +1937,7 @@ Words that decide no item themselves but change the use of a tool (or the stage 
 
 ### `tool_uses`: `import_findings`
 
-Taking the findings (or the text) of the studies into a tool names no step by itself: the step comes from the sentences around it (coding there: analysis, use_basis context); otherwise analysis too since revision 2 (default_use below; other steps around it do not count). The phrase also hides the use words inside it ("extracted verbatim and imported into NVivo" is not data extraction).
+Taking the findings (or the text) of the studies into a tool names no step by itself: the step comes from the sentences around it (coding there: analysis, use_basis context); otherwise analysis too (default_use below; other steps around it do not count). The phrase also hides the use words inside it ("extracted verbatim and imported into NVivo" is not data extraction).
 
 - Kind: neutral.
 - Preferred step in the sentences around it: `analysis`.
@@ -1947,7 +1947,7 @@ Taking the findings (or the text) of the studies into a tool names no step by it
 
 ### `tool_uses`: `extract_findings`
 
-revision 2: findings "extracted into" a tool, or "extracted data from the results sections into ...": analysis if coding is named around it, otherwise data extraction (default_use)
+findings "extracted into" a tool, or "extracted data from the results sections into ...": analysis if coding is named around it, otherwise data extraction (default_use)
 
 - Kind: neutral.
 - Preferred step in the sentences around it: `analysis`.
@@ -1958,7 +1958,7 @@ revision 2: findings "extracted into" a tool, or "extracted data from the result
 
 ### `tool_uses`: `import_full_texts`
 
-revision 2: full texts imported into software name no step by themselves ("Full-text PDFs were imported into NVivo and coded"): analysis if coding is named around them, otherwise screening
+full texts imported into software name no step by themselves ("Full-text PDFs were imported into NVivo and coded"): analysis if coding is named around them, otherwise screening
 
 - Kind: neutral.
 - Preferred step in the sentences around it: `analysis`.
@@ -1968,7 +1968,7 @@ revision 2: full texts imported into software name no step by themselves ("Full-
 
 ### `tool_uses`: `time_phrase`
 
-revision 2: "After data extraction, ..." at the start of a sentence says when, not what the tool did
+"After data extraction, ..." at the start of a sentence says when, not what the tool did
 
 - Kind: neutral.
 - Use words (`tool_uses`), any of:
@@ -1976,7 +1976,7 @@ revision 2: "After data extraction, ..." at the start of a sentence says when, n
 
 ### `tool_uses`: `purpose_phrase`
 
-A purpose named after a thing ("categories relevant to data synthesis", "fields to inform the analysis") says what the thing is for, not what the tool did (idea tried December 2026)
+A purpose named after a thing ("categories relevant to data synthesis", "fields to inform the analysis") says what the thing is for, not what the tool did (idea tried)
 
 - Kind: neutral.
 - Use words (`tool_uses`), any of:
@@ -1990,19 +1990,19 @@ These apply to every item.
 
 the items file made for this profile (annotation/items.yaml); batch and rulebook use it when --items is not given
 
--: `items.yaml`
+Value: `items.yaml`
 
 ### `stages_as_items`
 
 Write a row for each sentence that reports a stage (dimension "stages")
 
--: `True`
+Value: `True`
 
 ### `include_parts`
 
 Keep hits only from these parts of a paper. Parts: abstract, keywords, introduction, methods, results, discussion, back_matter, references, tables_figures, unknown (before the first common heading). Text files with one sentence per line have no parts and are not filtered.
 
--: `methods`, `unknown`
+Value: `methods`, `unknown`
 
 ### `dimension_sections`
 
@@ -2015,22 +2015,24 @@ Also keep hits of a dimension in sections whose title matches its pattern, whate
 
 Also keep hits in figures (or tables) that a kept sentence cites ("see Figure 1"). Tables are left out here: tables cited from the Methods often list the included studies and the tools those studies used.
 
--: `figure`
+Value: `figure`
 
 ### `ordinal_context`
 
-Ordinal words (e.g. "step 1") count only when the same sentence has one of these words Revision 2b (after round 2): not "synthesis", and not "thematic" in "thematic synthesis" (the name of the whole method): "Stage 2 (focused synthesis)" and "In the third stage, we performed a thematic synthesis" name the review's own stages, not the stages of thematic synthesis "the first stage of (the) synthesis / analysis" still counts
+Ordinal words (e.g. "step 1") count only when the same sentence has one of these words Not "synthesis", and not "thematic" in "thematic synthesis" (the name of the whole method): "Stage 2 (focused synthesis)" and "In the third stage, we performed a thematic synthesis" name the review's own stages, not the stages of thematic synthesis "the first stage of (the) synthesis / analysis" still counts
 
--, any of:
-  - `\b(cod(e|es|ed|ing)|themes?|thematic(?!\s+synthes))\b`
-  - `\b(stage|step|phase)\s+(\w+\s+)?of\s+(the\s+)?(data\s+|thematic\s+)?(synthes\w*|analys\w*)`
+Any of:
+
+- `\b(cod(e|es|ed|ing)|themes?|thematic(?!\s+synthes))\b`
+- `\b(stage|step|phase)\s+(\w+\s+)?of\s+(the\s+)?(data\s+|thematic\s+)?(synthes\w*|analys\w*)`
 
 ### `ordinal_unless`
 
 An ordinal that names a set of studies ("the 33 papers included in Stage 2") is not a stage of the analysis
 
--, any of:
-  - `\b(included|identified|selected|retained)\s+(in|at|during)\s+(the\s+)?((first|second|third)\s+)?(stage|phase|step)\b`
+Any of:
+
+- `\b(included|identified|selected|retained)\s+(in|at|during)\s+(the\s+)?((first|second|third)\s+)?(stage|phase|step)\b`
 
 ### `scope_rules`
 
@@ -2074,20 +2076,21 @@ An ordinal that names a set of studies ("the 33 papers included in Stage 2") is 
 
 ### `tool_definition_pattern`
 
-A sentence that says what a software package is designed to do, not what the review used it for ("EROS is a web-based software designed specifically to help ... and incorporating quality assessment"): no tool rows from it (0.12.0)
+A sentence that says what a software package is designed to do, not what the review used it for ("EROS is a web-based software designed specifically to help ... and incorporating quality assessment"): no tool rows from it
 
--, any of:
-  - `\bis\s+a\s+(?:web-based\s+|free\s+|online\s+)?(?:[\w-]+\s+){0,2}(?:software|program|programme|tool|platform)\s+(?:designed|developed|created|built)\b`
+Any of:
+
+- `\bis\s+a\s+(?:web-based\s+|free\s+|online\s+)?(?:[\w-]+\s+){0,2}(?:software|program|programme|tool|platform)\s+(?:designed|developed|created|built)\b`
 
 ### `use_dimensions`
 
 What a tool was used for. For each tool hit, the nearest of these words decides the use: first in the same clause, then the same sentence, then the sentences around it, then the section heading. If two uses are equally near, the use is "unassigned" (the tool cannot decide). If no use word is found at all, the use is "unspecified" (the paper does not say). The use_basis column says where the use came from: stated, context, unspecified or conflict. Only dimensions in use_dimensions get a use.
 
--: `tools`, `checking`
+Value: `tools`, `checking`
 
 ### `use_vocabularies`
 
-A dimension can take its use from its own word list instead of tool_uses (0.1.0): checking by several people is placed at the selection or the analysis stage (items.yaml)
+A dimension can take its use from its own word list instead of tool_uses: checking by several people is placed at the selection or the analysis stage (items.yaml)
 
 - `checking`: `checking_stages`
 
@@ -2095,31 +2098,33 @@ A dimension can take its use from its own word list instead of tool_uses (0.1.0)
 
 Word lists whose section heading comes before the sentences around the hit (stages of the review are usually the section headings)
 
--: `checking_stages`
+Value: `checking_stages`
 
 ### `negation_pattern`
 
 If this appears in the same clause as a match, mark "negation suspected" ("not only ... but also" is not a negation)
 
--, any of:
-  - `\bnot(?!\s+only\b)\b`
-  - `\bno\b`
-  - `\bnever\b`
-  - `\bwithout\b`
-  - `\bneither\b`
-  - `\bnor\b`
-  - `\brather\s+than\b`
-  - `\binstead\s+of\b`
+Any of:
+
+- `\bnot(?!\s+only\b)\b`
+- `\bno\b`
+- `\bnever\b`
+- `\bwithout\b`
+- `\bneither\b`
+- `\bnor\b`
+- `\brather\s+than\b`
+- `\binstead\s+of\b`
 
 ### `negation_following_only`
 
 These negate only what comes after them ("on paper rather than using software": "on paper" is not negated)
 
--: `(rather\s+than|instead\s+of)`
+Value: `(rather\s+than|instead\s+of)`
 
 ### `negation_after_needs`
 
-A negation word after the match counts only right after one of these words ("NVivo was not used"), not in "concepts not found in any single study" or "coded by hand and no software was used" (profile 0.9.0)
+A negation word after the match counts only right after one of these words ("NVivo was not used"), not in "concepts not found in any single study" or "coded by hand and no software was used"
 
--, any of:
-  - `\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might)\s+$`
+Any of:
+
+- `\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might)\s+$`

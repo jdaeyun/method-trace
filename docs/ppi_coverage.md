@@ -10,7 +10,8 @@ a reference value.
 **These numbers are optimistic.** The sample is the development sample
 of the transparency profile: its rules were written and revised on these
 same papers, so the tool agrees with the reference better here than it
-will on new papers. A tool that agrees less gives a smaller lam and a
+will on new papers. A tool that agrees less gives a smaller lambda (the weight PPI++
+gives the tool's values: the `lambda` column of `rates_ppi.csv`) and a
 width ratio nearer 1 (never above it in expectation); the coverage of
 the interval does not rest on the tool being good. Results on new
 papers (a blind sample) are not yet available.
@@ -27,7 +28,7 @@ papers (a blind sample) are not yet available.
   definitions differ from ours in places (for example a "no funding"
   statement), which lowers the tool's agreement but not the validity of
   the coverage check: the truth is simply the label.
-- Tool: MethodTrace 0.2.0 with the transparency profile, run on the
+- Tool: MethodTrace 0.2.1 (transparency profile 0.2.0), run on the
   JATS XML and, separately, on the PDF of each paper. The intervals are
   those of `src/ppi.py` with the variance floor for a judged sample
   without disagreements (see below).
@@ -79,10 +80,10 @@ would need about four times as many judged papers for the same width).
 
 PPI++ bias is the mean PPI++ rate minus the true rate. It is not zero,
 for two reasons that both fade as n grows. First, when every judged
-paper has the same reference value, lam is 0 and the rate is the
+paper has the same reference value, lambda is 0 and the rate is the
 sample's own rate (0 or 1); with 25 judged papers this happens often for
 rare and near-universal items and gives most of the bias (for code at
-n = 25, all of it). Second, lam is estimated from the same judged papers
+n = 25, all of it). Second, lambda is estimated from the same judged papers
 whose errors it corrects, which leaves a bias of order 1/n: it about
 halves each time n doubles. Its sign follows the rate: negative for rare
 items, positive for near-universal ones (coi), near 0 for a rate near
@@ -113,7 +114,7 @@ The tool's own rate of fund on PDFs (0.517) is well below the true rate
 - With 100 judged papers PPI++ held the true rate about as often as the
   95% interval of the judged papers alone (coverage 0.92-0.99), with an
   interval 0.55 to 0.69 times as wide.
-- Before 0.2.0, a judged sample with no positive paper (common for a rare
+- In 0.1.x, a judged sample with no positive paper (common for a rare
   item with 25-50 judged papers) gave an interval of no width, and the
   coverage of code at n = 25 was 0.59. Such intervals are now the
   sample's Wilson interval.
@@ -122,7 +123,7 @@ The tool's own rate of fund on PDFs (0.517) is well below the true rate
   variance of the correction term about 0, and the interval too narrow:
   coverage 0.89 for coi at n = 50 and 0.90 for code at n = 100. The
   variance of the correction term now has a floor of 1/n^2 in that case,
-  the variance one disagreement among n papers gives with lam = 1, so a
+  the variance one disagreement among n papers gives with lambda = 1, so a
   sample with no disagreement and one with a single disagreement get
   about the same width. The floor is of order 1/n^2 against a variance of
   order 1/n and applies less often as n grows (a tool with any error has

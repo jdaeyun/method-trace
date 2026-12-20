@@ -1,4 +1,4 @@
-# Items for the target trial emulation profile (draft, December 2026):
+# Items for the target trial emulation profile (draft):
 # objective items only; the
 # Methods only (and tables cited from them, such as the protocol table);
 # the Results are not compared with the protocol. Fields as in
@@ -10,7 +10,7 @@ version: "0.2.0"
 group_titles:
   protocol: Target trial protocol
   design: Design and analysis
-  data: Data source and registration
+  data: Data source
   transparency: Transparency
 
 annotation_guide:

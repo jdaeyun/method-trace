@@ -29,9 +29,12 @@ decisions into code are in [matching.md](matching.md).
     "to manage and analyse data") counts as that step. "References were
     managed" stays reference management.
   - If a generic word is nearest but a step is named further away in the
-    same clause or sentence ("used to manage data and support thematic
-    analysis"), the step counts (rule `after_generic`), but only if no other
-    tool is named in the sentence. A tie between a generic word and one
+    same clause ("used to manage data and support thematic analysis"),
+    the step counts (rule `same_clause:after_generic`), but only if no
+    other tool is named in the sentence. A step only in another clause of
+    the sentence does not count ("After screening, NVivo was used to
+    manage data"): the use then comes from the heading or nearby
+    sentences, else it is `unspecified`. A tie between a generic word and one
     step counts as the step under the same condition ("managed using NVivo
     to aid analysis", rule `tie_with_generic`).
   - `unassigned` = the tool cannot decide (a tie between steps, or a step
@@ -56,13 +59,12 @@ decisions into code are in [matching.md](matching.md).
   (`--supplements`) and flag such items for a person; the flag is not
   part of the judgement. Exception: a PRISMA checklist or PRISMA flow diagram given as a
   supplementary file counts as PRISMA reported (items.yaml
-  `supplements: true` on guideline_prisma; items 0.2.0), and an
-  ENTREQ checklist given as a file counts as ENTREQ (guideline_entreq,
-  same month). Only the checklist or diagram itself counts (profile
+  `supplements: true` on guideline_prisma), and an
+  ENTREQ checklist given as a file counts as ENTREQ (guideline_entreq). Only the checklist or diagram itself counts (profile
   `supplement_pattern`), not a mention. Reason:
   in 2010-2015 several papers gave the checklist without naming PRISMA
   in the text, so a text-only count makes the rise of PRISMA over time
-  look larger than it was. Reference values made before this decision
+  look larger than it was. Reference values made before this rule
   do not have it (re-check PRISMA rows with supplements).
 - What was synthesised: dimension
   `synthesised_data` in the profile, three yes/no items in items.yaml

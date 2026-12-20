@@ -8,7 +8,9 @@ read a cell that starts with "=", "+", "-" or "@" as a formula: import
 them as text, or open them only from papers you trust. The workbooks
 the corpus scripts write store such text as text, not as a formula.
 
-- `src/run.py` (was run_pdf.py): one PDF or XML file (.xml, .nxml) -> hits CSV (and, with `--sentences`, all
+## One paper and a batch
+
+- `src/run.py`: one PDF or XML file (.xml, .nxml) -> hits CSV (and, with `--sentences`, all
   sentences). Only hits in `include_parts` are written; `--all-parts` keeps all.
 - `src/batch.py`: many papers (files or folders) -> OUT/hits/*.csv,
   papers.csv (errors, Methods found, Methods words, all_parts), paper_items.csv
@@ -40,7 +42,7 @@ the corpus scripts write store such text as text, not as a formula.
   papers.csv supplement_files / supplement_sentences /
   supplement_not_read. found and paper_item_table.csv are not changed,
   except for items with `supplements: true` (judge.counts_supplements;
-  PRISMA): their supplement hits
+  PRISMA and ENTREQ): their supplement hits
   with supplement_cue "yes" (judge.supplement_rows) count as found and
   are in the evidence. supplements.mark_cues sets supplement_cue from
   the profile entry's `supplement_pattern` (of each entry with the
@@ -70,8 +72,7 @@ the corpus scripts write store such text as text, not as a formula.
   review files are left out. corpus/media_text.py uses the same readers
   and adds OCR. On the PMC check papers every item a person had found
   only in a supplement was flagged, but most flags were checklist
-  wording, tables of the included studies or search strategies (private
-  notes, evaluation.md).
+  wording, tables of the included studies or search strategies.
   QC flags (doubtful PDFs are read
   as usual and marked, not left out): papers.csv gets the QC columns of
   src/pdf_quality.py (`qc` ok / check, `qc_reasons` and the numbers)
@@ -87,7 +88,7 @@ the corpus scripts write store such text as text, not as a formula.
   unmapped 0.3%, picture pages 4%, fewest characters a page 2139);
   the limits (2%, 2%, half the pages, 300 a page) were set above that
   spread and on made-up PDFs.
-  `--tables` (December 2026, for later profiles
+  `--tables` (for later profiles
   that read values from tables, e.g. I² in a meta-analysis or the
   protocol table of a target trial emulation) writes tables.csv: one
   row per cell (run.TABLE_COLUMNS: table label, page, row, col, spans,
@@ -99,6 +100,8 @@ the corpus scripts write store such text as text, not as a formula.
   each), so a long run does not hold every cell in memory and the rows
   of the papers read so far stay if it stops.
   read_paper / run / extract_sentences(_xml) take `tables=[]` to fill.
+## Judging
+
 - `src/judge.py`: hits -> found for each item: at least one matching
   row not marked negation_suspected; tool items lenient and strict
   (use_basis stated). annotation/compare.py imports it, so the table and
@@ -116,6 +119,8 @@ the corpus scripts write store such text as text, not as a formula.
   file without result rows is refused (`compare.py --results` writes
   one). make_map writes the
   same item_tiers.csv and PPV next to Se / Sp.
+## Rates and maps
+
 - `src/make_map.py` (with `src/accuracy.py` for tiers and corrections
   and `src/map_svg.py` for the heat maps): paper_item_table.csv -> rates.csv (raw + Wilson CI;
   tier from compare.py results on an evaluation sample; Rogan-Gladen
@@ -123,7 +128,7 @@ the corpus scripts write store such text as text, not as a formula.
   draws, seed per item and group), rates by `--by` columns (of
   `--papers` or of the table), cooccurrence.csv and cooccurrence.svg
   (heat map, own SVG, no plotting library). Tier cut-offs are constants
-  at the top. Tool items lenient by default. Co-occurrence corrected for pairs of auto / map items: the 2x2 table is inverted through each item's
+  at the top of accuracy.py (TIERS). Tool items lenient by default. Co-occurrence corrected for pairs of auto / map items: the 2x2 table is inverted through each item's
   error matrix, assuming errors independent given the true values;
   share of both kept within its Frechet bounds, margins = the corrected
   rates; Monte Carlo CI (Dirichlet for the table, Jeffreys beta for
@@ -139,36 +144,35 @@ the corpus scripts write store such text as text, not as a formula.
   a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
   (cooccurrence_by.csv; the group is part of the random seed, so each
   group has its own draws); methods_length added from methods_words.
-  `--ppi` (needs `--reference`; `src/ppi.py`, December 2026): rates_ppi.csv, PPI++ (Angelopoulos et al. 2023) per
-  item and group: rate = lam x mean of the tool over the papers not
-  judged + mean of (reference - lam x tool) over the judged ones; lam
+  `--ppi` (needs `--reference`; `src/ppi.py`): rates_ppi.csv, PPI++ (Angelopoulos et al. 2023) per
+  item and group: rate = lambda x mean of the tool over the papers not
+  judged + mean of (reference - lambda x tool) over the judged ones; lambda
   = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1
-  (lam 0 = the sample's own rate, so never wider than it); normal 95%
-  interval from lam^2 var/N + var(reference - lam tool)/n (with one
+  (lambda 0 = the sample's own rate, so never wider than it); normal 95%
+  interval from lambda^2 var/N + var(reference - lambda tool)/n (with one
   unjudged paper, var of all the tool's values), kept within 0 and 1;
   an estimate outside 0 and 1 is set to the nearer end and the note
-  says so, as it does for an interval of no width (review 10). A judged paper the tool could not read is left out.
+  says so, as it does for an interval of no width. A judged paper the tool could not read is left out.
   Fewer than MIN_LABELLED (10) judged papers in a group: no rate. The
   tier is shown but not used; person_decides items are noted.
   Assumes the judged papers are a random sample of the table's
   papers. Checked against the authors' package (ppi_python, not a
   dependency): same point within 0.001, interval ends within 0.003 (it
-  estimates lam slightly differently); in simulation with 40 judged
+  estimates lambda slightly differently); in simulation with 40 judged
   and 500 other papers coverage was close to 95% (about 0.93, as for
   the sample's own normal interval) and the interval about a third
   narrower. When every judged paper has the same reference value (none
-  reports the item, or all do), lam is 0 and both normal intervals
+  reports the item, or all do), lambda is 0 and both normal intervals
   would have no width: both are then the sample's Wilson interval and
-  the note says so (December 2026: a coverage simulation on a fully
-  labelled development sample, labelling n papers at random many
-  times, found these zero-width intervals behind all the misses for a
-  rare item with 25 to 50 judged papers). With fewer than FEW_MINORITY
+  the note says so (a coverage simulation found these zero-width
+  intervals behind all the misses for a rare item with 25 to 50
+  judged papers; see [docs/ppi_coverage.md](../ppi_coverage.md)). With fewer than FEW_MINORITY
   (5) judged papers with the item (or without it) the normal interval
   can still be too narrow: the note says so. When no judged paper has
   the tool and the reference disagreeing, the variance of the
-  correction term (var_L(reference - lam * tool) / n) is at least 1/n^2:
+  correction term (var_L(reference - lambda * tool) / n) is at least 1/n^2:
   the variance one disagreement among n papers gives with
-  lam = 1, so zero and one disagreement give about the same width; the
+  lambda = 1, so zero and one disagreement give about the same width; the
   tool's error in the sample is unseen, not known to be zero. It is a
   finite-sample floor of order 1/n^2 (the variance is of order 1/n), so
   large-sample behaviour is unchanged; the result has `floor` and the
@@ -196,12 +200,14 @@ the corpus scripts write store such text as text, not as a formula.
   standard, within the four groups of reference values (A yes / no x
   B yes / no), since the assumption is independence given the true
   values.
+## Export and viewer
+
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
   one JSON file (format `methodtrace-review`, `schema_version` 2: values
   from values.csv per paper, table / row / col on evidence; 1 had
   neither; layout in its docstring) and / or, with --html, the viewer with the data
-  inside (`<script id="embedded-data" type="application/json">`, "</"
-  escaped). Judgements are made again from the hits with judge.py, so
+  inside (`<script id="embedded-data" type="application/json">`, every "<"
+  written as "\u003c"). Judgements are made again from the hits with judge.py, so
   they equal paper_item_table.csv; each points to its hit rows, and
   matching rows not counted for a suspected negation are listed apart
   (negated_evidence). spans = offsets of the `match` texts in the
@@ -215,9 +221,11 @@ the corpus scripts write store such text as text, not as a formula.
   papers. Choosing the same file again reloads it; a paper that could
   not be read says so, not "No Methods part found". `tests/test_export.py` checks the JSON and the embedded page;
   look at the page in a browser after changing it.
+## Rule book
+
 - `src/rulebook.py` (`methodtrace rulebook`): profile + its items file
   (chosen as in batch) ->
-  a Markdown rule book for people (docs/rulebook.md for the bundled
+  a Markdown rule book for people (docs/rulebook.md for the thematic synthesis
   profile). Per item: label, reported_if / not_if, and what the tool
   counts (patterns split into top-level alternatives, unless / near /
   reference_pattern / unless_list, negation), with the comments of the
@@ -237,7 +245,10 @@ the corpus scripts write store such text as text, not as a formula.
   `python src/rulebook.py target_trial_emulation --out docs/rulebook_tte.md`,
   `python src/rulebook.py transparency --out docs/rulebook_transparency.md`).
 - export_json, make_map, compare, make_workbook and upgrade_workbook
-  take `--items` as a file or a bundled name too.
+  take `--items` as a file or a bundled name too. Unlike batch, which
+  takes the items file the profile names, they default to items.yaml
+  (thematic synthesis): give `--items items_tte` or
+  `--items items_transparency` for the other profiles.
 
 ## Reference-standard workbook
 

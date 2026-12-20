@@ -3,7 +3,7 @@ src/make_map.py and src/batch.py; standard library only).
 
 Each item's sensitivity (Se) and specificity (Sp) come from
 annotation/compare.py results on an evaluation sample. They give the
-item's tier (TIERS: user decisions; see make_map.py) and correct its rate
+item's tier (TIERS, below) and correct its rate
 (Rogan-Gladen, `corrected`), alone or with reference values
 (`combined`), and the co-occurrence of two items (`corrected_pair`).
 Intervals are Monte Carlo with Jeffreys beta draws.

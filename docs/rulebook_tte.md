@@ -2,7 +2,7 @@
 
 Profile version 0.2.0, items version 0.2.0. Made with `methodtrace rulebook` from `target_trial_emulation.yaml` and `items_tte.yaml`; do not edit by hand (change the profile or the items and make it again).
 
-How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in figures and tables those parts cite (`include_cited_floats`) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for profile entries that no active item uses (draft or retired items); the paper x item table counts active items only.
+How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in figures and tables those parts cite (`include_cited_floats`) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for any profile entries that no active item uses (such as entries kept for draft or retired items); the paper x item table counts active items only.
 
 ## Target trial protocol
 
@@ -255,7 +255,7 @@ Entry:
   - `\bnegative[\s-]+control(\s+(outcomes?|exposures?))?\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-## Data source and registration
+## Data source
 
 ### Data source named
 
@@ -570,19 +570,19 @@ These apply to every item.
 
 the items file made for this profile (annotation/items_tte.yaml); batch and rulebook use it when --items is not given
 
--: `items_tte.yaml`
+Value: `items_tte.yaml`
 
 ### `include_parts`
 
 The Methods only
 
--: `methods`, `unknown`
+Value: `methods`, `unknown`
 
 ### `include_cited_floats`
 
 Tables cited from the Methods are read: many papers give the target trial protocol as a table ("Table 1 Specification and emulation of the target trial"), and a component given only there counts as reported.
 
--: `figure`, `table`
+Value: `figure`, `table`
 
 ### `dimension_sections`
 
@@ -602,21 +602,23 @@ Code and data availability are mostly stated in their own section after the Disc
 
 ### `negation_pattern`
 
--, any of:
-  - `\bnot(?!\s+only\b)\b`
-  - `\bno\b`
-  - `\bnever\b`
-  - `\bwithout\b`
-  - `\bneither\b`
-  - `\bnor\b`
+Any of:
+
+- `\bnot(?!\s+only\b)\b`
+- `\bno\b`
+- `\bnever\b`
+- `\bwithout\b`
+- `\bneither\b`
+- `\bnor\b`
 
 ### `negation_after_needs`
 
--, any of:
-  - `\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might)\s+$`
+Any of:
+
+- `\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might)\s+$`
 
 ### `ordinal_context`
 
 Not used (this profile has no stages or tool uses), but read by the matcher
 
--: `(?!)`
+Value: `(?!)`

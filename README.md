@@ -17,8 +17,7 @@ authors actually did, and how they interpreted their data, needs a
 researcher to read the papers.
 
 **Papers with IMRaD-like sections only.** MethodTrace is written for
-research papers laid out as Introduction, Methods, Results and Discussion
-(IMRaD), or close to it (the Methods after the Discussion, other names for
+IMRaD papers, or papers close to it (the Methods after the Discussion, other names for
 the Methods heading). It treats such a paper as semi-structured text:
 headings give the parts and sections, the parts are split into sentences,
 and the words of a field, kept in a YAML profile, are searched in the
@@ -35,20 +34,135 @@ yet (see the status below), so for now a person checks every result. For
 the other items, the sentences are shown and a person decides.
 
 > **Status (release 0.2.1): experimental. Performance on new papers has
-> not been measured yet.** Two evaluations were done on papers from 2010-2020
-> (26 and 100 papers, each with a tool frozen before the comparison), and
-> the rules were then revised on those papers. All 145 annotated papers are
-> now tuning papers, so their numbers are optimistic. An evaluation on new
-> papers (2021-2025) is planned.
+> not been measured yet.** The thematic synthesis rules were written on
+> 145 annotated papers from 2010-2020: 19 tuning papers, then two
+> evaluations (26 and 100 papers, each with a tool frozen before the
+> comparison) after which the rules were revised on those papers too. All
+> 145 are now tuning papers, so their numbers are optimistic. An
+> evaluation on new papers (2021-2025) is planned.
 > Until the accuracy is measured on new papers, a person must check every
 > result, the 1 / 0 judgements of `batch` included, against the evidence
 > sentences. "No hit" does not mean "not reported".
 > The draft transparency profile has so far been tuned on a development
 > sample only; a blind sample of 2025 papers is being labelled. How the
-> corrected rates (`make_map --ppi`) behave on that development sample:
+> corrected rates (`methodtrace map --ppi`) behave on that development sample:
 > [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md)
 > (optimistic numbers).
 > Changes are listed in [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
+
+## Install
+
+You need Python 3.9 or newer. With [pipx](https://pipx.pypa.io/),
+MethodTrace gets its own environment and one command, `methodtrace`:
+
+    pipx install methodtrace
+
+or, with the reference-standard workbook commands (`workbook`,
+`upgrade-workbook`, `compare`; they need openpyxl):
+
+    pipx install "methodtrace[annotation]"
+
+`pip install methodtrace` (or `"methodtrace[annotation]"`) works the
+same way in a virtual environment. From a copy of this repository,
+`pipx install .` or `pipx install ".[annotation]"` installs the code as
+it is on main. Running the scripts from the repository, and the tests:
+[Run from the repository](#run-from-the-repository) below.
+
+## Quick start
+
+    methodtrace --version
+    methodtrace profiles
+    methodtrace items
+    methodtrace run thematic_synthesis paper.pdf hits.csv
+    methodtrace batch thematic_synthesis papers/ --out results/
+    methodtrace export results/ --html review.html
+    methodtrace map results/paper_item_table.csv --out map/
+    methodtrace rulebook thematic_synthesis --out rulebook.md
+    methodtrace phrase "free cod*" --try "Free codes were made."
+    methodtrace workbook standard.xlsx paper1.pdf paper2.pdf
+    methodtrace compare standard.xlsx results/hits/*.csv
+    methodtrace upgrade-workbook standard.xlsx standard_new.xlsx
+
+A profile can be named (`thematic_synthesis`, `target_trial_emulation`,
+`transparency`: the bundled ones) or given as a YAML file. Each command
+takes the options described below (`methodtrace COMMAND --help`).
+
+> **Profiles other than thematic synthesis: give `--items`.** `batch`
+> and `rulebook` take the items file the profile names. `export`,
+> `map`, `workbook`, `compare` and `upgrade-workbook` do not know the
+> profile and use `items.yaml` (thematic synthesis) unless told
+> otherwise: add `--items items_transparency` or `--items items_tte`
+> (see the table below), or their items and tiers will not match.
+
+## Profiles
+
+| Profile | `--items` name | Status | Parts read | Rule book |
+|---|---|---|---|---|
+| `thematic_synthesis` | `items` (default) | first profile; tuned, new-paper evaluation planned | Methods; authors' contributions (checking by several people); figures cited from the Methods | [rulebook.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook.md) |
+| `target_trial_emulation` | `items_tte` | draft, on hold | Methods; figures and tables cited from the Methods; data / code availability sections | [rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md) |
+| `transparency` | `items_transparency` | draft; tuned on a development sample, blind sample being labelled | the whole paper but title, keywords and references, back matter and front-matter statements included; figure captions (guidelines only) | [rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md) |
+
+**Thematic synthesis** (the first profile; Thomas & Harden 2008). The rules
+are in a YAML profile and `annotation/items.yaml`; to read them, see the
+[rule book](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook.md): for each item, the definition a person
+uses next to what the tool counts (its patterns split into their
+alternatives, its conditions, and the notes on why). It is made from the
+two files (`methodtrace rulebook`), so it always shows the rules in use;
+make it again after changing them:
+
+    methodtrace rulebook thematic_synthesis --out docs/rulebook.md
+
+**Target trial emulation** (draft), for observational
+studies that emulate a target trial. It counts what the Methods report
+of the trial protocol (eligibility, treatment strategies, assignment,
+start and end of follow-up, outcomes, causal contrast, analysis) and a
+few design and transparency items, and it also reads tables that the
+Methods cite (the protocol is often given as a table). Its word lists
+have not been evaluated. The profile names its own items file
+(`annotation/items_tte.yaml`), which `batch` and `rulebook` use when
+`--items` is not given:
+
+    methodtrace batch target_trial_emulation papers/ --out results/
+
+Its rule book is [docs/rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md).
+This profile is on hold: its evaluation waits.
+
+**Transparency** (draft): indicators in the whole paper, for
+any field: a competing-interests statement, funding received,
+registration, data shared, code shared, and a reporting guideline
+followed, each about the paper's own study. It reads the back matter
+and the statements kept in the front matter of the XML (funding,
+author notes). Its word lists were written on a development sample and
+have not been evaluated:
+
+    methodtrace batch transparency papers/ --out results/
+
+Its rule book is [docs/rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md).
+
+### Writing rules as phrases
+
+Rules can also be written as phrases instead of regular expressions.
+An entry of the profile lists them under `phrases` (and `unless_phrases`,
+`near_phrases`; `phrases` in stages and in the use word lists); they
+are turned into patterns when the profile is read:
+
+    - name: Card sorting
+      phrases: ["card sort*", "[the] pile sort*"]
+      unless_phrases: ["card sort* ... survey"]
+
+In a phrase, a space stands for spaces or hyphens ("line by line" also
+finds "line-by-line"), `cod*` for any ending (code, codes, coding),
+`screened/screening` for either word, `[the]` for a word that may be
+missing, and `...` for up to 5 words between (`...2` for up to 2), in
+the same sentence. A phrase starts and ends at a word edge. Try phrases
+before adding them:
+
+    methodtrace phrase "card sort*" "[the] pile sort*" --try "We used card sorting."
+
+The thematic synthesis profile writes its plain names, stage words and use words
+as phrases; rules with context, look-behinds or versions stay regular
+expressions. A rule rewritten as phrases is a change to the rules,
+checked like any other.
 
 ## What it can do now
 
@@ -71,8 +185,8 @@ the other items, the sentences are shown and a person decides.
   inductive analysis, going beyond the primary studies, reflexivity)
 - Keep only hits in the Methods part of the paper (change this with
   `include_parts` in the profile, or keep all with `--all-parts`); the
-  bundled profile also reads the authors' contributions for checking by
-  several people (`dimension_sections`)
+  thematic synthesis profile also reads the authors' contributions for
+  checking by several people (`dimension_sections`)
 - Suggest the analysis stage for each hit, or `unassigned` when it cannot decide
 - Mark hits that may be negated (for example, "NVivo was not used")
 - Keep two sentences before and after each hit as context
@@ -107,65 +221,6 @@ stays in the running text (a few simple rules move rows that look like
 table rows). Use
 `--sentences` to see what was read.
 
-First profile: thematic synthesis (Thomas & Harden 2008). The rules
-are in a YAML profile and `annotation/items.yaml`; to read them, see the
-[rule book](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook.md): for each item, the definition a person
-uses next to what the tool counts (its patterns split into their
-alternatives, its conditions, and the notes on why). It is made from the
-two files (`methodtrace rulebook`), so it always shows the rules in use;
-make it again after changing them:
-
-    methodtrace rulebook thematic_synthesis --out docs/rulebook.md
-
-Second profile (draft): target trial emulation, for observational
-studies that emulate a target trial. It counts what the Methods report
-of the trial protocol (eligibility, treatment strategies, assignment,
-start and end of follow-up, outcomes, causal contrast, analysis) and a
-few design and transparency items, and it also reads tables that the
-Methods cite (the protocol is often given as a table). Its word lists
-have not been evaluated. The profile names its own items file
-(`annotation/items_tte.yaml`), which is used when `--items` is not given:
-
-    methodtrace batch target_trial_emulation papers/ --out results/
-
-Its rule book is [docs/rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md).
-This profile is on hold: its evaluation waits.
-
-Third profile (draft): transparency indicators in the whole paper, for
-any field: a competing-interests statement, funding received,
-registration, data shared, code shared, and a reporting guideline
-followed, each about the paper's own study. It reads the back matter
-and the statements kept in the front matter of the XML (funding,
-author notes). Its word lists were written on a development sample and
-have not been evaluated:
-
-    methodtrace batch transparency papers/ --out results/
-
-Its rule book is [docs/rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md).
-
-Rules can also be written as phrases instead of regular expressions.
-An entry of the profile lists them under `phrases` (and `unless_phrases`,
-`near_phrases`; `phrases` in stages and in the use word lists); they
-are turned into patterns when the profile is read:
-
-    - name: Card sorting
-      phrases: ["card sort*", "[the] pile sort*"]
-      unless_phrases: ["card sort* ... survey"]
-
-In a phrase, a space stands for spaces or hyphens ("line by line" also
-finds "line-by-line"), `cod*` for any ending (code, codes, coding),
-`screened/screening` for either word, `[the]` for a word that may be
-missing, and `...` for up to 5 words between (`...2` for up to 2), in
-the same sentence. A phrase starts and ends at a word edge. Try phrases
-before adding them:
-
-    methodtrace phrase "card sort*" "[the] pile sort*" --try "We used card sorting."
-
-The bundled profile writes its plain names, stage words and use words
-as phrases; rules with context, look-behinds or versions stay regular
-expressions. A rule rewritten as phrases is a change to the rules,
-checked like any other.
-
 ## Try it
 
 [examples/](https://github.com/jdaeyun/method-trace/blob/main/examples/README.md) has four made-up papers (written for the
@@ -175,133 +230,26 @@ reference-standard workbook, compare, and make the map. One paper shows
 a known limit (a Methods heading with an unusual name, so its methods
 are missed).
 
-## Evaluation
-
-The tool is judged item by item, not as a whole: what matters is how
-often each item's 1 / 0 agrees with a person who read the paper.
-
-- **Reference standard.** A person reads each paper in the sample and
-  records, for every item, whether the Methods report it (a workbook
-  made by `methodtrace workbook`, one row per paper and item, with the
-  evidence). For tool items the person also records where the use was
-  given (`stated` or `context`) and does not guess a use the paper does
-  not give. The tool is frozen before the comparison.
-- **Measures.** For each item: sensitivity (Se, recall), specificity
-  (Sp) and positive predictive value (PPV, precision), with
-  `methodtrace compare`. Disagreements are listed one by one, with the
-  evidence sentences, so each can be traced to its cause.
-- **Tiers.** An item is judged by the tool alone (`auto`) only with
-  Se >= 0.90, Sp >= 0.95 and at least 30 reference positives; it is
-  used in the map with a correction (`map`) with Se >= 0.65,
-  Sp >= 0.95 and at least 20 positives. Items with fewer than 20
-  positives or 20 negatives are `not_estimable`, and a few items are
-  always decided by a person (`person`). The cut-offs and minimum
-  counts were fixed before the frozen tool was compared with the second
-  evaluation sample, and stay fixed for the next one.
-- **Correction.** For `auto` and `map` items the map corrects the raw
-  rate for the measured Se and Sp (Rogan-Gladen), with intervals that
-  include the uncertainty of Se and Sp (Monte Carlo) and, with
-  `--reference`, papers counted by their reference value. Details at
-  `src/make_map.py` below.
-- **Tuning and evaluation papers are kept apart.** The item rules were
-  developed on papers from 2010-2020; the PDF reading rules also on
-  papers from 2021-2025 drawn for that purpose and kept out of the
-  evaluation sample (see the next point). Two evaluations on them (26 and
-  100 papers) were done with a frozen tool, but the rules were revised
-  afterwards, so all 145 annotated papers are now tuning papers and
-  their numbers are not reported as the tool's accuracy. The next
-  evaluation is on a new sample of papers from 2021-2025, not used for
-  tuning, with the plan (sample, items, cut-offs, when to use separate
-  Se and Sp for different years) fixed before the papers are read and
-  preregistered on the Open Science Framework (OSF); the link will be
-  added here. The results will be published with that evaluation;
-  until then the tool reports raw results only.
-
-- **PDF reading is checked against XML.** Papers in PubMed Central's
-  open access subset come as both XML (with tagged sections) and PDF. On
-  such papers the XML stands in for the answer, like labelled data in
-  supervised learning, except that the rules are written and changed by
-  hand: the PDF reader's text, parts and sentences are compared with the
-  XML reader's (`evaluation/structure_vs_xml.py`), the PDF rules are
-  changed where they disagree, and the effect is measured on papers kept
-  apart for the purpose. This is done on papers of two fields published
-  in different journals and layouts: qualitative evidence syntheses
-  (thematic synthesis) and studies that emulate a target trial. How well
-  PDF reading works in other fields, and on PDFs of journals that are
-  not in PubMed Central, has not been measured.
-
-To repeat the development checks on your own annotated papers, see
-"Check a rule change on your check sets" below.
-
 ## How to use it
 
-You need Python 3.9 or newer. Tested with Python 3.9.25, 3.10.20,
-3.11.18, 3.12.3 and 3.13.18 on Linux (all tests pass), with the lowest
-versions in `requirements.txt` (PyYAML 6.0.1, openpyxl 3.1.0, pypdfium2
-5.0.0) and with current ones. pypdfium2 4.x is not supported (it marks
-hyphens at line ends differently).
+The commands below are the `methodtrace` commands. From a copy of the
+repository, `python src/run.py`, `python src/batch.py`,
+`python src/make_map.py`, `python src/export_json.py` and
+`python annotation/compare.py` (and so on) are the same code with the
+same options.
 
-### Install as a command (pipx)
+### One paper
 
-[pipx](https://pipx.pypa.io/) installs MethodTrace in its own environment
-and gives one command, `methodtrace`. From a copy of this repository:
-
-    pipx install .
-
-or, with the reference-standard workbook commands (they need openpyxl):
-
-    pipx install ".[annotation]"
-
-Then:
-
-    methodtrace --version
-    methodtrace profiles
-    methodtrace items
-    methodtrace run thematic_synthesis paper.pdf hits.csv
-    methodtrace batch thematic_synthesis papers/ --out results/
-    methodtrace map results/paper_item_table.csv --out map/
-    methodtrace export results/ --html review.html
-    methodtrace rulebook thematic_synthesis --out rulebook.md
-    methodtrace phrase "free cod*" --try "Free codes were made."
-    methodtrace workbook standard.xlsx paper1.pdf paper2.pdf
-    methodtrace compare standard.xlsx results/hits/*.csv
-
-A profile can be named (`thematic_synthesis`, bundled) or given as a
-YAML file. Each command takes the options described below (`methodtrace
-COMMAND --help`). `pip install .` works the same way in a virtual
-environment.
-
-### Run from the repository
-
-    python -m pip install -r requirements.txt
-
-To repeat our development runs exactly, install the versions in
-`requirements-lock.txt` instead. The scripts below (`python src/run.py`
-and so on) are the same code as the `methodtrace` commands.
-
-Run the tests:
-
-    python tests/run_all.py
-
-`run_all.py` runs every `tests/test_*.py` file (each can also be run on
-its own). `test_consistency.py` checks that every `match` in
-`annotation/items.yaml` names an item or use that is in the profile.
-GitHub Actions runs the same tests on every pull request (Python
-3.9-3.13, the exact and the lowest dependency versions, and the
-installed command on Linux and Windows; macOS on main).
-
-Find hits in one PDF:
-
-    python src/run.py config/profiles/thematic_synthesis.yaml paper.pdf hits.csv --sentences sentences.csv
+    methodtrace run thematic_synthesis paper.pdf hits.csv --sentences sentences.csv
 
 Output folders are made if they do not exist. `hits.csv` has one row per
 hit; the columns `tool_version` and `profile_version` say which versions
-made it (`python src/run.py --version` prints the tool version). `sentences.csv` has every sentence read
+made it (`methodtrace --version` prints the tool version). `sentences.csv` has every sentence read
 from the PDF, so you can check the reading.
 
 The same command reads JATS XML (files ending in .xml or .nxml):
 
-    python src/run.py config/profiles/thematic_synthesis.yaml paper.nxml hits.csv
+    methodtrace run thematic_synthesis paper.nxml hits.csv
 
 XML has no page numbers, so the page column is empty. Headings inside a
 structured abstract do not count as the Methods part.
@@ -314,10 +262,12 @@ that entry of the reference list counts too, however it is written.
 Author-year PDFs are searched by name only. Hits in figures
 cited from the Methods ("see Figure 1") are kept too.
 
+### Many papers
+
 Run many papers at once (files or folders; `--recursive` also reads
 subfolders):
 
-    python src/batch.py config/profiles/thematic_synthesis.yaml papers/ --out results/
+    methodtrace batch thematic_synthesis papers/ --out results/
 
 The output folder gets:
 
@@ -348,12 +298,12 @@ The output folder gets:
   may be used for single papers), `map` (corrected rates only),
   `person` (a person decides), `not_estimable` (too few reference
   cases), or `not_measured`. Give `--accuracy RESULTS.csv` (the output
-  of `annotation/compare.py` on an evaluation sample) to get tiers with
+  of `methodtrace compare` on an evaluation sample) to get tiers with
   Se, Sp and PPV; items marked `person_decides` in the items file are
   always `person`. `paper_items.csv` repeats the tier on each row.
   `--accuracy` cannot be used with `--all-parts` (the error was measured
   on Methods hits). Use an empty output folder: a `hits/` folder with
-  files of other papers is refused, since compare.py would read them.
+  files of other papers is refused, since compare would read them.
 - `values.csv` (when the profile has `values`): numbers taken out of
   the papers, one row per value, for your own analyses (the tool does
   no statistics). Each entry in the profile's `values` names a value
@@ -376,7 +326,7 @@ The output folder gets:
   with the value's offsets, and for tables the table, caption, row,
   column and row label. Which analysis a value belongs to is not
   guessed: use these columns as clues. `run.py --values FILE` does the
-  same for one paper. The bundled profile has no values.
+  same for one paper. No bundled profile has values.
 - `tables.csv` (with `--tables`): one row per table cell of every
   paper: table label, page, row, column, spans, role (`header`, `body`,
   `note`), the column heading (header cells over the column, joined
@@ -397,15 +347,16 @@ The output folder gets:
   text is a picture are not read.
 
   How tables are matched is set in the profile with `table_text`.
-  `rows` (the default, and the bundled profile) reads a table row by
+  `rows` (the default, used by every bundled profile) reads a table row by
   row (XML) or line by line (PDF). `cells` matches one unit per body
   cell, "row label | column heading: cell" ("Pain | I2: 30%"), so an
   item named in the row label or the heading and its value in the
   cell are seen together; the PDF units come from the rebuilt cells
   above. Header rows and notes are units of their own, and a
   first-column cell is a unit only when the rest of its row is empty
-  (a group row). The bundled profile does not count hits in tables, so
-  this matters only for other profiles or with `--all-parts`. Hits
+  (a group row). The thematic synthesis profile does not count hits in
+  tables; the target trial emulation profile counts hits in tables
+  cited from the Methods (`include_cited_floats: [figure, table]`). Hits
   have the columns `table`, `row` and `col`: the table's label and,
   for a cell, its row and column (with `rows`, the row of an XML table
   and no column; a PDF table's lines give the table only). They are
@@ -417,15 +368,19 @@ The output folder gets:
   PDF tables without a caption on their page (the part of a long
   table carried over to the next page, or a table set between thin
   rules) are found when the profile says
-  `pdf_reading: {captionless_tables: true}`. A block of at least three
-  lines under a page-wide rule that is mostly not prose, with at least
-  two columns and two body rows, is taken as a table; numbered
-  reference lists, boxes and two columns of running text are not. At
-  the top of a page right after a table, it is labelled
-  "Table N (continued)"; otherwise "Table (no caption, page N)". Page
-  1 is never searched. Off by default and in the bundled profile.
+  `pdf_reading: {captionless_tables: true}`. At least three lines
+  between two or more horizontal rules (each at least 30% of the width
+  of the page's text) that are mostly not prose, with at least two
+  columns and two body rows, are taken as a table; numbered reference
+  lists, boxes and two columns of running text are not. A first line
+  starting with "Table N" is its label; else, at the top of a page
+  right after a table, it is labelled "Table N (continued)"; otherwise
+  "Table (no caption, page N)". Page 1 is never searched. Off by
+  default and in every bundled profile.
 
-**Supplementary files.** Some items are reported only in a
+### Supplementary files
+
+Some items are reported only in a
 supplementary file: a PRISMA checklist given as a file while the text
 does not name PRISMA, or a tool named only in a protocol. Give the batch a folder with one
 subfolder per paper, named by the paper id, holding its supplementary
@@ -452,7 +407,7 @@ the same for an ENTREQ checklist title ("S1 Table - ENTREQ
 Checklist") against a protocol's plan or a reference to the ENTREQ
 paper.
 `supplement_hits/` has a column `supplement_cue` (yes / no) for this. Without `--supplements`,
-PRISMA is judged on the text alone.
+PRISMA and ENTREQ are judged on the text alone.
 
 - `paper_items.csv`: `in_supplement` (yes / no; empty when the paper
   has no supplement folder) and `supplement_evidence` (the sentences,
@@ -473,14 +428,20 @@ wording ("e.g. line by line coding"), and supplements often hold the
 tables of the included studies and the search strategies. Read the
 evidence before using a flag.
 
+### PDF reading options
+
+The profile key `pdf_reading` turns on other ways of reading PDFs. All
+are off by default and in every bundled profile; none made the results
+better on the PDF check sets. `captionless_tables` is described under
+"Many papers" above.
+
 Numbered PDF headings ("2.1 Search strategy") are by default taken
 line by line: a number must follow the one before. With
 `pdf_reading: {heading_numbers: true}` in the profile, the tool
 instead chooses, for the whole paper at once, the longest chain of
 numbered lines whose numbers follow each other (a skipped number
 costs a little), so a numbered list in the text does not throw the
-count off. A paper without such a chain keeps the default rule. Off
-by default and in the bundled profile.
+count off. A paper without such a chain keeps the default rule.
 
 The running text of a PDF page is read in the order pdfium gives,
 which is usually right. With `pdf_reading: {reading_order: true}`, the
@@ -492,8 +453,7 @@ header and footer bands stay where pdfium put them. This helps PDFs
 whose text is stored out of order. On the PDF check sets it did not
 make the results better: pdfium's order was already right, and pages
 whose layout is ambiguous (a reference list set under both columns,
-sidebars on page 1) can come out worse. Off by default and in the
-bundled profile.
+sidebars on page 1) can come out worse.
 
 Raised digits in a PDF (superscripts) are plain digits in pdfium's
 text, so "I²" reads "I2" and a citation "statistic ³²" reads
@@ -504,8 +464,7 @@ pattern can then name "I²", a superscript citation is not taken as a
 value, and a superscript citation after a full stop ends the sentence.
 Item patterns and numbered citations still see plain digits, and the
 sentence column of hits.csv has plain digits (the sentence file and
-values.csv keep the superscripts). Off by
-default and in the bundled profile. Greek letters (κ, μ, χ) come out
+values.csv keep the superscripts). Greek letters (κ, μ, χ) come out
 right in the check-set PDFs; a few TeX maths fonts without a Unicode
 map give wrong characters, which cannot be mended from the text layer.
 
@@ -520,8 +479,9 @@ written in any form is found through the item's `reference_pattern`
 (rule `pdf_link:...`). A paper's links are used only if at least 80%
 of them agree with their own text (the number in the destination's
 name, or the first author and year of the entry); otherwise the paper
-is read as without links. Off by default and in the bundled profile.
-On the PDF check sets it changed no paper x item cell.
+is read as without links. On the PDF check sets it changed no paper x item cell.
+
+### Which hits count for an item
 
 The items and the hits that count for each are in `annotation/items.yaml`
 (`match`; each profile names its own items file, and `--items` takes
@@ -529,7 +489,7 @@ another file or a bundled name such as `items_tte`; an items file that
 does not fit the profile is refused). An item is found if at least
 one hit matches it and is not marked as a possible negation. This is the
 rule used to compare the tool with the reference standard
-(`annotation/compare.py` uses the same code, `src/judge.py`), so the
+(`methodtrace compare` uses the same code, `src/judge.py`), so the
 measured error of each item applies to this table. Items without a
 `match` (draft items) are left to a person and are not in the table. A
 `match` can also name `parts` (`parts: [results]`): then only hits from
@@ -538,11 +498,14 @@ and one carried out in the Results can be two items (the profile's
 `include_parts` must keep those parts). A PDF and an XML of the same paper get the same id: run them
 in separate batches.
 
+### Read the results in a browser
+
 Read the results closely in a browser: write the batch output as one
 JSON file, or as one HTML page with the viewer and the data inside it
-(it opens by double-click; nothing is uploaded):
+(it opens by double-click; nothing is uploaded). For a profile other
+than thematic synthesis add `--items` (above):
 
-    python src/export_json.py results/ --out review.json --html review.html
+    methodtrace export results/ --out review.json --html review.html
 
 The viewer (`viewer/index.html`, one file, no libraries) shows, by paper
 or by item, the tool's judgement, the item's definition, and the
@@ -559,19 +522,29 @@ described in `src/export_json.py`; other programs can read it too. Both
 files hold sentences from the papers: share them only as the papers'
 licences allow.
 
+### The map: rates, corrections and co-occurrence
+
 Make the map from a paper x item table: reporting rates (overall and by
 group), rates corrected for each item's measured error, and how often
 items are reported together:
 
-    python src/make_map.py results/paper_item_table.csv --out map/ \
+    methodtrace map results/paper_item_table.csv --out map/ \
         --accuracy evaluation_results.csv --papers papers_info.csv --by year
 
-- `--accuracy`: the output of `annotation/compare.py` on an evaluation
-  sample (not on tuning papers). It gives each item's sensitivity (Se)
-  and specificity (Sp) and its tier: `auto` (Se >= 0.90, Sp >= 0.95, at
-  least 30 reference positives), `map` (Se >= 0.65, Sp >= 0.95, at
-  least 20 positives), `not_estimable` (fewer than 20 positives or 20
-  negatives) or `person`. Items in `auto` and `map` get a corrected rate
+Four ways to get a rate, from the least to the most input:
+
+| Estimate | Options | Needs | File |
+|---|---|---|---|
+| Raw rate (Wilson interval) | none | the paper x item table | `rates.csv` |
+| Corrected for measured error (Rogan-Gladen, Monte Carlo interval) | `--accuracy RESULTS.csv` | Se and Sp from an evaluation sample; only items in tier `auto` / `map` | `rates.csv` |
+| Prediction-powered (PPI++) | `--reference REFERENCE.csv --ppi` | reference values for a random sample of the mapped papers | `rates_ppi.csv` |
+| Input for design-based supervised learning (DSL, R package `dsl`) | `--reference REFERENCE.csv --dsl` | as for PPI++ | `dsl_input.csv` |
+
+- `--accuracy`: the output of `methodtrace compare --results` on an
+  evaluation sample (not on tuning papers). It gives each item's
+  sensitivity (Se) and specificity (Sp) and its tier (`auto`, `map`,
+  `not_estimable` or `person`; cut-offs under [Evaluation](#evaluation)).
+  Items in `auto` and `map` get a corrected rate
   (Rogan-Gladen) with a 95% interval that includes the uncertainty of Se
   and Sp (Monte Carlo with a fixed seed, so the numbers repeat). Other
   items get the raw rate only: a person has to decide them. PPV (the
@@ -588,23 +561,25 @@ items are reported together:
   not.
 - `--strict`: tool items counted strictly (use stated in the same
   sentence) instead of leniently.
-
-The output: `rates.csv`, `cooccurrence.csv` (for each pair of items:
-papers with both, one or neither, conditional shares, Jaccard, phi) and
-`cooccurrence.svg` (heat map; hover a cell for its counts). With
+The output: `rates.csv`, `item_tiers.csv`, `cooccurrence.csv` (for each
+pair of items: papers with both, one or neither, conditional shares,
+Jaccard, phi), `cooccurrence.svg` (heat map; hover a cell for its
+counts) and `cooccurrence_phi.svg` (below); with `--cooccurrence-by`,
+`cooccurrence_by.csv`. With
 `--accuracy`, pairs of items that are both in tier `auto` or `map` also
 get corrected co-occurrence (share with both, conditional shares, phi,
 with 95% intervals) and a second heat map,
-`cooccurrence_corrected.svg`; other pairs are left uncorrected (hatched).
-With `--reference REFERENCE.csv` (from `annotation/compare.py ...
+`cooccurrence_corrected.svg` (and `cooccurrence_phi_corrected.svg`);
+other pairs are left uncorrected (hatched).
+With `--reference REFERENCE.csv` (from `methodtrace compare ...
 --reference-table REFERENCE.csv`), papers that have a reference value
 are counted by it and only the others are corrected (the intervals
 treat the reference papers as a sample too, so they are for the
 papers behind the table, like the Wilson intervals); use it when the
 mapped papers include annotated (above all tuning) papers. Its ids are
 linked to the table as in compare.py; no paper in common stops, and
-papers not linked are counted in a warning. With `--by`,
-`differences.csv` gives each group's corrected rate minus the first
+papers not linked are counted in a warning. With `--accuracy` and
+`--by`, `differences.csv` gives each group's corrected rate minus the first
 group's, with an interval in which both groups share the same Se and
 Sp: compare periods with it, not by whether two rate intervals overlap.
 The `ppv` column is the evaluation sample's PPV in every group.
@@ -613,7 +588,7 @@ by prediction-powered inference: the tool's values on the papers nobody
 judged, corrected by how the tool differed from the reference on the
 judged ones. It does not assume that Se and Sp carry over from another
 sample, but the judged papers must be a random sample of the papers in
-the table (not tuning papers). `--dsl` writes `dsl_input.csv` (one row
+the table (not tuning papers). `--dsl` (also with `--reference`) writes `dsl_input.csv` (one row
 per paper: reference and tool values, `labelled`, `sample_prob`, the
 `--papers` columns) for regressions with design-based supervised
 learning (the `dsl` R package); give `--sample-prob` or
@@ -629,23 +604,23 @@ Methods report more of everything. Pairs with an item a person decides
 are not corrected: run `make_map` on the reference table of a random
 sample for them. `--by` with an item column corrects only the rated
 item; for two items in tier `auto` / `map` use `corrected_b_given_a` in
-`cooccurrence.csv`. The tier
-rules assume an evaluation sample of about 80-100 papers (a warning is
-printed for a smaller one).
-The pair correction assumes that the tool's errors on two items are
+`cooccurrence.csv`. The pair correction assumes that the tool's errors on two items are
 independent given whether each item is truly reported; check this on
-the evaluation sample with `annotation/compare.py ... --pair-errors
+the evaluation sample with `methodtrace compare ... --pair-errors
 pairs.csv` (errors on both items of a pair, observed and expected). The
 corrected rates assume that Se and Sp measured on the evaluation sample
 hold for the mapped papers and for every group. Tool items are counted
 leniently by default.
 
+### Make a reference standard and compare
+
 Make a workbook to record the reference standard by hand (one row per
 paper and item; the items are in `annotation/items.yaml`):
 
-    python annotation/make_workbook.py annotation_data/standard.xlsx paper1.pdf paper2.pdf
+    methodtrace workbook annotation_data/standard.xlsx paper1.pdf paper2.pdf
 
-For the target trial emulation profile, add `--items items_tte`.
+For another profile, add `--items items_tte` or `--items items_transparency`
+(and the same `--items` to `compare` and `upgrade-workbook`).
 
 Filled workbooks hold your judgements and notes about papers. Keep them in
 `annotation_data/`, which is not uploaded to Git.
@@ -653,12 +628,12 @@ Filled workbooks hold your judgements and notes about papers. Keep them in
 Compare a filled workbook with the tool's hits (one hits.csv per paper,
 named or with paper_id ending in the paper id):
 
-    python annotation/compare.py annotation_data/standard.xlsx hits/*.csv --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
+    methodtrace compare annotation_data/standard.xlsx results/hits/*.csv --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
 
 This prints, for each item, true and false positives and negatives, recall
 and precision (tool items twice: lenient and strict; the disagreements file
 has a `mode` column). `--results` writes the same table to a CSV: give
-that file to `batch` / `map --accuracy` (not the disagreements file; a
+that file to `batch --accuracy` / `map --accuracy` (not the disagreements file; a
 file without accuracy rows is refused). With `--papers papers.csv` (the
 batch run's), papers the batch could not read are left out, as in the
 map; without it their empty hits files count as "not found". Rows the tool marks `negation_suspected` do not count
@@ -668,101 +643,99 @@ checklist given as a file counts as found, as in the batch's table. "Yes " or "Y
 workbook count as yes; other values are listed as warnings. When items.yaml
 changes, move a filled workbook to the new items without losing your work:
 
-    python annotation/upgrade_workbook.py annotation_data/standard.xlsx annotation_data/standard_new.xlsx
+    methodtrace upgrade-workbook annotation_data/standard.xlsx annotation_data/standard_new.xlsx
 
 If an item with filled rows was removed from items.yaml, nothing is
 written and the rows are listed; add `--drop` once you have dealt with them.
 
-Draw a random sample of papers that cite Thomas & Harden (2008) from
-OpenAlex (needs network access to api.openalex.org; standard library only):
+## Evaluation
 
-    python corpus/sample_openalex.py --n 20 --seed 1 --pmc-only --out corpus_data/sample1.csv
+The tool is judged item by item, not as a whole: what matters is how
+often each item's 1 / 0 agrees with a person who read the paper.
 
-The same seed gives the same sample while OpenAlex's data stay the same.
-The script also writes `sample1.meta.json` with the query, the date and
-the counts; keep it. `--pmc-only` keeps papers with a PubMed Central id
-(XML can be downloaded; about a quarter of citing papers). `--exclude
-earlier.csv` leaves out papers from an earlier sample, so the tuning and
-evaluation sets do not overlap. `--filter` adds OpenAlex filters (for
-example `publication_year:2010-2025`). Citing a paper is not using its
-method: screen the list by hand (columns `include` and `exclude_reason`).
-The CSV holds abstracts, so keep it in `corpus_data/`, which is not
-uploaded to Git. Optional environment variables: `OPENALEX_API_KEY`,
-`OPENALEX_MAILTO`.
+- **Reference standard.** A person reads each paper in the sample and
+  records, for every item, whether the Methods report it (a workbook
+  made by `methodtrace workbook`, one row per paper and item, with the
+  evidence). For tool items the person also records where the use was
+  given (`stated` or `context`) and does not guess a use the paper does
+  not give. The tool is frozen before the comparison.
+- **Measures.** For each item: sensitivity (Se, recall), specificity
+  (Sp) and positive predictive value (PPV, precision), with
+  `methodtrace compare`. Disagreements are listed one by one, with the
+  evidence sentences, so each can be traced to its cause.
+- **Tiers.** An item is judged by the tool alone (`auto`) only with
+  Se >= 0.90, Sp >= 0.95 and at least 30 reference positives; it is
+  used in the map with a correction (`map`) with Se >= 0.65,
+  Sp >= 0.95 and at least 20 positives. Items with fewer than 20
+  positives or 20 negatives are `not_estimable`, and a few items are
+  always decided by a person (`person`). The cut-offs and minimum
+  counts were fixed before the frozen tool was compared with the second
+  evaluation sample, and stay fixed for the next one. They assume an
+  evaluation sample of about 80-100 papers (a warning is printed for a
+  smaller one).
+- **Correction.** For `auto` and `map` items the map corrects the raw
+  rate for the measured Se and Sp (Rogan-Gladen), with intervals that
+  include the uncertainty of Se and Sp (Monte Carlo) and, with
+  `--reference`, papers counted by their reference value. Details
+  under "The map" above.
+- **Tuning and evaluation papers are kept apart.** The item rules were
+  developed on papers from 2010-2020; the PDF reading rules also on
+  papers from 2021-2025 drawn for that purpose and kept out of the
+  evaluation sample (see the next point). The two evaluations (see the
+  status above) were done with a frozen tool, but the rules were revised
+  afterwards, so their numbers are not reported as the tool's accuracy. The next
+  evaluation is on a new sample of papers from 2021-2025, not used for
+  tuning, with the plan (sample, items, cut-offs, when to use separate
+  Se and Sp for different years) fixed before the papers are read and
+  preregistered on the Open Science Framework (OSF); the link will be
+  added here. The results will be published with that evaluation;
+  until then the tool reports raw results only.
 
-Download the full-text XML of a sample from Europe PMC (open access
-subset only; slow, often 10-40 seconds per paper; files already there are
-skipped, so you can run it again):
+- **PDF reading is checked against XML.** Papers in PubMed Central's
+  open access subset come as both XML (with tagged sections) and PDF. On
+  such papers the XML stands in for the answer, like labelled data in
+  supervised learning, except that the rules are written and changed by
+  hand: the PDF reader's text, parts and sentences are compared with the
+  XML reader's (`evaluation/structure_vs_xml.py`), the PDF rules are
+  changed where they disagree, and the effect is measured on papers kept
+  apart for the purpose. This is done on papers of two fields published
+  in different journals and layouts: qualitative evidence syntheses
+  (thematic synthesis) and studies that emulate a target trial. How well
+  PDF reading works in other fields, and on PDFs of journals that are
+  not in PubMed Central, has not been measured.
 
-    python corpus/fetch_xml.py corpus_data/sample1.csv corpus_data/xml/
+To repeat the development checks on your own annotated papers, see
+"Check a rule change on your check sets" below.
 
-Or get every file of each article (XML, PDF, figures, supplementary
-files) from the PMC Article Datasets on AWS (open S3 bucket
-`pmc-oa-opendata`, no account needed; the latest version of each
-article; IDS.txt has one PMC id per line):
+## Run from the repository
 
-    python corpus/fetch_aws.py IDS.txt corpus_data/aws_media
+    python -m pip install -r requirements.txt
 
-Read the text of the figures (OCR), table images and supplementary files
-of one article folder (for checking; the batch reads supplements with
-`--supplements`, see "Supplementary files" above). This needs two outside programs, run as separate
-processes and not part of MethodTrace: LibreOffice (for .doc, .xls,
-.rtf) and Tesseract (for images). The OCR text is rough: use it to find
-where something is reported, not as exact text.
+Tested with Python 3.9.25, 3.10.20, 3.11.18, 3.12.3 and 3.13.18 on Linux
+(all tests pass), with the lowest versions in `requirements.txt` (PyYAML
+6.0.1, openpyxl 3.1.0, pypdfium2 5.0.0) and with current ones. pypdfium2
+4.x is not supported (it marks hyphens at line ends differently). To
+repeat our development runs exactly, install the versions in
+`requirements-lock.txt` instead.
 
-    python corpus/media_text.py corpus_data/aws_media/PMC1234567 corpus_data/aws_media_text/PMC1234567.csv
+Run the tests:
 
-For a sample stratified by year, put the frame in a fixed random order
-within each year (screen in this order until each year has enough
-included papers; the order cannot be overwritten):
+    python tests/run_all.py
 
-    python corpus/order_frame.py corpus_data/frame.csv corpus_data/order.csv --seed 2016 --require aws=yes
+`run_all.py` runs every `tests/test_*.py` file (each can also be run on
+its own). `test_consistency.py` checks that every `match` in
+`annotation/items.yaml` names an item or use that is in the profile.
+GitHub Actions runs the same tests on every pull request (Python
+3.9-3.13, the exact and the lowest dependency versions, and the
+installed command on Linux and Windows; macOS on main).
 
-Make a workbook to screen the sample against the eligibility criteria in
-`corpus/screening.yaml` (with word-search hints such as "says thematic
-synthesis in the Methods"; the hints decide nothing). The column
-auto_exclude shows papers excluded by the automatic rules in
-`screening.yaml` (protocol or scoping review in the title, or "thematic
-synthesis" nowhere in a full text that could be read); these rules only
-exclude, and their miss rate should be checked on a random sample:
+Search a text file with one sentence per line:
 
-    python corpus/make_screening.py corpus_data/sample1.csv corpus_data/xml/ corpus_data/screening.xlsx
+    python src/matcher.py config/profiles/thematic_synthesis.yaml sentences.txt hits.csv
 
-After the title and abstract screening, make the full-text screening
-workbook (papers marked yes or unclear) and one readable HTML page per
-paper, made from its XML, with "thematic synthesis" marked:
-
-    python corpus/make_fulltext_screening.py corpus_data/screening.xlsx corpus_data/xml/ corpus_data/stage2
-
-Keep the `fulltext` folder next to `fulltext_screening.xlsx`, so the links
-in the workbook work. Papers without open access XML get a link to
-PubMed Central only.
-
-The workbook also lists the Methods sentences with a material hint
-(words such as quantitative, mixed methods, grey literature,
-eligibility: hint `material` in `screening.yaml`), which point to where
-the included material is described. For a whole frame, a light
-full-text check asks two questions only (do the Methods call the
-review's own method thematic synthesis; what was synthesised), and
-papers marked unclear get the full screening:
-
-    python corpus/make_fulltext_screening.py corpus_data/screening.xlsx corpus_data/xml/ corpus_data/stage2 --light
-
-This writes `light_screening.xlsx` next to the same `fulltext` folder.
-
-After the full-text screening, split the included papers into a tuning
-set (the first 20 in the random order) and an evaluation set (the rest),
-and make the reference-standard workbook for the tuning set:
-
-    python corpus/make_split.py corpus_data/stage2/fulltext_screening.xlsx corpus_data/split.csv --workbook annotation_data/tuning.xlsx
-
-The split is fixed once written: the script will not overwrite it. A paper
-excluded later leaves its set, and no other paper moves in.
-
-Later, make the workbook for the evaluation set from the same split
-(papers marked in the column excluded_after_split are left out):
-
-    python corpus/make_split.py --from-split corpus_data/split.csv --set evaluation --workbook annotation_data/evaluation.xlsx
+The test sentences were written by us. The test PDF and the test XML are
+made-up papers, made when the tests run. Please do not add papers, or text
+copied from papers, to this repository.
 
 ### Check a rule change on your check sets
 
@@ -791,13 +764,12 @@ for agreement), and with `--rows` the hit rows whose use, use basis or
 negation changed. Keep a change only if it removes errors on the
 annotated sets and the changes on unannotated sets read as correct.
 
-Search a text file with one sentence per line:
 
-    python src/matcher.py config/profiles/thematic_synthesis.yaml sentences.txt hits.csv
+### Build a corpus
 
-The test sentences were written by us. The test PDF and the test XML are
-made-up papers, made when the tests run. Please do not add papers, or text
-copied from papers, to this repository.
+The scripts that draw a sample from OpenAlex, download the papers and
+screen them are described in
+[docs/corpus.md](https://github.com/jdaeyun/method-trace/blob/main/docs/corpus.md).
 
 ## How it is built
 

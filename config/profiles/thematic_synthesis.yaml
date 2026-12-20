@@ -1,7 +1,7 @@
 profile_name: "Thematic Synthesis (Thomas & Harden 2008)"
 # 0.1.0 is the first release; before it the profile was numbered up to
 # 0.12.0 (see CHANGELOG.md)
-version: "0.2.0"
+version: "0.3.0.dev0"
 # the items file made for this profile (annotation/items.yaml); batch and
 # rulebook use it when --items is not given
 items: items.yaml
@@ -628,6 +628,20 @@ dimensions:
     # "thematic schema", "thematic mapping", "visualise the
     # themes"; not a PRISMA flow diagram caption
     - {name: Thematic map / Model, unless: '\b(PRISMA|Preferred\s+Reporting\s+Items|flow\s*(chart|diagram))\b', pattern: '\b(thematic\s+(maps?|mapping|networks?|schemas?|schemata)|visuali[sz](e|ed|es|ing|ation)\s+(of\s+)?(the\s+)?([\w-]+\s+){0,2}(themes|relationships|links)|conceptual\s+(models?|maps?)|concept\s+map(s|ping)?|(?<!flow\s)(?<!flow-)(?<!PRISMA\s)diagram(s|med|ming|matic|matical|matically)?|rich\s+pictures?|models?\s+structures?|(build|builds|built|building|develop|develops|developed|developing|construct|constructs|constructed|constructing|create|creates|created|creating)\s+(a|an|the|our)\s+([\w-]+\s+){0,2}models?)\b'}
+  # The stages named in the words of Thomas & Harden (2008): a strict
+  # count beside the stages above, which also take other wording ("free
+  # codes", "analytic themes"). Only these words, in any case; Stage 1
+  # with hyphens or spaces (a PDF may lose one separator: "lineby-line"),
+  # the others with a space and in the singular or plural.
+  stage_terms:
+    - name: "Term: line-by-line coding"
+      # "line-by-line coding" or "coded line by line", nothing between
+      pattern: '\bline[\s\-‐‑–—]*by[\s\-‐‑–—]*line[\s\-‐‑–—]+coding\b|\bcoded[\s\-‐‑–—]+line[\s\-‐‑–—]*by[\s\-‐‑–—]*line\b'
+    - name: "Term: descriptive themes"
+      pattern: '\bdescriptive\s+themes?\b'
+    - name: "Term: analytical themes"
+      # not "analytic themes" (counted by Stage 3 only)
+      pattern: '\banalytical\s+themes?\b'
   assessments:
     # Confidence in the findings of the synthesis
     - {name: GRADE-CERQual, phrases: ["[GRADE] CERQual", "GRADECERQual", "Confidence in the Evidence from Reviews of Qualitative research"]}

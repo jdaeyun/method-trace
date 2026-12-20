@@ -62,7 +62,7 @@
 
 # 0.1.0 is the first release (before it: up to 0.7.0; workbooks made
 # before the release show the old numbers, e.g. 0.6.1)
-version: "0.2.0"
+version: "0.3.0.dev0"
 
 annotation_guide:
   # text for the reference-standard workbook (annotation/make_workbook.py)
@@ -172,6 +172,31 @@ items:
     status: active
 
   # --- Citations, guidelines, outputs, flags ---
+  # --- The stages in Thomas & Harden's own words (strict) ---
+  - id: stage_1_term
+    group: stage_terms
+    label: "Stage 1 in the original words: line-by-line coding"
+    reported_if: 'The Methods use the words "line-by-line coding" (with hyphens or spaces) or "coded line by line" (nothing between "coded" and "line"), in any case, also when describing the method in general terms.'
+    not_if: 'Other wording only: "free codes", "coded the data line by line", "each line was coded", "line-by-line codes".'
+    tool_output: 'dimension stage_terms, item "Term: line-by-line coding"'
+    match: {dimension: stage_terms, item: "Term: line-by-line coding"}
+    status: active
+  - id: stage_2_term
+    group: stage_terms
+    label: "Stage 2 in the original words: descriptive themes"
+    reported_if: 'The Methods use the words "descriptive themes" (or "descriptive theme"), in any case, also when describing the method in general terms.'
+    not_if: 'Other wording only ("themes that describe", "descriptive codes").'
+    tool_output: 'dimension stage_terms, item "Term: descriptive themes"'
+    match: {dimension: stage_terms, item: "Term: descriptive themes"}
+    status: active
+  - id: stage_3_term
+    group: stage_terms
+    label: "Stage 3 in the original words: analytical themes"
+    reported_if: 'The Methods use the words "analytical themes" (or "analytical theme"), in any case, also when describing the method in general terms.'
+    not_if: 'Other wording only: "analytic themes", "interpretive themes", "third-order constructs", "going beyond the primary studies".'
+    tool_output: 'dimension stage_terms, item "Term: analytical themes"'
+    match: {dimension: stage_terms, item: "Term: analytical themes"}
+    status: active
   - id: cites_thomas_harden
     group: citations
     label: Cites Thomas & Harden (2008) for the method

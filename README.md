@@ -191,7 +191,9 @@ checked like any other.
   numbers) or a JATS XML file (as from PubMed Central; sections come from
   the XML, so no guessing)
 - Search the sentences with a YAML profile: tools, guidelines, citations,
-  outputs, and the stages of the method
+  outputs, and the stages of the method (described in any words, and,
+  as separate items, named in the original words of Thomas & Harden:
+  "line-by-line coding", "descriptive themes", "analytical themes")
 - Suggest what each tool was used for (reference management, screening,
   data extraction, quality appraisal, analysis, record keeping such as an
   audit trail or a reflexive journal). `unspecified` means the

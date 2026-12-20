@@ -12,6 +12,8 @@ example_a:
   stage_1: yes
   stage_2: yes
   stage_3: yes
+  stage_2_term: yes                     # "descriptive themes"
+  stage_3_term: yes                     # "analytical themes" ("coded ... line by line": not the original words)
   guideline_entreq: yes
   registration: yes
   appraisal_tool_named: yes             # CASP
@@ -41,7 +43,9 @@ example_c:
 
 example_d:
   # The Methods heading has an unusual name ("Our way of working"), so
-  # the tool does not see a Methods part: these three are missed.
+  # the tool does not see a Methods part: these five are missed.
   tool_analysis: stated                 # ATLAS.ti
   stage_1: yes
   stage_2: yes
+  stage_1_term: yes                     # "Line-by-line coding"
+  stage_2_term: yes                     # "descriptive themes"

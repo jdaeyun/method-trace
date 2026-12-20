@@ -6,6 +6,17 @@ decisions into code are in [matching.md](matching.md).
 - The stages of the method are items of their own (dimension `stages`), not
   only labels on tool hits. Set with `stages_as_items: true` in the profile.
   A heading that names a stage ("Stage 1: line-by-line coding") also counts.
+- The stages are also counted strictly, in Thomas & Harden's own words
+  (dimension `stage_terms`, items `stage_1_term` to `stage_3_term`):
+  "line-by-line coding" (hyphens or spaces) or "coded line by line"
+  with nothing between, "descriptive theme(s)", "analytical theme(s)",
+  in the Methods. Other wording ("free codes", "analytic themes",
+  "coded the data line by line") counts for the broad stage items only,
+  so the strict items are a subset of them and the two maps can be put
+  side by side (how often a paper names the stages in the original
+  words, against how often it describes them at all). A general
+  description of the method with these words counts too: the items
+  measure the wording, not what was done.
 - Tools for the whole review are in scope, not only analysis tools. Reason: in
   meta-ethnographies, authors often report screening tools but not analysis
   tools. Tools are grouped by what they were used for, not by their name:

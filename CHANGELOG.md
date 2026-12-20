@@ -10,6 +10,14 @@ versions.
 - The thematic synthesis rule book is now `docs/rulebook_ts.md` (was
   `docs/rulebook.md`), named like the other profiles' rule books.
 
+- Thematic synthesis: three new items count the stages in Thomas &
+  Harden's own words (group `stage_terms`, dimension `stage_terms`):
+  `stage_1_term` ("line-by-line coding", hyphens or spaces, or "coded
+  line by line" with nothing between), `stage_2_term` ("descriptive
+  theme(s)") and `stage_3_term` ("analytical theme(s)", not "analytic").
+  A strict count beside the broad stage items, which are unchanged.
+  Profile and items 0.3.0.dev0. The example papers' reference values
+  include the new items.
 - PPI rates: when every judged paper has the same reference value, the
   tool agrees with all of them and some papers are not judged, the
   `gain` column of rates_ppi.csv is empty, as for any other one-valued

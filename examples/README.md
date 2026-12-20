@@ -43,9 +43,9 @@ path to this `examples` folder.
        methodtrace compare reference.xlsx out/hits/*.csv --papers out/papers.csv --out disagreements.csv --results results.csv
 
    `disagreements.csv` lists the cells where the tool and the reference
-   differ, one row per item and mode: here only example_d, four rows,
-   all FN (tool_analysis twice, lenient and strict, then stage_1 and
-   stage_2).
+   differ, one row per item and mode: here only example_d, six rows,
+   all FN (tool_analysis twice, lenient and strict, then stage_1,
+   stage_1_term, stage_2 and stage_2_term).
    `results.csv` has recall, precision and specificity for each item.
    Four papers are far too few for real numbers; the tool needs at least
    30 reference positives per item before it judges the item on its own.

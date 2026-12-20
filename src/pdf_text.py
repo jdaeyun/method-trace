@@ -52,6 +52,9 @@ PARTS = [
                     r"credit\s+author(ship)?(\s+contributions?)?(\s+statement)?|"
                     r"pre-publication\s+history|contributor\s+information|"
                     r"availability\s+of\s+data(\s+and\s+materials)?|"
+                    # December 2026: statement headings in Springer and Wiley PDFs
+                    r"(data|code|data\s+and\s+code)\s+availability(\s+statements?)?|"
+                    r"data\s+sharing(\s+statements?)?|open\s+access|"
                     r"ethics\s+approval(\s+and\s+consent\s+to\s+participate)?|"
                     r"consent\s+for\s+publication|"
                     # v0.38: Cochrane reviews
@@ -791,7 +794,20 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                     # approval" box, then "Data extraction. We ..."):
                     # back to the part before the note
                     part, resume = resume, None
+                section_before = section
                 section = normalise_hyphens(line)
+                before = part
+                if (common_part(line.rstrip(".: ")) == "back_matter" and page > len(pages) / 2
+                        and part in BODY_PARTS | {"unknown", "other"}):
+                    # a back-matter statement in the second half of the
+                    # paper ("Funding This study ...", Springer): the back
+                    # matter starts, unless it is a note inside the body
+                    # (as for a heading on its own line)
+                    part = "back_matter"
+                    if (before in INTERRUPTED_PARTS
+                            and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):
+                        resume, resume_page, resume_section = before, page, section_before
+                    part_from = i
                 out.append({"page": page, "part": part, "section": section,
                             "sentence": section, "is_heading": True})
                 continue

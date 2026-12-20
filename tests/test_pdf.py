@@ -737,6 +737,35 @@ check("a bold table label at the start of a line is not a run-in heading",
       not any(r["is_heading"] and r["sentence"].startswith("Table 2") for r in rrows),
       [(r["is_heading"], r["sentence"]) for r in rrows])
 
+# December 2026: a back-matter heading without a stop, in its own font
+# ("Funding This study ...", Springer) is split off and, in the second half
+# of the paper, starts the back matter; a bold word that is not a
+# back-matter title is not split off
+RUN_IN3 = [[("text", 72, 780, 12, "Methods", "bold"),
+            ("text", 72, 760, 10, "The review followed the three stages of a thematic synthesis study."),
+            ("text", 72, 746, 10, "Two reviewers worked on each stage and met to compare their work.")],
+           [("text", 72, 780, 12, "Conclusion", "bold"),
+            ("text", 72, 760, 10, "Nurses need more time with patients, as the included studies show."),
+            run_in(72, 738, "Funding", " This study was funded by the Example Trust for nurses."),
+            run_in(72, 716, "Nurses", " in the included studies worked in hospitals in three countries."),
+            run_in(72, 694, "Data availability", " All data are in the article and its tables.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    rpdf3 = Path(tmp) / "run_in3.pdf"
+    make_layout_pdf(rpdf3, RUN_IN3)
+    rrows3 = extract_sentences(rpdf3)
+funded = [r for r in rrows3 if r["sentence"].startswith("This study was funded")]
+check("a back-matter heading without a stop is split off and starts the back matter",
+      any(r["is_heading"] and r["sentence"] == "Funding" for r in rrows3)
+      and bool(funded) and funded[0]["section"] == "Funding" and funded[0]["part"] == "back_matter",
+      [(r["is_heading"], r["part"], r["section"], r["sentence"]) for r in rrows3])
+check("a bold word that is not a back-matter title is not split off",
+      not any(r["is_heading"] and r["sentence"] == "Nurses" for r in rrows3),
+      [(r["is_heading"], r["sentence"]) for r in rrows3])
+shared = [r for r in rrows3 if r["sentence"].startswith("All data are in the article")]
+check("a data availability heading without a stop is split off",
+      bool(shared) and shared[0]["section"] == "Data availability",
+      [(r["is_heading"], r["part"], r["section"], r["sentence"]) for r in rrows3])
+
 # Page notes in the margin: a small licence line under the running text
 # is left out; a small reference entry there is kept
 NOTES = [[("text", 72, 780, 10, "The review followed the three stages of a thematic synthesis study."),

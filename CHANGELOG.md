@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- PDF reading: a back-matter heading without a stop, in its own font
+  ("Funding This study was funded ...", Springer), is split off its
+  line, and a run-in back-matter heading in the second half of the
+  paper starts the back matter. "Data availability", "code
+  availability", "data sharing" and "open access" are back-matter
+  titles. On the check sets one cell changed (an author-contributions
+  note is now back matter).
 - Transparency profile: its development and evaluation samples are
   English-language papers only, by the language the article declares
   (decision by the user, December 2026; `docs/architecture/scope.md`).

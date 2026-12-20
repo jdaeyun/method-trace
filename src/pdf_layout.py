@@ -255,8 +255,10 @@ def split_run_in(textpage, chars):
     starts with a capital letter, a full stop or colon comes within
     RUN_IN_CHARS characters and after at most RUN_IN_WORDS words, the
     letters before it are in one font and the text after it in another
-    (the bold heading, then the running text). Only lines whose first
-    and last letters differ in font are looked at."""
+    (the bold heading, then the running text); or the letters before
+    the first change of font are a back-matter title without a stop
+    (_back_matter_cut). Only lines whose first and last letters differ
+    in font are looked at."""
     letters = [k for k, c in enumerate(chars) if c[0].isalpha() and c[5] >= 0]
     if len(letters) < 2 or not chars[letters[0]][0].isupper():
         return [chars]
@@ -264,18 +266,43 @@ def split_run_in(textpage, chars):
     if head_font is None or head_font == char_font(textpage, chars[letters[-1]][5]):
         return [chars]
     text = "".join(c[0] for c in chars)
+    cut = (_stop_cut(textpage, chars, letters, head_font, text)
+           or _back_matter_cut(textpage, chars, letters, head_font, text))
+    return [chars[:cut], chars[cut:]] if cut else [chars]
+
+
+def _stop_cut(textpage, chars, letters, head_font, text):
+    """Where a run-in heading ending in a full stop or colon ends, or None."""
     m = re.match(r"\s*([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])" % RUN_IN_CHARS, text)
     if (not m or len(m.group(1).split()) > RUN_IN_WORDS
             or re.match(r"\s*(Table|TABLE|Figure|FIGURE|Fig|Box|BOX|Panel|Supplementa)", text)):
-        return [chars]
+        return None
     cut = m.end()
     head = [k for k in letters if k < cut]
     rest = [k for k in letters if k >= cut]
     if not rest or any(char_font(textpage, chars[k][5]) != head_font for k in head):
-        return [chars]
+        return None
     if char_font(textpage, chars[rest[0]][5]) == head_font:
-        return [chars]
-    return [chars[:cut], chars[cut:]]
+        return None
+    return cut
+
+
+def _back_matter_cut(textpage, chars, letters, head_font, text):
+    """Where a back-matter heading without a stop ends, or None: the
+    letters before the first change of font are a back-matter title
+    ("Funding This study was funded by ...", "Acknowledgements We
+    thank ...", Springer) and the text after it starts with a capital."""
+    if __package__:     # pdf_text imports this module through pdf_doc
+        from .pdf_text import common_part
+    else:
+        from pdf_text import common_part
+    change = next((k for k in letters if char_font(textpage, chars[k][5]) != head_font), None)
+    if change is None or not chars[change][0].isupper():
+        return None
+    head_text = text[:change].strip()
+    if not head_text or len(head_text) > RUN_IN_CHARS or common_part(head_text) != "back_matter":
+        return None
+    return change
 
 
 def line_angle(textpage, line):

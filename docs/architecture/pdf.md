@@ -130,6 +130,23 @@
       Stress test: more headings found, no part measure worse; check
       sets: no cell changed (PLOS "Validation: name" author lines no
       longer give Checked rows).
+      A back-matter heading without a stop (December 2026, Springer:
+      "**Funding** This study was funded ...", "**Acknowledgements** We
+      thank ...") is split where the font changes, if the letters
+      before it are a back-matter title (PARTS) and the text after it
+      starts with a capital. A run-in back-matter heading in the second
+      half of the paper, in a body part, starts the back matter (the
+      exception to "never the part"; as for a heading on its own line,
+      one soon after a body part's heading or before a later body
+      heading is a note, and the paper's next own heading goes back).
+      Before, these statements stayed in the Conclusion section, where
+      the transparency profile's back-matter rules did not see them.
+      The back-matter titles also gained "data availability", "code
+      availability", "data sharing" (with "statement") and "open
+      access" (the BMJ licence note, which otherwise ran on in the
+      data statement). Development PDFs (2023 sample): more funding
+      statements found; TS check sets: one cell changed (a Covidence
+      seat in an author-contributions note, now back matter).
     - Page notes in the margin (pdf_layout `drop_margin_notes`,
       December 2026): a line smaller than the running text, wholly
       above or below the page's running text (its lines of

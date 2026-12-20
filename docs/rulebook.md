@@ -1,6 +1,6 @@
 # Rule book: Thematic Synthesis (Thomas & Harden 2008)
 
-Profile version 0.2.0, items version 0.2.0. Made with `methodtrace rulebook` from `thematic_synthesis.yaml` and `items.yaml`; do not edit by hand (change the profile or the items and make it again).
+Profile version 0.3.0.dev0, items version 0.3.0.dev0. Made with `methodtrace rulebook` from `thematic_synthesis.yaml` and `items.yaml`; do not edit by hand (change the profile or the items and make it again).
 
 How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in figures those parts cite (`include_cited_floats`; tables are left out, although the definitions count tables a part cites, since those tables often list the included studies) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for any profile entries that no active item uses (such as entries kept for draft or retired items); the paper x item table counts active items only.
 
@@ -218,6 +218,58 @@ Id `stage_3`; status active.
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
   - `\b(stage|step|phase)\s*(3|three|iii)\b`
   - `\bthird\s+(stage|step|phase)\b`
+
+## Stages in the original words (strict)
+
+### Stage 1 in the original words: line-by-line coding
+
+Id `stage_1_term`; status active.
+
+**Reported if:** The Methods use the words "line-by-line coding" (with hyphens or spaces) or "coded line by line" (nothing between "coded" and "line"), in any case, also when describing the method in general terms.
+
+**Not if:** Other wording only: "free codes", "coded the data line by line", "each line was coded", "line-by-line codes".
+
+**What the tool counts** (dimension `stage_terms`, item `Term: line-by-line coding`):
+
+Entry:
+
+- Matches (case ignored):
+  - Any of ("line-by-line coding" or "coded line by line", nothing between):
+    - `\bline[\s\-‐‑–—]*by[\s\-‐‑–—]*line[\s\-‐‑–—]+coding\b`
+    - `\bcoded[\s\-‐‑–—]+line[\s\-‐‑–—]*by[\s\-‐‑–—]*line\b`
+- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+
+### Stage 2 in the original words: descriptive themes
+
+Id `stage_2_term`; status active.
+
+**Reported if:** The Methods use the words "descriptive themes" (or "descriptive theme"), in any case, also when describing the method in general terms.
+
+**Not if:** Other wording only ("themes that describe", "descriptive codes").
+
+**What the tool counts** (dimension `stage_terms`, item `Term: descriptive themes`):
+
+Entry:
+
+- Matches (case ignored):
+  - `\bdescriptive\s+themes?\b`
+- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+
+### Stage 3 in the original words: analytical themes
+
+Id `stage_3_term`; status active.
+
+**Reported if:** The Methods use the words "analytical themes" (or "analytical theme"), in any case, also when describing the method in general terms.
+
+**Not if:** Other wording only: "analytic themes", "interpretive themes", "third-order constructs", "going beyond the primary studies".
+
+**What the tool counts** (dimension `stage_terms`, item `Term: analytical themes`):
+
+Entry:
+
+- Matches (case ignored):
+  - `\banalytical\s+themes?\b` (not "analytic themes" (counted by Stage 3 only))
+- Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ## Reporting guidelines
 

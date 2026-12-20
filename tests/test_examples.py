@@ -73,7 +73,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("compare ran", code == 0, out)
     dis = sorted((r["paper_id"], r["item_id"], r["mode"], r["kind"])
                  for r in rows(tmp / "disagreements.csv"))
-    expected = [("example_d", "stage_1", "all", "FN"), ("example_d", "stage_2", "all", "FN"),
+    expected = [("example_d", "stage_1", "all", "FN"), ("example_d", "stage_1_term", "all", "FN"),
+                ("example_d", "stage_2", "all", "FN"), ("example_d", "stage_2_term", "all", "FN"),
                 ("example_d", "tool_analysis", "lenient", "FN"),
                 ("example_d", "tool_analysis", "strict", "FN")]
     check("only the example_d misses disagree with the reference", dis == expected, dis)

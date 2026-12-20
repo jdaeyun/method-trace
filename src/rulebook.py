@@ -44,6 +44,7 @@ else:                           # run as a script: python src/rulebook.py
 GROUP_TITLES = {
     "tools": "Tools, by what they were used for",
     "stages": "Stages of the method",
+    "stage_terms": "Stages in the original words (strict)",
     "citations": "Citations",
     "guidelines": "Reporting guidelines",
     "registration": "Registration",

@@ -128,6 +128,11 @@ expected = sorted([
     # checking by several people (0.1.0): the sentence and the heading
     ("Discussed", 2, "methods", STAGE1, "stage_3_analytical", "discussion"),
     ("Discussed", 2, "methods", "Team meetings", "unassigned", "Team meetings"),
+    # the stages in the original words (strict)
+    ("Term: analytical themes", 2, "methods", STAGE1, "stage_3_analytical", "Analytical themes"),
+    ("Term: descriptive themes", 1, "methods", STAGE1, "stage_2_descriptive", "descriptive themes"),
+    ("Term: line-by-line coding", 1, "methods", STAGE1, "stage_1_line_by_line", "line-by-line coding"),
+    ("Term: line-by-line coding", 1, "methods", STAGE1, "stage_1_line_by_line", "line-by-line coding"),
 ])
 check("hits (methods only)", summary(rows) == expected, "\n".join(map(str, summary(rows))))
 dropped = sorted(set(summary(all_rows)) - set(expected))

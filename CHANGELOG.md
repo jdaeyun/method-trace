@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- PPI rates: when every judged paper has the same reference value, the
+  interval is the sample's Wilson interval instead of a normal interval
+  of no width, and a group with fewer than five judged papers with (or
+  without) the item is noted (a coverage simulation found the
+  zero-width intervals missed the rate of rare items).
+- `evaluation/ppi_coverage.py`: coverage and width of the PPI++ interval
+  on a fully judged sample, from many random draws of n judged papers.
 - PDF reading: a back-matter heading without a stop, in its own font
   ("Funding This study was funded ...", Springer), is split off its
   line, and a run-in back-matter heading in the second half of the

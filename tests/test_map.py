@@ -463,6 +463,15 @@ check("ppi: an estimate below 0 is set to 0 and the interval stays in order",
 _one = ppi_mean(_lab, [1])
 check("ppi: one unjudged paper still adds the tool's variance",
       _one["lam"] == 0.0 or _one["ci_high"] - _one["ci_low"] > 0, _one)
+# coverage simulation, December 2026: no judged paper reports the item
+# (a rare item, few judged papers): the sample's Wilson interval, not a
+# normal interval of no width
+_none = ppi_mean([(0, 0)] * 23 + [(0, 1)] * 2, [0] * 900 + [1] * 30)
+check("ppi: no judged paper with the item gives the sample's Wilson interval",
+      _none["wilson"] and _none["rate"] == 0.0 and _none["ci_low"] == 0.0
+      and 0.10 < _none["ci_high"] < 0.16 and _none["sample_ci_high"] == _none["ci_high"], _none)
+check("ppi: judged papers with both values keep the normal interval",
+      not _est["wilson"], _est)
 from ppi import dsl_rows  # noqa: E402
 _rows_d, _head_d, _ = dsl_rows([dict(paper_id="P1", a="1")], ["a"], {"P1": {"a": "1"}},
                                {"P1": dict(paper_id="P1", sample_prob="0.5", a="x", year="2020")},
@@ -487,6 +496,15 @@ with tempfile.TemporaryDirectory() as _d:
           _ppi["all"]["judged"] == "15" and _ppi["all"]["tool_only"] == "45"
           and _ppi["all"]["ppi_rate"] != "" and _ppi["2021"]["ppi_rate"] == ""
           and "fewer than" in _ppi["2021"]["note"], _ppi)
+    check("ppi: five judged papers with the item give no narrow-interval note",
+          "too narrow" not in _ppi["all"]["note"], _ppi["all"])
+    _write(_d / "r2.csv", [dict(paper_id=f"P{i}", a="1" if i in (0, 12) else "0")
+                           for i in range(0, 60, 4)], ["paper_id", "a"])
+    make_map(_d / "t.csv", _d / "o3", reference_path=_d / "r2.csv", ppi=True, items_path=None)
+    _ppi3 = {r["group"]: r for r in csv.DictReader(open(_d / "o3" / "rates_ppi.csv",
+                                                        encoding="utf-8-sig"))}
+    check("ppi: fewer than five judged papers with the item are noted",
+          "too narrow" in _ppi3["all"]["note"], _ppi3["all"])
     check("dsl: one row per paper with reference, prediction and sample_prob",
           len(_dsl) == 60 and _dsl[0]["labelled"] == "1" and _dsl[0]["a"] == "1"
           and _dsl[1]["labelled"] == "0" and _dsl[1]["a"] == "" and _dsl[1]["a_pred"] == "0"

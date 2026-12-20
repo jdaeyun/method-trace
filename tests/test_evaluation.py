@@ -1,5 +1,5 @@
 """Tests for evaluation/ (run_sets.py, diff_runs.py, pdf_vs_xml.py,
-structure_vs_xml.py), with
+structure_vs_xml.py, ppi_coverage.py), with
 made-up papers and a made-up workbook."""
 import contextlib
 import csv
@@ -251,6 +251,18 @@ check("structure: PDF maker names without versions",
       [short_maker(v) for v in ("Adobe InDesign 15.1 (Windows)", "Adobe InDesign CS5.5",
                                 "pdfTeX-1.40.21", "Adobe PDF Library 15.0; modified", "")]
       == ["Adobe InDesign", "Adobe InDesign", "pdfTeX", "Adobe PDF Library", ""])
+
+# ppi_coverage: a tool that agrees with the reference on made-up papers;
+# the PPI interval mostly holds the true rate and is narrower than the
+# sample's own
+import random  # noqa: E402
+from ppi_coverage import simulate  # noqa: E402
+_y = {f"P{i}": int(i % 5 == 0) for i in range(300)}
+_f = dict(_y)
+_res, _runs = simulate(_y, _f, 50, 50, random.Random(1))
+check("ppi_coverage: an agreeing tool covers the rate with a narrower interval",
+      _runs == 50 and _res["cov_ppi"] >= 0.9 and _res["width_ppi"] < _res["width_sample"]
+      and abs(_res["bias"]) < 0.02, _res)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

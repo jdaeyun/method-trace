@@ -159,7 +159,17 @@ the corpus scripts write store such text as text, not as a formula.
   estimates lam slightly differently); in simulation with 40 judged
   and 500 other papers coverage was close to 95% (about 0.93, as for
   the sample's own normal interval) and the interval about a third
-  narrower. `--dsl` (needs `--reference`): dsl_input.csv, one row per
+  narrower. When every judged paper has the same reference value (none
+  reports the item, or all do), lam is 0 and both normal intervals
+  would have no width: both are then the sample's Wilson interval and
+  the note says so (December 2026: a coverage simulation on a fully
+  labelled development sample, labelling n papers at random many
+  times, found these zero-width intervals behind all the misses for a
+  rare item with 25 to 50 judged papers). With fewer than FEW_MINORITY
+  (5) judged papers with the item (or without it) the normal interval
+  can still be too narrow: the note says so. Widening such intervals to
+  the Wilson interval was tried and dropped: it gave back most of the
+  narrower interval for rare items. `--dsl` (needs `--reference`): dsl_input.csv, one row per
   paper (paper_id, labelled, sample_prob, ITEM = reference value or
   empty, ITEM_pred = tool value, the --papers columns) for the `dsl`
   R package (Egami et al. 2023); sample_prob from

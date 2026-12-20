@@ -86,7 +86,8 @@ def ppi_mean(labelled, unlabelled):
     reference value, so both intervals are the sample's Wilson interval;
     floor: no judged paper where tool and reference disagree, so the
     variance of the correction term was raised to 1 / n^2; gain = how many times more judged papers
-    the sample alone would need for the same width (1 = no gain); clamped:
+    the sample alone would need for the same width (1 = no gain; None
+    when both intervals are the sample's Wilson interval); clamped:
     the estimate fell outside 0 and 1 and was set to the nearer end."""
     n, big_n = len(labelled), len(unlabelled)
     if n < MIN_LABELLED:
@@ -138,7 +139,8 @@ def ppi_mean(labelled, unlabelled):
                 clamped=clamped, wilson=same, floor=floor and not same,
                 lam=lam, n=n, N=big_n, sample_rate=sample,
                 sample_ci_low=s_ci[0], sample_ci_high=s_ci[1],
-                gain=(sample_var / var) if var > 0 else None)
+                # the Wilson interval is used for both: no gain to give
+                gain=(sample_var / var) if (var > 0 and not same) else None)
 
 
 def split_values(pids, rows_by_id, column, reference):

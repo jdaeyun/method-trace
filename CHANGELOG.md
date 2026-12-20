@@ -5,6 +5,15 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
+## Unreleased
+
+- PPI rates: when every judged paper has the same reference value, the
+  tool agrees with all of them and some papers are not judged, the
+  `gain` column of rates_ppi.csv is empty, as for any other one-valued
+  sample (both intervals are the sample's Wilson interval). Before, the
+  variance floor made it 0.0000.
+- `src/version.py` 0.2.2.dev0.
+
 ## 0.2.1 - 2026-12-20
 
 The first release of the 0.2 series: 0.2.0 was prepared but not

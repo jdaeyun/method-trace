@@ -5,7 +5,7 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
-## Unreleased
+## 0.2.0 - 2026-12-20
 
 - PPI rates: when every judged paper has the same reference value, the
   interval is the sample's Wilson interval instead of a normal interval
@@ -14,6 +14,9 @@ versions.
   zero-width intervals missed the rate of rare items).
 - `evaluation/ppi_coverage.py`: coverage and width of the PPI++ interval
   on a fully judged sample, from many random draws of n judged papers.
+- docs/ppi_coverage.md: the coverage simulation on the transparency
+  profile's development sample (XML and PDF), with the warning that its
+  numbers are optimistic (published by decision of the user).
 - PDF reading: a back-matter heading without a stop, in its own font
   ("Funding This study was funded ...", Springer), is split off its
   line, and a run-in back-matter heading in the second half of the

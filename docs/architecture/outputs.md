@@ -169,7 +169,9 @@ the corpus scripts write store such text as text, not as a formula.
   (5) judged papers with the item (or without it) the normal interval
   can still be too narrow: the note says so. Widening such intervals to
   the Wilson interval was tried and dropped: it gave back most of the
-  narrower interval for rare items. `--dsl` (needs `--reference`): dsl_input.csv, one row per
+  narrower interval for rare items. Results of that simulation:
+  docs/ppi_coverage.md (published by decision of the user, December
+  2026; optimistic, development sample). `--dsl` (needs `--reference`): dsl_input.csv, one row per
   paper (paper_id, labelled, sample_prob, ITEM = reference value or
   empty, ITEM_pred = tool value, the --papers columns) for the `dsl`
   R package (Egami et al. 2023); sample_prob from

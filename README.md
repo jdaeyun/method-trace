@@ -437,12 +437,12 @@ article's own files in it are left out):
 Each file is searched with the profile (all of it: a supplement has no
 Methods part). The results are a flag for a person, not a count: an
 item found only in a supplement is still `found` = no and 0 in
-`paper_item_table.csv` (decision by the user, December 2026: such an
+`paper_item_table.csv` (such an
 item is not reported in the paper, as other text outside the Methods).
 The exceptions are PRISMA and ENTREQ (`supplements: true` in the
 items file): a PRISMA checklist or flow diagram, or an ENTREQ
 checklist, given as a supplement counts as reported, so its supplement hits count as `found` and in the
-table (decision by the user, December 2026). Only the checklist or
+table. Only the checklist or
 diagram itself counts: a sentence that is its title or caption ("S1
 Table. PRISMA 2009 Checklist", "Figure S1 PRISMA flow diagram") or the
 source line printed under the checklist ("From: Moher D, ..."), as set

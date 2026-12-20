@@ -74,7 +74,7 @@
       paper (a table column called "Reference" once cut a paper short).
     - After the reference list, "Table N" / "Figure N" start their own section.
     - Tables, figures and captions by layout (`src/pdf_layout.py`,
-      decision by the user to support PDF fully): characters with their
+      for full PDF support): characters with their
       boxes from pdfium, matched to pdfium's own page text (so the text
       is the same as before when nothing is found). Running-text size =
       the largest size with >= 15% of characters in long lines.
@@ -194,7 +194,7 @@
       a lot between papers: a looser form lost Methods hits. In the
       abstract, or on page 1 before any part, a part name with the same
       part's part-style heading after it is a label of a structured
-      abstract: part abstract (December 2026, proposed by the user; on
+      abstract: part abstract (December 2026; on
       the check sets no cell changed, 17 abstract rows left out of
       Methods).
     - The PDF's outline (bookmarks, `outline_titles`), when it has
@@ -203,14 +203,14 @@
       running-text style, is a heading even if the line before did
       not end a sentence (a heading stored between the lines of a
       paragraph: "Methods/design"). Its part follows the usual rules.
-      December 2026, decision by the user: on the check sets 2 cells
+      December 2026: on the check sets 2 cells
       (pdf_e26 38 -> 39: a heading now found as in the XML, which
       gives the same use error; one unannotated paper now has its
       Methods), 34 rows, mostly headings no longer glued to
       sentences. About two thirds of the check-set PDFs have an
       outline. Numbered headings by DP / LIS, XY-cut reading order
       and tables from thin rules were measured first and fixed nothing
-      on the check sets; the user then asked for them as opt-in
+      on the check sets; they were kept as opt-in
       features for later profiles (profile key `pdf_reading`,
       run.PDF_READING, checked by matcher.load_profile; off by
       default, one PR each).
@@ -291,8 +291,7 @@
       Unicode map (TeX-matha, TeX_CM_Maths_Symbols, about 70
       characters in the check-set PDFs) give wrong characters.
     - Citations from internal links (`pdf_reading.link_citations`,
-      `src/pdf_links.py`, December 2026; opt-in and the way a link's
-      entry is found decided by the user). read_links: every link with
+      `src/pdf_links.py`, December 2026; opt-in). read_links: every link with
       a destination (direct, by name or a GoTo action), the characters
       whose centre is in its box (boxes stored upside down are turned
       round) with 30 characters around them, the destination's name

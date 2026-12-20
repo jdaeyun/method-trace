@@ -89,7 +89,7 @@ Any tool (see Tools) whose use is `quality_appraisal`.
 
 Id `tool_analysis`; status active.
 
-**Reported if:** The paper names software or a manual method used to code or analyse the findings (e.g. NVivo, coding by hand). Taking the findings (or the text, or the results) of the studies into software counts here when the sentences around it describe coding or thematic analysis ("findings were extracted verbatim and imported into NVivo", then coded) - use_basis context, or stated if the same sentence says so. Not data extraction (items 0.5.5). Definition a (items 0.7.0, decision by the user after evaluation round 2) - taking the findings into analysis software is analysis in itself, even if the paper says "extracted into"; use_basis context unless the same sentence names the coding.
+**Reported if:** The paper names software or a manual method used to code or analyse the findings (e.g. NVivo, coding by hand). Taking the findings (or the text, or the results) of the studies into software counts here when the sentences around it describe coding or thematic analysis ("findings were extracted verbatim and imported into NVivo", then coded) - use_basis context, or stated if the same sentence says so. Not data extraction (items 0.5.5). Definition a (items 0.7.0, after evaluation round 2) - taking the findings into analysis software is analysis in itself, even if the paper says "extracted into"; use_basis context unless the same sentence names the coding.
 
 **Not if:** The paper says software was "used for the review" or "to manage the data" without saying for which step (record it under tool_use_unspecified).
 
@@ -115,7 +115,7 @@ Id `tool_record_keeping`; status active.
 
 Any tool (see Tools) whose use is `record_keeping`.
 
-Keeping a record of the work: tracking decisions or studies, logs, audit trails, reflexive journals (profile 0.8.0, decision by the user). Not a step of the review, but a stated use. "Memo" is left out: memos are often part of the analysis.
+Keeping a record of the work: tracking decisions or studies, logs, audit trails, reflexive journals (profile 0.8.0). Not a step of the review, but a stated use. "Memo" is left out: memos are often part of the analysis.
 
 - `object_window`: `6` (step words up to this many words after a record-keeping word, in a phrase that starts with "of", "on", "about" or "for", are what was recorded ("keep track of ... the quality assessment process"), not uses of their own; "and to ..." starts a new phrase)
 - `object_lead`: `(of|on|about|for)\b`
@@ -128,7 +128,7 @@ Keeping a record of the work: tracking decisions or studies, logs, audit trails,
   - phrase `audit trail/trails` = `\baudit[\s\-\u2010\u2011\u2013]+(?:trail|trails)\b`
   - phrase `reflexive/reflective/research/researcher/field journal/journals/diary/diaries/notes` = `\b(?:reflexive|reflective|research|researcher|field)[\s\-\u2010\u2011\u2013]+(?:journal|journals|diary|diaries|notes)\b`
   - phrase `decision record/records/trail/trails` = `\bdecision[\s\-\u2010\u2011\u2013]+(?:record|records|trail|trails)\b`
-  - phrase `documented using/in/with/on` = `\bdocumented[\s\-\u2010\u2011\u2013]+(?:using|in|with|on)\b` ("all decisions were documented using EPPI-Reviewer" (decision by the user, evaluation round 1: record keeping, not screening))
+  - phrase `documented using/in/with/on` = `\bdocumented[\s\-\u2010\u2011\u2013]+(?:using|in|with|on)\b` ("all decisions were documented using EPPI-Reviewer" (record keeping, not screening))
   - phrase `documented by means of` = `\bdocumented[\s\-\u2010\u2011\u2013]+by[\s\-\u2010\u2011\u2013]+means[\s\-\u2010\u2011\u2013]+of\b`
 
 ### Tool named, but not what it was used for
@@ -212,7 +212,7 @@ Id `stage_3`; status active.
 **What the tool counts** (dimension `stages`, item `Stage 3: analytical themes`):
 
 - Matches (case ignored), any of:
-  - `\b(analytic(al)?|interpret(ive|ative))[\u2018\u2019\u201C\u201D"']?\s+([\w-]+\s+)?(sub-?)?themes?\b` ("interpretive themes" count (decision by the user, evaluation round 1) revision 2: one word between ("analytical overarching themes"))
+  - `\b(analytic(al)?|interpret(ive|ative))[\u2018\u2019\u201C\u201D"']?\s+([\w-]+\s+)?(sub-?)?themes?\b` ("interpretive themes" count revision 2: one word between ("analytical overarching themes"))
   - `\b(go|goes|going|went|gone)[\u2018\u2019\u201C\u201D"']?\s+[\u2018\u2019\u201C\u201D"']?beyond[\u2018\u2019\u201C\u201D"']?\s+(the\s+)?([\w-]+\s+){0,3}(studies|data|findings|themes|interpretations|content)\b` (revision 2: "go beyond" in quotation marks, and beyond the data, findings, themes or interpretations, not only the studies)
   - phrase `higher order/level ...1 theme/themes` = `\bhigher[\s\-\u2010\u2011\u2013]+(?:order|level)(?:[\s\-\u2010\u2011\u2013]+[^\s\-\u2010\u2011\u2013.;]+){0,1}?[\s\-\u2010\u2011\u2013]+(?:theme|themes)\b`
 - Also a numbered stage, if the sentence has a word of `ordinal_context` and none of `ordinal_unless` (see General rules), any of:
@@ -225,7 +225,7 @@ Id `stage_3`; status active.
 
 Id `guideline_entreq`; status active.
 
-**Reported if:** The paper says it followed or reported according to ENTREQ; or an ENTREQ checklist is given as a supplementary file (decision by the user, December 2026).
+**Reported if:** The paper says it followed or reported according to ENTREQ; or an ENTREQ checklist is given as a supplementary file.
 
 **What the tool counts** (dimension `guidelines`, item `ENTREQ`):
 
@@ -235,7 +235,7 @@ Entry: revision 2: the name written in full. Not by citation number: the ENTREQ 
   - phrase `ENTREQ` = `\bENTREQ\b`
   - phrase `Enhance/Enhancing/Enhanced Transparency in/of [the] Reporting [of] [the] Synthesis of Qualitative Research` = `\b(?:Enhance|Enhancing|Enhanced)[\s\-\u2010\u2011\u2013]+Transparency[\s\-\u2010\u2011\u2013]+(?:in|of)(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+Reporting(?:[\s\-\u2010\u2011\u2013]+of)?(?:[\s\-\u2010\u2011\u2013]+the)?[\s\-\u2010\u2011\u2013]+Synthesis[\s\-\u2010\u2011\u2013]+of[\s\-\u2010\u2011\u2013]+Qualitative[\s\-\u2010\u2011\u2013]+Research\b`
 - In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
-  - Any of (In a supplementary file, ENTREQ counts only when the file is the ENTREQ checklist (decision by the user, December 2026): its title at the start of the sentence ("S1 Table - ENTREQ Checklist", "ENTREQ statement.", "S2 Table. Enhancing transparency in reporting the synthesis of qualitative research checklist", "Reporting according to the 'Enhancing transparency ... (ENTREQ)' statement"). Not a protocol's "will be reported in accordance with ENTREQ", nor the ENTREQ paper in a reference list ("Enhancing the transparency ...: the ENTREQ statement.").):
+  - Any of (In a supplementary file, ENTREQ counts only when the file is the ENTREQ checklist: its title at the start of the sentence ("S1 Table - ENTREQ Checklist", "ENTREQ statement.", "S2 Table. Enhancing transparency in reporting the synthesis of qualitative research checklist", "Reporting according to the 'Enhancing transparency ... (ENTREQ)' statement"). Not a protocol's "will be reported in accordance with ENTREQ", nor the ENTREQ paper in a reference list ("Enhancing the transparency ...: the ENTREQ statement.").):
     - `^\W*(S\d+\s+)?((Supplementary|Additional|Online)\s+)?((Table|File|Appendix|Material)\s*S?\d*\s*[.:\u2013-]?\s*)?(the\s+)?(ENTREQ\b[^.]{0,80}?\b(checklist|statement)\b|Enhanc\w*\s+(the\s+)?transparency\s+(in|of)\s+(the\s+)?reporting[^.]{0,80}?\bchecklist\b)`
     - `^\W*Reporting\s+according\s+to\s+the\b[^.]{0,40}(ENTREQ|Enhanc\w*\s+transparency)`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -244,13 +244,13 @@ Entry: revision 2: the name written in full. Not by citation number: the ENTREQ 
 
 Id `guideline_prisma`; status active.
 
-**Reported if:** The methods name PRISMA (the statement, checklist, flow diagram, or a variant such as PRISMA-P or PRISMA-ScR) or cite it by name or number; or a PRISMA checklist or PRISMA flow diagram is given as a supplementary file (decision by the user, December 2026).
+**Reported if:** The methods name PRISMA (the statement, checklist, flow diagram, or a variant such as PRISMA-P or PRISMA-ScR) or cite it by name or number; or a PRISMA checklist or PRISMA flow diagram is given as a supplementary file.
 
 **Not if:** PRISMA only in the abstract, discussion or the figure itself with no mention in the methods text (but a flow diagram cited from the methods counts, and one given as a supplementary file).
 
 **What the tool counts** (dimension `guidelines`, item `PRISMA`):
 
-Entry: PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited (profile 0.10.0, decision by the user: some reviews cite only PRISMA)
+Entry: PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited (profile 0.10.0: some reviews cite only PRISMA)
 
 - Matches (case ignored):
   - Any of (revision 2: final \b ("prismatic"); not PRISMA named only by analogy, nor a PICO(S) framework cited to a PRISMA paper):
@@ -265,7 +265,7 @@ Entry: PRISMA named (flow diagram, checklist, PRISMA-P / -ScR) or cited (profile
     - `\banalogous\s+to\b`
     - `\bPICOS?\s+(framework|format|criteria|tool|model)\b(?![^.;]*\bPRISMA\b)`
 - In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
-  - Any of (In a supplementary file, PRISMA counts only when the file is a PRISMA checklist or flow diagram (decision by the user, December 2026): a title or caption that starts the sentence ("S1 Table. PRISMA 2009 Checklist", "Figure S1 PRISMA diagram of study flow", "PRISMA standards checklist"), or the source line printed under the checklist ("From: Moher D, Liberati A, ..."; PRISMA 2020: "From: Page MJ, ..."). Not a pointer to the paper's own figure ("presented in PRISMA chart (See Figure 1)", "See Figure 1 Prisma Flowchart"), nor PRISMA named in a table of the included studies or a reference list.):
+  - Any of (In a supplementary file, PRISMA counts only when the file is a PRISMA checklist or flow diagram: a title or caption that starts the sentence ("S1 Table. PRISMA 2009 Checklist", "Figure S1 PRISMA diagram of study flow", "PRISMA standards checklist"), or the source line printed under the checklist ("From: Moher D, Liberati A, ..."; PRISMA 2020: "From: Page MJ, ..."). Not a pointer to the paper's own figure ("presented in PRISMA chart (See Figure 1)", "See Figure 1 Prisma Flowchart"), nor PRISMA named in a table of the included studies or a reference list.):
     - `^\W*(S\d+\s+)?((Supplementary|Additional|Online)\s+)?((Table|File|Appendix|Figure|Fig\.?|Material)\s*S?\d*\s*[.:\u2013-]?\s*)?((A|The)\s+)?PRISMA([\s-]\w+){0,3}?\s+(checklist|flow\s*(diagram|chart)|flowchart|diagram)\b`
     - `^\W*From:\s+(Moher\s+D|Page\s+MJ)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -304,7 +304,7 @@ Id `output_thematic_map`; status active.
 
 **What the tool counts** (dimension `outputs`, item `Thematic map / Model`):
 
-Entry: 0.9.2 (decision by the user): diagrams of the themes, "rich picture", "build/develop a ... model". Not a flow diagram (PRISMA); "model" alone is too common. revision 2: "thematic schema", "thematic mapping", "visualise the themes"; not a PRISMA flow diagram caption
+Entry: 0.9.2: diagrams of the themes, "rich picture", "build/develop a ... model". Not a flow diagram (PRISMA); "model" alone is too common. revision 2: "thematic schema", "thematic mapping", "visualise the themes"; not a PRISMA flow diagram caption
 
 - Matches (case ignored):
   - Any of:
@@ -349,7 +349,7 @@ Entry: Confidence in the findings of the synthesis
 
 Id `flag_meta_ethnography_terms`; status active.
 
-**Reported if:** The methods use terms from meta-ethnography (first-, second- or third-order constructs, reciprocal translation, line of argument). First / second-order constructs count (decision by the user, December 2026).
+**Reported if:** The methods use terms from meta-ethnography (first-, second- or third-order constructs, reciprocal translation, line of argument). First / second-order constructs count.
 
 **Not if:** "First / second order themes": these are thematic synthesis words (probably misused), not meta-ethnography terms (definition d, items 0.7.0).
 
@@ -690,7 +690,7 @@ Id `other_cis`; status active.
 
 **Reported if:** The methods name critical interpretive synthesis or cite its source paper, Dixon-Woods et al. 2006 (BMC Medical Research Methodology, "Conducting a critical interpretive synthesis of the literature on access to healthcare by vulnerable groups"), for any purpose.
 
-**Not if:** Other papers by Dixon-Woods et al. (e.g. 2006 Qualitative Research, "How can systematic reviews incorporate qualitative research? A critical perspective"; 2004 appraisal prompts) (items 0.6.1, decision by the user).
+**Not if:** Other papers by Dixon-Woods et al. (e.g. 2006 Qualitative Research, "How can systematic reviews incorporate qualitative research? A critical perspective"; 2004 appraisal prompts) (items 0.6.1).
 
 **What the tool counts** (dimension `other_methods`, item `Critical interpretive synthesis`):
 
@@ -1539,7 +1539,7 @@ A tool row gets its use from the use words (see the items under Tools): the near
   - phrase `Abstrackr` = `\bAbstrackr\b`
 - **ASReview**
   - phrase `ASReview` = `\bASReview\b`
-- **HyperRESEARCH**: revision 2: names missed in round 2, and the user's list of tools seen since 2016 (RevMan and SPSS left out: quantitative part). Names that are also words need a strict form.
+- **HyperRESEARCH**: revision 2: names missed in round 2, and a list of tools seen since 2016 (RevMan and SPSS left out: quantitative part). Names that are also words need a strict form.
   - phrase `HyperRESEARCH` = `\bHyperRESEARCH\b`
   - phrase `Hyper RESEARCH` = `\bHyper[\s\-\u2010\u2011\u2013]+RESEARCH\b`
 - **EROS** (case matters)
@@ -1647,7 +1647,7 @@ A tool row gets its use from the use words (see the items under Tools): the near
 
 ### `registration`
 
-Protocol registration (profile 0.10.0, decision by the user)
+Protocol registration (profile 0.10.0)
 
 **PROSPERO**: revision 2: final \b ("prosperous"); not PROSPERO searched for ongoing reviews
 
@@ -1693,7 +1693,7 @@ Protocol registration (profile 0.10.0, decision by the user)
 
 ### `appraisal_tools`
 
-Checklists or criteria used to appraise the included studies (profile 0.10.0, decision by the user). Named, or cited by number where the reference list has the work. GRADE-CERQual is in assessments.
+Checklists or criteria used to appraise the included studies (profile 0.10.0). Named, or cited by number where the reference list has the work. GRADE-CERQual is in assessments.
 
 **CASP**
 
@@ -1937,7 +1937,7 @@ Words that decide no item themselves but change the use of a tool (or the stage 
 
 ### `tool_uses`: `import_findings`
 
-Taking the findings (or the text) of the studies into a tool names no step by itself (decision by the user, 0.9.2): the step comes from the sentences around it (coding there: analysis, use_basis context); otherwise analysis too since revision 2 (default_use below; other steps around it do not count). The phrase also hides the use words inside it ("extracted verbatim and imported into NVivo" is not data extraction).
+Taking the findings (or the text) of the studies into a tool names no step by itself: the step comes from the sentences around it (coding there: analysis, use_basis context); otherwise analysis too since revision 2 (default_use below; other steps around it do not count). The phrase also hides the use words inside it ("extracted verbatim and imported into NVivo" is not data extraction).
 
 - Kind: neutral.
 - Preferred step in the sentences around it: `analysis`.
@@ -2006,7 +2006,7 @@ Keep hits only from these parts of a paper. Parts: abstract, keywords, introduct
 
 ### `dimension_sections`
 
-Also keep hits of a dimension in sections whose title matches its pattern, whatever the part (decision by the user, 0.1.0): checking by several people is often reported only in the authors' contributions ("AB and CD screened the studies independently"), more so with CRediT statements. Also numbered ("5. Authors' contributions"), "CRediT author statement" and "Author roles". Not "Contributor information" (affiliations).
+Also keep hits of a dimension in sections whose title matches its pattern, whatever the part: checking by several people is often reported only in the authors' contributions ("AB and CD screened the studies independently"), more so with CRediT statements. Also numbered ("5. Authors' contributions"), "CRediT author statement" and "Author roles". Not "Contributor information" (affiliations).
 
 - `checking`, any of:
   - `^(\d+(\.\d+)*\.?\s*\|?\s*)?\W*(authors?[\x27\u2019]?s?[\x27\u2019]?\s+(contributions?|roles?)|contributions?\s+of\s+(the\s+)?authors?|contributorship|credit\s+author(ship)?)\b`
@@ -2045,7 +2045,7 @@ An ordinal that names a set of studies ("the 33 papers included in Stage 2") is 
 - `negation_window` (A negation word counts only if at most this many words separate it from the match ("whether or not a finding ... translates" does not negate a citation at the end of the sentence; "no new codes" does not negate "line-by-line coding" earlier in the clause).): `5`
 - `bracket_isolates_negation` (A match inside round or square brackets is negated only by a word inside them: "Texts were coded until no new codes were derived (Braun & Clarke, 2006)" does not negate the citation. Set to false where a negated sentence names its subject in brackets ("Heterogeneity was not assessed (I2)"); then the clause around the brackets counts too.): `True`
 - `bracket_keeps_clause` (A clause delimiter inside round or square brackets ends the clause here. Set to true where statistics are given in brackets ("(I2 = 48%; 95% CI 20 to 70)"); in this profile it changed one tool use for the worse on the check sets and fixed nothing.): `False`
-- `negation_breaks` (A negation word does not reach past these, if the text on both sides is a clause (has a word in negation_break_clause): "Grey literature was not searched, and EndNote was used" (EndNote not negated); "We did not use NVivo, Atlas.ti, and MAXQDA" (all negated). Separate from clause_delimiters, so the use of a tool does not change. " and " without a comma: "No language limits were applied and Covidence was used" (no cell changed on the check sets; kept by the user).): `, and `, `, but `, `, so `, ` and `
+- `negation_breaks` (A negation word does not reach past these, if the text on both sides is a clause (has a word in negation_break_clause): "Grey literature was not searched, and EndNote was used" (EndNote not negated); "We did not use NVivo, Atlas.ti, and MAXQDA" (all negated). Separate from clause_delimiters, so the use of a tool does not change. " and " without a comma: "No language limits were applied and Covidence was used" (no cell changed on the check sets).): `, and `, `, but `, `, so `, ` and `
 - `negation_break_clause`, any of:
   - `\bwas\b`
   - `\bwere\b`
@@ -2087,7 +2087,7 @@ What a tool was used for. For each tool hit, the nearest of these words decides 
 
 ### `use_vocabularies`
 
-A dimension can take its use from its own word list instead of tool_uses (0.1.0): checking by several people is placed at the selection or the analysis stage (items.yaml, decision by the user)
+A dimension can take its use from its own word list instead of tool_uses (0.1.0): checking by several people is placed at the selection or the analysis stage (items.yaml)
 
 - `checking`: `checking_stages`
 

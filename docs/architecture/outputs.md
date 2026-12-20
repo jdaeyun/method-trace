@@ -26,7 +26,7 @@ the corpus scripts write store such text as text, not as a formula.
   --accuracy with --all-parts is refused. An error in one paper is
   written in papers.csv and the batch goes on (`--stop-on-error` to stop). The profile is read once
   (run.run takes a loaded profile).
-  `--supplements FOLDER` (decision by the user, December 2026: an
+  `--supplements FOLDER` (an
   item reported only in a supplement is reported = no, and supplement
   hits stay out of the judgement, shown to a person as a flag):
   src/supplements.py reads FOLDER/PAPER_ID/ (the folder name may differ
@@ -40,7 +40,7 @@ the corpus scripts write store such text as text, not as a formula.
   papers.csv supplement_files / supplement_sentences /
   supplement_not_read. found and paper_item_table.csv are not changed,
   except for items with `supplements: true` (judge.counts_supplements;
-  PRISMA, decision by the user, December 2026): their supplement hits
+  PRISMA): their supplement hits
   with supplement_cue "yes" (judge.supplement_rows) count as found and
   are in the evidence. supplements.mark_cues sets supplement_cue from
   the profile entry's `supplement_pattern` (of each entry with the
@@ -66,13 +66,13 @@ the corpus scripts write store such text as text, not as a formula.
   conversions can run at the same time, given the file's full path;
   otherwise "not read"); a paper's supplement folder is found from one
   listing of the folder (kept while the folder is unchanged); images are
-  not read (OCR on hold, decision by the user, December 2026); peer
+  not read (OCR on hold); peer
   review files are left out. corpus/media_text.py uses the same readers
   and adds OCR. On the PMC check papers every item a person had found
   only in a supplement was flagged, but most flags were checklist
   wording, tables of the included studies or search strategies (private
   notes, evaluation.md).
-  QC flags (decision by the user, December 2026: doubtful PDFs are read
+  QC flags (doubtful PDFs are read
   as usual and marked, not left out): papers.csv gets the QC columns of
   src/pdf_quality.py (`qc` ok / check, `qc_reasons` and the numbers)
   for each PDF, empty for XML (the text checks are made on the PDF
@@ -87,7 +87,7 @@ the corpus scripts write store such text as text, not as a formula.
   unmapped 0.3%, picture pages 4%, fewest characters a page 2139);
   the limits (2%, 2%, half the pages, 300 a page) were set above that
   spread and on made-up PDFs.
-  `--tables` (decision by the user, December 2026, for later profiles
+  `--tables` (December 2026, for later profiles
   that read values from tables, e.g. I² in a meta-analysis or the
   protocol table of a target trial emulation) writes tables.csv: one
   row per cell (run.TABLE_COLUMNS: table label, page, row, col, spans,
@@ -103,7 +103,7 @@ the corpus scripts write store such text as text, not as a formula.
   row not marked negation_suspected; tool items lenient and strict
   (use_basis stated). annotation/compare.py imports it, so the table and
   the measured error use one rule. Only active items with a `match`. A
-  `match` may name `parts` (decision by the user, December 2026): only
+  `match` may name `parts`: only
   rows from those parts count (planned in methods vs done in results);
   judged_items refuses names outside PART_NAMES; the rows must be in
   the hits (include_parts, or --all-parts). The rule book shows them.
@@ -111,11 +111,11 @@ the corpus scripts write store such text as text, not as a formula.
   counted as reported without a person's check depends on each item's
   measured error: batch.py --accuracy (compare.py results) writes
   item_tiers.csv (tier, Se, Sp, PPV) and a tier column in
-  paper_items.csv (decision by the user); without it the tier is
+  paper_items.csv; without it the tier is
   not_measured, or person for person_decides items. A given accuracy
   file without result rows is refused (`compare.py --results` writes
   one). make_map writes the
-  same item_tiers.csv and PPV next to Se / Sp (decision by the user).
+  same item_tiers.csv and PPV next to Se / Sp.
 - `src/make_map.py` (with `src/accuracy.py` for tiers and corrections
   and `src/map_svg.py` for the heat maps): paper_item_table.csv -> rates.csv (raw + Wilson CI;
   tier from compare.py results on an evaluation sample; Rogan-Gladen
@@ -123,9 +123,7 @@ the corpus scripts write store such text as text, not as a formula.
   draws, seed per item and group), rates by `--by` columns (of
   `--papers` or of the table), cooccurrence.csv and cooccurrence.svg
   (heat map, own SVG, no plotting library). Tier cut-offs are constants
-  at the top (user decisions). Tool items lenient by default (decision
-  by the user). Co-occurrence corrected for pairs of auto / map items
-  (decision by the user): the 2x2 table is inverted through each item's
+  at the top. Tool items lenient by default. Co-occurrence corrected for pairs of auto / map items: the 2x2 table is inverted through each item's
   error matrix, assuming errors independent given the true values;
   share of both kept within its Frechet bounds, margins = the corrected
   rates; Monte Carlo CI (Dirichlet for the table, Jeffreys beta for
@@ -133,7 +131,7 @@ the corpus scripts write store such text as text, not as a formula.
   cooccurrence_corrected.svg. `--reference` (compare.py
   --reference-table): papers with a reference value counted by it, the
   others corrected (`combined`); their share is drawn from its Jeffreys
-  beta in the intervals (superpopulation, decision by the user).
+  beta in the intervals (superpopulation).
   differences.csv: group minus first
   group with shared Se / Sp draws (a group with no paper read is named
   in the note). A warning if the accuracy file has
@@ -141,8 +139,7 @@ the corpus scripts write store such text as text, not as a formula.
   a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
   (cooccurrence_by.csv; the group is part of the random seed, so each
   group has its own draws); methods_length added from methods_words.
-  `--ppi` (needs `--reference`; `src/ppi.py`, December 2026, asked
-  by the user): rates_ppi.csv, PPI++ (Angelopoulos et al. 2023) per
+  `--ppi` (needs `--reference`; `src/ppi.py`, December 2026): rates_ppi.csv, PPI++ (Angelopoulos et al. 2023) per
   item and group: rate = lam x mean of the tool over the papers not
   judged + mean of (reference - lam x tool) over the judged ones; lam
   = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1
@@ -170,8 +167,7 @@ the corpus scripts write store such text as text, not as a formula.
   can still be too narrow: the note says so. Widening such intervals to
   the Wilson interval was tried and dropped: it gave back most of the
   narrower interval for rare items. Results of that simulation:
-  docs/ppi_coverage.md (published by decision of the user, December
-  2026; optimistic, development sample). `--dsl` (needs `--reference`): dsl_input.csv, one row per
+  docs/ppi_coverage.md (optimistic, development sample). `--dsl` (needs `--reference`): dsl_input.csv, one row per
   paper (paper_id, labelled, sample_prob, ITEM = reference value or
   empty, ITEM_pred = tool value, the --papers columns) for the `dsl`
   R package (Egami et al. 2023); sample_prob from

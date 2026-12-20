@@ -7,7 +7,7 @@
 # (usually Methods), and figures and tables that this part cites (e.g. a
 # figure of the analysis steps). Checking items also count the Authors'
 # contributions section when it says who did a step. "Methods" means the
-# section headed as such (decision by the user, evaluation round 1): if an
+# section headed as such: if an
 # item is reported only outside it (e.g. the synthesis described under a
 # Results heading), record reported = no and outside_methods = yes, so the
 # effect of this scope can be counted. Ignore the abstract, introduction,
@@ -37,10 +37,9 @@
 #   stage        checking only: selection or analysis
 #   person_decides  true: the tool shows the evidence, a person decides;
 #                the map never puts the item in tier auto or map, whatever
-#                its measured accuracy (decision by the user)
+#                its measured accuracy
 #   supplements  true: the item also counts when it is reported only in a
-#                supplementary file of the paper (decision by the user,
-#                December 2026, for PRISMA and ENTREQ: a checklist, or a
+#                supplementary file of the paper (a checklist, or a
 #                PRISMA flow diagram, given as a file). The batch counts the paper's supplement
 #                hits for it when it reads supplements (--supplements),
 #                only those whose sentence matches the profile entry's
@@ -124,7 +123,7 @@ items:
   - id: tool_analysis
     group: tools
     label: Tool for coding or analysis
-    reported_if: The paper names software or a manual method used to code or analyse the findings (e.g. NVivo, coding by hand). Taking the findings (or the text, or the results) of the studies into software counts here when the sentences around it describe coding or thematic analysis ("findings were extracted verbatim and imported into NVivo", then coded) - use_basis context, or stated if the same sentence says so. Not data extraction (items 0.5.5). Definition a (items 0.7.0, decision by the user after evaluation round 2) - taking the findings into analysis software is analysis in itself, even if the paper says "extracted into"; use_basis context unless the same sentence names the coding.
+    reported_if: The paper names software or a manual method used to code or analyse the findings (e.g. NVivo, coding by hand). Taking the findings (or the text, or the results) of the studies into software counts here when the sentences around it describe coding or thematic analysis ("findings were extracted verbatim and imported into NVivo", then coded) - use_basis context, or stated if the same sentence says so. Not data extraction (items 0.5.5). Definition a (items 0.7.0, after evaluation round 2) - taking the findings into analysis software is analysis in itself, even if the paper says "extracted into"; use_basis context unless the same sentence names the coding.
     not_if: The paper says software was "used for the review" or "to manage the data" without saying for which step (record it under tool_use_unspecified).
     tool_output: dimension tools, use analysis
     match: {dimension: tools, use: analysis}
@@ -180,7 +179,7 @@ items:
     not_if: The citation is only in the introduction or discussion. Use n/a for Thomas & Harden (2008) itself.
     tool_output: dimension citations, item "Thomas & Harden"
     match: {dimension: citations, item: "Thomas & Harden"}
-    # retired (decision by the user, after evaluation round 2): the corpus
+    # retired: the corpus
     # is built from papers that cite Thomas & Harden 2008, so this is a
     # condition of the sample frame, not a finding. Kept so that old
     # workbooks still read; not scored, not in new workbooks.
@@ -188,7 +187,7 @@ items:
   - id: guideline_entreq
     group: guidelines
     label: ENTREQ reporting guideline
-    reported_if: "The paper says it followed or reported according to ENTREQ; or an ENTREQ checklist is given as a supplementary file (decision by the user, December 2026)."
+    reported_if: "The paper says it followed or reported according to ENTREQ; or an ENTREQ checklist is given as a supplementary file."
     not_if: ""
     tool_output: "dimension guidelines, item ENTREQ (also in supplementary files, when they are read)"
     match: {dimension: guidelines, item: "ENTREQ"}
@@ -221,17 +220,17 @@ items:
   - id: flag_meta_ethnography_terms
     group: flags
     label: Meta-ethnography terms used
-    reported_if: "The methods use terms from meta-ethnography (first-, second- or third-order constructs, reciprocal translation, line of argument). First / second-order constructs count (decision by the user, December 2026)."
+    reported_if: "The methods use terms from meta-ethnography (first-, second- or third-order constructs, reciprocal translation, line of argument). First / second-order constructs count."
     not_if: "\"First / second order themes\": these are thematic synthesis words (probably misused), not meta-ethnography terms (definition d, items 0.7.0)."
     tool_output: dimension flags, item "Meta-ethnography terms used"
     match: {dimension: flags, item: "Meta-ethnography terms used"}
     status: active
 
-  # --- Added in items 0.6.0 (decisions by the user, December 2026) ---
+  # --- Added in items 0.6.0 ---
   - id: guideline_prisma
     group: guidelines
     label: "PRISMA named or cited"
-    reported_if: "The methods name PRISMA (the statement, checklist, flow diagram, or a variant such as PRISMA-P or PRISMA-ScR) or cite it by name or number; or a PRISMA checklist or PRISMA flow diagram is given as a supplementary file (decision by the user, December 2026)."
+    reported_if: "The methods name PRISMA (the statement, checklist, flow diagram, or a variant such as PRISMA-P or PRISMA-ScR) or cite it by name or number; or a PRISMA checklist or PRISMA flow diagram is given as a supplementary file."
     not_if: "PRISMA only in the abstract, discussion or the figure itself with no mention in the methods text (but a flow diagram cited from the methods counts, and one given as a supplementary file)."
     tool_output: "dimension guidelines, item PRISMA (also in supplementary files, when they are read)"
     match: {dimension: guidelines, item: "PRISMA"}
@@ -313,7 +312,7 @@ items:
     group: other_methods
     label: "Names critical interpretive synthesis"
     reported_if: "The methods name critical interpretive synthesis or cite its source paper, Dixon-Woods et al. 2006 (BMC Medical Research Methodology, \"Conducting a critical interpretive synthesis of the literature on access to healthcare by vulnerable groups\"), for any purpose."
-    not_if: "Other papers by Dixon-Woods et al. (e.g. 2006 Qualitative Research, \"How can systematic reviews incorporate qualitative research? A critical perspective\"; 2004 appraisal prompts) (items 0.6.1, decision by the user)."
+    not_if: "Other papers by Dixon-Woods et al. (e.g. 2006 Qualitative Research, \"How can systematic reviews incorporate qualitative research? A critical perspective\"; 2004 appraisal prompts) (items 0.6.1)."
     tool_output: "dimension other_methods, item \"Critical interpretive synthesis\""
     match: {dimension: other_methods, item: "Critical interpretive synthesis"}
     status: active
@@ -350,7 +349,7 @@ items:
     match: {dimension: other_methods, item: "Grounded theory"}
     status: active
 
-  # --- What was synthesised (decision by the user, December 2026) ---
+  # --- What was synthesised ---
   # Categories agreed: (1) all results / findings text, (2) participant
   # quotes only, (3) authors' interpretations only, (4) quotes and
   # interpretations, (5) not stated. Recorded as three yes / no items:
@@ -385,23 +384,23 @@ items:
     status: active
 
   # --- Checking by several people (0.1.0: eight items in the tool, the rest draft) ---
-  # Decision by the user (December 2026): record what was done, by stage. Two stages only. The purpose (accuracy or
+  # Record what was done, by stage. Two stages only. The purpose (accuracy or
   # interpretation) is recorded under q_consensus_accuracy and
   # q_interpretation. The stage may come from the heading or the sentences
   # around ("Disagreements were resolved by discussion" under Screening).
   # Authors' contributions count when they say who did a step (checking
-  # items only; decision by the user, December 2026; stated in the
+  # items only; stated in the
   # workbook's How to use sheet). The tool reads them for these items
   # only (dimension_sections in the profile), although it leaves the
   # back matter out otherwise (include_parts).
   # Planned checks (a protocol: "will be screened by two reviewers") count,
   # as for the other items: the tool reads words and cannot tell "will be"
-  # from "were" (decision by the user, items 0.5.1).
+  # from "were".
   # For check_analysis_* items with yes, fill the column analysis_step
   # (coding, descriptive_themes, analytical_themes, confidence, several,
   # not_stated). CERQual and similar assessments are part of the analysis
   # (step confidence). Whether to split the analysis items by step is
-  # decided later, from these records (decision by the user, items 0.5.2).
+  # decided later, from these records.
 
   # Selection = screening, data extraction and quality appraisal.
   - id: check_selection_independent
@@ -478,7 +477,7 @@ items:
     tool_output: dimension checking, item "Checked", use analysis (0.1.0)
     match: {dimension: checking, item: "Checked", use: analysis}
     status: active
-    person_decides: true   # decision by the user (0.1.0): evidence for a person, whatever its accuracy
+    person_decides: true   # evidence for a person, whatever its accuracy
   - id: check_analysis_discussed
     group: checking
     stage: analysis
@@ -578,7 +577,7 @@ items:
     tool_output: dimension q_markers, item "Reflexivity" (0.1.0)
     match: {dimension: q_markers, item: "Reflexivity"}
     status: active
-    person_decides: true   # decision by the user (0.1.0): evidence only
+    person_decides: true   # evidence only
   - id: q_position
     group: q_markers
     orientation: big_q

@@ -1,5 +1,5 @@
 # Eligibility criteria and screening hints for the corpus.
-# The criteria are decisions by the user (December 2026). The hints are
+# The criteria were set in December 2026. The hints are
 # simple word searches that help a person screen; they decide nothing.
 # 0.1.0 is the first release (before it: up to 0.6.0)
 version: "0.1.0"
@@ -19,10 +19,9 @@ criteria:
       "thematic analysis" only).
     - Editorials, commentaries, method papers and guidance (for example
       ENTREQ).
-    - Protocols (they say what a review will do, not how it was reported;
-      decision by the user, December 2026).
+    - Protocols (they say what a review will do, not how it was reported).
     - Reviews that apply thematic synthesis to material that is not
-      qualitative research (decision by the user, December 2026), for
+      qualitative research, for
       example process evaluation data from trials that are mostly
       quantitative, policy documents, guidelines, opinion pieces, or grey
       literature.
@@ -32,7 +31,7 @@ criteria:
       for now; check the full text to see which method was used.
     - Papers not in English.
   name_in_body: >-
-    Decision by the user (criteria 0.4.0, December 2026). "Methods" here
+    Criteria 0.4.0 (December 2026). "Methods" here
     means the part that says how the review was done, wherever it is
     placed (a method paragraph at the start of the Results counts). If the
     method is called thematic synthesis only outside the Methods (abstract,
@@ -87,14 +86,12 @@ hints:
   mixed_methods: '\bmixed[\s-]+methods?\b|\bmulti-?method\b'
   review: '\b(systematic\s+review|review|synthesis|meta-?synthesis|meta-?ethnography|evidence\s+synthesis)\b'
   protocol: '\bprotocol\b'
-  # Material hint for the light full-text check (decision by the user,
-  # December 2026, pattern D): words that suggest the review may have
+  # Material hint for the light full-text check: words that suggest the review may have
   # synthesised material other than qualitative research. A hint for the
   # person screening, not a criterion; searched in the Methods only.
   material: '\bquantitative\b|\bmixed[\s-]+methods?\b|\bmulti-?method\b|\bgr[ae]y\s+literature\b|\binclusion\s+criteri|\beligib\w*|\b(study|studies)\s+designs?\b|\btypes?\s+of\s+(studies|evidence|literature|publications?)\b'
 
-# Automatic exclusion (decision by the user, December 2026, criteria
-# 0.6.0). These rules only exclude; they never include. A paper that no
+# Automatic exclusion. These rules only exclude; they never include. A paper that no
 # rule excludes is screened by a person. A rule that needs the full text
 # is not used when the full text could not be read (fewer than
 # min_body_sentences sentences outside title, abstract and references).

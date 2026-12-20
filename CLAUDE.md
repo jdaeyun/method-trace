@@ -39,10 +39,10 @@ paper x item table that others can analyse in their own way.
 - PDF extraction: pypdfium2 (Apache/BSD). GROBID (section detection)
   and spaCy (parsing for tool uses) were tried in December 2026 and made
   the results worse on the check sets than our own rules: neither is
-  used (decision by the user).
+  used.
 - Distribution: installable with pipx (`pipx install .`), one command
   `methodtrace`. Do not require Docker.
-- Matching runs in Python only (decision by the user, December 2026):
+- Matching runs in Python only:
   the browser viewer reads the exported JSON and does not match, so
   dictionary regexes need not work in JavaScript any more. Patterns
   ignore case by default; set `case_sensitive: true` on an item when
@@ -65,9 +65,10 @@ and a table of every module):
 - `known-limits.md`: known errors and what is not done yet.
 
 When code changes, update the matching file in `docs/architecture/`
-(not CLAUDE.md), and CHANGELOG.md. A decision by the user goes where
-the behaviour is described, marked "decision by the user" with the
-month. A new module goes in the module table of
+(not CLAUDE.md), and CHANGELOG.md. The docs describe the behaviour as
+it is, without saying who decided it or asked for it ("decision by
+the user", "asked by the user"): that history goes in CHANGELOG.md
+only, as does the month of a change. A new module goes in the module table of
 `docs/architecture/README.md`.
 
 ## Versions
@@ -75,9 +76,9 @@ month. A new module goes in the module table of
   `annotation/items.yaml` and `corpus/screening.yaml` carry their own
   `version`. Every output row has `tool_version` and `profile_version`.
 - List changes in CHANGELOG.md.
-- Between releases (decision by the user, December 2026): the code and
+- Between releases: the code and
   any YAML file whose rules changed carry a development version of the
-  next release ("0.2.0.dev0"), so output made from main is not taken
+  next release (e.g. "0.3.0.dev0"), so output made from main is not taken
   for the last release; CITATION.cff keeps the last release
   (tests/test_consistency.py allows this). A file that changed only in
   comments keeps its version.
@@ -91,7 +92,8 @@ month. A new module goes in the module table of
   the package and puts it on PyPI (`methodtrace`) by trusted
   publishing; it stops if the tag is not v + the version. A version
   on PyPI cannot be replaced, so try a manual run of the workflow
-  (TestPyPI) first when the packaging has changed.
+  (TestPyPI) first when the packaging has changed: it needs a
+  development version, so run it before setting the release version.
 
 ## Tests
 - Run all with `python tests/run_all.py` (Python 3.9-3.13). GitHub

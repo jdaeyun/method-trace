@@ -1,6 +1,6 @@
 # Decisions on scope
 
-What the tool counts, as decided by the user. Rules that put these
+What the tool counts. Rules that put these
 decisions into code are in [matching.md](matching.md).
 
 - The stages of the method are items of their own (dimension `stages`), not
@@ -18,7 +18,7 @@ decisions into code are in [matching.md](matching.md).
   it count only if they are in the same section (or part, if there are no
   sections): the first sentence of Methods does not look back into the
   Introduction. The same holds for stages.
-- Vague tool reports (decision by the user): keep apart "the paper does not
+- Vague tool reports: keep apart "the paper does not
   say" and "the tool cannot decide".
   - `unspecified` = the paper does not say. Generic words that name no step
     (manage, organise, store, support, facilitate, assist, aid, handle) are
@@ -46,16 +46,15 @@ decisions into code are in [matching.md](matching.md).
 - "spreadsheet" counts (item `Excel / Spreadsheet`, in `tools`).
 - Only the Methods part counts. Citations in the background (Introduction etc.)
   are left out. Set with `include_parts: [methods, unknown]` in the profile.
-  Exception (decision by the user, 0.1.0): checking by several people is
+  Exception: checking by several people is
   also read in the authors' contributions (`dimension_sections`).
-- Supplementary files (decision by the user, December 2026): an item
+- Supplementary files: an item
   reported only in a supplement, a figure or a table image (e.g. a
   PRISMA checklist given as a file, with no PRISMA in the text) is
   reported = no (outside_methods = yes in the reference standard), as
   for other text outside the Methods. The batch can search supplements
   (`--supplements`) and flag such items for a person; the flag is not
-  part of the judgement. Exception (decision by the user, December
-  2026): a PRISMA checklist or PRISMA flow diagram given as a
+  part of the judgement. Exception: a PRISMA checklist or PRISMA flow diagram given as a
   supplementary file counts as PRISMA reported (items.yaml
   `supplements: true` on guideline_prisma; items 0.2.0), and an
   ENTREQ checklist given as a file counts as ENTREQ (guideline_entreq,
@@ -65,19 +64,19 @@ decisions into code are in [matching.md](matching.md).
   in the text, so a text-only count makes the rise of PRISMA over time
   look larger than it was. Reference values made before this decision
   do not have it (re-check PRISMA rows with supplements).
-- What was synthesised (decision by the user, December 2026): dimension
+- What was synthesised: dimension
   `synthesised_data` in the profile, three yes/no items in items.yaml
   that encode the agreed five categories (all findings text; quotes
   only; interpretations only; both; not stated). Annotated from the
   2021-2025 sample on.
-- Figures cited from the Methods (decision by the user: in scope for the
+- Figures cited from the Methods (in scope for the
   reference standard). The tool keeps hits in figures cited by kept
   sentences (`include_cited_floats: [figure]`); tables are not kept,
   because tables cited from Methods often list the included studies.
 
 ## Target trial emulation profile (draft)
 
-Decisions by the user, December 2026, for the second profile
+For the second profile
 (`config/profiles/target_trial_emulation.yaml`, items in
 `annotation/items_tte.yaml`, rule book `docs/rulebook_tte.md`):
 
@@ -109,12 +108,12 @@ Decisions by the user, December 2026, for the second profile
 The word lists were written on papers set apart for tuning; they have
 not been evaluated.
 
-The TTE profile is on hold (decision by the user, December 2026): it
+The TTE profile is on hold: it
 stays in the repository as a draft, and its evaluation waits.
 
 ## Transparency profile (draft)
 
-Decisions by the user, December 2026, for a profile used to compare
+For a profile used to compare
 MethodTrace with another rule-based tool on a blind sample
 (`config/profiles/transparency.yaml`, items in
 `annotation/items_transparency.yaml`, rule book
@@ -134,12 +133,12 @@ MethodTrace with another rule-based tool on a blind sample
   the reporting guideline only (`dimension_sections`).
 - A flow diagram named after a guideline ("CONSORT flow diagram",
   "PRISMA flowchart") counts as following the guideline, also when it
-  is only in a figure caption (decision by the user, December 2026).
+  is only in a figure caption.
 - English only: the word lists are not translated, so a statement in
   another language is missed. The development and evaluation samples
   hold English-language papers only, chosen by the language the article
   declares (`xml:lang` on `<article>`), so a bilingual paper counts by
-  that language (decisions by the user, December 2026).
+  that language.
 - The word lists are our own, written from these definitions on a
   development sample; no pattern is taken from another tool.
 

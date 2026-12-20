@@ -10,7 +10,7 @@ How to read it: for each item, *Reported if* and *Not if* are the definition a p
 
 Id `protocol_table`; status active.
 
-**Reported if:** A table cited from the Methods sets out the target trial protocol, or its components next to their emulation ("Specification and emulation of the target trial"). A supplementary table counts when the Methods point to it (decision by the user, December 2026).
+**Reported if:** A table cited from the Methods sets out the target trial protocol, or its components next to their emulation ("Specification and emulation of the target trial"). A supplementary table counts when the Methods point to it.
 
 **Not if:** A table of baseline characteristics or results of the emulated trial.
 
@@ -205,7 +205,7 @@ Any entry of the dimension (see `time_zero_alignment` under Other dimensions): T
 
 Id `confounding_method`; status active.
 
-**Reported if:** A method used to deal with confounding is named: inverse probability weighting, g-formula or g-estimation, propensity scores, matching, cloning-censoring-weighting, targeted maximum likelihood, standardisation or regression adjustment. One grouped item (decision by the user, December 2026).
+**Reported if:** A method used to deal with confounding is named: inverse probability weighting, g-formula or g-estimation, propensity scores, matching, cloning-censoring-weighting, targeted maximum likelihood, standardisation or regression adjustment. One grouped item.
 
 **Not if:** Confounding only discussed as a limitation.
 
@@ -285,7 +285,7 @@ Any entry of the dimension (see `registration` under Other dimensions): Register
 
 Id `code_or_data_available`; status active.
 
-**Reported if:** The paper says whether its analysis code or data are available, in the Methods or in a data / code availability section (that section is read for this item although it is outside the Methods; decision by the user, December 2026).
+**Reported if:** The paper says whether its analysis code or data are available, in the Methods or in a data / code availability section (that section is read for this item although it is outside the Methods).
 
 **What the tool counts** (dimension `availability`):
 
@@ -368,7 +368,7 @@ Time zero aligned with eligibility and treatment assignment (often said as avoid
 
 ### `confounding`
 
-A method for confounding named: one grouped item (decision by the user, December 2026)
+A method for confounding named: one grouped item
 
 **Inverse probability weighting**
 
@@ -574,13 +574,13 @@ the items file made for this profile (annotation/items_tte.yaml); batch and rule
 
 ### `include_parts`
 
-The Methods only (decision by the user, December 2026)
+The Methods only
 
 -: `methods`, `unknown`
 
 ### `include_cited_floats`
 
-Tables cited from the Methods are read (decision by the user, December 2026): many papers give the target trial protocol as a table ("Table 1 Specification and emulation of the target trial"), and a component given only there counts as reported.
+Tables cited from the Methods are read: many papers give the target trial protocol as a table ("Table 1 Specification and emulation of the target trial"), and a component given only there counts as reported.
 
 -: `figure`, `table`
 

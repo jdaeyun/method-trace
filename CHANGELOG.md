@@ -7,6 +7,9 @@ versions.
 
 ## 0.2.0 - 2026-12-20
 
+- Documentation: the docs, rule books, profiles and items files describe
+  each rule as it is, without saying who decided or asked for it; that
+  history is kept in this changelog only (CLAUDE.md says so).
 - PPI rates: when every judged paper has the same reference value, the
   interval is the sample's Wilson interval instead of a normal interval
   of no width, and a group with fewer than five judged papers with (or

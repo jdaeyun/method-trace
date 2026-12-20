@@ -125,7 +125,7 @@
 - {s: ["Initially open coding was used in an inductive approach."], items: [Inductive]}
 - {s: ["Data were extracted and entered into an excel spread sheet by one reviewer."], items: [Excel / Spreadsheet], uses: {"Excel / Spreadsheet": data_extraction}}
 - {s: ["Studies judged to have met the inclusion criteria were independently reviewed and coded by two reviewers by hand."], items: [Manual, Independent], uses: {Manual: analysis, Independent: analysis}}
-# profile 0.9.2 (decisions by the user)
+# profile 0.9.2
 - {s: ["Diagramming was employed to explore links between the themes.", "We used NVivo."], items: ["Thematic map / Model", NVivo]}
 - {s: ["Two reviewers created a rich picture of how the themes co-exist."], items: ["Thematic map / Model"]}
 - {s: ["The analytic themes were then developed to build a conceptual-level model of care."], items: ["Thematic map / Model", "Stage 3: analytical themes"]}
@@ -135,7 +135,7 @@
 - {s: ["Participant and setting details were stored as case attributes in NVivo."], items: [NVivo], uses: {NVivo: data_extraction}}
 - {s: ["Findings were extracted into Excel."], items: [Excel / Spreadsheet], uses: {"Excel / Spreadsheet": data_extraction}}
 - {s: ["In phase 1, study details were extracted onto a template.", "In phase 2, the findings were imported into NVivo.", "Three reviewers coded this text."], items: [NVivo], uses: {NVivo: analysis}, bases: {NVivo: context}}
-# profile 0.10.0: registration, appraisal, other methods (decisions by the user)
+# profile 0.10.0: registration, appraisal, other methods
 - {s: ["The protocol was registered with PROSPERO (CRD42014012345)."], items: [PROSPERO, Registered or published protocol]}
 - {s: ["The review was registered on the Open Science Framework."], items: [OSF, Registered or published protocol]}
 - {s: ["Study quality was appraised using the CASP checklist for qualitative research."], items: [CASP]}
@@ -231,7 +231,7 @@
 - {s: ["This review was not registered on PROSPERO."], items: []}
 - {s: ["The protocol was not registered."], items: []}
 - {s: ["The protocol for this review was published previously."], items: [Registered or published protocol]}
-# profile 0.1.0: what was synthesised (decision by the user, December 2026), made-up sentences
+# profile 0.1.0: what was synthesised, made-up sentences
 - {s: ["All text labelled as results or findings was extracted from each study."], items: [All results / findings text]}
 - {s: ["The entire results section of each paper was coded."], items: [All results / findings text]}
 - {s: ["Data under the findings heading of each study were entered into the software."], items: [All results / findings text]}

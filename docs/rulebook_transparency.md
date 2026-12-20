@@ -36,7 +36,7 @@ Any entry of the dimension (see `funding` under Other dimensions): Funded by, St
 
 Id `reg`; status active.
 
-**Reported if:** The paper says its own protocol or study was registered (trial registry id, PROSPERO, OSF registration), or gives the registry id of the trial it analyses (decision by the user, December 2026).
+**Reported if:** The paper says its own protocol or study was registered (trial registry id, PROSPERO, OSF registration), or gives the registry id of the trial it analyses.
 
 **Not if:** Only citing a registered trial of others as background.
 
@@ -48,7 +48,7 @@ Any entry of the dimension (see `registration` under Other dimensions): Registry
 
 Id `data`; status active.
 
-**Reported if:** The data of this study are available in a repository or under an accession number, in a supplement, or stated to be in the article or its supplements (decision by the user, December 2026).
+**Reported if:** The data of this study are available in a repository or under an accession number, in a supplement, or stated to be in the article or its supplements.
 
 **Not if:** "On reasonable request", "available from the authors", or no statement.
 
@@ -494,7 +494,7 @@ The whole paper except the title, keywords, references and floats: these stateme
 
 ### `dimension_sections`
 
-Figure captions are read for the reporting guideline only: a flow diagram named after a guideline ("CONSORT flow diagram") counts as following it (decision by the user, December 2026).
+Figure captions are read for the reporting guideline only: a flow diagram named after a guideline ("CONSORT flow diagram") counts as following it.
 
 - `reporting_guideline`: `^\s*(fig(ure)?s?\b|fig\.)`
 

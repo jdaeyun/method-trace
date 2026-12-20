@@ -1,7 +1,6 @@
 profile_name: "Transparency indicators (whole paper)"
 # Draft (December 2026): six indicators of transparency, for a comparison
-# with rtransparency on a blind sample (decisions by the user, December
-# 2026). Definitions: competing interests, funding, registration, data
+# with rtransparency on a blind sample. Definitions: competing interests, funding, registration, data
 # sharing, code sharing, reporting guideline, each about the paper's own
 # study. Our own word lists, written from those definitions on a
 # development sample; no pattern is taken from another tool. Not
@@ -16,7 +15,7 @@ include_parts: [abstract, introduction, methods, results, discussion, other, unk
                 back_matter]
 # Figure captions are read for the reporting guideline only: a flow
 # diagram named after a guideline ("CONSORT flow diagram") counts as
-# following it (decision by the user, December 2026).
+# following it.
 dimension_sections:
   reporting_guideline: '^\s*(fig(ure)?s?\b|fig\.)'
 

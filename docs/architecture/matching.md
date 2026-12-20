@@ -33,7 +33,7 @@ decisions behind these rules are in [scope.md](scope.md).
   bracket_isolates_negation_dimensions. A new option: add it here
   first. run.TABLE_TEXT / run.PDF_READING are the same tuples.
 - `src/phrases.py` (`methodtrace phrase`): phrases as a simpler way to
-  write patterns (decision by the user, December 2026: in the profile
+  write patterns (in the profile
   itself, not in a separate file). Keys: `phrases` (dimension entries,
   with or instead of `pattern`; stages, with exact_patterns; tool_uses
   and every list named in use_vocabularies, such as checking_stages,
@@ -60,7 +60,7 @@ decisions behind these rules are in [scope.md](scope.md).
   how a match is judged goes in match_fields, so both kinds of rows
   follow it.
 - `src/citations.py`: citations found through the reference list
-  (decision by the user: numbered references are supported too, so that
+  (numbered references are supported too, so that
   citations are found in every style; author-year citations are mostly
   found by the name patterns, e.g. "Thomas and Harden, 2008").
   Numbered (Vancouver) papers: rebuilds the numbered reference list
@@ -86,8 +86,7 @@ decisions behind these rules are in [scope.md](scope.md).
   characters, removed after), so it goes to the sentence it stands in. Author-year
   PDFs: only the name patterns, unless `pdf_reading.link_citations` is on
   (links to the reference list; rule `pdf_link:...`, see pdf.md).
-- Checking by several people and q markers (0.1.0; decision by the user
-  to promote these drafts): dimension `checking` (Independent, Checked,
+- Checking by several people and q markers (0.1.0): dimension `checking` (Independent, Checked,
   Discussed, Third person, Agreement statistic) and `q_markers` (Themes
   emerged, Inductive, Going beyond, Reflexivity). A checking hit gets its stage (selection / analysis) as
   its `use`, from its own word list (`use_vocabularies: {checking:
@@ -98,16 +97,14 @@ decisions behind these rules are in [scope.md](scope.md).
   and a tool that its own unless or near rules out does not count as
   another tool (review 8, December 2026; no change on the check sets). Items
   matched by item and use are judged once (no strict column).
-  Authors' contributions are read for checking only (decision by the
-  user): profile `dimension_sections: {checking: <section title
+  Authors' contributions are read for checking only: profile `dimension_sections: {checking: <section title
   pattern>}` keeps a dimension's hits in those sections whatever the
   part (keep_parts / kept_indices); xml_text reads `<fn fn-type="con">`
   (front or back, in any fn-group, text in paragraphs or not) as
   back_matter section "Author contributions", and a `<notes>` / `<app>`
   with its own title as a section of that title.
   Other checking / q items stay draft. check_analysis_checked and
-  q_reflexivity have `person_decides: true` in items.yaml (decision by
-  the user): make_map puts them in tier person whatever their accuracy.
+  q_reflexivity have `person_decides: true` in items.yaml: make_map puts them in tier person whatever their accuracy.
 - An item listed twice in a dimension (same name, other conditions or
   negation rule): the matches of all its entries make one row per
   sentence; `ignore_negation` is per entry. Citation numbers: only
@@ -143,36 +140,36 @@ decisions behind these rules are in [scope.md](scope.md).
   negation is part of the item (TTE availability: "data are not
   publicly available" is a statement of availability). Separate from clause_delimiters, so uses do not change
   (sixth review). " and " without a comma changed no cell on the check
-  sets; kept by the user.
+  sets; kept.
   A match inside round or square brackets is negated only by a word
   inside them (citations: "no new codes were derived (Braun & Clarke,
   2006)"). A match that is itself a whole bracket counts as inside it:
   numbered citations "[29]" and XML citations "(Braun et al., 2006)"
-  (decision by the user, December 2026, seventh review; "We did not use
+  ("We did not use
   [3]" is then not negated either; glued superscripts "derived,2" still
   are). On the check sets: 19 rows lost the negation flag, 2 unannotated
   cells 0 -> 1, no annotated cell changed. `scope_rules.bracket_isolates_negation: false` lets the
   clause around the brackets reach in, for profiles that name a measure
   in brackets after a negated sentence ("Heterogeneity was not assessed
-  (I2)"; proposed by the user for a meta-analysis profile). The bundled
+  (I2)", for a meta-analysis profile). The bundled
   profile keeps true: false wrongly negated 8 citation rows on the check
-  sets (3 cells). Per dimension (decision by the user, December 2026):
+  sets (3 cells). Per dimension:
   `scope_rules.bracket_isolates_negation_dimensions: {dimension: bool}`
   overrides it for those dimensions ("stages" for stage items);
   matcher.load_profile refuses unknown dimensions; negated() takes
   the dimension (matcher, citations).
 - Clause delimiters inside brackets (`scope_rules.bracket_keeps_clause`,
-  P08, decision by the user, December 2026): true = a delimiter inside
+  P08): true = a delimiter inside
   round or square brackets opened before it does not split
   (matcher.bracketed / clauses, citations, values.clause_end). For
   statistics in brackets in later profiles. The bundled profile has
   false: true changed no annotated cell and one unannotated tool use
   for the worse (PMC5461419 Excel data_extraction ->
   reference_management).
-- Steps of different people (decision by the user): `scope_rules.agent_breaks`
+- Steps of different people: `scope_rules.agent_breaks`
   (agent phrases such as "by one reviewer") between two step cues stops
   them being joined.
-- One tool, several steps (decision by the user): if a tool's clause names
+- One tool, several steps: if a tool's clause names
   several steps and no other tool is in the sentence, use is all of them
   joined with "|" (rule `same_clause:all_uses`), e.g. Covidence
   "reference_management|screening".

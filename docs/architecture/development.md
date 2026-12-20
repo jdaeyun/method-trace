@@ -10,9 +10,8 @@ checked.
   (fixed random order per year), make_screening.py (with automatic
   exclusion rules that only exclude), make_fulltext_screening.py
   (full screening, or `--light`: the light full-text check of a whole
-  frame, two questions, decision by the user; column
-  material_sentences from hint `material`, pattern agreed with the
-  user), make_split.py. Usage in README.md. fetch_aws.py skips a
+  frame, two questions; column
+  material_sentences from hint `material`), make_split.py. Usage in README.md. fetch_aws.py skips a
   bucket file whose name would land outside the article's folder; the
   screening workbooks store text starting with "=" as text, and the
   full-text pages escape every value from the sample file.

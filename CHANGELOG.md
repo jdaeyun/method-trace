@@ -20,6 +20,13 @@ versions.
   `evaluation/run_sets.py` defaults to the transparency profile and
   gives compare the items file the sets file's profile names. Code
   version 0.3.0.dev0; no rule changed.
+- `batch` records the items file it used in papers.csv (new column
+  `items_file`: the bundled name, e.g. `items_ts`, or the path given).
+  Without `--items`, `export`, `map` (the papers.csv next to the table)
+  and `compare` (with `--papers`) use the recorded file, so a thematic
+  synthesis run is not read with the default profile's items by
+  mistake; a given `--items` other than the recorded one gets a
+  warning. Runs made before have no record and get the default.
 - The thematic synthesis rule book is now `docs/rulebook_ts.md` (was
   `docs/rulebook.md`), named like the other profiles' rule books.
 - New draft profile `cerqual` (GRADE-CERQual reporting, December

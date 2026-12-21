@@ -13,7 +13,9 @@ the corpus scripts write store such text as text, not as a formula.
 - `src/run.py`: one PDF or XML file (.xml, .nxml) -> hits CSV (and, with `--sentences`, all
   sentences). Only hits in `include_parts` are written; `--all-parts` keeps all.
 - `src/batch.py`: many papers (files or folders) -> OUT/hits/*.csv,
-  papers.csv (errors, Methods found, Methods words, all_parts), paper_items.csv
+  papers.csv (errors, Methods found, Methods words, all_parts, versions,
+  items_file: the items file used, by bundled name or by the path given,
+  `paths.items_label`), paper_items.csv
   (found yes/no with evidence sentences) and paper_item_table.csv
   (paper x item, 1/0; ITEM_strict for tool items; empty if the paper
   could not be read). The items and their `match` come from
@@ -248,11 +250,14 @@ the corpus scripts write store such text as text, not as a formula.
   profile with no negation (`negation_pattern: '(?!)'`) says so for
   each entry.
 - export_json, make_map, compare, make_workbook and upgrade_workbook
-  take `--items` as a file or a bundled name too. Unlike batch, which
-  takes the items file the profile names, they default to
-  items_transparency.yaml (the default profile): give `--items items_ts`,
-  `--items items_tte` or `--items items_cerqual` for the other
-  profiles.
+  take `--items` as a file or a bundled name too. Without `--items`,
+  export_json, make_map (the papers.csv next to the table) and compare
+  (`--papers`) use the items file the batch recorded in papers.csv
+  (`paths.items_for_output`; a given file other than the recorded one
+  gets a warning); without a record, and always for make_workbook and
+  upgrade_workbook, the default is items_transparency.yaml (the default
+  profile): give `--items items_ts`, `--items items_tte` or
+  `--items items_cerqual` for the other profiles.
 
 ## Reference-standard workbook
 

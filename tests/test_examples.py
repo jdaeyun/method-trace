@@ -69,8 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     hits = [f"out/hits/{p}.csv" for p in PAPERS]
     code, out = run(tmp, CLI, "compare", "reference.xlsx", *hits, "--papers", "out/papers.csv",
-                    "--out", "disagreements.csv", "--results", "results.csv",
-                    "--items", "items_ts")
+                    "--out", "disagreements.csv", "--results", "results.csv")
     check("compare ran", code == 0, out)
     dis = sorted((r["paper_id"], r["item_id"], r["mode"], r["kind"])
                  for r in rows(tmp / "disagreements.csv"))

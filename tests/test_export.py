@@ -57,6 +57,33 @@ with tempfile.TemporaryDirectory() as tmp:
           data["versions"])
     check("four papers", [p["id"] for p in data["papers"]] ==
           ["example_a", "example_b", "example_c", "example_d"])
+    # the batch records its items file; export, map and compare use it
+    # when --items is not given
+    with open(tmp / "out" / "papers.csv", encoding="utf-8-sig") as f:
+        recorded = {r["items_file"] for r in csv.DictReader(f)}
+    check("papers.csv records the items file by its bundled name", recorded == {"items_ts"},
+          recorded)
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "rec.json")
+    rec = json.loads((tmp / "rec.json").read_text(encoding="utf-8")) if code == 0 else {}
+    check("export without --items uses the recorded items file",
+          code == 0 and rec.get("items") == data["items"], out)
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "w.json",
+                    "--items", "items_transparency")
+    check("export with another items file than the recorded one warns",
+          code == 0 and "Warning: the batch run used the items file items_ts" in out, out)
+    code, out = run(ROOT / "src" / "cli.py", "map", tmp / "out" / "paper_item_table.csv",
+                    "--out", tmp / "map")
+    with open(tmp / "map" / "rates.csv", encoding="utf-8-sig") as f:
+        tiers = {r["item_id"]: r["tier"] for r in csv.DictReader(f)} if code == 0 else {}
+    check("map without --items uses the recorded items file (person_decides known)",
+          tiers.get("q_reflexivity") == "person", (out, tiers.get("q_reflexivity")))
+    sys.path.insert(0, str(ROOT / "src"))
+    from paths import items_for_output, items_label  # noqa: E402
+    check("items_label: a bundled file by name, another file by its path",
+          items_label(ROOT / "annotation" / "items_ts.yaml") == "items_ts"
+          and items_label(tmp / "mine.yaml") == str(tmp / "mine.yaml"))
+    check("items_for_output: no papers.csv, the default",
+          items_for_output(None, tmp / "none.csv")[1] == "default")
     with open(tmp / "out" / "paper_item_table.csv", encoding="utf-8-sig") as f:
         table = {r["paper_id"]: r for r in csv.DictReader(f)}
     differ = [(p["id"], r["column"]) for p in data["papers"] for r in p["results"]

@@ -2,6 +2,8 @@
 and annotation/) or installed with pipx / pip (methodtrace/profiles/,
 methodtrace/annotation/). Standard library only, so any module can import
 it without loading the others."""
+import csv
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -57,3 +59,46 @@ def bundled_items():
     """Names of the bundled items files."""
     return sorted({p.stem for folder in ITEM_FOLDERS if folder.is_dir()
                    for p in folder.glob("items*.yaml")})
+
+
+def items_label(path):
+    """How batch records an items file in papers.csv (items_file): the
+    bundled name ("items_ts") for a bundled file, else the path given."""
+    path = Path(path)
+    for folder in ITEM_FOLDERS:
+        candidate = folder / path.name
+        if candidate.is_file() and candidate.resolve() == path.resolve():
+            return path.stem
+    return str(path)
+
+
+def recorded_items(papers_csv):
+    """The items file a batch run used, from its papers.csv (column
+    items_file), or None (no such file or column, an older run)."""
+    papers_csv = Path(papers_csv)
+    if not papers_csv.is_file():
+        return None
+    with open(papers_csv, encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            return (row.get("items_file") or "").strip() or None
+    return None
+
+
+def items_for_output(given, papers_csv, default=None):
+    """The items file for a command that reads a batch run (export, map,
+    compare): the one given; else the one the run recorded in papers.csv;
+    else default (the default profile's). A given file other than the
+    recorded one gets a warning on stderr. Returns (path, how), how being
+    "given", "recorded" or "default"."""
+    recorded = recorded_items(papers_csv) if papers_csv else None
+    if given:
+        path = items_file(given)
+        if recorded:
+            was = resolve_items(recorded)
+            if was is None or Path(was).resolve() != Path(path).resolve():
+                print(f"Warning: the batch run used the items file {recorded}, not "
+                      f"{given}: items and tiers may not match.", file=sys.stderr)
+        return path, "given"
+    if recorded:
+        return items_file(recorded), "recorded"
+    return Path(default or DEFAULT_ITEMS), "default"

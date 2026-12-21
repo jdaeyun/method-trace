@@ -92,13 +92,16 @@ A profile can be named (`transparency`, `thematic_synthesis`, `cerqual`,
 `target_trial_emulation`: the bundled ones) or given as a YAML file. Each command
 takes the options described below (`methodtrace COMMAND --help`).
 
-> **Profiles other than transparency: give `--items`.** `batch`
-> and `rulebook` take the items file the profile names. `export`,
-> `map`, `workbook`, `compare` and `upgrade-workbook` do not know the
-> profile and use `items_transparency.yaml` (the default profile) unless
-> told otherwise: add `--items items_ts`, `--items items_cerqual` or
-> `--items items_tte` (see the table below), or their items and tiers
-> will not match.
+> **Which items file a command uses.** `batch` and `rulebook` take the
+> items file the profile names, and `batch` records it in `papers.csv`
+> (column `items_file`). `export`, `map` (the `papers.csv` next to the
+> table) and `compare` (with `--papers`) then use the recorded one when
+> `--items` is not given, and warn when `--items` names another.
+> `workbook` and `upgrade-workbook` come before any batch run: for a
+> profile other than transparency give them `--items items_ts`,
+> `--items items_cerqual` or `--items items_tte` (see the table below).
+> Without a recorded file and without `--items`, every command uses
+> `items_transparency.yaml` (the default profile).
 
 ## Profiles
 
@@ -275,7 +278,9 @@ same options.
 The examples below use the thematic synthesis profile, whose rules use
 most of the options (tool uses, stages, citations through the reference
 list). With the default profile, write `transparency` in its place and
-leave out `--items items_ts`.
+leave out `--items items_ts` (needed only by `workbook` and
+`upgrade-workbook`; the other commands find the items file the batch
+recorded).
 
 ### One paper
 
@@ -313,7 +318,7 @@ The output folder gets:
 - `hits/PAPER_ID.csv`: the hits of each paper, as `run.py` writes them;
 - `papers.csv`: one row per paper: input type, number of sentences,
   whether a Methods part was found, words in the Methods part, number of
-  hits, versions, and the error if the file could not be read (the batch
+  hits, versions, the items file used (`items_file`), and the error if the file could not be read (the batch
   goes on). For PDFs it also has QC columns: `qc` (ok / check),
   `qc_reasons`, and the numbers behind them (share of private-use or
   control characters, share of characters without a Unicode map, share
@@ -542,10 +547,10 @@ in separate batches.
 
 Read the results closely in a browser: write the batch output as one
 JSON file, or as one HTML page with the viewer and the data inside it
-(it opens by double-click; nothing is uploaded). For a profile other
-than transparency add `--items` (above):
+(it opens by double-click; nothing is uploaded). The items file is the
+one the batch recorded (or `--items`, above):
 
-    methodtrace export results/ --out review.json --html review.html --items items_ts
+    methodtrace export results/ --out review.json --html review.html
 
 The viewer (`viewer/index.html`, one file, no libraries) shows, by paper
 or by item, the tool's judgement, the item's definition, and the
@@ -568,7 +573,7 @@ Make the map from a paper x item table: reporting rates (overall and by
 group), rates corrected for each item's measured error, and how often
 items are reported together:
 
-    methodtrace map results/paper_item_table.csv --out map/ --items items_ts \
+    methodtrace map results/paper_item_table.csv --out map/ \
         --accuracy evaluation_results.csv --papers papers_info.csv --by year
 
 Four ways to get a rate, from the least to the most input:
@@ -662,7 +667,8 @@ paper and item of an items file; by default
 
 For the default profile leave out `--items`; for the others give
 `--items items_ts`, `--items items_cerqual` or `--items items_tte`
-(and the same `--items` to `compare` and `upgrade-workbook`).
+(and the same `--items` to `upgrade-workbook`; `compare` takes the one
+the batch recorded when given `--papers`).
 
 Filled workbooks hold your judgements and notes about papers. Keep them in
 `annotation_data/`, which is not uploaded to Git.
@@ -670,7 +676,7 @@ Filled workbooks hold your judgements and notes about papers. Keep them in
 Compare a filled workbook with the tool's hits (one hits.csv per paper,
 named or with paper_id ending in the paper id):
 
-    methodtrace compare annotation_data/standard.xlsx results/hits/*.csv --items items_ts --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
+    methodtrace compare annotation_data/standard.xlsx results/hits/*.csv --papers results/papers.csv --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
 
 This prints, for each item, true and false positives and negatives, recall
 and precision (tool items twice: lenient and strict; the disagreements file

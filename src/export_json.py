@@ -63,14 +63,14 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.export_json
     from .errors import MethodTraceError, reported
-    from .paths import DEFAULT_ITEMS, items_file
+    from .paths import items_for_output
     from .judge import (column_name, counts_supplements, found_rows, found_with_supplements,
                         judged_items, modes, supplement_item, supplement_rows)
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
     sys.path.insert(0, str(HERE))
     from errors import MethodTraceError, reported  # noqa: E402
-    from paths import DEFAULT_ITEMS, items_file  # noqa: E402
+    from paths import items_for_output  # noqa: E402
     from judge import (column_name, counts_supplements, found_rows,  # noqa: E402
                        found_with_supplements, judged_items, modes, supplement_item,
                        supplement_rows)
@@ -116,8 +116,13 @@ def is_true(value):
     return str(value).strip().lower() in ("true", "1", "yes")
 
 
-def export(folder, items_path=DEFAULT_ITEMS):
+def export(folder, items_path=None):
+    """The review JSON of a batch output folder. items_path: the items
+    file; None: the one the batch recorded in papers.csv, else the
+    default profile's."""
     folder = Path(folder)
+    if items_path is None:
+        items_path = items_for_output(None, folder / "papers.csv")[0]
     with open(items_path, encoding="utf-8") as f:
         items_file = yaml.safe_load(f)
     items = judged_items(items_file["items"])
@@ -243,15 +248,16 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, help="JSON file to write")
     parser.add_argument("--html", type=Path,
                         help="also (or instead) write the viewer with the data inside, as one HTML file")
-    parser.add_argument("--items", default=str(DEFAULT_ITEMS),
+    parser.add_argument("--items",
                         help="items file of the batch run: a YAML file or a bundled name "
-                             "(e.g. items_tte; default: %(default)s)")
+                             "(e.g. items_ts; default: the one the batch recorded in "
+                             "papers.csv, else items_transparency)")
     args = parser.parse_args(argv)
     if not (args.folder / "papers.csv").exists():
         sys.exit(f"{args.folder} has no papers.csv: give the output folder of a batch run.")
     if not args.out and not args.html:
         parser.error("give --out (JSON), --html (viewer with the data), or both")
-    data = export(args.folder, items_file(args.items))
+    data = export(args.folder, items_for_output(args.items, args.folder / "papers.csv")[0])
     for path in (args.out, args.html):
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -2,7 +2,9 @@
 
 The four papers in `papers/` are **made up** qualitative evidence
 syntheses, so this example uses the `thematic_synthesis` profile and its
-items file (`--items items_ts`; the default profile is `transparency`).
+items file (`items_ts`; the default profile is `transparency`). `batch`
+records the items file in `out/papers.csv`, so `compare`, `map` and
+`export` find it; only `workbook` needs `--items items_ts`.
 The four papers are **made up**. They were written for this
 example and are not real studies; no text is copied from real papers.
 `reference.yaml` holds made-up reference values: what a person who read
@@ -43,7 +45,7 @@ path to this `examples` folder.
 
 3. Compare the tool with the reference standard:
 
-       methodtrace compare reference.xlsx out/hits/*.csv --papers out/papers.csv --out disagreements.csv --results results.csv --items items_ts
+       methodtrace compare reference.xlsx out/hits/*.csv --papers out/papers.csv --out disagreements.csv --results results.csv
 
    `disagreements.csv` lists the cells where the tool and the reference
    differ, one row per item and mode: here only example_d, six rows,
@@ -55,14 +57,14 @@ path to this `examples` folder.
 
 4. Make the map (reporting rates, co-occurrence heat map):
 
-       methodtrace map out/paper_item_table.csv --papers out/papers.csv --out map --items items_ts
+       methodtrace map out/paper_item_table.csv --papers out/papers.csv --out map
 
    Without measured accuracy (`--accuracy`), `map/rates.csv` gives raw
    rates only, with the note "no accuracy given: raw rate only".
 
 5. Read the results closely in a browser:
 
-       methodtrace export out --html review.html --items items_ts
+       methodtrace export out --html review.html
 
    `review.html` opens by double-click and shows, by paper or by item,
    the tool's judgement and the sentences behind it. It holds sentences

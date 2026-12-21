@@ -44,12 +44,14 @@ from openpyxl import load_workbook
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.compare
-    from ..paths import resolve_items
+    from ..errors import MethodTraceError
+    from ..paths import items_for_output
     from ..judge import (STRICT, column_name, found_rows, found_with_supplements,  # noqa: F401
                          is_tool_item, judged_items, matches, modes, negated)
 else:                           # python annotation/compare.py
     sys.path.insert(0, str(HERE.parent / "src"))
-    from paths import resolve_items  # noqa: E402
+    from errors import MethodTraceError  # noqa: E402
+    from paths import items_for_output  # noqa: E402
     from judge import (STRICT, column_name, found_rows,  # noqa: E402,F401
                        found_with_supplements, is_tool_item, judged_items, matches, modes,
                        negated)
@@ -290,9 +292,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Compare a filled workbook with hits.csv files.")
     ap.add_argument("workbook")
     ap.add_argument("hits", nargs="+")
-    ap.add_argument("--items", default=HERE / "items_transparency.yaml",
+    ap.add_argument("--items",
                     help="items file: a YAML file or a bundled name, e.g. items_ts "
-                         "(default: %(default)s)")
+                         "(default: the one the batch recorded in --papers, else "
+                         "items_transparency)")
     ap.add_argument("--out", help="write the disagreements (FP and FN) to this CSV")
     ap.add_argument("--reference-table",
                     help="write the reference values as a paper x item table (1 / 0), for "
@@ -314,10 +317,11 @@ def main(argv=None):
                          "file counts as found")
     args = ap.parse_args(argv)
 
-    items_path = resolve_items(args.items)
-    if items_path is None:
-        sys.exit(f"Items file not found: {args.items}.")
-    args.items = items_path
+    try:
+        args.items = items_for_output(args.items, args.papers,
+                                      HERE / "items_transparency.yaml")[0]
+    except MethodTraceError as e:
+        sys.exit(str(e))
     items = yaml.safe_load(Path(args.items).read_text(encoding="utf-8"))["items"]
     warnings = []
     records = read_records(args.workbook, warnings)

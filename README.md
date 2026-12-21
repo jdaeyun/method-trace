@@ -563,6 +563,22 @@ Four ways to get a rate, from the least to the most input:
 | Prediction-powered (PPI++) | `--reference REFERENCE.csv --ppi` | reference values for a random sample of the mapped papers | `rates_ppi.csv` |
 | Input for design-based supervised learning (DSL, R package `dsl`) | `--reference REFERENCE.csv --dsl` | as for PPI++ | `dsl_input.csv` |
 
+Which one to report:
+
+- **Raw rate**: to explore, or for items a person decides. It counts the
+  tool's errors as reporting, so it is not a prevalence.
+- **Rogan-Gladen** (`--accuracy`): when Se and Sp were measured on an
+  evaluation sample that is not part of the mapped papers, and the item
+  is in tier `auto` or `map`. It assumes that Se and Sp carry over to the
+  mapped papers and are the same in every group.
+- **PPI++** (`--ppi`): when a person can judge a random sample of the
+  mapped papers themselves. It assumes nothing about Se and Sp, and its
+  interval is valid however good or bad the tool is on that item. With a
+  sample drawn within groups (for example the same number of papers per
+  year), add `--strata COLUMN`.
+- **DSL** (`--dsl`): for regressions (a rate by year, by journal ...) on
+  the same kind of judged sample; fit them in R with the `dsl` package.
+
 - `--accuracy`: the output of `methodtrace compare --results` on an
   evaluation sample (not on tuning papers). It gives each item's
   sensitivity (Se) and specificity (Sp) and its tier (`auto`, `map`,
@@ -605,18 +621,37 @@ papers not linked are counted in a warning. With `--accuracy` and
 `--by`, `differences.csv` gives each group's corrected rate minus the first
 group's, with an interval in which both groups share the same Se and
 Sp: compare periods with it, not by whether two rate intervals overlap.
+Check that assumption with `methodtrace compare ... --by year --groups
+papers_info.csv --group-results groups.csv` on an evaluation sample that
+spans the groups: a group whose Se or Sp differs from the first group's
+by 0.10 or more, with an interval that leaves out 0, is flagged.
 The `ppv` column is the evaluation sample's PPV in every group.
 With `--reference` and `--ppi`, `rates_ppi.csv` gives each item's rate
 by prediction-powered inference: the tool's values on the papers nobody
 judged, corrected by how the tool differed from the reference on the
 judged ones. It does not assume that Se and Sp carry over from another
 sample, but the judged papers must be a random sample of the papers in
-the table (not tuning papers). `--dsl` (also with `--reference`) writes `dsl_input.csv` (one row
-per paper: reference and tool values, `labelled`, `sample_prob`, the
-`--papers` columns) for regressions with design-based supervised
-learning (the `dsl` R package); give `--sample-prob` or
-`--sample-prob-column` if the papers were not chosen with equal
-probability.
+the table (not tuning papers). If they were drawn within groups with
+different shares (say 20 papers of each year, from years of different
+sizes), give that column with `--strata COLUMN` (of `--papers` or of
+the table): each group is estimated on its own and the groups are
+weighted by their size; without it a simple random sample is assumed.
+Papers the batch could not read are left out of every estimate, and a
+judged paper whose reference value is unclear or n/a counts as not
+judged (the `judged_no_value` column; this assumes such papers are
+missing at random). When the tool and the reference agree on every
+judged paper, the interval is kept from shrinking to nothing by a
+variance floor of one disagreement in n; in simulations this keeps the
+coverage near 95% for most items; for rare items (a rate near 5%) the
+normal interval comes out a little short whatever the floor (the note
+warns when few judged papers have the item). `--dsl` (also with `--reference`) writes `dsl_input.csv` (one row
+per paper the batch could read: reference and tool values, a
+`COLUMN_labelled` flag per item that is 1 only when the reference gives
+yes or no, `labelled`, `sample_prob`, the `--papers` columns) for
+regressions with design-based supervised learning (the `dsl` R
+package); give `--sample-prob` or `--sample-prob-column` if the papers
+were not chosen with equal probability, or `--strata COLUMN` to use
+each group's judged share.
 `cooccurrence_phi.svg` shows phi on a diverging scale (blue: together
 more often than if independent; red: less), which does not follow each
 item's own rate as the share of both does. `--cooccurrence-by
@@ -630,7 +665,9 @@ item; for two items in tier `auto` / `map` use `corrected_b_given_a` in
 `cooccurrence.csv`. The pair correction assumes that the tool's errors on two items are
 independent given whether each item is truly reported; check this on
 the evaluation sample with `methodtrace compare ... --pair-errors
-pairs.csv` (errors on both items of a pair, observed and expected). The
+pairs.csv` (errors on both items of a pair, observed and expected, and
+the papers the tool finds both items in against their expectation, with a
+two-sided chance: errors that avoid each other bias the correction too). The
 corrected rates assume that Se and Sp measured on the evaluation sample
 hold for the mapped papers and for every group. Tool items are counted
 leniently by default.
@@ -663,7 +700,10 @@ batch run's), papers the batch could not read are left out, as in the
 map; without it their empty hits files count as "not found". Rows the tool marks `negation_suspected` do not count
 as found (add `--keep-negated` to count them). With `--supplement-hits
 RUN/supplement_hits` (from `batch --supplements`), a PRISMA or ENTREQ
-checklist given as a file counts as found, as in the batch's table. "Yes " or "YES" in the
+checklist given as a file counts as found, as in the batch's table. With
+`--by COLUMN --groups GROUPS.csv --group-results OUT.csv`, Se and Sp
+are also given for each group of a column (such as year), with the
+difference from the first group (see the map's `differences.csv`). "Yes " or "YES" in the
 workbook count as yes; other values are listed as warnings. When items.yaml
 changes, move a filled workbook to the new items without losing your work:
 

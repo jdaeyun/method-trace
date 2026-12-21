@@ -135,12 +135,49 @@ def ppi_mean(labelled, unlabelled):
         # instead (coverage simulation, December 2026: with a rare item
         # and few judged papers the zero-width intervals missed the rate)
         ci = s_ci = wilson(sum(y), n)
+    # the variance behind the interval (for strata, ppi_stratified): the
+    # Wilson interval's half-width when it is used
+    used_var = ((ci[1] - ci[0]) / (2 * Z)) ** 2 if same else var
+    used_sample_var = ((s_ci[1] - s_ci[0]) / (2 * Z)) ** 2 if same else sample_var
     return dict(rate=_clip(rate), ci_low=ci[0], ci_high=ci[1],
+                var=used_var, sample_var=used_sample_var,
                 clamped=clamped, wilson=same, floor=floor and not same,
                 lam=lam, n=n, N=big_n, sample_rate=sample,
                 sample_ci_low=s_ci[0], sample_ci_high=s_ci[1],
                 # the Wilson interval is used for both: no gain to give
                 gain=(sample_var / var) if (var > 0 and not same) else None)
+
+
+def ppi_stratified(strata):
+    """PPI++ rate when the judged papers were drawn by strata (e.g. the
+    same number per year): strata = [(labelled, unlabelled)], one pair
+    per stratum. Each stratum gets its own PPI++ estimate (ppi_mean) and
+    the rate is their mean weighted by the stratum's share of the papers,
+    W_h = (n_h + N_h) / sum; variance sum W_h^2 var_h. A stratum whose
+    papers were drawn with another chance than the rest is so counted
+    with its own weight, not with its share of the judged papers.
+    Returns the dict of ppi_mean (lam is None: one per stratum; wilson,
+    floor and clamped: true for any stratum) plus strata, or None when a
+    stratum has fewer than MIN_LABELLED judged papers."""
+    ests = [ppi_mean(lab, unlab) for lab, unlab in strata]
+    if not ests or any(e is None for e in ests):
+        return None
+    sizes = [len(lab) + len(unlab) for lab, unlab in strata]
+    total = sum(sizes)
+    w = [s / total for s in sizes]
+    rate = sum(wi * e["rate"] for wi, e in zip(w, ests))
+    var = sum(wi * wi * e["var"] for wi, e in zip(w, ests))
+    sample = sum(wi * e["sample_rate"] for wi, e in zip(w, ests))
+    sample_var = sum(wi * wi * e["sample_var"] for wi, e in zip(w, ests))
+    half, s_half = Z * math.sqrt(var), Z * math.sqrt(sample_var)
+    return dict(rate=_clip(rate), ci_low=_clip(rate - half), ci_high=_clip(rate + half),
+                var=var, sample_var=sample_var,
+                clamped=any(e["clamped"] for e in ests), wilson=any(e["wilson"] for e in ests),
+                floor=any(e["floor"] for e in ests), lam=None,
+                n=sum(e["n"] for e in ests), N=sum(e["N"] for e in ests),
+                sample_rate=sample, sample_ci_low=_clip(sample - s_half),
+                sample_ci_high=_clip(sample + s_half),
+                gain=(sample_var / var) if var > 0 else None, strata=len(ests))
 
 
 def split_values(pids, rows_by_id, column, reference):
@@ -161,42 +198,75 @@ def split_values(pids, rows_by_id, column, reference):
     return labelled, unlabelled
 
 
-def dsl_rows(table, columns, reference, meta=None, sample_prob=None, prob_column=None):
-    """One row per paper: paper_id, labelled (1 / 0), sample_prob, for
-    each column COL the reference value (COL, empty where nobody judged
-    the paper) and the tool's value (COL_pred), then the --papers
-    columns (but those named like one of ours). sample_prob: the probability a paper was chosen to be judged,
-    from prob_column of meta, else the number sample_prob, else the
-    judged share of the papers (simple random sample). Returns (rows,
+def dsl_rows(table, columns, reference, meta=None, sample_prob=None, prob_column=None,
+             strata=None):
+    """One row per paper the tool could read (a paper with no tool value
+    in any column is left out, as in the rates and PPI, so that the
+    judged and unjudged papers come from the same population): paper_id,
+    labelled (1 / 0: the paper was judged), sample_prob, for each column
+    COL the reference value (COL, empty where nobody judged the paper or
+    the judgement was unclear / n/a), COL_labelled (1 when COL has a
+    reference value) and the tool's value (COL_pred), then the --papers
+    columns (but those named like one of ours). sample_prob: the
+    probability a paper was chosen to be judged, from prob_column of
+    meta, else the number sample_prob, else per stratum (strata: {paper
+    id: stratum}; judged / read papers of the stratum), else the judged
+    share of the papers read (simple random sample). Returns (rows,
     header, note)."""
     meta = meta or {}
-    ids = [r["paper_id"] for r in table]
+    read = [r for r in table if any(r.get(c) in ("0", "1") for c in columns)]
+    unread = len(table) - len(read)
+    ids = [r["paper_id"] for r in read]
     judged = [p for p in ids if p in reference]
+    by_stratum = {}
     if prob_column:
         note = f"sample_prob from the column {prob_column} of --papers"
     elif sample_prob is not None:
         note = f"sample_prob {sample_prob} for every paper (given)"
+    elif strata is not None:
+        counts = {}
+        for p in ids:
+            n_judged, n_all = counts.get(strata[p], (0, 0))
+            counts[strata[p]] = (n_judged + (p in reference), n_all + 1)
+        by_stratum = {s: j / a for s, (j, a) in counts.items()}
+        note = ("sample_prob per stratum: judged / read papers of the stratum ("
+                + ", ".join(f"{s} {j}/{a}" for s, (j, a) in sorted(counts.items())) + ")")
     else:
         sample_prob = len(judged) / len(ids) if ids else 0.0
         note = (f"sample_prob {sample_prob:.6g} for every paper: {len(judged)} judged of "
-                f"{len(ids)} (assumes a simple random sample; give --sample-prob or "
-                "--sample-prob-column otherwise)")
+                f"{len(ids)} read (assumes a simple random sample; give --strata, "
+                "--sample-prob or --sample-prob-column otherwise)")
+    if unread:
+        note += f"; {unread} papers the tool could not read left out"
+    no_value = {c: sum(1 for p in judged if reference[p].get(c) not in ("0", "1"))
+                for c in columns}
+    if any(no_value.values()):
+        worst = max(no_value, key=no_value.get)
+        note += (f"; judged papers without a yes / no (unclear, n/a) have COL_labelled 0 "
+                 f"(up to {no_value[worst]}, in {worst})")
     # --papers columns with a name of our own (sample_prob, an item) are
     # left out: they would repeat a header and overwrite the value
     reserved = {"paper_id", "labelled", "sample_prob"} | {x for c in columns
-                                                         for x in (c, c + "_pred")}
+                                                         for x in (c, c + "_labelled",
+                                                                   c + "_pred")}
     extra = [c for c in (next(iter(meta.values())) if meta else {}) if c not in reserved]
     header = (["paper_id", "labelled", "sample_prob"]
-              + [x for c in columns for x in (c, c + "_pred")] + extra)
+              + [x for c in columns for x in (c, c + "_labelled", c + "_pred")] + extra)
     rows = []
-    for r in table:
+    for r in read:
         p = r["paper_id"]
         m = meta.get(p, {})
-        prob = m.get(prob_column, "") if prob_column else sample_prob
+        if prob_column:
+            prob = m.get(prob_column, "")
+        elif by_stratum:
+            prob = by_stratum[strata[p]]
+        else:
+            prob = sample_prob
         row = dict(paper_id=p, labelled=1 if p in reference else 0, sample_prob=prob)
         for c in columns:
             ref = reference.get(p, {}).get(c, "")
             row[c] = ref if ref in ("0", "1") else ""
+            row[c + "_labelled"] = 1 if ref in ("0", "1") else 0
             row[c + "_pred"] = r.get(c, "") if r.get(c) in ("0", "1") else ""
         for c in extra:
             row[c] = m.get(c, "")

@@ -139,7 +139,10 @@ the corpus scripts write store such text as text, not as a formula.
   beta in the intervals (superpopulation).
   differences.csv: group minus first
   group with shared Se / Sp draws (a group with no paper read is named
-  in the note). A warning if the accuracy file has
+  in the note; `compare.py --by` checks the shared Se / Sp on a
+  reference standard: Wilson intervals per group, Newcombe's hybrid
+  score interval for the difference from the first group, flagged at
+  |difference| >= 0.10 (DIFF_FLAG) with an interval that leaves out 0). A warning if the accuracy file has
   fewer than 80 papers (MIN_SAMPLE). cooccurrence_phi(_corrected).svg: phi on
   a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
   (cooccurrence_by.csv; the group is part of the random seed, so each
@@ -178,14 +181,30 @@ the corpus scripts write store such text as text, not as a formula.
   large-sample behaviour is unchanged; the result has `floor` and the
   note says so. Widening such intervals to
   the Wilson interval was tried and dropped: it gave back most of the
-  narrower interval for rare items. Results of that simulation:
+  narrower interval for rare items. Other floors were simulated
+  (lambda^2/n^2, 3 lambda^2/n^2) for small and large n and n/N: 1/n^2
+  kept the overall coverage at or near 95% in nearly every case; a
+  larger floor only widened intervals that already covered more than
+  95%, and rare items (rate near 0.05) stay a little short whatever
+  the floor (a limit of the normal interval, not of the floor), so
+  1/n^2 was kept. `--strata COLUMN` (`ppi_stratified`):
+  PPI++ within each stratum (its own lambda), rate = sum of W_h x rate_h
+  with W_h = (n_h + N_h) / all papers, variance = sum of W_h^2 x var_h;
+  no rate if a stratum has fewer than MIN_LABELLED judged papers;
+  lambda is left empty and `strata` gives the count. Without it a
+  simple random sample is assumed (a note on stderr). In every mode a
+  paper the batch could not read is left out, and a judged paper with
+  no yes / no (unclear, n/a) counts as not judged (`judged_no_value`).
+  Results of that simulation:
   docs/ppi_coverage.md (optimistic, development sample). `--dsl` (needs `--reference`): dsl_input.csv, one row per
-  paper (paper_id, labelled, sample_prob, ITEM = reference value or
-  empty, ITEM_pred = tool value, the --papers columns) for the `dsl`
-  R package (Egami et al. 2023); sample_prob from
+  paper the batch could read (paper_id, labelled, sample_prob, then per
+  item ITEM = reference value or empty, ITEM_labelled = 1 when the
+  reference gives yes / no, ITEM_pred = tool value; then the --papers
+  columns) for the `dsl` R package (Egami et al. 2023); sample_prob from
   `--sample-prob-column` of --papers (each value must be a number
-  above 0 and at most 1), `--sample-prob` (not both), or the judged
-  share (printed); --papers columns named like ours (sample_prob, an
+  above 0 and at most 1), `--sample-prob` (not both), the judged share
+  of each `--strata` group, or the judged share (printed), always over
+  the papers read; --papers columns named like ours (sample_prob, an
   item) are left out. The tool fits no regression.
   The co-occurrence does not use `--reference`: the pairs of papers in
   it are corrected like the others, and the note of each corrected pair
@@ -199,7 +218,11 @@ the corpus scripts write store such text as text, not as a formula.
   `compare.py --pair-errors` checks the independence on a reference
   standard, within the four groups of reference values (A yes / no x
   B yes / no), since the assumption is independence given the true
-  values.
+  values: errors on both (one-sided, at least as many) and the papers the
+  tool finds both items in (tool_both against tool_both_expected, the
+  tool's yes / no counts per group fixed; two-sided, summing the outcomes
+  no more likely than the one seen), since an FN on one item with an FP
+  on the other moves papers out of "both" and pooled errors can cancel.
 ## Export and viewer
 
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->

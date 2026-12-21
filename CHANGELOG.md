@@ -7,6 +7,28 @@ versions.
 
 ## Unreleased
 
+- Map, PPI and DSL (December 2026): `map --strata COLUMN` (with
+  `--ppi` or `--dsl`) for a judged sample drawn within groups (for
+  example the same number of papers per year): PPI++ is estimated in
+  each group and the groups are weighted by their size; DSL gets each
+  group's judged share as `sample_prob`. Without it a simple random
+  sample is assumed and a note says so. The DSL input now leaves out the
+  papers the batch could not read, as the other estimates do, and has a
+  `COLUMN_labelled` flag per item (1 only when the reference gives yes or
+  no); `rates_ppi.csv` has `judged_no_value` (judged papers whose
+  reference is unclear or n/a, counted as not judged) and `strata`.
+  The README says which of the four estimates to use when.
+- `compare --pair-errors` also checks the papers the tool finds both
+  items in (`tool_both`, `tool_both_expected`, `p_two_sided`), since
+  errors that avoid each other bias the corrected co-occurrence as much
+  as errors that fall together, and pooled they can cancel.
+- `compare --by COLUMN --groups CSV --group-results OUT.csv`: Se and Sp
+  of each item per group (such as year), with the difference from the
+  first group and Newcombe's interval, flagged at 0.10 or more when the
+  interval leaves out 0; a check of the shared Se and Sp that the
+  corrected rates and `differences.csv` assume.
+- The PPI variance floor (one disagreement in n) is kept after a
+  simulation of other floors; the architecture notes say why.
 - The thematic synthesis rule book is now `docs/rulebook_ts.md` (was
   `docs/rulebook.md`), named like the other profiles' rule books.
 - New draft profile `cerqual` (GRADE-CERQual reporting, December

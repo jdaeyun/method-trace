@@ -4,6 +4,7 @@ Usage:
     python annotation/compare.py STANDARD.xlsx HITS.csv [HITS.csv ...] [--out DISAGREEMENTS.csv]
         [--results RESULTS.csv] [--reference-table REFERENCE.csv]
         [--supplement-hits RUN/supplement_hits]
+        [--pair-errors PAIRS.csv] [--by COLUMN --groups GROUPS.csv --group-results OUT.csv]
 
 For each item with a `match` field in items.yaml, a paper counts as
 "found by the tool" if hits.csv has at least one row that matches. This is
@@ -29,6 +30,15 @@ count as found, as in items.yaml (a negation only is "no"). Use
 --keep-negated to count them. The reported column is read without regard
 to case or spaces ("Yes " is yes); other values are listed as warnings.
 
+With --by COLUMN (and --groups CSV, a CSV with paper_id and that
+column, such as the --papers of the map; ids linked as for the hits
+files): Se and Sp of each item in each group, with Wilson intervals,
+and the difference from the first group (Newcombe's interval), written
+to --group-results. A difference of at least 0.10 whose interval leaves
+out 0 is flagged: the map's corrected rates and differences.csv assume
+the same Se and Sp in every group. A small sample can flag nothing and
+still hide a difference; the intervals say how large one could be.
+
 The output (and the disagreements file) may hold text from papers: keep it
 in annotation_data/, out of the repository.
 """
@@ -45,11 +55,13 @@ from openpyxl import load_workbook
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.compare
     from ..paths import resolve_items
+    from ..ppi import wilson
     from ..judge import (STRICT, column_name, found_rows, found_with_supplements,  # noqa: F401
                          is_tool_item, judged_items, matches, modes, negated)
 else:                           # python annotation/compare.py
     sys.path.insert(0, str(HERE.parent / "src"))
     from paths import resolve_items  # noqa: E402
+    from ppi import wilson  # noqa: E402
     from judge import (STRICT, column_name, found_rows,  # noqa: E402,F401
                        found_with_supplements, is_tool_item, judged_items, matches, modes,
                        negated)
@@ -186,6 +198,92 @@ def compare(records, hits, items, keep_negated=False, supplements=None):
     return results, disagreements
 
 
+DIFF_FLAG = 0.10   # |difference in Se or Sp| flagged when the interval leaves out 0
+
+
+def newcombe(k1, n1, k2, n2):
+    """95% interval of p2 - p1 from the two Wilson intervals (Newcombe's
+    hybrid score method)."""
+    p1, p2 = k1 / n1, k2 / n2
+    l1, u1 = wilson(k1, n1)
+    l2, u2 = wilson(k2, n2)
+    d = p2 - p1
+    return (d - math.sqrt((p2 - l2) ** 2 + (u1 - p1) ** 2),
+            d + math.sqrt((u2 - p2) ** 2 + (p1 - l1) ** 2))
+
+
+def read_groups(path, column, papers):
+    """{workbook paper id: group} from column of the CSV at path, its ids
+    linked as in read_hits (the same id, or one ending with "-" + the
+    workbook id). Papers with an empty value get "(empty)"."""
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    if not rows or not {"paper_id", column} <= set(rows[0]):
+        raise SystemExit(f"{path} has no paper_id / {column} columns")
+    out = {}
+    for row in rows:
+        gid, value = row["paper_id"].strip(), row[column].strip() or "(empty)"
+        for p in papers:
+            if gid == p or gid.endswith("-" + p):
+                out[p] = value
+    return out
+
+
+def group_results(records, hits, items, groups, keep_negated=False, supplements=None):
+    """Rows of Se and Sp per item, mode and group (groups: {paper id:
+    group}), each group after the first with its difference from the
+    first and a flag (see DIFF_FLAG). Groups are in sorted order; papers
+    with no group are left out."""
+    names = sorted({groups[p] for p in hits if p in groups})
+    out = []
+    for item in judged_items(items):
+        for mode in modes(item):
+            counts = {g: Counter() for g in names}
+            for paper, rows in hits.items():
+                rec = records.get((paper, item["id"]))
+                gold = (rec or {}).get("reported")
+                if gold not in ("yes", "no") or paper not in groups:
+                    continue
+                said_yes = gold == "yes"
+                if mode == STRICT:
+                    said_yes = said_yes and rec.get("use_basis") == "stated"
+                found = bool(found_with_supplements(rows, supplements.get(paper) if supplements
+                                                    else None, item, mode, keep_negated))
+                counts[groups[paper]][("TP" if found else "FN") if said_yes
+                                      else ("FP" if found else "TN")] += 1
+            first = None
+            for g in names:
+                c = counts[g]
+                row = dict(item_id=item["id"], mode=mode, group=g, n=sum(c.values()),
+                           TP=c["TP"], FP=c["FP"], FN=c["FN"], TN=c["TN"])
+                flags = []
+                for name, k, n in (("se", c["TP"], c["TP"] + c["FN"]),
+                                   ("sp", c["TN"], c["TN"] + c["FP"])):
+                    row[name] = fmt(k / n) if n else "-"
+                    row[name + "_ci"] = "{:.2f}-{:.2f}".format(*wilson(k, n)) if n else "-"
+                    row[name + "_diff"] = row[name + "_diff_ci"] = ""
+                    if first is not None:
+                        k1, n1 = first[name]
+                        if n and n1:
+                            lo, hi = newcombe(k1, n1, k, n)
+                            diff = k / n - k1 / n1
+                            row[name + "_diff"] = f"{diff:+.2f}"
+                            row[name + "_diff_ci"] = f"{lo:+.2f} to {hi:+.2f}"
+                            if abs(diff) >= DIFF_FLAG and (lo > 0 or hi < 0):
+                                flags.append(name)
+                        else:
+                            row[name + "_diff"] = "-"
+                row["flag"] = " ".join(flags)
+                if first is None:
+                    first = dict(se=(c["TP"], c["TP"] + c["FN"]), sp=(c["TN"], c["TN"] + c["FP"]))
+                out.append(row)
+    return out
+
+
+GROUP_COLUMNS = ["item_id", "mode", "group", "n", "TP", "FP", "FN", "TN", "se", "se_ci",
+                 "se_diff", "se_diff_ci", "sp", "sp_ci", "sp_diff", "sp_diff_ci", "flag"]
+
+
 def reference_table(records, items):
     """Rows of a paper x item table of reference values, with the same
     columns as the tool's paper_item_table.csv (ITEM, and ITEM_strict for
@@ -220,6 +318,21 @@ def _hypergeom(n, ea, eb):
             for k in range(min(ea, eb) + 1)]
 
 
+def _convolve(dist, h):
+    """Distribution of the sum of two independent counts."""
+    return [sum(dist[j] * h[k - j] for j in range(len(dist)) if 0 <= k - j < len(h))
+            for k in range(len(dist) + len(h) - 1)]
+
+
+def _two_sided(dist, observed):
+    """Two-sided chance: the total of the outcomes no more likely than the
+    one observed (as in Fisher's exact test)."""
+    if observed >= len(dist):
+        return 0.0
+    cut = dist[observed] * (1 + 1e-7)
+    return min(1.0, sum(q for q in dist if q <= cut))
+
+
 def pair_errors(records, hits, items, keep_negated=False, supplements=None):
     """Check of the assumption behind the corrected co-occurrence
     (src/make_map.py): are the tool's errors on two items independent
@@ -242,9 +355,16 @@ def pair_errors(records, hits, items, keep_negated=False, supplements=None):
     values agree (yes / yes, no / no) make the corrected co-occurrence
     too high; in the groups where they differ (yes / no, no / yes) they
     make it too low (an FN on one item with an FP on the other moves
-    papers between the "one only" cells and out of "both")."""
+    papers between the "one only" cells and out of "both"). Pooled, the
+    two directions can cancel; so the pair also gets the check that does
+    not: tool_both, the papers the tool finds both items in, against
+    tool_both_expected, its expectation when the tool's yes / no on A and
+    on B are independent within each group (the tool's counts of each
+    group fixed), with a two-sided chance (p_two_sided; the sum of four
+    hypergeometric counts). Too many or too few both-found papers both
+    bias the corrected co-occurrence."""
     supplements = supplements or {}
-    errors, truth = {}, {}
+    errors, truth, tool = {}, {}, {}
     for item in judged_items(items):
         mode = modes(item)[0]
         for paper, rows in hits.items():
@@ -255,6 +375,7 @@ def pair_errors(records, hits, items, keep_negated=False, supplements=None):
             found = bool(found_with_supplements(rows, supplements.get(paper), item, mode,
                                                 keep_negated))
             errors.setdefault(item["id"], {})[paper] = found != (gold == "yes")
+            tool.setdefault(item["id"], {})[paper] = found
             truth.setdefault(item["id"], {})[paper] = gold == "yes"
     ids = list(errors)
     out = []
@@ -267,6 +388,11 @@ def pair_errors(records, hits, items, keep_negated=False, supplements=None):
                 continue
             both = sum(errors[a][p] and errors[b][p] for p in papers)
             expected, dist, groups = 0.0, [1.0], []
+            # the tool's "both found" count, the cell the corrected
+            # co-occurrence starts from: observed against its expectation
+            # with the tool's yes / no counts of each group fixed
+            t_both = sum(tool[a][p] and tool[b][p] for p in papers)
+            t_expected, t_dist = 0.0, [1.0]
             for ta, tb in ((True, True), (True, False), (False, True), (False, False)):
                 g = [p for p in papers if truth[a][p] == ta and truth[b][p] == tb]
                 if not g:
@@ -277,12 +403,18 @@ def pair_errors(records, hits, items, keep_negated=False, supplements=None):
                 groups.append(f"{int(ta)}{int(tb)}: {len(g)} papers, {ga}/{gb}/{gboth}")
                 expected += ga * gb / len(g)
                 h = _hypergeom(len(g), ga, gb)
-                dist = [sum(dist[j] * h[k - j] for j in range(len(dist)) if 0 <= k - j < len(h))
-                        for k in range(len(dist) + len(h) - 1)]
+                dist = _convolve(dist, h)
+                fa = sum(tool[a][p] for p in g)
+                fb = sum(tool[b][p] for p in g)
+                t_expected += fa * fb / len(g)
+                t_dist = _convolve(t_dist, _hypergeom(len(g), fa, fb))
             p_value = min(1.0, sum(dist[both:]))
             out.append(dict(item_a=a, item_b=b, papers=len(papers), errors_a=ea, errors_b=eb,
                             errors_both=both, expected_both=f"{expected:.2f}",
-                            p_at_least=f"{p_value:.3f}", by_reference="; ".join(groups)))
+                            p_at_least=f"{p_value:.3f}", tool_both=t_both,
+                            tool_both_expected=f"{t_expected:.2f}",
+                            p_two_sided=f"{_two_sided(t_dist, t_both):.3f}",
+                            by_reference="; ".join(groups)))
     return out
 
 
@@ -310,7 +442,16 @@ def main(argv=None):
                     help="the batch's supplement_hits/ folder (batch --supplements): for items "
                          "with supplements: true, a checklist or flow diagram given as a "
                          "file counts as found")
+    ap.add_argument("--by",
+                    help="Se and Sp of each item in each group of this column (of --groups), "
+                         "with the difference from the first group (see --group-results)")
+    ap.add_argument("--groups",
+                    help="CSV with paper_id and the --by column (e.g. the map's --papers)")
+    ap.add_argument("--group-results",
+                    help="write the Se and Sp per group (--by) to this CSV")
     args = ap.parse_args(argv)
+    if bool(args.by) != bool(args.groups) or bool(args.by) != bool(args.group_results):
+        ap.error("--by, --groups and --group-results go together")
 
     items_path = resolve_items(args.items)
     if items_path is None:
@@ -366,14 +507,30 @@ def main(argv=None):
         with open(args.pair_errors, "w", encoding="utf-8-sig", newline="") as f:
             pw = csv.DictWriter(f, fieldnames=["item_a", "item_b", "papers", "errors_a",
                                                "errors_b", "errors_both", "expected_both",
-                                               "p_at_least", "by_reference"])
+                                               "p_at_least", "tool_both", "tool_both_expected",
+                                               "p_two_sided", "by_reference"])
             pw.writeheader()
             pw.writerows(pairs)
         observed = sum(r["errors_both"] for r in pairs)
         expected = sum(float(r["expected_both"]) for r in pairs)
         print(f"Errors on both items of a pair: {observed} (expected if independent: "
               f"{expected:.1f}; pairs with p < 0.05: "
-              f"{sum(float(r['p_at_least']) < 0.05 for r in pairs)} of {len(pairs)}).")
+              f"{sum(float(r['p_at_least']) < 0.05 for r in pairs)} of {len(pairs)}). Pairs "
+              f"whose both-found count is far from independence (two-sided p < 0.05): "
+              f"{sum(float(r['p_two_sided']) < 0.05 for r in pairs)}.")
+    if args.by:
+        groups = read_groups(args.groups, args.by, list(hits))
+        grouped = group_results(records, hits, items, groups, args.keep_negated, supplements)
+        Path(args.group_results).parent.mkdir(parents=True, exist_ok=True)
+        with open(args.group_results, "w", encoding="utf-8-sig", newline="") as f:
+            gw = csv.DictWriter(f, fieldnames=GROUP_COLUMNS)
+            gw.writeheader()
+            gw.writerows(grouped)
+        flagged = sorted({(r["item_id"], r["mode"]) for r in grouped if r["flag"]})
+        print(f"Se / Sp by {args.by}: {len({r['group'] for r in grouped})} groups; papers "
+              f"with no group (left out): {sum(p not in groups for p in hits)}; items with a "
+              f"difference of {DIFF_FLAG:.2f} or more whose interval leaves out 0: "
+              f"{', '.join(f'{i} ({m})' for i, m in flagged) or 'none'}.")
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         with open(args.out, "w", encoding="utf-8-sig", newline="") as f:

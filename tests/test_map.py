@@ -497,8 +497,57 @@ _rows_d, _head_d, _ = dsl_rows([dict(paper_id="P1", a="1")], ["a"], {"P1": {"a":
                                {"P1": dict(paper_id="P1", sample_prob="0.5", a="x", year="2020")},
                                prob_column="sample_prob")
 check("dsl: --papers columns named like ours are not repeated or written over",
-      _head_d == ["paper_id", "labelled", "sample_prob", "a", "a_pred", "year"]
+      _head_d == ["paper_id", "labelled", "sample_prob", "a", "a_labelled", "a_pred", "year"]
       and _rows_d[0]["a"] == "1" and _rows_d[0]["sample_prob"] == "0.5", (_head_d, _rows_d))
+# DSL: papers the tool could not read are left out (as in PPI and the
+# rates), sample_prob counts the papers read, and a judged paper without
+# a yes / no for a column has COL_labelled 0 (review 14)
+_tab = [dict(paper_id="P1", a="1"), dict(paper_id="P2", a="0"), dict(paper_id="P3", a=""),
+        dict(paper_id="P4", a="1")]
+_rows_u, _, _note_u = dsl_rows(_tab, ["a"], {"P1": {"a": "1"}, "P2": {"a": ""}})
+check("dsl: unread papers left out, sample_prob over the papers read",
+      [r["paper_id"] for r in _rows_u] == ["P1", "P2", "P4"]
+      and abs(_rows_u[0]["sample_prob"] - 2 / 3) < 1e-9 and "1 papers the tool could not read"
+      in _note_u, (_rows_u, _note_u))
+check("dsl: a judged paper without a yes / no has COL_labelled 0",
+      [(r["labelled"], r["a_labelled"]) for r in _rows_u] == [(1, 1), (1, 0), (0, 0)], _rows_u)
+_rows_s, _, _note_s = dsl_rows(_tab, ["a"], {"P1": {"a": "1"}},
+                               strata={"P1": "2020", "P2": "2020", "P3": "2021", "P4": "2021"})
+check("dsl: sample_prob per stratum (judged / read papers of the stratum)",
+      [r["sample_prob"] for r in _rows_s] == [0.5, 0.5, 0.0] and "per stratum" in _note_s,
+      (_rows_s, _note_s))
+# stratified PPI: equal numbers judged in a small and a large stratum
+# with different rates; the pooled estimate leans to the small stratum,
+# the stratified one does not (review 14)
+from ppi import ppi_stratified  # noqa: E402
+import random as _random  # noqa: E402
+_rng = _random.Random(14)
+
+
+def _stratum(p, n, big_n, error):
+    lab = []
+    for _ in range(n):
+        y = int(_rng.random() < p)
+        lab.append((y, y if _rng.random() >= error else 1 - y))
+    unl = []
+    for _ in range(big_n):
+        y = int(_rng.random() < p)
+        unl.append(y if _rng.random() >= error else 1 - y)
+    return lab, unl
+
+
+_bias_pooled, _bias_strat, _reps = 0.0, 0.0, 200
+for _ in range(_reps):
+    _small, _large = _stratum(0.1, 20, 80, 0.3), _stratum(0.6, 20, 1980, 0.3)
+    _true = (100 * 0.1 + 2000 * 0.6) / 2100
+    from ppi import ppi_mean as _pm  # noqa: E402
+    _bias_pooled += _pm(_small[0] + _large[0], _small[1] + _large[1])["rate"] - _true
+    _bias_strat += ppi_stratified([_small, _large])["rate"] - _true
+check("ppi_stratified: no bias from equal allocation; the pooled estimate has some",
+      abs(_bias_strat / _reps) < 0.02 and abs(_bias_pooled / _reps) > 0.04,
+      (_bias_strat / _reps, _bias_pooled / _reps))
+check("ppi_stratified: a stratum with too few judged papers gives no rate",
+      ppi_stratified([_stratum(0.5, 5, 100, 0.1), _stratum(0.5, 20, 100, 0.1)]) is None)
 with tempfile.TemporaryDirectory() as _d:
     _d = Path(_d)
     _rows = [dict(paper_id=f"P{i}", a="1" if i % 3 == 0 else "0") for i in range(60)]
@@ -532,6 +581,27 @@ with tempfile.TemporaryDirectory() as _d:
           len(_dsl) == 60 and _dsl[0]["labelled"] == "1" and _dsl[0]["a"] == "1"
           and _dsl[1]["labelled"] == "0" and _dsl[1]["a"] == "" and _dsl[1]["a_pred"] == "0"
           and float(_dsl[0]["sample_prob"]) == 0.25 and _dsl[0]["year"] == "2020", _dsl[:2])
+    # --strata year: PPI per year, weighted by each year's share
+    _write(_d / "r3.csv", [dict(paper_id=f"P{i}", a="1" if i % 3 == 0 else "0")
+                           for i in range(0, 60, 3)], ["paper_id", "a"])
+    make_map(_d / "t.csv", _d / "o4", papers_path=_d / "p.csv", reference_path=_d / "r3.csv",
+             ppi=True, dsl=True, items_path=None, strata_column="year")
+    _ppi4 = {r["group"]: r for r in csv.DictReader(open(_d / "o4" / "rates_ppi.csv",
+                                                        encoding="utf-8-sig"))}
+    _dsl4 = list(csv.DictReader(open(_d / "o4" / "dsl_input.csv", encoding="utf-8-sig")))
+    check("ppi --strata: two strata, rate given, note says so",
+          _ppi4["all"]["strata"] == "2" and _ppi4["all"]["ppi_rate"] != ""
+          and "2 strata" in _ppi4["all"]["note"] and _ppi4["all"]["lambda"] == "", _ppi4["all"])
+    check("dsl --strata: sample_prob of each year",
+          {d["year"]: d["sample_prob"] for d in _dsl4} == {"2020": "0.333333", "2021": "0.333333"}
+          or {d["year"]: round(float(d["sample_prob"]), 6) for d in _dsl4}
+          == {"2020": 0.333333, "2021": 0.333333}, _dsl4[:2])
+    try:
+        make_map(_d / "t.csv", _d / "o5", papers_path=_d / "p.csv", items_path=None,
+                 strata_column="year")
+        check("--strata without --ppi or --dsl refused", False)
+    except MethodTraceError as _e:
+        check("--strata without --ppi or --dsl refused", "--strata" in str(_e), str(_e))
     for _kw, _want in ((dict(sample_prob=0.5, sample_prob_column="year"), "not both"),
                        (dict(sample_prob_column="year"), "no number above 0")):
         try:

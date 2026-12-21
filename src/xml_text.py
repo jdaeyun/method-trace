@@ -14,12 +14,12 @@ import xml.etree.ElementTree as ET
 from xml.parsers import expat
 
 if __package__:
-    from .pdf_text import (METHODS_LIKE, top_level_part, REFERENCE_TITLES, common_part,
-                           normalise_hyphens, split_sentences)
+    from .pdf_text import normalise_hyphens, split_sentences
+    from .section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
     from .table_grid import cell_units, label_cells
 else:
-    from pdf_text import (METHODS_LIKE, top_level_part, REFERENCE_TITLES, common_part,
-                          normalise_hyphens, split_sentences)
+    from pdf_text import normalise_hyphens, split_sentences
+    from section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
     from table_grid import cell_units, label_cells
 
 # sec-type values used in JATS, and the part each one starts

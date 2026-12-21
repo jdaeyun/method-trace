@@ -15,7 +15,15 @@ text page and lines (`pdf_layout.page_lines`) are read once and
 shared; asked with `quality={}`, it also returns the text checks,
 which batch puts in papers.csv instead of opening the PDF again. The
 shared Line objects are not changed after `page_lines`, so sharing
-them does not change the output.
+them does not change the output. The readers open the PDF with
+`with opened(path) as doc:` (a `PdfDoc` given is left open).
+
+`src/section_names.py`: the common heading names and the part each
+starts (`PARTS`, `common_part`), methods-like headings
+(`METHODS_LIKE`, `top_level_part`) and letter-spaced headings
+(`unspace_heading`). Standard library only; pdf_text, pdf_layout and
+xml_text import it, so pdf_layout does not import pdf_text (pdf_doc
+still imports pdf_layout inside `PdfDoc.lines`).
 
 ## Text and sentences (`src/pdf_text.py`)
 

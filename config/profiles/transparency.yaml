@@ -5,7 +5,7 @@ profile_name: "Transparency indicators (whole paper)"
 # study. Our own word lists, written from those definitions on a
 # development sample; no pattern is taken from another tool. Not
 # evaluated yet.
-version: "0.2.0"
+version: "0.3.0.dev0"
 items: items_transparency.yaml
 
 # The whole paper except the title, keywords, references and floats:
@@ -89,8 +89,16 @@ dimensions:
   # a supplement, or "the data are in the article"; "on request" is not
   data_sharing:
     - name: Data in a repository or accession
-      pattern: '\b(data(\s*sets?)?|raw\s+data|sequenc\w+|reads|datasets?|maps?|models?|structures?|images?)\b[^.]{0,120}\b(deposited|available|accessible|uploaded|archived|submitted|shared|released|found|posted|hosted|stored|downloaded|obtained|accessed)\b[^.]{0,120}\b(osf\.io|Dryad|Zenodo|figshare|Figshare|OSF|Open\s+Science\s+Framework|GEO|Gene\s+Expression\s+Omnibus|SRA|Sequence\s+Read\s+Archive|ENA|European\s+Nucleotide\s+Archive|ArrayExpress|PRIDE|ProteomeXchange|MetaboLights|GenBank|DDBJ|BioProject|PDB|Protein\s+Data\s*Bank|EMDB|Electron\s+Microscopy\s+Data\s*Bank|Mendeley\s+Data|Harvard\s+Dataverse|Dataverse|ICPSR|UK\s+Data\s+Service|Synapse|OpenNeuro|repository|database\s+under|accession)\b|\b(we|authors?)\s+(have\s+)?(deposited|uploaded|archived|submitted|shared|released)\s+(\w+\s+){0,4}(data(\s*sets?)?|datasets?|sequences|reads)\b[^.]{0,80}\b(in|to|on|at|with)\b[^.]{0,40}\b(Dryad|Zenodo|figshare|OSF|GEO|SRA|ENA|ArrayExpress|PRIDE|GenBank|repository|Dataverse|Mendeley\s+Data)\b|\bdoi\.org/10\.(5061|5281|6084|17632|7910|17605|3886)/'
+      pattern: '\b(data(\s*sets?)?|raw\s+data|sequenc\w+|reads|datasets?|maps?|models?|structures?|images?)\b[^.]{0,120}\b(deposited|available|accessible|uploaded|archived|submitted|shared|released|found|posted|hosted|stored|downloaded|obtained|accessed)\b[^.]{0,120}\b(osf\.io|Dryad|Zenodo|figshare|Figshare|OSF|Open\s+Science\s+Framework|GEO|Gene\s+Expression\s+Omnibus|SRA|Sequence\s+Read\s+Archive|ENA|European\s+Nucleotide\s+Archive|ArrayExpress|PRIDE|ProteomeXchange|MetaboLights|GenBank|DDBJ|BioProject|PDB|Protein\s+Data\s*Bank|EMDB|Electron\s+Microscopy\s+Data\s*Bank|Mendeley\s+Data|Harvard\s+Dataverse|Dataverse|ICPSR|UK\s+Data\s+Service|Synapse|OpenNeuro|repository|database\s+under|accession)\b|\b(we|authors?)\s+(have\s+)?(deposited|uploaded|archived|submitted|shared|released)\s+(\w+\s+){0,4}(data(\s*sets?)?|datasets?|sequences|reads)\b[^.]{0,80}\b(in|to|on|at|with)\b[^.]{0,40}\b(Dryad|Zenodo|figshare|OSF|GEO|SRA|ENA|ArrayExpress|PRIDE|GenBank|repository|Dataverse|Mendeley\s+Data)\b'
       unless: '^(?!.*(https?://|doi\.org/|osf\.io/))(.*?\b(up)?on\s+(reasonable\s+)?request\b|.*?\brequested\b|.*?\bfrom\s+the\s+(corresponding\s+)?authors?\b)|\bpreviously\s+published\b|(?<!\bbe\s)\b(obtained|downloaded|retrieved|collected|acquired|extracted|derived|integrated|reanaly[sz]ed|re-analy[sz]ed|sourced)\s+(from|via|through|using)\b|\b(were|was)\s+from\b|\bpublicly\s+available\s+(data|datasets?|databases?)\b'
+    # a DOI of a data repository (Dryad, Zenodo, figshare, ...) given
+    # with no data words; not when the sentence names code and no data,
+    # or in a section on code alone ("Code availability"): such DOIs
+    # often share only the analysis code
+    - name: Data in a repository or accession
+      pattern: '\bdoi\.org/10\.(5061|5281|6084|17632|7910|17605|3886)/'
+      unless: '^(?!.*(https?://|doi\.org/|osf\.io/))(.*?\b(up)?on\s+(reasonable\s+)?request\b|.*?\brequested\b|.*?\bfrom\s+the\s+(corresponding\s+)?authors?\b)|\bpreviously\s+published\b|(?<!\bbe\s)\b(obtained|downloaded|retrieved|collected|acquired|extracted|derived|integrated|reanaly[sz]ed|re-analy[sz]ed|sourced)\s+(from|via|through|using)\b|\b(were|was)\s+from\b|\bpublicly\s+available\s+(data|datasets?|databases?)\b|^(?!.*\b(data(\s*sets?)?|datasets?|raw|sequenc\w+|reads|maps?|models?|structures?|images?|materials?|files?|supplement\w*|supporting\s+information|checklists?)\b).*\b(codes?|scripts?|source\s+code|software|notebooks?|pipelines?|packages?|syntax)\b'
+      not_sections: '^(?!.*\b(data|materials?)\b).*\b(code|software)\b'
     # an accession number with words of depositing this study's data
     - name: Accession number
       pattern: '\baccession\s+(numbers?|codes?|nos?\.?|IDs?)\b[^.]{0,40}\w*\d|\b(PRJNA|PRJEB|PRJDB|PRJCA|SRP|ERP|GSE|PXD|E-MTAB-|EMD-?)\s?\d{3,}'

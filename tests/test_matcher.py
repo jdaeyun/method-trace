@@ -83,6 +83,21 @@ cases.append(sentence)
 if [(r["item"], r["use"]) for r in rows] != [("NVivo", "analysis|data_extraction")]:
     failed += 1
     print(f"NG other tools ruled out by unless: {[(r['item'], r['use']) for r in rows]}")
+# the same for a tool whose own section condition rules it out
+# (sections / not_sections are checked for the other tools too, review 13)
+for cond in ({"not_sections": r"\bData\s+analysis\b"}, {"sections": r"\bFunding\b"}):
+    sectioned_excel = {**profile, "dimensions": {**profile["dimensions"], "tools": [
+        dict(it, **cond) if it["name"] == "Excel / Spreadsheet" else it
+        for it in profile["dimensions"]["tools"]]}}
+    sentence = "Data were extracted and coded in NVivo, with notes kept in Excel."
+    rows = [r for r in search([sentence], sectioned_excel, sections=["Data analysis"],
+                              parts=["methods"])
+            if r["dimension"] == "tools"]
+    cases.append(sentence)
+    if [(r["item"], r["use"]) for r in rows] != [("NVivo", "analysis|data_extraction")]:
+        failed += 1
+        print(f"NG other tools ruled out by {list(cond)[0]}: "
+              f"{[(r['item'], r['use']) for r in rows]}")
 # pattern_if_listed and reference_pattern follow the item's case_sensitive
 from matcher import merge_uses  # noqa: E402
 th = {"name": "TH", "pattern": r"\bNOTHING\b", "reference_pattern": r"\bTHEMATIC\b",

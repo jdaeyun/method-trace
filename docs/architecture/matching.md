@@ -12,7 +12,8 @@ decisions behind these rules are in [scope.md](scope.md).
   list in the profile. `assign_use` gives tools their use. `keep_parts`
   filters rows by part. `reference_pattern` and `pattern_if_listed`
   follow the item's `case_sensitive`, like its `pattern`. Patterns are
-  compiled once (`rx` is cached), for batch runs.
+  compiled once (`rx` is cached, up to `RX_CACHE_SIZE` patterns: every
+  pattern of several profiles), for batch runs.
 - `src/paper.py` (`Paper`): the sentences of one paper for the matcher:
   texts (as matched; superscripts as plain digits), pages, sections,
   parts, headings, the sentence dicts of run.read_paper (records) and
@@ -93,8 +94,9 @@ decisions behind these rules are in [scope.md](scope.md).
   like the others, so it must be listed in `parts` to be kept. Part
   names are checked when the profile is loaded
   (profile_options.PART_NAMES), and an empty list is refused (it would
-  mean every part). An entry outside its parts is also not counted as
-  another tool named in the sentence (`named`, for tool uses).
+  mean every part). An entry outside its parts (or its sections) is
+  also not counted as another tool named in the sentence (`named`, for
+  tool uses).
   Transparency: "Funded by" is not counted in the introduction or
   discussion (other studies' funding), while "Study funded by" ("This
   work was supported by") counts in every part.
@@ -162,8 +164,9 @@ analysis) as its `use`, from its own word list (`use_vocabularies:
 around it (`use_heading_first`). `named` (other items in the sentence)
 is per dimension, so checking hits do not change tool uses; the "other
 tool in the sentence" rule (other_tools) applies to tool_uses only, and
-a tool that its own unless, near or parts rules out does not count as
-another tool. Items matched by item and use are judged once (no strict
+a tool that any condition of its own entry rules out (unless, sections,
+not_sections, parts, near; `pattern_if_listed` counts as for its own
+row) does not count as another tool: `entry_applies` decides both. Items matched by item and use are judged once (no strict
 column).
 
 Authors' contributions are read for checking only: profile

@@ -33,7 +33,6 @@ if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .matcher import load_profile
     from .paths import DEFAULT_PROFILE
     from .run import choose_items, resolve_profile
-    from .version import __version__
 else:                           # run as a script: python src/rulebook.py
     sys.path.insert(0, str(HERE))
     from errors import reported  # noqa: E402
@@ -42,7 +41,6 @@ else:                           # run as a script: python src/rulebook.py
     from matcher import load_profile  # noqa: E402
     from paths import DEFAULT_PROFILE  # noqa: E402
     from run import choose_items, resolve_profile  # noqa: E402
-    from version import __version__  # noqa: E402
 
 GROUP_TITLES = {
     "tools": "Tools, by what they were used for",

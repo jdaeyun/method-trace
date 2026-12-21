@@ -30,7 +30,14 @@ COLUMNS = ["paper_id", "file", "page", "part", "section", "dimension", "item", "
 # comes from (run.read_paper rows; row only for a whole table row)
 
 
-@functools.lru_cache(maxsize=None)
+# Patterns come from profiles only (about 270 for thematic synthesis, a
+# few dozen for the others), so the cache holds every pattern of several
+# profiles; it is bounded so that a program loading many profiles does
+# not grow it without end.
+RX_CACHE_SIZE = 4096
+
+
+@functools.lru_cache(maxsize=RX_CACHE_SIZE)
 def rx(pattern, case_sensitive=False):
     """Compiled pattern. Cached, so each pattern is compiled only once."""
     return re.compile(pattern, 0 if case_sensitive else re.IGNORECASE)
@@ -758,6 +765,39 @@ def stage_rows(paper, i, spans, sec, profile):
     return rows
 
 
+def entry_applies(paper, i, item, sec, heading, profile, listed):
+    """Whether a profile entry gives a row in sentence i: its pattern (or
+    pattern_if_listed, for listed items) matches and every condition of
+    the entry holds. Used for the item's own row and for the other items
+    named in the sentence, so both follow the same conditions."""
+    sent, headings = paper.texts[i], paper.headings
+    # unless / unless_list: the sentence gives no row for the item
+    if excluded(item, sent):
+        return False
+    # sections (per entry): only sentences in a section whose title
+    # matches ("Funding": the funder and award number alone); the
+    # heading line itself is not a statement
+    if item.get("sections") and (not rx(item["sections"]).search(sec or "")
+                                 or (headings and headings[i])):
+        return False
+    # not_sections (per entry): never in a section whose title matches
+    # (grants named in "Competing interests" are not the study's funding)
+    if item.get("not_sections") and rx(item["not_sections"]).search(sec or ""):
+        return False
+    # parts / not_parts (per entry, review 10): only in, or never in,
+    # these parts of the paper. A sentence without a part (no part
+    # information given) is kept; the part "unknown" (before the
+    # first heading that sets one) is a part like the others
+    if not in_parts(item, paper, i):
+        return False
+    if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
+            not (item.get("pattern_if_listed") and item["name"] in listed
+                 and rx(item["pattern_if_listed"],
+                        item.get("case_sensitive", False)).search(sent)):
+        return False
+    return near_ok(item, paper.texts, i, profile, paper.blocks, headings, sec or heading)
+
+
 def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, listed):
     """search(): the rows of one dimension's items in sentence i.
     listed: names of items whose pattern_if_listed applies."""
@@ -775,31 +815,7 @@ def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, lis
             rx(profile["tool_definition_pattern"]).search(sent):
         items = []
     for item in items:
-        # unless / unless_list: the sentence gives no row for the item
-        if excluded(item, sent):
-            continue
-        # sections (per entry): only sentences in a section whose title
-        # matches ("Funding": the funder and award number alone); the
-        # heading line itself is not a statement
-        if item.get("sections") and (not rx(item["sections"]).search(sec or "")
-                                     or (headings and headings[i])):
-            continue
-        # not_sections (per entry): never in a section whose title matches
-        # (grants named in "Competing interests" are not the study's funding)
-        if item.get("not_sections") and rx(item["not_sections"]).search(sec or ""):
-            continue
-        # parts / not_parts (per entry, review 10): only in, or never in,
-        # these parts of the paper. A sentence without a part (no part
-        # information given) is kept; the part "unknown" (before the
-        # first heading that sets one) is a part like the others
-        if not in_parts(item, paper, i):
-            continue
-        if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
-                not (item.get("pattern_if_listed") and item["name"] in listed
-                     and rx(item["pattern_if_listed"],
-                            item.get("case_sensitive", False)).search(sent)):
-            continue
-        if not near_ok(item, sentences, i, profile, blocks, headings, sec or heading):
+        if not entry_applies(paper, i, item, sec, heading, profile, listed):
             continue
         source = item["pattern"]
         # (an item listed twice: only the entry that has it)
@@ -820,13 +836,9 @@ def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, lis
                 if named is None:
                     # which items of this dimension (tools) are
                     # named in this sentence
-                    named = {
-                        it["name"] for it in items
-                        if rx(it["pattern"], it.get("case_sensitive", False)).search(sent)
-                        and not excluded(it, sent)
-                        and in_parts(it, paper, i)
-                        and near_ok(it, sentences, i, profile, blocks, headings,
-                                    sec or heading)}
+                    # (every condition of the entry, as for the item's own row)
+                    named = {it["name"] for it in items
+                             if entry_applies(paper, i, it, sec, heading, profile, listed)}
                 uses.append(assign_use(sentences, i, clause_span, m.span(),
                                        sec or heading, profile, blocks,
                                        # (tools only: two checks in one

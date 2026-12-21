@@ -35,15 +35,16 @@ references and footnotes are smaller).
 pypdfium2 is imported here, inside the functions, like in pdf_text.
 """
 import bisect
-import contextlib
 import ctypes
 import re
 from collections import Counter
 
 if __package__:
     from .pdf_doc import opened
+    from .section_names import common_part
 else:
     from pdf_doc import opened
+    from section_names import common_part
 
 CAPTION_START = re.compile(
     r"^(Table|TABLE|Figure|FIGURE|Fig\.?)\s*([A-Z]?\d+)"
@@ -292,10 +293,6 @@ def _back_matter_cut(textpage, chars, letters, head_font, text):
     letters before the first change of font are a back-matter title
     ("Funding This study was funded by ...", "Acknowledgements We
     thank ...", Springer) and the text after it starts with a capital."""
-    if __package__:     # pdf_text imports this module through pdf_doc
-        from .pdf_text import common_part
-    else:
-        from pdf_text import common_part
     change = next((k for k in letters if char_font(textpage, chars[k][5]) != head_font), None)
     if change is None or not chars[change][0].isupper():
         return None
@@ -940,9 +937,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
     in order by XY-cut (xy_order) instead of pdfium's order.
     superscripts: raised digits of the running text become superscript
     digits (superscript_text). path: a file or an open pdf_doc.PdfDoc."""
-    stack = contextlib.ExitStack()
-    doc = stack.enter_context(opened(path))
-    try:
+    with opened(path) as doc:
         pages = [doc.page(n) for n in range(len(doc))]
         all_lines = [doc.lines(n) for n in range(len(doc))]
         body = body_size(all_lines)
@@ -980,5 +975,3 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                         fl["label"] = f"Table (no caption, page {n})"
                 floats.append(fl)
         return texts, floats, styles
-    finally:
-        stack.close()

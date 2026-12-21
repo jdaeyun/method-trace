@@ -84,6 +84,18 @@ with tempfile.TemporaryDirectory() as tmp:
           and items_label(tmp / "mine.yaml") == str(tmp / "mine.yaml"))
     check("items_for_output: no papers.csv, the default",
           items_for_output(None, tmp / "none.csv")[1] == "default")
+    # a recorded items path not found from here: the message says where it
+    # came from and how to give another (review 15)
+    from errors import MethodTraceError  # noqa: E402
+    (tmp / "rec_papers.csv").write_text("paper_id,items_file\np1,my/items.yaml\n",
+                                        encoding="utf-8")
+    try:
+        items_for_output(None, tmp / "rec_papers.csv")
+        _msg = ""
+    except MethodTraceError as _e:
+        _msg = str(_e)
+    check("items_for_output: a recorded file not found names papers.csv and --items",
+          "rec_papers.csv" in _msg and "--items" in _msg, _msg)
     with open(tmp / "out" / "paper_item_table.csv", encoding="utf-8-sig") as f:
         table = {r["paper_id"]: r for r in csv.DictReader(f)}
     differ = [(p["id"], r["column"]) for p in data["papers"] for r in p["results"]

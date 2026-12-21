@@ -100,5 +100,15 @@ def items_for_output(given, papers_csv, default=None):
                       f"{given}: items and tiers may not match.", file=sys.stderr)
         return path, "given"
     if recorded:
-        return items_file(recorded), "recorded"
+        path = resolve_items(recorded)
+        if path is None:
+            try:
+                from .errors import MethodTraceError
+            except ImportError:
+                from errors import MethodTraceError
+            raise MethodTraceError(
+                f"The items file {recorded} recorded in {papers_csv} (items_file) was not "
+                "found from here (a path is read from where the command runs): give it "
+                "with --items.")
+        return path, "recorded"
     return Path(default or DEFAULT_ITEMS), "default"

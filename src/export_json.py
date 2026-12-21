@@ -12,7 +12,7 @@ BATCH_FOLDER is the output folder of src/batch.py (papers.csv,
 item_tiers.csv, hits/, and values.csv when the profile takes values out). The judgement is made again from the hits with
 the rule of src/judge.py, so it is the same as in paper_item_table.csv,
 and each judgement points to the hit rows behind it. Items with
-`supplements: true` (PRISMA) also count supplement_hits/ (batch
+`supplements: true` (e.g. PRISMA, ENTREQ) also count supplement_hits/ (batch
 --supplements) rows with supplement_cue "yes", as the batch does; those rows are added to the
 evidence with part "supplement" and the file name in section.
 
@@ -82,8 +82,11 @@ VALUE_FIELDS = ("relation", "value", "lower", "upper", "unit", "raw", "source", 
                 "row", "col", "row_label")
 # the browser viewer: viewer/ next to src/ (repository), or
 # methodtrace/viewer/ (installed with pipx / pip)
-VIEWER = next((p for p in (HERE.parent / "viewer" / "index.html",
-                           HERE / "viewer" / "index.html") if p.exists()),
+# the installed folder first (methodtrace/viewer/), as in paths.py:
+# installed, HERE.parent is site-packages, where another package could
+# have a viewer/ of its own
+VIEWER = next((p for p in (HERE / "viewer" / "index.html",
+                           HERE.parent / "viewer" / "index.html") if p.exists()),
               HERE.parent / "viewer" / "index.html")
 
 

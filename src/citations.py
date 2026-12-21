@@ -19,10 +19,10 @@ In an author-year PDF only `pattern` is used.
 import re
 
 if __package__:
-    from .matcher import clauses, excluded, hit_row, match_fields, near_ok, rx
+    from .matcher import clauses, excluded, hit_row, in_scope, match_fields, near_ok, rx
     from .profile_options import scope_rule
 else:
-    from matcher import clauses, excluded, hit_row, match_fields, near_ok, rx
+    from matcher import clauses, excluded, hit_row, in_scope, match_fields, near_ok, rx
     from profile_options import scope_rule
 
 # Numbers in square brackets: "[37]", "[12, 37]", "[30-38]", "[[39], p326]"
@@ -202,6 +202,9 @@ def citation_rows(paper, profile, existing=(), keep=None):
                 if found is None:
                     continue
                 sec = paper.section(i)
+                # as in search(): the entry's sections and parts
+                if not in_scope(paper, i, item, sec):
+                    continue
                 if not near_ok(item, sentences, i, profile, paper.blocks, paper.headings, sec):
                     continue
                 rows.append(_citation_row(paper, i, profile, sec, item, dimension, found))

@@ -255,6 +255,14 @@ r_ref = {(r["group"]): r for r in _rates(tab2, ["stage_3"], g2, acc2, draws=300,
 check("rates: reference papers counted and noted",
       r_ref["all"]["reference_papers"] == 20 and "20 papers counted" in r_ref["all"]["note"],
       r_ref["all"])
+# a judged paper the batch could not read is left out of the reference
+# count too, so reference_papers never exceeds papers (review 15)
+tab2u = [dict(r, stage_3="") if r["paper_id"] in ("p0", "p1") else r for r in tab2]
+r_unread = {(r["group"]): r for r in _rates(tab2u, ["stage_3"], g2, acc2, draws=300,
+                                             reference=ref2)}
+check("rates: unread judged papers not counted by their reference value",
+      r_unread["all"]["papers"] == 198 and r_unread["all"]["reference_papers"] == 18,
+      r_unread["all"])
 r_plain = {(r["group"]): r for r in _rates(tab2, ["stage_3"], g2, acc2, draws=300)}
 check("rates: without reference the old numbers",
       r_plain["all"]["corrected_rate"] == fmt(corrected(0.6, 40 / 42, 57 / 58))
@@ -497,7 +505,8 @@ _rows_d, _head_d, _ = dsl_rows([dict(paper_id="P1", a="1")], ["a"], {"P1": {"a":
                                {"P1": dict(paper_id="P1", sample_prob="0.5", a="x", year="2020")},
                                prob_column="sample_prob")
 check("dsl: --papers columns named like ours are not repeated or written over",
-      _head_d == ["paper_id", "labelled", "sample_prob", "a", "a_labelled", "a_pred", "year"]
+      _head_d == ["paper_id", "labelled", "sample_prob", "a", "a_labelled", "a_sample_prob",
+                  "a_pred", "year"]
       and _rows_d[0]["a"] == "1" and _rows_d[0]["sample_prob"] == "0.5", (_head_d, _rows_d))
 # DSL: papers the tool could not read are left out (as in PPI and the
 # rates), sample_prob counts the papers read, and a judged paper without
@@ -511,11 +520,56 @@ check("dsl: unread papers left out, sample_prob over the papers read",
       in _note_u, (_rows_u, _note_u))
 check("dsl: a judged paper without a yes / no has COL_labelled 0",
       [(r["labelled"], r["a_labelled"]) for r in _rows_u] == [(1, 1), (1, 0), (0, 0)], _rows_u)
-_rows_s, _, _note_s = dsl_rows(_tab, ["a"], {"P1": {"a": "1"}},
+_rows_s, _, _note_s = dsl_rows(_tab, ["a"], {"P1": {"a": "1"}, "P4": {"a": "1"}},
                                strata={"P1": "2020", "P2": "2020", "P3": "2021", "P4": "2021"})
 check("dsl: sample_prob per stratum (judged / read papers of the stratum)",
-      [r["sample_prob"] for r in _rows_s] == [0.5, 0.5, 0.0] and "per stratum" in _note_s,
+      [r["sample_prob"] for r in _rows_s] == [0.5, 0.5, 1.0] and "per stratum" in _note_s,
       (_rows_s, _note_s))
+# a stratum (or the whole table) with no judged paper would get
+# sample_prob 0, which a design-based estimator divides by: refused
+# (review 15)
+for _kw in (dict(strata={"P1": "2020", "P2": "2020", "P3": "2021", "P4": "2021"}), {}):
+    try:
+        dsl_rows(_tab, ["a"], {"P1": {"a": "1"}} if _kw else {"P3": {"a": "1"}}, **_kw)
+        _refused = False
+    except ValueError:
+        _refused = True
+    check(f"dsl: no judged paper {'in a stratum' if _kw else 'among the papers read'} refused",
+          _refused)
+# COL_sample_prob: a judged paper with unclear / n/a for a column lowers
+# that column's chance of a value (review 15): 4 of 8 papers judged, one
+# of them unclear for a -> a_sample_prob 0.5 x 3/4; b judged on all 4
+_tab8 = [dict(paper_id=f"Q{k}", a="1", b="0") for k in range(8)]
+_ref8 = {f"Q{k}": {"a": "1" if k else "", "b": "1"} for k in range(4)}
+_rows8, _, _note8 = dsl_rows(_tab8, ["a", "b"], _ref8)
+check("dsl: COL_sample_prob = sample_prob x share of judged papers with a yes / no",
+      {r["a_sample_prob"] for r in _rows8} == {0.375} and {r["b_sample_prob"] for r in _rows8}
+      == {0.5} and "COL_sample_prob" in _note8, (_rows8[0], _note8))
+_rows9, _, _note9 = dsl_rows(_tab8, ["a", "b"], {k: {"a": "", "b": "1"} for k in _ref8})
+check("dsl: a column with no yes / no gets an empty COL_sample_prob and a note",
+      {r["a_sample_prob"] for r in _rows9} == {""} and "for a" in _note9, _note9)
+# stratified PPI (review 15): the strata's estimates are weighted before
+# they are kept within 0 and 1. Stratum A's estimate is -0.2 (the tool
+# finds the item in 3 judged papers, 1 right, and in no other paper);
+# stratum B's is 0.3; equal weights give 0.05, not (0 + 0.3) / 2
+from ppi import ppi_mean as _pm, ppi_stratified as _ps  # noqa: E402
+_a = ([(1, 1)] + [(0, 1)] * 2 + [(0, 0)] * 7, [0] * 40)
+_b = ([(1, 1)] * 3 + [(0, 0)] * 7, [1] * 12 + [0] * 28)
+_ea, _eb, _es = _pm(*_a), _pm(*_b), _ps([_a, _b])
+check("ppi strata: weighted before clipping",
+      abs(_ea["raw_rate"] + 0.2) < 1e-9 and _ea["rate"] == 0.0
+      and abs(_es["rate"] - (_ea["raw_rate"] + _eb["raw_rate"]) / 2) < 1e-9
+      and not _es["clamped"], (_ea["raw_rate"], _eb["raw_rate"], _es["rate"]))
+# a stratum with no paper read has weight 0: left out, not "too few judged"
+_one = _ps([_b, ([], [])])
+check("ppi strata: an empty stratum is left out (one left: the plain estimate)",
+      _one is not None and _one["rate"] == _eb["rate"] and "strata" not in _one, _one)
+# the few-minority warning looks at each stratum: 2 positives in each of
+# two strata (4 pooled, 2 per stratum) and 3 in each (6 pooled, but 3 per
+# stratum: still too few)
+_c = ([(1, 1)] * 3 + [(0, 0)] * 9, [1] * 10 + [0] * 30)
+check("ppi strata: minority is the smallest stratum's",
+      _ps([_c, _c])["minority"] == 3 and _pm(_c[0] * 2, _c[1] * 2)["minority"] == 6)
 # stratified PPI: equal numbers judged in a small and a large stratum
 # with different rates; the pooled estimate leans to the small stratum,
 # the stratified one does not (review 14)
@@ -610,6 +664,23 @@ with tempfile.TemporaryDirectory() as _d:
             check(f"dsl: refused ({_want})", False)
         except MethodTraceError as _e:
             check(f"dsl: refused ({_want})", _want in str(_e), str(_e))
+    # --dsl with --strata and --sample-prob: both set sample_prob, refused;
+    # --sample-prob-column is checked on the papers read only (review 15)
+    try:
+        make_map(_d / "t.csv", _d / "o6", papers_path=_d / "p.csv", reference_path=_d / "r.csv",
+                 dsl=True, items_path=None, strata_column="year", sample_prob=0.5)
+        check("dsl: --strata with --sample-prob refused", False)
+    except MethodTraceError as _e:
+        check("dsl: --strata with --sample-prob refused", "not both" in str(_e), str(_e))
+    _write(_d / "t7.csv", [dict(paper_id=f"P{i}", a="" if i == 1 else str(i % 2))
+                           for i in range(60)], ["paper_id", "a"])
+    _write(_d / "p7.csv", [dict(paper_id=f"P{i}", prob="" if i == 1 else "0.25")
+                           for i in range(60)], ["paper_id", "prob"])
+    make_map(_d / "t7.csv", _d / "o7", papers_path=_d / "p7.csv", reference_path=_d / "r.csv",
+             dsl=True, items_path=None, sample_prob_column="prob")
+    _dsl7 = list(csv.DictReader(open(_d / "o7" / "dsl_input.csv", encoding="utf-8-sig")))
+    check("dsl: an unread paper needs no sample probability (it is left out)",
+          len(_dsl7) == 59 and "P1" not in {r["paper_id"] for r in _dsl7}, len(_dsl7))
     from paths import items_file  # noqa: E402
     try:
         items_file("items_nonexistent")

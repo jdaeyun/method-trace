@@ -464,6 +464,32 @@ check("pair errors: avoided errors flagged two-sided",
       (pe["tool_both"], pe["tool_both_expected"]) == (0, "5.00") and float(pe["p_two_sided"]) < 0.001,
       pe)
 
+# an unknown items name: the message lists the bundled ones (review 15)
+from make_workbook import main as workbook_main  # noqa: E402
+try:
+    workbook_main([str(Path(tempfile.gettempdir()) / "never.xlsx"), "p1", "--items", "items_nope"])
+    _msg = ""
+except SystemExit as _e:
+    _msg = str(_e)
+check("workbook: unknown items name lists the bundled ones", "items_ts" in _msg, _msg)
+
+# ids: an exact id first, then a suffix (as read_hits), review 15
+import tempfile as _tf  # noqa: E402
+from compare import read_groups, unreadable  # noqa: E402
+with _tf.TemporaryDirectory() as _d:
+    _g = Path(_d) / "g.csv"
+    _g.write_text("paper_id,year\npaper-1,2016\nsub-paper-1,2020\nrun-paper-2,2018\n",
+                  encoding="utf-8")
+    _groups = read_groups(_g, "year", ["paper-1", "paper-2"])
+    _pc = Path(_d) / "papers.csv"
+    _pc.write_text("paper_id,error\npaper-1,\nsub-paper-1,no text\nrun-paper-2,no text\n",
+                   encoding="utf-8")
+    _bad = unreadable(_pc, {"paper-1": [], "paper-2": []})
+check("read_groups: exact id wins over a longer id ending with it",
+      _groups == {"paper-1": "2016", "paper-2": "2018"}, _groups)
+check("unreadable: an unread 'sub-paper-1' does not make 'paper-1' unread",
+      _bad == ["paper-2"], _bad)
+
 # Se / Sp by group (compare --by): 40 yes and 40 no papers in each of
 # two years; the tool finds x in 36 of 40 yes papers of 2016 but only 20
 # of 40 in 2020, and never in a no paper

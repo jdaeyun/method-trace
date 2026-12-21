@@ -2,7 +2,7 @@
 
 Usage:
     python corpus/make_split.py SCREENING.xlsx OUT.csv [--tuning N]
-        [--workbook TUNING.xlsx]
+        [--workbook TUNING.xlsx] [--items ITEMS]
     python corpus/make_split.py --from-split SPLIT.csv --set evaluation
         --workbook EVALUATION.xlsx
 
@@ -22,6 +22,9 @@ which Git ignores.
 With --from-split, nothing is split: the workbook is made for one set
 (--set) of a split written earlier. Papers marked in the column
 excluded_after_split are left out.
+
+The workbook has the thematic synthesis items (items_ts) unless --items
+names another items file (a bundled name or a path).
 """
 import argparse
 import csv
@@ -32,7 +35,9 @@ from openpyxl import load_workbook
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "annotation"))
+sys.path.insert(0, str(ROOT / "src"))
 from make_workbook import make_workbook  # noqa: E402
+from paths import items_file  # noqa: E402
 
 FIELDS = ["rank", "pmcid", "year", "set", "title", "synthesised_data", "name_strength",
           "main_analysis", "name_where", "inclusion_basis", "excluded_after_split"]
@@ -69,8 +74,8 @@ def from_split(path, which):
             and not (r.get("excluded_after_split") or "").strip()]
 
 
-def write_workbook(path, rows):
-    n = make_workbook(path, [r["pmcid"] for r in rows],
+def write_workbook(path, rows, items="items_ts"):
+    n = make_workbook(path, [r["pmcid"] for r in rows], items_path=items_file(items),
                       notes={r["pmcid"]: note_of(r) for r in rows})
     print(f"Wrote {path}: {len(rows)} papers, {n} rows to fill.")
 
@@ -81,6 +86,8 @@ def main(argv=None):
     ap.add_argument("out", nargs="?")
     ap.add_argument("--tuning", type=int, default=20)
     ap.add_argument("--workbook")
+    ap.add_argument("--items", default="items_ts",
+                    help="items file of the workbook (default: %(default)s)")
     ap.add_argument("--from-split", help="a split CSV written earlier")
     ap.add_argument("--set", choices=["tuning", "evaluation"], default="tuning")
     a = ap.parse_args(argv)
@@ -90,7 +97,7 @@ def main(argv=None):
         rows = from_split(a.from_split, a.set)
         if not rows:
             sys.exit(f"No {a.set} papers in {a.from_split}.")
-        write_workbook(a.workbook, rows)
+        write_workbook(a.workbook, rows, a.items)
         return
     if not (a.screening and a.out):
         ap.error("give SCREENING.xlsx and OUT.csv, or --from-split")
@@ -110,7 +117,7 @@ def main(argv=None):
     print(f"{len(rows)} included: {len(tuning)} tuning, "
           f"{len(rows) - len(tuning)} evaluation{ranks}.")
     if a.workbook and tuning:
-        write_workbook(a.workbook, tuning)
+        write_workbook(a.workbook, tuning, a.items)
 
 
 if __name__ == "__main__":

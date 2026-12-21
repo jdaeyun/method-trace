@@ -338,10 +338,18 @@ def clause_span_at(sent, spans, pos):
     return next(((s, e) for s, e in spans if s <= pos < e), (0, len(sent)))
 
 
+# the part of every sentence of a supplementary file (src/supplements.py)
+SUPPLEMENT_PART = "supplement"
+
+
 def in_parts(item, paper, i):
     """Whether sentence i may give a hit of this entry by its parts /
-    not_parts: True when the paper has no part information."""
+    not_parts: True when the paper has no part information, and in a
+    supplementary file, which has no parts of a paper (as
+    judge.supplement_item leaves the item's parts out there)."""
     part = paper.parts[i] if paper.parts else None
+    if part == SUPPLEMENT_PART:
+        return True
     return not (part and ((item.get("parts") and part not in item["parts"])
                           or (item.get("not_parts") and part in item["not_parts"])))
 
@@ -770,10 +778,25 @@ def entry_applies(paper, i, item, sec, heading, profile, listed):
     pattern_if_listed, for listed items) matches and every condition of
     the entry holds. Used for the item's own row and for the other items
     named in the sentence, so both follow the same conditions."""
-    sent, headings = paper.texts[i], paper.headings
+    sent = paper.texts[i]
     # unless / unless_list: the sentence gives no row for the item
     if excluded(item, sent):
         return False
+    if not in_scope(paper, i, item, sec):
+        return False
+    if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
+            not (item.get("pattern_if_listed") and item["name"] in listed
+                 and rx(item["pattern_if_listed"],
+                        item.get("case_sensitive", False)).search(sent)):
+        return False
+    return near_ok(item, paper.texts, i, profile, paper.blocks, paper.headings, sec or heading)
+
+
+def in_scope(paper, i, item, sec):
+    """Whether sentence i (in section sec) is where the entry may give a
+    row: its sections, not_sections, parts and not_parts. Used for rows by
+    name (entry_applies) and by citation (citations.citation_rows)."""
+    headings = paper.headings
     # sections (per entry): only sentences in a section whose title
     # matches ("Funding": the funder and award number alone); the
     # heading line itself is not a statement
@@ -788,14 +811,7 @@ def entry_applies(paper, i, item, sec, heading, profile, listed):
     # these parts of the paper. A sentence without a part (no part
     # information given) is kept; the part "unknown" (before the
     # first heading that sets one) is a part like the others
-    if not in_parts(item, paper, i):
-        return False
-    if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
-            not (item.get("pattern_if_listed") and item["name"] in listed
-                 and rx(item["pattern_if_listed"],
-                        item.get("case_sensitive", False)).search(sent)):
-        return False
-    return near_ok(item, paper.texts, i, profile, paper.blocks, headings, sec or heading)
+    return in_parts(item, paper, i)
 
 
 def dimension_rows(paper, i, spans, sec, heading, profile, dimension, items, listed):

@@ -295,5 +295,23 @@ with tempfile.TemporaryDirectory() as d:
         check("a part within the limit is read",
               len(read_part(z, "word/document.xml", limit=10000)) == 5007)
 
+# a supplementary file has no parts of a paper: an entry's parts do not
+# keep its rows out there (review 15; judge.supplement_item does the same)
+import copy  # noqa: E402
+from matcher import search  # noqa: E402
+from paper import Paper  # noqa: E402
+_prof = load_profile(ROOT / "config/profiles/transparency.yaml")
+_prof = copy.deepcopy(_prof)
+for _items in _prof["dimensions"].values():
+    for _e in _items:
+        if isinstance(_e, dict):
+            _e["parts"] = ["back_matter"]
+_supp = Paper.from_records([dict(sentence="This work was funded by the Example Trust (grant 12).",
+                                 page="", part="supplement", section="", is_heading=False)])
+_main = Paper.from_records([dict(sentence="This work was funded by the Example Trust (grant 12).",
+                                 page="", part="methods", section="", is_heading=False)])
+check("supplement sentences pass an entry's parts", bool(search(_supp, _prof))
+      and not search(_main, _prof), (search(_supp, _prof), search(_main, _prof)))
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

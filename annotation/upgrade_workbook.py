@@ -154,8 +154,6 @@ def main(argv=None):
                          "(default: %(default)s)")
     args = ap.parse_args(argv)
     args.items = items_file(args.items)
-    if not Path(args.items).is_file():
-        sys.exit(f"Items file not found: {args.items}.")
     try:
         copied, changed, added, dropped = upgrade(args.old, args.new, items_path=args.items,
                                                   drop=args.drop)

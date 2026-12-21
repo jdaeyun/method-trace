@@ -178,6 +178,27 @@ with tempfile.TemporaryDirectory() as tmp:
     ap_rows = list(csv.DictReader(open(tmp / "out4" / "papers.csv", encoding="utf-8-sig")))
     check("papers.csv says all_parts", all(r["all_parts"] == "yes" for r in ap_rows), ap_rows)
 
+# the summary line: "hits come only from the part before the first
+# heading" holds for a profile that reads the Methods alone, not for one
+# that reads the whole paper (review 15)
+import contextlib as _cl  # noqa: E402
+import io as _io  # noqa: E402
+from batch import main as batch_main  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    tmp = Path(d)
+    (tmp / "paper_b.nxml").write_text(NO_METHODS, encoding="utf-8")
+    said = {}
+    for prof in ("thematic_synthesis", "transparency"):
+        buf = _io.StringIO()
+        with _cl.redirect_stdout(buf), _cl.redirect_stderr(_io.StringIO()):
+            batch_main([prof, str(tmp / "paper_b.nxml"), "--out",
+                        str(tmp / ("out_" + prof))])
+        said[prof] = buf.getvalue()
+check("batch summary: the Methods-only warning only for a Methods-only profile",
+      "before the first heading" in said["thematic_synthesis"]
+      and "1 without a Methods heading" in said["transparency"]
+      and "before the first heading" not in said["transparency"], said)
+
 check("methods_words counts hyphenated words once",
       methods_words([dict(part="methods", sentence="Line-by-line coding was done.")]) == 4)
 

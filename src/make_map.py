@@ -184,9 +184,12 @@ def person_items(items_path):
 
 def group_counts(pids, rows_by_id, column, reference):
     """(reference positives, papers with a reference value, tool positives,
-    papers with only the tool's value) for one column in one group."""
+    papers with only the tool's value) for one column in one group, over
+    the papers the tool could read (a judged paper the batch could not
+    read is left out, as in the raw rate, PPI and DSL)."""
     known = [reference[p][column] for p in pids
-             if reference.get(p, {}).get(column) in ("0", "1")]
+             if rows_by_id[p][column] in ("0", "1")
+             and reference.get(p, {}).get(column) in ("0", "1")]
     tool = [rows_by_id[p][column] for p in pids
             if rows_by_id[p][column] in ("0", "1")
             and reference.get(p, {}).get(column) not in ("0", "1")]
@@ -508,9 +511,12 @@ def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset
                                  "counted as unjudged (assumed missing at random)")
                 if est["clamped"]:
                     notes.append("the estimate fell outside 0 and 1 and was set to the nearer end")
-                minority = min(sum(a for a, _ in labelled), len(labelled) - sum(a for a, _ in labelled))
+                # with strata, the smallest of the strata (each has its
+                # own normal interval), not the pooled count
+                minority = est["minority"]
                 if 0 < minority < FEW_MINORITY:
-                    notes.append(f"fewer than {FEW_MINORITY} judged papers with (or without) the item: "
+                    notes.append(f"fewer than {FEW_MINORITY} judged papers with (or without) the item"
+                                 f"{' in a stratum' if est.get('strata') else ''}: "
                                  "the interval may be too narrow; judge more papers")
                 if est["wilson"] and est.get("strata"):
                     notes.append("in a stratum every judged paper has the same reference "
@@ -664,7 +670,8 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
         if accuracy_path and any(r.get("all_parts") == "yes" for r in rows):
             raise MethodTraceError("--accuracy cannot be used with a batch run made with "
                                    "--all-parts (papers.csv all_parts = yes): the measured error "
-                                   "is for hits from the Methods part only")
+                                   "is for hits from the parts the profile reads "
+                                   "(include_parts) only")
     accuracy = load_accuracy(accuracy_path) if accuracy_path else None
     columns = item_columns(table, strict)
     out = Path(out)
@@ -689,14 +696,18 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
         if sample_prob_column not in next(iter(meta.values())):
             raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: not a column "
                                    f"of {papers_path}")
-        bad = [r["paper_id"] for r in table
-               if not _probability(meta.get(r["paper_id"], {}).get(sample_prob_column))]
+        # only the papers the tool could read go into dsl_input.csv
+        bad = [r["paper_id"] for r in table if any(r.get(c) in ("0", "1") for c in columns)
+               and not _probability(meta.get(r["paper_id"], {}).get(sample_prob_column))]
         if dsl and bad:
             raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: no number above 0 "
                                    f"and at most 1 for {len(bad)} papers (e.g. {bad[0]})")
     groups = groups_of(table, meta, by)
     if strata_column and not (ppi or dsl):
         raise MethodTraceError("--strata is used with --ppi or --dsl")
+    if strata_column and dsl and (sample_prob is not None or sample_prob_column):
+        raise MethodTraceError("--dsl: give --strata or --sample-prob / --sample-prob-column, "
+                               "not both (each sets sample_prob)")
     strata = strata_of(table, meta, strata_column)
     if ppi:
         write(out / "rates_ppi.csv",
@@ -707,8 +718,11 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                   "table's papers; give --strata COLUMN if they were drawn by strata (e.g. the "
                   "same number per year)", file=sys.stderr)
     if dsl:
-        rows, header, note = dsl_rows(table, columns, reference, meta, sample_prob,
-                                      sample_prob_column, strata)
+        try:
+            rows, header, note = dsl_rows(table, columns, reference, meta, sample_prob,
+                                          sample_prob_column, strata)
+        except ValueError as e:
+            raise MethodTraceError(f"--dsl: {e}") from None
         write(out / "dsl_input.csv", rows, header)
         print(f"dsl_input.csv: {note}.", file=sys.stderr)
     rate_rows = rates(table, columns, groups, accuracy, seed, draws, person, reference)

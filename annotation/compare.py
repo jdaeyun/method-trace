@@ -148,8 +148,12 @@ def unreadable(papers_csv, hits):
         rows = list(csv.DictReader(f))
     if rows and not {"paper_id", "error"} <= set(rows[0]):
         raise SystemExit(f"{papers_csv} has no paper_id / error columns (batch papers.csv)")
+    ids = {r["paper_id"] for r in rows}
     bad = {r["paper_id"] for r in rows if r["error"].strip()}
-    return sorted(p for p in hits if p in bad or any(b.endswith("-" + p) for b in bad))
+    # an exact id first: "sub-paper-1" unread does not make "paper-1" unread
+    # when papers.csv has "paper-1" too (as in read_hits)
+    return sorted(p for p in hits
+                  if (p in bad if p in ids else any(b.endswith("-" + p) for b in bad)))
 
 
 def score(counts):
@@ -216,18 +220,25 @@ def newcombe(k1, n1, k2, n2):
 
 def read_groups(path, column, papers):
     """{workbook paper id: group} from column of the CSV at path, its ids
-    linked as in read_hits (the same id, or one ending with "-" + the
-    workbook id). Papers with an empty value get "(empty)"."""
+    linked as in read_hits (the same id, or, when no row has the same id,
+    one ending with "-" + the workbook id). Papers with an empty value get
+    "(empty)"."""
     with open(path, encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
     if not rows or not {"paper_id", column} <= set(rows[0]):
         raise SystemExit(f"{path} has no paper_id / {column} columns")
+    values = {row["paper_id"].strip(): row[column].strip() or "(empty)" for row in rows}
     out = {}
-    for row in rows:
-        gid, value = row["paper_id"].strip(), row[column].strip() or "(empty)"
-        for p in papers:
-            if gid == p or gid.endswith("-" + p):
-                out[p] = value
+    for p in papers:
+        if p in values:
+            out[p] = values[p]
+            continue
+        found = sorted(g for g in values if g.endswith("-" + p))
+        if len({values[g] for g in found}) > 1:
+            raise SystemExit(f"{path}: {', '.join(found)} all link to paper {p} with "
+                             "different values; rename them to the paper id")
+        if found:
+            out[p] = values[found[0]]
     return out
 
 

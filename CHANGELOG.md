@@ -7,6 +7,38 @@ versions.
 
 ## Unreleased
 
+- Review of December 2026 (software; no rule changed, check-set output
+  unchanged):
+  - `corpus/make_split.py --workbook` made a workbook with the
+    transparency items after the default changed; it now uses the
+    thematic synthesis items (`--items` for another).
+  - `map --dsl`: a stratum, or a table, with no judged paper is refused
+    (its `sample_prob` would be 0); `--strata` with `--sample-prob` or
+    `--sample-prob-column` is refused (both set `sample_prob`);
+    `--sample-prob-column` is checked only on the papers read; new
+    column `COLUMN_sample_prob` per item (`sample_prob` times the share
+    of judged papers with a yes / no for it), for items some judged
+    papers have as unclear or n/a.
+  - `map --ppi --strata`: the strata's rates are weighted before they
+    are kept within 0 and 1; a stratum whose papers were all unread is
+    left out instead of giving no rate; the note on few judged papers
+    with the item looks at each stratum.
+  - `rates.csv` with `--reference`: a judged paper the batch could not
+    read is no longer counted by its reference value (`reference_papers`
+    could exceed `papers`).
+  - `compare`: `--groups` and `--papers` link an id exactly first, as
+    the hits files are ("sub-paper-1" no longer stands for "paper-1").
+  - The batch summary, the viewer and two error messages no longer
+    speak of the Methods only for profiles that read the whole paper.
+  - An entry's `parts` no longer keeps its rows out of supplementary
+    files (as for the item's parts), and rows by citation follow the
+    entry's `sections`, `not_sections`, `parts` and `not_parts`, as rows
+    by name do. No bundled profile uses these together, so no output
+    changed.
+  - `workbook` / `upgrade-workbook` with an unknown items name list the
+    bundled ones; a recorded items file not found says it came from
+    papers.csv; `export` looks for the viewer in the installed folder
+    first.
 - Map, PPI and DSL (December 2026): `map --strata COLUMN` (with
   `--ppi` or `--dsl`) for a judged sample drawn within groups (for
   example the same number of papers per year): PPI++ is estimated in

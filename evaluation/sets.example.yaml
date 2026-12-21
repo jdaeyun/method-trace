@@ -3,7 +3,9 @@
 # and outputs are not committed) and change the paths. Paths are read
 # relative to the folder of this file.
 
-# profile: ../method-trace/config/profiles/thematic_synthesis.yaml   # default: the repository's
+# a profile YAML or a bundled name; default: transparency (the bundled one).
+# compare uses the items file the profile names.
+profile: thematic_synthesis
 
 sets:
   # annotated sets: papers + the filled reference-standard workbook

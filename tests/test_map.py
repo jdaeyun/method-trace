@@ -231,7 +231,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("person_decides item: co-occurrence not corrected",
           not pp[0]["corrected_share_both"] and pp[0]["tier_a"] == "person", pp[0])
     import make_map as mm
-    ids = mm.person_items(mm.DEFAULT_ITEMS)
+    ids = mm.person_items(ROOT / "annotation" / "items_ts.yaml")
     check("items file: check_analysis_checked and q_reflexivity are person_decides",
           {"check_analysis_checked", "q_reflexivity"} <= ids, ids)
 

@@ -1,7 +1,7 @@
 # Items for the transparency profile (draft), for a comparison with rtransparency on a
 # blind sample: each indicator is about the paper's own study, and the
 # whole paper is read (back matter and front-matter notes included).
-# Fields as in annotation/items.yaml. The word lists are in
+# Fields as in annotation/items_ts.yaml. The word lists are in
 # config/profiles/transparency.yaml.
 version: "0.2.0"
 

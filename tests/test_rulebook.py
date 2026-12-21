@@ -11,7 +11,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / "config" / "profiles" / "thematic_synthesis.yaml"
-ITEMS = ROOT / "annotation" / "items.yaml"
+ITEMS = ROOT / "annotation" / "items_ts.yaml"
 checks = []
 
 
@@ -103,7 +103,7 @@ check("every active item finds its rules", "Nothing in the profile matches" not 
 check("retired items are left out", "cites_thomas_harden" not in book)
 
 saved = (ROOT / "docs" / "rulebook_ts.md").read_text(encoding="utf-8")
-check("docs/rulebook_ts.md is up to date (python src/rulebook.py --out docs/rulebook_ts.md)",
+check("docs/rulebook_ts.md is up to date (python src/rulebook.py thematic_synthesis --out docs/rulebook_ts.md)",
       saved == book)
 
 # the target trial emulation profile (draft): every item finds its rules,

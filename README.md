@@ -34,20 +34,22 @@ yet (see the status below), so for now a person checks every result. For
 the other items, the sentences are shown and a person decides.
 
 > **Status (release 0.2.1): experimental. Performance on new papers has
-> not been measured yet.** The thematic synthesis rules were written on
-> 145 annotated papers from 2010-2020: 19 tuning papers, then two
-> evaluations (26 and 100 papers, each with a tool frozen before the
-> comparison) after which the rules were revised on those papers too. All
-> 145 are now tuning papers, so their numbers are optimistic. An
-> evaluation on new papers (2021-2025) is planned.
-> Until the accuracy is measured on new papers, a person must check every
-> result, the 1 / 0 judgements of `batch` included, against the evidence
-> sentences. "No hit" does not mean "not reported".
-> The draft transparency profile has so far been tuned on a development
-> sample only; a blind sample of 2025 papers is being labelled. How the
-> corrected rates (`methodtrace map --ppi`) behave on that development sample:
+> not been measured yet.** Until the accuracy is measured on new papers,
+> a person must check every result, the 1 / 0 judgements of `batch`
+> included, against the evidence sentences. "No hit" does not mean "not
+> reported".
+> The transparency profile (the default) has so far been tuned on a
+> development sample only; a blind sample of 2025 papers is being
+> labelled. How the corrected rates (`methodtrace map --ppi`) behave on
+> that development sample:
 > [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md)
 > (optimistic numbers).
+> The thematic synthesis rules were written on 145 annotated papers from
+> 2010-2020: 19 tuning papers, then two evaluations (26 and 100 papers,
+> each with a tool frozen before the comparison) after which the rules
+> were revised on those papers too. All 145 are now tuning papers, so
+> their numbers are optimistic. An evaluation on new papers (2021-2025)
+> is planned.
 > The draft GRADE-CERQual profile has not been evaluated: its word lists
 > were written on development papers only; an evaluation sample of
 > 2021-2025 reviews is being prepared.
@@ -76,62 +78,41 @@ it is on main. Running the scripts from the repository, and the tests:
     methodtrace --version
     methodtrace profiles
     methodtrace items
-    methodtrace run thematic_synthesis paper.pdf hits.csv
-    methodtrace batch thematic_synthesis papers/ --out results/
+    methodtrace run transparency paper.pdf hits.csv
+    methodtrace batch transparency papers/ --out results/
     methodtrace export results/ --html review.html
     methodtrace map results/paper_item_table.csv --out map/
-    methodtrace rulebook thematic_synthesis --out rulebook.md
+    methodtrace rulebook transparency --out rulebook.md
     methodtrace phrase "free cod*" --try "Free codes were made."
     methodtrace workbook standard.xlsx paper1.pdf paper2.pdf
     methodtrace compare standard.xlsx results/hits/*.csv
     methodtrace upgrade-workbook standard.xlsx standard_new.xlsx
 
-A profile can be named (`thematic_synthesis`, `target_trial_emulation`,
-`transparency`, `cerqual`: the bundled ones) or given as a YAML file. Each command
+A profile can be named (`transparency`, `thematic_synthesis`, `cerqual`,
+`target_trial_emulation`: the bundled ones) or given as a YAML file. Each command
 takes the options described below (`methodtrace COMMAND --help`).
 
-> **Profiles other than thematic synthesis: give `--items`.** `batch`
-> and `rulebook` take the items file the profile names. `export`,
-> `map`, `workbook`, `compare` and `upgrade-workbook` do not know the
-> profile and use `items.yaml` (thematic synthesis) unless told
-> otherwise: add `--items items_transparency`, `--items items_tte` or
-> `--items items_cerqual` (see the table below), or their items and tiers will not match.
+> **Which items file a command uses.** `batch` and `rulebook` take the
+> items file the profile names, and `batch` records it in `papers.csv`
+> (column `items_file`). `export`, `map` (the `papers.csv` next to the
+> table) and `compare` (with `--papers`) then use the recorded one when
+> `--items` is not given, and warn when `--items` names another.
+> `workbook` and `upgrade-workbook` come before any batch run: for a
+> profile other than transparency give them `--items items_ts`,
+> `--items items_cerqual` or `--items items_tte` (see the table below).
+> Without a recorded file and without `--items`, every command uses
+> `items_transparency.yaml` (the default profile).
 
 ## Profiles
 
 | Profile | `--items` name | Status | Parts read | Rule book |
 |---|---|---|---|---|
-| `thematic_synthesis` | `items` (default) | first profile; tuned, new-paper evaluation planned | Methods; authors' contributions (checking by several people); figures cited from the Methods | [rulebook_ts.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_ts.md) |
-| `target_trial_emulation` | `items_tte` | draft, on hold | Methods; figures and tables cited from the Methods; data / code availability sections | [rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md) |
+| `transparency` | `items_transparency` (default) | the default profile; draft, tuned on a development sample, blind sample being labelled | the whole paper but title, keywords and references, back matter and front-matter statements included; figure captions (guidelines only) | [rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md) |
+| `thematic_synthesis` | `items_ts` | tuned on 145 papers, new-paper evaluation planned | Methods; authors' contributions (checking by several people); figures cited from the Methods | [rulebook_ts.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_ts.md) |
 | `cerqual` | `items_cerqual` | draft; not evaluated, evaluation sample being prepared | the whole paper but the references, tables included; supplements with `--supplements` (levels and table names) | [rulebook_cerqual.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_cerqual.md) |
-| `transparency` | `items_transparency` | draft; tuned on a development sample, blind sample being labelled | the whole paper but title, keywords and references, back matter and front-matter statements included; figure captions (guidelines only) | [rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md) |
+| `target_trial_emulation` | `items_tte` | draft, on hold | Methods; figures and tables cited from the Methods; data / code availability sections | [rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md) |
 
-**Thematic synthesis** (the first profile; Thomas & Harden 2008). The rules
-are in a YAML profile and `annotation/items.yaml`; to read them, see the
-[rule book](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_ts.md): for each item, the definition a person
-uses next to what the tool counts (its patterns split into their
-alternatives, its conditions, and the notes on why). It is made from the
-two files (`methodtrace rulebook`), so it always shows the rules in use;
-make it again after changing them:
-
-    methodtrace rulebook thematic_synthesis --out docs/rulebook_ts.md
-
-**Target trial emulation** (draft), for observational
-studies that emulate a target trial. It counts what the Methods report
-of the trial protocol (eligibility, treatment strategies, assignment,
-start and end of follow-up, outcomes, causal contrast, analysis) and a
-few design and transparency items, and it also reads tables that the
-Methods cite (the protocol is often given as a table). Its word lists
-have not been evaluated. The profile names its own items file
-(`annotation/items_tte.yaml`), which `batch` and `rulebook` use when
-`--items` is not given:
-
-    methodtrace batch target_trial_emulation papers/ --out results/
-
-Its rule book is [docs/rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md).
-This profile is on hold: its evaluation waits.
-
-**Transparency** (draft): indicators in the whole paper, for
+**Transparency** (the default profile; draft): indicators in the whole paper, for
 any field: a competing-interests statement, funding received,
 registration, data shared, code shared, and a reporting guideline
 followed, each about the paper's own study. It reads the back matter
@@ -142,6 +123,20 @@ have not been evaluated:
     methodtrace batch transparency papers/ --out results/
 
 Its rule book is [docs/rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md).
+
+**Thematic synthesis** (Thomas & Harden 2008): how qualitative evidence
+syntheses that use thematic synthesis report their methods (tools and
+what they were used for, the three stages, checking by several people,
+citations, markers of the analysis approach). The rules are in a YAML
+profile and `annotation/items_ts.yaml` (bundled name `items_ts`, which
+`batch` and `rulebook` use for this profile); to read them, see the
+[rule book](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_ts.md): for each item, the definition a person
+uses next to what the tool counts (its patterns split into their
+alternatives, its conditions, and the notes on why). It is made from the
+two files (`methodtrace rulebook`), so it always shows the rules in use;
+make it again after changing them:
+
+    methodtrace rulebook thematic_synthesis --out docs/rulebook_ts.md
 
 **GRADE-CERQual** (draft): how a qualitative evidence synthesis
 reports its GRADE-CERQual assessments, mostly in the exact words of the
@@ -159,6 +154,21 @@ sentence ("no or very minor concerns" is a level). Not evaluated:
     methodtrace batch cerqual papers/ --out results/ --supplements supplements/
 
 Its rule book is [docs/rulebook_cerqual.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_cerqual.md).
+
+**Target trial emulation** (draft), for observational
+studies that emulate a target trial. It counts what the Methods report
+of the trial protocol (eligibility, treatment strategies, assignment,
+start and end of follow-up, outcomes, causal contrast, analysis) and a
+few design and transparency items, and it also reads tables that the
+Methods cite (the protocol is often given as a table). Its word lists
+have not been evaluated. The profile names its own items file
+(`annotation/items_tte.yaml`), which `batch` and `rulebook` use when
+`--items` is not given:
+
+    methodtrace batch target_trial_emulation papers/ --out results/
+
+Its rule book is [docs/rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md).
+This profile is on hold: its evaluation waits.
 
 ### Writing rules as phrases
 
@@ -186,6 +196,10 @@ expressions. A rule rewritten as phrases is a change to the rules,
 checked like any other.
 
 ## What it can do now
+
+What the reader and the matcher can do; the examples of words (tools,
+stages, checking) come from the thematic synthesis profile, which uses
+most of these options.
 
 - Read the text of one paper and split it into sentences: a PDF (with page
   numbers) or a JATS XML file (as from PubMed Central; sections come from
@@ -261,6 +275,13 @@ repository, `python src/run.py`, `python src/batch.py`,
 `python annotation/compare.py` (and so on) are the same code with the
 same options.
 
+The examples below use the thematic synthesis profile, whose rules use
+most of the options (tool uses, stages, citations through the reference
+list). With the default profile, write `transparency` in its place and
+leave out `--items items_ts` (needed only by `workbook` and
+`upgrade-workbook`; the other commands find the items file the batch
+recorded).
+
 ### One paper
 
     methodtrace run thematic_synthesis paper.pdf hits.csv --sentences sentences.csv
@@ -297,7 +318,7 @@ The output folder gets:
 - `hits/PAPER_ID.csv`: the hits of each paper, as `run.py` writes them;
 - `papers.csv`: one row per paper: input type, number of sentences,
   whether a Methods part was found, words in the Methods part, number of
-  hits, versions, and the error if the file could not be read (the batch
+  hits, versions, the items file used (`items_file`), and the error if the file could not be read (the batch
   goes on). For PDFs it also has QC columns: `qc` (ok / check),
   `qc_reasons`, and the numbers behind them (share of private-use or
   control characters, share of characters without a Unicode map, share
@@ -506,9 +527,10 @@ is read as without links. On the PDF check sets it changed no paper x item cell.
 
 ### Which hits count for an item
 
-The items and the hits that count for each are in `annotation/items.yaml`
-(`match`; each profile names its own items file, and `--items` takes
-another file or a bundled name such as `items_tte`; an items file that
+The items and the hits that count for each are in the profile's items
+file (`match`; `annotation/items_transparency.yaml` for the default
+profile, `annotation/items_ts.yaml` for thematic synthesis; `--items`
+takes another file or a bundled name such as `items_tte`; an items file that
 does not fit the profile is refused). An item is found if at least
 one hit matches it and is not marked as a possible negation. This is the
 rule used to compare the tool with the reference standard
@@ -525,8 +547,8 @@ in separate batches.
 
 Read the results closely in a browser: write the batch output as one
 JSON file, or as one HTML page with the viewer and the data inside it
-(it opens by double-click; nothing is uploaded). For a profile other
-than thematic synthesis add `--items` (above):
+(it opens by double-click; nothing is uploaded). The items file is the
+one the batch recorded (or `--items`, above):
 
     methodtrace export results/ --out review.json --html review.html
 
@@ -675,13 +697,15 @@ leniently by default.
 ### Make a reference standard and compare
 
 Make a workbook to record the reference standard by hand (one row per
-paper and item; the items are in `annotation/items.yaml`):
+paper and item of an items file; by default
+`annotation/items_transparency.yaml`):
 
-    methodtrace workbook annotation_data/standard.xlsx paper1.pdf paper2.pdf
+    methodtrace workbook annotation_data/standard.xlsx paper1.pdf paper2.pdf --items items_ts
 
-For another profile, add `--items items_tte`, `--items items_transparency`
-or `--items items_cerqual`
-(and the same `--items` to `compare` and `upgrade-workbook`).
+For the default profile leave out `--items`; for the others give
+`--items items_ts`, `--items items_cerqual` or `--items items_tte`
+(and the same `--items` to `upgrade-workbook`; `compare` takes the one
+the batch recorded when given `--papers`).
 
 Filled workbooks hold your judgements and notes about papers. Keep them in
 `annotation_data/`, which is not uploaded to Git.
@@ -689,7 +713,7 @@ Filled workbooks hold your judgements and notes about papers. Keep them in
 Compare a filled workbook with the tool's hits (one hits.csv per paper,
 named or with paper_id ending in the paper id):
 
-    methodtrace compare annotation_data/standard.xlsx results/hits/*.csv --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
+    methodtrace compare annotation_data/standard.xlsx results/hits/*.csv --papers results/papers.csv --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
 
 This prints, for each item, true and false positives and negatives, recall
 and precision (tool items twice: lenient and strict; the disagreements file
@@ -704,12 +728,12 @@ checklist given as a file counts as found, as in the batch's table. With
 `--by COLUMN --groups GROUPS.csv --group-results OUT.csv`, Se and Sp
 are also given for each group of a column (such as year), with the
 difference from the first group (see the map's `differences.csv`). "Yes " or "YES" in the
-workbook count as yes; other values are listed as warnings. When items.yaml
-changes, move a filled workbook to the new items without losing your work:
+workbook count as yes; other values are listed as warnings. When the items
+file changes, move a filled workbook to the new items without losing your work:
 
-    methodtrace upgrade-workbook annotation_data/standard.xlsx annotation_data/standard_new.xlsx
+    methodtrace upgrade-workbook annotation_data/standard.xlsx annotation_data/standard_new.xlsx --items items_ts
 
-If an item with filled rows was removed from items.yaml, nothing is
+If an item with filled rows was removed from the items file, nothing is
 written and the rows are listed; add `--drop` once you have dealt with them.
 
 ## Evaluation
@@ -788,7 +812,7 @@ Run the tests:
 
 `run_all.py` runs every `tests/test_*.py` file (each can also be run on
 its own). `test_consistency.py` checks that every `match` in
-`annotation/items.yaml` names an item or use that is in the profile.
+each `annotation/items*.yaml` names an item or use that is in its profile.
 GitHub Actions runs the same tests on every pull request (Python
 3.9-3.13, the exact and the lowest dependency versions, and the
 installed command on Linux and Windows; macOS on main).

@@ -6,7 +6,7 @@ Usage:
         [--supplement-hits RUN/supplement_hits]
         [--pair-errors PAIRS.csv] [--by COLUMN --groups GROUPS.csv --group-results OUT.csv]
 
-For each item with a `match` field in items.yaml, a paper counts as
+For each item with a `match` field in the items file (--items), a paper counts as
 "found by the tool" if hits.csv has at least one row that matches. This is
 compared with the "reported" column (yes / no). Rows marked unclear, n/a
 or left empty are left out.
@@ -20,13 +20,13 @@ strict (only rows where the workbook says use_basis "stated" and the tool
 says use_basis "stated").
 
 With --supplement-hits FOLDER (the batch's supplement_hits/, made with
---supplements): for items with `supplements: true` in items.yaml
+--supplements): for items with `supplements: true` in the items file
 (PRISMA, ENTREQ), the paper's supplement hits that can count (a
 checklist title or flow diagram caption, supplement_cue yes) count as
 found too, as in the batch's paper x item table.
 
 Rows the tool marks negation_suspected ("We did not use CERQual") do not
-count as found, as in items.yaml (a negation only is "no"). Use
+count as found, as in the items file (a negation only is "no"). Use
 --keep-negated to count them. The reported column is read without regard
 to case or spaces ("Yes " is yes); other values are listed as warnings.
 
@@ -54,13 +54,15 @@ from openpyxl import load_workbook
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.compare
-    from ..paths import resolve_items
+    from ..errors import MethodTraceError
+    from ..paths import items_for_output
     from ..ppi import wilson
     from ..judge import (STRICT, column_name, found_rows, found_with_supplements,  # noqa: F401
                          is_tool_item, judged_items, matches, modes, negated)
 else:                           # python annotation/compare.py
     sys.path.insert(0, str(HERE.parent / "src"))
-    from paths import resolve_items  # noqa: E402
+    from errors import MethodTraceError  # noqa: E402
+    from paths import items_for_output  # noqa: E402
     from ppi import wilson  # noqa: E402
     from judge import (STRICT, column_name, found_rows,  # noqa: E402,F401
                        found_with_supplements, is_tool_item, judged_items, matches, modes,
@@ -422,7 +424,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Compare a filled workbook with hits.csv files.")
     ap.add_argument("workbook")
     ap.add_argument("hits", nargs="+")
-    ap.add_argument("--items", default=HERE / "items.yaml")
+    ap.add_argument("--items",
+                    help="items file: a YAML file or a bundled name, e.g. items_ts "
+                         "(default: the one the batch recorded in --papers, else "
+                         "items_transparency)")
     ap.add_argument("--out", help="write the disagreements (FP and FN) to this CSV")
     ap.add_argument("--reference-table",
                     help="write the reference values as a paper x item table (1 / 0), for "
@@ -453,10 +458,11 @@ def main(argv=None):
     if bool(args.by) != bool(args.groups) or bool(args.by) != bool(args.group_results):
         ap.error("--by, --groups and --group-results go together")
 
-    items_path = resolve_items(args.items)
-    if items_path is None:
-        sys.exit(f"Items file not found: {args.items}.")
-    args.items = items_path
+    try:
+        args.items = items_for_output(args.items, args.papers,
+                                      HERE / "items_transparency.yaml")[0]
+    except MethodTraceError as e:
+        sys.exit(str(e))
     items = yaml.safe_load(Path(args.items).read_text(encoding="utf-8"))["items"]
     warnings = []
     records = read_records(args.workbook, warnings)

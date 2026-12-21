@@ -29,6 +29,26 @@ versions.
   corrected rates and `differences.csv` assume.
 - The PPI variance floor (one disagreement in n) is kept after a
   simulation of other floors; the architecture notes say why.
+- The default profile is now `transparency`: a command that needs
+  an items file and is given none (`export`, `map`, `workbook`,
+  `compare`, `upgrade-workbook`, `rulebook` without a profile) uses
+  `annotation/items_transparency.yaml`. `thematic_synthesis` is one of
+  the bundled profiles; its items file is renamed
+  `annotation/items_ts.yaml` (was `annotation/items.yaml`; bundled
+  name `items_ts`, was `items`), and the profile's `items` key names
+  it, so `batch` and `rulebook` find it as before. For thematic
+  synthesis output, give `--items items_ts` to `export`, `map`,
+  `workbook`, `compare` and `upgrade-workbook` (December 2026).
+  `evaluation/run_sets.py` defaults to the transparency profile and
+  gives compare the items file the sets file's profile names. Code
+  version 0.3.0.dev0; no rule changed.
+- `batch` records the items file it used in papers.csv (new column
+  `items_file`: the bundled name, e.g. `items_ts`, or the path given).
+  Without `--items`, `export`, `map` (the papers.csv next to the table)
+  and `compare` (with `--papers`) use the recorded file, so a thematic
+  synthesis run is not read with the default profile's items by
+  mistake; a given `--items` other than the recorded one gets a
+  warning. Runs made before have no record and get the default.
 - The thematic synthesis rule book is now `docs/rulebook_ts.md` (was
   `docs/rulebook.md`), named like the other profiles' rule books.
 - New draft profile `cerqual` (GRADE-CERQual reporting, December

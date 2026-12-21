@@ -669,11 +669,17 @@ normal interval comes out a little short whatever the floor (the note
 warns when few judged papers have the item). `--dsl` (also with `--reference`) writes `dsl_input.csv` (one row
 per paper the batch could read: reference and tool values, a
 `COLUMN_labelled` flag per item that is 1 only when the reference gives
-yes or no, `labelled`, `sample_prob`, the `--papers` columns) for
-regressions with design-based supervised learning (the `dsl` R
-package); give `--sample-prob` or `--sample-prob-column` if the papers
-were not chosen with equal probability, or `--strata COLUMN` to use
-each group's judged share.
+yes or no, `labelled`, `sample_prob`, a `COLUMN_sample_prob` per item,
+the `--papers` columns) for regressions with design-based supervised
+learning (the `dsl` R package); give `--sample-prob` or
+`--sample-prob-column` if the papers were not chosen with equal
+probability, or `--strata COLUMN` to use each group's judged share (not
+both). `COLUMN_sample_prob` is the chance that the item has a reference
+value: `sample_prob` times the share of the judged papers (of the
+group, with `--strata`) judged yes or no on it; use it as the sample
+probability of an item some judged papers have as unclear or n/a. A
+group, or a table, with no judged paper is refused (its probability
+would be 0).
 `cooccurrence_phi.svg` shows phi on a diverging scale (blue: together
 more often than if independent; red: less), which does not follow each
 item's own rate as the share of both does. `--cooccurrence-by

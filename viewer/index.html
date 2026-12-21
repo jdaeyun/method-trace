@@ -317,7 +317,7 @@ function itemBlock(paper, r, withPaperTitle) {
         el("b", {}, "Reported if: "), item.reported_if || "–", el("br"),
         el("b", {}, "Not if: "), item.not_if || "–"),
       evs.length ? evs : el("p", { class: "empty" },
-        "No sentence matched. The item may still be reported in words the tool does not know: read the Methods."),
+        "No sentence matched. The item may still be reported in words the tool does not know: read the paper."),
       checkBox(paper, r)));
   return det;
 }
@@ -369,7 +369,7 @@ function renderPaper() {
   const info = el("div", { class: "paperinfo" }, p.file, " · ",
     p.error ? el("span", { class: "warn" }, "Not read") :
     p.methods_found ? `Methods found (${p.methods_words ?? "?"} words)` :
-      el("span", { class: "warn" }, "No Methods part found: hits come from the text before the first heading"));
+      el("span", { class: "warn" }, "No Methods heading found (a profile that reads only the Methods then reads the text before the first heading)"));
   const out = [el("h2", {}, p.id), info];
   if (p.error) {
     out.push(el("p", { class: "warn" }, "Not read: " + p.error));

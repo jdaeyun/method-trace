@@ -25,6 +25,11 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
 HERE = Path(__file__).resolve().parent
+if __package__:                 # installed: methodtrace.annotation.make_workbook
+    from ..paths import bundled_items, resolve_items
+else:                           # python annotation/make_workbook.py
+    sys.path.insert(0, str(HERE.parent / "src"))
+    from paths import bundled_items, resolve_items  # noqa: E402
 FONT = Font(name="Arial", size=10)
 BOLD = Font(name="Arial", size=10, bold=True)
 TITLE = Font(name="Arial", size=12, bold=True)
@@ -71,12 +76,13 @@ PAPER_SUFFIXES = (".pdf", ".xml", ".nxml")
 
 def items_file(name):
     """An items file: the path given, or a bundled one by name ("items_tte"
-    or "items_tte.yaml", in annotation/)."""
-    path = Path(name)
-    if path.is_file() or path.name != str(name):
-        return path
-    bundled = HERE / (path.name if path.suffix in (".yaml", ".yml") else f"{path.name}.yaml")
-    return bundled if bundled.is_file() else path
+    or "items_tte.yaml"; paths.resolve_items). Stops with the bundled
+    names when there is neither."""
+    path = resolve_items(name)
+    if path is None:
+        sys.exit(f"Items file not found: {name}. Give a YAML file or one of: "
+                 f"{', '.join(bundled_items()) or 'none'}.")
+    return path
 
 
 def paper_id(name):
@@ -307,8 +313,6 @@ def main(argv=None):
                          "(default: %(default)s)")
     args = ap.parse_args(argv)
     args.items = items_file(args.items)
-    if not Path(args.items).is_file():
-        sys.exit(f"Items file not found: {args.items}.")
     if not args.out.lower().endswith(".xlsx"):
         ap.error(f"OUT must be an .xlsx file, not {args.out!r}")
     papers = [paper_id(p) for p in args.papers]

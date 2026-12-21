@@ -188,5 +188,27 @@ for text in ["as shown in Table1, the", "In Stage2, codes were grouped.", "coded
              "as shown in TABLE1, the", "see table2 for", "in FIGS3 and", "STEP2 was"]:
     check(f"not a citation (v0.38): {text!r}", cited_numbers(text) == set(), cited_numbers(text))
 
+# an entry's parts and sections hold for citations too, as for rows by
+# name (review 15)
+import copy  # noqa: E402
+
+
+def _with(**cond):
+    prof = copy.deepcopy(profile)
+    for items in prof["dimensions"].values():
+        for item in items:
+            if item.get("name") == "Thomas & Harden" and item.get("reference_pattern"):
+                item.update(cond)
+    return prof
+
+
+_cite = ["We used thematic synthesis [3]."] + REFS
+_parts = ["methods"] + ["references"] * len(REFS)
+for _cond, _want in ((dict(parts=["results"]), 0), (dict(not_parts=["methods"]), 0),
+                     (dict(sections="^Funding"), 0), (dict(parts=["methods"]), 1)):
+    _rows, _ = citation_rows(_cite, _parts, _with(**_cond))
+    check(f"citation rows follow the entry's {_cond}",
+          len([r for r in _rows if r["item"] == "Thomas & Harden"]) == _want, _rows)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

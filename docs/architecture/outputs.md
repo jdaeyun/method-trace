@@ -138,7 +138,9 @@ the corpus scripts write store such text as text, not as a formula.
   cooccurrence_corrected.svg. `--reference` (compare.py
   --reference-table): papers with a reference value counted by it, the
   others corrected (`combined`); their share is drawn from its Jeffreys
-  beta in the intervals (superpopulation).
+  beta in the intervals (superpopulation). Only papers the batch could
+  read count (`group_counts`), so reference_papers is never more than
+  papers.
   differences.csv: group minus first
   group with shared Se / Sp draws (a group with no paper read is named
   in the note; `compare.py --by` checks the shared Se / Sp on a
@@ -192,8 +194,12 @@ the corpus scripts write store such text as text, not as a formula.
   1/n^2 was kept. `--strata COLUMN` (`ppi_stratified`):
   PPI++ within each stratum (its own lambda), rate = sum of W_h x rate_h
   with W_h = (n_h + N_h) / all papers, variance = sum of W_h^2 x var_h;
-  no rate if a stratum has fewer than MIN_LABELLED judged papers;
-  lambda is left empty and `strata` gives the count. Without it a
+  the strata's rates are weighted before they are kept within 0 and 1
+  (raw_rate), so errors of strata near 0 or 1 can cancel; a stratum with
+  no paper read has weight 0 and is left out (one stratum left: plain
+  PPI++); no rate if a stratum has fewer than MIN_LABELLED judged papers;
+  the FEW_MINORITY note looks at the smallest stratum that uses the
+  normal interval; lambda is left empty and `strata` gives the count. Without it a
   simple random sample is assumed (a note on stderr). In every mode a
   paper the batch could not read is left out, and a judged paper with
   no yes / no (unclear, n/a) counts as not judged (`judged_no_value`).
@@ -201,12 +207,16 @@ the corpus scripts write store such text as text, not as a formula.
   docs/ppi_coverage.md (optimistic, development sample). `--dsl` (needs `--reference`): dsl_input.csv, one row per
   paper the batch could read (paper_id, labelled, sample_prob, then per
   item ITEM = reference value or empty, ITEM_labelled = 1 when the
-  reference gives yes / no, ITEM_pred = tool value; then the --papers
-  columns) for the `dsl` R package (Egami et al. 2023); sample_prob from
-  `--sample-prob-column` of --papers (each value must be a number
-  above 0 and at most 1), `--sample-prob` (not both), the judged share
+  reference gives yes / no, ITEM_sample_prob, ITEM_pred = tool value;
+  then the --papers columns) for the `dsl` R package (Egami et al.
+  2023); sample_prob from `--sample-prob-column` of --papers (each value
+  of a paper read must be a number above 0 and at most 1),
+  `--sample-prob` (not both; neither with `--strata`), the judged share
   of each `--strata` group, or the judged share (printed), always over
-  the papers read; --papers columns named like ours (sample_prob, an
+  the papers read; a stratum or table with no judged paper is refused
+  (sample_prob 0). ITEM_sample_prob = sample_prob x the share of the
+  judged papers (of the stratum) with a yes / no for the item (unclear
+  and n/a missing at random, as in PPI), empty where that share is 0; --papers columns named like ours (sample_prob, an
   item) are left out. The tool fits no regression.
   The co-occurrence does not use `--reference`: the pairs of papers in
   it are corrected like the others, and the note of each corrected pair
@@ -244,7 +254,9 @@ the corpus scripts write store such text as text, not as a formula.
   per paper and item (localStorage, exported as CSV). Text from the
   JSON is put in with textContent only (never innerHTML): it comes from
   papers. Choosing the same file again reloads it; a paper that could
-  not be read says so, not "No Methods part found". `tests/test_export.py` checks the JSON and the embedded page;
+  not be read says so, not "No Methods heading found" (worded for any
+  profile: only one that reads the Methods alone then reads the text
+  before the first heading). `tests/test_export.py` checks the JSON and the embedded page;
   look at the page in a browser after changing it.
 ## Rule book
 

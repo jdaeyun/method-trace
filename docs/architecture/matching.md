@@ -89,7 +89,9 @@ decisions behind these rules are in [scope.md](scope.md).
   rule book shows both.
 - `parts: [PART, ...]` and `not_parts: [PART, ...]`: only in, or never
   in, these parts of the paper (`in_parts`). A sentence without part
-  information (a list of sentences given with no parts) is kept; the
+  information (a list of sentences given with no parts) is kept, and so
+  is a sentence of a supplementary file (part "supplement", which has
+  no parts of a paper; judge.supplement_item does the same); the
   part "unknown" (before the first heading that sets a part) is a part
   like the others, so it must be listed in `parts` to be kept. Part
   names are checked when the profile is loaded
@@ -166,7 +168,10 @@ is per dimension, so checking hits do not change tool uses; the "other
 tool in the sentence" rule (other_tools) applies to tool_uses only, and
 a tool that any condition of its own entry rules out (unless, sections,
 not_sections, parts, near; `pattern_if_listed` counts as for its own
-row) does not count as another tool: `entry_applies` decides both. Items matched by item and use are judged once (no strict
+row) does not count as another tool: `entry_applies` decides both.
+`in_scope` (sections, not_sections, parts, not_parts) is shared with
+citations.citation_rows, so a row by citation follows the same
+conditions as a row by name. Items matched by item and use are judged once (no strict
 column).
 
 Authors' contributions are read for checking only: profile

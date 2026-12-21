@@ -47,17 +47,17 @@ import csv
 import functools
 
 if __package__:
-    from .matcher import COLUMNS, rx, search
+    from .matcher import COLUMNS, SUPPLEMENT_PART, rx, search
     from .paper import Paper
     from .pdf_text import file_sha256, split_sentences
     from .xml_text import parse_xml
 else:
-    from matcher import COLUMNS, rx, search
+    from matcher import COLUMNS, SUPPLEMENT_PART, rx, search
     from paper import Paper
     from pdf_text import file_sha256, split_sentences
     from xml_text import parse_xml
 
-PART = "supplement"
+PART = SUPPLEMENT_PART
 IMAGES = {".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".bmp", ".svg"}
 OFFICE_ZIP = {".docx", ".pptx", ".ppsx"}
 CONVERT = {".doc", ".ppt", ".pps", ".xls", ".rtf", ".odt"}

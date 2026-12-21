@@ -276,6 +276,24 @@ with tempfile.TemporaryDirectory() as d:
     rows = from_split(path, "evaluation")
 from make_split import note_of  # noqa: E402
 check("split saved by Excel (BOM) read", rows and note_of(rows[0]).startswith("Rank 2"), rows)
+# the workbook has the thematic synthesis items unless --items says otherwise
+# (the default items file of make_workbook is the transparency one)
+from make_split import write_workbook  # noqa: E402
+from openpyxl import load_workbook as _load  # noqa: E402
+import contextlib as _cl  # noqa: E402
+import io as _io  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    with _cl.redirect_stdout(_io.StringIO()):
+        write_workbook(Path(d) / "ts.xlsx", rows)
+        write_workbook(Path(d) / "tr.xlsx", rows, "items_transparency")
+    def _ids(name):
+        ws = _load(Path(d) / name)["Records"]
+        head = [c.value for c in ws[1]]
+        col = head.index("item_id")
+        return {r[col] for r in ws.iter_rows(min_row=2, values_only=True) if r[col]}
+    ts_ids, tr_ids = _ids("ts.xlsx"), _ids("tr.xlsx")
+check("split workbook: thematic synthesis items by default, --items for another",
+      "stage_1" in ts_ids and "stage_1" not in tr_ids and ts_ids != tr_ids, (len(ts_ids), len(tr_ids)))
 
 # Fixed random order within each year
 from order_frame import order  # noqa: E402

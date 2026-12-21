@@ -11,7 +11,9 @@ checked.
   exclusion rules that only exclude), make_fulltext_screening.py
   (full screening, or `--light`: the light full-text check of a whole
   frame, two questions; column
-  material_sentences from hint `material`), make_split.py. Usage in docs/corpus.md. fetch_aws.py skips a
+  material_sentences from hint `material`), make_split.py (its
+  workbook has the thematic synthesis items unless `--items` names
+  another). Usage in docs/corpus.md. fetch_aws.py skips a
   bucket file whose name would land outside the article's folder; the
   screening workbooks store text starting with "=" as text, and the
   full-text pages escape every value from the sample file.

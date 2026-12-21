@@ -117,6 +117,8 @@ PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
                  "methods_words", "hits", "error", "all_parts", "tool_version",
                  "profile_version", "items_version", "items_file", "file_sha256",
                  "supplement_files", "supplement_sentences", "supplement_not_read"] + QC_COLUMNS
+# parts whose reading makes a profile read more than the Methods
+READ_WHOLE = {"abstract", "introduction", "results", "discussion", "back_matter"}
 QC_REVIEW_COLUMNS = ["paper_id", "file", "input_type", "error"] + QC_COLUMNS
 ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "tier", "hit_rows", "evidence",
                 "in_supplement", "supplement_evidence",
@@ -222,7 +224,8 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
     if all_parts and accuracy_path:
         # the accuracy was measured on hits from include_parts only
         raise MethodTraceError("--accuracy cannot be used with --all-parts: the measured error "
-                               "is for hits from the Methods part only")
+                               "is for hits from the parts the profile reads "
+                               "(include_parts) only")
     profile = load_profile(resolve_profile(profile_path))
     # the items file given, or the one the profile names (key items)
     items_path = choose_items(items_path, profile, f"the profile {Path(str(profile_path)).stem}")
@@ -488,9 +491,16 @@ def main(argv=None):
     errors = sum(bool(r["error"]) for r in paper_rows)
     no_methods = sum(r["methods_found"] == "no" and not r["error"] for r in paper_rows)
     to_check = sum(r["qc"] == "check" and not r["error"] for r in paper_rows)
+    # a profile that reads the Methods (and not the rest of the paper)
+    # gets its hits only from the text before the first heading when no
+    # Methods heading is found; for one that reads the whole paper the
+    # count is for information only
+    include = set(load_profile(resolve_profile(args.profile)).get("include_parts") or [])
+    methods_only = "methods" in include and not include & READ_WHOLE
     print(f"{len(paper_rows)} papers, {errors} not read, {no_methods} without a Methods "
-          f"part (check these: their hits come only from the part before the first "
-          f"heading), {to_check} PDFs to check by hand (qc_review.csv). "
+          + ("part (check these: their hits come only from the part before the first "
+             "heading), " if methods_only else "heading, ")
+          + f"{to_check} PDFs to check by hand (qc_review.csv). "
           + (f"{sum(r['supplement_not_read'] != 'no supplement folder' for r in paper_rows)} "
              f"papers with a supplement folder. " if args.supplements else "")
           + f"Output in {args.out}.")

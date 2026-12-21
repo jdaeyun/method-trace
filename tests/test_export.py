@@ -42,11 +42,11 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out = run(ROOT / "src" / "cli.py", "batch", "thematic_synthesis",
                     ROOT / "examples" / "papers", "--out", tmp / "out")
     check("batch on the examples", code == 0, out)
-    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out")
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--items", "items_ts")
     check("export without --out or --html refused", code != 0, out)
-    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "nothing", "--out", tmp / "x.json")
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "nothing", "--out", tmp / "x.json", "--items", "items_ts")
     check("export of a folder without papers.csv refused", code != 0, out)
-    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "r.json",
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "r.json", "--items", "items_ts",
                     "--html", tmp / "new" / "r.html")
     check("export writes JSON and HTML (making a new folder)",
           code == 0 and (tmp / "new" / "r.html").exists(), out)
@@ -57,6 +57,33 @@ with tempfile.TemporaryDirectory() as tmp:
           data["versions"])
     check("four papers", [p["id"] for p in data["papers"]] ==
           ["example_a", "example_b", "example_c", "example_d"])
+    # the batch records its items file; export, map and compare use it
+    # when --items is not given
+    with open(tmp / "out" / "papers.csv", encoding="utf-8-sig") as f:
+        recorded = {r["items_file"] for r in csv.DictReader(f)}
+    check("papers.csv records the items file by its bundled name", recorded == {"items_ts"},
+          recorded)
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "rec.json")
+    rec = json.loads((tmp / "rec.json").read_text(encoding="utf-8")) if code == 0 else {}
+    check("export without --items uses the recorded items file",
+          code == 0 and rec.get("items") == data["items"], out)
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "w.json",
+                    "--items", "items_transparency")
+    check("export with another items file than the recorded one warns",
+          code == 0 and "Warning: the batch run used the items file items_ts" in out, out)
+    code, out = run(ROOT / "src" / "cli.py", "map", tmp / "out" / "paper_item_table.csv",
+                    "--out", tmp / "map")
+    with open(tmp / "map" / "rates.csv", encoding="utf-8-sig") as f:
+        tiers = {r["item_id"]: r["tier"] for r in csv.DictReader(f)} if code == 0 else {}
+    check("map without --items uses the recorded items file (person_decides known)",
+          tiers.get("q_reflexivity") == "person", (out, tiers.get("q_reflexivity")))
+    sys.path.insert(0, str(ROOT / "src"))
+    from paths import items_for_output, items_label  # noqa: E402
+    check("items_label: a bundled file by name, another file by its path",
+          items_label(ROOT / "annotation" / "items_ts.yaml") == "items_ts"
+          and items_label(tmp / "mine.yaml") == str(tmp / "mine.yaml"))
+    check("items_for_output: no papers.csv, the default",
+          items_for_output(None, tmp / "none.csv")[1] == "default")
     with open(tmp / "out" / "paper_item_table.csv", encoding="utf-8-sig") as f:
         table = {r["paper_id"]: r for r in csv.DictReader(f)}
     differ = [(p["id"], r["column"]) for p in data["papers"] for r in p["results"]
@@ -96,7 +123,7 @@ with tempfile.TemporaryDirectory() as tmp:
         w = csv.DictWriter(f, fieldnames=VALUE_COLUMNS)
         w.writeheader()
         w.writerows({k: r.get(k, "") for k in VALUE_COLUMNS} for r in made_up)
-    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "v.json")
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "v.json", "--items", "items_ts")
     with_values = json.loads((tmp / "v.json").read_text(encoding="utf-8"))
     vals = {p["id"]: p["values"] for p in with_values["papers"]}
     check("values.csv rows go to their paper",

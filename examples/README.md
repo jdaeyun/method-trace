@@ -1,6 +1,11 @@
 # Try it: four made-up papers
 
-The four papers in `papers/` are **made up**. They were written for this
+The four papers in `papers/` are **made up** qualitative evidence
+syntheses, so this example uses the `thematic_synthesis` profile and its
+items file (`items_ts`; the default profile is `transparency`). `batch`
+records the items file in `out/papers.csv`, so `compare`, `map` and
+`export` find it; only `workbook` needs `--items items_ts`.
+The four papers are **made up**. They were written for this
 example and are not real studies; no text is copied from real papers.
 `reference.yaml` holds made-up reference values: what a person who read
 each paper would record. The numbers you get here show how the steps fit
@@ -31,7 +36,7 @@ path to this `examples` folder.
 
 2. Make a reference-standard workbook for the four papers:
 
-       methodtrace workbook reference.xlsx example_a example_b example_c example_d
+       methodtrace workbook reference.xlsx example_a example_b example_c example_d --items items_ts
 
    With real papers, a person reads each paper and fills in this
    workbook. Here a script fills it with the made-up values:

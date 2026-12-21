@@ -1,6 +1,6 @@
 # Rule book: Thematic Synthesis (Thomas & Harden 2008)
 
-Profile version 0.3.0.dev0, items version 0.3.0.dev0. Made with `methodtrace rulebook` from `thematic_synthesis.yaml` and `items.yaml`; do not edit by hand (change the profile or the items and make it again).
+Profile version 0.3.0.dev0, items version 0.3.0.dev0. Made with `methodtrace rulebook` from `thematic_synthesis.yaml` and `items_ts.yaml`; do not edit by hand (change the profile or the items and make it again).
 
 How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in figures those parts cite (`include_cited_floats`; tables are left out, although the definitions count tables a part cites, since those tables often list the included studies) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for any profile entries that no active item uses (such as entries kept for draft or retired items); the paper x item table counts active items only.
 
@@ -733,7 +733,7 @@ Entry:
     - `\bmeta-?aggregat\w*`
     - `\bQualitative\s+research\s+synthesis:\s+methodological\s+guidance`
 - Not counted when the sentence has:
-  - `^(?!.*\bmeta-?aggregat).*\b(apprais\w*|checklists?|critical\s+assessment|quality\s+(assessment|of\s+(the\s+)?(included\s+)?(studies|articles|papers))|data\s+extraction|PICo)\b` (not a citation of the JBI guidance for the appraisal checklist, data extraction or PICo, unless the sentence names meta-aggregation (items.yaml not_if))
+  - `^(?!.*\bmeta-?aggregat).*\b(apprais\w*|checklists?|critical\s+assessment|quality\s+(assessment|of\s+(the\s+)?(included\s+)?(studies|articles|papers))|data\s+extraction|PICo)\b` (not a citation of the JBI guidance for the appraisal checklist, data extraction or PICo, unless the sentence names meta-aggregation (items_ts.yaml not_if))
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ### Names critical interpretive synthesis
@@ -2040,9 +2040,9 @@ These apply to every item.
 
 ### `items`
 
-the items file made for this profile (annotation/items.yaml); batch and rulebook use it when --items is not given
+the items file made for this profile (annotation/items_ts.yaml); batch and rulebook use it when --items is not given
 
-Value: `items.yaml`
+Value: `items_ts.yaml`
 
 ### `stages_as_items`
 
@@ -2142,7 +2142,7 @@ Value: `tools`, `checking`
 
 ### `use_vocabularies`
 
-A dimension can take its use from its own word list instead of tool_uses: checking by several people is placed at the selection or the analysis stage (items.yaml)
+A dimension can take its use from its own word list instead of tool_uses: checking by several people is placed at the selection or the analysis stage (items_ts.yaml)
 
 - `checking`: `checking_stages`
 

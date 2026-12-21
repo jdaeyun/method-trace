@@ -3,7 +3,7 @@
 # the guidance (Lewin et al. 2015; Implementation Science series 2018).
 # The items follow the reporting questions of Wainwright et al. 2023
 # (Health Research Policy and Systems 21:77); the texts are our own.
-# Fields as in annotation/items.yaml. The word lists are in
+# Fields as in annotation/items_ts.yaml. The word lists are in
 # config/profiles/cerqual.yaml.
 version: "0.1.0.dev0"
 

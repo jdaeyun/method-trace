@@ -7,8 +7,10 @@ title: MethodTrace
 abstract: >-
   A rule-based tool that finds where research papers report their
   methods, tools and procedures, with the evidence sentences for each
-  result. The first profile covers qualitative evidence syntheses that
-  use thematic synthesis. Each item's error is measured against a
+  result. The default profile covers transparency indicators in any
+  field (competing interests, funding, registration, data and code
+  sharing, reporting guidelines); other profiles cover qualitative
+  evidence syntheses (thematic synthesis, GRADE-CERQual). Each item's error is measured against a
   reference standard, so that reporting rates over many papers can be
   corrected for it.
 authors:
@@ -23,6 +25,8 @@ doi: 10.5281/zenodo.25194295
 repository-code: "https://github.com/jdaeyun/method-trace"
 keywords:
   - meta-research
+  - transparency
+  - open science
   - research reporting
   - qualitative evidence synthesis
   - thematic synthesis

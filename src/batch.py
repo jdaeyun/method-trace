@@ -2,7 +2,7 @@
 
 Usage:
     python src/batch.py PROFILE.yaml INPUT [INPUT ...] --out OUT_FOLDER
-        [--items annotation/items.yaml] [--accuracy RESULTS.csv] [--recursive] [--sentences] [--tables] [--all-parts]
+        [--items ITEMS] [--accuracy RESULTS.csv] [--recursive] [--sentences] [--tables] [--all-parts]
         [--supplements FOLDER]
 
 INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
@@ -87,6 +87,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .accuracy import item_tiers, load_accuracy
     from .matcher import load_profile, write_csv
     from .pdf_quality import QC_COLUMNS, qc_row
+    from .paths import items_label
     from .pdf_text import file_sha256
     from .run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,
                       table_csv_rows)
@@ -101,6 +102,7 @@ else:                           # run as a script: python src/batch.py
     from accuracy import item_tiers, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
     from pdf_quality import QC_COLUMNS, qc_row  # noqa: E402
+    from paths import items_label  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
     from run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,  # noqa: E402
                      table_csv_rows)
@@ -113,7 +115,7 @@ SUFFIXES = XML_SUFFIXES | {".pdf"}
 
 PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
                  "methods_words", "hits", "error", "all_parts", "tool_version",
-                 "profile_version", "items_version", "file_sha256",
+                 "profile_version", "items_version", "items_file", "file_sha256",
                  "supplement_files", "supplement_sentences", "supplement_not_read"] + QC_COLUMNS
 QC_REVIEW_COLUMNS = ["paper_id", "file", "input_type", "error"] + QC_COLUMNS
 ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "tier", "hit_rows", "evidence",
@@ -227,6 +229,7 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
     with open(items_path, encoding="utf-8") as f:
         items_file = yaml.safe_load(f)
     items = judged_items(items_file["items"])
+    items_name = items_label(items_path)
     versions = dict(tool_version=__version__,
                     profile_version=str(profile.get("version", "")),
                     items_version=str(items_file.get("version", "")))
@@ -292,7 +295,8 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
                 sentences=len(sentences), methods_found="yes" if methods else "no",
                 methods_words=methods_words(sentences), hits=len(rows), error=error,
                 all_parts="yes" if all_parts else "no", file_sha256=sha, **supp_cols,
-                **quality(path, is_pdf, error, tables, use_tables, checks), **versions))
+                **quality(path, is_pdf, error, tables, use_tables, checks), **versions,
+                items_file=items_name))
             line, judged = _judge_paper(pid, rows, supp_rows, error, items, supplement_items,
                                         len(columns), tier_of, versions)
             item_rows += judged
@@ -448,13 +452,13 @@ def main(argv=None):
         description="Run the tool on many papers and write a paper x item table.")
     ap.add_argument("--version", action="version", version=f"MethodTrace {__version__}")
     ap.add_argument("profile", help="profile YAML file, or the name of a bundled profile "
-                    "(e.g. thematic_synthesis)")
+                    "(e.g. transparency, thematic_synthesis)")
     ap.add_argument("inputs", nargs="+", help="paper files (.pdf, .xml, .nxml) or folders")
     ap.add_argument("--out", required=True, help="output folder")
     ap.add_argument("--items",
                     help="items file with the match of each item: a YAML file or a bundled "
                          "name (e.g. items_tte); default: the one the profile names, else "
-                         "items.yaml")
+                         "items_transparency.yaml")
     ap.add_argument("--accuracy",
                     help="annotation/compare.py results on an evaluation sample: gives each "
                          "item its tier (auto, map, person, not_estimable) in item_tiers.csv "

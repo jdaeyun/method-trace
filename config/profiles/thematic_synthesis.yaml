@@ -2,9 +2,9 @@ profile_name: "Thematic Synthesis (Thomas & Harden 2008)"
 # 0.1.0 is the first release; before it the profile was numbered up to
 # 0.12.0 (see CHANGELOG.md)
 version: "0.3.0.dev0"
-# the items file made for this profile (annotation/items.yaml); batch and
+# the items file made for this profile (annotation/items_ts.yaml); batch and
 # rulebook use it when --items is not given
-items: items.yaml
+items: items_ts.yaml
 
 # Write a row for each sentence that reports a stage (dimension "stages")
 stages_as_items: true
@@ -159,7 +159,7 @@ tool_definition_pattern: '\bis\s+a\s+(?:web-based\s+|free\s+|online\s+)?(?:[\w-]
 use_dimensions: [tools, checking]
 # A dimension can take its use from its own word list instead of
 # tool_uses: checking by several people is placed at the
-# selection or the analysis stage (items.yaml)
+# selection or the analysis stage (items_ts.yaml)
 use_vocabularies:
   checking: checking_stages
 # Word lists whose section heading comes before the sentences around the
@@ -673,7 +673,7 @@ dimensions:
     - name: Meta-aggregation
       # not a citation of the JBI guidance for the appraisal checklist,
       # data extraction or PICo, unless the sentence names meta-aggregation
-      # (items.yaml not_if)
+      # (items_ts.yaml not_if)
       unless: '^(?!.*\bmeta-?aggregat).*\b(apprais\w*|checklists?|critical\s+assessment|quality\s+(assessment|of\s+(the\s+)?(included\s+)?(studies|articles|papers))|data\s+extraction|PICo)\b'
       phrases: ["metaaggregat*", "meta aggregat*"]
       reference_pattern: '\b(meta-?aggregat\w*|Qualitative\s+research\s+synthesis:\s+methodological\s+guidance)'
@@ -707,7 +707,7 @@ dimensions:
   # What was synthesised (draft, profile 0.1.0): evidence for a person first. Categories:
   # all results / findings text; participant quotes only; authors'
   # interpretations only; quotes and interpretations; not stated (see
-  # annotation/items.yaml, group synthesised_data).
+  # annotation/items_ts.yaml, group synthesised_data).
   synthesised_data:
     - name: All results / findings text
       pattern: '\b(text|data)\s+(labell?ed\s+as|headed|under)\s+(the\s+)?(heading\s+|headings\s+)?[\x27\u2018\u201c"]?(results?|findings)\b|\b(all|any|whole|entire|full)\b[^.;]{0,40}?\b(text|data|sections?|content|material)\b[^.;]{0,50}?\b(labell?ed|headed|under|in|within|from|reported\s+(in|as))\b[^.;]{0,30}?\b(results?|findings)\b|\b(results|findings)\s+sections?\b[^.;]{0,80}?\b(extracted|imported|entered|copied|uploaded|coded|transferred)\b|\b(extracted|imported|entered|copied|uploaded|coded|transferred)\b[^.;]{0,80}?\b(results|findings)\s+sections?\b|\b(results|findings)\b[^.;]{0,40}?\b(were|was)\s+(\w+\s+){0,3}(extracted|imported|entered|copied|uploaded|transferred)\s+verbatim\b|\bverbatim\b[^.;]{0,40}?\b(results|findings)\b'
@@ -716,7 +716,7 @@ dimensions:
     - name: Authors' interpretations
       pattern: '\b(study\s+|primary\s+|original\s+)?authors?[\x27\u2019]?\s+(own\s+)?(interpretations?|observations|analys[ie]s|descriptions|themes|concepts|explanations)\b|\bsecond[- ]order\s+(constructs?|interpretations?|data)\b|\binterpretations?\s+(of|by)\s+the\s+(study\s+|primary\s+|original\s+)?(authors|researchers)\b'
 
-  # Checking by several people (0.1.0; items.yaml check_*): what was done, by stage. The stage is the use
+  # Checking by several people (0.1.0; items_ts.yaml check_*): what was done, by stage. The stage is the use
   # (checking_stages): selection or analysis. Evidence for a person until
   # measured on the 2021-2025 sample.
   checking:
@@ -768,7 +768,7 @@ dimensions:
       pattern: '\bkappa\b|\u03ba|\bICC\b|\bintra-?class\s+correlation|\b(inter|intra)[\s-]?(rater|reviewer|coder|observer|assessor|annotator)\s+(agreement|reliability)\b|\d\s?%\s+(\w+\s+){0,2}(agreement|concordance)\b|\bagreement\b[^.;]{0,60}?\d(\.\d+)?\s?%|\bagree(d|ment)\s+on\s+\d+\s*(/|of|out\s+of)\s*\d+|\b(percent(age)?|proportion|rate)\s+of\s+agreement\b|\bagreement\s+rate\b|\bKrippendorff'
       ignore_negation: true
 
-  # Big Q / small q markers (0.1.0; items.yaml q_*): markers in the
+  # Big Q / small q markers (0.1.0; items_ts.yaml q_*): markers in the
   # report only. Evidence for a person until measured.
   q_markers:
     # "themes emerged", "emergent themes", "codes emerged from the data";

@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory() as tmp:
           and by["tte_b"]["protocol_time_zero"] == "0", by["tte_b"])
 
     # another method's items file is refused, by path or by bundled name
-    for given in (ROOT / "annotation/items.yaml", "items"):
+    for given in (ROOT / "annotation/items_ts.yaml", "items_ts"):
         try:
             batch(PROFILE, papers, tmp / "refused", items_path=given, log=None)
             said = ""

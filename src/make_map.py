@@ -16,7 +16,7 @@ sample (item_id, mode, TP, FP, FN, TN). Each item's sensitivity (Se) and
 specificity (Sp) there give its tier and correct its rate. Without it,
 only raw rates are written.
 
---items is the items file (default: annotation/items.yaml); items with
+--items is the items file (default: annotation/items_transparency.yaml); items with
 person_decides: true get tier "person" whatever their accuracy.
 
 --papers is a CSV with paper_id and other columns (year, field, journal,
@@ -132,7 +132,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            tier, wilson)
     from .map_svg import heatmap_svg
     from .ppi import FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean, split_values
-    from .paths import DEFAULT_ITEMS as _ITEMS, items_file
+    from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
     from errors import MethodTraceError, reported  # noqa: E402
@@ -142,9 +142,18 @@ else:                           # run as a script: python src/make_map.py
                           load_accuracy, pair_measures, read_csv, tier, wilson)
     from map_svg import heatmap_svg  # noqa: E402
     from ppi import FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean, split_values  # noqa: E402
-    from paths import DEFAULT_ITEMS as _ITEMS, items_file  # noqa: E402
+    from paths import DEFAULT_ITEMS as _ITEMS, items_for_output  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
+
+
+def _items_of(given, table):
+    """--items: the file given, else the one the batch run recorded in the
+    papers.csv next to the table, else DEFAULT_ITEMS (None if missing)."""
+    if given or DEFAULT_ITEMS is not None:
+        return items_for_output(given, Path(table).parent / "papers.csv", DEFAULT_ITEMS)[0]
+    recorded = items_for_output(None, Path(table).parent / "papers.csv", Path(""))
+    return recorded[0] if recorded[1] == "recorded" else None
 
 
 def person_items(items_path):
@@ -682,10 +691,11 @@ def main(argv=None):
                          "word count, from a batch papers.csv); repeatable")
     ap.add_argument("--strict", action="store_true",
                     help="tool items: use the strict columns (use stated in the sentence)")
-    ap.add_argument("--items", default=DEFAULT_ITEMS,
-                    help="items file (a YAML file or a bundled name, e.g. items_tte); items "
-                         "marked person_decides are never in tier auto or map "
-                         "(default: %(default)s)")
+    ap.add_argument("--items",
+                    help="items file (a YAML file or a bundled name, e.g. items_ts); items "
+                         "marked person_decides are never in tier auto or map (default: "
+                         "the one the batch recorded in the papers.csv next to the table, "
+                         "else items_transparency)")
     ap.add_argument("--reference",
                     help="paper x item table of reference values (annotation/compare.py "
                          "--reference-table): papers in it are counted by their reference "
@@ -707,7 +717,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     rate_rows, pairs = make_map(args.table, args.out, args.accuracy, args.papers, args.by,
                                 args.strict, args.seed, args.draws, args.id_column,
-                                items_file(args.items) if args.items else None,
+                                _items_of(args.items, args.table),
                                 args.reference, args.cooccurrence_by, args.ppi, args.dsl,
                                 args.sample_prob, args.sample_prob_column)
     print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}.")

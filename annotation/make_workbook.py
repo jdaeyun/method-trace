@@ -5,7 +5,8 @@ Usage:
 
 Each PAPER is a paper id or a file name (.pdf, .xml or .nxml; the id is the
 file name without the ending, the same as paper_id in the tool's output). The workbook has one row
-for each paper and item in annotation/items.yaml (or the items file given).
+for each paper and item in the items file given (default:
+annotation/items_transparency.yaml).
 The guidance that belongs to one method (what the scope is, extra notes,
 the example row) comes from the items file's annotation_guide; the
 columns for tools and for checked analysis steps are added only when the
@@ -98,7 +99,7 @@ def header(ws, names, widths):
     ws.freeze_panes = "A2"
 
 
-def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
+def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml", notes=None,
                   include_retired=False):
     """papers: list of paper ids. notes: optional {paper id: note} for the
     Papers sheet. Retired items are left out unless include_retired: True
@@ -112,7 +113,7 @@ def make_workbook(out_path, papers, items_path=HERE / "items.yaml", notes=None,
                              "(e.g. a.pdf and a.xml). Give each paper once.")
         seen[p.lower()] = p
     spec = yaml.safe_load(Path(items_path).read_text(encoding="utf-8"))
-    # retired items stay in items.yaml for old workbooks but are not asked again
+    # retired items stay in the items file for old workbooks but are not asked again
     def keep(i):
         if i.get("status") != "retired" or include_retired is True:
             return True
@@ -301,8 +302,8 @@ def main(argv=None):
     ap.add_argument("papers", nargs="+",
                     help="paper ids or file names (.pdf, .xml, .nxml; the id is the name "
                          "without the ending)")
-    ap.add_argument("--items", default=HERE / "items.yaml",
-                    help="items file: a YAML file or a bundled name, e.g. items_tte "
+    ap.add_argument("--items", default=HERE / "items_transparency.yaml",
+                    help="items file: a YAML file or a bundled name, e.g. items_ts "
                          "(default: %(default)s)")
     args = ap.parse_args(argv)
     args.items = items_file(args.items)

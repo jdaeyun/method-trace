@@ -7,8 +7,10 @@ SETS.yaml names the sets (see evaluation/sets.example.yaml): for each, a
 folder of papers, if it is annotated the filled workbook, and if wanted a
 supplements folder (one folder per paper id, as for batch --supplements:
 the batch reads them, and compare counts a PRISMA / ENTREQ checklist or
-flow diagram given as a file, as items.yaml says). Paths are
-read relative to the folder of SETS.yaml. Paper files and workbooks are
+flow diagram given as a file, as the items file says). Paths are
+read relative to the folder of SETS.yaml. The profile is named by its
+`profile` key (default: transparency), and compare uses the items file
+the profile names. Paper files and workbooks are
 not in the repository; keep SETS.yaml next to them.
 
 For each set the run folder gets:
@@ -64,10 +66,20 @@ def load_sets(path):
             raise SystemExit(f"{path}: pdf_xml_pairs entry {pair!r}: two set names")
         pairs.append(tuple(pair))
     # a YAML file (relative to the sets file) or a bundled profile name
-    profile = str(data.get("profile") or "thematic_synthesis")
+    profile = str(data.get("profile") or "transparency")
     bundled = ROOT / "config" / "profiles" / f"{profile}.yaml"
     profile = base / profile if (base / profile).is_file() or not bundled.is_file() else bundled
     return sets, pairs, profile
+
+
+def items_of(profile):
+    """The items file the profile names (key `items`, a file in
+    annotation/), else the default profile's."""
+    name = (yaml.safe_load(Path(profile).read_text(encoding="utf-8")) or {}).get("items")
+    path = ROOT / "annotation" / (name or "items_transparency.yaml")
+    if not path.is_file():
+        raise SystemExit(f"{profile}: items file {path.name} not found in annotation/")
+    return path
 
 
 def git_commit():
@@ -106,7 +118,7 @@ def run_set(name, entry, profile, out, python=sys.executable):
         with open(out / f"{name}.compare.txt", "w", encoding="utf-8") as txt, \
                 open(log, "a", encoding="utf-8") as err:
             subprocess.run([python, str(ROOT / "annotation/compare.py"), str(entry["workbook"]),
-                            *hits, "--papers", str(out / name / "papers.csv"),
+                            *hits, "--items", str(items_of(profile)), "--papers", str(out / name / "papers.csv"),
                             "--out", str(out / f"{name}.disagreements.csv"),
                             "--results", str(out / f"{name}.results.csv"),
                             *(["--supplement-hits", str(out / name / "supplement_hits")]
@@ -144,7 +156,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
 
     profile_data = yaml.safe_load(Path(profile).read_text(encoding="utf-8"))
-    items = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
+    items = yaml.safe_load(items_of(profile).read_text(encoding="utf-8"))
     version = re.search(r'__version__\s*=\s*"(.+?)"',
                         (ROOT / "src/version.py").read_text(encoding="utf-8"))
     info = dict(date=datetime.datetime.now().isoformat(timespec="seconds"),

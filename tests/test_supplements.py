@@ -190,7 +190,7 @@ with tempfile.TemporaryDirectory() as tmp:
           table["PMC1"]["guideline_prisma"] == "1" and table["PMC1"]["appraisal_tool_named"] == "0"
           and table["PMC1"]["registration"] == "1"
           and table["PMC2"]["guideline_prisma"] == "0", table)
-    data = export(out)
+    data = export(out, ROOT / "annotation" / "items_ts.yaml")
     res = {(p["id"], r["item_id"]): r for p in data["papers"] for r in p["results"]}
     ev = {p["id"]: {e["id"]: e for e in p["evidence"]} for p in data["papers"]}
     pr = res[("PMC1", "guideline_prisma")]

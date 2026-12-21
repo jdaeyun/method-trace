@@ -69,7 +69,7 @@ decisions into code are in [matching.md](matching.md).
   for other text outside the Methods. The batch can search supplements
   (`--supplements`) and flag such items for a person; the flag is not
   part of the judgement. Exception: a PRISMA checklist or PRISMA flow diagram given as a
-  supplementary file counts as PRISMA reported (items.yaml
+  supplementary file counts as PRISMA reported (items_ts.yaml
   `supplements: true` on guideline_prisma), and an
   ENTREQ checklist given as a file counts as ENTREQ (guideline_entreq). Only the checklist or diagram itself counts (profile
   `supplement_pattern`), not a mention. Reason:
@@ -78,7 +78,7 @@ decisions into code are in [matching.md](matching.md).
   look larger than it was. Reference values made before this rule
   do not have it (re-check PRISMA rows with supplements).
 - What was synthesised: dimension
-  `synthesised_data` in the profile, three yes/no items in items.yaml
+  `synthesised_data` in the profile, three yes/no items in items_ts.yaml
   that encode the agreed five categories (all findings text; quotes
   only; interpretations only; both; not stated). Annotated from the
   2021-2025 sample on.

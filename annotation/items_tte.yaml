@@ -2,7 +2,7 @@
 # objective items only; the
 # Methods only (and tables cited from them, such as the protocol table);
 # the Results are not compared with the protocol. Fields as in
-# annotation/items.yaml. The word lists are in
+# annotation/items_ts.yaml. The word lists are in
 # config/profiles/target_trial_emulation.yaml.
 version: "0.2.0"
 

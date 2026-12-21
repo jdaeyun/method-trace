@@ -173,7 +173,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("no values.csv without values in the profile", not (out2 / "values.csv").exists())
 
     from rulebook import rulebook  # noqa: E402
-    book = rulebook(prof, ROOT / "annotation" / "items.yaml")
+    book = rulebook(prof, ROOT / "annotation" / "items_ts.yaml")
     check("the rule book lists the values", "## Values taken out" in book and "### I2" in book)
 
     bad = Path(tmp) / "bad.yaml"

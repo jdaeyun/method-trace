@@ -1,16 +1,16 @@
-"""Move a filled workbook to the current items.yaml.
+"""Move a filled workbook to the current items file.
 
 Usage:
     python annotation/upgrade_workbook.py OLD.xlsx NEW.xlsx [--drop] [--items ITEMS.yaml]
 
-Makes a new workbook (same papers) from the current items.yaml and copies
+Makes a new workbook (same papers) from the current items file and copies
 everything you filled in: the Papers sheet and, for each paper and item,
 the yellow cells of the Records sheet. New items get empty rows to fill.
 If an item's definition (label, reported_if or not_if) changed since the
 old workbook was made, and the old row was filled in, the comment cell says
 so: check those rows again. The old workbook is not changed.
 
-If an item was renamed, items.yaml lists its old id under renamed_from:
+If an item was renamed, the items file lists its old id under renamed_from:
 its filled rows are moved to the new id, and the comment cell asks you to
 check them. If an item was removed, its filled rows cannot be copied:
 they are listed, and nothing is written unless you add --drop
@@ -40,10 +40,10 @@ def sheet_rows(ws):
 
 
 class DroppedRows(Exception):
-    """Filled rows whose item is no longer in items.yaml."""
+    """Filled rows whose item is no longer in the items file."""
 
 
-def upgrade(old_path, new_path, items_path=HERE / "items.yaml", drop=False):
+def upgrade(old_path, new_path, items_path=HERE / "items_transparency.yaml", drop=False):
     """Return (number of rows copied, ids of changed items, ids of new items,
     dropped rows as (paper id, item id)). Raises DroppedRows if filled rows
     would be lost and drop is False."""
@@ -149,8 +149,8 @@ def main(argv=None):
     ap.add_argument("new", help="the new workbook to write (.xlsx, another file)")
     ap.add_argument("--drop", action="store_true",
                     help="drop filled rows of items that are no longer in the items file")
-    ap.add_argument("--items", default=HERE / "items.yaml",
-                    help="items file: a YAML file or a bundled name, e.g. items_tte "
+    ap.add_argument("--items", default=HERE / "items_transparency.yaml",
+                    help="items file: a YAML file or a bundled name, e.g. items_ts "
                          "(default: %(default)s)")
     args = ap.parse_args(argv)
     args.items = items_file(args.items)

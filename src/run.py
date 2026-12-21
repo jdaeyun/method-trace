@@ -69,7 +69,7 @@ def resolve_profile(name):
 def choose_items(given, profile, profile_name="the profile"):
     """The items file for a run: the one given (a path or a bundled name,
     e.g. "items_tte"), else the one the profile names (key `items`), else
-    annotation/items.yaml. Refused (MethodTraceError) when it is missing
+    annotation/items_transparency.yaml (the default profile's). Refused (MethodTraceError) when it is missing
     or when an active item's match is not in the profile, so that a
     profile is not run with another method's items by mistake."""
     name = given or profile.get("items")
@@ -174,7 +174,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Find hits in one paper (PDF or JATS XML).")
     ap.add_argument("--version", action="version", version=f"MethodTrace {__version__}")
     ap.add_argument("profile", help="profile YAML file, or the name of a bundled profile "
-                    "(e.g. thematic_synthesis)")
+                    "(e.g. transparency)")
     ap.add_argument("pdf")
     ap.add_argument("hits_csv")
     ap.add_argument("--sentences", help="also write all extracted sentences to this CSV")

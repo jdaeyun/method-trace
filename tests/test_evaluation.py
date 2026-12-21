@@ -48,7 +48,8 @@ with tempfile.TemporaryDirectory() as tmp:
         (tmp / version / "paper_b.xml").write_text(paper("Coding was done by hand."),
                                                    encoding="utf-8")
     book = tmp / "book.xlsx"
-    make_workbook(book, ["paper_a", "paper_b"])
+    make_workbook(book, ["paper_a", "paper_b"],
+                  items_path=ROOT / "annotation" / "items_ts.yaml")
     wb = load_workbook(book)
     ws = wb["Records"]
     filled = {("paper_a", "registration"): ("yes", None),
@@ -63,6 +64,7 @@ with tempfile.TemporaryDirectory() as tmp:
     wb.save(book)
     for version in ("v1", "v2"):
         (tmp / f"sets_{version}.yaml").write_text(
+            f"profile: thematic_synthesis\n"
             f"sets:\n  annotated: {{input: {version}, workbook: book.xlsx}}\n"
             f"  plain: {{input: {version}}}\n"
             f"pdf_xml_pairs:\n  - [plain, annotated]\n", encoding="utf-8")
@@ -77,6 +79,9 @@ with tempfile.TemporaryDirectory() as tmp:
           (sets, pairs, profile))
     (tmp / "named.yaml").write_text("profile: thematic_synthesis\nsets:\n  x: {input: v1}\n",
                                     encoding="utf-8")
+    (tmp / "plain.yaml").write_text("sets:\n  x: {input: v1}\n", encoding="utf-8")
+    check("profile: transparency when the sets file names none",
+          load_sets(tmp / "plain.yaml")[2].name == "transparency.yaml")
     (tmp / "mine.yaml").write_text("x: 1\n", encoding="utf-8")
     (tmp / "file.yaml").write_text("profile: mine.yaml\nsets:\n  x: {input: v1}\n", encoding="utf-8")
     check("profile: a bundled name or a file next to the sets file",
@@ -135,6 +140,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "The flow of studies is shown in the PRISMA flow diagram in the main text.\n",
         encoding="utf-8")
     (tmp / "sets_supp.yaml").write_text(
+        "profile: thematic_synthesis\n"
         "sets:\n  annotated: {input: v1, workbook: book_supp.xlsx, supplements: supp}\n",
         encoding="utf-8")
     check("sets file: supplements folder read relative to its folder",

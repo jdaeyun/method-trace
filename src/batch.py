@@ -2,7 +2,7 @@
 
 Usage:
     python src/batch.py PROFILE.yaml INPUT [INPUT ...] --out OUT_FOLDER
-        [--items annotation/items.yaml] [--accuracy RESULTS.csv] [--recursive] [--sentences] [--tables] [--all-parts]
+        [--items ITEMS] [--accuracy RESULTS.csv] [--recursive] [--sentences] [--tables] [--all-parts]
         [--supplements FOLDER]
 
 INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
@@ -448,13 +448,13 @@ def main(argv=None):
         description="Run the tool on many papers and write a paper x item table.")
     ap.add_argument("--version", action="version", version=f"MethodTrace {__version__}")
     ap.add_argument("profile", help="profile YAML file, or the name of a bundled profile "
-                    "(e.g. thematic_synthesis)")
+                    "(e.g. transparency, thematic_synthesis)")
     ap.add_argument("inputs", nargs="+", help="paper files (.pdf, .xml, .nxml) or folders")
     ap.add_argument("--out", required=True, help="output folder")
     ap.add_argument("--items",
                     help="items file with the match of each item: a YAML file or a bundled "
                          "name (e.g. items_tte); default: the one the profile names, else "
-                         "items.yaml")
+                         "items_transparency.yaml")
     ap.add_argument("--accuracy",
                     help="annotation/compare.py results on an evaluation sample: gives each "
                          "item its tier (auto, map, person, not_estimable) in item_tiers.csv "

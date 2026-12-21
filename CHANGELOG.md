@@ -7,6 +7,19 @@ versions.
 
 ## Unreleased
 
+- The default profile is now `transparency`: a command that needs
+  an items file and is given none (`export`, `map`, `workbook`,
+  `compare`, `upgrade-workbook`, `rulebook` without a profile) uses
+  `annotation/items_transparency.yaml`. `thematic_synthesis` is one of
+  the bundled profiles; its items file is renamed
+  `annotation/items_ts.yaml` (was `annotation/items.yaml`; bundled
+  name `items_ts`, was `items`), and the profile's `items` key names
+  it, so `batch` and `rulebook` find it as before. For thematic
+  synthesis output, give `--items items_ts` to `export`, `map`,
+  `workbook`, `compare` and `upgrade-workbook` (December 2026).
+  `evaluation/run_sets.py` defaults to the transparency profile and
+  gives compare the items file the sets file's profile names. Code
+  version 0.3.0.dev0; no rule changed.
 - The thematic synthesis rule book is now `docs/rulebook_ts.md` (was
   `docs/rulebook.md`), named like the other profiles' rule books.
 - New draft profile `cerqual` (GRADE-CERQual reporting, December

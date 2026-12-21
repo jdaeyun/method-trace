@@ -53,14 +53,14 @@ checked.
   or bundled name. Standard library only, so any module can import it.
   pyproject.toml packages every `annotation/items*.yaml`.
 - `config/profiles/`: the bundled profiles: thematic_synthesis.yaml
-  (items in annotation/items.yaml), target_trial_emulation.yaml (draft,
+  (items in annotation/items_ts.yaml), target_trial_emulation.yaml (draft,
   annotation/items_tte.yaml), transparency.yaml (draft,
   annotation/items_transparency.yaml) and cerqual.yaml (draft,
   annotation/items_cerqual.yaml); changes in CHANGELOG.md.
 - `evaluation/` (not packaged): run_sets.py (batch + compare.py on the
   sets of a YAML file; a set may name a `supplements` folder: batch
   --supplements and compare --supplement-hits, so a PRISMA / ENTREQ
-  checklist given as a file is scored as items.yaml says; summary.csv
+  checklist given as a file is scored as items_ts.yaml says; summary.csv
   (with a supplements column), run_info.json; a used run folder is
   replaced only with --overwrite and only if it has run_info.json),
   diff_runs.py (changed cells with FP / FN before and after; --rows),

@@ -1,6 +1,9 @@
 # Try it: four made-up papers
 
-The four papers in `papers/` are **made up**. They were written for this
+The four papers in `papers/` are **made up** qualitative evidence
+syntheses, so this example uses the `thematic_synthesis` profile and its
+items file (`--items items_ts`; the default profile is `transparency`).
+The four papers are **made up**. They were written for this
 example and are not real studies; no text is copied from real papers.
 `reference.yaml` holds made-up reference values: what a person who read
 each paper would record. The numbers you get here show how the steps fit
@@ -31,7 +34,7 @@ path to this `examples` folder.
 
 2. Make a reference-standard workbook for the four papers:
 
-       methodtrace workbook reference.xlsx example_a example_b example_c example_d
+       methodtrace workbook reference.xlsx example_a example_b example_c example_d --items items_ts
 
    With real papers, a person reads each paper and fills in this
    workbook. Here a script fills it with the made-up values:
@@ -40,7 +43,7 @@ path to this `examples` folder.
 
 3. Compare the tool with the reference standard:
 
-       methodtrace compare reference.xlsx out/hits/*.csv --papers out/papers.csv --out disagreements.csv --results results.csv
+       methodtrace compare reference.xlsx out/hits/*.csv --papers out/papers.csv --out disagreements.csv --results results.csv --items items_ts
 
    `disagreements.csv` lists the cells where the tool and the reference
    differ, one row per item and mode: here only example_d, six rows,
@@ -52,14 +55,14 @@ path to this `examples` folder.
 
 4. Make the map (reporting rates, co-occurrence heat map):
 
-       methodtrace map out/paper_item_table.csv --papers out/papers.csv --out map
+       methodtrace map out/paper_item_table.csv --papers out/papers.csv --out map --items items_ts
 
    Without measured accuracy (`--accuracy`), `map/rates.csv` gives raw
    rates only, with the note "no accuracy given: raw rate only".
 
 5. Read the results closely in a browser:
 
-       methodtrace export out --html review.html
+       methodtrace export out --html review.html --items items_ts
 
    `review.html` opens by double-click and shows, by paper or by item,
    the tool's judgement and the sentences behind it. It holds sentences

@@ -19,7 +19,7 @@ the corpus scripts write store such text as text, not as a formula.
   could not be read). The items and their `match` come from
   the items file: `--items` (a YAML file or a bundled name, e.g.
   items_tte), else the one the profile names (key `items`), else
-  annotation/items.yaml (`run.choose_items`). An items file whose active
+  annotation/items_transparency.yaml, the default profile's (`run.choose_items`). An items file whose active
   matches name dimensions, items or uses the profile does not have is
   refused (`judge.match_problems`), so a profile is not run with another
   method's items by mistake. Same id twice (a.pdf, a.xml) is
@@ -240,8 +240,8 @@ the corpus scripts write store such text as text, not as a formula.
   headings come from the items file's `group_titles`, else from
   GROUP_TITLES. A single phrase written as a string is shown whole.
   tests/test_rulebook.py fails if docs/rulebook_ts.md is not up to date:
-  after changing the profile or items.yaml, run
-  `python src/rulebook.py --out docs/rulebook_ts.md` (and
+  after changing the profile or items_ts.yaml, run
+  `python src/rulebook.py thematic_synthesis --out docs/rulebook_ts.md` (and
   `python src/rulebook.py target_trial_emulation --out docs/rulebook_tte.md`,
   `python src/rulebook.py transparency --out docs/rulebook_transparency.md`,
   `python src/rulebook.py cerqual --out docs/rulebook_cerqual.md`). A
@@ -249,16 +249,16 @@ the corpus scripts write store such text as text, not as a formula.
   each entry.
 - export_json, make_map, compare, make_workbook and upgrade_workbook
   take `--items` as a file or a bundled name too. Unlike batch, which
-  takes the items file the profile names, they default to items.yaml
-  (thematic synthesis): give `--items items_tte`,
-  `--items items_transparency` or `--items items_cerqual` for the other
+  takes the items file the profile names, they default to
+  items_transparency.yaml (the default profile): give `--items items_ts`,
+  `--items items_tte` or `--items items_cerqual` for the other
   profiles.
 
 ## Reference-standard workbook
 
 - `annotation/make_workbook.py` writes the workbook for recording the
   reference standard by hand: one row per paper and item of an items
-  file (`--items`, default annotation/items.yaml). What belongs to one
+  file (`--items`, default annotation/items_transparency.yaml). What belongs to one
   method comes from the items file's `annotation_guide`: the scope,
   extra notes (the Authors' contributions for TS checking items; the
   availability section for TTE), the "n/a" example and the example row.

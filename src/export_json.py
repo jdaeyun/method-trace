@@ -2,7 +2,7 @@
 browser viewer (viewer/index.html) or in other programs.
 
 Usage:
-    python src/export_json.py BATCH_FOLDER --out review.json [--items annotation/items.yaml]
+    python src/export_json.py BATCH_FOLDER --out review.json [--items ITEMS]
     python src/export_json.py BATCH_FOLDER --html review.html
 
 --html writes the viewer with the data inside it: one file that opens in

@@ -10,13 +10,16 @@ HERE = Path(__file__).resolve().parent
 # HERE.parent is site-packages, where another package could have a
 # config/profiles/ of its own
 PROFILE_FOLDERS = (HERE / "profiles", HERE.parent / "config" / "profiles")
-# items file: methodtrace/annotation/items.yaml (installed), or
-# annotation/items.yaml next to src/ (repository); if neither exists, the
+# the default profile, and its items file: the one used when a command is
+# given no profile or no items file. methodtrace/annotation/ (installed),
+# or annotation/ next to src/ (repository); if neither exists, the
 # repository path, so that an error names it
-DEFAULT_ITEMS = next((p for p in (HERE / "annotation" / "items.yaml",
-                                  HERE.parent / "annotation" / "items.yaml") if p.exists()),
-                     HERE.parent / "annotation" / "items.yaml")
-# bundled items files (items.yaml, items_tte.yaml): the installed folder
+DEFAULT_PROFILE = "transparency"
+DEFAULT_ITEMS_NAME = "items_transparency.yaml"
+DEFAULT_ITEMS = next((p for p in (HERE / "annotation" / DEFAULT_ITEMS_NAME,
+                                  HERE.parent / "annotation" / DEFAULT_ITEMS_NAME) if p.exists()),
+                     HERE.parent / "annotation" / DEFAULT_ITEMS_NAME)
+# bundled items files (items_transparency.yaml, items_ts.yaml, ...): the installed folder
 # first, as for profiles
 ITEM_FOLDERS = (HERE / "annotation", HERE.parent / "annotation")
 

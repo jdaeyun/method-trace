@@ -16,7 +16,7 @@ sample (item_id, mode, TP, FP, FN, TN). Each item's sensitivity (Se) and
 specificity (Sp) there give its tier and correct its rate. Without it,
 only raw rates are written.
 
---items is the items file (default: annotation/items.yaml); items with
+--items is the items file (default: annotation/items_transparency.yaml); items with
 person_decides: true get tier "person" whatever their accuracy.
 
 --papers is a CSV with paper_id and other columns (year, field, journal,

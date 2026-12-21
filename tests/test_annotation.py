@@ -19,7 +19,8 @@ def check(name, ok, detail=""):
         print(f"NG {name} {detail}")
 
 
-items = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))["items"]
+TS_ITEMS = ROOT / "annotation/items_ts.yaml"
+items = yaml.safe_load((TS_ITEMS).read_text(encoding="utf-8"))["items"]
 ids = [i["id"] for i in items]
 check("item ids are unique", len(ids) == len(set(ids)), ids)
 for item in items:
@@ -33,7 +34,7 @@ for item in items:
 
 with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / "test.xlsx"
-    n = make_workbook(out, ["paper-a", "paper-b"])
+    n = make_workbook(out, ["paper-a", "paper-b"], items_path=TS_ITEMS)
     wb = load_workbook(out)
     active = [i for i in items if i["status"] != "retired"]
     check("rows = papers x items (retired items left out)", n == 2 * len(active), n)
@@ -130,7 +131,7 @@ from upgrade_workbook import DroppedRows, upgrade  # noqa: E402
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
     book = tmp / "filled.xlsx"
-    make_workbook(book, ["paper-a", "paper-b"])
+    make_workbook(book, ["paper-a", "paper-b"], items_path=TS_ITEMS)
     wb = load_workbook(book)
     ws = wb["Records"]
     filled = {("paper-a", "tool_screening"): ("yes", "stated"),
@@ -187,7 +188,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("an exact id is taken before a prefixed one", sorted(exact) == ["paper-1", "sub-paper-1"],
           exact)
     try:
-        make_workbook(tmp / "dup.xlsx", ["a", "A"])
+        make_workbook(tmp / "dup.xlsx", ["a", "A"], items_path=TS_ITEMS)
         check("same paper id twice refused in a workbook", False)
     except ValueError:
         check("same paper id twice refused in a workbook", True)
@@ -225,7 +226,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         compare_main([str(book), str(a), str(b), "--pair-errors", str(tmp / "pairs.csv"),
                       "--out", str(tmp / "dis.csv"), "--results", str(tmp / "results.csv"),
-                      "--reference-table", str(tmp / "ref.csv")])
+                      "--reference-table", str(tmp / "ref.csv"), "--items", str(TS_ITEMS)])
     with open(tmp / "pairs.csv", encoding="utf-8-sig") as f:
         header = next(csv.reader(f))
     check("compare --pair-errors writes its CSV, by_reference included",
@@ -255,7 +256,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # --supplement-hits: for items with supplements: true (PRISMA), supplement
     # rows with supplement_cue yes count; a row without the cue does not
     book2 = tmp / "prisma.xlsx"
-    make_workbook(book2, ["paper-a", "paper-b"])
+    make_workbook(book2, ["paper-a", "paper-b"], items_path=TS_ITEMS)
     wb = load_workbook(book2)
     ws = wb["Records"]
     for r in range(2, ws.max_row + 1):
@@ -286,12 +287,13 @@ with tempfile.TemporaryDirectory() as tmp:
           (text_only["guideline_prisma"], with_supp["guideline_prisma"]))
     _out = io.StringIO()
     with contextlib.redirect_stdout(_out), contextlib.redirect_stderr(io.StringIO()):
-        compare_main([str(book2), str(a), str(b), "--supplement-hits", str(supp)])
+        compare_main([str(book2), str(a), str(b), "--supplement-hits", str(supp),
+                      "--items", str(TS_ITEMS)])
     check("compare --supplement-hits on the command line",
           "guideline_prisma,all,2,1,0,0,1" in _out.getvalue(), _out.getvalue()[:400])
 
     # upgrade: change one definition and add one item
-    spec = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
+    spec = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
     spec["items"][0]["reported_if"] = "Changed wording."
     spec["items"].append(dict(id="new_item", group="flags", label="New", reported_if="x",
                               not_if="", tool_output="none", status="draft"))
@@ -325,7 +327,7 @@ with tempfile.TemporaryDirectory() as tmp:
     *_, dropped = upgrade(book, tmp / "x.xlsx", items_path=fewer, drop=True)
     check("--drop drops them", len(dropped) == 2)
     # rename an item that has filled rows: rows move, with a note
-    spec3 = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
+    spec3 = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
     for i in spec3["items"]:
         if i["id"] == "stage_1":
             i["id"], i["renamed_from"] = "stage_one", ["stage_1"]
@@ -350,7 +352,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if any(old_rr.cell(row=r, column=c).value not in (None, "") for c in range(5, 12)):
             filled.add(iid)
     empty_first = next(i for i in order[:order.index("stage_1")] if i not in filled)
-    spec4 = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
+    spec4 = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
     spec4["items"] = [i for i in spec4["items"] if i["id"] != empty_first]
     for i in spec4["items"]:
         if i["id"] == "stage_1":
@@ -364,7 +366,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("renamed from two old ids: the filled one moves", all(moved) and len(moved) == 2,
           (empty_first, moved))
     # retired items: only those the old workbook has are kept
-    spec5 = yaml.safe_load((ROOT / "annotation/items.yaml").read_text(encoding="utf-8"))
+    spec5 = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
     for i in spec5["items"]:
         if i["id"] == "stage_1":
             i["status"] = "retired"

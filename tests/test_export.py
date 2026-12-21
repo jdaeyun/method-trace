@@ -42,11 +42,11 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out = run(ROOT / "src" / "cli.py", "batch", "thematic_synthesis",
                     ROOT / "examples" / "papers", "--out", tmp / "out")
     check("batch on the examples", code == 0, out)
-    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out")
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--items", "items_ts")
     check("export without --out or --html refused", code != 0, out)
-    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "nothing", "--out", tmp / "x.json")
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "nothing", "--out", tmp / "x.json", "--items", "items_ts")
     check("export of a folder without papers.csv refused", code != 0, out)
-    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "r.json",
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "r.json", "--items", "items_ts",
                     "--html", tmp / "new" / "r.html")
     check("export writes JSON and HTML (making a new folder)",
           code == 0 and (tmp / "new" / "r.html").exists(), out)
@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
         w = csv.DictWriter(f, fieldnames=VALUE_COLUMNS)
         w.writeheader()
         w.writerows({k: r.get(k, "") for k in VALUE_COLUMNS} for r in made_up)
-    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "v.json")
+    code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--out", tmp / "v.json", "--items", "items_ts")
     with_values = json.loads((tmp / "v.json").read_text(encoding="utf-8"))
     vals = {p["id"]: p["values"] for p in with_values["papers"]}
     check("values.csv rows go to their paper",

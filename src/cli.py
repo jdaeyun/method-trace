@@ -17,7 +17,7 @@ Each subcommand takes the same options as src/run.py, src/batch.py,
 src/make_map.py, src/export_json.py, src/rulebook.py, src/phrases.py and the annotation/ scripts (see `methodtrace COMMAND
 --help`). The workbook commands need openpyxl: install with
 `pipx install "methodtrace[annotation]"` or `pip install openpyxl`. PROFILE is a YAML
-file or the name of a bundled profile, e.g. thematic_synthesis.
+file or the name of a bundled profile, e.g. transparency.
 """
 import contextlib
 import sys

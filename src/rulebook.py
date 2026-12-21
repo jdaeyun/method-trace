@@ -4,7 +4,7 @@ Usage:
     python src/rulebook.py [PROFILE] [--items ITEMS] [--out RULEBOOK.md]
 
 PROFILE is a YAML file or the name of a bundled profile (default:
-thematic_synthesis). Without --out the rule book is printed.
+transparency). Without --out the rule book is printed.
 
 The rule book is made from the profile and the items file only: it
 changes nothing. For each item it gives the definition a person uses
@@ -14,8 +14,9 @@ near, the reference list) and the notes written above them in the
 profile. The patterns stay regular expressions; the notes say in words
 what they are for.
 
-docs/rulebook_ts.md is this output for the bundled profile;
-tests/test_rulebook.py checks that it is up to date.
+docs/rulebook_transparency.md, rulebook_ts.md, rulebook_cerqual.md and
+rulebook_tte.md are this output for the bundled profiles;
+tests/test_rulebook.py checks that they are up to date.
 """
 import argparse
 import re
@@ -30,6 +31,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .phrases import to_regex
     from .profile_options import use_vocabularies
     from .matcher import load_profile
+    from .paths import DEFAULT_PROFILE
     from .run import choose_items, resolve_profile
     from .version import __version__
 else:                           # run as a script: python src/rulebook.py
@@ -38,6 +40,7 @@ else:                           # run as a script: python src/rulebook.py
     from phrases import to_regex  # noqa: E402
     from profile_options import use_vocabularies  # noqa: E402
     from matcher import load_profile  # noqa: E402
+    from paths import DEFAULT_PROFILE  # noqa: E402
     from run import choose_items, resolve_profile  # noqa: E402
     from version import __version__  # noqa: E402
 
@@ -550,8 +553,8 @@ def rulebook(profile_path, items_path=None):
 @reported
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Write the rules of a profile as a rule book.")
-    ap.add_argument("profile", nargs="?", default="thematic_synthesis",
-                    help="profile YAML or bundled profile name (default: thematic_synthesis)")
+    ap.add_argument("profile", nargs="?", default=DEFAULT_PROFILE,
+                    help=f"profile YAML or bundled profile name (default: {DEFAULT_PROFILE})")
     ap.add_argument("--items", help="items file: a YAML file or a bundled name (e.g. "
                     "items_tte); default: the one the profile names")
     ap.add_argument("--out", help="write the rule book here (Markdown); default: print it")

@@ -4,8 +4,13 @@ Write all project files in plain English.
 
 ## What MethodTrace is
 A rule-based tool for meta-research on how papers report their methods.
-The first profile is for qualitative evidence syntheses that use
-thematic synthesis (Thomas & Harden 2008). For each paper and item, the
+The default profile is `transparency` (transparency indicators in any
+field: competing interests, funding, registration, data and code
+shared, reporting guideline). Other profiles: `thematic_synthesis`
+(qualitative evidence syntheses that use thematic synthesis, Thomas &
+Harden 2008; items in `annotation/items_ts.yaml`), `cerqual`
+(GRADE-CERQual reporting) and `target_trial_emulation` (on hold).
+Each profile names its own items file. For each paper and item, the
 tool says whether the item is reported and shows where (the evidence
 sentences with context). Each item needs a measured error rate (recall
 and precision against a reference standard made by hand), so that
@@ -25,8 +30,9 @@ paper x item table that others can analyse in their own way.
   output `unassigned`.
 - Keep method-specific words out of the code. Put them in YAML dictionaries.
   The design should work for other methods, not only qualitative research.
-- Validate with thematic synthesis first. Until validation is done, say
-  clearly that performance has not been measured.
+- Validate each profile on new papers before claiming its accuracy.
+  Until validation is done, say clearly that performance has not been
+  measured.
 - Keep the MIT license. Do not add AGPL or GPL parts (for example PyMuPDF,
   Poppler, or code from rtransparency).
 - Do not commit paper PDFs, text copied from papers, or extraction results.
@@ -72,8 +78,8 @@ only, as does the month of a change. A new module goes in the module table of
 `docs/architecture/README.md`.
 
 ## Versions
-- The code version is in `src/version.py` (one place). The profile,
-  `annotation/items.yaml` and `corpus/screening.yaml` carry their own
+- The code version is in `src/version.py` (one place). Each profile,
+  its items file (`annotation/items*.yaml`) and `corpus/screening.yaml` carry their own
   `version`. Every output row has `tool_version` and `profile_version`.
 - List changes in CHANGELOG.md.
 - Between releases: the code and

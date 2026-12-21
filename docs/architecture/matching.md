@@ -174,7 +174,7 @@ any fn-group, text in paragraphs or not) as back_matter section "Author
 contributions", and a `<notes>` / `<app>` with its own title as a
 section of that title. Other checking / q items stay draft.
 check_analysis_checked and q_reflexivity have `person_decides: true` in
-items.yaml: make_map puts them in tier person whatever their accuracy.
+items_ts.yaml: make_map puts them in tier person whatever their accuracy.
 
 ## Citations
 

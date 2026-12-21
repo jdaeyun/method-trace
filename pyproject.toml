@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "methodtrace"
 dynamic = ["version"]
-description = "Rule-based tool that finds where papers report their methods (first profile: thematic synthesis)"
+description = "Rule-based tool that finds where papers report their methods (default profile: transparency)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

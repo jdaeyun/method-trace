@@ -5,7 +5,7 @@ Usage:
         [--accuracy RESULTS.csv] [--papers PAPERS.csv [--id-column NAME]] [--by COLUMN ...]
         [--items ITEMS.yaml] [--reference REFERENCE.csv] [--cooccurrence-by COLUMN ...]
         [--strict] [--seed N] [--draws N]
-        [--ppi] [--dsl [--sample-prob P | --sample-prob-column NAME]]
+        [--ppi] [--dsl [--sample-prob P | --sample-prob-column NAME]] [--strata COLUMN]
 
 TABLE.csv is paper_item_table.csv from src/batch.py (1 / 0 per paper and
 item; empty cells, papers that could not be read, are left out of that
@@ -87,15 +87,29 @@ papers in the table (not tuning papers, not chosen by hand). Groups with
 fewer than ppi.MIN_LABELLED judged papers get no PPI rate. The judged
 papers' own rate is given next to it (sample_rate), with gain: how many
 times more judged papers that rate would need for the same width.
+--strata COLUMN: the judged papers were drawn within the groups of this
+column (of --papers or of the table) with different shares; each group
+is estimated on its own and weighted by its size (no rate if a group has
+fewer than ppi.MIN_LABELLED judged papers). Without it a simple random
+sample is assumed. Unread papers are left out, and judged papers whose
+reference is unclear or n/a count as not judged (judged_no_value).
+
+Which estimate: the raw rate to explore; Rogan-Gladen (--accuracy) when
+Se / Sp come from a separate evaluation sample (tiers auto / map only);
+PPI++ when a random sample of the mapped papers is judged; DSL for
+regressions on such a sample (see the README).
 
 --dsl (with --reference): dsl_input.csv, one row per paper with the
-reference value of each item (empty where nobody judged it), the tool's
-value (ITEM_pred), labelled, sample_prob and the --papers columns: the
+reference value of each item (empty where nobody judged it or the
+reference is unclear / n/a), ITEM_labelled, the tool's value
+(ITEM_pred), labelled, sample_prob and the --papers columns, for the
+papers the batch could read: the
 input for design-based supervised learning (the `dsl` R package of Egami
 et al.) to fit regressions (rate by year, journal ...) that stay valid
 with the tool's errors. sample_prob is each paper's probability of being
 judged: --sample-prob P for all, --sample-prob-column NAME of --papers,
-or else the judged share (a simple random sample).
+the judged share of each --strata group, or else the judged share (a
+simple random sample).
 
 Assumptions to state when the numbers are reported: Se and Sp measured
 on the evaluation sample hold for the papers mapped, and are the same in
@@ -131,7 +145,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            item_tiers, known_draw, load_accuracy, pair_measures, read_csv,
                            tier, wilson)
     from .map_svg import heatmap_svg
-    from .ppi import FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean, split_values
+    from .ppi import (FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean, ppi_stratified,
+                      split_values)
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
@@ -141,7 +156,8 @@ else:                           # run as a script: python src/make_map.py
                           corrected_pair_interval, fmt, item_tiers, known_draw,
                           load_accuracy, pair_measures, read_csv, tier, wilson)
     from map_svg import heatmap_svg  # noqa: E402
-    from ppi import FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean, split_values  # noqa: E402
+    from ppi import (FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean,  # noqa: E402
+                     ppi_stratified, split_values)
     from paths import DEFAULT_ITEMS as _ITEMS, items_for_output  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
@@ -186,7 +202,7 @@ DIFFERENCE_COLUMNS = ["column", "item_id", "group_by", "group", "compared_with",
 TIER_COLUMNS = ["column", "item_id", "tier", "se", "sp", "ppv", "ref_positives",
                 "ref_negatives", "person_decides"]
 PPI_COLUMNS = ["column", "item_id", "mode", "group_by", "group", "judged", "tool_only",
-               "ppi_rate", "ppi_ci_low", "ppi_ci_high", "lambda", "sample_rate",
+               "judged_no_value", "strata", "ppi_rate", "ppi_ci_low", "ppi_ci_high", "lambda", "sample_rate",
                "sample_ci_low", "sample_ci_high", "gain", "tier", "note"]
 PAIR_COLUMNS = ["item_a", "item_b", "papers", "both", "a_only", "b_only", "neither",
                 "share_both", "b_given_a", "a_given_b", "jaccard", "phi", "tier_a", "tier_b",
@@ -417,7 +433,24 @@ def _probability(value):
         return False
 
 
-def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset()):
+def strata_of(table, meta, column):
+    """{paper id: stratum} from a column of --papers or of the table
+    (--strata), as for --by."""
+    if not column:
+        return None
+    meta_columns = set(next(iter(meta.values()))) if meta else set()
+    if column not in meta_columns and column not in table[0]:
+        raise MethodTraceError(f"--strata {column}: not a column of --papers or of the table")
+    out = {}
+    for r in table:
+        p = r["paper_id"]
+        v = (meta.get(p) or {}).get(column, "") if column in meta_columns else r[column]
+        out[p] = v if v != "" else "(empty)"
+    return out
+
+
+def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset(),
+              strata=None):
     """rates_ppi.csv rows: PPI rate of each column in each group (see
     src/ppi.py). The tier is given for reference only: PPI does not use
     the measured Se / Sp."""
@@ -426,33 +459,63 @@ def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset
     for (by, value), pids in groups.items():
         for column in columns:
             labelled, unlabelled = split_values(pids, rows_by_id, column, reference)
+            # judged papers with no yes / no for this column (unclear, n/a):
+            # counted with the unjudged papers (their value assumed missing
+            # at random)
+            no_value = sum(1 for p in pids if p in reference
+                           and rows_by_id[p].get(column) in ("0", "1")
+                           and reference[p].get(column) not in ("0", "1"))
+            by_stratum = None
+            if strata is not None:
+                by_stratum = {}
+                for p in pids:
+                    by_stratum.setdefault(strata[p], []).append(p)
             decides = base_item(column) in person
             t = tier(accuracy.get(column) if accuracy else None, decides)[0] \
                 if accuracy or decides else "not_measured"
             row = dict(column=column, item_id=base_item(column),
                        mode="strict" if column.endswith("_strict") else "lenient_or_all",
                        group_by=by, group=value, judged=len(labelled), tool_only=len(unlabelled),
-                       ppi_rate="", ppi_ci_low="", ppi_ci_high="", **{"lambda": ""},
+                       judged_no_value=no_value, strata="", ppi_rate="", ppi_ci_low="", ppi_ci_high="", **{"lambda": ""},
                        sample_rate="", sample_ci_low="", sample_ci_high="", gain="", tier=t,
                        note="")
-            est = ppi_mean(labelled, unlabelled)
             notes = []
-            if est is None:
-                notes.append(f"fewer than {MIN_LABELLED} judged papers: no PPI rate")
+            if by_stratum and len(by_stratum) > 1:
+                est = ppi_stratified([split_values(ps, rows_by_id, column, reference)
+                                      for _, ps in sorted(by_stratum.items())])
+                if est is None:
+                    notes.append(f"a stratum has fewer than {MIN_LABELLED} judged papers: "
+                                 "no PPI rate")
             else:
+                est = ppi_mean(labelled, unlabelled)
+                if est is None:
+                    notes.append(f"fewer than {MIN_LABELLED} judged papers: no PPI rate")
+            if est is not None:
                 row.update(ppi_rate=fmt(est["rate"]), ppi_ci_low=fmt(est["ci_low"]),
-                           ppi_ci_high=fmt(est["ci_high"]), **{"lambda": fmt(est["lam"])},
+                           ppi_ci_high=fmt(est["ci_high"]),
+                           **{"lambda": fmt(est["lam"]) if est["lam"] is not None else ""},
+                           strata=est.get("strata", ""),
                            sample_rate=fmt(est["sample_rate"]),
                            sample_ci_low=fmt(est["sample_ci_low"]),
                            sample_ci_high=fmt(est["sample_ci_high"]), gain=fmt(est["gain"]))
-                notes.append("assumes the judged papers are a random sample of these papers")
+                if est.get("strata"):
+                    notes.append(f"{est['strata']} strata: assumes a random sample within each "
+                                 "stratum, each weighted by its share of the papers")
+                else:
+                    notes.append("assumes the judged papers are a random sample of these papers")
+                if no_value:
+                    notes.append(f"{no_value} judged papers without a yes / no (unclear, n/a) "
+                                 "counted as unjudged (assumed missing at random)")
                 if est["clamped"]:
                     notes.append("the estimate fell outside 0 and 1 and was set to the nearer end")
                 minority = min(sum(a for a, _ in labelled), len(labelled) - sum(a for a, _ in labelled))
                 if 0 < minority < FEW_MINORITY:
                     notes.append(f"fewer than {FEW_MINORITY} judged papers with (or without) the item: "
                                  "the interval may be too narrow; judge more papers")
-                if est["wilson"]:
+                if est["wilson"] and est.get("strata"):
+                    notes.append("in a stratum every judged paper has the same reference "
+                                 "value: its variance is from its Wilson interval")
+                elif est["wilson"]:
                     notes.append("every judged paper has the same reference value: "
                                  "the interval is the sample's Wilson interval")
                 elif est["gain"] is None:
@@ -580,7 +643,7 @@ def link_reference(ref_rows, table_ids, path):
 def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), strict=False,
              seed=2010, draws=4000, id_column="paper_id", items_path=DEFAULT_ITEMS,
              reference_path=None, cooccurrence_by=(), ppi=False, dsl=False, sample_prob=None,
-             sample_prob_column=None):
+             sample_prob_column=None, strata_column=None):
     if draws < 1:
         raise MethodTraceError(f"draws must be at least 1 (got {draws})")
     table = read_csv(table_path)
@@ -632,12 +695,20 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
             raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: no number above 0 "
                                    f"and at most 1 for {len(bad)} papers (e.g. {bad[0]})")
     groups = groups_of(table, meta, by)
+    if strata_column and not (ppi or dsl):
+        raise MethodTraceError("--strata is used with --ppi or --dsl")
+    strata = strata_of(table, meta, strata_column)
     if ppi:
         write(out / "rates_ppi.csv",
-              ppi_rates(table, columns, groups, reference, accuracy, person), PPI_COLUMNS)
+              ppi_rates(table, columns, groups, reference, accuracy, person, strata),
+              PPI_COLUMNS)
+        if strata is None:
+            print("rates_ppi.csv: assumes the judged papers are a simple random sample of the "
+                  "table's papers; give --strata COLUMN if they were drawn by strata (e.g. the "
+                  "same number per year)", file=sys.stderr)
     if dsl:
         rows, header, note = dsl_rows(table, columns, reference, meta, sample_prob,
-                                      sample_prob_column)
+                                      sample_prob_column, strata)
         write(out / "dsl_input.csv", rows, header)
         print(f"dsl_input.csv: {note}.", file=sys.stderr)
     rate_rows = rates(table, columns, groups, accuracy, seed, draws, person, reference)
@@ -712,6 +783,11 @@ def main(argv=None):
     ap.add_argument("--sample-prob-column",
                     help="with --dsl: the column of --papers with each paper's probability "
                          "of being judged")
+    ap.add_argument("--strata",
+                    help="with --ppi / --dsl: the column (of --papers or of the table) by "
+                         "which the judged papers were drawn, e.g. year when the same number "
+                         "was judged each year: PPI is computed per stratum and weighted by "
+                         "each stratum's share of the papers; DSL gets sample_prob per stratum")
     ap.add_argument("--seed", type=int, default=2010, help="seed of the Monte Carlo intervals")
     ap.add_argument("--draws", type=int, default=4000, help="Monte Carlo draws per rate")
     args = ap.parse_args(argv)
@@ -719,7 +795,7 @@ def main(argv=None):
                                 args.strict, args.seed, args.draws, args.id_column,
                                 _items_of(args.items, args.table),
                                 args.reference, args.cooccurrence_by, args.ppi, args.dsl,
-                                args.sample_prob, args.sample_prob_column)
+                                args.sample_prob, args.sample_prob_column, args.strata)
     print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}.")
 
 

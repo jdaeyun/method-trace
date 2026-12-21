@@ -252,6 +252,25 @@ with tempfile.TemporaryDirectory() as tmp:
     check("compare --papers leaves out unreadable papers",
           "1 papers compared" in _out.getvalue()
           and "could not read (left out): paper-a" in _out.getvalue(), _out.getvalue()[-300:])
+    # --by YEAR --groups: Se / Sp per group to --group-results
+    (tmp / "meta.csv").write_text("paper_id,year\nx-paper-a,2016\npaper-b,2020\n",
+                                  encoding="utf-8")
+    _out = io.StringIO()
+    with contextlib.redirect_stdout(_out), contextlib.redirect_stderr(io.StringIO()):
+        compare_main([str(book), str(a), str(b), "--by", "year", "--groups",
+                      str(tmp / "meta.csv"), "--group-results", str(tmp / "groups.csv")])
+    with open(tmp / "groups.csv", encoding="utf-8-sig") as f:
+        grows = list(csv.DictReader(f))
+    check("compare --by writes Se / Sp per group",
+          {r["group"] for r in grows} == {"2016", "2020"} and "flag" in grows[0]
+          and "Se / Sp by year: 2 groups" in _out.getvalue(), _out.getvalue()[-300:])
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            compare_main([str(book), str(a), str(b), "--by", "year"])
+        refused = False
+    except SystemExit:
+        refused = True
+    check("compare --by without --groups is refused", refused)
 
     # --supplement-hits: for items with supplements: true (PRISMA), supplement
     # rows with supplement_cue yes count; a row without the cue does not
@@ -403,6 +422,11 @@ check("pair errors counted",
       pe)
 check("expected and chance", pe[0]["expected_both"] == "0.60" and pe[0]["p_at_least"] == "0.067",
       pe)
+# found both in 7 papers; with 7 found for x and 8 for y in 10 papers,
+# 5.6 expected, and 7 is as unlikely as anything (8 / 120 of the draws)
+check("tool both and two-sided chance",
+      (pe[0]["tool_both"], pe[0]["tool_both_expected"], pe[0]["p_two_sided"]) == (7, "5.60", "0.067"),
+      pe)
 
 # pair errors are judged within reference groups: 50 papers yes / yes and
 # 50 no / no, Se 0.70 for both items, Sp 1.00; 5 papers missed by both.
@@ -422,6 +446,56 @@ check("pair errors: expected within reference groups",
       pe)
 check("pair errors: no sign of dependence within groups", float(pe["p_at_least"]) > 0.3, pe)
 check("pair errors: groups listed", pe["by_reference"].startswith("11: 50 papers, 15/15/5"), pe)
+
+# errors that never fall on the same paper: in 20 yes / yes papers the
+# tool misses x in the first 10 and y in the other 10. Errors on both:
+# none, so the one-sided chance of "at least" is 1; but the tool finds
+# both items in no paper when 5 are expected, which the two-sided check
+# flags (too few both-found papers bias the co-occurrence as well).
+recs, hits4 = {}, {}
+for k in range(20):
+    p = f"r{k}"
+    recs[(p, "x")] = recs[(p, "y")] = dict(reported="yes")
+    hits4[p] = [dict(dimension="d", item="Y" if k < 10 else "X", sentence="s")]
+pe = pair_errors(recs, hits4, ITEMS2)[0]
+check("pair errors: avoided errors not flagged one-sided",
+      pe["errors_both"] == 0 and pe["p_at_least"] == "1.000", pe)
+check("pair errors: avoided errors flagged two-sided",
+      (pe["tool_both"], pe["tool_both_expected"]) == (0, "5.00") and float(pe["p_two_sided"]) < 0.001,
+      pe)
+
+# Se / Sp by group (compare --by): 40 yes and 40 no papers in each of
+# two years; the tool finds x in 36 of 40 yes papers of 2016 but only 20
+# of 40 in 2020, and never in a no paper
+from compare import group_results, newcombe  # noqa: E402
+
+recs, hits5, years = {}, {}, {}
+for year, found_yes in (("2016", 36), ("2020", 20)):
+    for k in range(80):
+        p, yes = f"y{year}-{k}", k < 40
+        recs[(p, "x")] = dict(reported="yes" if yes else "no")
+        hits5[p] = [dict(dimension="d", item="X", sentence="s")] if yes and k < found_yes else []
+        years[p] = year
+gr = [r for r in group_results(recs, hits5, ITEMS2, years) if r["item_id"] == "x"]
+check("group results: one row per group",
+      [(r["group"], r["TP"], r["FN"], r["TN"], r["FP"]) for r in gr]
+      == [("2016", 36, 4, 40, 0), ("2020", 20, 20, 40, 0)], gr)
+check("group results: Se difference flagged, Sp not",
+      gr[1]["se_diff"] == "-0.40" and gr[1]["flag"] == "se" and gr[1]["sp_diff"] == "+0.00"
+      and gr[0]["se_diff"] == "" and gr[0]["flag"] == "", gr)
+lo, hi = newcombe(36, 40, 20, 40)
+check("Newcombe interval holds the difference and leaves out 0", lo < -0.40 < hi < 0, (lo, hi))
+lo, hi = newcombe(5, 10, 5, 10)
+check("Newcombe interval of equal shares is symmetric", abs(lo + hi) < 1e-12 and lo < -0.3, (lo, hi))
+# a small difference is not flagged even when the interval leaves out 0
+recs6 = {k: v for k, v in recs.items()}
+years6 = {p: ("2016" if p.startswith("y2016") else "2020") for p in hits5}
+hits6 = {p: ([dict(dimension="d", item="X", sentence="s")] if r else []) for p, r in hits5.items()}
+for k in range(40):
+    hits6[f"y2020-{k}"] = [dict(dimension="d", item="X", sentence="s")] if k < 34 else []
+gr = [r for r in group_results(recs6, hits6, ITEMS2, years6) if r["item_id"] == "x"]
+check("group results: difference under 0.10 not flagged", gr[1]["se_diff"] == "-0.05"
+      and gr[1]["flag"] == "", gr)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

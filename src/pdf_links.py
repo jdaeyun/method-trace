@@ -14,7 +14,6 @@ with their own text for at least LINK_AGREEMENT of the links that can
 be checked (decision by the user, December 2026); otherwise they are
 left out and the paper is read as without links.
 """
-import contextlib
 import ctypes
 import re
 
@@ -80,10 +79,8 @@ def read_links(path):
     page (pdf_layout.Line), for resolve_targets. path: a file or an
     open pdf_doc.PdfDoc (whose lines are then not read again)."""
     import pypdfium2.raw as raw
-    stack = contextlib.ExitStack()
-    doc = stack.enter_context(opened(path))
-    pdf = doc.pdf
-    try:
+    with opened(path) as doc:
+        pdf = doc.pdf
         names = named_destinations(pdf, raw)
         links, all_lines = [], []
         for n in range(len(pdf)):
@@ -109,8 +106,6 @@ def read_links(path):
                     dest_x=xyz[0].value if has[0].value else None,
                     dest_y=xyz[1].value if has[1].value else None, **found))
         return links, all_lines
-    finally:
-        stack.close()
 
 
 def _text_in(lines, rect):

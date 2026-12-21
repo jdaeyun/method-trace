@@ -21,7 +21,6 @@ were set on made-up PDFs and on the spread of the check sets.
 - tables / tables_failed: tables found by layout, and those whose grid
   could not be rebuilt (no cells, or fewer than two rows or columns).
 """
-import contextlib
 import ctypes
 import unicodedata
 
@@ -54,9 +53,7 @@ def text_quality(path):
     unmapped_chars, image_pages (shares) and chars_per_page. path: a
     file or an open pdf_doc.PdfDoc."""
     import pypdfium2.raw as raw
-    stack = contextlib.ExitStack()
-    doc = stack.enter_context(opened(path))
-    try:
+    with opened(path) as doc:
         pages = len(doc)
         chars = odd = unmapped = counted = image_pages = 0
         for n in range(pages):
@@ -77,8 +74,6 @@ def text_quality(path):
                     unmapped_chars=unmapped / counted if counted else 0.0,
                     image_pages=image_pages / pages if pages else 0.0,
                     chars_per_page=chars / pages if pages else 0.0)
-    finally:
-        stack.close()
 
 
 def _has_page_picture(page, raw):

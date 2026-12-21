@@ -42,7 +42,6 @@ import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
-from xml.etree import ElementTree as ET
 
 import csv
 import functools

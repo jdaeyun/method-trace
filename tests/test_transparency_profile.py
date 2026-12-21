@@ -94,6 +94,15 @@ CASES = [
     ("Earlier trials were funded by the manufacturer.", "Introduction", "introduction", set()),
     ("Disclosure statement: the authors hold no relevant affiliations.", "Notes",
      "back_matter", {("coi", "Competing interests statement")}),
+    # review 13: a data-repository DOI with no data words counts as data,
+    # but not when the sentence names code only, or in a code-only section
+    ("The supporting files are at https://doi.org/10.5281/zenodo.1234567.", "Methods",
+     "methods", {("data_sharing", "Data in a repository or accession")}),
+    ("Scripts are available at https://doi.org/10.5281/zenodo.1234567.", "Methods",
+     "methods", {("code_sharing", "Code available")}),
+    ("https://doi.org/10.5281/zenodo.1234567", "Code availability", "back_matter", set()),
+    ("The data and scripts are at https://doi.org/10.5281/zenodo.1234567.", "Methods",
+     "methods", {("data_sharing", "Data in a repository or accession")}),
 ]
 
 failed = 0

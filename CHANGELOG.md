@@ -7,6 +7,21 @@ versions.
 
 ## Unreleased
 
+- Transparency, data shared: a DOI of a data repository (Dryad,
+  Zenodo, figshare, ...) given without data words is no longer counted
+  when the sentence names code and no data ("Scripts are available at
+  https://doi.org/10.5281/zenodo...."), or in a section on code alone
+  ("Code availability"). The DOI rule is now an entry of its own with
+  the same name. Profile 0.3.0.dev0.
+- Matcher: a tool that its own `sections` or `not_sections` rules out
+  is not counted as another tool named in the sentence (as already for
+  `unless`, `parts` and `near`); one function, `entry_applies`, decides
+  both. No bundled profile sets these options on tools, so no output
+  changed.
+- Code: the common heading names moved to `src/section_names.py`, so
+  pdf_layout no longer imports pdf_text (an import cycle); the PDF
+  readers use `with opened(path) as doc:`; the pattern cache is bounded
+  (4096 patterns); two unused imports removed. No output changed.
 - The thematic synthesis rule book is now `docs/rulebook_ts.md` (was
   `docs/rulebook.md`), named like the other profiles' rule books.
 - New draft profile `cerqual` (GRADE-CERQual reporting, December

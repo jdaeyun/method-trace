@@ -59,7 +59,7 @@ sys.modules["methodtrace.annotation"] = sub
 modules = ["version", "matcher", "pdf_text", "pdf_layout", "pdf_links", "xml_text", "citations",
            "judge", "run", "batch", "export_json", "rulebook", "phrases", "paths", "table_grid",
            "values", "paper", "profile_options", "accuracy", "map_svg", "make_map", "pdf_quality",
-           "supplements", "errors", "pdf_doc", "cli", "ppi"]
+           "supplements", "errors", "pdf_doc", "cli", "ppi", "section_names"]
 assert sorted(modules) == sorted(p.stem for p in (ROOT / "src").glob("*.py")), "list every module"
 failed = []
 for m in modules:

@@ -1,6 +1,6 @@
 # Rule book: Transparency indicators (whole paper)
 
-Profile version 0.2.0, items version 0.2.0. Made with `methodtrace rulebook` from `transparency.yaml` and `items_transparency.yaml`; do not edit by hand (change the profile or the items and make it again).
+Profile version 0.3.0.dev0, items version 0.2.0. Made with `methodtrace rulebook` from `transparency.yaml` and `items_transparency.yaml`; do not edit by hand (change the profile or the items and make it again).
 
 How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in no cited figures or tables (`include_cited_floats` is empty) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for any profile entries that no active item uses (such as entries kept for draft or retired items); the paper x item table counts active items only.
 
@@ -54,7 +54,7 @@ Id `data`; status active.
 
 **What the tool counts** (dimension `data_sharing`):
 
-Any entry of the dimension (see `data_sharing` under Other dimensions): Data in a repository or accession, Accession number, Data in the article or its supplements, Data availability section.
+Any entry of the dimension (see `data_sharing` under Other dimensions): Data in a repository or accession, Data in a repository or accession, Accession number, Data in the article or its supplements, Data availability section.
 
 ### Code shared
 
@@ -281,7 +281,6 @@ The data of this study are available: a repository or accession, a supplement, o
   - Any of:
     - `\b(data(\s*sets?)?|raw\s+data|sequenc\w+|reads|datasets?|maps?|models?|structures?|images?)\b[^.]{0,120}\b(deposited|available|accessible|uploaded|archived|submitted|shared|released|found|posted|hosted|stored|downloaded|obtained|accessed)\b[^.]{0,120}\b(osf\.io|Dryad|Zenodo|figshare|Figshare|OSF|Open\s+Science\s+Framework|GEO|Gene\s+Expression\s+Omnibus|SRA|Sequence\s+Read\s+Archive|ENA|European\s+Nucleotide\s+Archive|ArrayExpress|PRIDE|ProteomeXchange|MetaboLights|GenBank|DDBJ|BioProject|PDB|Protein\s+Data\s*Bank|EMDB|Electron\s+Microscopy\s+Data\s*Bank|Mendeley\s+Data|Harvard\s+Dataverse|Dataverse|ICPSR|UK\s+Data\s+Service|Synapse|OpenNeuro|repository|database\s+under|accession)\b`
     - `\b(we|authors?)\s+(have\s+)?(deposited|uploaded|archived|submitted|shared|released)\s+(\w+\s+){0,4}(data(\s*sets?)?|datasets?|sequences|reads)\b[^.]{0,80}\b(in|to|on|at|with)\b[^.]{0,40}\b(Dryad|Zenodo|figshare|OSF|GEO|SRA|ENA|ArrayExpress|PRIDE|GenBank|repository|Dataverse|Mendeley\s+Data)\b`
-    - `\bdoi\.org/10\.(5061|5281|6084|17632|7910|17605|3886)/`
 - Not counted when the sentence has:
   - Any of:
     - `^(?!.*(https?://|doi\.org/|osf\.io/))(.*?\b(up)?on\s+(reasonable\s+)?request\b|.*?\brequested\b|.*?\bfrom\s+the\s+(corresponding\s+)?authors?\b)`
@@ -289,6 +288,22 @@ The data of this study are available: a repository or accession, a supplement, o
     - `(?<!\bbe\s)\b(obtained|downloaded|retrieved|collected|acquired|extracted|derived|integrated|reanaly[sz]ed|re-analy[sz]ed|sourced)\s+(from|via|through|using)\b`
     - `\b(were|was)\s+from\b`
     - `\bpublicly\s+available\s+(data|datasets?|databases?)\b`
+- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+
+**Data in a repository or accession**: a DOI of a data repository (Dryad, Zenodo, figshare, ...) given with no data words; not when the sentence names code and no data, or in a section on code alone ("Code availability"): such DOIs often share only the analysis code
+
+- Matches (case ignored):
+  - `\bdoi\.org/10\.(5061|5281|6084|17632|7910|17605|3886)/`
+- Not counted when the sentence has:
+  - Any of:
+    - `^(?!.*(https?://|doi\.org/|osf\.io/))(.*?\b(up)?on\s+(reasonable\s+)?request\b|.*?\brequested\b|.*?\bfrom\s+the\s+(corresponding\s+)?authors?\b)`
+    - `\bpreviously\s+published\b`
+    - `(?<!\bbe\s)\b(obtained|downloaded|retrieved|collected|acquired|extracted|derived|integrated|reanaly[sz]ed|re-analy[sz]ed|sourced)\s+(from|via|through|using)\b`
+    - `\b(were|was)\s+from\b`
+    - `\bpublicly\s+available\s+(data|datasets?|databases?)\b`
+    - `^(?!.*\b(data(\s*sets?)?|datasets?|raw|sequenc\w+|reads|maps?|models?|structures?|images?|materials?|files?|supplement\w*|supporting\s+information|checklists?)\b).*\b(codes?|scripts?|source\s+code|software|notebooks?|pipelines?|packages?|syntax)\b`
+- Never in a section whose title has:
+  - `^(?!.*\b(data|materials?)\b).*\b(code|software)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Accession number**: an accession number with words of depositing this study's data

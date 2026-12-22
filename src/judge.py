@@ -61,6 +61,23 @@ def is_tool_item(item):
     return "use" in match and "item" not in match and match["use"] != "unspecified"
 
 
+def supplement_problems(profile, items):
+    """[(item id, problem)] for items with `supplements: true` when no
+    profile entry they match has a supplement_pattern, so no supplement
+    hit could count for them (tests/test_consistency.py)."""
+    out = []
+    for item in items:
+        match = item.get("match")
+        if not item.get("supplements") or not isinstance(match, dict):
+            continue
+        entries = [e for e in profile["dimensions"].get(match.get("dimension"), [])
+                   if "item" not in match or e["name"] == match["item"]]
+        if entries and not any(e.get("supplement_pattern") for e in entries):
+            out.append((item["id"], "supplements: true, but no entry it matches has a "
+                                    "supplement_pattern"))
+    return out
+
+
 def match_problems(profile, items):
     """[(item id, problem)] for items whose match names a dimension, item
     or use that the profile (as load_profile gives it) does not have, or

@@ -12,6 +12,12 @@ versions.
   checks of compare.py, with the adjustments made for small samples and
   the assumptions behind each; linked from the README,
   docs/architecture/outputs.md, docs/ppi_coverage.md and CLAUDE.md.
+- GRADE-CERQual profile (draft): the concern and confidence levels count
+  in supplementary files (an Evidence Profile given as a file), as the
+  two tables do; their items had `supplements: true` but no
+  `supplement_pattern`, so no supplement hit could count. The
+  consistency test now checks that every item with `supplements: true`
+  has an entry with a `supplement_pattern`.
 - Review of December 2026 (software; no rule changed, check-set output
   unchanged):
   - `corpus/make_split.py --workbook` made a workbook with the

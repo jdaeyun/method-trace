@@ -75,8 +75,8 @@
 - {s: ["Data analysis", "We used Rayyan."], sections: [Data analysis, Data analysis], headings: [true, false], items: [Rayyan], uses: {Rayyan: analysis}, bases: {Rayyan: context}}
 # Tuning set fixes (profile 0.7.0), made-up sentences
 - {s: ["We coded each line of the findings."], items: ["Stage 1: line-by-line coding"]}
-- {s: ["Codes were grouped into ‘descriptive’ themes and then ‘analytical’ themes."], items: ["Stage 2: descriptive themes", "Stage 3: analytical themes"]}
-- {s: ["We developed descriptive and analytical themes."], items: ["Term: analytical themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
+- {s: ["Codes were grouped into ‘descriptive’ themes and then ‘analytical’ themes."], items: ["Term: descriptive themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
+- {s: ["We developed descriptive and analytical themes."], items: ["Term: descriptive themes", "Term: analytical themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
 - {s: ["Initial line-by-line coding was used, and codes were merged until no new codes were found."], items: ["Term: line-by-line coding", "Stage 1: line-by-line coding"], negation: false}
 - {s: ["Coding was done on paper rather than in NVivo."], items: [Manual, NVivo]}
 - {s: ["Coding was done on paper rather than in software."], items: [Manual], negation: false}
@@ -341,3 +341,7 @@
 - {s: ["A single descriptive theme was found."], items: ["Stage 2: descriptive themes", "Term: descriptive themes"]}
 - {s: ["Line-by-line codes were made."], items: ["Stage 1: line-by-line coding"]}
 - {s: ["We did not use line by line coding."], items: ["Stage 1: line-by-line coding", "Term: line-by-line coding"], negation: true}
+- {s: ["We aimed to produce descriptive and analytical themes."], items: ["Term: descriptive themes", "Term: analytical themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
+- {s: ["Codes were grouped into \u201cdescriptive\u201d themes."], items: ["Term: descriptive themes", "Stage 2: descriptive themes"]}
+- {s: ["We developed \u201cdescriptive\u201d and \u201canalytical\u201d themes."], items: ["Term: descriptive themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
+- {s: ["Descriptive statistics and themes were reported."], items: []}

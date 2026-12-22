@@ -243,7 +243,7 @@ Entry:
 
 Id `stage_2_term`; status active.
 
-**Reported if:** The Methods use the words "descriptive themes" (or "descriptive theme"), in any case, also when describing the method in general terms.
+**Reported if:** The Methods use the words "descriptive themes" (or "descriptive theme"), in any case, also when describing the method in general terms; also "descriptive and analytical themes", and with quotes ("'descriptive' themes").
 
 **Not if:** Other wording only ("themes that describe", "descriptive codes").
 
@@ -252,7 +252,7 @@ Id `stage_2_term`; status active.
 Entry:
 
 - Matches (case ignored):
-  - `\bdescriptive\s+themes?\b`
+  - `\bdescriptive[\u2018\u2019\u201C\u201D"']?\s+(and\s+[\u2018\u2019\u201C\u201D"']?analytic(al)?[\u2018\u2019\u201C\u201D"']?\s+)?themes?\b` (also "descriptive and analytical themes" and in quotes ("'descriptive' themes", "'descriptive' and 'analytical' themes"))
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ### Stage 3 in the original words: analytical themes

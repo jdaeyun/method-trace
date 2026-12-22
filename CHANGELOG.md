@@ -7,6 +7,10 @@ versions.
 
 ## Unreleased
 
+- Thematic synthesis profile: the item "Stage 2 in the original words"
+  (`stage_2_term`) also counts "descriptive and analytical themes" and
+  the word in quotes ("'descriptive' themes"), as the Stage 2 item did
+  already; the items file says so.
 - GRADE-CERQual profile (draft): the concern and confidence levels count
   in supplementary files (an Evidence Profile given as a file), as the
   two tables do; their items had `supplements: true` but no

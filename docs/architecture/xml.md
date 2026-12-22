@@ -72,5 +72,6 @@ scripts in [development.md](development.md)).
 
 ## Tests
 
-Made-up papers (`tests/test_xml.py`) and one real file (Thomas & Harden
-2008 from Europe PMC).
+Made-up papers only (`tests/test_xml.py`; no real paper is stored),
+among them a Europe PMC style paper with its back matter inside the
+body.

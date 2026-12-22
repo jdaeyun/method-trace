@@ -788,6 +788,40 @@ check("a small licence line under the running text is left out",
       "Creative Commons" not in ntext and "Smith J, Jones K" in ntext, ntext)
 check("a small data statement with a link under the running text is kept",
       "osf.io/abcde" in ntext, ntext)
+# a small funding statement with a link is kept too ("funding", "grants"
+# are statement words)
+NOTES2 = [[("text", 72, 780, 10, "The review followed the three stages of a thematic synthesis study."),
+           ("text", 72, 766, 10, "Two reviewers worked on each stage and met to compare their work."),
+           ("text", 72, 752, 10, "The searches were run again before the analysis to find new studies."),
+           ("text", 72, 738, 10, "Most of the included studies came from hospitals in three countries."),
+           ("text", 72, 74, 7, "Funding: grants from the Example Trust, https://example.org/award")]]
+with tempfile.TemporaryDirectory() as tmp:
+    npdf2 = Path(tmp) / "notes2.pdf"
+    make_layout_pdf(npdf2, NOTES2)
+    ntext2 = read_pages_and_floats(npdf2)[0][0]
+check("a small funding statement with a link under the running text is kept",
+      "Example Trust" in ntext2, ntext2)
+
+# a back-matter word set in its own font without a space after it is part
+# of a longer word ("Funding" bold, "Agency" plain): not a heading
+RUN_IN4 = [[("text", 72, 780, 12, "Methods", "bold"),
+            ("text", 72, 760, 10, "The review followed the three stages of a thematic synthesis study."),
+            ("text", 72, 746, 10, "Two reviewers worked on each stage and met to compare their work.")],
+           [("text", 72, 780, 12, "Conclusion", "bold"),
+            ("text", 72, 760, 10, "Nurses need more time with patients, as the included studies show."),
+            run_in(72, 738, "Funding", "Agency Reports were read by two reviewers in each country.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    rpdf4 = Path(tmp) / "run_in4.pdf"
+    make_layout_pdf(rpdf4, RUN_IN4)
+    rrows4 = extract_sentences(rpdf4)
+check("a font change inside a word does not split off a back-matter heading",
+      not any(r["is_heading"] and r["sentence"] == "Funding" for r in rrows4),
+      [(r["is_heading"], r["part"], r["sentence"]) for r in rrows4])
+
+# the label of a Cochrane abstract, with either apostrophe
+from pdf_text import ABSTRACT_LABEL  # noqa: E402
+check("Authors' conclusions with a straight or curly apostrophe is an abstract label",
+      all(ABSTRACT_LABEL.match(s) for s in ("Authors' conclusions: x", "Authors\u2019 conclusions: x")))
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

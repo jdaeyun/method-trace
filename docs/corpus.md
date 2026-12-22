@@ -45,8 +45,8 @@ article; IDS.txt has one PMC id per line):
 Read the text of the figures (OCR), table images and supplementary files
 of one article folder (for checking; the batch reads supplements with
 `--supplements`, see "Supplementary files" in the [README](../README.md)). This needs two outside programs, run as separate
-processes and not part of MethodTrace: LibreOffice (for .doc, .xls,
-.rtf) and Tesseract (for images). The OCR text is rough: use it to find
+processes and not part of MethodTrace: LibreOffice (for .doc, .ppt,
+.pps, .xls, .rtf, .odt) and Tesseract (for images). The OCR text is rough: use it to find
 where something is reported, not as exact text.
 
     python corpus/media_text.py corpus_data/aws_media/PMC1234567 corpus_data/aws_media_text/PMC1234567.csv
@@ -106,3 +106,6 @@ Later, make the workbook for the evaluation set from the same split
 (papers marked in the column excluded_after_split are left out):
 
     python corpus/make_split.py --from-split corpus_data/split.csv --set evaluation --workbook annotation_data/evaluation.xlsx
+
+The workbooks have the thematic synthesis items (`items_ts`); give
+`--items` with another bundled name or YAML file for another profile.

@@ -48,7 +48,7 @@ From an evaluation sample (`compare.py --results`), let $\mathrm{TP}, \mathrm{FP
 
 | Tier | Criterion | Treated as |
 |---|---|---|
-| `not_measured` | No evaluation results given (`--accuracy` not used) | Raw rate only |
+| `not_measured` | No evaluation results for the item (`--accuracy` not used, or its file has no row for the item) | Raw rate only |
 | `person` | `person_decides: true` in the items file, or fails `map` cut-offs | Evidence shown; raw rate only |
 | `not_estimable` | $P < 20$ or $N_{\text{neg}} < 20$ | Too few cases to estimate $Se$/$Sp$; raw rate only |
 | `auto` | $\widehat{Se} \ge 0.90$, $\widehat{Sp} \ge 0.95$, $P \ge 30$, $N_{\text{neg}} \ge 20$ | Corrected rate and individual-paper judgement |

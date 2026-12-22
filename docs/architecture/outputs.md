@@ -46,7 +46,7 @@ the corpus scripts write store such text as text, not as a formula.
   papers.csv supplement_files / supplement_sentences /
   supplement_not_read. found and paper_item_table.csv are not changed,
   except for items with `supplements: true` (judge.counts_supplements;
-  PRISMA and ENTREQ): their supplement hits
+  PRISMA and ENTREQ, the CERQual levels and tables): their supplement hits
   with supplement_cue "yes" (judge.supplement_rows) count as found and
   are in the evidence. supplements.mark_cues sets supplement_cue from
   the profile entry's `supplement_pattern` (of each entry with the
@@ -278,8 +278,8 @@ the corpus scripts write store such text as text, not as a formula.
   outside the items gets no "Tools" or "Other use words" section. Group
   headings come from the items file's `group_titles`, else from
   GROUP_TITLES. A single phrase written as a string is shown whole.
-  tests/test_rulebook.py fails if docs/rulebook_ts.md is not up to date:
-  after changing the profile or items_ts.yaml, run
+  tests/test_rulebook.py fails if a rule book in docs/ is not up to
+  date: after changing a profile or its items file, run
   `python src/rulebook.py thematic_synthesis --out docs/rulebook_ts.md` (and
   `python src/rulebook.py target_trial_emulation --out docs/rulebook_tte.md`,
   `python src/rulebook.py transparency --out docs/rulebook_transparency.md`,

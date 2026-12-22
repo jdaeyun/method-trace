@@ -7,6 +7,20 @@ versions.
 
 ## Unreleased
 
+- PDF reader (three small fixes; no output changed on the PDF check
+  sets or the transparency development PDFs): a back-matter title in
+  its own font is split off only where the font changes at a space
+  ("**Funding**Agency" is one word); a small line with a link is kept
+  as a statement when it says "funding" or "grants"; the Cochrane
+  abstract label "Authors' conclusions" is also found with a curly
+  apostrophe.
+- Docs brought up to date (review of December 2026): the items whose
+  supplement hits count (now also the CERQual levels and tables); the
+  parts read by default and with `--accuracy`; author-year PDFs with
+  `link_citations`; the profiles that count tables; the supplement
+  file types; the Zenodo / figshare DOI limit; `make_split --items` in
+  docs/corpus.md; `results.csv` columns in the example; the test list;
+  the rule-book check; a README link that broke on PyPI.
 - GRADE-CERQual profile (draft): the 2018 series cited by first author
   and year also counts with one or two co-authors before "et al."
   ("Lewin, Bohren, et al., 2018"), still only when the reference list

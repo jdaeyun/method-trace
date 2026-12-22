@@ -151,10 +151,12 @@ unknown before the first heading that sets a part (see `section_part`):
   longer give Checked rows).
   A back-matter heading without a stop (Springer:
   "**Funding** This study was funded ...", "**Acknowledgements** We
-  thank ...") is split where the font changes, if the letters
+  thank ...") is split where the font changes, if the font changes
+  at a space (not inside a word: "**Funding**Agency"), the letters
   before it are a back-matter title (PARTS) and the text after it
   starts with a capital. A run-in back-matter heading in the second
-  half of the paper, in a body part, starts the back matter (the
+  half of the paper, in a body part (or before any part, or in
+  "other"), starts the back matter (the
   exception to "never the part"; as for a heading on its own line,
   one soon after a body part's heading or before a later body
   heading is a note, and the paper's next own heading goes back).
@@ -175,7 +177,7 @@ unknown before the first heading that sets a part (see `section_part`):
   a number first, "et al.", a year before ";", ":" or "("). A line
   whose only note word is a link, DOI, e-mail or "corresponding" is
   kept when it has words of a statement ("available", "request",
-  "repository", "data", "code", "funded" ...: "Data are available
+  "repository", "data", "code", "funded", "funding", "grants" ...: "Data are available
   at https://osf.io/..."); a licence, copyright, date or
   page number always makes it a note. Without the REFERENCE_LIKE
   test, reference entries under the last line of running text on a
@@ -330,7 +332,7 @@ all off by default).
   resolve_targets uses only links to pages of the reference list
   (part references) and never a link with no page (dest_page 0). Numbered list (citations.numbered_entries and
   most link texts are numbers): each name gives its number, the
-  last number after ref / bib / CR / CIT / R / B ("link_CR12",
+  last number after cite / ref / bib / CR / CIT / R / B ("link_CR12",
   "...indd:R7:1961"; a single R or B only with no letter before
   it: "chapter3" has no number). Otherwise a destination with a point gives
   the entry starting at the nearest line at or just below it in

@@ -21,7 +21,8 @@ IMRaD papers, or papers close to it (the Methods after the Discussion, other nam
 the Methods heading). It treats such a paper as semi-structured text:
 headings give the parts and sections, the parts are split into sentences,
 and the words of a field, kept in a YAML profile, are searched in the
-parts that matter (by default the Methods). So the same code can serve
+parts that matter (the whole paper for the default transparency
+profile, the Methods for thematic synthesis). So the same code can serve
 other fields through other profiles. Papers without these sections
 (essays, commentaries, books, reports with their own layout) are not
 supported; for them the parts are guessed badly and the results should
@@ -305,7 +306,8 @@ reference list: in papers with numbered references ("[37]" or a
 superscript), a citation of the number of Thomas & Harden (2008) counts
 as a citation of it; in author-year XML papers, a citation that links to
 that entry of the reference list counts too, however it is written.
-Author-year PDFs are searched by name only. Hits in figures
+Author-year PDFs are searched by name only, unless
+`pdf_reading: {link_citations: true}` is set (see below). Hits in figures
 cited from the Methods ("see Figure 1") are kept too.
 
 ### Many papers
@@ -348,7 +350,7 @@ The output folder gets:
   Se, Sp and PPV; items marked `person_decides` in the items file are
   always `person`. `paper_items.csv` repeats the tier on each row.
   `--accuracy` cannot be used with `--all-parts` (the error was measured
-  on Methods hits). Use an empty output folder: a `hits/` folder with
+  on the parts the profile reads, include_parts, only). Use an empty output folder: a `hits/` folder with
   files of other papers is refused, since compare would read them.
 - `values.csv` (when the profile has `values`): numbers taken out of
   the papers, one row per value, for your own analyses (the tool does
@@ -400,9 +402,12 @@ The output folder gets:
   cell are seen together; the PDF units come from the rebuilt cells
   above. Header rows and notes are units of their own, and a
   first-column cell is a unit only when the rest of its row is empty
-  (a group row). The thematic synthesis profile does not count hits in
-  tables; the target trial emulation profile counts hits in tables
-  cited from the Methods (`include_cited_floats: [figure, table]`). Hits
+  (a group row). The thematic synthesis and transparency profiles do
+  not count hits in tables; the GRADE-CERQual profile reads the tables
+  of the whole paper (the Summary of Qualitative Findings and the
+  Evidence Profile), and the target trial emulation profile counts
+  hits in tables cited from the Methods (`include_cited_floats:
+  [figure, table]`). Hits
   have the columns `table`, `row` and `col`: the table's label and,
   for a cell, its row and column (with `rows`, the row of an XML table
   and no column; a PDF table's lines give the table only). They are
@@ -440,10 +445,16 @@ Methods part). The results are a flag for a person, not a count: an
 item found only in a supplement is still `found` = no and 0 in
 `paper_item_table.csv` (such an
 item is not reported in the paper, as other text outside the Methods).
-The exceptions are PRISMA and ENTREQ (`supplements: true` in the
-items file): a PRISMA checklist or flow diagram, or an ENTREQ
-checklist, given as a supplement counts as reported, so its supplement hits count as `found` and in the
-table. Only the checklist or
+The exceptions are the items with `supplements: true` in the items
+file: PRISMA and ENTREQ in the thematic synthesis profile, and the
+concern and confidence levels and the two tables (Summary of
+Qualitative Findings, Evidence Profile) in the GRADE-CERQual profile.
+For these, a supplement hit counts as `found` and in the table when
+its sentence matches the profile entry's `supplement_pattern`: a
+PRISMA checklist or flow diagram, or an ENTREQ checklist, given as a
+supplement counts as reported (for CERQual, every match in a
+supplement counts: an Evidence Profile given as a file). For PRISMA
+and ENTREQ only the checklist or
 diagram itself counts: a sentence that is its title or caption ("S1
 Table. PRISMA 2009 Checklist", "Figure S1 PRISMA flow diagram") or the
 source line printed under the checklist ("From: Moher D, ..."), as set
@@ -453,7 +464,7 @@ the same for an ENTREQ checklist title ("S1 Table - ENTREQ
 Checklist") against a protocol's plan or a reference to the ENTREQ
 paper.
 `supplement_hits/` has a column `supplement_cue` (yes / no) for this. Without `--supplements`,
-PRISMA and ENTREQ are judged on the text alone.
+these items are judged on the text alone.
 
 - `paper_items.csv`: `in_supplement` (yes / no; empty when the paper
   has no supplement folder) and `supplement_evidence` (the sentences,
@@ -464,8 +475,8 @@ PRISMA and ENTREQ are judged on the text alone.
   `supplement_sentences`, and `supplement_not_read` (each file not
   read, with the reason).
 
-Read: .docx, .pptx, .xlsx, .pdf and .txt (Python only), and .doc,
-.xls, .ppt, .rtf, .odt when LibreOffice is installed (run as a
+Read: .docx, .pptx, .ppsx, .xlsx, .pdf and .txt (Python only), and
+.doc, .xls, .ppt, .pps, .rtf, .odt when LibreOffice is installed (run as a
 separate program; it is not part of MethodTrace). Not read: images
 (OCR is not done), other file types, and peer review files (BMJ
 reviewer comments), which are left out. Expect many flags that are
@@ -574,7 +585,7 @@ licences allow.
 Make the map from a paper x item table: reporting rates (overall and by
 group), rates corrected for each item's measured error, and how often
 items are reported together (the formulas and their assumptions:
-[docs/statistics.md](docs/statistics.md)):
+[docs/statistics.md](https://github.com/jdaeyun/method-trace/blob/main/docs/statistics.md)):
 
     methodtrace map results/paper_item_table.csv --out map/ \
         --accuracy evaluation_results.csv --papers papers_info.csv --by year
@@ -615,7 +626,7 @@ Which one to report:
   share of the tool's "found" that were right in the evaluation sample)
   is given next to Se and Sp; it depends on how common the item was
   there. `item_tiers.csv` lists the tier of every item. Items
-  marked `person_decides: true` in the items file (check_analysis_checked,
+  marked `person_decides: true` in the items file (e.g. check_analysis_checked,
   q_reflexivity) are always `person`, whatever their accuracy (`--items`
   for another items file).
 - `--papers` (with `--id-column` if the id column is not `paper_id`) and
@@ -732,8 +743,10 @@ file without accuracy rows is refused). With `--papers papers.csv` (the
 batch run's), papers the batch could not read are left out, as in the
 map; without it their empty hits files count as "not found". Rows the tool marks `negation_suspected` do not count
 as found (add `--keep-negated` to count them). With `--supplement-hits
-RUN/supplement_hits` (from `batch --supplements`), a PRISMA or ENTREQ
-checklist given as a file counts as found, as in the batch's table. With
+RUN/supplement_hits` (from `batch --supplements`), the supplement
+hits of items with `supplements: true` count as found (a PRISMA or
+ENTREQ checklist given as a file, a CERQual level in an Evidence
+Profile file), as in the batch's table. With
 `--by COLUMN --groups GROUPS.csv --group-results OUT.csv`, Se and Sp
 are also given for each group of a column (such as year), with the
 difference from the first group (see the map's `differences.csv`). "Yes " or "YES" in the
@@ -850,8 +863,9 @@ the paths; then:
 
 A set may name a `supplements` folder (one folder per paper id, as for
 `batch --supplements`): the batch then reads the supplements, and
-compare.py counts a PRISMA or ENTREQ checklist (or a PRISMA flow
-diagram) given as a file, as the reference standard does.
+compare.py counts the supplement hits of items with `supplements:
+true` (a PRISMA or ENTREQ checklist or a PRISMA flow diagram given as
+a file), as the reference standard does.
 `run_sets.py` writes, for each set, the batch output and (for annotated
 sets) compare.py's results and disagreements, plus `summary.csv` and
 `run_info.json` (versions, git commit, the sets file and its SHA-256).

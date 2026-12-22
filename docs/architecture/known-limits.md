@@ -44,14 +44,16 @@ when a paper looks wrong.
   those languages under a "Funding" section is counted as funding); a funder named in the acknowledgements
   without "funded" or "supported by" words and outside a "Funding"
   section is missed; a guideline whose name is misspelt ("PRIMSA") is
-  missed; a Zenodo or figshare DOI given for code alone is also counted
-  as data shared.
+  missed; a Zenodo or figshare DOI given alone, with no words on what
+  it holds and outside a section on code, is counted as data shared
+  even when it holds only code.
 - Not done yet in the tool: OCR of scanned PDFs, figures and table
   images (only corpus/media_text.py, for checking; on hold).
 - Supplements (batch --supplements): for most items a supplement hit
   is only a flag for a person (in_supplement, supplement_evidence);
   only the items with `supplements: true` (PRISMA and ENTREQ in the
-  thematic synthesis profile) count it, and only these show
+  thematic synthesis profile; the levels and the two tables in the
+  GRADE-CERQual profile) count it, and only these show
   supplement hits in the browser viewer. They count only with a
   checklist title, a printed source line or a figure caption
   (supplement_pattern): a checklist whose title is only in a picture

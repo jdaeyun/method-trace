@@ -13,7 +13,8 @@ file is read by its type (the readers are those of src/supplements.py,
 which the batch uses for --supplements; this script adds OCR):
   - .docx, .pptx, .ppsx: the XML inside the file (standard library);
   - .xlsx: the XML inside the file (standard library);
-  - .doc, .ppt, .xls, .rtf: converted to text with LibreOffice (soffice);
+  - .doc, .ppt, .pps, .xls, .rtf, .odt: converted to text with LibreOffice
+    (soffice);
   - .pdf: pypdfium2 (if a page has no text layer, it is not read);
   - images (.jpg, .png, .gif, .tif): OCR with Tesseract.
 LibreOffice and Tesseract are run as separate programs (they are not part

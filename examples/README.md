@@ -5,7 +5,7 @@ syntheses, so this example uses the `thematic_synthesis` profile and its
 items file (`items_ts`; the default profile is `transparency`). `batch`
 records the items file in `out/papers.csv`, so `compare`, `map` and
 `export` find it; only `workbook` needs `--items items_ts`.
-The four papers are **made up**. They were written for this
+They were written for this
 example and are not real studies; no text is copied from real papers.
 `reference.yaml` holds made-up reference values: what a person who read
 each paper would record. The numbers you get here show how the steps fit
@@ -51,7 +51,8 @@ path to this `examples` folder.
    differ, one row per item and mode: here only example_d, six rows,
    all FN (tool_analysis twice, lenient and strict, then stage_1,
    stage_1_term, stage_2 and stage_2_term).
-   `results.csv` has recall, precision and specificity for each item.
+   `results.csv` has the counts (TP, FP, FN, TN), recall and precision
+   for each item and mode.
    Four papers are far too few for real numbers; the tool needs at least
    30 reference positives per item before it judges the item on its own.
 

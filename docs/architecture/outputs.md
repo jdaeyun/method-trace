@@ -237,6 +237,10 @@ the corpus scripts write store such text as text, not as a formula.
   tool's yes / no counts per group fixed; two-sided, summing the outcomes
   no more likely than the one seen), since an FN on one item with an FP
   on the other moves papers out of "both" and pooled errors can cancel.
+  With `--strict`, tool items are checked in strict mode, the columns
+  `map --strict` corrects: a tool row counts only with use_basis
+  stated, and a reference yes only with use_basis stated (else it is
+  no), as in the strict results; the `mode` column says which.
 ## Export and viewer
 
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->

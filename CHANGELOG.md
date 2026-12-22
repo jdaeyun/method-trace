@@ -7,6 +7,12 @@ versions.
 
 ## Unreleased
 
+- `compare --pair-errors --strict`: the independence check for the
+  columns that `map --strict` corrects (tool items in strict mode: use
+  stated for the tool's rows and for a reference yes). `pairs.csv` has a
+  `mode` column.
+- README: a shorter opening and a Design section (what the tool reads,
+  what is left to people, why rules, how errors are corrected).
 - PDF reader (three small fixes; no output changed on the PDF check
   sets or the transparency development PDFs): a back-matter title in
   its own font is split off only where the font changes at a space

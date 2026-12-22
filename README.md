@@ -3,36 +3,12 @@
 [![tests](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml/badge.svg)](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25194295.svg)](https://doi.org/10.5281/zenodo.25194295)
 
-MethodTrace is a rule-based tool for research papers laid out as
-Introduction, Methods, Results and Discussion (IMRaD). It finds where such
-papers report their methods, tools and procedures. The rules are kept in
-plain YAML files, so you can read and change them without changing the
-code.
-
-MethodTrace draws a rough map of how papers report their methods: for
-each paper and item, whether the item is reported and where, across many
-papers. With each result it gives the sentences it found, with context,
-as a starting point for close reading, not as a substitute for it. What
-authors actually did, and how they interpreted their data, needs a
-researcher to read the papers.
-
-**Papers with IMRaD-like sections only.** MethodTrace is written for
-IMRaD papers, or papers close to it (the Methods after the Discussion, other names for
-the Methods heading). It treats such a paper as semi-structured text:
-headings give the parts and sections, the parts are split into sentences,
-and the words of a field, kept in a YAML profile, are searched in the
-parts that matter (the whole paper for the default transparency
-profile, the Methods for thematic synthesis). So the same code can serve
-other fields through other profiles. Papers without these sections
-(essays, commentaries, books, reports with their own layout) are not
-supported; for them the parts are guessed badly and the results should
-not be used.
-
-For some items, the tool's yes / no will be used without a person's
-check, but only after the item's recall and precision have been measured
-on new papers and found good enough. No item has been measured that way
-yet (see the status below), so for now a person checks every result. For
-the other items, the sentences are shown and a person decides.
+MethodTrace is a deterministic, rule-based tool for meta-research on how
+research papers report their practices and methods: from transparency
+disclosures in any field (competing interests, funding, registration,
+data and code sharing, reporting guidelines) to method-specific reporting
+(thematic synthesis, GRADE-CERQual). The rules live in plain YAML files,
+so you can read, cite and change them without changing the code.
 
 > **Status (release 0.2.1): experimental. Performance on new papers has
 > not been measured yet.** Until the accuracy is measured on new papers,
@@ -57,6 +33,51 @@ the other items, the sentences are shown and a person decides.
 > were written on development papers only; an evaluation sample of
 > 2021-2025 reviews is being prepared.
 > Changes are listed in [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
+
+## Design
+
+- **What is written on the page only.** MethodTrace tracks explicit
+  traces of reporting in the text, not what authors actually did or how
+  they interpreted their data.
+- **Close reading stays with people.** Every result comes with its
+  evidence sentences and context, as a starting point for close reading
+  rather than a substitute for it. An item is judged by the tool alone
+  only after its recall and precision have been measured on new papers
+  and found good enough; no item has been measured that way yet, so for
+  now a person checks every result.
+- **IMRaD papers as semi-structured text.** MethodTrace is written for
+  papers laid out as Introduction, Methods, Results and Discussion, or
+  close to it (the Methods after the Discussion, other names for the
+  Methods heading, numbered sections, front- and back-matter
+  statements). It parses PDFs and JATS XML into parts, sections,
+  sentences, captions and tables, so a YAML profile can search the
+  parts that matter: the whole paper for transparency disclosures, the
+  Methods for thematic synthesis, the whole paper with its tables (and
+  the supplements, with `--supplements`) for GRADE-CERQual. Papers
+  without IMRaD-like sections (essays, commentaries, books, reports with
+  their own layout) are not supported; for them the parts are guessed
+  badly and the results should not be used.
+- **PDF parsing checked against JATS XML.** PubMed Central articles come
+  as both tagged XML and PDF. MethodTrace's PDF layout and section rules
+  (headings by font, run-in headings, tables, figures, margin notes) are
+  tested and refined against the XML of the same papers
+  (`evaluation/structure_vs_xml.py`), so the PDF reader also works on
+  its own as a deterministic extractor (`batch --sentences`, `--tables`).
+- **Built as an imperfect surrogate.** Perfect accuracy on single papers
+  is not the goal. MethodTrace treats its 1 / 0 outputs as imperfect
+  surrogates whose errors are measured against a hand-judged sample and
+  corrected statistically: Rogan-Gladen (`map --accuracy`),
+  prediction-powered inference (`map --ppi`), or the input for
+  design-based supervised learning (`map --dsl`).
+- **Why rules rather than an LLM.** An LLM is better at open-ended
+  interpretation and implicit context; MethodTrace does a different job.
+  It runs locally in under half a second per PDF, with no API cost and
+  no text sent to outside servers (important for publisher PDFs under
+  restricted licences). It gives the same output on every run for a
+  given `tool_version` and `profile_version` (and, for PDFs, the same
+  pypdfium2 release), and every rule is set out in a readable rule
+  book: a fast, reproducible surrogate whose errors are corrected rather
+  than ignored.
 
 ## Install
 
@@ -709,7 +730,8 @@ independent given whether each item is truly reported; check this on
 the evaluation sample with `methodtrace compare ... --pair-errors
 pairs.csv` (errors on both items of a pair, observed and expected, and
 the papers the tool finds both items in against their expectation, with a
-two-sided chance: errors that avoid each other bias the correction too). The
+two-sided chance: errors that avoid each other bias the correction too);
+add `--strict` to check the columns that `map --strict` corrects. The
 corrected rates assume that Se and Sp measured on the evaluation sample
 hold for the mapped papers and for every group. Tool items are counted
 leniently by default.

@@ -4,7 +4,7 @@ Usage:
     python annotation/compare.py STANDARD.xlsx HITS.csv [HITS.csv ...] [--out DISAGREEMENTS.csv]
         [--results RESULTS.csv] [--reference-table REFERENCE.csv]
         [--supplement-hits RUN/supplement_hits]
-        [--pair-errors PAIRS.csv] [--by COLUMN --groups GROUPS.csv --group-results OUT.csv]
+        [--pair-errors PAIRS.csv [--strict]] [--by COLUMN --groups GROUPS.csv --group-results OUT.csv]
 
 For each item with a `match` field in the items file (--items), a paper counts as
 "found by the tool" if hits.csv has at least one row that matches. This is
@@ -346,11 +346,13 @@ def _two_sided(dist, observed):
     return min(1.0, sum(q for q in dist if q <= cut))
 
 
-def pair_errors(records, hits, items, keep_negated=False, supplements=None):
+def pair_errors(records, hits, items, keep_negated=False, supplements=None, strict=False):
     """Check of the assumption behind the corrected co-occurrence
     (src/make_map.py): are the tool's errors on two items independent
     given the true values? For each pair of judged items (lenient / all
-    mode), over the papers with a yes / no record for both, the papers
+    mode; with strict, tool items in strict mode as in map --strict: the
+    tool's rows and the reference's yes both need use_basis stated),
+    over the papers with a yes / no record for both, the papers
     are split by their reference values (A yes / no x B yes / no), since
     the correction assumes independence within each of these four
     groups; pooled over the groups, two items with different error rates
@@ -379,12 +381,14 @@ def pair_errors(records, hits, items, keep_negated=False, supplements=None):
     supplements = supplements or {}
     errors, truth, tool = {}, {}, {}
     for item in judged_items(items):
-        mode = modes(item)[0]
+        mode = modes(item)[-1] if strict else modes(item)[0]
         for paper, rows in hits.items():
             rec = records.get((paper, item["id"]))
             gold = (rec or {}).get("reported")
             if gold not in ("yes", "no"):
                 continue
+            if mode == STRICT and gold == "yes" and rec.get("use_basis") != "stated":
+                gold = "no"
             found = bool(found_with_supplements(rows, supplements.get(paper), item, mode,
                                                 keep_negated))
             errors.setdefault(item["id"], {})[paper] = found != (gold == "yes")
@@ -422,7 +426,8 @@ def pair_errors(records, hits, items, keep_negated=False, supplements=None):
                 t_expected += fa * fb / len(g)
                 t_dist = _convolve(t_dist, _hypergeom(len(g), fa, fb))
             p_value = min(1.0, sum(dist[both:]))
-            out.append(dict(item_a=a, item_b=b, papers=len(papers), errors_a=ea, errors_b=eb,
+            out.append(dict(item_a=a, item_b=b, mode="strict" if strict else "lenient_or_all",
+                            papers=len(papers), errors_a=ea, errors_b=eb,
                             errors_both=both, expected_both=f"{expected:.2f}",
                             p_at_least=f"{p_value:.3f}", tool_both=t_both,
                             tool_both_expected=f"{t_expected:.2f}",
@@ -449,6 +454,9 @@ def main(argv=None):
     ap.add_argument("--pair-errors",
                     help="write, for each pair of items, how often the tool erred on both "
                          "(check of the independence assumed by the corrected co-occurrence)")
+    ap.add_argument("--strict", action="store_true",
+                    help="with --pair-errors: tool items in strict mode (use stated in the "
+                         "sentence), the columns map --strict corrects")
     ap.add_argument("--papers",
                     help="papers.csv of the batch run: papers it could not read (error "
                          "column) are left out, as in the map")
@@ -468,6 +476,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if bool(args.by) != bool(args.groups) or bool(args.by) != bool(args.group_results):
         ap.error("--by, --groups and --group-results go together")
+    if args.strict and not args.pair_errors:
+        ap.error("--strict goes with --pair-errors")
 
     try:
         args.items = items_for_output(args.items, args.papers,
@@ -519,10 +529,10 @@ def main(argv=None):
     print("Performance on these papers only. Use papers that were not used for "
           "tuning when you report recall and precision.")
     if args.pair_errors:
-        pairs = pair_errors(records, hits, items, args.keep_negated, supplements)
+        pairs = pair_errors(records, hits, items, args.keep_negated, supplements, args.strict)
         Path(args.pair_errors).parent.mkdir(parents=True, exist_ok=True)
         with open(args.pair_errors, "w", encoding="utf-8-sig", newline="") as f:
-            pw = csv.DictWriter(f, fieldnames=["item_a", "item_b", "papers", "errors_a",
+            pw = csv.DictWriter(f, fieldnames=["item_a", "item_b", "mode", "papers", "errors_a",
                                                "errors_b", "errors_both", "expected_both",
                                                "p_at_least", "tool_both", "tool_both_expected",
                                                "p_two_sided", "by_reference"])

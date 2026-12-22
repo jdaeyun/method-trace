@@ -226,6 +226,8 @@ Code: `annotation/compare.py` (`_hypergeom`, `_convolve`, `_two_sided`, `pair_er
 
 To check the conditional independence assumption behind `corrected_pair` (Section 4), for each pair of items $(A, B)$ with at least one error on each item, the papers with binary reference values for both are partitioned into the four true-value strata $g \in \{(1,1), (1,0), (0,1), (0,0)\}$ of size $m_g$. Testing pooled over all papers would be invalid whenever $Se \ne Sp$, because error rates depend on the true values.
 
+The check uses the same columns as the map: by default the lenient (or `all`) mode of each item; with `--strict`, tool items in strict mode, as `map --strict` corrects them. In strict mode a reference value of yes counts as $1$ only when its `use_basis` is `stated`, as in the strict recall and precision.
+
 Two exact stratified permutation checks are computed by **convolving four independent hypergeometric distributions** (one per stratum $g$, conditioning on the stratum marginals):
 
 1. **Shared errors (`errors_both`, `expected_both`, `p_at_least`)**:

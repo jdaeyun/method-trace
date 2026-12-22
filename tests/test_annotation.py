@@ -229,8 +229,19 @@ with tempfile.TemporaryDirectory() as tmp:
                       "--reference-table", str(tmp / "ref.csv"), "--items", str(TS_ITEMS)])
     with open(tmp / "pairs.csv", encoding="utf-8-sig") as f:
         header = next(csv.reader(f))
-    check("compare --pair-errors writes its CSV, by_reference included",
-          header[-1] == "by_reference", header)
+    check("compare --pair-errors writes its CSV, mode and by_reference included",
+          header[2] == "mode" and header[-1] == "by_reference", header)
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        compare_main([str(book), str(a), str(b), "--pair-errors", str(tmp / "pairs_s.csv"),
+                      "--strict", "--items", str(TS_ITEMS)])
+    check("compare --pair-errors --strict writes its CSV", (tmp / "pairs_s.csv").exists())
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            compare_main([str(book), str(a), "--strict", "--items", str(TS_ITEMS)])
+        strict_alone = False
+    except SystemExit:
+        strict_alone = True
+    check("compare --strict without --pair-errors is refused", strict_alone)
     from accuracy import load_accuracy  # noqa: E402
     with contextlib.redirect_stderr(io.StringIO()):     # small sample: a warning
         readable = bool(load_accuracy(tmp / "results.csv"))
@@ -427,6 +438,30 @@ check("expected and chance", pe[0]["expected_both"] == "0.60" and pe[0]["p_at_le
 check("tool both and two-sided chance",
       (pe[0]["tool_both"], pe[0]["tool_both_expected"], pe[0]["p_two_sided"]) == (7, "5.60", "0.067"),
       pe)
+
+# --strict: tool items in strict mode. Ten papers whose reference says
+# yes for both tool items, use stated in p0-p4 and from context in p5-p9;
+# the tool finds both everywhere, with use stated only in p0-p2. Lenient:
+# no errors, so no pair. Strict: p5-p9 are no in the reference, and the
+# tool errs on both items in p3 and p4 (stated in the reference, not by
+# the tool)
+TOOL_ITEMS = [dict(id="ta", status="active", match=dict(dimension="tools", use="screening")),
+              dict(id="tb", status="active", match=dict(dimension="tools", use="analysis"))]
+recs_s, hits_s = {}, {}
+for k in range(10):
+    p = f"s{k}"
+    basis = "stated" if k < 5 else "context"
+    recs_s[(p, "ta")] = dict(reported="yes", use_basis=basis)
+    recs_s[(p, "tb")] = dict(reported="yes", use_basis=basis)
+    tool_basis = "stated" if k < 3 else "context"
+    hits_s[p] = [dict(dimension="tools", use=u, use_basis=tool_basis, sentence="s")
+                 for u in ("screening", "analysis")]
+check("pair errors: lenient by default (no errors here)", pair_errors(recs_s, hits_s, TOOL_ITEMS) == [])
+pe_s = pair_errors(recs_s, hits_s, TOOL_ITEMS, strict=True)
+check("pair errors --strict: use_basis stated on both sides",
+      len(pe_s) == 1 and pe_s[0]["mode"] == "strict"
+      and (pe_s[0]["papers"], pe_s[0]["errors_a"], pe_s[0]["errors_both"]) == (10, 2, 2)
+      and pe_s[0]["by_reference"].startswith("11: 5 papers, 2/2/2"), pe_s)
 
 # pair errors are judged within reference groups: 50 papers yes / yes and
 # 50 no / no, Se 0.70 for both items, Sp 1.00; 5 papers missed by both.

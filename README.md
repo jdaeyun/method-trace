@@ -277,7 +277,8 @@ only when they repeat; two-column pages are read in the order stored in
 the PDF (unless `reading_order` is set, below); a hyphen at the end of a
 line is kept or dropped by simple rules, which are sometimes wrong;
 section names are a guess; a table without a caption on its page (unless
-`captionless_tables` is set, below), or whose caption comes after it,
+`captionless_tables` is set, below, or it continues a table at the end
+of the page before), or whose caption comes after it,
 stays in the running text (a few simple rules move rows that look like
 table rows). Use
 `--sentences` to see what was read.
@@ -448,7 +449,8 @@ The output folder gets:
   starting with "Table N" is its label; else, at the top of a page
   right after a table, it is labelled "Table N (continued)"; otherwise
   "Table (no caption, page N)". Page 1 is never searched. Off by
-  default and in every bundled profile.
+  default and in every bundled profile; without it, only the part of a
+  table continued at the top of the next page is found.
 
 ### Supplementary files
 

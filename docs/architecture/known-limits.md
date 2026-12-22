@@ -62,5 +62,6 @@ when a paper looks wrong.
   given only as an image is missed). The measured accuracy of PRISMA
   and ENTREQ is from the text alone.
 - PDF tables without a caption and without rules, and captionless
-  tables when `pdf_reading.captionless_tables` is off, are neither
+  tables when `pdf_reading.captionless_tables` is off (except the part
+  of a table continued at the top of the next page), are neither
   taken out of the text nor in tables.csv.

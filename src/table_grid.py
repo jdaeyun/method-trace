@@ -9,8 +9,9 @@ each column of a row), so the grid is rebuilt from positions only:
 - Notes: lines at the end of the table that run across the columns
   ("Abbreviations: ...", footnotes) are notes, not rows.
 - Columns: the x positions that (almost) no piece covers are the gaps
-  between columns ("rivers" of white space); a piece belongs to the
-  columns it overlaps. A piece that runs over several columns (a
+  between columns ("rivers" of white space), found without the lines
+  of one wide piece (SPAN_SHARE: group rows, headings over several
+  columns); a piece belongs to the columns it overlaps. A piece that runs over several columns (a
   heading over two columns, a group row) spans them.
 - Rows: the vertical extents of all pieces are joined where they
   overlap. A gap between them is a row break when gaps are of two
@@ -22,8 +23,9 @@ each column of a row), so the grid is rebuilt from positions only:
   into one row per line (short rows that are not spaced apart).
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
-  title line alone does not count), or the first row if there is no
-  such rule.
+  title line alone does not count); without such a rule, the leading
+  rows that are all bold (pieces with bold=True, two or more rows, a
+  body row after them: bold_header); else the first row.
 
 Each cell: row and column (from 1), column and row span, role (header,
 body, note), its text, the column heading (header cells over the
@@ -41,6 +43,7 @@ ROW_GAP = 2.0        # a row break is at least this many times the usual gap bet
 SAME_LINE = 0.35     # baselines within this many heights are one line
 OVERLAP = 0.3        # pieces overlapping by more than this many heights are one band
 FULL_RULE = 0.7      # a rule over this share of the table's width can end the header
+SPAN_SHARE = 0.4     # a line of one piece this wide (share of the table width) does not set columns
 DENSE_SHARE = 0.7    # share of a row's lines with a first-column piece and another piece
 
 
@@ -192,6 +195,23 @@ def _split_aligned(row, cols, size):
     return [row]
 
 
+def bold_header(rows, cols):
+    """Without a rule under the header: the header ends under the leading
+    rows that are all bold (pieces in two or more columns, or the first
+    row), when a later row is not all bold. Returns the bottom of the
+    header, or None."""
+    def bold(row):
+        known = [p for p in row if "bold" in p]
+        return bool(known) and len(known) == len(row) and all(p["bold"] for p in known)
+    k = 0
+    while k < len(rows) and bold(rows[k]) and (
+            k == 0 or len({_span(p, cols)[0] for p in rows[k]}) >= 2):
+        k += 1
+    if k < 2 or k == len(rows) or bold(rows[k]):
+        return None  # one header row is the default; no body row after
+    return min(p["bottom"] for p in rows[k - 1])
+
+
 def build(pieces, rules=()):
     """Cells of a table. pieces: dicts with text, left, bottom, right, top
     (PDF points, y upwards); rules: horizontal rules over the table, as
@@ -218,9 +238,17 @@ def build(pieces, rules=()):
             lines.pop()
         else:
             break
-    cols = columns(body_pieces, size) or [(table_left, table_right)]
+    # columns from the pieces without the lines of one wide piece (a group
+    # row or a heading over several columns closes the gap between two
+    # columns when there are a few of them)
+    narrow_lines = [p for line in _lines(body_pieces, size)
+                    if not (len(line) == 1 and line[0]["right"] - line[0]["left"] >= SPAN_SHARE * width)
+                    for p in line]
+    cols = columns(narrow_lines or body_pieces, size) or [(table_left, table_right)]
     rules = [r if isinstance(r, tuple) else (r, 1.0) for r in rules]
     rows, first_rule = _row_groups(body_pieces, size, sorted(rules), cols)
+    if first_rule is None:
+        first_rule = bold_header(rows, cols)
     parts = []
     for row in rows:
         if first_rule is not None and min(p["bottom"] for p in row) >= first_rule - 1:

@@ -294,7 +294,9 @@ def _back_matter_cut(textpage, chars, letters, head_font, text):
     ("Funding This study was funded by ...", "Acknowledgements We
     thank ...", Springer) and the text after it starts with a capital."""
     change = next((k for k in letters if char_font(textpage, chars[k][5]) != head_font), None)
-    if change is None or not chars[change][0].isupper():
+    # the font must change at a space: a word set in two fonts ("Funding"
+    # bold, then "Agency") is not a heading and its text
+    if change is None or not chars[change][0].isupper() or not text[change - 1:change].isspace():
         return None
     head_text = text[:change].strip()
     if not head_text or len(head_text) > RUN_IN_CHARS or common_part(head_text) != "back_matter":
@@ -817,7 +819,7 @@ STRONG_NOTE = re.compile(
     r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bpage\s+\d+", re.IGNORECASE)
 STATEMENT_WORDS = re.compile(
     r"\b(available|availability|request|deposited|repository|archived|code|scripts?|data(set)?s?|"
-    r"funded|supported|grant|registered|registration)\b", re.IGNORECASE)
+    r"fund(ed|ing)|supported|grants?|registered|registration)\b", re.IGNORECASE)
 
 
 def is_page_note(text):

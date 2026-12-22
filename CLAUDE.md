@@ -43,7 +43,7 @@ paper x item table that others can analyse in their own way.
   fixes); it must handle thousands of papers; results must be reproducible;
   and Python has better PDF text extraction.
 - PDF extraction: pypdfium2 (Apache/BSD). GROBID (section detection)
-  and spaCy (parsing for tool uses) were tried in December 2026 and made
+  and spaCy (parsing for tool uses) were tried and made
   the results worse on the check sets than our own rules: neither is
   used.
 - Distribution: installable with pipx (`pipx install .`), one command
@@ -64,8 +64,8 @@ and a table of every module):
 - `tables-and-values.md`: table cells, matching in tables, values.
 - `matching.md`: Paper, profile options, matcher, citations, phrases,
   negation and brackets.
-- `outputs.md`: run, batch, judge, make_map (with accuracy and
-  map_svg), export, viewer, rule book.
+- `outputs.md`: run, batch, judge, make_map (with accuracy, PPI++
+  and map_svg), export, viewer, rule book.
 - `development.md`: corpus scripts, packaging, evaluation, examples,
   tests.
 - `known-limits.md`: known errors and what is not done yet.

@@ -53,8 +53,9 @@ of the text and tables.
     note; a PDF table without cells keeps its lines). For profiles
     that read an item and its value from different cells (I² in a
     results table, the protocol table of a target trial emulation).
-    The bundled profile keeps `rows` and does not count tables anyway:
-    every hits file identical on the check sets. With cells, the
+    The bundled profiles keep `rows` (with cells, every hits file of
+    the thematic synthesis profile, which does not count tables, was
+    identical on the check sets). With cells, the
     (paper, table, item) sets of PDF and XML agree better on pdf_e26
     / e26 (`--all-parts`). Hits have the columns
     `table`, `row`, `col` (matcher.COLUMNS): table label, and row / column of a cell (cells), the

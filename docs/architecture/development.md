@@ -61,8 +61,9 @@ checked.
   annotation/items_cerqual.yaml); changes in CHANGELOG.md.
 - `evaluation/` (not packaged): run_sets.py (batch + compare.py on the
   sets of a YAML file; a set may name a `supplements` folder: batch
-  --supplements and compare --supplement-hits, so a PRISMA / ENTREQ
-  checklist given as a file is scored as items_ts.yaml says; summary.csv
+  --supplements and compare --supplement-hits, so the supplement hits
+  of items with `supplements: true` (a PRISMA / ENTREQ checklist given
+  as a file) are scored as the items file says; summary.csv
   (with a supplements column), run_info.json; a used run folder is
   replaced only with --overwrite and only if it has run_info.json),
   diff_runs.py (changed cells with FP / FN before and after; --rows),
@@ -89,9 +90,12 @@ checked.
   and a walk-through (`examples/README.md`). `tests/test_examples.py`
   runs it and checks the expected hits and the example_d misses; a rule
   change that alters these needs the test and README updated.
-- `tests/`: about 300 test sentences (`python tests/test_matcher.py`), a PDF test,
-  a table test (test_tables.py, made-up tables), a values test
-  (test_values.py),
-  an XML test, a citation test, annotation, corpus and consistency tests;
-  run them all with `python tests/run_all.py`. The test PDF is made at run time by
+- `tests/`: one `test_*.py` per area, run all with
+  `python tests/run_all.py`: the matcher (`test_matcher.py`, about 300
+  made-up sentences in `cases.yaml`), phrases, profile options, the
+  readers (XML, PDF, PDF links and quality, tables, values), citations,
+  supplements, each bundled profile (transparency, CERQual, target trial
+  emulation, with its pipeline), batch, map, export, the command line,
+  the rule books, annotation, corpus and evaluation scripts, examples
+  and consistency. The test PDF is made at run time by
   `tests/make_pdf.py`, so no PDF is stored in the repository.

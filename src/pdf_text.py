@@ -900,7 +900,7 @@ ABSTRACT_LABEL = re.compile(
     r"Outcomes?(?: measures?)?|Measurements|Study selection|Data extraction|Data synthesis|"
     r"Eligibility criteria|Interpretation|Limitations|Funding|Trial registration|Registration|"
     r"Search methods|Selection criteria|Main results|Data collection and analysis|"
-    r"Authors' conclusions)\s*[.:](\s|$)")
+    r"Authors['\u2019] conclusions)\s*[.:](\s|$)")
 
 
 ABSTRACT_AFTER_LABEL = 3  # sentences after the last label

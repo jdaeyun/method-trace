@@ -184,7 +184,7 @@ items:
   - id: stage_2_term
     group: stage_terms
     label: "Stage 2 in the original words: descriptive themes"
-    reported_if: 'The Methods use the words "descriptive themes" (or "descriptive theme"), in any case, also when describing the method in general terms.'
+    reported_if: 'The Methods use the words "descriptive themes" (or "descriptive theme"), in any case, also when describing the method in general terms; also "descriptive and analytical themes", and with quotes ("''descriptive'' themes").'
     not_if: 'Other wording only ("themes that describe", "descriptive codes").'
     tool_output: 'dimension stage_terms, item "Term: descriptive themes"'
     match: {dimension: stage_terms, item: "Term: descriptive themes"}

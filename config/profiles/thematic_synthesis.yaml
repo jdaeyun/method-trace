@@ -638,7 +638,9 @@ dimensions:
       # "line-by-line coding" or "coded line by line", nothing between
       pattern: '\bline[\s\-‐‑–—]*by[\s\-‐‑–—]*line[\s\-‐‑–—]+coding\b|\bcoded[\s\-‐‑–—]+line[\s\-‐‑–—]*by[\s\-‐‑–—]*line\b'
     - name: "Term: descriptive themes"
-      pattern: '\bdescriptive\s+themes?\b'
+      # also "descriptive and analytical themes" and in quotes
+      # ("'descriptive' themes", "'descriptive' and 'analytical' themes")
+      pattern: '\bdescriptive[\u2018\u2019\u201C\u201D"'']?\s+(and\s+[\u2018\u2019\u201C\u201D"'']?analytic(al)?[\u2018\u2019\u201C\u201D"'']?\s+)?themes?\b'
     - name: "Term: analytical themes"
       # not "analytic themes" (counted by Stage 3 only)
       pattern: '\banalytical\s+themes?\b'

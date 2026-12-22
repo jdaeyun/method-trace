@@ -22,7 +22,10 @@ of the text and tables.
     rules; lines turned another way (a page footer) are dropped. Rules =
     thin long paths, segments at one height joined. Notes = last lines
     across >= 60% of the table and >= 2 columns. Columns = x runs
-    covered by at most max(1, 2%) of the pieces, >= 0.5 height wide.
+    covered by at most max(1, 2%) of the pieces, >= 0.5 height wide,
+    found without the lines of one piece >= 40% of the table's width
+    (`SPAN_SHARE`: a few group rows or headings over two columns would
+    otherwise join them; 0.3 was tried and lost more tables).
     Rows: vertical extents joined where they overlap by > 0.3 height;
     a gap is a row break if gaps are of two kinds (> 2 x the usual and
     > usual + 0.25 height), if a rule lies in it, or always when all
@@ -30,18 +33,46 @@ of the text and tables.
     the same lines or >= 70% of its lines have a first-column piece and
     another piece, else at each block of first-column lines when there
     are two or more. Header = rows above the first rule across >= 70%
-    of the table with pieces in >= 2 columns above it, else the first
-    row. A later part ("Table 2 (continued)") without its own header
+    of the table with pieces in >= 2 columns above it; without such a
+    rule, the leading rows whose pieces are all bold (`bold_header`:
+    two or more rows, the second and later with pieces in >= 2
+    columns, and a row that is not all bold after them; a piece is
+    bold when >= 80% of its letters are, from pdfium's font weight or
+    the font name, `pdf_layout.char_bold`); else the first row.
+    Vertical rules as column bounds and filled header bands were tried
+    and left out (vertical rules are rare in the development PDFs;
+    fills changed few tables, as many worse as better). A later part ("Table 2 (continued)") without its own header
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 127 of 130 tables; XML body cells
     with the same text 75%, also same heading and row label 61%,
-    inside a larger PDF cell 13%.
+    inside a larger PDF cell 13%. The development PDFs (2023 sample)
+    and their XML are measured the same way for each change.
+  - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in
+    a tagged PDF (PdfDoc.tagged), the structure tree's Table > TR >
+    TH / TD elements (ColSpan / RowSpan when pdfium reads them) give a
+    captioned table's cells when the tagged table holds
+    `TAG_COVER` (80%) of the letters of the table's lines (by
+    marked-content id, `char_mcids`); else the grid from positions is
+    used. A cell's text = its letters in the order of the lines.
+    Rows without text are left out. Header rows = those in THead; else
+    the leading rows of TH cells only; else the leading rows whose
+    texts are header cells of the grid from positions; else the first
+    row. Columns are placed again by x position: the column ranges come
+    from the rows with the most cells (all of one column), turned first
+    for a landscape table; a cell takes the columns it overlaps (the
+    nearest when it lies between two), unless the ranges overlap each
+    other (then the tags' order is kept). This mends rows tagged
+    without their empty cells or without the span of a heading over
+    several columns, which would shift cells to the left. Development
+    PDFs: cells and their headings much closer to the XML for tagged
+    PDFs; untagged PDFs unchanged.
     Known limits: tables as pictures; narrow column gaps that pieces
     cross; long wrapped cells with no spacing and a first column that
     also wraps; a header of several lines without a rule (only the
-    first row); tables without a caption on their page (unless
-    `pdf_reading.captionless_tables`, in pdf.md).
+    first row, unless bold); tables without a caption on their page
+    (unless `pdf_reading.captionless_tables`, in pdf.md; without it,
+    only the part of a table continued at the top of the next page).
   - Matching in tables: the
     profile key `table_text` (run.TABLE_TEXT; matcher.load_profile
     refuses other values) is `rows` (default: XML one sentence per

@@ -41,7 +41,7 @@ def _write(path, objects, kids):
         f.write(out)
 
 
-def make_layout_pdf(path, pages, dests=None, tagged=False):
+def make_layout_pdf(path, pages, dests=None, tagged=False, tables=None):
     """A PDF with text placed at given points and rectangles drawn, in
     the given order (pdfium reads text in this order). Each page is a
     list of ("text", x, y, size, string) and ("rect", x, y, width,
@@ -51,7 +51,12 @@ def make_layout_pdf(path, pages, dests=None, tagged=False):
     right, top, name) adds a link box going to the named destination.
     dests: {name: (page index, x, y)} (x and y may be None: the
     destination is the page). tagged: the catalog says the PDF is tagged
-    (/MarkInfo), so its /Artifact marks are read."""
+    (/MarkInfo), so its /Artifact marks are read. tables: {page index:
+    [table, ...]}, each table a list of rows, each row a list of (tag,
+    mcid), tag "TH" or "TD": a structure tree of those tables (the text
+    of a cell is marked in the page with "/TD <</MCID n>> BDC ... EMC",
+    given as "raw"; mcids of a page count from 0); implies tagged."""
+    tagged = tagged or bool(tables)
     mark_info = " /MarkInfo << /Marked true >>" if tagged else ""
     objects = [f"<< /Type /Catalog /Pages 2 0 R{mark_info} >>", None,
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
@@ -82,8 +87,10 @@ def make_layout_pdf(path, pages, dests=None, tagged=False):
             first = 4 + 2 * len(pages) + 1 + len(annots_later)
             annots = " /Annots [" + " ".join(f"{first + k} 0 R" for k in range(len(links))) + "]"
             annots_later += links
+        parents = f" /StructParents {n}" if tables and n in tables else ""
         objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
-                       f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R{annots} >>")
+                       f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R"
+                       f"{annots}{parents} >>")
         kids.append(f"{len(objects)} 0 R")
     for left, bottom, right, top, name in annots_later:
         objects.append(f"<< /Type /Annot /Subtype /Link /Rect [{left} {bottom} {right} {top}] "
@@ -96,4 +103,38 @@ def make_layout_pdf(path, pages, dests=None, tagged=False):
             names.append(f"({_escape(name)}) [{page_ids[page]} 0 R {where}]")
         objects.append("<< /Names [" + " ".join(names) + "] >>")
         objects[0] = f"<< /Type /Catalog /Pages 2 0 R{mark_info} /Names << /Dests {len(objects)} 0 R >> >>"
+    if tables:
+        _structure(objects, kids, tables)
     _write(path, objects, kids)
+
+
+def _structure(objects, kids, tables):
+    """Add a structure tree of tables (make_layout_pdf) to the objects."""
+    objects.append(None)
+    root = len(objects)
+    nums, top = [], []
+    for n in sorted(tables):
+        by_mcid = {}
+        for rows in tables[n]:
+            objects.append(None)
+            table_id = len(objects)
+            row_ids = []
+            for row in rows:
+                objects.append(None)
+                row_id = len(objects)
+                cell_ids = []
+                for tag, mcid in row:
+                    objects.append(f"<< /Type /StructElem /S /{tag} /P {row_id} 0 R "
+                                   f"/Pg {kids[n]} /K {mcid} >>")
+                    by_mcid[mcid] = len(objects)
+                    cell_ids.append(len(objects))
+                objects[row_id - 1] = (f"<< /Type /StructElem /S /TR /P {table_id} 0 R /K ["
+                                       + " ".join(f"{k} 0 R" for k in cell_ids) + "] >>")
+                row_ids.append(row_id)
+            objects[table_id - 1] = (f"<< /Type /StructElem /S /Table /P {root} 0 R /K ["
+                                     + " ".join(f"{k} 0 R" for k in row_ids) + "] >>")
+            top.append(table_id)
+        nums.append(f"{n} [" + " ".join(f"{by_mcid[m]} 0 R" for m in sorted(by_mcid)) + "]")
+    objects[root - 1] = ("<< /Type /StructTreeRoot /K [" + " ".join(f"{k} 0 R" for k in top)
+                         + "] /ParentTree << /Nums [" + " ".join(nums) + "] >> >>")
+    objects[0] = objects[0][:-2] + f"/StructTreeRoot {root} 0 R >>"

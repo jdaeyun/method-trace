@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- PDF tables: in a tagged PDF, a captioned table's cells come from its
+  structure tree (Table, TR, TH, TD), with columns placed again by
+  position; columns are found without group rows of one wide piece;
+  leading bold rows are the header when no rule ends it; and the part
+  of a table continued at the top of the next page is read as
+  "Table N (continued)" without `captionless_tables`. tables.csv and
+  `table_text: cells` change; no cell of the bundled profiles changed
+  on the development PDFs or the check sets except three in one
+  unscreened paper (table text that had been read as Methods).
 - PDF reader: in a tagged PDF, a line marked as an artifact (running
   heads, footers, "Author manuscript" banners) that lies outside the
   running text is left out; marked lines inside the running text are

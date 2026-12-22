@@ -601,7 +601,22 @@ def turn_box(box, angle):
     return box
 
 
-def table_cells(lines, page_rules):
+BOLD_SHARE = 0.8     # a piece of a table with this share of bold letters is bold
+BOLD_NAME = re.compile(r"bold|black|heavy|semibold|demi", re.I)
+
+
+def char_bold(textpage, index):
+    """True if a character is set in a bold font (its weight, or its font
+    name when the weight is not given)."""
+    import pypdfium2.raw as raw
+    weight = raw.FPDFText_GetFontWeight(textpage.raw, index)
+    if weight and weight > 0 and weight != 400:
+        return weight >= 600
+    name = char_font(textpage, index)
+    return bool(name and BOLD_NAME.search(name))
+
+
+def table_cells(lines, page_rules, textpage=None):
     """Rows and columns of a table from its lines (table_grid). A table
     whose lines run up or down the page (a landscape table) is turned
     first, with its rules."""
@@ -624,8 +639,17 @@ def table_cells(lines, page_rules):
         lines = turned
         page_rules = [turn_box(r, angle) for r in page_rules]
     page_rules = joined_rules(page_rules)
-    pieces = [dict(text=t, left=l, bottom=b, right=r, top=tp)
-              for ln in lines for t, l, b, r, tp in ln.fragments(TABLE_GAP, table=True)]
+    pieces = []
+    for ln in lines:
+        frags = ln.fragments(TABLE_GAP, table=True)
+        for (t, l, b, r, tp), (a, z) in zip(frags, ln.block_spans(TABLE_GAP, True)):
+            piece = dict(text=t, left=l, bottom=b, right=r, top=tp)
+            if textpage is not None:
+                letters = [c for c in ln.chars[a:z + 1] if c[0].isalnum() and c[5] >= 0]
+                if letters:
+                    piece["bold"] = (sum(char_bold(textpage, c[5]) for c in letters)
+                                     >= BOLD_SHARE * len(letters))
+            pieces.append(piece)
     if not pieces:
         return []
     left = min(p["left"] for p in pieces)
@@ -636,6 +660,240 @@ def table_cells(lines, page_rules):
     ys = [(y, (min(b, right) - max(a, left)) / width) for a, y, b in page_rules
           if bottom - 2 <= y <= top + 2 and min(b, right) - max(a, left) >= 0.3 * width]
     return build(pieces, ys)
+
+
+# Tables from the structure tree of a tagged PDF (Table > TR > TH / TD):
+# used for a captioned table when the tagged table holds TAG_COVER of its
+# letters, else the grid is rebuilt from positions (table_grid)
+TAG_COVER = 0.8
+
+
+def _wide(fn, *args):
+    """A UTF-16 string from a pdfium getter that takes (..., buffer, length)."""
+    n = fn(*args, None, 0)
+    if n <= 2:
+        return ""
+    buf = ctypes.create_string_buffer(n)
+    fn(*args, ctypes.cast(buf, ctypes.c_void_p), n)
+    return buf.raw[:n - 2].decode("utf-16-le", "replace")
+
+
+def _span_attr(el, name):
+    """The ColSpan / RowSpan of a structure element (1 if not given or not
+    readable with this pdfium)."""
+    import pypdfium2.raw as raw
+    if not hasattr(raw, "FPDF_StructElement_Attr_GetValue"):
+        return 1
+    for i in range(raw.FPDF_StructElement_GetAttributeCount(el)):
+        attr = raw.FPDF_StructElement_GetAttributeAtIndex(el, i)
+        if not attr:
+            continue
+        value = raw.FPDF_StructElement_Attr_GetValue(attr, name.encode())
+        if value:
+            out = ctypes.c_float()
+            if raw.FPDF_StructElement_Attr_GetNumberValue(value, ctypes.byref(out)):
+                return max(1, int(out.value))
+    return 1
+
+
+def _mcids(el, out):
+    import pypdfium2.raw as raw
+    k = raw.FPDF_StructElement_GetMarkedContentID(el)
+    if k >= 0:
+        out.add(k)
+    for i in range(raw.FPDF_StructElement_CountChildren(el)):
+        child = raw.FPDF_StructElement_GetChildAtIndex(el, i)
+        if child:
+            _mcids(child, out)
+        else:
+            m = raw.FPDF_StructElement_GetChildMarkedContentID(el, i)
+            if m >= 0:
+                out.add(m)
+    return out
+
+
+def tagged_tables(page):
+    """The tables of a page's structure tree: for each, a list of cells
+    (row, col, col_span, row_span, header, marked-content ids), rows and
+    columns from 1 (row spans shift the cells of the rows below)."""
+    import pypdfium2.raw as raw
+    tree = raw.FPDF_StructTree_GetForPage(page.raw)
+    if not tree:
+        return []
+    tables = []
+
+    def rows_of(el, in_head, out):
+        kind = _wide(raw.FPDF_StructElement_GetType, el)
+        if kind == "TR":
+            out.append((el, in_head))
+            return
+        for i in range(raw.FPDF_StructElement_CountChildren(el)):
+            child = raw.FPDF_StructElement_GetChildAtIndex(el, i)
+            if child and _wide(raw.FPDF_StructElement_GetType, child) != "Table":
+                rows_of(child, in_head or kind == "THead", out)
+
+    def walk(el):
+        kind = _wide(raw.FPDF_StructElement_GetType, el)
+        if kind == "Table":
+            rows = []
+            for i in range(raw.FPDF_StructElement_CountChildren(el)):
+                child = raw.FPDF_StructElement_GetChildAtIndex(el, i)
+                if child:
+                    rows_of(child, False, rows)
+            cells, taken = [], set()
+            for r, (tr, in_head) in enumerate(rows, 1):
+                col = 1
+                for i in range(raw.FPDF_StructElement_CountChildren(tr)):
+                    td = raw.FPDF_StructElement_GetChildAtIndex(tr, i)
+                    if not td:
+                        continue
+                    ck = _wide(raw.FPDF_StructElement_GetType, td)
+                    if ck not in ("TD", "TH"):
+                        continue
+                    while (r, col) in taken:
+                        col += 1
+                    cs, rs = _span_attr(td, "ColSpan"), _span_attr(td, "RowSpan")
+                    for dr in range(rs):
+                        for dc in range(cs):
+                            taken.add((r + dr, col + dc))
+                    cells.append(dict(row=r, col=col, col_span=cs, row_span=rs, th=ck == "TH",
+                                      head=in_head, mcids=_mcids(td, set())))
+                    col += cs
+            if cells:
+                tables.append(cells)
+            return
+        for i in range(raw.FPDF_StructElement_CountChildren(el)):
+            child = raw.FPDF_StructElement_GetChildAtIndex(el, i)
+            if child:
+                walk(child)
+
+    for i in range(raw.FPDF_StructTree_CountChildren(tree)):
+        el = raw.FPDF_StructTree_GetChildAtIndex(tree, i)
+        if el:
+            walk(el)
+    raw.FPDF_StructTree_Close(tree)
+    return tables
+
+
+def char_mcids(textpage, n):
+    """The marked-content id of each character index (-1: none)."""
+    import pypdfium2.raw as raw
+    out, seen = [], {}
+    for k in range(n):
+        obj = raw.FPDFText_GetTextObject(textpage.raw, k)
+        if not obj:
+            out.append(-1)
+            continue
+        key = ctypes.cast(obj, ctypes.c_void_p).value
+        if key not in seen:
+            seen[key] = raw.FPDFPageObj_GetMarkedContentID(obj)
+        out.append(seen[key])
+    return out
+
+
+def cells_from_tags(lines, tables, mcid_of, grid=None):
+    """Cells of a table from a tagged table (tagged_tables) that holds
+    TAG_COVER of the letters of its lines, or None. Each cell's text: its
+    characters in the order of the lines, lines joined with a space. A
+    row is a header row when it is in THead, or (no THead) when it is
+    the first row and all its cells are TH."""
+    try:
+        from .table_grid import label_cells
+    except ImportError:
+        from table_grid import label_cells
+    letters = [(c, k) for k, ln in enumerate(lines) for c in ln.chars if c[0].strip() and c[5] >= 0]
+    if not letters or not tables:
+        return None
+    best, best_cover = None, 0.0
+    for cells in tables:
+        ids = set().union(*(c["mcids"] for c in cells))
+        cover = sum(mcid_of[c[5]] in ids for c, _ in letters if c[5] < len(mcid_of)) / len(letters)
+        if cover > best_cover:
+            best, best_cover = cells, cover
+    if best is None or best_cover < TAG_COVER or len({c["row"] for c in best}) < 2:
+        return None
+    owner = {}
+    for n, c in enumerate(best):
+        for m in c["mcids"]:
+            owner[m] = n
+    texts, extent = {}, {}
+    angles = Counter(ln.angle for ln in lines)
+    angle = angles.most_common(1)[0][0] if angles else 0
+    for ln in lines:
+        parts = {}
+        for ch in ln.chars:
+            n = owner.get(mcid_of[ch[5]]) if 0 <= ch[5] < len(mcid_of) else None
+            if n is not None:
+                parts.setdefault(n, []).append(ch[0])
+                if ch[0].strip():
+                    x0, _, x1, _ = turn_box(ch[1:5], angle)
+                    a, b = extent.get(n, (x0, x1))
+                    extent[n] = (min(a, x0), max(b, x1))
+        for n, chars in parts.items():
+            piece = "".join(chars).strip()
+            if piece:
+                texts.setdefault(n, []).append(piece)
+    # rows with no text (empty tagged rows) are left out
+    filled = sorted({c["row"] for n, c in enumerate(best) if texts.get(n)})
+    renum = {r: k for k, r in enumerate(filled, 1)}
+    cells = [(n, c) for n, c in enumerate(best) if c["row"] in renum]
+    rows = sorted(renum.values())
+
+    def row_cells(r):
+        return [(n, c) for n, c in cells if renum[c["row"]] == r and texts.get(n)]
+    # header rows: THead; else the leading rows of TH cells only; else
+    # the leading rows whose texts are header cells of the grid rebuilt
+    # from positions; else the first row
+    head = {renum[c["row"]] for _, c in cells if c["head"]}
+    if not head:
+        for r in rows:
+            if all(c["th"] for _, c in row_cells(r)):
+                head.add(r)
+            else:
+                break
+    if not head and grid:
+        norm = lambda s: re.sub(r"\W+", "", s).lower()
+        grid_head = {norm(c["text"]) for c in grid if c["role"] == "header"}
+        for r in rows:
+            if all(norm(" ".join(texts[n])) in grid_head for n, _ in row_cells(r)):
+                head.add(r)
+            else:
+                break
+    if not head or len(head) == len(rows):
+        head = {rows[0]} if len(rows) > 1 else set()
+    # columns from the x positions of the rows with the most cells (a
+    # row tagged without its empty cells, or without the span of a cell
+    # over several columns, would shift its cells to the left)
+    per_row = {r: [(n, c) for n, c in cells if renum[c["row"]] == r] for r in rows}
+    most = max(len(v) for v in per_row.values())
+    ranges = {}
+    for r, v in per_row.items():
+        if len(v) == most and all(c["col_span"] == 1 for _, c in v):
+            for n, c in v:
+                if n in extent:
+                    a, b = ranges.get(c["col"], extent[n])
+                    ranges[c["col"]] = (min(a, extent[n][0]), max(b, extent[n][1]))
+    place = {}
+    spans = sorted(ranges.items())
+    # only when the columns lie side by side, in order
+    if len(spans) >= 2 and all(spans[k][1][1] <= spans[k + 1][1][0] + 1
+                               for k in range(len(spans) - 1)):
+        for n, c in cells:
+            if n not in extent:
+                continue
+            a, b = extent[n]
+            hit = [k for k, (x, y) in spans if min(b, y) - max(a, x) > 0]
+            if hit:
+                place[n] = (hit[0], hit[-1] - hit[0] + 1)
+            else:  # between columns: the nearest
+                place[n] = (min(spans, key=lambda s: max(s[1][0] - b, a - s[1][1]))[0], 1)
+    out = []
+    for n, c in cells:
+        col, span = place.get(n, (c["col"], c["col_span"]))
+        out.append(dict(row=renum[c["row"]], col=col, col_span=span,
+                        row_span=c["row_span"], role="header" if renum[c["row"]] in head else "body",
+                        text=" ".join(texts.get(n, []))))
+    return label_cells(out)
 
 
 def inside(line, box):
@@ -750,7 +1008,7 @@ def ruled_tables(page, lines, body, taken, repeated):
 
 
 def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
-                page_number=0):
+                page_number=0, textpage=None, tagged=False, continuation=False):
     """Tables and figures of one page.
 
     lines: Line objects; repeated(text) is True for a running header or
@@ -759,7 +1017,11 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     the running text; floats is a list of dicts with kind, label
     (the caption's first line), caption (text) and lines (texts).
     captionless: also find tables without a caption (ruled_tables); their
-    label is None here (read_layout sets it)."""
+    label is None here (read_layout sets it). continuation: without
+    captionless, only a ruled table at the top of the page (it continues
+    the table at the end of the page before). textpage and tagged: the
+    page's text page (bold pieces) and whether the PDF is tagged (cells
+    of a captioned table from its tags, cells_from_tags)."""
     taken, floats = set(), []
     captions = []
     k = 0
@@ -814,15 +1076,21 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     tables = [f for f in floats if f["kind"] == "table"]
     if tables:
         page_rules = rules(page)
+        tags = tagged_tables(page) if tagged else []
+        mcid_of = char_mcids(textpage, textpage.count_chars()) if tags else []
         for fl in tables:
-            fl["cells"] = table_cells(fl.pop("table_lines"), page_rules)
-    if captionless and body and page_number > 1:
+            table_lines = fl.pop("table_lines")
+            grid = table_cells(table_lines, page_rules, textpage)
+            fl["cells"] = (cells_from_tags(table_lines, tags, mcid_of, grid) if tags else None) or grid
+    if (captionless or continuation) and body and page_number > 1:
         for ks, cells in ruled_tables(page, lines, body, taken, repeated):
             top = max(lines[k].top for k in ks)
             # no running text above it on the page: it may continue a table
             page_top = not any(is_prose(ln, body) and ln.bottom > top
                                for k, ln in enumerate(lines)
                                if k not in taken and not repeated(ln.text))
+            if not captionless and not page_top:
+                continue  # without the option: only a table that continues one
             floats.append({"kind": "table", "label": None, "caption": "",
                            "lines": [lines[k].text for k in ks], "cells": cells,
                            "top": top, "bottom": min(lines[k].bottom for k in ks),
@@ -1001,7 +1269,9 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
     with newlines, tables and figures left out), the floats with their
     page number (from 1), and for each page the style of each of its
     lines (line_style). captionless: also find tables without a caption
-    on their page (ruled_tables). Such a table at the top of a page, after
+    on their page (ruled_tables); without it, only a ruled table at the
+    top of a page after a page whose last float is a table "Table N" is
+    found. Such a table at the top of a page, after
     a page whose last float is a table, is labelled "Table N (continued)"
     (so it gets the first part's header); one whose first line starts
     with "Table N" takes that line as its label; otherwise "Table (no
@@ -1018,8 +1288,14 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         use_artifacts = 0 < artifact_share(all_lines) <= ARTIFACT_DOC
         texts, floats, styles = [], [], []
         for n, (page, lines) in enumerate(zip(pages, all_lines), 1):
+            # the last float of the page before is a table "Table N": a
+            # ruled table at the top of this page may continue it
+            continuation = (bool(floats) and floats[-1]["kind"] == "table"
+                            and floats[-1]["page"] == n - 1
+                            and bool(CONTINUED_FROM.match(floats[-1]["label"] or "")))
             taken, found = (find_floats(page, lines, body, repeated, is_heading_text, captionless,
-                                        n) if body else (set(), []))
+                                        n, doc.textpage(n - 1), doc.tagged, continuation)
+                            if body else (set(), []))
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
             if body and use_artifacts:
                 kept = drop_artifacts(kept, body)

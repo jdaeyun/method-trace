@@ -285,6 +285,13 @@ all off by default).
   "Table (no caption, page N)". Bundled
   hits unchanged on every check set; with it on, unann_pdf lost 3
   cells in one paper (table text that had leaked into Methods).
+  Without the option, `ruled_tables` still runs on a page whose page
+  before ended with a table labelled "Table N" (read_layout
+  `continuation`), and keeps only a table at the top of the page
+  (no running text above it): the continued part of a long table,
+  labelled "Table N (continued)", leaves the running text. Development
+  PDFs: no cell changed, table rows moved out of the body text;
+  check sets: the same 3 unann_pdf cells as with the option on.
   Known false tables: a flow diagram drawn with rules, a BMC
   "Additional file" block.
 - Numbered headings for the whole paper

@@ -343,6 +343,8 @@ with tempfile.TemporaryDirectory() as tmp:
     texts_off = [s["sentence"] for s in rows_off]
     gamma_part = {k: [s["part"] for s in rows if "Gamma" in s["sentence"]]
                   for k, rows in (("on", rows_on), ("off", rows_off))}
+    code_part = {k: [s["part"] for s in rows if "Code A" in s["sentence"]]
+                 for k, rows in (("on", rows_on), ("off", rows_off))}
     labels = [(t["table"], t["page"]) for t in on]
     check("captionless: a continuation at the top of the next page is 'Table 1 (continued)'",
           ("Table 1 (continued)", 2) in labels, labels)
@@ -354,10 +356,78 @@ with tempfile.TemporaryDirectory() as tmp:
           gamma and gamma[0]["header"] == "I2" and gamma[0]["row_label"] == "Gamma", cont["cells"])
     check("captionless: a numbered reference list between rules stays text",
           any("Doe J, Roe K" in t for t in texts_on) and len(on) == 3, labels)
-    check("captionless: off by default (one table, its continuation stays text)",
-          len(off) == 1 and gamma_part["on"] == ["tables_figures"]
-          and gamma_part["off"] and "tables_figures" not in gamma_part["off"],
-          ([t["table"] for t in off], gamma_part))
+    check("captionless off: only the continuation of a table on the page before is read",
+          [t["table"] for t in off] == ["Table 1. Made-up studies", "Table 1 (continued)"]
+          and gamma_part["on"] == gamma_part["off"] == ["tables_figures"]
+          and code_part["on"] == ["tables_figures"]
+          and code_part["off"] and "tables_figures" not in code_part["off"],
+          ([t["table"] for t in off], gamma_part, code_part))
+
+# A tagged table (structure tree): its cells from the tags, columns from
+# the x positions of its fullest rows (the header row has no corner cell),
+# an empty tagged row left out; the same page untagged is read from
+# positions, where two columns 2 points apart are one
+def marked(m, x, y, s):
+    return ("raw", f"/TD <</MCID {m}>> BDC BT /F1 8 Tf 1 0 0 1 {x} {y} Tm ({s}) Tj ET EMC")
+
+
+tagged_page = [("text", 72, 760, 10, "Results"),
+               ("text", 72, 740, 10, "We found three studies. Table 1 lists them."),
+               ("text", 72, 712, 9, "Table 1. Made-up studies"),
+               ("rect", 72, 704, 300, 0), ("rect", 72, 688, 300, 0),
+               marked(0, 172, 692, "Year"), marked(1, 272, 692, "I2"),
+               ("raw", "/TD <</MCID 2>> BDC EMC")]
+tag_rows = [[("TH", 0), ("TH", 1)], [("TD", 2)]]
+for k, (name, year, i2) in enumerate([("Alpha study", "2001", "45%"), ("Beta study", "2003", "0%"),
+                                      ("Gamma study", "2010", "87%")]):
+    m, y = 3 + 3 * k, 676 - 11 * k
+    tagged_page += [marked(m, 72, y, name), marked(m + 1, 124, y, year), marked(m + 2, 272, y, i2)]
+    tag_rows.append([("TD", m), ("TD", m + 1), ("TD", m + 2)])
+tagged_page += [("rect", 72, 648, 300, 0),
+                ("text", 72, 620, 10, "The studies were small and the results were mixed overall."),
+                ("text", 72, 606, 10, "We report each of them in turn in the sections below here.")]
+with tempfile.TemporaryDirectory() as tmp:
+    read = {}
+    for name, tables_tree in (("tagged", {0: [tag_rows]}), ("untagged", None)):
+        pdf = Path(tmp) / f"{name}.pdf"
+        make_layout_pdf(pdf, [tagged_page], tables=tables_tree)
+        found = []
+        extract_sentences(pdf, tables=found)
+        read[name] = grid(found[0]["cells"]) if found else {}
+    g = read["tagged"]
+    check("tagged table: cells from the tags, header placed by position, empty row left out",
+          g.get((4, 1), {}).get("text") == "Gamma study" and g.get((4, 2), {}).get("text") == "2010"
+          and g[(4, 2)]["header"] == "Year" and g.get((1, 2), {}).get("text") == "Year"
+          and max(r for r, _ in g) == 4, sorted((k, c["text"]) for k, c in g.items()))
+    check("untagged: the same table from positions (two close columns joined)",
+          read["untagged"].get((4, 1), {}).get("text") == "Gamma study 2010",
+          sorted((k, c["text"]) for k, c in read["untagged"].items()))
+
+# Columns: lines of one wide piece (group rows) do not join two columns
+rows3 = [piece("Study", 50, 700), piece("Year", 150, 700), piece("I2", 250, 700)]
+y = 690
+for k in range(6):
+    if k in (1, 4):
+        rows3.append(piece("Studies in a group of four", 50, y))
+        y -= 10
+    rows3 += [piece(f"S{k}", 50, y), piece("2001", 150, y), piece("45%", 250, y)]
+    y -= 10
+cols = {c["col"] for c in build(rows3, rules=[(696, 1.0)])}
+check("columns: group rows over two columns do not join them", cols == {1, 2, 3}, cols)
+
+# Header from bold rows when no rule ends it: two bold rows, then body
+bold_pieces = [dict(piece("Outcome", 50, 700), bold=True), dict(piece("Group", 150, 700), bold=True),
+               dict(piece("Mean", 150, 690), bold=True), dict(piece("SD", 250, 690), bold=True)]
+for k in range(3):
+    y = 680 - 10 * k
+    bold_pieces += [dict(piece(f"Pain {k}", 50, y), bold=False), dict(piece("4.1", 150, y), bold=False),
+                    dict(piece("1.2", 250, y), bold=False)]
+cells = build(bold_pieces)
+heads = sorted({c["row"] for c in cells if c["role"] == "header"})
+check("bold rows at the top: the header (no rule)", heads == [1, 2], heads)
+cells = build([dict(p, bold=False) for p in bold_pieces])
+heads = sorted({c["row"] for c in cells if c["role"] == "header"})
+check("no bold rows: the first row is the header", heads == [1], heads)
 
 from table_grid import MAX_TABLE_WIDTH, columns  # noqa: E402
 wild = [dict(left=0, right=5, text="a"), dict(left=1e8, right=1e8 + 5, text="b")]

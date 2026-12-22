@@ -1,7 +1,9 @@
 # Commands and outputs
 
 One paper, a batch, the judgement per item, the map with corrected
-rates, the export for the viewer and the rule book.
+rates, the export for the viewer and the rule book. The formulas of the
+rates, corrections and intervals, with their assumptions, are in
+[docs/statistics.md](../statistics.md).
 
 The CSV files hold the text of papers as written. A spreadsheet may
 read a cell that starts with "=", "+", "-" or "@" as a formula: import

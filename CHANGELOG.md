@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- New docs/statistics.md: the formulas of the raw, corrected, combined
+  and PPI++ rates, the co-occurrence correction, the DSL input and the
+  checks of compare.py, with the adjustments made for small samples and
+  the assumptions behind each; linked from the README,
+  docs/architecture/outputs.md, docs/ppi_coverage.md and CLAUDE.md.
 - GRADE-CERQual profile (draft): the concern and confidence levels count
   in supplementary files (an Evidence Profile given as a file), as the
   two tables do; their items had `supplements: true` but no

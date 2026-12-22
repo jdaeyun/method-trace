@@ -70,6 +70,10 @@ and a table of every module):
   tests.
 - `known-limits.md`: known errors and what is not done yet.
 
+`docs/statistics.md` gives the formulas of the rates, corrections,
+intervals and assumption checks (accuracy.py, ppi.py, make_map.py,
+compare.py); update it when one of them changes.
+
 When code changes, update the matching file in `docs/architecture/`
 (not CLAUDE.md), and CHANGELOG.md. The docs describe the behaviour as
 it is, without saying who decided it or asked for it ("decision by

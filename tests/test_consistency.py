@@ -2,7 +2,8 @@
 with thematic_synthesis, annotation/items_tte.yaml with
 target_trial_emulation, annotation/items_transparency.yaml with
 transparency, annotation/items_cerqual.yaml with cerqual): every `match` must name a dimension, item or use
-that exists in the profile. Run after changing either file."""
+that exists in the profile, and an item with `supplements: true` needs an
+entry with a supplement_pattern. Run after changing either file."""
 import sys
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from matcher import load_profile  # noqa: E402
-from judge import match_problems  # noqa: E402
+from judge import match_problems, supplement_problems  # noqa: E402
 
 PAIRS = [("config/profiles/thematic_synthesis.yaml", "annotation/items_ts.yaml"),
          ("config/profiles/target_trial_emulation.yaml", "annotation/items_tte.yaml"),
@@ -24,7 +25,7 @@ for profile_file, items_file in PAIRS:
     items = yaml.safe_load((ROOT / items_file).read_text(encoding="utf-8"))["items"]
 
     problems = {}
-    for item_id, problem in match_problems(profile, items):
+    for item_id, problem in match_problems(profile, items) + supplement_problems(profile, items):
         problems.setdefault(item_id, []).append(problem)
     for item in items:
         if not item.get("match"):
@@ -44,6 +45,16 @@ for profile_file, items_file in PAIRS:
     checks.append(not unmatched)
     print(("ok  " if not unmatched else "NG  ") + "every active item has a match"
           + ("" if not unmatched else f"\n    {unmatched}"))
+
+# an item counting supplements whose entries have no supplement_pattern
+toy = {"dimensions": {"levels": [{"name": "High", "pattern": "high"}]}}
+toy_items = [{"id": "high", "supplements": True, "match": {"dimension": "levels", "item": "High"}}]
+found = supplement_problems(toy, toy_items)
+ok = len(found) == 1 and "supplement_pattern" in found[0][1]
+toy["dimensions"]["levels"][0]["supplement_pattern"] = r"\w"
+ok = ok and not supplement_problems(toy, toy_items)
+checks.append(ok)
+print(("ok  " if ok else "NG  ") + "supplements: true needs a supplement_pattern")
 
 # CITATION.cff names the same version as the code (a release updates both).
 # Between releases the code is a development version of the next release

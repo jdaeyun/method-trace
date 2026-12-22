@@ -270,6 +270,8 @@ Entry:
 
 - Matches (case ignored):
   - `\bno\s+or\s+very\s+minor(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(minor|moderate|serious))*\s+concerns?\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - `\w`
 - Negation: none in this profile (`negation_pattern` never matches).
 
 ### "Minor concerns"
@@ -286,6 +288,8 @@ Entry:
 
 - Matches (case ignored):
   - `(?<!very\s)\bminor(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(no\s+or\s+very\s+minor|moderate|serious))*\s+concerns?\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - `\w`
 - Negation: none in this profile (`negation_pattern` never matches).
 
 ### "Moderate concerns"
@@ -302,6 +306,8 @@ Entry:
 
 - Matches (case ignored):
   - `\bmoderate(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(no\s+or\s+very\s+minor|minor|serious))*\s+concerns?\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - `\w`
 - Negation: none in this profile (`negation_pattern` never matches).
 
 ### "Serious concerns"
@@ -318,6 +324,8 @@ Entry:
 
 - Matches (case ignored):
   - `\bserious(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(no\s+or\s+very\s+minor|minor|moderate))*\s+concerns?\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - `\w`
 - Negation: none in this profile (`negation_pattern` never matches).
 
 ## Levels of confidence (exact words)
@@ -336,6 +344,8 @@ Entry:
 
 - Matches (case ignored):
   - `\bhigh(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(moderate|low|very\s+low))*\s+confidence\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - `\w`
 - Negation: none in this profile (`negation_pattern` never matches).
 
 ### "Moderate confidence"
@@ -352,6 +362,8 @@ Entry:
 
 - Matches (case ignored):
   - `\bmoderate(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(high|low|very\s+low))*\s+confidence\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - `\w`
 - Negation: none in this profile (`negation_pattern` never matches).
 
 ### "Low confidence"
@@ -368,6 +380,8 @@ Entry:
 
 - Matches (case ignored):
   - `(?<!very\s)\blow(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(high|moderate|very\s+low))*\s+confidence\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - `\w`
 - Negation: none in this profile (`negation_pattern` never matches).
 
 ### "Very low confidence"
@@ -384,6 +398,8 @@ Entry:
 
 - Matches (case ignored):
   - `\bvery\s+low(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(high|moderate|low))*\s+confidence\b)`
+- In a supplementary file, counts for the item (items with `supplements: true`) only when the sentence has:
+  - `\w`
 - Negation: none in this profile (`negation_pattern` never matches).
 
 ## The two tables (exact names)

@@ -7,6 +7,10 @@ versions.
 
 ## Unreleased
 
+- GRADE-CERQual profile (draft): the 2018 series cited by first author
+  and year also counts with one or two co-authors before "et al."
+  ("Lewin, Bohren, et al., 2018"), still only when the reference list
+  has the work.
 - Thematic synthesis profile: the item "Stage 2 in the original words"
   (`stage_2_term`) also counts "descriptive and analytical themes" and
   the word in quotes ("'descriptive' themes"), as the Stage 2 item did

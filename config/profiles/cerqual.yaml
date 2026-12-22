@@ -45,7 +45,9 @@ dimensions:
     - name: "Implementation Science series (2018)"
       pattern: '(?!)'
       reference_pattern: '\bApplying\s+GRADE[\s\-‐‑–—]*CERQual\s+to\s+qualitative\s+evidence\s+synthesis\s+findings'
-      pattern_if_listed: '\b(Lewin|Munthe[\s\-‐‑–—]*Kaas|Colvin|Glenton|Noyes|Booth)\s*(\(\s*)?(et\s+al\.?\s*)?,?\s*\(?2018[a-z]?\b'
+      # also with one or two co-authors before "et al." ("Lewin, Bohren,
+      # et al., 2018")
+      pattern_if_listed: '\b(Lewin|Munthe[\s\-‐‑–—]*Kaas|Colvin|Glenton|Noyes|Booth)(\s*(\(\s*)?(et\s+al\.?\s*)?|(\s*,\s*[\w\-‐‑]+){1,2}\s*,?\s*et\s+al\.?\s*),?\s*\(?2018[a-z]?\b'
     - name: "Lewin et al. 2015"
       pattern: '(?!)'
       reference_pattern: '\bUsing\s+qualitative\s+evidence\s+in\s+decision\s+making\s+for\s+health\s+and\s+social\s+interventions'

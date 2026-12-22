@@ -75,7 +75,7 @@ Entry:
 - Matches (case ignored):
   - `(?!)`
 - Also, only if the reference list has the work:
-  - `\b(Lewin|Munthe[\s\-‐‑–—]*Kaas|Colvin|Glenton|Noyes|Booth)\s*(\(\s*)?(et\s+al\.?\s*)?,?\s*\(?2018[a-z]?\b`
+  - `\b(Lewin|Munthe[\s\-‐‑–—]*Kaas|Colvin|Glenton|Noyes|Booth)(\s*(\(\s*)?(et\s+al\.?\s*)?|(\s*,\s*[\w\-‐‑]+){1,2}\s*,?\s*et\s+al\.?\s*),?\s*\(?2018[a-z]?\b` (also with one or two co-authors before "et al." ("Lewin, Bohren, et al., 2018"))
 - Also a citation of the reference-list entry that matches (numbered references; author-year XML):
   - `\bApplying\s+GRADE[\s\-‐‑–—]*CERQual\s+to\s+qualitative\s+evidence\s+synthesis\s+findings`
 - Negation: none in this profile (`negation_pattern` never matches).

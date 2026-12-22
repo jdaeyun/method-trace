@@ -80,6 +80,7 @@ class Line:
         self.chars = chars  # (char, left, bottom, right, top, index in pdfium's list)
         self.font = None
         self.angle = 0
+        self.artifact = 0.0    # share of its letters marked /Artifact (page_lines)
         self.run_in_head = False
         self.run_in_rest = False
         self.text = "".join(c[0] for c in chars).strip()
@@ -149,12 +150,43 @@ class Line:
 MATCH_AHEAD = 16  # characters of pdfium's list searched for the next text character
 
 
-def page_lines(textpage):
+def _mark_name(mark):
+    import pypdfium2.raw as raw
+    size = ctypes.c_ulong(0)
+    if not raw.FPDFPageObjMark_GetName(mark, None, 0, ctypes.byref(size)) or size.value <= 2:
+        return ""
+    buf = (ctypes.c_ushort * (size.value // 2))()
+    raw.FPDFPageObjMark_GetName(mark, buf, size.value, ctypes.byref(size))
+    return "".join(chr(c) for c in buf).rstrip("\x00")
+
+
+def artifact_chars(textpage, n):
+    """The indices of the characters whose text object is marked as an
+    /Artifact (tagged PDFs mark running heads, footers and page numbers
+    so; untagged PDFs have none)."""
+    import pypdfium2.raw as raw
+    out, seen = set(), {}
+    for k in range(n):
+        obj = raw.FPDFText_GetTextObject(textpage.raw, k)
+        if not obj:
+            continue
+        key = ctypes.cast(obj, ctypes.c_void_p).value
+        if key not in seen:
+            seen[key] = any(_mark_name(raw.FPDFPageObj_GetMark(obj, j)) == "Artifact"
+                            for j in range(raw.FPDFPageObj_CountMarks(obj)))
+        if seen[key]:
+            out.add(k)
+    return out
+
+
+def page_lines(textpage, artifacts=False):
     """The lines of a page as Line objects. The text is pdfium's own page
     text (as pdf_text reads it); each of its characters is matched to
     pdfium's character list for its box (the list also has some control
     characters that the text leaves out, and marks a line-end hyphen
-    with 0x02 where the text has U+FFFE)."""
+    with 0x02 where the text has U+FFFE). artifacts: look for /Artifact
+    marks (PdfDoc does so for a tagged PDF): Line.artifact is the share
+    of a line's letters marked so."""
     import pypdfium2.raw as raw
     text = textpage.get_text_range()
     n = textpage.count_chars()
@@ -203,6 +235,9 @@ def page_lines(textpage):
     if current:
         lines.append(current)
     out = []
+    # with artifacts (a tagged PDF): each line's share of letters marked
+    # /Artifact (Line.artifact), for drop_artifacts
+    artifacts = artifact_chars(textpage, n) if artifacts else set()
     for chars in lines:
         for turn in split_turns(textpage, chars):
             pieces = split_run_in(textpage, turn)
@@ -212,6 +247,9 @@ def page_lines(textpage):
                 ln.run_in_rest = k > 0      # the text after it
                 ln.font = line_font(textpage, ln)
                 ln.angle = line_angle(textpage, ln)
+                letters = [c for c in ln.chars if c[0].strip()]
+                ln.artifact = (sum(c[5] in artifacts for c in letters) / len(letters)
+                               if letters and artifacts else 0.0)
                 out.append(ln)
     return out
 
@@ -835,6 +873,38 @@ def is_page_note(text):
 REFERENCE_LIKE = re.compile(r"^\s*(\[\d{1,3}\]|\d{1,3}[.)]?\s)|\bet\s+al\b|\b(19|20)\d{2}\s*[;:(]")
 
 
+ARTIFACT_LINE = 0.9    # a line is page furniture when this share of its letters is marked
+ARTIFACT_DOC = 0.25    # marks not used in a PDF with more of its letters marked
+
+
+def artifact_share(all_lines):
+    """The share of a PDF's letters marked /Artifact."""
+    marked = total = 0
+    for lines in all_lines:
+        for ln in lines:
+            n = sum(1 for c in ln.chars if c[0].strip())
+            total += n
+            marked += ln.artifact * n
+    return marked / total if total else 0.0
+
+
+def drop_artifacts(lines, body):
+    """lines without those marked /Artifact (ARTIFACT_LINE) that lie wholly
+    outside the running text of the page (above, below, left or right of
+    its lines of running-text size and PROSE_LENGTH characters): running
+    heads, footers, side banners. A marked line inside the running text
+    is kept (some PDFs mark statements in the back matter so)."""
+    prose = [ln for ln in lines if ln.size >= PROSE_SIZE * body and len(ln.text) >= PROSE_LENGTH
+             and ln.artifact < ARTIFACT_LINE]
+    if len(prose) < 3:
+        return lines
+    top, bottom = max(ln.top for ln in prose), min(ln.bottom for ln in prose)
+    left, right = min(ln.left for ln in prose), max(ln.right for ln in prose)
+    return [ln for ln in lines
+            if not (ln.artifact >= ARTIFACT_LINE
+                    and (ln.bottom >= top or ln.top <= bottom or ln.right <= left or ln.left >= right))]
+
+
 def drop_margin_notes(lines, body):
     """lines without the page notes: lines smaller than the running text,
     wholly above or below the running text of the page (its lines of
@@ -945,11 +1015,14 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         body = body_size(all_lines)
         repeated = repeated_of([[ln.text for ln in lines] for lines in all_lines])
         font = body_font(all_lines, body) if body else None
+        use_artifacts = 0 < artifact_share(all_lines) <= ARTIFACT_DOC
         texts, floats, styles = [], [], []
         for n, (page, lines) in enumerate(zip(pages, all_lines), 1):
             taken, found = (find_floats(page, lines, body, repeated, is_heading_text, captionless,
                                         n) if body else (set(), []))
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
+            if body and use_artifacts:
+                kept = drop_artifacts(kept, body)
             kept = drop_margin_notes(kept, body) if body else kept
             if reading_order:
                 kept = xy_order(kept)

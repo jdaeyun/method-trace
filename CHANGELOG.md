@@ -7,6 +7,17 @@ versions.
 
 ## Unreleased
 
+- PDF reader: in a tagged PDF, a line marked as an artifact (running
+  heads, footers, "Author manuscript" banners) that lies outside the
+  running text is left out; marked lines inside the running text are
+  kept, and a PDF with more than a quarter of its text marked is read
+  without the marks. No cell changed on the development PDFs or the
+  check sets.
+- PDF reader: soft hyphens, zero-width spaces and the hyphen U+2010 are
+  tidied before lines are joined, so words broken at such a hyphen are
+  joined as words broken at "-".
+- `evaluation/structure_vs_xml.py` also gives the back-matter recall
+  and precision.
 - `compare --pair-errors --strict`: the independence check for the
   columns that `map --strict` corrects (tool items in strict mode: use
   stated for the tool's rows and for a reference yes). `pairs.csv` has a

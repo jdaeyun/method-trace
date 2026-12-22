@@ -127,7 +127,7 @@ def normalise_hyphens(text):
 
 
 def _norm(line):
-    return re.sub(r"\d+", "#", line.strip().lower())
+    return re.sub(r"\d+", "#", _tidy(line.strip()).lower())
 
 
 EDGE_LINES = 3   # lines at the top and the bottom of a page that may be headers
@@ -163,6 +163,18 @@ def repeated_test(split):
     return lambda ln: bool(re.fullmatch(r"\d{1,4}", ln.strip())) or _norm(ln) in repeated
 
 
+def _tidy(ln):
+    """A line as pdfium gives it, before lines are joined: zero-width
+    spaces (U+200B) and soft hyphens (U+00AD) left out, a soft hyphen at
+    the end a line-end break (BREAK, so the word is joined), and the
+    hyphens of HYPHENS made "-" (so a word broken at a hyphen U+2010 is
+    joined as one broken at "-")."""
+    ln = ln.replace("\u200b", "")
+    if ln.endswith("\u00ad"):
+        ln = ln[:-1] + BREAK
+    return ln.replace("\u00ad", "").translate(HYPHENS)
+
+
 def page_lines(pages, repeated=None, styles=None):
     """Split pages into lines. Drop page numbers and lines that repeat on
     many pages (running headers and footers). Only the first and last
@@ -172,7 +184,9 @@ def page_lines(pages, repeated=None, styles=None):
     found before (from the pages before tables and figures were taken
     out). styles: for each page, the style of each line (pdf_layout);
     with it, the styles of the kept lines are returned too."""
-    split = [[ln.strip() for ln in re.split(r"\r\n|\r|\n", p)] for p in pages]
+    # lines are tidied first (_tidy; _norm too, so a repeated line read
+    # elsewhere still matches)
+    split = [[_tidy(ln.strip()) for ln in re.split(r"\r\n|\r|\n", p)] for p in pages]
     if repeated is None:
         repeated = repeated_lines(split)
     result, result_styles = [], []

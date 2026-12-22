@@ -41,7 +41,7 @@ def _write(path, objects, kids):
         f.write(out)
 
 
-def make_layout_pdf(path, pages, dests=None):
+def make_layout_pdf(path, pages, dests=None, tagged=False):
     """A PDF with text placed at given points and rectangles drawn, in
     the given order (pdfium reads text in this order). Each page is a
     list of ("text", x, y, size, string) and ("rect", x, y, width,
@@ -50,8 +50,10 @@ def make_layout_pdf(path, pages, dests=None):
     they are (e.g. text rise for superscripts); ("link", left, bottom,
     right, top, name) adds a link box going to the named destination.
     dests: {name: (page index, x, y)} (x and y may be None: the
-    destination is the page)."""
-    objects = ["<< /Type /Catalog /Pages 2 0 R >>", None,
+    destination is the page). tagged: the catalog says the PDF is tagged
+    (/MarkInfo), so its /Artifact marks are read."""
+    mark_info = " /MarkInfo << /Marked true >>" if tagged else ""
+    objects = [f"<< /Type /Catalog /Pages 2 0 R{mark_info} >>", None,
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"]
     page_ids = [6 + 2 * k for k in range(len(pages))]   # content, page, content, page ...
@@ -93,5 +95,5 @@ def make_layout_pdf(path, pages, dests=None):
             where = (f"/XYZ {x} {y} 0" if y is not None else "/Fit")
             names.append(f"({_escape(name)}) [{page_ids[page]} 0 R {where}]")
         objects.append("<< /Names [" + " ".join(names) + "] >>")
-        objects[0] = f"<< /Type /Catalog /Pages 2 0 R /Names << /Dests {len(objects)} 0 R >> >>"
+        objects[0] = f"<< /Type /Catalog /Pages 2 0 R{mark_info} /Names << /Dests {len(objects)} 0 R >> >>"
     _write(path, objects, kids)

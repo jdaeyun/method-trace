@@ -76,8 +76,8 @@ checked.
   in other places; summary by a column such as the publisher, or by
   the program that made each PDF with --pdf-group PDF_FOLDER
   creator|producer (not both; a PDF pdfium cannot open is grouped as
-  "(unreadable)"); the summary also gives Methods and Results recall
-  and precision pooled over words). ppi_coverage.py (on a sample where every paper has a reference value, plays out many
+  "(unreadable)"); the summary also gives Methods, Results and back-matter
+  recall and precision pooled over words). ppi_coverage.py (on a sample where every paper has a reference value, plays out many
   studies that judge n random papers and reports the coverage and width
   of the PPI++ interval and of the judged sample's own interval, the
   bias and the width ratio, per item and n; from a batch table and a

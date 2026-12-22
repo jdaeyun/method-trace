@@ -17,8 +17,12 @@ class PdfDoc:
     def __init__(self, path):
         import pypdfium2 as pdfium
         self.path = path
+        import pypdfium2.raw as raw
         self.pdf = pdfium.PdfDocument(path)
         self._pages, self._textpages, self._lines = {}, {}, {}
+        # a tagged PDF (its catalog says so) may mark page furniture as
+        # /Artifact; an untagged one is not searched for the marks
+        self.tagged = bool(raw.FPDFCatalog_IsTagged(self.pdf.raw))
 
     def __len__(self):
         return len(self.pdf)
@@ -42,7 +46,7 @@ class PdfDoc:
                 from .pdf_layout import page_lines
             except ImportError:
                 from pdf_layout import page_lines
-            self._lines[n] = page_lines(self.textpage(n))
+            self._lines[n] = page_lines(self.textpage(n), self.tagged)
         return self._lines[n]
 
     def close(self):

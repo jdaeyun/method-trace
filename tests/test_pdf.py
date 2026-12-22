@@ -818,6 +818,39 @@ check("a font change inside a word does not split off a back-matter heading",
       not any(r["is_heading"] and r["sentence"] == "Funding" for r in rrows4),
       [(r["is_heading"], r["part"], r["sentence"]) for r in rrows4])
 
+# Tagged PDFs: a line marked /Artifact outside the running text (a
+# running head) is left out; a marked line inside it (a statement in the
+# back matter, as some PDFs mark them) is kept; in an untagged PDF the
+# marks are not read
+def artifact_page(head_y, statement_y):
+    mark = lambda y, s: ("raw", f"/Artifact BMC BT /F1 8 Tf 1 0 0 1 72 {y} Tm ({s}) Tj ET EMC")
+    return [mark(head_y, "Author manuscript; available in PMC 2025 May 1."),
+            ("text", 72, 780, 10, "The review followed the three stages of a thematic synthesis study."),
+            ("text", 72, 766, 10, "Two reviewers worked on each stage and met to compare their work."),
+            mark(statement_y, "Conflict of interest: none declared by the two reviewers."),
+            ("text", 72, 738, 10, "The searches were run again before the analysis to find new studies."),
+            ("text", 72, 724, 10, "Most of the included studies came from hospitals in three countries.")] + [
+            ("text", 72, 710 - 14 * k, 10, f"Each of the {k + 2} themes was checked by a second reviewer in turn.")
+            for k in range(6)]
+with tempfile.TemporaryDirectory() as tmp:
+    apdf = Path(tmp) / "tagged.pdf"
+    make_layout_pdf(apdf, [artifact_page(820, 752)], tagged=True)
+    atext = read_pages_and_floats(apdf)[0][0]
+    upath = Path(tmp) / "untagged.pdf"
+    make_layout_pdf(upath, [artifact_page(820, 752)])
+    utext = read_pages_and_floats(upath)[0][0]
+check("a running head marked /Artifact in a tagged PDF is left out",
+      "Author manuscript" not in atext and "three stages" in atext, atext)
+check("a marked line inside the running text is kept", "Conflict of interest" in atext, atext)
+check("an untagged PDF's marks are not read", "Author manuscript" in utext, utext)
+
+# lines are tidied before they are joined: a soft hyphen or a hyphen
+# U+2010 at a line end joins the word, zero-width spaces go
+from pdf_text import page_lines as text_lines  # noqa: E402
+tl = text_lines(["Studies of nurs\u00ad\nes in self\u2010\nreported care, see doi.org/10.1\u200b/x."])[0]
+check("soft hyphen, U+2010 and zero-width space tidied",
+      tl == ["Studies of nurs\ufffe", "es in self-", "reported care, see doi.org/10.1/x."], tl)
+
 # the label of a Cochrane abstract, with either apostrophe
 from pdf_text import ABSTRACT_LABEL  # noqa: E402
 check("Authors' conclusions with a straight or curly apostrophe is an abstract label",

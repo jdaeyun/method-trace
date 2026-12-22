@@ -36,6 +36,15 @@ into sentences with page numbers.
   headers are caught.
 - `BREAK` is written as the escape "\ufffe" in the source, so an editor
   cannot silently change the character.
+- Each line is tidied before lines are joined (pdf_text `_tidy`, also
+  in `_norm`, so repeated running heads still match): zero-width spaces
+  (U+200B) and soft hyphens (U+00AD) are left out, a soft hyphen at the
+  end of a line is a line-end break, and the hyphens U+2010, U+2011 and
+  the minus U+2212 become "-", so a word broken at U+2010 is joined like
+  one broken at "-". Development PDFs (2023 sample): no cell changed;
+  broken words joined as they should be. A heading whose first
+  line now ends with "-" is no longer joined with its second line
+  (join_heading_lines never joins after a line-end hyphen).
 - Line-end hyphens: pdfium marks them with U+FFFE. Keep or drop the hyphen
   using the paper's own words (see `Vocabulary`), plus a few general English
   rules (capital or all-caps parts, prefixes like self-, suffixes like -based,
@@ -185,6 +194,22 @@ unknown before the first heading that sets a part (see `section_part`):
   Stress test: running text added by the PDF and Methods precision
   better on both halves; check sets: no cell changed, licence and
   DOI fragments gone from sentences.
+- Artifacts in tagged PDFs (pdf_layout `drop_artifacts`): a PDF whose
+  catalog says it is tagged (PdfDoc.tagged, FPDFCatalog_IsTagged) may
+  mark running heads, footers and side banners ("Author manuscript;
+  available in PMC ...") as /Artifact. page_lines records each line's
+  share of letters in text objects so marked (Line.artifact). A line
+  with ARTIFACT_LINE (90%) of its letters marked that lies wholly
+  outside the page's running text (above, below, left or right of its
+  lines of running-text size and 25+ characters) is left out. A marked
+  line inside the running text is kept: some PDFs mark the statements
+  of the back matter (competing interests, funding) as artifacts. A PDF
+  with more than ARTIFACT_DOC (25%) of its letters marked is read
+  without the marks (some mark most of their text). The structure tree
+  of a tagged PDF is not used otherwise: its heading tags found fewer
+  of the XML headings than the reader's own rules. Development PDFs
+  (2023 sample): no cell changed; running text added by the PDF lower
+  in some papers and higher in none.
 
 ## Headings by font and the outline
 

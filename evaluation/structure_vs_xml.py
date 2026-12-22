@@ -34,8 +34,8 @@ out) are aligned
   (leading section numbers left out).
 
 A summary over papers (median and mean of each share, how many papers
-are under 0.9, and the Methods and Results recall and precision pooled
-over words) is printed, by the --by column if given (e.g. publisher),
+are under 0.9, and the Methods, Results and back-matter recall and
+precision pooled over words) is printed, by the --by column if given (e.g. publisher),
 or by the program that made each PDF (--pdf-group: the PDF's Creator or
 Producer, shortened to its name without versions; PAPER.pdf in
 PDF_FOLDER), so weak spots of one layout family can be counted.
@@ -52,7 +52,10 @@ from pathlib import Path
 BODY = {"title", "abstract", "introduction", "methods", "results", "discussion", "other"}
 NGRAM = 5
 PARTS = ["abstract", "introduction", "methods", "results", "discussion",
-         "references", "tables_figures"]
+         "back_matter", "references", "tables_figures"]
+# the parts whose recall and precision the summary gives (back matter:
+# the statements the transparency profile reads)
+POOLED = ("methods", "results", "back_matter")
 TOKEN = re.compile(r"[^\W_]+")
 
 
@@ -189,14 +192,14 @@ def short_maker(value):
 def summary(rows, label):
     print(f"\n{label}: {len(rows)} papers")
     keys = ["body_recall", "body_precision", "text_recall", "text_precision", "part_agreement", "sentence_f1",
-            "headings_found"] + [f"part_{k}_{p}" for p in ("methods", "results")
+            "headings_found"] + [f"part_{k}_{p}" for p in POOLED
                                  for k in ("recall", "precision")]
     for k in keys:
         vals = [r[k] for r in rows if r[k] != ""]
         if vals:
             print(f"  {k:26s} median {statistics.median(vals):.3f}  mean {statistics.mean(vals):.3f}"
                   f"  under 0.9: {sum(v < 0.9 for v in vals)}/{len(vals)}")
-    for p in ("methods", "results"):
+    for p in POOLED:
         xml = sum(r[f"xml_{p}_words"] for r in rows)
         pdf = sum(r[f"pdf_{p}_words"] for r in rows)
         rec = sum((r[f"part_recall_{p}"] or 0) * r[f"xml_{p}_words"] for r in rows)

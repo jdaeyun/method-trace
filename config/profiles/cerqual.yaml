@@ -92,28 +92,38 @@ dimensions:
 
   # Levels of concern for each component, in the words of the guidance:
   # the level followed by "concern(s)", also at the end of a list of
-  # levels ("minor, moderate or serious concerns")
+  # levels ("minor, moderate or serious concerns"). In a supplementary
+  # file (an Evidence Profile given as a file) every match counts.
   concern_levels:
     - name: No or very minor concerns
       pattern: '\bno\s+or\s+very\s+minor(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(minor|moderate|serious))*\s+concerns?\b)'
+      supplement_pattern: '\w'
     - name: Minor concerns
       pattern: '(?<!very\s)\bminor(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(no\s+or\s+very\s+minor|moderate|serious))*\s+concerns?\b)'
+      supplement_pattern: '\w'
     - name: Moderate concerns
       pattern: '\bmoderate(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(no\s+or\s+very\s+minor|minor|serious))*\s+concerns?\b)'
+      supplement_pattern: '\w'
     - name: Serious concerns
       pattern: '\bserious(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(no\s+or\s+very\s+minor|minor|moderate))*\s+concerns?\b)'
+      supplement_pattern: '\w'
 
   # The overall assessment in the four levels of the guidance: the level
-  # followed by "confidence", also at the end of a list of levels
+  # followed by "confidence", also at the end of a list of levels (every
+  # match counts in a supplementary file, as for concern_levels)
   confidence_levels:
     - name: High confidence
       pattern: '\bhigh(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(moderate|low|very\s+low))*\s+confidence\b)'
+      supplement_pattern: '\w'
     - name: Moderate confidence
       pattern: '\bmoderate(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(high|low|very\s+low))*\s+confidence\b)'
+      supplement_pattern: '\w'
     - name: Low confidence
       pattern: '(?<!very\s)\blow(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(high|moderate|very\s+low))*\s+confidence\b)'
+      supplement_pattern: '\w'
     - name: Very low confidence
       pattern: '\bvery\s+low(?=((\s*,\s*|\s+)(or\s+|and\s+|to\s+)?(high|moderate|low))*\s+confidence\b)'
+      supplement_pattern: '\w'
 
   # The two tables of the approach, by their names
   tables:

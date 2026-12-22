@@ -15,6 +15,11 @@ versions.
   (`stage_2_term`) also counts "descriptive and analytical themes" and
   the word in quotes ("'descriptive' themes"), as the Stage 2 item did
   already; the items file says so.
+- New docs/statistics.md: the formulas of the raw, corrected, combined
+  and PPI++ rates, the co-occurrence correction, the DSL input and the
+  checks of compare.py, with the adjustments made for small samples and
+  the assumptions behind each; linked from the README,
+  docs/architecture/outputs.md, docs/ppi_coverage.md and CLAUDE.md.
 - GRADE-CERQual profile (draft): the concern and confidence levels count
   in supplementary files (an Evidence Profile given as a file), as the
   two tables do; their items had `supplements: true` but no

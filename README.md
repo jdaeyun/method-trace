@@ -43,7 +43,9 @@ the other items, the sentences are shown and a person decides.
 > labelled. How the corrected rates (`methodtrace map --ppi`) behave on
 > that development sample:
 > [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md)
-> (optimistic numbers).
+> (optimistic numbers). The formulas, the finite-sample adjustments and
+> the assumptions behind every rate and interval:
+> [docs/statistics.md](https://github.com/jdaeyun/method-trace/blob/main/docs/statistics.md).
 > The thematic synthesis rules were written on 145 annotated papers from
 > 2010-2020: 19 tuning papers, then two evaluations (26 and 100 papers,
 > each with a tool frozen before the comparison) after which the rules
@@ -571,7 +573,8 @@ licences allow.
 
 Make the map from a paper x item table: reporting rates (overall and by
 group), rates corrected for each item's measured error, and how often
-items are reported together:
+items are reported together (the formulas and their assumptions:
+[docs/statistics.md](docs/statistics.md)):
 
     methodtrace map results/paper_item_table.csv --out map/ \
         --accuracy evaluation_results.csv --papers papers_info.csv --by year

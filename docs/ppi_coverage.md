@@ -2,7 +2,8 @@
 
 `make_map --ppi` corrects the tool's rate of each item with a random
 sample of papers judged by hand (prediction-powered inference, PPI++;
-see `docs/architecture/outputs.md`). This page checks how often its 95%
+the formulas are in [statistics.md](statistics.md), the options in
+`docs/architecture/outputs.md`). This page checks how often its 95%
 interval holds the true rate, and how much narrower it is than the
 interval from the judged papers alone, on a sample where every paper has
 a reference value.

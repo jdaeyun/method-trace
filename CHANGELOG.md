@@ -7,6 +7,10 @@ versions.
 
 ## Unreleased
 
+- docs/pdf_vs_xml.md: how the PDF reader agrees with the XML of the
+  same papers on the transparency development sample (text, parts,
+  headings, table cells, transparency items), with its caveats
+  (optimistic, agreement rather than accuracy).
 - PDF tables: a caption whose lines' boxes overlap a little goes on
   over its next lines (before, its title became the table's first
   header row), and a line with gaps as wide as a table's ends the

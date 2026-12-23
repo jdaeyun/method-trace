@@ -47,18 +47,18 @@ Shares per paper (median and mean over papers), then pooled over words.
 | body_precision | running text of the PDF found in the XML text | 0.980 | 0.963 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.968 |
 | headings_found | XML section headings that are PDF headings too | 0.941 | 0.868 |
-| part_agreement | words found in both with the same part | 0.882 | 0.771 |
+| part_agreement | words found in both with the same part | 0.901 | 0.794 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
-| methods | 0.866 | 0.816 |
-| results | 0.937 | 0.748 |
+| methods | 0.872 | 0.822 |
+| results | 0.938 | 0.806 |
 | back matter | 0.669 | 0.523 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
-A Methods part was found in both texts for 579 papers, in the XML only
-for 39 and in the PDF only for 9.
+A Methods part was found in both texts for 582 papers, in the XML only
+for 39 and in the PDF only for 6.
 
 The running text is almost all there: in 28 of 911 papers less than 90%
 of the XML's running text was found in the PDF text (scanned pages,
@@ -72,15 +72,15 @@ disagreement is about where a part starts and ends:
   heading that changes the part; 17% are not in the XML text at all
   (page notes, licence and journal lines). Back-matter statements in
   the running-text font, run into the text, are often missed.
-- Results and Methods: of the words the PDF reader puts in Results, 77%
-  are Results in the XML, 9% are in a top-level section with another
+- Results and Methods: of the words the PDF reader puts in Results, 83%
+  are Results in the XML, 3% are in a top-level section with another
   name (part "other" in the XML), which the PDF reader keeps in the part
   before it when it misses the heading or reads it as a subsection, and 5% are table and figure text
-  the layout rules did not find. For Methods: 83%, 7% and 2%. Papers
+  the layout rules did not find. For Methods: 84%, 7% and 2%. Papers
   whose Methods heading is missed, or has an unusual name, keep the
   Methods text in the part before it.
 - By publisher the shares vary widely: part_agreement has a median of
-  0.94 for Frontiers papers, 0.93 for Elsevier, 0.87 for Wiley and 0.46 for
+  0.94 for Frontiers papers, 0.93 for Elsevier and Wiley and 0.46 for
   the 24 papers of one weekly report journal, whose sections have no
   common names. Run `structure_vs_xml.py` with `--by` (a CSV with a
   publisher column) or `--pdf-group producer` to see your own papers'
@@ -91,12 +91,12 @@ disagreement is about where a part starts and ends:
 | measure | count | share |
 |---|---|---|
 | XML tables found in the PDF (by caption number) | 1552 of 1630 | 95% |
-| XML body cells with the same text in a PDF cell of that table | 88662 of 103348 | 86% |
-| ... with the same column heading and row label too | 50947 | 49% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 6665 | 6% |
-| PDF body cells that are no XML cell of that table | 10614 of 106221 | 10% |
-| Minus before a number, lost in the PDF cell with the same text | 39 of 3661 | 1% |
-| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3637 | 0% |
+| XML body cells with the same text in a PDF cell of that table | 88796 of 103348 | 86% |
+| ... with the same column heading and row label too | 51188 | 50% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 6601 | 6% |
+| PDF body cells that are no XML cell of that table | 10665 of 106474 | 10% |
+| Minus before a number, lost in the PDF cell with the same text | 39 of 3659 | 1% |
+| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3658 | 0% |
 
 The comparison of texts leaves out signs, so lost signs are counted on
 their own. Most signs that have no Unicode value in a PDF are read from

@@ -98,20 +98,30 @@ RELATION_WORD = re.compile(
     re.IGNORECASE)
 
 
+# "1,234", "12,345,678": commas between groups of three digits
+THOUSANDS = r"[1-9]\d{0,2}(?:,\d{3})+(?!\d)"
+# with decimal_comma only two groups or more: "1,234" is 1.234 there
+MILLIONS = r"[1-9]\d{0,2}(?:,\d{3}){2,}(?!\d)"
+
+
 def number_regex(decimal_comma=False):
     """A number: optional sign, digits, optional decimals (point, middle
-    dot, and with decimal_comma a comma followed by 1-2 digits that are
-    not followed by more digits)."""
-    dec = r"[.·]\d+" + (r"|,\d{1,2}(?!\d)" if decimal_comma else "")
-    return rf"(?<![\w.])[-{MINUS}{DASHES}]?\d+(?:{dec})?(?![\w])"
+    dot, and with decimal_comma a comma: "75,3", "0,123"). Commas between
+    groups of three digits are thousands separators ("1,234"; with
+    decimal_comma only "1,234,567")."""
+    dec = r"[.·]\d+" + (r"|,\d+" if decimal_comma else "")
+    whole = rf"(?:{MILLIONS if decimal_comma else THOUSANDS}|\d+)"
+    return rf"(?<![\w.])[-{MINUS}{DASHES}]?{whole}(?:{dec})?(?![\w])"
 
 
-def to_float(text):
+def to_float(text, decimal_comma=False):
     """The value of a number as written ("75,3" only after number_regex
     allowed it)."""
     t = text.strip()
     for d in MINUS + DASHES:
         t = t.replace(d, "-")
+    if not decimal_comma or t.count(",") > 1:
+        t = t.replace(",", "")                   # thousands separators
     t = t.replace("·", ".").replace(",", ".")
     try:
         return float(t)
@@ -130,7 +140,8 @@ class ValueReader:
     """The number forms of one value entry."""
 
     def __init__(self, entry):
-        num = number_regex(entry.get("decimal_comma", False))
+        self.decimal_comma = bool(entry.get("decimal_comma", False))
+        num = number_regex(self.decimal_comma)
         self.num = re.compile(num)
         pct = r"\s?%?"
         sep = rf"\s*(?:to|[-{DASHES},;])\s*"
@@ -149,6 +160,9 @@ class ValueReader:
             rf"{pct}\s*(?:to|[{DASHES}]|(?<!\s)-(?!\s))\s*(?P<hi>{num}){pct}", re.IGNORECASE)
         self.unit = re.compile(r"\s?%")
 
+    def number(self, text):
+        return to_float(text, self.decimal_comma)
+
     def read(self, text, pos, limit=None):
         """The first number at or after pos in text (starting before
         limit, if given): dict with value, lower, upper, unit, start, end
@@ -160,23 +174,27 @@ class ValueReader:
             m = self.num.search(text, m.end())
         if not m or (limit is not None and m.start() >= limit):
             return None
-        out = dict(value=to_float(m.group(0)), lower=None, upper=None, unit="",
+        out = dict(value=self.number(m.group(0)), lower=None, upper=None, unit="",
                    start=m.start(), end=m.end())
+        ends = []
         u = self.unit.match(text, m.end())
         if u:
             out["unit"] = "%"
         iv = self.interval.match(text, m.end())
         rg = self.range.match(text, m.end()) if not iv else None
         if iv:
-            lo, hi = (iv.group("lo"), iv.group("hi")) if iv.group("lo") else \
-                (iv.group("lo2"), iv.group("hi2"))
-            out.update(lower=to_float(lo), upper=to_float(hi), end=iv.end())
+            lo, hi = ("lo", "hi") if iv.group("lo") else ("lo2", "hi2")
+            out.update(lower=self.number(iv.group(lo)), upper=self.number(iv.group(hi)),
+                       end=iv.end())
+            ends = [iv.end(lo), iv.end(hi)]
         elif rg:
-            out.update(lower=out["value"], upper=to_float(rg.group("hi")), value=None,
+            out.update(lower=out["value"], upper=self.number(rg.group("hi")), value=None,
                        end=rg.end())
+            ends = [rg.end("hi")]
         elif u:
             out["end"] = u.end()
-        if "%" in text[m.end():out["end"]]:
+        # "%" after a number of the interval, not the one of "95% CI"
+        if any(self.unit.match(text, e) for e in ends):
             out["unit"] = "%"
         return out
 

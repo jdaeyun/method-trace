@@ -130,6 +130,9 @@ def _norm(line):
     return re.sub(r"\d+", "#", _tidy(line.strip()).lower())
 
 
+# A caption's label alone on its line ("FIGURE 1", "Table 2 (continued)"),
+# as _norm gives it: the same on every page, but no running header
+BARE_LABEL = re.compile(r"(?:e?table|e?figure|fig\.?)\s*#\s*[.:|]?(?:\s*\(?cont(?:inued|\.)?\)?)?")
 EDGE_LINES = 3   # lines at the top and the bottom of a page that may be headers
 
 
@@ -153,7 +156,8 @@ def repeated_lines(split):
     # Odd and even pages often have different headers, and the first
     # page often has none: a 10-page paper may show each header on only
     # 4 pages (3, 5, 7, 9). So a little under half the pages is enough.
-    return {n for n, c in counts.items() if c >= max(3, (len(split) - 1) // 2)}
+    return {n for n, c in counts.items() if c >= max(3, (len(split) - 1) // 2)
+            and not BARE_LABEL.fullmatch(n)}
 
 
 def repeated_test(split):

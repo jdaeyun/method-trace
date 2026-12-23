@@ -498,5 +498,22 @@ with _tf.TemporaryDirectory() as d:
           ("Data availability", "Data are on Zenodo.", False) in rows
           and not any(h and not s.strip() for _, s, h in rows), rows)
 
+# a number or a stop written into the title is not part of the name
+_NUMBERED = b"""<article><front><article-meta><title-group><article-title>T</article-title>
+</title-group></article-meta></front><body>
+<sec><title>1. Introduction</title><p>Care homes were visited.</p></sec>
+<sec><title>2. Results</title><p>Seven homes took part.</p></sec>
+<sec><title>III. Discussion</title><p>Visits were short.</p></sec>
+<sec><title>4. Materials and Methods</title><p>We visited homes.</p>
+<sec><title>4.1. Setting</title><p>Homes in one town.</p></sec></sec>
+<sec><title>CONCLUSIONS:</title><p>Visits help.</p></sec></body></article>"""
+with tempfile.TemporaryDirectory() as _tmp:
+    _path = Path(_tmp) / "n.xml"
+    _path.write_bytes(_NUMBERED)
+    _nr = {r["sentence"]: r["part"] for r in extract_sentences_xml(_path)}
+check("numbered titles without sec-type", (_nr["Care homes were visited."], _nr["Seven homes took part."],
+      _nr["Visits were short."], _nr["We visited homes."], _nr["Homes in one town."], _nr["Visits help."])
+      == ("introduction", "results", "discussion", "methods", "methods", "discussion"), _nr)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

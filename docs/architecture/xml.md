@@ -24,7 +24,8 @@ scripts in [development.md](development.md)).
 ## Parts and sections
 
 - Parts come from the XML: sec-type if given, else the section title
-  (same rules as for PDF: common names, methods-like names). A
+  (same rules as for PDF: common names, methods-like names), without
+  a number or a stop written into it ("3. Results", "Methods:"). A
   top-level section with another name is "other"; a methods-like
   subsection in introduction / other / unknown starts methods.
 - Headings in the abstract and the back matter do not change the part.

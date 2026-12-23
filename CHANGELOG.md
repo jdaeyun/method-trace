@@ -7,6 +7,23 @@ versions.
 
 ## Unreleased
 
+- XML parts: a section title with a number or a stop written into it
+  ("3. Results", "Methods:") and no sec-type starts its part; before, it
+  was part "other", or Methods after the Discussion stayed in the
+  Discussion. On the development sample the median part agreement
+  of PDF and XML went from 0.88 to 0.90, the Results precision from 0.75
+  to 0.81 (docs/pdf_vs_xml.md).
+- PDF tables: a whole number alone on its line inside the page is a cell
+  of its table; before, it was taken for a page number and lost. A
+  caption's label alone on its line ("FIGURE 1") on several pages is no
+  longer taken for a running header, so these captions and their text
+  leave the running text.
+- Values: "1,234" is read as 1234 (it was 1). With `decimal_comma`,
+  "0,123" is read as 0.123 (it was 0). The unit of a value is no longer
+  "%" only because of the level of its interval ("0.75 (95% CI
+  0.60-0.90)").
+- Supplements: the no-break hyphen of Word is read ("GRADE-CERQual" was
+  "GRADECERQual"), and text files saved as UTF-16 with a byte-order mark.
 - Fixes: a tagged PDF table whose cell says it spans endless columns no
   longer fills the memory or stops the run (at most 1000, as for XML); a
   statement printed after the reference list no longer goes back to the

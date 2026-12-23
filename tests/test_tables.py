@@ -642,5 +642,29 @@ finally:
     sys.modules["pypdfium2.raw"] = pypdfium2.raw = real_raw
 check("tagged table: spans are at most 1000", spans == [1000, 1000, 1, 1, 2], spans)
 
+# whole numbers alone on their lines inside the page are cells, not page
+# numbers; the number at the foot of the page is one
+_rows = [("text", 72, 780, 10, "Results"),
+         ("text", 72, 764, 10, "We found three studies of care homes in this small made-up area."),
+         ("text", 72, 730, 9, "Table 1. Homes and visits"), ("rect", 72, 722, 300, 0)]
+for _x, _column in ((72, ("Home", "North", "South", "East")), (200, ("Beds", "12", "25", "18")),
+                    (320, ("Visits", "30", "41", "7"))):     # stored column by column
+    _rows += [("text", _x, 708 - 16 * _k, 9, _t) for _k, _t in enumerate(_column)]
+_rows += [("rect", 72, 652, 300, 0),
+          ("text", 72, 620, 10, "The homes were small and the visits to them were short overall."),
+          ("text", 72, 606, 10, "We report on each of them in turn in the sections below here."),
+          ("text", 72, 592, 10, "The staff of the homes were kind and answered all questions."),
+          ("text", 300, 40, 9, "17")]
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "numbers.pdf"
+    make_layout_pdf(pdf, [_rows])
+    _tables = []
+    _sents = extract_sentences(pdf, _tables)
+_cells = {c["text"]: (c["header"], c["row_label"]) for t in _tables for c in t["cells"]}
+check("whole numbers alone on a line are cells of the table",
+      _cells.get("12") == ("Beds", "North") and _cells.get("7") == ("Visits", "East"), _cells)
+check("the page number is no cell and no text", "17" not in _cells
+      and not any("17" in r["sentence"] for r in _sents), [r["sentence"] for r in _sents])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

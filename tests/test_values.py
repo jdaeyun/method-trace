@@ -228,5 +228,26 @@ check("table: a numbered citation in a cell is not its value", got == ["75"], go
 check("fmt of an infinite value", fmt(float("inf")) == "inf" and fmt(float("nan")) == "nan"
       and fmt(3.0) == "3", (fmt(float("inf")), fmt(float("nan"))))
 
+# commas between groups of three digits are thousands separators
+from values import ValueReader as _Reader  # noqa: E402
+_plain, _comma = _Reader({}), _Reader({"decimal_comma": True})
+_read = lambda t: tuple(_plain.read(t, 0)[k] for k in ("value", "lower", "upper"))  # noqa: E731
+check("thousands separators", _read("1,234") == (1234, None, None)
+      and _read("12,345.6 kg")[0] == 12345.6 and _read("1,234,567")[0] == 1234567
+      and _read("1,234 (95% CI 1,100-1,400)") == (1234, 1100, 1400), _read("1,234 (95% CI 1,100-1,400)"))
+check("no thousands separator: other groups, an interval, a decimal comma",
+      _read("1,23")[0] == 1 and _read("60 (60,850)") == (60, 60, 850)
+      and _comma.read("75,3", 0)["value"] == 75.3)
+_dc = lambda t: tuple(_comma.read(t, 0)[k] for k in ("value", "lower", "upper"))  # noqa: E731
+check("decimal comma with three decimals", _dc("0,123")[0] == 0.123 and _dc("1,234")[0] == 1.234
+      and _dc("1,234,567")[0] == 1234567 and _dc("60 (60,850)") == (60, 60, 850)
+      and _dc("0,750 (0,600-0,905)") == (0.75, 0.6, 0.905), _dc("0,750 (0,600-0,905)"))
+_unit = lambda t: _plain.read(t, 0)["unit"]  # noqa: E731
+check("the % of \"95% CI\" is not the unit of the value",
+      [_unit(t) for t in ("0.75 (95% CI 0.60-0.90)", "0.75, 95% CI 0.60 to 0.90", "0.75 [0.6, 0.9]")]
+      == ["", "", ""]
+      and [_unit(t) for t in ("75% (95% CI 60-85)", "75 (95% CI 60%-85%)", "75 (95% CI 60-85%)",
+                              "0 to 85%", "48%; 95% CI 20-70")] == ["%"] * 5)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

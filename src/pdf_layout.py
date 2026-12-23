@@ -1102,6 +1102,10 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
     return out
 
 
+PAGE_NUMBER = re.compile(r"\d{1,4}")
+PAGE_EDGE = 3    # a number alone on one of this many first or last lines may be the page number
+
+
 def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 page_number=0, textpage=None, tagged=False, continuation=False):
     """Tables and figures of one page.
@@ -1145,7 +1149,10 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 tag_ids = tagged_ids(page, textpage, lines)
             while j < len(lines):
                 ln = lines[j]
-                if repeated(ln.text):
+                if repeated(ln.text) and not (PAGE_NUMBER.fullmatch(ln.text.strip())
+                                              and PAGE_EDGE <= j < len(lines) - PAGE_EDGE):
+                    # a running head, or the page number; a number inside
+                    # the page is a cell set on a line of its own
                     j += 1
                     continue
                 heading = ((ln.text[:1].isupper() or ln.text[:1].isdigit())  # "3 RESULTS"

@@ -70,7 +70,9 @@ checked.
   pdf_vs_xml.py, tables_vs_xml.py (PDF table cells against the XML
   cells of the same papers, from two tables.csv). structure_vs_xml.py
   (PDF reading against XML reading without a profile: running text
-  found and added, parts, sentence ends and headings per paper, from
+  found and added, parts, sentence ends and headings per paper (the
+  XML's caption labels and structured-abstract labels are not counted
+  as headings: NOT_HEADINGS), from
   two batch runs with --sentences --all-parts; parts are compared
   through runs of 5 words without order, since tables and figures sit
   in other places; summary by a column such as the publisher, or by

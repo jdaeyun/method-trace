@@ -832,11 +832,15 @@ often each item's 1 / 0 agrees with a person who read the paper.
   hand: the PDF reader's text, parts and sentences are compared with the
   XML reader's (`evaluation/structure_vs_xml.py`), the PDF rules are
   changed where they disagree, and the effect is measured on papers kept
-  apart for the purpose. This is done on papers of two fields published
-  in different journals and layouts: qualitative evidence syntheses
-  (thematic synthesis) and studies that emulate a target trial. How well
-  PDF reading works in other fields, and on PDFs of journals that are
-  not in PubMed Central, has not been measured.
+  apart for the purpose. This is done on qualitative evidence syntheses
+  (thematic synthesis), studies that emulate a target trial, and a
+  sample of 1000 open access papers of 2023 from all fields. How well
+  the PDF reader agrees with the XML on that sample (text, parts,
+  headings, table cells and the transparency items):
+  [docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)
+  (optimistic numbers: the rules were developed on these papers). How
+  well PDF reading works on PDFs of journals that are not in PubMed
+  Central has not been measured.
 
 To repeat the development checks on your own annotated papers, see
 "Check a rule change on your check sets" below.

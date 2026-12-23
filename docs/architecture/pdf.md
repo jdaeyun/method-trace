@@ -30,7 +30,12 @@ the codes 2 and 3 are missing from pdfium's page text, and their signs
 are put back at their place in its character list. Nothing is guessed:
 another font, an unknown name, or two fonts of one name that disagree
 leave the text as it was. A file pypdf cannot read is read without
-these signs.
+these signs. In the same font and in TeX_CM_Maths_Symbols, other signs
+have the glyph names of other characters, which pdfium takes at their
+word: "=" is onequarter ("¼"), "+" thorn, brackets eth and Thorn, the
+prime zero ("the 50 end" for "the 5′ end"). `MISREAD` gives the printed
+sign for each, by font and character; the frequent ones were checked
+against the XML of the same papers.
 
 `src/section_names.py`: the common heading names and the part each
 starts (`PARTS`, `common_part`), methods-like headings

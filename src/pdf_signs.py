@@ -12,6 +12,12 @@ pdfium does not give /Differences, so pypdf reads them, only for a page
 that has such a character. Nothing is guessed: a font not in SIGNS, a
 name not in its table, or two fonts of one name on a page that disagree
 leave the character as it was (pdf_quality counts it as a lost sign).
+
+The same fonts also give some signs the glyph names of other characters:
+"=" is named onequarter and the prime zero, so pdfium reads "P = 0.02" as
+"P \u00bc 0.02" and "the 5\u2032 end" as "the 50 end". MISREAD has these,
+for the characters of these fonts only (the thorn of an Icelandic name is
+in the font of the text).
 """
 import ctypes
 import re
@@ -25,6 +31,18 @@ SIGNS = {
         "C20": "\u2264", "C21": "\u2265", "C24": "~", "C25": "\u2248",
         "C28": "\u226a", "C29": "\u226b", "C33": "\u2192"},
 }
+# Font name -> character pdfium gives -> the sign printed. Most are the
+# place of the sign in TeX's symbol font (zero is place 48, the prime).
+_BOTH = {"\u00bc": "=", "\u00fe": "+", "\u00f0": "(", "\u00de": ")", "\u00bd": "[",
+         "0": "\u2032", "!": "\u2192", "j": "|", "p": "\u221a", "y": "\u2020"}
+MISREAD = {
+    "AdvP4C4E74": dict(_BOTH, **{
+        "4": "\u25b3", "k": "\u2016", "x": "\u00a7", "z": "\u2021", "{": "\u00b6",
+        "\u00c6": "\u00b1"}),
+    "TeX_CM_Maths_Symbols": dict(_BOTH, **{
+        "\x00": "\u2212", "2": "\u2208", "f": "{", "g": "}", "h": "\u27e8", "i": "\u27e9"}),
+}
+_MISREAD_CODES = {ord(c) for table in MISREAD.values() for c in table}
 SUBSET = re.compile(r"^[A-Z]{6}\+")
 
 
@@ -71,22 +89,25 @@ def font_tables(page):
 
 def page_signs(textpage, tables_of):
     """{index in pdfium's list: sign} for the characters of a text page
-    that pdfium could not read and whose glyph name says what they are.
-    tables_of() gives font_tables of the page; it is called only when
-    the page has an unreadable character of a SIGNS font."""
+    that pdfium could not read and whose glyph name says what they are,
+    and for those it read as another character (MISREAD). tables_of()
+    gives font_tables of the page; it is called only when the page has
+    an unreadable character of a SIGNS font."""
     import pypdfium2.raw as raw
     signs, tables = {}, None
     for k in range(textpage.count_chars()):
-        if not raw.FPDFText_HasUnicodeMapError(textpage.raw, k):
+        code = raw.FPDFText_GetUnicode(textpage.raw, k)
+        unread = raw.FPDFText_HasUnicodeMapError(textpage.raw, k)
+        if not unread and code not in _MISREAD_CODES:
             continue
         font = _font_name(textpage, k, raw)
-        if font not in SIGNS:
-            continue
-        if tables is None:
-            tables = tables_of()
-        code = raw.FPDFText_GetUnicode(textpage.raw, k)
-        names = {table.get(code) for table in tables.get(font, [])}
-        sign = SIGNS[font].get(names.pop()) if len(names) == 1 else None
+        if unread and font in SIGNS:
+            if tables is None:
+                tables = tables_of()
+            names = {table.get(code) for table in tables.get(font, [])}
+            sign = SIGNS[font].get(names.pop()) if len(names) == 1 else None
+        else:
+            sign = MISREAD.get(font, {}).get(chr(code))
         if sign:
             signs[k] = sign
     return signs

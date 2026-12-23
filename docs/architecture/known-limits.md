@@ -67,8 +67,8 @@ when a paper looks wrong.
   Unicode value. It is read from its glyph name where the font is known
   (`src/pdf_signs.py`); in other fonts the number is read without it
   ("0.67" for "-0.67"), and papers.csv counts it (qc_lost_signs). A sign
-  read as another character ("$" for a minus, "¼" for "=") is neither
-  corrected nor counted.
+  read as another character ("$" for a minus, "¼" for "=") is corrected
+  only in the two fonts of `MISREAD` there, and is not counted.
 - PDF tables without a caption and without rules, and captionless
   tables when `pdf_reading.captionless_tables` is off (except the part
   of a table continued at the top of the next page), are neither

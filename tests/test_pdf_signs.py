@@ -97,5 +97,18 @@ with tempfile.TemporaryDirectory() as tmp:
     check("two fonts of one name that disagree on a code: only the codes they share",
           "\u2212" not in read(pdf)[0] and read(pdf)[1:] == want[1:], read(pdf))
 
+    # other characters stand for signs in these fonts; Helvetica's own stay
+    misread = [[("F1", "P "), ("F2", "\xbc"), ("F1", " 0.02 at the 5"), ("F2", "0"),
+                ("F1", " end of 50 \xfe")],
+               [("F1", "CD3"), ("F2", "\xfe"), ("F1", " cells "), ("F2", "\xf0"), ("F1", "n"),
+                ("F2", "\xde")]]
+    unicode_names = "48 /zero 188 /onequarter 222 /Thorn 240 /eth 254 /thorn"
+    sign_pdf(pdf, misread, {"F2": (SYMBOL, unicode_names)})
+    check("signs named as other characters are read as printed, in these fonts only",
+          read(pdf) == ["P = 0.02 at the 5\u2032 end of 50 \u00fe", "CD3+ cells (n)"], read(pdf))
+    sign_pdf(pdf, misread, {"F2": ("ABCDEF+OtherFont", unicode_names)})
+    check("the same characters of another font stay",
+          "\u2032" not in "".join(read(pdf)) and "=" not in "".join(read(pdf)), read(pdf))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

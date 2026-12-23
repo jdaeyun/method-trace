@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- QC: two new reasons to check a PDF by hand, "not in English?" (few
+  common English words) and "garbled text (letters shifted)" (text
+  whose letters are moved a few places by a broken font, which gives
+  no odd character), with the columns qc_english_words and
+  qc_shifted_words.
 - Sentences (PDF and XML): a period inside square brackets no longer
   ends a sentence ("[A review of 17 cases. Author's transl]"); one
   capital letter after a word in lower case ends a sentence when a

@@ -55,6 +55,12 @@ r = qc_reasons(dict(GOOD, odd_chars=0.05))
 check("private-use and control characters: garbled", r and r[0].startswith("garbled"), r)
 r = qc_reasons(dict(GOOD, unmapped_chars=0.03))
 check("characters without a Unicode map", r and "Unicode map" in r[0], r)
+r = qc_reasons(dict(GOOD, words=5000, english_words=0.03, shifted_words=0.0))
+check("few common English words: not in English?", r and r[0].startswith("not in English?"), r)
+r = qc_reasons(dict(GOOD, words=5000, english_words=0.15, shifted_words=0.4))
+check("shifted common words: garbled", r and r[0].startswith("garbled text (letters shifted"), r)
+check("a short text is not checked for its language",
+      qc_reasons(dict(GOOD, words=200, english_words=0.0, shifted_words=0.0)) == [])
 r = qc_reasons(dict(GOOD, image_pages=0.5))
 check("half the pages are pictures: scanned pages", r and r[0].startswith("scanned"), r)
 r = qc_reasons(dict(GOOD, chars_per_page=120.0))
@@ -93,6 +99,15 @@ with tempfile.TemporaryDirectory() as tmp:
     make_scanned_pdf(tmp / "strips.pdf", strips=6)
     q = text_quality(tmp / "strips.pdf")
     check("a page scanned in six strips is a picture page", q["image_pages"] == 1.0, q)
+    shifted = [f"Wkh vwxgb ri wkh phwkrgv dqg wkh uhvxowv zdv grqh lq {n} sodfhv zlwk fduh."
+               for n in range(40)]
+    make_pdf(tmp / "shifted.pdf", [shifted, shifted])
+    q = text_quality(tmp / "shifted.pdf")
+    check("letters shifted by three: shifted words counted", q["shifted_words"] >= 1, q)
+    check("shifted text: garbled reason",
+          qc_row(tmp / "shifted.pdf")["qc_reasons"].startswith("garbled text (letters shifted"))
+    q = text_quality(tmp / "good.pdf")
+    check("English text: common words counted", q["english_words"] > 0.1 and q["shifted_words"] == 0, q)
     row = qc_row(tmp / "scan.pdf")
     check("scanned PDF: check", row["qc"] == "check"
           and row["qc_reasons"] == "no text layer (a scanned PDF?)", row)

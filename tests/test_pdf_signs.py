@@ -1,0 +1,101 @@
+"""Signs read from their glyph names (src/pdf_signs.py), with a made-up PDF.
+Run: python tests/test_pdf_signs.py"""
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+from make_pdf import _write  # noqa: E402
+from pdf_doc import PdfDoc  # noqa: E402
+from pdf_quality import text_quality  # noqa: E402
+from pdf_signs import code_names  # noqa: E402
+
+# a font made for this test (CFF, as hex): a box for each of the names C0,
+# C6, C20, C21, C97, C98 and C99 (pdfium skips characters without ink)
+BOXES = (
+    "010004010001010106426f7865730001010110bd8bf8baf88805cd0f8bf74612d111000701010305080b0e1114"
+    "43304336433230433231433937433938433939000001018706000801010d1925313d495561f8ecbd16f888f888"
+    "fc88060ef8ecbd16f888f888fc88060ef8ecbd16f888f888fc88060ef8ecbd16f888f888fc88060ef8ecbd16f8"
+    "88f888fc88060ef8ecbd16f888f888fc88060ef8ecbd16f888f888fc88060ef8ecbd16f888f888fc88060e")
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+def sign_pdf(path, lines, fonts):
+    """A one-page PDF. lines: lists of (font, text); the font "F1" is
+    Helvetica, the others are fonts: {name: (BaseFont, Differences)}."""
+    body = []
+    for n, line in enumerate(lines):
+        body.append(f"BT 72 {770 - 20 * n} Td")
+        body += [f"/{font} 10 Tf <{text.encode('latin-1').hex()}> Tj" for font, text in line]
+        body.append("ET")
+    stream = "\n".join(body)
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>", None,
+               "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+               f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream"]
+    refs = "/F1 3 0 R"
+    widths = " ".join(["600"] * 256)
+    objects.append(f"<< /Subtype /Type1C /Filter /ASCIIHexDecode "
+                   f"/Length {len(BOXES) + 1} >>\nstream\n{BOXES}>\nendstream")
+    for name, (base, differences) in fonts.items():
+        objects.append(f"<< /Type /FontDescriptor /FontName /{base} /Flags 4 /ItalicAngle 0 "
+                       "/Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 "
+                       "/FontBBox [0 -200 1000 800] /FontFile3 5 0 R >>")
+        objects.append(f"<< /Type /Font /Subtype /Type1 /BaseFont /{base} /FirstChar 0 "
+                       f"/LastChar 255 /Widths [{widths}] /FontDescriptor {len(objects)} 0 R "
+                       f"/Encoding << /Type /Encoding /Differences [{differences}] >> >>")
+        refs += f" /{name} {len(objects)} 0 R"
+    objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
+                   f"/Resources << /Font << {refs} >> >> /Contents 4 0 R >>")
+    _write(path, objects, [f"{len(objects)} 0 R"])
+
+
+def read(path):
+    with PdfDoc(path) as doc:
+        return [line.text for line in doc.lines(0)]
+
+
+check("Differences: a code counts up over the names after it",
+      code_names({"/Differences": [1, "/C0", 3, "/C6", "/C15"]}) == {1: "C0", 3: "C6", 4: "C15"}
+      and code_names("/WinAnsiEncoding") == {} and code_names(None) == {})
+
+SYMBOL = "ABCDEF+AdvP4C4E74"
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "signs.pdf"
+    lines = [[("F1", "Mean "), ("F2", "\x01"), ("F1", "0.67 and 2.1 "), ("F2", "\x03"),
+              ("F1", " 0.4 here")],
+             [("F2", "\x02"), ("F1", "5 kg at the start")],
+             [("F1", "at the end 7"), ("F2", "\x03")]]
+    sign_pdf(pdf, lines, {"F2": (SYMBOL, "1 /C0 /C21 /C6")})
+    want = ["Mean \u22120.67 and 2.1 \u00b1 0.4 here", "\u22655 kg at the start", "at the end 7\u00b1"]
+    check("signs come from the glyph names, also codes 2 and 3 that pdfium leaves out",
+          read(pdf) == want, read(pdf))
+    q = text_quality(pdf)
+    check("a sign that was read is not a lost sign, an odd or an unmapped character",
+          (q["lost_signs"], q["odd_chars"], q["unmapped_chars"]) == (0, 0, 0), q)
+
+    sign_pdf(pdf, lines, {"F2": (SYMBOL, "1 /C6 /C20 /C0")})
+    check("the same codes with other names are other signs",
+          read(pdf)[0] == "Mean \u00b10.67 and 2.1 \u2212 0.4 here", read(pdf))
+
+    sign_pdf(pdf, lines, {"F2": ("ABCDEF+OtherFont", "1 /C0 /C21 /C6")})
+    check("another font's names are not used, and its signs stay lost",
+          "\u2212" not in "".join(read(pdf)) and text_quality(pdf)["lost_signs"] == 3,
+          (read(pdf), text_quality(pdf)["lost_signs"]))
+
+    sign_pdf(pdf, lines, {"F2": (SYMBOL, "1 /C99 /C98 /C97")})
+    check("a name without a known sign is not guessed", text_quality(pdf)["lost_signs"] == 3)
+
+    sign_pdf(pdf, lines, {"F2": (SYMBOL, "1 /C0 /C21 /C6"),
+                          "F3": ("GHIJKL+AdvP4C4E74", "1 /C6 /C21 /C6")})
+    check("two fonts of one name that disagree on a code: only the codes they share",
+          "\u2212" not in read(pdf)[0] and read(pdf)[1:] == want[1:], read(pdf))
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

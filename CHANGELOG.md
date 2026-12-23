@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- PDF: minus, plus-minus, comparison, multiplication and degree signs,
+  asterisks and bullets that a common publisher symbol font
+  (AdvP4C4E74) sets without a Unicode value are read from their glyph
+  names: "-0.67" was read as "0.67". New dependency for PDFs: pypdf
+  (BSD licence, pure Python), which reads the names; it opens a PDF
+  only when a page has such a character. On the development sample the
+  minus signs lost in table cells went from 17% to 1%, plus-minus signs
+  from 10% to none but one (docs/pdf_vs_xml.md).
 - PDF tables: rows that are not spaced apart are split at their lines of
   values (numbers in two or more columns); before, a header set wider
   apart could join the rows of a whole table. A rule under the table is

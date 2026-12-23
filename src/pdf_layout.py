@@ -189,14 +189,17 @@ def artifact_chars(textpage, n):
     return out
 
 
-def page_lines(textpage, artifacts=False):
+def page_lines(textpage, artifacts=False, signs=None):
     """The lines of a page as Line objects. The text is pdfium's own page
     text (as pdf_text reads it); each of its characters is matched to
     pdfium's character list for its box (the list also has some control
     characters that the text leaves out, and marks a line-end hyphen
     with 0x02 where the text has U+FFFE). artifacts: look for /Artifact
     marks (PdfDoc does so for a tagged PDF): Line.artifact is the share
-    of a line's letters marked so."""
+    of a line's letters marked so. signs: {index in pdfium's list: sign},
+    the signs pdfium could not read (pdf_signs.page_signs), put in place
+    of its characters; those with the codes 2 and 3 are not in its page
+    text at all and are put back at their place in the list."""
     import pypdfium2.raw as raw
     text = textpage.get_text_range()
     n = textpage.count_chars()
@@ -212,36 +215,52 @@ def page_lines(textpage, artifacts=False):
                 return 0x10000 + ((u - 0xD800) << 10) + (low - 0xDC00), 2
         return u, 1
 
+    def box_at(k):
+        """The box of index k with k, left <= right and bottom <= top
+        whatever the PDF says; None if it has no box."""
+        if not raw.FPDFText_GetLooseCharBox(textpage.raw, k, ctypes.byref(rect)):
+            return None
+        return (min(rect.left, rect.right), min(rect.bottom, rect.top),
+                max(rect.left, rect.right), max(rect.bottom, rect.top), k)
+
+    signs = signs or {}
+
+    def left_out(start, end):
+        """The signs from index start to end that the page text left out."""
+        return [(signs[k],) + box_at(k) for k in range(start, end)
+                if k in signs and box_at(k)] if signs else []
+
     lines, current = [], []
     ci = 0
     for ch in text:
         if ch in "\r\n":
-            if current:
-                lines.append(current)
-                current = []
             k = ci
             while k < min(n, ci + MATCH_AHEAD) and unit(k)[0] != ord(ch):
                 k += unit(k)[1]
             if k < n and unit(k)[0] == ord(ch):
+                current += left_out(ci, k)
                 ci = k + 1
+            if current:
+                lines.append(current)
+                current = []
             continue
         box = None
         k = ci
         while k < min(n, ci + MATCH_AHEAD):
             u, used = unit(k)
             if u == ord(ch) or (u == 2 and ch == "\ufffe"):
-                if raw.FPDFText_GetLooseCharBox(textpage.raw, k, ctypes.byref(rect)):
-                    # in order, whatever the PDF says (left <= right, bottom <= top)
-                    box = (min(rect.left, rect.right), min(rect.bottom, rect.top),
-                           max(rect.left, rect.right), max(rect.bottom, rect.top), k)
-                else:      # no box: the last one (or none), as for a character not matched
-                    box = current[-1][1:5] + (k,) if current else (0.0, 0.0, 0.0, 0.0, k)
+                current += left_out(ci, k)
+                # no box: the last one (or none), as for a character not matched
+                box = box_at(k) or (current[-1][1:5] + (k,) if current
+                                    else (0.0, 0.0, 0.0, 0.0, k))
                 ci = k + used
+                ch = signs.get(k, ch)
                 break
             k += used
         if box is None:  # not matched nearby: use the last box (or none), stay put
             box = current[-1][1:5] + (-1,) if current else (0.0, 0.0, 0.0, 0.0, -1)
         current.append((ch,) + tuple(box))
+    current += left_out(ci, n)
     if current:
         lines.append(current)
     out = []

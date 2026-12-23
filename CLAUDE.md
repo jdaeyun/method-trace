@@ -42,7 +42,8 @@ paper x item table that others can analyse in their own way.
 - Why: we must repeat validation many times (batch runs, scoring, dictionary
   fixes); it must handle thousands of papers; results must be reproducible;
   and Python has better PDF text extraction.
-- PDF extraction: pypdfium2 (Apache/BSD). GROBID (section detection)
+- PDF extraction: pypdfium2 (Apache/BSD), and pypdf (BSD) for the glyph
+  names of signs pdfium cannot read. GROBID (section detection)
   and spaCy (parsing for tool uses) were tried and made
   the results worse on the check sets than our own rules: neither is
   used.

@@ -219,6 +219,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               ["", "methods", "Methods", "False", meth[1]],
                               ["", "results", "Results", "True", "Results"],
                               ["", "results", "Results", "False", res],
+                              ["", "tables_figures", "Table 1", "True", "Table 1"],
                               ["", "tables_figures", "Table 1", "False", table]])
     sentences(tmp / "p.csv", [["1", "introduction", "Introduction", "True", "1 Introduction"],
                               ["1", "introduction", "Introduction", "False", intro],
@@ -233,9 +234,10 @@ with tempfile.TemporaryDirectory() as tmp:
     check("structure: Methods found, Results lost to Methods (parts without order)",
           st["part_recall_methods"] == 1.0 and st["part_recall_results"] == 0.0
           and st["part_precision_methods"] < 1.0 and st["methods_pdf"] == "yes", st)
-    check("structure: a numbered PDF heading counts as found, the lost Results heading not; "
-          "a joined sentence lowers sentence_f1",
-          abs(st["headings_found"] - 2 / 3) < 1e-9 and st["sentence_f1"] < 1.0, st)
+    check("structure: a numbered PDF heading counts as found, the lost Results heading not, "
+          "a caption label is left out; a joined sentence lowers sentence_f1",
+          abs(st["headings_found"] - 2 / 3) < 1e-9 and st["xml_headings"] == 4
+          and st["sentence_f1"] < 1.0, st)
 
     # a sentence the XML has twice and the PDF once: two XML words map to
     # one PDF word, and the part precision stays at most 1

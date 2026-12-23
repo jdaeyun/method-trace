@@ -526,5 +526,32 @@ with tempfile.TemporaryDirectory() as tmp:
     check("tagged table: long cells that look like running text stay in the table",
           not any("homes that we visited" in s or "clinic was too far" in s for s in body), body)
 
+# December 2026: a caption's lines whose boxes overlap a little (tall
+# letters) are one caption; a line with gaps as wide as a table's (the
+# first header row, in the caption's size) is not part of it
+from pdf_layout import Line, caption_end  # noqa: E402
+
+
+def text_line(text, left, top, size, gaps=()):
+    """A Line of text at left, its box from top - size to top; a word
+    index in gaps is moved right by 4 sizes."""
+    chars, x = [], left
+    for w, word in enumerate(text.split(" ")):
+        if w:
+            x += size * (4.0 if w in gaps else 0.3)
+            chars.append((" ", x - size * 0.3, top - size, x, top, len(chars)))
+        for ch in word:
+            chars.append((ch, x, top - size, x + size * 0.5, top, len(chars)))
+            x += size * 0.5
+    return Line(chars)
+
+
+cap = [text_line("Table 3 Scores of the included studies by", 50, 700, 8.0),
+       text_line("country and year of publication.", 50, 693.5, 8.0),     # overlaps 1.5
+       text_line("Study Year Score", 50, 684, 8.0, gaps=(1, 2)),
+       text_line("Smith 2020 4", 50, 674, 8.0, gaps=(1, 2))]
+check("caption: overlapping lines are one caption; a header row with table gaps ends it",
+      caption_end(cap, 0, 10.0) == 2, caption_end(cap, 0, 10.0))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

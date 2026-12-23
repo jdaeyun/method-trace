@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- PDF tables: a caption whose lines' boxes overlap a little goes on
+  over its next lines (before, its title became the table's first
+  header row), and a line with gaps as wide as a table's ends the
+  caption (the first header row is no longer read as caption text).
+- `evaluation/structure_vs_xml.py`: headings_found leaves out the
+  XML's caption labels ("Figure 1") and structured-abstract labels,
+  which the PDF reader reads as part of a caption or a sentence, as
+  they should be; before, they made most of the headings counted as
+  not found. xml_headings still counts all XML headings.
 - PDF: more names of the competing-interests and funding headings
   start the back matter ("Declaration of competing interest",
   "Disclosure statement", "Funding/Support" and others), and a

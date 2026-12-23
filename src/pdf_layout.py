@@ -11,9 +11,12 @@ finds them and takes them out of the running text:
   at the start of a block (the line before ends a sentence, is far
   above, or has another size). "Table 1 shows ..." is not a caption.
   A caption goes on over the next lines of the same size that are close
-  below it and are one block of words (a line with cells is a table
-  row) (when the caption has the size of the running text, only its
-  first line, or two lines if the first is a bare label "Table 2").
+  below it (their boxes may overlap a little: OVERLAP) and are one
+  block of words, without a gap between two words wider than
+  CAPTION_GAP character heights (a line with cells is a table row,
+  such as a first header row set in the caption's size) (when the
+  caption has the size of the running text, only its first line, or
+  two lines if the first is a bare label "Table 2").
 - Tables: the lines after a table caption, in reading order, up to two
   lines of running text in a row (at least 93% of the running-text
   size, one block of words, 25 characters or more) or one that ends a
@@ -517,6 +520,24 @@ def is_caption(lines, k, body):
     return "table" if m.group(1).lower().startswith("tab") else "figure"
 
 
+OVERLAP = 0.3  # share of the caption size two caption lines' boxes may overlap
+CAPTION_GAP = 1.5  # a gap between words this many heights wide: not a caption line
+
+
+def wide_gap(line, gap):
+    """Whether two words of the line, side by side, are more than gap x
+    its size apart (the gutter between two cells; a wrapped line, back to
+    the left, does not count)."""
+    last = None
+    for c in line.chars:
+        if c[0].isspace():
+            continue
+        if last is not None and c[1] - last > gap * max(line.size, 1.0):
+            return True
+        last = c[3]
+    return False
+
+
 def caption_end(lines, k, body):
     """Index after the last line of the caption that starts at line k."""
     first = lines[k]
@@ -530,8 +551,12 @@ def caption_end(lines, k, body):
     j = k + 1
     while j < len(lines) and j - k < MAX_CAPTION_LINES:
         ln, prev = lines[j], lines[j - 1]
-        close = 0 <= prev.bottom - ln.top <= 0.8 * max(first.size, 1.0)
+        # the boxes of tight lines may overlap a little (tall letters)
+        close = -OVERLAP * first.size <= prev.bottom - ln.top <= 0.8 * max(first.size, 1.0)
         if (not (close and same_size(ln.size, first.size)) or ln.blocks > 1
+                # a gap of a table between words: a header row of the
+                # table, set in the caption's size
+                or wide_gap(ln, CAPTION_GAP)
                 or CAPTION_START.match(ln.text)):
             break
         j += 1

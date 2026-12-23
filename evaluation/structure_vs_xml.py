@@ -31,7 +31,13 @@ out) are aligned
   inside matched blocks, body parts of the XML only: table rows and
   references are one "sentence" each in XML);
 - headings_found: XML headings whose words are a PDF heading too
-  (leading section numbers left out).
+  (leading section numbers left out), over the XML headings outside
+  NOT_HEADINGS: the XML reader stores the labels of table and figure
+  captions ("Figure 1") and of a structured abstract ("Methods" over
+  the abstract's methods) as headings, but the PDF reader reads the
+  first as part of a caption and the second as the start of the
+  abstract's sentence, and neither changes a part. All XML headings
+  are counted in xml_headings.
 
 A summary over papers (median and mean of each share, how many papers
 are under 0.9, and the Methods, Results and back-matter recall and
@@ -51,6 +57,8 @@ from pathlib import Path
 
 BODY = {"title", "abstract", "introduction", "methods", "results", "discussion", "other"}
 NGRAM = 5
+# XML headings that headings_found leaves out (see above)
+NOT_HEADINGS = {"tables_figures", "abstract"}
 PARTS = ["abstract", "introduction", "methods", "results", "discussion",
          "back_matter", "references", "tables_figures"]
 # the parts whose recall and precision the summary gives (back matter:
@@ -60,8 +68,9 @@ TOKEN = re.compile(r"[^\W_]+")
 
 
 def read(path):
-    """(tokens, parts, ends, headings) of one sentences CSV."""
-    tokens, parts, ends, headings = [], [], set(), set()
+    """(tokens, parts, ends, headings) of one sentences CSV. headings:
+    {words: part} of the headings."""
+    tokens, parts, ends, headings = [], [], set(), {}
     with open(path, encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             words = TOKEN.findall(row["sentence"].lower())
@@ -74,7 +83,7 @@ def read(path):
                 while words and words[0].isdigit():
                     words = words[1:]
                 if words:
-                    headings.add(" ".join(words))
+                    headings.setdefault(" ".join(words), row["part"])
                 continue
             tokens.extend(words)
             parts.extend([row["part"]] * len(words))
@@ -156,7 +165,9 @@ def compare(xml_path, pdf_path):
         rec = hit / len(xends) if xends else 1.0
         out["sentence_f1"] = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
     out["xml_headings"] = len(xh)
-    out["headings_found"] = len(xh & ph) / len(xh) if xh else ""
+    body_headings = {h for h, part in xh.items() if part not in NOT_HEADINGS}
+    out["headings_found"] = (len(body_headings & ph.keys()) / len(body_headings)
+                             if body_headings else "")
     return out
 
 

@@ -117,7 +117,13 @@ unknown before the first heading that sets a part (see `section_part`):
   Captions ("Table N", "Figure N", "Fig. N" + ".", ":", "|", capital,
   "continued" or line end, at the start of a block; "Table 1 shows"
   is not one; N may be a Roman numeral, "Table I", or carry a letter,
-  "Table e1", "eTable 2"). Table = lines after a table caption in reading order
+  "Table e1", "eTable 2"). A caption goes on over the next close lines
+  of its size: their boxes may overlap by up to 30% of the size
+  (`OVERLAP`; before, such a caption ended after its label and its
+  title became the table's first header row), and a line with a gap
+  between two words wider than 1.5 character heights (`CAPTION_GAP`,
+  `wide_gap`: the first header row of the table, in the caption's
+  size) ends it. Table = lines after a table caption in reading order
   until the running text resumes (two prose lines, a prose line that
   ends a sentence, "...:" + prose), a common heading of running-text
   size ("Results", "3 RESULTS"), a numbered heading with a dot or

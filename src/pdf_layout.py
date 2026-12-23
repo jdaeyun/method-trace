@@ -47,7 +47,7 @@ else:
     from section_names import common_part
 
 CAPTION_START = re.compile(
-    r"^(Table|TABLE|Figure|FIGURE|Fig\.?)\s*([A-Z]?\d+)"
+    r"^(e?Table|TABLE|e?Figure|FIGURE|Fig\.?)\s*((?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))"
     r"(\s*[.:|]|\s+\(?[A-Z]|\s+\(?cont(inued)?\b|\s*$)")
 # A box ("Box 1 Eligibility criteria") is running text (as in the XML
 # reader): it ends a table and stays
@@ -570,7 +570,7 @@ def drawings(page):
 
 RULE_HEIGHT = 2.0    # points: a thinner, wide path is a horizontal rule
 # "Table 2", "TABLE A1" at the start of a table's label (for continuations)
-CONTINUED_FROM = re.compile(r"^((?:Table|TABLE)\s*[A-Z]?\d+)")
+CONTINUED_FROM = re.compile(r"^((?:e?Table|TABLE)\s*(?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))")
 
 
 def rules(page):
@@ -791,6 +791,45 @@ def char_mcids(textpage, n):
     return out
 
 
+TAGGED_PAGE_SHARE = 0.6   # a tagged table with more of the page's letters is not trusted
+
+
+def tagged_ids(page, textpage, lines):
+    """(mcid of each character index, [set of marked-content ids of each
+    tagged table of the page]), leaving out a table that holds more than
+    TAGGED_PAGE_SHARE of the page's letters (a broken tree that tags the
+    running text as a table)."""
+    tables = tagged_tables(page)
+    if not tables or textpage is None:
+        return [], []
+    mcid_of = char_mcids(textpage, textpage.count_chars())
+    letters = [mcid_of[c[5]] for ln in lines for c in ln.chars
+               if c[0].strip() and 0 <= c[5] < len(mcid_of)]
+    out = []
+    for cells in tables:
+        ids = set().union(*(c["mcids"] for c in cells))
+        if letters and sum(m in ids for m in letters) <= TAGGED_PAGE_SHARE * len(letters):
+            out.append(ids)
+    return mcid_of, out
+
+
+def same_tagged_table(taken, line, tag_ids):
+    """Whether line is in the tagged table that holds most of the table
+    lines taken so far (TAG_COVER of the letters of each): it is a cell,
+    though it looks like running text."""
+    if not tag_ids or not tag_ids[1] or not taken:
+        return False
+    mcid_of, tables = tag_ids
+
+    def share(lines, ids):
+        ms = [mcid_of[c[5]] for ln in lines for c in ln.chars
+              if c[0].strip() and 0 <= c[5] < len(mcid_of)]
+        return sum(m in ids for m in ms) / len(ms) if ms else 0.0
+
+    best = max(tables, key=lambda ids: share(taken, ids))
+    return share(taken, best) >= TAG_COVER and share([line], best) >= TAG_COVER
+
+
 def cells_from_tags(lines, tables, mcid_of, grid=None):
     """Cells of a table from a tagged table (tagged_tables) that holds
     TAG_COVER of the letters of its lines, or None. Each cell's text: its
@@ -944,7 +983,7 @@ def joined_rules(page_rules):
     return joined
 
 
-def ruled_tables(page, lines, body, taken, repeated, textpage=None):
+def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=None):
     """Tables without a caption on the page, found by their rules: two or
     more horizontal rules, each at least RULED_WIDTH of the page's text
     width, with at least RULED_LINES lines between the top and the bottom
@@ -965,7 +1004,7 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None):
         return []
     left = min(lines[k].left for k in free)
     right = max(lines[k].right for k in free)
-    page_rules = rules(page)
+    page_rules = rules(page) if page_rules is None else page_rules
     wide = sorted((r for r in joined_rules(page_rules) if r[2] - r[0] >= RULED_WIDTH * (right - left)),
                   key=lambda r: -r[1])
     if len(wide) < 2:
@@ -1024,6 +1063,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     of a captioned table from its tags, cells_from_tags)."""
     taken, floats = set(), []
     captions = []
+    tag_ids = None
     k = 0
     while k < len(lines):
         kind = None if repeated(lines[k].text) else is_caption(lines, k, body)
@@ -1045,6 +1085,8 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
         j = end
         if kind == "table":
             fl["table_lines"] = []
+            if tagged and tag_ids is None:
+                tag_ids = tagged_ids(page, textpage, lines)
             while j < len(lines):
                 ln = lines[j]
                 if repeated(ln.text):
@@ -1054,7 +1096,9 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                            and ln.size >= PROSE_SIZE * body
                            and is_heading_text(ln.text))
                 if (is_caption(lines, j, body) or heading or BOX_START.match(ln.text)
-                        or is_section_heading(ln, body) or text_resumes(lines, j, body)):
+                        or is_section_heading(ln, body)
+                        or (text_resumes(lines, j, body)
+                            and not same_tagged_table(fl["table_lines"], ln, tag_ids))):
                     break
                 fl["lines"].append(ln.text)
                 fl["table_lines"].append(ln)
@@ -1074,6 +1118,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             fl["lines"].extend(lines[k].text for k in within)
             taken.update(within)
     tables = [f for f in floats if f["kind"] == "table"]
+    page_rules = None
     if tables:
         page_rules = rules(page)
         tags = tagged_tables(page) if tagged else []
@@ -1083,7 +1128,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             grid = table_cells(table_lines, page_rules, textpage)
             fl["cells"] = (cells_from_tags(table_lines, tags, mcid_of, grid) if tags else None) or grid
     if (captionless or continuation) and body and page_number > 1:
-        for ks, cells in ruled_tables(page, lines, body, taken, repeated, textpage):
+        for ks, cells in ruled_tables(page, lines, body, taken, repeated, textpage, page_rules):
             top = max(lines[k].top for k in ks)
             # no running text above it on the page: it may continue a table
             page_top = not any(is_prose(ln, body) and ln.bottom > top
@@ -1198,26 +1243,28 @@ def xy_order(lines):
     pdfium's order. Turned lines (angle not 0) keep their order and go
     last. The top and bottom bands of at most XY_MARGIN_LINES lines set
     apart by a gap of XY_MARGIN x the size (headers, footers, page
-    numbers) are not cut: they stay before or after the rest, where
-    pdfium put them."""
+    numbers) are not cut: the top band goes first and the bottom band
+    last, each in pdfium's order."""
     flat = [ln for ln in lines if not ln.angle]
     turned = [ln for ln in lines if ln.angle]
     sizes = sorted(ln.size for ln in flat if ln.size)
     size = sizes[len(sizes) // 2] if sizes else 10.0
-    margin = set()
+    bands = {1: set(), -1: set()}
     for sign in (1, -1):  # the top band, then the bottom band
         order = sorted(range(len(flat)), key=lambda k: -sign * (flat[k].top if sign > 0 else flat[k].bottom))
         edge = None
         for n, k in enumerate(order[:XY_MARGIN_LINES + 1]):
             ln = flat[k]
             if edge is not None and n and (edge - ln.top if sign > 0 else ln.bottom - edge) >= XY_MARGIN * size:
-                margin.update(order[:n])
+                bands[sign].update(order[:n])
                 break
             near = ln.bottom if sign > 0 else ln.top
             edge = near if edge is None else (min(edge, near) if sign > 0 else max(edge, near))
-    first = min((k for k in range(len(flat)) if k not in margin), default=len(flat))
-    head = [ln for k, ln in enumerate(flat) if k in margin and k < first]
-    foot = [ln for k, ln in enumerate(flat) if k in margin and k > first]
+    # by where they are on the page, not by where pdfium put them (a
+    # footer stored first stays at the end)
+    margin = bands[1] | bands[-1]
+    head = [ln for k, ln in enumerate(flat) if k in bands[1]]
+    foot = [ln for k, ln in enumerate(flat) if k in bands[-1] and k not in bands[1]]
     flat = [ln for k, ln in enumerate(flat) if k not in margin]
 
     def gaps(spans, least):

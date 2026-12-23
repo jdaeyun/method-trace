@@ -91,7 +91,9 @@ the corpus scripts write store such text as text, not as a formula.
   194 check-set PDFs no PDF is flagged (largest odd share 0.9%,
   unmapped 0.3%, picture pages 4%, fewest characters a page 2139);
   the limits (2%, 2%, half the pages, 300 a page) were set above that
-  spread and on made-up PDFs.
+  spread and on made-up PDFs. A picture page is one with almost no
+  text whose pictures cover over half of it together (a scan stored
+  as strips counts).
   `--tables` (for later profiles
   that read values from tables, e.g. I² in a meta-analysis or the
   protocol table of a target trial emulation) writes tables.csv: one

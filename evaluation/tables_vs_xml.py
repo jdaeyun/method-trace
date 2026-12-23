@@ -5,7 +5,8 @@ Usage:
     python evaluation/tables_vs_xml.py XML_RUN/tables.csv PDF_RUN/tables.csv [--out DETAILS.csv]
 
 Tables are matched by paper and table number ("Table 2", "Table 2
-(continued)" are one table). Texts are compared without case, spaces
+(continued)" are one table; "Table e1" and Roman numerals, "Table IV",
+are numbers too). Texts are compared without case, spaces
 and punctuation (NFKC, so a maths italic "N" is "N"). For each body cell
 of the XML (the reference):
 - found: a PDF body cell of the same table has the same text;
@@ -20,7 +21,7 @@ import re
 import unicodedata
 from collections import defaultdict
 
-NUMBER = re.compile(r"\b(?:table|tab\.?)\s*([a-z]?\d+)", re.I)
+NUMBER = re.compile(r"\b(?:table|tab\.?)\s*([a-z]?\d+|[ivx]{1,5}\b)", re.I)
 
 
 def norm(text):

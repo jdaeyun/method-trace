@@ -22,16 +22,19 @@ def check(name, ok, detail=""):
     print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
 
 
-def make_scanned_pdf(path, pages=2):
+def make_scanned_pdf(path, pages=2, strips=1):
     """A PDF whose pages hold only a picture (a 1x1 grey image drawn over
-    most of the page), as a scanned paper without a text layer."""
+    most of the page, in strips pieces one above another), as a scanned
+    paper without a text layer."""
     objects = ["<< /Type /Catalog /Pages 2 0 R >>", None,
                "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 "
                "/ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\n"
                "stream\n\x80\nendstream"]
     kids = []
     for _ in range(pages):
-        stream = "q 500 0 0 700 50 70 cm /Im1 Do Q"
+        high = 700 / strips
+        stream = " ".join(f"q 500 0 0 {high:.1f} 50 {70 + k * high:.1f} cm /Im1 Do Q"
+                          for k in range(strips))
         objects.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
         objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
                        f"/Resources << /XObject << /Im1 3 0 R >> >> "
@@ -87,6 +90,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the row has every QC column", list(row) == QC_COLUMNS, list(row))
     q = text_quality(tmp / "scan.pdf")
     check("picture pages are counted", q["image_pages"] == 1.0 and q["chars"] == 0, q)
+    make_scanned_pdf(tmp / "strips.pdf", strips=6)
+    q = text_quality(tmp / "strips.pdf")
+    check("a page scanned in six strips is a picture page", q["image_pages"] == 1.0, q)
     row = qc_row(tmp / "scan.pdf")
     check("scanned PDF: check", row["qc"] == "check"
           and row["qc_reasons"] == "no text layer (a scanned PDF?)", row)

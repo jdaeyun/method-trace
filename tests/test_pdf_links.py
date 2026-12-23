@@ -167,5 +167,23 @@ spans = [(c[0], c[1], sentence[c[2]:c[2] + len(c[1])]) for c in placed.get("link
 check("place_links: offset and label span the citation, brackets included",
       spans == [("a", "[12]", "[12]"), ("b", "(Tong,  2007)", "(Tong,  2007)")], spans)
 
+# Numbered references whose destination names carry other numbers (an
+# id one or two off): the entries at the points are used instead
+from pdf_layout import Line  # noqa: E402
+
+
+def ref_line(text, y):
+    return Line([(ch, 72 + 5 * k, y, 77 + 5 * k, y + 10, k) for k, ch in enumerate(text)])
+
+
+entries = [ref_line(f"{n}. Author{n} J. A made-up study number {n}. 2020.", 700 - 14 * n)
+           for n in range(1, 4)]
+off_by_two = [dict(name=f"bib_cr{n + 2}", text=str(n), dest_page=1, dest_x=72.0,
+                   dest_y=712.0 - 14 * n) for n in range(1, 4)]
+got = resolve_targets(off_by_two, [entries], True)
+check("numbered list, names off by two: the entries at the points",
+      sorted(got) == ["bib_cr3", "bib_cr4", "bib_cr5"]
+      and got["bib_cr3"][0] == "entry" and got["bib_cr3"][1].startswith("1. Author1"), got)
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

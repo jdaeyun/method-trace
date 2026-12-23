@@ -521,8 +521,10 @@ check("a line named in the PDF outline on its page is a heading",
 check("not on another page", not outline_heading("Methods/design", 3, outline))
 check("outline without a page: any page", outline_heading("Data synthesis", 5, outline))
 check("not a line the outline does not name", not outline_heading("Data analysis", 2, outline))
-check("numbered lines keep their own rule",
-      not outline_heading("2 Data synthesis", 5, {outline_key("2 Data synthesis"): set()}))
+check("a numbered line: with its number or without it",
+      outline_heading("2 Data synthesis", 5, {outline_key("2 Data synthesis"): set()})
+      and outline_heading("2.1 Data synthesis", 5, outline)
+      and not outline_heading("2.1 Data analysis", 5, outline))
 
 # Numbered headings chosen for the whole paper (pdf_reading.heading_numbers)
 from pdf_text import chain_step, extract_sentences  # noqa: E402
@@ -688,6 +690,18 @@ check("part-heading style: none when every candidate is on one page",
 from pdf_layout import Line, xy_order  # noqa: E402
 odd = [Line([("a", 100.0, 700.0, 10.0, 710.0, 0)]), Line([("b", 300.0, 700.0, 50.0, 710.0, 1)])]
 check("xy_order ends with inverted boxes", len(xy_order(odd)) == 2)
+
+
+def text_line(text, x, y):
+    return Line([(ch, x + 5 * k, y, x + 5 * k + 5, y + 10, k) for k, ch in enumerate(text)])
+
+
+# a footer that pdfium lists first stays at the end of the page
+page = [text_line("Page 7 of 12", 72, 30), text_line("Running head", 72, 780)] + [
+    text_line(f"Body line {k}", 72, 700 - 14 * k) for k in range(4)]
+got = [ln.text for ln in xy_order(page)]
+check("xy_order: footer stored first goes last, header first",
+      got[0] == "Running head" and got[-1] == "Page 7 of 12", got)
 
 # Run-in headings: a bold "Data sources." at the start of a line of
 # running text is split off as a heading; a bold "Table 2." is not
@@ -855,6 +869,27 @@ check("soft hyphen, U+2010 and zero-width space tidied",
 from pdf_text import ABSTRACT_LABEL  # noqa: E402
 check("Authors' conclusions with a straight or curly apostrophe is an abstract label",
       all(ABSTRACT_LABEL.match(s) for s in ("Authors' conclusions: x", "Authors\u2019 conclusions: x")))
+
+# A period inside square brackets does not end the sentence
+check("no sentence end inside square brackets",
+      [s for _, s in split_sentences("Smith J. [A review of 17 cases. Author's transl]. Next one here.")]
+      == ["Smith J. [A review of 17 cases. Author's transl].", "Next one here."])
+
+# Table numbers in Roman numerals and with an e ("Table e1", "eTable 2")
+from pdf_layout import CAPTION_START  # noqa: E402
+from pdf_text import TABLE_NUMBER_LABEL  # noqa: E402
+check("captions with Roman numerals and e-numbers",
+      all(CAPTION_START.match(s) for s in ("Table I. Baseline", "TABLE IV Characteristics",
+                                            "Table e1. Search terms", "eTable 2 Terms"))
+      and not CAPTION_START.match("Table I shows the results")
+      and [TABLE_NUMBER_LABEL.match(s).group(1) for s in ("Table II.", "Table e1")] == ["II", "e1"])
+
+# One capital letter after a word in lower case ends a sentence when the
+# next word starts sentences; an initial does not
+check("a label letter ends a sentence; initials do not",
+      [s for _, s in split_sentences("They were in group A. The others were in group B.")]
+      == ["They were in group A.", "The others were in group B."]
+      and len(split_sentences("We thank J. A. Smith and J. Jones for help.")) == 1)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

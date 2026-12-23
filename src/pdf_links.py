@@ -206,7 +206,8 @@ def resolve_targets(links, lines, numbered, ref_pages=None):
     agree with their text, else {}. numbered: whether the reference list
     is numbered (citations.numbered_entries found one). In a numbered
     list each name gives its number (the number at the end of the name;
-    checked against the link's own text); otherwise a destination with
+    checked against the link's own text; when too few agree, the
+    entries at the points are tried as below); otherwise a destination with
     a point gives the entry starting there (checked against the
     author and year in the link's text). ref_pages: pages of the
     reference list; links to other pages (tables, figures, affiliations)
@@ -223,11 +224,14 @@ def resolve_targets(links, lines, numbered, ref_pages=None):
                   for ln in named if link_numbers(ln["text"]) and name_number(ln["name"])]
         targets = {ln["name"]: ("number", name_number(ln["name"])) for ln in named
                    if name_number(ln["name"])}
-    else:
-        entries = _entry_texts(named, lines)
-        checks = [ok for ln in named if ln["name"] in entries
-                  for ok in [_agrees_with_entry(ln["text"], entries[ln["name"]])] if ok is not None]
-        targets = {name: ("entry", text) for name, text in entries.items()}
+        if checks and sum(checks) >= LINK_AGREEMENT * len(checks):
+            return targets
+        # the numbers in the names are not the entries' numbers: try the
+        # points the names go to
+    entries = _entry_texts(named, lines)
+    checks = [ok for ln in named if ln["name"] in entries
+              for ok in [_agrees_with_entry(ln["text"], entries[ln["name"]])] if ok is not None]
+    targets = {name: ("entry", text) for name, text in entries.items()}
     if not checks or sum(checks) < LINK_AGREEMENT * len(checks):
         return {}
     return targets

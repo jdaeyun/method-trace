@@ -496,5 +496,35 @@ wild = [dict(left=0, right=5, text="a"), dict(left=1e8, right=1e8 + 5, text="b")
 check("absurd positions: one column, no huge list",
       columns(wild, 10) == [(0, 1e8 + 5)])
 
+# A tagged table whose long cells look like running text (two full lines
+# of a quote in the running text's size): the tags keep them in the table
+long_page = [("text", 72, 760, 10, "Results"),
+             ("text", 72, 740, 10, "We found two studies. Table 2 lists what they said."),
+             ("text", 72, 712, 9, "Table 2. Made-up quotes"),
+             ("rect", 72, 704, 400, 0),
+             marked(0, 72, 692, "Study"), marked(1, 172, 692, "Quote"), ("rect", 72, 686, 400, 0)]
+long_rows = [[("TH", 0), ("TH", 1)]]
+quotes = [("Alpha", ["Coping was shaped by the family and by friends in all of the",
+                     "homes that we visited during the whole of the long study."]),
+          ("Beta", ["Access to care was hard for most of the people who took part",
+                    "and many of them said that the clinic was too far from home."])]
+y, m = 674, 2
+for name, (first, second) in quotes:
+    long_page += [marked(m, 72, y, name),
+                  ("raw", f"/TD <</MCID {m + 1}>> BDC BT /F1 10 Tf 1 0 0 1 172 {y} Tm ({first}) Tj ET EMC"),
+                  ("raw", f"/TD <</MCID {m + 2}>> BDC BT /F1 10 Tf 1 0 0 1 172 {y - 13} Tm ({second}) Tj ET EMC")]
+    long_rows += [[("TD", m), ("TD", m + 1)], [("TD", m + 2)]]
+    m, y = m + 3, y - 30
+long_page += [("rect", 72, y + 10, 400, 0),
+              ("text", 72, y - 16, 10, "The studies were small and the results were mixed overall."),
+              ("text", 72, y - 30, 10, "We report each of them in turn in the sections below here.")]
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "long_cells.pdf"
+    make_layout_pdf(pdf, [long_page], tables={0: [long_rows]})
+    rows = extract_sentences(pdf)
+    body = [r["sentence"] for r in rows if r["part"] != "tables_figures"]
+    check("tagged table: long cells that look like running text stay in the table",
+          not any("homes that we visited" in s or "clinic was too far" in s for s in body), body)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -7,6 +7,24 @@ versions.
 
 ## Unreleased
 
+- `map --ppi`: the variance of the PPI++ interval always includes a
+  small-sample term, 2/n^2 for n judged papers. It replaces the floor of
+  1/n^2 (no disagreement between tool and reference) and the Wilson
+  interval (every judged paper with the same reference value), which
+  left the interval too narrow when the judged sample had one to a few
+  disagreements and the corpus was large. Rates do not change; intervals
+  are wider, `gain` is always given, and the notes about these cases and
+  about few judged papers with the item are gone. The same term is in
+  the judged sample's own interval and in each stratum (`--strata`).
+- `evaluation/ppi_coverage.py --corpus N` plays out a large corpus;
+  docs/ppi_coverage.md is computed again with it and with the new term.
+- docs/statistics.md: corrected (a raw rate estimates how often the tool
+  finds an item, not how often it is reported; the margins of the
+  corrected co-occurrence equal rates.csv only without `--reference`; no
+  corrected Jaccard index is written; what clipping lambda does; what
+  sharing Se and Sp cancels in group differences), and assumptions added
+  (independent papers, tier and correction from one sample, stratum
+  weights taken as known).
 - docs/pdf_vs_xml.md: how the PDF reader agrees with the XML of the
   same papers on the transparency development sample (text, parts,
   headings, table cells, transparency items), with its caveats

@@ -471,35 +471,34 @@ check("ppi: an estimate below 0 is set to 0 and the interval stays in order",
 _one = ppi_mean(_lab, [1])
 check("ppi: one unjudged paper still adds the tool's variance",
       _one["lam"] == 0.0 or _one["ci_high"] - _one["ci_low"] > 0, _one)
-# coverage simulation, December 2026: no judged paper reports the item
-# (a rare item, few judged papers): the sample's Wilson interval, not a
-# normal interval of no width
-_none = ppi_mean([(0, 0)] * 23 + [(0, 1)] * 2, [0] * 900 + [1] * 30)
-check("ppi: no judged paper with the item gives the sample's Wilson interval",
-      _none["wilson"] and _none["rate"] == 0.0 and _none["ci_low"] == 0.0
-      and 0.10 < _none["ci_high"] < 0.16 and _none["sample_ci_high"] == _none["ci_high"], _none)
-check("ppi: judged papers with both values keep the normal interval",
-      not _est["wilson"], _est)
-# no disagreement in the judged sample: the correction term's variance is
-# at least 1/n^2 (that of one disagreement with lam = 1), so 0 and 1
-# disagreements give about the same width
+# 2 / n^2 is always added to the variance, so nothing seen in the judged
+# sample is not taken as nothing there: no judged paper with the item,
+# or no disagreement, still gives an interval with a width
 import math as _m  # noqa: E402
-_agree = ppi_mean([(1, 1)] * 5 + [(0, 0)] * 45, [1] * 50 + [0] * 900)
-_one_dis = ppi_mean([(1, 1)] * 5 + [(0, 1)] + [(0, 0)] * 44, [1] * 50 + [0] * 900)
-check("ppi: no disagreement gives the 1/n^2 floor and a width near that of one disagreement",
-      _agree["floor"] and not _agree["wilson"] and not _one_dis["floor"]
-      and _agree["ci_high"] - _agree["ci_low"] >= 2 * 1.959 / 50
-      and 0.7 < (_agree["ci_high"] - _agree["ci_low"]) / (_one_dis["ci_high"] - _one_dis["ci_low"]) < 1.3,
-      (_agree, _one_dis))
-check("ppi: the floor does not apply to a one-valued sample (Wilson interval)",
-      not _none["floor"], _none)
-# every judged paper the same and the tool agreeing on all of them, with
-# unjudged papers: the floor raises the variance, but both intervals are
-# the Wilson interval, so there is no gain to give (None, not 0)
-_same_agree = ppi_mean([(0, 0)] * 25, [0] * 900 + [1] * 30)
-check("ppi: one-valued sample with the tool agreeing gives no gain",
-      _same_agree["wilson"] and _same_agree["gain"] is None and not _same_agree["floor"],
-      _same_agree)
+from ppi import Z as _Z, ppi_counts  # noqa: E402
+_none = ppi_mean([(0, 0)] * 23 + [(0, 1)] * 2, [0] * 900 + [1] * 30)
+check("ppi: no judged paper with the item: rate 0, upper end z sqrt(2) / n",
+      _none["rate"] == 0.0 and _none["ci_low"] == 0.0
+      and abs(_none["ci_high"] - _Z * _m.sqrt(2) / 25) < 1e-9
+      and _none["sample_ci_high"] == _none["ci_high"] and _none["gain"] == 1.0, _none)
+_dis = [ppi_mean([(1, 1)] * 20 + [(1, 0)] * k + [(0, 0)] * (80 - k), [1] * 20000 + [0] * 80000)
+        for k in range(4)]
+_wide = [e["ci_high"] - e["ci_low"] for e in _dis]
+check("ppi: the width grows with the disagreements, without a jump from 0 to 1",
+      _wide[0] >= 2 * _Z * _m.sqrt(2) / 100 and _wide == sorted(_wide)
+      and _wide[1] / _wide[0] < 1.3, _wide)
+# the variance by hand: lam^2 var_U / N + var_L(y - lam f) / n + 2 / n^2
+_u = [1] * 30 + [0] * 70
+_r = [a - _est["lam"] * b for a, b in _lab]
+_v = lambda xs: sum((x - sum(xs) / len(xs)) ** 2 for x in xs) / (len(xs) - 1)  # noqa: E731
+check("ppi: the variance is the PPI++ variance plus 2 / n^2",
+      abs(_est["var"] - (_est["lam"] ** 2 * _v(_u) / 100 + _v(_r) / 20 + 2 / 400)) < 1e-12, _est)
+check("ppi: counts of the unjudged papers give the same result",
+      ppi_counts(_lab, 30, 100) == _est)
+_all = ppi_mean(_lab, [])
+check("ppi: every paper judged gives the sample's own rate and interval",
+      _all["rate"] == _all["sample_rate"] and _all["ci_low"] == _all["sample_ci_low"]
+      and _all["gain"] == 1.0, _all)
 from ppi import dsl_rows  # noqa: E402
 _rows_d, _head_d, _ = dsl_rows([dict(paper_id="P1", a="1")], ["a"], {"P1": {"a": "1"}},
                                {"P1": dict(paper_id="P1", sample_prob="0.5", a="x", year="2020")},
@@ -564,12 +563,11 @@ check("ppi strata: weighted before clipping",
 _one = _ps([_b, ([], [])])
 check("ppi strata: an empty stratum is left out (one left: the plain estimate)",
       _one is not None and _one["rate"] == _eb["rate"] and "strata" not in _one, _one)
-# the few-minority warning looks at each stratum: 2 positives in each of
-# two strata (4 pooled, 2 per stratum) and 3 in each (6 pooled, but 3 per
-# stratum: still too few)
-_c = ([(1, 1)] * 3 + [(0, 0)] * 9, [1] * 10 + [0] * 30)
-check("ppi strata: minority is the smallest stratum's",
-      _ps([_c, _c])["minority"] == 3 and _pm(_c[0] * 2, _c[1] * 2)["minority"] == 6)
+# strata where no judged paper has the item: their variances add up as
+# those of any other stratum
+_z = ([(0, 0)] * 50, [0] * 900)
+check("ppi strata: strata without the item give the interval of 2 / n^2 each",
+      abs(_ps([_z, _z])["ci_high"] - _Z * _m.sqrt(2 * 0.25 * 2 / 2500)) < 1e-9, _ps([_z, _z]))
 # stratified PPI: equal numbers judged in a small and a large stratum
 # with different rates; the pooled estimate leans to the small stratum,
 # the stratified one does not (review 14)
@@ -619,18 +617,9 @@ with tempfile.TemporaryDirectory() as _d:
           _ppi["all"]["judged"] == "15" and _ppi["all"]["tool_only"] == "45"
           and _ppi["all"]["ppi_rate"] != "" and _ppi["2021"]["ppi_rate"] == ""
           and "fewer than" in _ppi["2021"]["note"], _ppi)
-    check("ppi: five judged papers with the item give no narrow-interval note",
-          "too narrow" not in _ppi["all"]["note"], _ppi["all"])
-    _write(_d / "r2.csv", [dict(paper_id=f"P{i}", a="1" if i in (0, 12) else "0")
-                           for i in range(0, 60, 4)], ["paper_id", "a"])
-    make_map(_d / "t.csv", _d / "o3", reference_path=_d / "r2.csv", ppi=True, items_path=None)
-    _ppi3 = {r["group"]: r for r in csv.DictReader(open(_d / "o3" / "rates_ppi.csv",
-                                                        encoding="utf-8-sig"))}
-    check("ppi: fewer than five judged papers with the item are noted",
-          "too narrow" in _ppi3["all"]["note"], _ppi3["all"])
-    check("ppi: a judged sample with no disagreement is noted (variance floor); with some, not",
-          "variance floor 1/n^2" in _ppi["all"]["note"]
-          and "variance floor" not in _ppi3["all"]["note"], (_ppi["all"], _ppi3["all"]))
+    check("ppi: no disagreement in the judged sample still gives a width",
+          float(_ppi["all"]["ppi_ci_high"]) - float(_ppi["all"]["ppi_ci_low"])
+          > 2 * _Z * _m.sqrt(2) / 15, _ppi["all"])
     check("dsl: one row per paper with reference, prediction and sample_prob",
           len(_dsl) == 60 and _dsl[0]["labelled"] == "1" and _dsl[0]["a"] == "1"
           and _dsl[1]["labelled"] == "0" and _dsl[1]["a"] == "" and _dsl[1]["a_pred"] == "0"

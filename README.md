@@ -698,13 +698,15 @@ weighted by their size; without it a simple random sample is assumed.
 Papers the batch could not read are left out of every estimate, and a
 judged paper whose reference value is unclear or n/a counts as not
 judged (the `judged_no_value` column; this assumes such papers are
-missing at random). When the tool and the reference agree on every
-judged paper, the interval is kept from shrinking to nothing by a
-variance floor of one disagreement in n; in simulations this keeps the
-coverage near 95% for most items; for rare items (a rate near 5%) the
-normal interval comes out a little short whatever the floor (the note
-warns when few judged papers have the item). `--dsl` (also with `--reference`) writes `dsl_input.csv` (one row
-per paper the batch could read: reference and tool values, a
+missing at random). The normal interval is too short when the tool and
+the reference disagree on none or only a few of the judged papers, so a
+small-sample term, 2 / n^2 for n judged papers, is always added to its
+variance (ours, not part of PPI++; see docs/statistics.md). In
+simulations the 95% interval then held the true rate in about 94% of the
+samples or more, small and large corpora alike; with fewer than about
+100 judged papers it is wider than it needs to be. `--dsl` (also with
+`--reference`) writes `dsl_input.csv` (one row per paper the batch could
+read: reference and tool values, a
 `COLUMN_labelled` flag per item that is 1 only when the reference gives
 yes or no, `labelled`, `sample_prob`, a `COLUMN_sample_prob` per item,
 the `--papers` columns) for regressions with design-based supervised

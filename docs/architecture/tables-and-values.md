@@ -17,7 +17,11 @@ of the text and tables.
     the grid is rebuilt from positions. Pieces = blocks of each table
     line (`Line.fragments(TABLE_GAP, table=True)`: a gap > 0.6 height
     splits, without the justified-text test, and a jump back to the left
-    starts a new piece). A table whose lines are turned (landscape page;
+    starts a new piece; characters over `TALL` (1.3) x its usual height
+    do not count for its bottom and top, since the box of a symbol from
+    another font can be almost twice as tall as the letters'; medians
+    over all characters were tried and changed the row gaps of tables
+    of long cells). A table whose lines are turned (landscape page;
     `Line.angle` from pdfium, clockwise) is turned first, with its
     rules; lines turned another way (a page footer) are dropped. Rules =
     thin long paths, segments at one height joined. Notes = last lines
@@ -34,10 +38,28 @@ of the text and tables.
     > usual + 0.25 height), if a rule lies in it, or always when all
     gaps are alike; then a row is split per line when its columns have
     the same lines or >= 70% of its lines have a first-column piece and
-    another piece, else at each block of first-column lines when there
-    are two or more. Header = rows above the first rule across >= 70%
-    of the table with pieces in >= 2 columns above it; without such a
-    rule, the leading rows whose pieces are all bold (`bold_header`:
+    another piece, else at its lines of values (`value_rows`), else at
+    each block of first-column lines when there are two or more.
+    `value_rows` (three or more columns): a line starts a row when it
+    has values (`is_value`: digits with few letters, "ref", a dash) in
+    two or more columns after the first, at least half as many as the
+    line with the most and in half of its own pieces; not when it goes
+    on the cells above it (an open bracket, "±" or "to" at their end)
+    or has no label and only values in brackets (an interval under its
+    estimate). A label alone on a line starts a row (a group row) or
+    goes on the label above it: by the wider gap, else the indent, else
+    a capital letter. Not used when more lines have a label and cells
+    without being such a row (a table of words or lists). Without this, a header set wider apart made the
+    gaps of two kinds and joined the rows of the body. Using it before
+    the 70% rule was tried and left out (more tables worse than better),
+    as were taking the usual gap from the body only (more cells that the
+    XML does not have). Header = rows above the first rule across >= 70%
+    of the table with pieces in >= 2 columns above it, unless more
+    lines lie above it than below it and more than `HEADER_LINES` (3):
+    then it is the rule under the table, and the header has none (a
+    short rule under a heading over some columns is not used: tried and
+    left out, as was adding up short rules at one height); without such
+    a rule, the leading rows whose pieces are all bold (`bold_header`:
     the second and later with pieces in >= 2 columns, and a row that is
     not all bold after them; one such row is kept whole, so a heading
     of two lines is not split into a header and a body row; a piece is
@@ -55,9 +77,9 @@ of the text and tables.
     (as many tables worse as better). A later part ("Table 2 (continued)") without its own header
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
-    (evaluation/tables_vs_xml.py): 127 of 130 tables; XML body cells
-    with the same text 75%, also same heading and row label 61%,
-    inside a larger PDF cell 13%. The development PDFs (2023 sample)
+    (evaluation/tables_vs_xml.py): 128 of 130 tables; XML body cells
+    with the same text 81%, also same heading and row label 64%,
+    inside a larger PDF cell 8%. The development PDFs (2023 sample)
     and their XML are measured the same way for each change.
   - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in
     a tagged PDF (PdfDoc.tagged), the structure tree's Table > TR >

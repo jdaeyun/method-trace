@@ -47,13 +47,13 @@ Shares per paper (median and mean over papers), then pooled over words.
 | body_precision | running text of the PDF found in the XML text | 0.978 | 0.959 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.968 |
 | headings_found | XML section headings that are PDF headings too | 0.941 | 0.866 |
-| part_agreement | words found in both with the same part | 0.860 | 0.749 |
+| part_agreement | words found in both with the same part | 0.860 | 0.750 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
 | methods | 0.843 | 0.810 |
 | results | 0.936 | 0.747 |
-| back matter | 0.678 | 0.334 |
+| back matter | 0.679 | 0.334 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
@@ -91,10 +91,18 @@ disagreement is about where a part starts and ends:
 | measure | count | share |
 |---|---|---|
 | XML tables found in the PDF (by caption number) | 1552 of 1630 | 95% |
-| XML body cells with the same text in a PDF cell of that table | 76945 of 103348 | 74% |
-| ... with the same column heading and row label too | 45026 | 44% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 18174 | 18% |
-| PDF body cells that are no XML cell of that table | 11780 of 94275 | 12% |
+| XML body cells with the same text in a PDF cell of that table | 88479 of 103348 | 86% |
+| ... with the same column heading and row label too | 50679 | 49% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 6600 | 6% |
+| PDF body cells that are no XML cell of that table | 10927 of 106341 | 10% |
+| Minus before a number, lost in the PDF cell with the same text | 608 of 3666 | 17% |
+| Plus-minus sign, lost in the PDF cell with the same text | 350 of 3577 | 10% |
+
+The comparison of texts leaves out signs, so lost signs are counted on
+their own. They come from a few PDFs whose font does not say which sign
+a character is: "-0.67" is read as "0.67". papers.csv counts such
+characters for each PDF (`qc_lost_signs`); check the values of a paper
+where it is not 0.
 
 Cell texts are mostly found, but the column heading of a cell is often
 not the same: the PDF header may lack upper header rows (a heading that

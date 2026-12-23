@@ -61,6 +61,9 @@ when a paper looks wrong.
   (Elsevier mmc1.xml) and images are not read (a PRISMA flow diagram
   given only as an image is missed). The measured accuracy of PRISMA
   and ENTREQ is from the text alone.
+- In some PDFs a minus, plus-minus or comparison sign has no usable
+  Unicode value: the number is read without it ("0.67" for "-0.67").
+  papers.csv counts them (qc_lost_signs); they are not restored.
 - PDF tables without a caption and without rules, and captionless
   tables when `pdf_reading.captionless_tables` is off (except the part
   of a table continued at the top of the next page), are neither

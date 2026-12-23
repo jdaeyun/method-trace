@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from batch import PAPER_COLUMNS, batch  # noqa: E402
 from make_pdf import _write, make_pdf  # noqa: E402
-from pdf_quality import (QC_COLUMNS, _odd, qc_reasons, qc_row,  # noqa: E402
+from pdf_quality import (QC_COLUMNS, _lost_signs, _odd, qc_reasons, qc_row,  # noqa: E402
                          table_quality, text_quality)
 
 PROFILE = ROOT / "config/profiles/thematic_synthesis.yaml"
@@ -69,6 +69,32 @@ check("tables not rebuilt count only when the profile reads tables",
       qc_reasons(GOOD, tables=4, failed=3) == []
       and qc_reasons(GOOD, tables=4, failed=3, use_tables=True)
       == ["tables not rebuilt (3 of 4 without a grid)"])
+check("lost signs count only when the profile reads tables",
+      qc_reasons(dict(GOOD, lost_signs=5)) == []
+      and qc_reasons(dict(GOOD, lost_signs=4), use_tables=True) == []
+      and qc_reasons(dict(GOOD, lost_signs=5), use_tables=True)[0].startswith("signs not read"))
+
+
+class FakeText:
+    """A text page of pdfium: its characters as codes."""
+    def __init__(self, text):
+        self.raw = text
+
+
+class FakeRaw:
+    @staticmethod
+    def FPDFText_GetUnicode(text, k):
+        return ord(text[k])
+
+
+def lost(text, bad=()):
+    return _lost_signs(FakeText(text), len(text), {k for k, c in enumerate(text) if c in bad}, FakeRaw)
+
+
+check("lost signs: an unreadable character before a number, not a line end or a letter",
+      lost("a \x010.5 \x04 2.1 [\x01.35]") == 3 and lost("in\r\n2020 -0.5") == 0
+      and lost("x\x012 \x01 a") == 0 and lost("P \x02 0.05", bad="\x02") == 1
+      and lost("non\x02 5") == 0)
 check("one failed table is not enough",
       qc_reasons(GOOD, tables=1, failed=1, use_tables=True) == [])
 check("odd characters: private use, U+FFFD and control, not BREAK",

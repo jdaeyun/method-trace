@@ -101,7 +101,14 @@ the corpus scripts write store such text as text, not as a formula.
   word with each letter moved 3 on ("wkh", "ri") are 10% or more of
   the common words (a font whose codes are off: no odd character, no
   Unicode error). The profiles' rules are written for English papers.
-  No check-set PDF has either reason.
+  No check-set PDF has either reason. qc_lost_signs counts the
+  characters without a usable Unicode value right before a number: a
+  minus, plus-minus or "at least" sign from a font that does not say
+  which sign it is, so that "-0.67" is read as "0.67". Five or more
+  (`MIN_LOST_SIGNS`) are a reason ("signs not read"), under the same
+  condition as "tables not rebuilt": only when table cells or values
+  are used. The sign itself is not restored, and a sign read as another
+  character is not seen.
   `--tables` (for later profiles
   that read values from tables, e.g. I² in a meta-analysis or the
   protocol table of a target trial emulation) writes tables.csv: one

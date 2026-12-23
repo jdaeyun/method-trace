@@ -21,10 +21,14 @@ each column of a row), so the grid is rebuilt from positions only:
   each line is a row (tables of short cells).
   A row whose columns all have the same lines, or whose lines nearly
   all have a piece in the first column and in another column, is split
-  into one row per line (short rows that are not spaced apart).
+  into one row per line (short rows that are not spaced apart). Else a
+  row with several lines of values (numbers in two or more columns) is
+  split at these lines (value_rows).
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
-  title line alone does not count); without such a rule, the leading
+  title line alone does not count; and with no more lines above it than
+  below it: the rule under the table is not the header's); without
+  such a rule, the leading
   rows that are all bold (pieces with bold=True, a body row after
   them: bold_header; one bold row of two lines stays one header row);
   else the first row.
@@ -37,6 +41,7 @@ row without a first-column cell has an empty row label.
 
 Standard library only.
 """
+import re
 
 NOTE_SHARE = 0.6     # a last line this wide (share of the table width) over 2+ columns is a note
 RIVER_SHARE = 0.02   # x positions covered by at most this share of the pieces can be a gap
@@ -46,6 +51,13 @@ SAME_LINE = 0.35     # baselines within this many heights are one line
 OVERLAP = 0.3        # pieces overlapping by more than this many heights are one band
 FULL_RULE = 0.7      # a rule over this share of the table's width can end the header
 SPAN_SHARE = 0.4     # a line of one piece this wide (share of the table width) does not set columns
+HEADER_LINES = 3     # a header of more lines than this has at least as many lines below it
+INDENT = 0.3         # first-column pieces this many heights apart are indented differently
+WIDER = 0.2          # a gap this many heights wider than another is wider
+# A cell with a value: no letters but a digit, or a mark for none
+VALUE = re.compile(r"[^\W\d_]*[^A-Za-z]*\d[^A-Za-z]*|ref\.?|reference|ns|n/?a|nr|[-\u2013\u2014]", re.I)
+# A cell that goes on in the next line ("28.8 (24.8 to", "12 \u00b1")
+GOES_ON = re.compile(r"(?:[\u00b1/,\u2013\ufffe]|\bto)$")
 DENSE_SHARE = 0.7    # share of a row's lines with a first-column piece and another piece
 
 
@@ -151,17 +163,105 @@ def _row_groups(pieces, size, rules, cols=()):
     first_rule = None
     for k, share in ruled:
         above = [p for band in bands[:k + 1] for p in band[2]]
-        if share >= FULL_RULE and len({_span(p, cols)[0] for p in above}) >= min(2, len(cols)):
+        if share < FULL_RULE:
+            continue
+        # more lines above it than below it: the rule under the table
+        # (the rules further down are no header rules either)
+        n_above = len(_lines(above, size))
+        if n_above > max(HEADER_LINES,
+                         len(_lines([p for band in bands[k + 1:] for p in band[2]], size))):
+            break
+        if len({_span(p, cols)[0] for p in above}) >= min(2, len(cols)):
             first_rule = bands[k][1]
             break
     return rows, first_rule
+
+
+def is_value(text):
+    """Whether a piece is a value: numbers and signs, at most a few
+    letters ("12 kg"), or a mark such as "ref" or a dash."""
+    text = text.strip()
+    if VALUE.fullmatch(text):
+        return True
+    letters = sum(c.isalpha() for c in text)
+    digits = sum(c.isdigit() for c in text)
+    return digits > 0 and letters <= (letters + digits) / 3
+
+
+def value_rows(lines, cols, size):
+    """Lines not spaced apart, cut into rows at the lines of values: a
+    line with values in two or more columns after the first (and at least
+    half as many as the line with the most, and half of its pieces)
+    starts a row. Not a line that goes on cells of the line above (an
+    open bracket, "\u00b1" or "to" at their end), nor one without a label
+    whose values are all in brackets (an interval under its estimate).
+    The other lines belong to the row above, but a line with a label
+    only may be a group row, or start the label of the row below
+    (_starts_row). None if fewer than two lines start a row, or fewer
+    than there are other lines with a label and cells."""
+    found, goes_on = [], {}
+    for line in lines:
+        rest = [p for p in line if _span(p, cols)[0] > 1]
+        values = [p["text"].strip() for p in rest if is_value(p["text"])]
+        carried = 0
+        for p in line:
+            col, text = _span(p, cols)[0], p["text"].strip()
+            is_open = goes_on.get(col, (False, 0))
+            carried += col > 1 and is_open[0]
+            depth = max(0, is_open[1] + sum(text.count(c) for c in "([")
+                        - sum(text.count(c) for c in ")]"))
+            goes_on[col] = (depth > 0 or bool(GOES_ON.search(text)), depth)
+        label = [p for p in line if _span(p, cols)[0] == 1]
+        in_brackets = not label and all(v[:1] in "([" for v in values)
+        found.append(dict(line=line, label=min(label, key=lambda p: p["left"]) if label else None,
+                          rest=len(rest), values=len(values),
+                          own=not in_brackets and carried < max(1, 0.5 * len(rest))))
+    most = max(f["values"] for f in found)
+    starts = [f["own"] and f["values"] >= max(2, 0.5 * most) and f["values"] >= 0.5 * f["rest"]
+              for f in found]
+    # rows with a label and other cells, but not of values: not a table of values
+    others = sum(bool(f["label"]) and f["rest"] > 0 and not s for f, s in zip(found, starts))
+    if sum(starts) < max(2, others):
+        return None
+    rows = []
+    for k, f in enumerate(found):
+        if not rows or starts[k] or (f["label"] and not f["rest"] and _starts_row(found, k, size)):
+            rows.append([])
+        rows[-1] += f["line"]
+    return rows
+
+
+def _starts_row(found, k, size):
+    """Whether line k of value_rows, a label without other cells, starts
+    a row (a group row, "Age group") rather than going on the label
+    above it. By the wider gap, else the indent (a label goes on
+    indented; the rows of a group are indented under its name), else a
+    capital letter."""
+    def edge(n, side, pick):
+        return pick(p[side] for p in found[n]["line"])
+    own = found[k]["label"]
+    above = edge(k - 1, "bottom", min) - own["top"]
+    below = own["bottom"] - edge(k + 1, "top", max) if k + 1 < len(found) else above
+    if abs(above - below) > WIDER * size:
+        return above > below
+    before = next((f["label"] for f in reversed(found[:k]) if f["label"]), None)
+    after = next((f["label"] for f in found[k + 1:] if f["label"]), None)
+    indent = INDENT * size
+    if before and own["left"] - before["left"] > indent:
+        return False
+    if after and after["left"] - own["left"] > indent:
+        return True
+    if before and before["left"] - own["left"] > indent:
+        return True
+    return own["text"].strip()[:1].isupper()
 
 
 def _split_aligned(row, cols, size):
     """A row that holds several rows not spaced apart, split: one row per
     line when its columns all have the same lines (same baselines), or
     when most of its lines (DENSE_SHARE) have a piece in the first column
-    and a piece in another column (a list of short cells); else a new
+    and a piece in another column (a list of short cells); else at the
+    lines of values, if there are two or more (value_rows); else a new
     row at each block of lines with a first-column piece, when there are
     two or more blocks (long cells that run over several lines)."""
     lines = _lines(row, size)
@@ -176,6 +276,10 @@ def _split_aligned(row, cols, size):
     if (len(lines) >= 3 and with_first >= DENSE_SHARE * len(lines)
             and with_other >= DENSE_SHARE * len(lines)):
         return lines
+    if len(cols) >= 3:
+        rows = value_rows(lines, cols, size)
+        if rows:
+            return rows
     # two or more separate blocks of the first column (a label, lines
     # without one, another label): a new row starts at each block
     starts = [k for k, f in enumerate(first) if 1 in f and (k == 0 or 1 not in first[k - 1])]

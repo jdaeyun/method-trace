@@ -348,11 +348,13 @@ The output folder gets:
   goes on). For PDFs it also has QC columns: `qc` (ok / check),
   `qc_reasons`, and the numbers behind them (share of private-use or
   control characters, share of characters without a Unicode map, share
-  of pages that are pictures without text, characters per page, tables
+  of pages that are pictures without text, characters per page, signs
+  before numbers that could not be read, tables
   found and tables whose grid could not be rebuilt);
 - `qc_review.csv`: the papers to check by hand: PDFs whose QC numbers
   pass a limit (no text layer, scanned pages, little text, garbled
-  text; tables not rebuilt only for profiles that read table cells) and
+  text; tables not rebuilt and signs not read, such as a minus before a
+  number, only for profiles that read table cells) and
   files that could not be read. These papers are still read and are in
   the other files as usual. The limits are tuning numbers, not measured
   error rates;
@@ -410,10 +412,10 @@ The output folder gets:
   `run.py --tables CELLS.csv` does the same for one paper.
 
   How well PDF tables are rebuilt was measured against the XML of the
-  same 44 papers (`evaluation/tables_vs_xml.py`): 127 of 130 tables
-  found; of the XML body cells in them, 75% have a PDF cell with the
-  same text and 61% also have the same column heading and row label;
-  13% are inside a larger PDF cell (cells or rows joined). Tables whose
+  same 44 papers (`evaluation/tables_vs_xml.py`): 128 of 130 tables
+  found; of the XML body cells in them, 81% have a PDF cell with the
+  same text and 64% also have the same column heading and row label;
+  8% are inside a larger PDF cell (cells or rows joined). Tables whose
   text is a picture are not read.
 
   How tables are matched is set in the profile with `table_text`.

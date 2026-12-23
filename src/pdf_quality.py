@@ -13,6 +13,12 @@ were set on made-up PDFs and on the spread of the check sets.
   Unicode map often gives these).
 - unmapped_chars: share of the characters that pdfium reports as having
   no Unicode mapping (FPDFText_HasUnicodeMapError).
+- lost_signs: characters without a usable Unicode value (as in the two
+  numbers above) right before a number ("?0.67"): a minus, plus-minus or
+  "at least" sign from a font that does not say which sign it is. They
+  are few among all characters, but the value read is wrong ("0.67" for
+  "-0.67"). A sign read as another character (a "$" for a "at least"
+  sign) is not seen.
 - image_pages: share of the pages with almost no text (fewer than
   MIN_PAGE_CHARS visible characters) and pictures over half the page,
   together (an old scan may be stored as a few strips): scanned pages.
@@ -50,10 +56,12 @@ MIN_WORDS = 500          # fewer words: no language check
 MIN_ENGLISH = 0.05       # a smaller share of common English words: not in English?
 MAX_SHIFTED = 0.1        # more shifted words per common word: garbled
 WORD = re.compile(r"[^\W\d_]+")
+SIGNED = re.compile(r"\s?\.?\d")
+MIN_LOST_SIGNS = 5       # this many unreadable signs before numbers: values are not reliable
 MIN_CHARS_PER_PAGE = 300
 MIN_TABLES, TABLES_FAILED_SHARE = 2, 0.5
 QC_COLUMNS = ["qc", "qc_reasons", "qc_odd_chars", "qc_unmapped_chars", "qc_image_pages",
-              "qc_chars_per_page", "qc_english_words", "qc_shifted_words", "qc_tables",
+              "qc_chars_per_page", "qc_english_words", "qc_shifted_words", "qc_lost_signs", "qc_tables",
               "qc_tables_failed"]
 # BREAK (U+FFFE, a line-end hyphen in pdfium's text) and 0x02 (the same in
 # its character list) are not odd
@@ -74,7 +82,7 @@ def text_quality(path):
     import pypdfium2.raw as raw
     with opened(path) as doc:
         pages = len(doc)
-        chars = odd = unmapped = counted = image_pages = words = common = shifted = 0
+        chars = odd = unmapped = counted = image_pages = words = common = shifted = lost = 0
         for n in range(pages):
             page = doc.page(n)
             textpage = doc.textpage(n)
@@ -84,8 +92,9 @@ def text_quality(path):
             odd += sum(_odd(ch) for ch in visible)
             total = textpage.count_chars()
             counted += total
-            unmapped += sum(bool(raw.FPDFText_HasUnicodeMapError(textpage.raw, k))
-                            for k in range(total))
+            bad = [k for k in range(total) if raw.FPDFText_HasUnicodeMapError(textpage.raw, k)]
+            unmapped += len(bad)
+            lost += _lost_signs(textpage, total, set(bad), raw)
             if len(visible) < MIN_PAGE_CHARS and _has_page_picture(page, raw):
                 image_pages += 1
             for w in WORD.findall(text.lower()):
@@ -97,8 +106,27 @@ def text_quality(path):
                     shifted_words=shifted / common if common else float(shifted > 0),
                     odd_chars=odd / chars if chars else 0.0,
                     unmapped_chars=unmapped / counted if counted else 0.0,
+                    lost_signs=lost,
                     image_pages=image_pages / pages if pages else 0.0,
                     chars_per_page=chars / pages if pages else 0.0)
+
+
+def _lost_signs(textpage, total, bad, raw):
+    """How many characters without a usable Unicode value (bad: their
+    indices in pdfium's list; or _odd) stand right before a number, with
+    at most a space or a decimal point between, and not after a letter
+    (an odd letter or a bullet inside a word is no sign)."""
+    def char(k):
+        code = raw.FPDFText_GetUnicode(textpage.raw, k) if 0 <= k < total else 0
+        return chr(code) if code else ""
+    found = 0
+    for k in range(total):
+        if char(k).isspace() or (k not in bad and not (char(k) and _odd(char(k)))):
+            continue  # line ends are control characters too
+        after = "".join(char(n) for n in range(k + 1, k + 4))
+        if SIGNED.match(after) and not char(k - 1).isalpha():
+            found += 1
+    return found
 
 
 def _has_page_picture(page, raw):
@@ -135,7 +163,8 @@ def table_quality(tables):
 
 def qc_reasons(text, tables=0, failed=0, use_tables=False):
     """Reasons to check a PDF by hand (a list; empty if none). Tables that
-    were not rebuilt are a reason only when the profile reads table cells
+    were not rebuilt, and signs lost before numbers, are a reason only
+    when the profile reads table cells or values are asked for
     (use_tables): on the check sets 23 of 194 PDFs have such tables
     (mostly "continued" parts), which do not matter to a profile that
     does not count tables."""
@@ -158,6 +187,9 @@ def qc_reasons(text, tables=0, failed=0, use_tables=False):
                            "as many shifted common words as common words)")
         elif text["english_words"] < MIN_ENGLISH:
             reasons.append(f"not in English? ({text['english_words']:.1%} common English words)")
+    if use_tables and text.get("lost_signs", 0) >= MIN_LOST_SIGNS:
+        reasons.append(f"signs not read ({text['lost_signs']} unreadable characters before "
+                       "numbers, such as a minus)")
     if use_tables and tables >= MIN_TABLES and failed >= TABLES_FAILED_SHARE * tables:
         reasons.append(f"tables not rebuilt ({failed} of {tables} without a grid)")
     return reasons
@@ -177,4 +209,5 @@ def qc_row(path, tables=(), use_tables=False, text=None):
                 qc_chars_per_page=f"{text['chars_per_page']:.0f}",
                 qc_english_words=f"{text.get('english_words', 0.0):.3f}",
                 qc_shifted_words=f"{text.get('shifted_words', 0.0):.3f}",
+                qc_lost_signs=text.get("lost_signs", 0),
                 qc_tables=n, qc_tables_failed=failed)

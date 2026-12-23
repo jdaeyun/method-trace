@@ -131,6 +131,18 @@ unknown before the first heading that sets a part (see `section_part`):
   (`last_headings`, `ENDED_PARTS`): a table column may be called
   "References" too. "Reference" alone counts only if the next line
   starts an entry ("1.", "Li YT, Chang WH.").
+- A reference list without a heading the reader knows (Wiley prints
+  none; "Referencias"; a sign before the word) starts at its first entry
+  (`reference_list_start`): after the last common heading of a body
+  part, at least `LIST_ENTRIES` (5) entries numbered 1, 2, 3, ... ("[1]",
+  "(1)", "1."; one number at a time may be missing), at most
+  `ENTRY_LINES` (15) lines each, of which `YEARS_SHARE` (70%) name a
+  year. Not if a heading of the list comes later, nor on page 1 of a
+  longer PDF (a letter may print its references there and go on).
+- "Open access" on page 1 of a PDF of at most `SHORT_PAPER` (3) pages,
+  before any part, is a label over the title and starts no back matter
+  (`OPEN_ACCESS`). In longer papers it does: what follows is the box of
+  editors and dates, and the abstract or the introduction ends it.
 - "STAR Methods" and "Method details" (Cell Press) are common names of
   the Methods; "STAR Methods" also ends the reference list it is
   printed after (`LATE_METHODS`).

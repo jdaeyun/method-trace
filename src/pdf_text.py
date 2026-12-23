@@ -678,6 +678,43 @@ _AFTER_REFERENCES = re.compile(
 REFERENCE_ENTRY = re.compile(r"^\[?\d{1,3}[.\])]\s*[A-Z][\w'’-]+,?\s+[A-Z]{1,3}\b")
 
 
+# The start of an entry in a numbered list: "[1] a) M. A. Pena, ...",
+# "(1) Green, M. A.; ...", "1. World Health Organization. ..."
+_LIST_ENTRY = re.compile(r"^(?:\[(\d{1,3})\]|\((\d{1,3})\)|(\d{1,3})[.)])\s*(?:a\)\s*)?[^\W\d_a-z]")
+_YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
+LIST_ENTRIES = 5       # fewer entries than this: not a reference list
+ENTRY_LINES = 15       # an entry has at most this many lines
+YEARS_SHARE = 0.7      # the share of the entries that name a year
+
+
+def reference_list_start(flat, after):
+    """The index of the first entry of a reference list without a heading
+    the reader knows (Wiley prints none; "Referencias"): entries numbered
+    1, 2, 3, ... of which most name a year, after the line `after`. A
+    number may be missing (a label lost by the reader). None if there is
+    no such list."""
+    starts = [(k, int(next(filter(None, m.groups())))) for k, (_, line) in enumerate(flat)
+              if k > after for m in [_LIST_ENTRY.match(line)] if m]
+    for first, (k, number) in enumerate(starts):
+        if number != 1:
+            continue
+        chain = [(k, 1)]
+        for j, n in starts[first + 1:]:
+            if j - chain[-1][0] > 2 * ENTRY_LINES:
+                break
+            step = n - chain[-1][1]
+            if step in (1, 2) and j - chain[-1][0] <= step * ENTRY_LINES:
+                chain.append((j, n))
+        if len(chain) < LIST_ENTRIES:
+            continue
+        ends = [j for j, _ in chain[1:]] + [chain[-1][0] + 3]
+        dated = sum(any(_YEAR.search(line) for _, line in flat[j:end])
+                    for (j, _), end in zip(chain, ends))
+        if dated >= YEARS_SHARE * len(chain):
+            return k
+    return None
+
+
 def back_matter_after_references(line):
     """The heading of a back-matter statement that starts this line, or
     None."""
@@ -685,6 +722,12 @@ def back_matter_after_references(line):
     if m and common_part(m.group("title").rstrip(".: ")) == "back_matter":
         return m.group(1)
     return None
+
+
+# "Open access" printed over the title of the paper: a label, not the back
+# matter. In a longer paper the abstract or the introduction ends it.
+OPEN_ACCESS = re.compile(r"^open\s+access$", re.I)
+SHORT_PAPER = 3         # pages
 
 
 def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
@@ -773,6 +816,11 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
         flat, flat_styles = join_heading_lines(flat, flat_styles)
     part_lines = part_heading_lines(flat, flat_styles) if styled else {}
     last_body, last_refs = last_headings(flat)
+    unheaded_refs = reference_list_start(flat, last_body)
+    if unheaded_refs is not None and (
+            unheaded_refs < last_refs           # the heading of the list comes later
+            or (flat[unheaded_refs][0] == 1 and len(pages) > 1)):   # so does the text
+        unheaded_refs = None
     chain = None
     if (pdf_reading or {}).get("heading_numbers"):
         chain = heading_chain(flat, flat_styles, styled, len(pages))
@@ -825,6 +873,13 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
             section = "References"
             buffer, marks = line, [(0, page)]
             continue
+        elif i == unheaded_refs:
+            # a reference list without a heading we know
+            flush()
+            in_references, part, resume = True, "references", None
+            section = "References"
+            buffer, marks = line, [(0, page)]
+            continue
         else:
             numbered, list_heading = numbered_line(line, i, chain, top, list_top, part)
             heading, is_refs = starts_section(line, next_line, page, flat_styles[i], numbered,
@@ -873,7 +928,10 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                         top = numbered[0][0]
                     title = numbered[1] if numbered else line
                     before = part
-                    part = part_after_heading(title, part, numbered, new_top, i, page, part_lines)
+                    if not (part == "unknown" and page == 1 and len(pages) <= SHORT_PAPER
+                            and OPEN_ACCESS.match(title)):
+                        part = part_after_heading(title, part, numbered, new_top, i, page,
+                                                  part_lines)
                     named = common_part(title)
                     if (named == "back_matter" and before in INTERRUPTED_PARTS
                             and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):

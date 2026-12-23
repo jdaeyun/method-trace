@@ -56,6 +56,14 @@ into sentences with page numbers.
   are common breaks inside one word (inter-views, de-scriptive).
 - A small number right after a period is a superscript citation and ends
   the sentence ("Dedoose.35 Synthesis of findings").
+- Sentence ends (`pdf_text.split_sentences`, also used by the XML
+  reader): not inside a parenthesis or a square bracket opened at most
+  120 characters before ("(QSR International Pty Ltd. Version 12)",
+  "[A review of 17 cases. Author's transl]"), not after an
+  abbreviation, and not after one letter (an initial: "J. A. Smith",
+  "Smith J. A trial"), unless that letter is a capital after a word in
+  lower case and the next word is one that starts sentences
+  (`OPENING_WORDS`: "in group A. The others", "hepatitis B. Most").
 
 ## Parts and sections
 
@@ -108,12 +116,17 @@ unknown before the first heading that sets a part (see `section_part`):
   the largest size with >= 15% of characters in long lines.
   Captions ("Table N", "Figure N", "Fig. N" + ".", ":", "|", capital,
   "continued" or line end, at the start of a block; "Table 1 shows"
-  is not one). Table = lines after a table caption in reading order
+  is not one; N may be a Roman numeral, "Table I", or carry a letter,
+  "Table e1", "eTable 2"). Table = lines after a table caption in reading order
   until the running text resumes (two prose lines, a prose line that
   ends a sentence, "...:" + prose), a common heading of running-text
   size ("Results", "3 RESULTS"), a numbered heading with a dot or
   "|", a "Box N" line (boxes stay running text, as in XML) or the
-  next caption. Figure =
+  next caption. In a tagged PDF a line that looks like running text
+  (a long cell of quotes) stays in the table when TAG_COVER of its
+  letters, and of the lines taken so far, are in the same tagged
+  table (`same_tagged_table`; a tagged table holding more than 60% of
+  the page's letters is not trusted, `TAGGED_PAGE_SHARE`). Figure =
   text inside drawings / pictures on a page with a figure caption
   (not text boxes: >= 3 prose lines or a "Box N" line; not page
   backgrounds). Blocks (cells): a gap > 1 height and > 2.5 x the
@@ -247,8 +260,8 @@ unknown before the first heading that sets a part (see `section_part`):
   Methods).
 - The PDF's outline (bookmarks, `outline_titles`), when it has
   one: a line equal to an outline title (letters and digits), on
-  that title's page if known, not numbered and not in the
-  running-text style, is a heading even if the line before did
+  that title's page if known, and not in the running-text style, is
+  a heading even if the line before did
   not end a sentence (a heading stored between the lines of a
   paragraph: "Methods/design"). Its part follows the usual rules.
   On the check sets 2 cells
@@ -256,7 +269,8 @@ unknown before the first heading that sets a part (see `section_part`):
   gives the same use error; one unannotated paper now has its
   Methods), 34 rows, mostly headings no longer glued to
   sentences. About two thirds of the check-set PDFs have an
-  outline.
+  outline. A numbered title or line ("2.1 Study design") is matched
+  with its number and without it.
 
 ## Opt-in reading options (`pdf_reading`)
 
@@ -317,7 +331,8 @@ all off by default).
   pdf_layout `xy_order`): applied to the kept lines
   of each page (after floats are taken out). Top and bottom bands
   of <= 3 lines set apart by a gap of 0.5 x the median line size
-  stay before / after the rest as pdfium put them (a heading at
+  are not cut: the top band goes first and the bottom band last,
+  each in pdfium's order, wherever pdfium put them (a heading at
   the top of a page is not a header). A region is cut down at its
   widest gap between columns (>= 0.5 x size, no line crossing;
   always preferred), else across at its widest row gap (>= 0.2 x
@@ -366,7 +381,10 @@ all off by default).
   most link texts are numbers): each name gives its number, the
   last number after cite / ref / bib / CR / CIT / R / B ("link_CR12",
   "...indd:R7:1961"; a single R or B only with no letter before
-  it: "chapter3" has no number). Otherwise a destination with a point gives
+  it: "chapter3" has no number); when fewer than LINK_AGREEMENT of
+  those numbers agree with the link texts (ids one or two off the
+  entries' numbers), the entries at the points are tried as below.
+  Otherwise a destination with a point gives
   the entry starting at the nearest line at or just below it in
   its column (x - 15 to x + 40), up to the next entry that is a
   destination or 8 lines. Check (LINK_AGREEMENT 0.8): the share

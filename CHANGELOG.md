@@ -7,6 +7,29 @@ versions.
 
 ## Unreleased
 
+- Sentences (PDF and XML): a period inside square brackets no longer
+  ends a sentence ("[A review of 17 cases. Author's transl]"); one
+  capital letter after a word in lower case ends a sentence when a
+  word that starts sentences follows ("in group A. The others").
+- PDF reading: captions
+  numbered with Roman numerals or an e ("Table IV", "Table e1",
+  "eTable 2") are found; a numbered line matches the PDF's outline
+  with or without its number; in a tagged PDF, long table cells that
+  look like running text stay in the table. No cell of the bundled
+  profiles changed on the check sets.
+- PDF links (`pdf_reading.link_citations`): in a numbered list whose
+  destination names carry other numbers than the entries, the entries
+  at the destinations' points are tried (with the same agreement
+  check).
+- XY-cut reading order: the top band of a page goes first and the
+  bottom band last, by their place on the page (a footer that pdfium
+  lists first no longer starts the page).
+- QC: a scanned page stored as several picture strips counts as a
+  picture page.
+- tables_vs_xml.py matches tables numbered "Table e1" or in Roman
+  numerals.
+- Code: the rules of a page are read once for its tables; the section
+  before a table row read as a heading is kept as the loop goes.
 - PDF tables: the pieces of a cell are joined line by line, left to
   right (a raised capital or superscript no longer puts the right piece
   first); one bold header row of two lines stays one header row; a

@@ -81,7 +81,7 @@ NOT_HEADING_END = {"and", "or", "of", "the", "a", "an", "in", "on", "for", "to",
                    "had", "not", "than", "but", "their", "our", "this", "these",
                    "those", "each", "such"}
 # Start of a table or figure caption
-CAPTION = re.compile(r"^(Table|TABLE|Figure|FIGURE|Fig\.)\s*([A-Z]?\d+)\b")
+CAPTION = re.compile(r"^(e?Table|TABLE|e?Figure|FIGURE|Fig\.)\s*((?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))\b")
 # A small number right after the period is a citation in superscript ("Dedoose.35")
 # (or, in XML, a number in brackets: "Rayyan.[3] Two reviewers")
 # Superscript digits (pdf_reading.superscripts) may also be groups with a
@@ -427,19 +427,40 @@ def numbered_chain(flat, flat_styles, styled, end):
 
 
 def in_open_bracket(segment):
-    """True if segment ends inside a parenthesis opened at most 120
-    characters before its end ("(QSR International Pty Ltd. Version 12)").
-    The limit keeps a bracket that is never closed from joining many
-    sentences. (v0.38)"""
-    depth, last_open = 0, -1
-    for idx, ch in enumerate(segment):
-        if ch == "(":
-            if depth == 0:
-                last_open = idx
-            depth += 1
-        elif ch == ")" and depth > 0:
-            depth -= 1
-    return depth > 0 and (len(segment) - last_open) <= 120
+    """True if segment ends inside a parenthesis or square bracket
+    opened at most 120 characters before its end ("(QSR International
+    Pty Ltd. Version 12)", "[e.g. Smith et al. 2020]"). The limit keeps
+    a bracket that is never closed from joining many sentences. (v0.38)"""
+    for opening, closing in ("()", "[]"):
+        depth, last_open = 0, -1
+        for idx, ch in enumerate(segment):
+            if ch == opening:
+                if depth == 0:
+                    last_open = idx
+                depth += 1
+            elif ch == closing and depth > 0:
+                depth -= 1
+        if depth > 0 and (len(segment) - last_open) <= 120:
+            return True
+    return False
+
+
+# words that often start a sentence and are not a name
+OPENING_WORDS = {"the", "this", "these", "those", "that", "we", "in", "an", "all",
+                 "of", "for", "it", "its", "there", "our", "each", "no", "most",
+                 "both", "after", "before", "data", "patients", "participants"}
+
+
+def label_ends(before, after):
+    """Whether a sentence ends at a capital letter after a word in lower
+    case ("in group A. The ...", "hepatitis B. Most ..."): the next word
+    is one that starts sentences. Otherwise one capital letter is taken
+    for an initial ("thank J. Smith", "Smith J. A trial")."""
+    following = after.split()[:1]
+    return (len(before) >= 2 and re.fullmatch(r"[A-Z]\.?", before[-1]) is not None
+            and re.fullmatch(r"[a-z][a-z-]+", before[-2]) is not None
+            and bool(following) and following[0].lower() in OPENING_WORDS
+            and following[0][:1].isupper())
 
 
 def split_sentences(text):
@@ -452,7 +473,8 @@ def split_sentences(text):
         before = segment.split()
         # "(e.g." and "(Fig." are abbreviations too
         last = before[-1].lower().lstrip("(\"'[‘“").rstrip(".") if before else ""
-        if last in ABBREVIATIONS or re.fullmatch(r"[a-z]", last):
+        if last in ABBREVIATIONS or (re.fullmatch(r"[a-z]", last)
+                                     and not label_ends(before, text[m.end():])):
             continue
         sentences.append((start, text[start:m.end()].strip()))
         start = m.end()
@@ -842,7 +864,7 @@ def add_link_citations(path, out):
             s["link_targets"] = {c[0]: targets[c[0]] for c in s["link_cites"]}
 
 
-TABLE_NUMBER_LABEL = re.compile(r"^(?:Table|TABLE)\s*([A-Z]?\d+)")
+TABLE_NUMBER_LABEL = re.compile(r"^(?:e?Table|TABLE)\s*((?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))")
 
 
 def table_rows(floats, vocab):
@@ -994,14 +1016,18 @@ def outline_titles(path):
     try:
         with opened(path) as doc:   # freed now, not at garbage collection
             for item in doc.pdf.get_toc():
-                key = outline_key(item.get_title() or "")
-                if len(key) < 4:
-                    continue
+                title = (item.get_title() or "").strip()
+                m = NUMBERED.match(title)
                 dest = item.get_dest()
                 index = dest.get_index() if dest is not None else None
-                pages = titles.setdefault(key, set())
-                if index is not None:
-                    pages.add(index + 1)
+                # a numbered title also without its number ("2.1 Study
+                # design" names the line "Study design")
+                for key in {outline_key(title), outline_key(m.group("title")) if m else ""}:
+                    if len(key) < 4:
+                        continue
+                    pages = titles.setdefault(key, set())
+                    if index is not None:
+                        pages.add(index + 1)
     except Exception:
         return {}
     return titles
@@ -1009,9 +1035,13 @@ def outline_titles(path):
 
 def outline_heading(line, page, outline):
     """A line that is a title of the PDF's outline, on that title's page
-    (if known), and not numbered (numbered headings keep their own rule)."""
+    (if known); a numbered line ("2.1 Study design") with or without its
+    number."""
+    m = NUMBERED.match(line)
     pages = outline.get(outline_key(line))
-    if pages is None or NUMBERED.match(line):
+    if pages is None and m:
+        pages = outline.get(outline_key(m.group("title")))
+    if pages is None:
         return False
     return not pages or page in pages
 
@@ -1236,7 +1266,11 @@ def mark_table_text(rows):
     real heading)."""
     section = None  # the section before a heading that was a table row
     wrong = None  # that heading
+    before, prev = "", None  # the section of the last row that is not table text
     for r in rows:
+        if prev is not None and prev["section"] != TABLE_TEXT_SECTION:
+            before = prev["section"]
+        prev = r
         if wrong is not None and r["section"] == wrong:
             r["section"] = section
         elif r["is_heading"]:
@@ -1249,17 +1283,10 @@ def mark_table_text(rows):
         if table_row_like(text) or table_continued_like(text):
             if r["is_heading"]:
                 if wrong is None:
-                    section = previous_section(rows, r)
+                    section = before
                 wrong = r["section"]
             r["part"] = "tables_figures"
             r["section"] = TABLE_TEXT_SECTION
             r["is_heading"] = False
 
 
-def previous_section(rows, row):
-    """The section of the row just before this one (empty at the start)."""
-    i = next(n for n, r in enumerate(rows) if r is row)
-    for r in reversed(rows[:i]):
-        if r["section"] != TABLE_TEXT_SECTION:
-            return r["section"]
-    return ""

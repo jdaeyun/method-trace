@@ -14,8 +14,8 @@ were set on made-up PDFs and on the spread of the check sets.
 - unmapped_chars: share of the characters that pdfium reports as having
   no Unicode mapping (FPDFText_HasUnicodeMapError).
 - image_pages: share of the pages with almost no text (fewer than
-  MIN_PAGE_CHARS visible characters) and a picture over half the page:
-  scanned pages.
+  MIN_PAGE_CHARS visible characters) and pictures over half the page,
+  together (an old scan may be stored as a few strips): scanned pages.
 - chars_per_page: visible characters per page; very few means little
   text was read.
 - tables / tables_failed: tables found by layout, and those whose grid
@@ -77,8 +77,10 @@ def text_quality(path):
 
 
 def _has_page_picture(page, raw):
-    """Whether a picture covers more than IMAGE_SHARE of the page."""
+    """Whether pictures cover more than IMAGE_SHARE of the page,
+    together: an old scan may be stored as a few strips."""
     area = page.get_width() * page.get_height()
+    covered = 0.0
     for obj in page.get_objects():
         if obj.type != raw.FPDF_PAGEOBJ_IMAGE:
             continue
@@ -86,7 +88,8 @@ def _has_page_picture(page, raw):
         raw.FPDFPageObj_GetBounds(obj.raw, *(ctypes.byref(v) for v in box))
         left, bottom, right, top = (v.value for v in box)
         # abs: a flipped picture has its top below its bottom
-        if area and abs((right - left) * (top - bottom)) > IMAGE_SHARE * area:
+        covered += abs((right - left) * (top - bottom))
+        if area and covered > IMAGE_SHARE * area:
             return True
     return False
 

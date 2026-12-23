@@ -77,7 +77,8 @@ of the text and tables.
     without their empty cells or without the span of a heading over
     several columns, which would shift cells to the left. Development
     PDFs: cells and their headings much closer to the XML for tagged
-    PDFs; untagged PDFs unchanged.
+    PDFs; untagged PDFs unchanged. The tags also keep in a captioned
+    table the lines that look like running text (pdf.md).
     Known limits: tables as pictures; narrow column gaps that pieces
     cross; long wrapped cells with no spacing and a first column that
     also wraps; a header of several lines without a rule (only the

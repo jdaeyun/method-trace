@@ -4,3 +4,4 @@
 PyYAML==6.0.3
 openpyxl==3.1.5
 pypdfium2==5.14.0
+pypdf==6.17.0

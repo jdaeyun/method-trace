@@ -38,6 +38,7 @@ were set on made-up PDFs and on the spread of the check sets.
 import ctypes
 import re
 import unicodedata
+from collections import Counter
 
 if __package__:
     from .pdf_doc import opened
@@ -92,9 +93,13 @@ def text_quality(path):
             odd += sum(_odd(ch) for ch in visible)
             total = textpage.count_chars()
             counted += total
-            bad = [k for k in range(total) if raw.FPDFText_HasUnicodeMapError(textpage.raw, k)]
+            signs = doc.signs(n)    # read from their glyph names: not lost
+            codes = Counter(chr(raw.FPDFText_GetUnicode(textpage.raw, k)) for k in signs)
+            odd -= sum(min(c, visible.count(ch)) for ch, c in codes.items() if _odd(ch))
+            bad = [k for k in range(total) if k not in signs
+                   and raw.FPDFText_HasUnicodeMapError(textpage.raw, k)]
             unmapped += len(bad)
-            lost += _lost_signs(textpage, total, set(bad), raw)
+            lost += _lost_signs(textpage, total, set(bad), raw, signs)
             if len(visible) < MIN_PAGE_CHARS and _has_page_picture(page, raw):
                 image_pages += 1
             for w in WORD.findall(text.lower()):
@@ -111,7 +116,7 @@ def text_quality(path):
                     chars_per_page=chars / pages if pages else 0.0)
 
 
-def _lost_signs(textpage, total, bad, raw):
+def _lost_signs(textpage, total, bad, raw, signs=()):
     """How many characters without a usable Unicode value (bad: their
     indices in pdfium's list; or _odd) stand right before a number, with
     at most a space or a decimal point between, and not after a letter
@@ -121,7 +126,7 @@ def _lost_signs(textpage, total, bad, raw):
         return chr(code) if code else ""
     found = 0
     for k in range(total):
-        if char(k).isspace() or (k not in bad and not (char(k) and _odd(char(k)))):
+        if k in signs or char(k).isspace() or (k not in bad and not (char(k) and _odd(char(k)))):
             continue  # line ends are control characters too
         after = "".join(char(n) for n in range(k + 1, k + 4))
         if SIGNED.match(after) and not char(k - 1).isalpha():

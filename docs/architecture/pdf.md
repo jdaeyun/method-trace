@@ -18,6 +18,20 @@ shared Line objects are not changed after `page_lines`, so sharing
 them does not change the output. The readers open the PDF with
 `with opened(path) as doc:` (a `PdfDoc` given is left open).
 
+`src/pdf_signs.py`: signs that pdfium cannot read. Some publishers set
+the minus, plus-minus and "at least" signs in a symbol font
+(AdvP4C4E74) whose codes are given anew in each PDF and have no Unicode
+value. The font's `/Differences` still names the glyph of each code
+(C0, C6, C21: the positions of TeX's symbol font), and `SIGNS` gives
+the sign of each name. pdfium does not give `/Differences`, so pypdf
+reads them, only for a page with such a character (`PdfDoc.signs`).
+`page_lines` puts the sign in place of pdfium's control character;
+the codes 2 and 3 are missing from pdfium's page text, and their signs
+are put back at their place in its character list. Nothing is guessed:
+another font, an unknown name, or two fonts of one name that disagree
+leave the text as it was. A file pypdf cannot read is read without
+these signs.
+
 `src/section_names.py`: the common heading names and the part each
 starts (`PARTS`, `common_part`), methods-like headings
 (`METHODS_LIKE`, `top_level_part`) and letter-spaced headings

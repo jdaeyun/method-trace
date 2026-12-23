@@ -75,7 +75,7 @@ so you can read, cite and change them without changing the code.
   no text sent to outside servers (important for publisher PDFs under
   restricted licences). It gives the same output on every run for a
   given `tool_version` and `profile_version` (and, for PDFs, the same
-  pypdfium2 release), and every rule is set out in a readable rule
+  pypdfium2 and pypdf releases), and every rule is set out in a readable rule
   book: a fast, reproducible surrogate whose errors are corrected rather
   than ignored.
 
@@ -855,7 +855,7 @@ To repeat the development checks on your own annotated papers, see
 
 Tested with Python 3.9.25, 3.10.20, 3.11.18, 3.12.3 and 3.13.18 on Linux
 (all tests pass), with the lowest versions in `requirements.txt` (PyYAML
-6.0.1, openpyxl 3.1.0, pypdfium2 5.0.0) and with current ones. pypdfium2
+6.0.1, openpyxl 3.1.0, pypdfium2 5.0.0, pypdf 5.0.0) and with current ones. pypdfium2
 4.x is not supported (it marks hyphens at line ends differently). To
 repeat our development runs exactly, install the versions in
 `requirements-lock.txt` instead.

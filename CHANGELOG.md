@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- PDF: signs that two symbol fonts (AdvP4C4E74, TeX_CM_Maths_Symbols)
+  give the names of other characters are read as printed: "P = 0.02",
+  "CD3+", "the 5′ end", "(n)" and arrows were read as "P ¼ 0.02",
+  "CD3þ", "the 50 end", "ðnÞ" and "!". The letters ð and þ in names
+  are in other fonts and stay.
 - PDF parts: "References" starts the reference list also in the first
   half of a PDF when the paper's text is over (author manuscripts with
   the figures and tables after the list); before, the list, tables and

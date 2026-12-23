@@ -44,7 +44,7 @@ Shares per paper (median and mean over papers), then pooled over words.
 | measure | what it is | median | mean |
 |---|---|---|---|
 | body_recall | running text of the XML found in the PDF text | 0.997 | 0.972 |
-| body_precision | running text of the PDF found in the XML text | 0.979 | 0.963 |
+| body_precision | running text of the PDF found in the XML text | 0.980 | 0.963 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.968 |
 | headings_found | XML section headings that are PDF headings too | 0.941 | 0.868 |
 | part_agreement | words found in both with the same part | 0.868 | 0.760 |
@@ -52,7 +52,7 @@ Shares per paper (median and mean over papers), then pooled over words.
 | part (pooled over words) | recall | precision |
 |---|---|---|
 | methods | 0.866 | 0.812 |
-| results | 0.937 | 0.747 |
+| results | 0.937 | 0.748 |
 | back matter | 0.670 | 0.487 |
 
 Recall: XML words of the part that the PDF reader puts in the same
@@ -91,10 +91,10 @@ disagreement is about where a part starts and ends:
 | measure | count | share |
 |---|---|---|
 | XML tables found in the PDF (by caption number) | 1552 of 1630 | 95% |
-| XML body cells with the same text in a PDF cell of that table | 88496 of 103348 | 86% |
-| ... with the same column heading and row label too | 50677 | 49% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 6667 | 6% |
-| PDF body cells that are no XML cell of that table | 10780 of 106213 | 10% |
+| XML body cells with the same text in a PDF cell of that table | 88662 of 103348 | 86% |
+| ... with the same column heading and row label too | 50947 | 49% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 6665 | 6% |
+| PDF body cells that are no XML cell of that table | 10614 of 106221 | 10% |
 | Minus before a number, lost in the PDF cell with the same text | 39 of 3661 | 1% |
 | Plus-minus sign, lost in the PDF cell with the same text | 1 of 3637 | 0% |
 

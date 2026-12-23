@@ -341,10 +341,11 @@ def groups_of(table, meta, by):
         values = {}
         for pid in rows:
             if in_meta:
-                value = (meta.get(pid) or {}).get(column, "(not in the papers file)")
+                value = meta[pid].get(column) if pid in meta else "(not in the papers file)"
             else:
                 value = rows[pid][column]
-            values.setdefault(value if value != "" else "(empty)", []).append(pid)
+            # None: a row with fewer cells than the header
+            values.setdefault(value or "(empty)", []).append(pid)
         for value in sorted(values, key=_sort_key):
             out[(column, value)] = values[value]
     return out

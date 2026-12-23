@@ -863,7 +863,8 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                 section_before = section
                 section = normalise_hyphens(line)
                 if is_refs:
-                    in_references, part = True, "references"
+                    # the body is over: no part to go back to after a note
+                    in_references, part, resume = True, "references", None
                 elif list_heading:
                     list_top = numbered[0][0]
                 else:

@@ -682,5 +682,15 @@ with tempfile.TemporaryDirectory() as _d:
     except MethodTraceError as _e:
         check("ppi: refused without --reference", "--reference" in str(_e), str(_e))
 
+# a row of --papers with fewer cells than the header (it raised TypeError)
+with tempfile.TemporaryDirectory() as _d:
+    _d = Path(_d)
+    (_d / "t.csv").write_text("paper_id,x\n" + "".join(f"p{k},{k % 2}\n" for k in range(6)))
+    (_d / "p.csv").write_text("paper_id,journal,year\n"
+                              + "".join(f"p{k},J,2020\n" for k in range(5)) + "p5,J\n")
+    make_map(_d / "t.csv", _d / "out", papers_path=_d / "p.csv", by=["year"], items_path=None)
+    _text = "".join(f.read_text(encoding="utf-8-sig") for f in (_d / "out").glob("*.csv"))
+    check("--by with a short row in the papers file: (empty)", "(empty)" in _text, _text[:300])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

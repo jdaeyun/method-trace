@@ -971,5 +971,26 @@ check("a label letter ends a sentence; initials do not",
       == ["They were in group A.", "The others were in group B."]
       and len(split_sentences("We thank J. A. Smith and J. Jones for help.")) == 1)
 
+# A note inside the Methods, then the reference list: the statement after the
+# list does not go back to the Methods on the next page
+NOTE_REFS = [[("text", 72, 780, 12, "Introduction", "bold"),
+              ("text", 72, 760, 10, "Care homes were studied in many countries before this review.")],
+             [("text", 72, 780, 12, "Methods", "bold"),
+              ("text", 72, 760, 10, "The review followed the three stages of a thematic synthesis study."),
+              ("text", 72, 740, 12, "Ethics approval", "bold"),
+              ("text", 72, 720, 10, "Not needed for a review of published studies."),
+              ("text", 72, 700, 12, "References", "bold"),
+              ("text", 72, 680, 10, "1. Smith J, Jones K. A study of nurses. Nurs Res. 2020;3:1-9."),
+              ("text", 72, 666, 10, "Competing interests: The authors declare no competing interests.")],
+             [("text", 72, 780, 10, "The journal stays neutral about claims in published maps.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    npdf = Path(tmp) / "note_refs.pdf"
+    make_layout_pdf(npdf, NOTE_REFS)
+    nrows = extract_sentences(npdf)
+neutral = [r for r in nrows if "stays neutral" in r["sentence"]]
+check("after the reference list, a note in the Methods is not gone back to",
+      bool(neutral) and neutral[0]["part"] == "back_matter",
+      [(r["part"], r["sentence"]) for r in nrows])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -19,6 +19,7 @@ OPENALEX_API_KEY (sent as api_key) and OPENALEX_MAILTO (sent as mailto).
 import argparse
 import csv
 import datetime
+import http.client
 import json
 import os
 import random
@@ -52,9 +53,10 @@ def get_json(url, tries=4):
             if error.code not in (429, 500, 502, 503, 504) or attempt == tries - 1:
                 body = error.read().decode("utf-8", "replace")[:300]
                 raise SystemExit(f"OpenAlex error {error.code}: {body}")
-        except urllib.error.URLError as error:
+        except (OSError, http.client.HTTPException) as error:
+            # no connection, or a connection lost while reading the answer
             if attempt == tries - 1:
-                raise SystemExit(f"Cannot reach OpenAlex: {error.reason}")
+                raise SystemExit(f"Cannot reach OpenAlex: {getattr(error, 'reason', None) or error}")
         time.sleep(2 ** attempt)
 
 

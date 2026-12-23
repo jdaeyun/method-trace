@@ -619,5 +619,28 @@ _tot, _ = compare({("P", "1"): [dict(_c, text="-0.51"), dict(_c, text="-0.62"), 
 check("a minus lost in the PDF is counted",
       _tot["found"] == 3 and _tot["signs minus"] == 2 and _tot["lost minus"] == 1, dict(_tot))
 
+# a tagged cell that says it spans endless columns (it filled the memory)
+class EndlessSpan:
+    def __getattr__(self, name):
+        return lambda *args: 1
+
+    def FPDF_StructElement_Attr_GetNumberValue(self, value, out):
+        out._obj.value = EndlessSpan.given
+        return 1
+
+
+import pypdfium2  # noqa: E402
+import pypdfium2.raw  # noqa: E402
+from pdf_layout import _span_attr  # noqa: E402
+real_raw = sys.modules["pypdfium2.raw"]
+spans = []
+try:
+    sys.modules["pypdfium2.raw"] = pypdfium2.raw = EndlessSpan()
+    for EndlessSpan.given in (float("inf"), 1e9, float("nan"), -3, 2):
+        spans.append(_span_attr(None, "ColSpan"))
+finally:
+    sys.modules["pypdfium2.raw"] = pypdfium2.raw = real_raw
+check("tagged table: spans are at most 1000", spans == [1000, 1000, 1, 1, 2], spans)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

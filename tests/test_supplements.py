@@ -257,7 +257,7 @@ check("mark_cues: every entry of a name is tried",
 import shutil  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 
-from supplements import converted_paragraphs  # noqa: E402
+from supplements import converted_paragraphs, text_paragraphs  # noqa: E402
 
 soffice = shutil.which("soffice") or shutil.which("libreoffice")
 if soffice:
@@ -312,6 +312,13 @@ _main = Paper.from_records([dict(sentence="This work was funded by the Example T
                                  page="", part="methods", section="", is_heading=False)])
 check("supplement sentences pass an entry's parts", bool(search(_supp, _prof))
       and not search(_main, _prof), (search(_supp, _prof), search(_main, _prof)))
+
+# a text file starting with a byte-order mark: the mark is not text
+with tempfile.TemporaryDirectory() as _tmp:
+    _txt = Path(_tmp) / "notes.txt"
+    _txt.write_bytes("\ufeffWe followed the PRISMA statement.".encode("utf-8"))
+    check("byte-order mark of a text file", text_paragraphs(_txt)
+          == ["We followed the PRISMA statement."], text_paragraphs(_txt))
 
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

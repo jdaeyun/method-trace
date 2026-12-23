@@ -38,8 +38,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "corpus"))
-from make_screening import list_formula, load_config  # noqa: E402
-from xml_text import extract_sentences_xml  # noqa: E402
+from make_screening import list_formula, load_config, read_xml  # noqa: E402
 
 FONT = Font(name="Arial", size=10)
 LINK = Font(name="Arial", size=10, color="0563C1", underline="single")
@@ -286,8 +285,9 @@ def build(stage1_rows, xml_folder, out_folder, config, light=False):
                    stage1_include=norm(r.get("include")), stage1_notes=r.get("notes") or "",
                    full_text_file="", ts_sentences="", material_sentences="",
                    methods_text="")
-        if path.exists():
-            sentences = extract_sentences_xml(path)
+        # None: a file that cannot be read (a message says so)
+        sentences = read_xml(path) if path.exists() else None
+        if sentences is not None:
             (texts / f"{pmcid}.html").write_text(to_html(r, sentences, pattern),
                                                  encoding="utf-8")
             row.update(full_text_file=f"fulltext/{pmcid}.html",

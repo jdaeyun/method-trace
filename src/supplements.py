@@ -229,7 +229,8 @@ def pdf_paragraphs(path):
 
 
 def text_paragraphs(path):
-    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    # utf-8-sig: a byte-order mark (Windows editors) is not text
+    text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
     return [x for x in re.split(r"\n\s*\n", text) if x.strip()]
 
 

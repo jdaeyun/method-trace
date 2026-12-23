@@ -178,8 +178,9 @@ def _row_groups(pieces, size, rules, cols=()):
 
 
 def is_value(text):
-    """Whether a piece is a value: numbers and signs, at most a few
-    letters ("12 kg"), or a mark such as "ref" or a dash."""
+    """Whether a piece is a value: numbers and signs, with one word
+    before the number ("Week 12") or a few letters ("12 kg"), or a mark
+    such as "ref" or a dash."""
     text = text.strip()
     if VALUE.fullmatch(text):
         return True

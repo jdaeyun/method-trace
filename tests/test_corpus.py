@@ -339,5 +339,46 @@ with tempfile.TemporaryDirectory() as d:
         ok = error
 check("empty full-text screening workbook", ok is True, ok)
 
+# a file that cannot be read does not stop the full-text workbook
+with tempfile.TemporaryDirectory() as d:
+    d = Path(d)
+    (d / "PMC7.xml").write_text("<article><body>")
+    rows = build_stage2([{"pmcid": "PMC7", "rank": 1, "year": 2020, "title": "Broken",
+                          "include": "yes"}], d, d / "out", load_config())
+check("full-text screening: a broken XML file is a paper without full text",
+      len(rows) == 1 and rows[0]["full_text_file"] == "", rows)
+
+# a connection lost while the answer is read is tried again
+import sample_openalex  # noqa: E402
+
+
+class LostOnce:
+    calls = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self):
+        LostOnce.calls += 1
+        if LostOnce.calls == 1:
+            raise TimeoutError("timed out")
+        return b'{"ok": 1}'
+
+
+real_open, real_sleep = sample_openalex.urllib.request.urlopen, sample_openalex.time.sleep
+sample_openalex.urllib.request.urlopen = lambda request, timeout: LostOnce()
+sample_openalex.time.sleep = lambda seconds: None
+try:
+    answer = sample_openalex.get_json("https://example.org")
+except TimeoutError as error:
+    answer = error
+finally:
+    sample_openalex.urllib.request.urlopen = real_open
+    sample_openalex.time.sleep = real_sleep
+check("OpenAlex: a read that times out is tried again", answer == {"ok": 1}, answer)
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -7,6 +7,16 @@ versions.
 
 ## Unreleased
 
+- Fixes: a tagged PDF table whose cell says it spans endless columns no
+  longer fills the memory or stops the run (at most 1000, as for XML); a
+  statement printed after the reference list no longer goes back to the
+  Methods on the next page when a note ("Ethics approval") came before
+  the list; a byte-order mark at the start of a text supplement is not
+  read as text; `methodtrace map --by` takes a row of the papers file
+  with fewer cells than the header as "(empty)" (it stopped with an
+  error). Corpus scripts: a broken XML file no longer stops
+  `make_fulltext_screening.py`, and `sample_openalex.py` tries again
+  when the connection is lost while an answer is read.
 - PDF: signs that two symbol fonts (AdvP4C4E74, TeX_CM_Maths_Symbols)
   give the names of other characters are read as printed: "P = 0.02",
   "CD3+", "the 5′ end", "(n)" and arrows were read as "P ¼ 0.02",

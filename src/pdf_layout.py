@@ -729,9 +729,13 @@ def _wide(fn, *args):
     return buf.raw[:n - 2].decode("utf-16-le", "replace")
 
 
+# Spans of more rows or columns are cut to this, as in HTML and for XML
+MAX_SPAN = 1000
+
+
 def _span_attr(el, name):
     """The ColSpan / RowSpan of a structure element (1 if not given or not
-    readable with this pdfium)."""
+    readable with this pdfium), at most MAX_SPAN."""
     import pypdfium2.raw as raw
     if not hasattr(raw, "FPDF_StructElement_Attr_GetValue"):
         return 1
@@ -743,7 +747,8 @@ def _span_attr(el, name):
         if value:
             out = ctypes.c_float()
             if raw.FPDF_StructElement_Attr_GetNumberValue(value, ctypes.byref(out)):
-                return max(1, int(out.value))
+                # an endless span (or not a number) is not a span
+                return int(min(MAX_SPAN, max(1, out.value))) if out.value == out.value else 1
     return 1
 
 

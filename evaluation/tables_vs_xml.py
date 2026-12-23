@@ -60,10 +60,7 @@ def load(path):
 
 def compare(xml_tables, pdf_tables):
     details, totals = [], defaultdict(int)
-    papers = {p for p, _ in pdf_tables} | {p for p, _ in xml_tables}
     for key in sorted(xml_tables):
-        if key[0] not in {p for p, _ in pdf_tables} and key[0] not in papers:
-            continue
         xml_cells = [c for c in xml_tables[key] if c["role"] == "body" and len(norm(c["text"])) >= 2]
         pdf_cells = [c for c in pdf_tables.get(key, []) if c["role"] == "body"]
         totals["xml_tables"] += 1

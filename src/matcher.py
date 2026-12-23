@@ -902,9 +902,8 @@ def merged_row(paper, i, profile, sec, dimension, name, found, uses):
         negation_suspected=all(f[4] for f in found), **use_fields)
 
 
-# "Figure 1", "Fig. 2", "Table 3", "Figures 1 and 2", "Figures 1–3",
-# "Figure S1" (supplementary)
-# "Figure 2", "Fig. S1", "Figure A1" (appendix), "Tables 1-3"
+# "Figure 1", "Fig. 2", "Table 3", "Figures 1 and 2", "Tables 1–3",
+# "Figure S1" (supplementary), "Figure A1" (appendix)
 FLOAT_LABEL = re.compile(r"\b(Fig(?:ure)?s?\.?|Tables?)\s*([A-Z]?\d+)"
                          r"((?:\s*(?:,|and|&|–|-|to)\s*[A-Z]?\d+)*)", re.I)
 

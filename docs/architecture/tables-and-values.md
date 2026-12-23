@@ -21,8 +21,11 @@ of the text and tables.
     `Line.angle` from pdfium, clockwise) is turned first, with its
     rules; lines turned another way (a page footer) are dropped. Rules =
     thin long paths, segments at one height joined. Notes = last lines
-    across >= 60% of the table and >= 2 columns. Columns = x runs
-    covered by at most max(1, 2%) of the pieces, >= 0.5 height wide,
+    across >= 60% of the table and >= 2 columns; a short last line of
+    one piece that starts where such a line above it starts ends that
+    note ("deviation."). Columns = x runs covered by at most max(1, 2%)
+    of the pieces, >= 0.5 height wide (the cover counted from the
+    pieces' exact edges, not whole points),
     found without the lines of one piece >= 40% of the table's width
     (`SPAN_SHARE`: a few group rows or headings over two columns would
     otherwise join them; 0.3 was tried and lost more tables).
@@ -35,13 +38,21 @@ of the text and tables.
     are two or more. Header = rows above the first rule across >= 70%
     of the table with pieces in >= 2 columns above it; without such a
     rule, the leading rows whose pieces are all bold (`bold_header`:
-    two or more rows, the second and later with pieces in >= 2
-    columns, and a row that is not all bold after them; a piece is
+    the second and later with pieces in >= 2 columns, and a row that is
+    not all bold after them; one such row is kept whole, so a heading
+    of two lines is not split into a header and a body row; a piece is
     bold when >= 80% of its letters are, from pdfium's font weight or
     the font name, `pdf_layout.char_bold`); else the first row.
     Vertical rules as column bounds and filled header bands were tried
     and left out (vertical rules are rare in the development PDFs;
-    fills changed few tables, as many worse as better). A later part ("Table 2 (continued)") without its own header
+    fills changed few tables, as many worse as better). The pieces of
+    a cell are joined line by line, each line left to right (a capital
+    or a superscript raises a piece's top a little). Also tried and
+    left out: joining the cells of a header row whose columns overlap
+    (the XML keeps a heading over two columns and the line under it
+    as separate cells), columns from the rows under the header rule
+    only, and a continued part read with the first part's columns
+    (as many tables worse as better). A later part ("Table 2 (continued)") without its own header
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 127 of 130 tables; XML body cells

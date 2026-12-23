@@ -944,7 +944,7 @@ def joined_rules(page_rules):
     return joined
 
 
-def ruled_tables(page, lines, body, taken, repeated):
+def ruled_tables(page, lines, body, taken, repeated, textpage=None):
     """Tables without a caption on the page, found by their rules: two or
     more horizontal rules, each at least RULED_WIDTH of the page's text
     width, with at least RULED_LINES lines between the top and the bottom
@@ -993,7 +993,7 @@ def ruled_tables(page, lines, body, taken, repeated):
             if (len(ks) >= RULED_LINES and prose <= RULED_PROSE * len(ks)
                     and refs < RULED_REFERENCES * len(ks)
                     and not any(BOX_START.match(lines[k].text) for k in ks)):
-                cells = table_cells([lines[k] for k in ks], page_rules)
+                cells = table_cells([lines[k] for k in ks], page_rules, textpage)
                 cols = sorted({c["col"] for c in cells})
                 body_rows = {c["row"] for c in cells if c["role"] == "body"}
 
@@ -1083,7 +1083,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             grid = table_cells(table_lines, page_rules, textpage)
             fl["cells"] = (cells_from_tags(table_lines, tags, mcid_of, grid) if tags else None) or grid
     if (captionless or continuation) and body and page_number > 1:
-        for ks, cells in ruled_tables(page, lines, body, taken, repeated):
+        for ks, cells in ruled_tables(page, lines, body, taken, repeated, textpage):
             top = max(lines[k].top for k in ks)
             # no running text above it on the page: it may continue a table
             page_top = not any(is_prose(ln, body) and ln.bottom > top

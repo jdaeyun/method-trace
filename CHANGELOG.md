@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- PDF tables: the pieces of a cell are joined line by line, left to
+  right (a raised capital or superscript no longer puts the right piece
+  first); one bold header row of two lines stays one header row; a
+  short last line ends the table note above it; column gaps are
+  measured from the exact edges of the pieces; and tables without a
+  caption read bold header rows too (the text page was not passed on).
+  No cell of the bundled profiles changed on the check sets.
 - PDF tables: in a tagged PDF, a captioned table's cells come from its
   structure tree (Table, TR, TH, TD), with columns placed again by
   position; columns are found without group rows of one wide piece;

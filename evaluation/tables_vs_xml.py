@@ -13,7 +13,11 @@ of the XML (the reference):
 - placed: found, with the same column heading and row label;
 - inside: not found, but its text is part of a PDF cell (cells joined
   in the PDF, or rows not split).
-Also: PDF body cells whose text is no XML cell of that table.
+Also: PDF body cells whose text is no XML cell of that table. And,
+because the comparison leaves out signs: of the XML body cells found
+that have a minus before a number (or a plus-minus sign, or a "less
+than", "at most" or "at least" sign), those whose PDF cell has none
+(signs lost: a font that does not say which sign it is).
 """
 import argparse
 import csv
@@ -22,6 +26,17 @@ import unicodedata
 from collections import defaultdict
 
 NUMBER = re.compile(r"\b(?:table|tab\.?)\s*([a-z]?\d+|[ivx]{1,5}\b)", re.I)
+
+
+DASHES = re.compile("[\u2010-\u2015\u2212\ufe63\uff0d]")
+SIGNS = {"minus": re.compile(r"(?<![\w.)\]])-\s?\.?\d"), "plus-minus": re.compile("\u00b1"),
+         "comparison": re.compile("[<>\u2264\u2265\u2a7d\u2a7e]")}
+
+
+def signs(text):
+    """The kinds of sign (SIGNS) in a cell."""
+    text = DASHES.sub("-", unicodedata.normalize("NFKC", text or ""))
+    return {name for name, pattern in SIGNS.items() if pattern.search(text)}
 
 
 def norm(text):
@@ -71,6 +86,10 @@ def compare(xml_tables, pdf_tables):
             same = by_text.get(t)
             if same:
                 found += 1
+                have = set().union(*(signs(p["text"]) for p in same))
+                for name in signs(c["text"]):
+                    totals[f"signs {name}"] += 1
+                    totals[f"lost {name}"] += name not in have
                 if any(norm(p["header"]) == norm(c["header"])
                        and norm(p["row_label"]) == norm(c["row_label"]) for p in same):
                     placed += 1
@@ -106,6 +125,8 @@ def main(argv=None):
           f"placed {totals['placed']} ({totals['placed'] / n:.0%}), "
           f"inside a PDF cell {totals['inside']} ({totals['inside'] / n:.0%})")
     print(f"PDF body cells {totals['pdf_cells']}, not an XML cell {totals['extra']}")
+    print("Signs lost in the cells found: " + ", ".join(
+        f"{name} {totals[f'lost {name}']} of {totals[f'signs {name}']}" for name in SIGNS))
     if args.out:
         with open(args.out, "w", encoding="utf-8-sig", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(details[0]) if details else ["paper_id"])

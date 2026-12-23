@@ -553,5 +553,71 @@ cap = [text_line("Table 3 Scores of the included studies by", 50, 700, 8.0),
 check("caption: overlapping lines are one caption; a header row with table gaps ends it",
       caption_end(cap, 0, 10.0) == 2, caption_end(cap, 0, 10.0))
 
+# December 2026: only a rule under the table crosses all of it (the
+# header's rule is short): the table is not all header
+pieces = [piece("Variable", 50, 700), piece("Control", 150, 700), piece("Care", 250, 700)]
+for k in range(6):
+    pieces += [piece(f"Item{k}", 50, 684 - 14 * k), piece(f"{k}.1", 150, 684 - 14 * k),
+               piece(f"{k}.2", 250, 684 - 14 * k)]
+cells = build(pieces, rules=[(696, 0.5), (606, 1.0)])
+g = grid(cells)
+check("the rule under the table does not end the header",
+      g[(1, 1)]["role"] == "header" and g[(2, 1)]["role"] == "body"
+      and g[(7, 3)]["text"] == "5.2" and g[(7, 3)]["header"] == "Care", cells)
+
+# rows of values not spaced apart, under a header set wider apart; a
+# group row, a label over two lines, an interval that goes on
+pieces = [piece("Mean", 150, 715), piece("Range", 250, 715),
+          piece("Factor", 50, 700), piece("(SD)", 150, 700), piece("(years)", 250, 700)]
+y = 684
+for label, x, a, b in [("Age group", 50, "", ""), ("Young", 58, "1.2", "0.4 (0.1 to"),
+                       ("", 58, "", "0.9)"), ("Old adults", 58, "2.3", "0.5 (0.2 to"),
+                       ("and carers", 66, "", "0.8)"), ("Site", 50, "", ""),
+                       ("Town", 58, "3.1", "0.6"), ("", 58, "3.4", "0.7"),
+                       ("", 58, "3.5", "0.8"), ("", 58, "3.6", "0.9"),
+                       ("Country", 58, "4.1", "0.2")]:
+    pieces += [piece(t, left, y) for t, left in ((label, x), (a, 150), (b, 250)) if t]
+    y -= 9
+cells = build(pieces, rules=[(696, 1.0)])
+rows = {}
+for c in cells:
+    if c["role"] == "body":
+        rows.setdefault(c["row"], []).append(c["text"])
+check("a row per line of values, with group rows, long labels and open brackets",
+      list(rows.values()) == [["Age group"], ["Young", "1.2", "0.4 (0.1 to 0.9)"],
+                              ["Old adults and carers", "2.3", "0.5 (0.2 to 0.8)"], ["Site"],
+                              ["Town", "3.1", "0.6"], ["3.4", "0.7"], ["3.5", "0.8"],
+                              ["3.6", "0.9"], ["Country", "4.1", "0.2"]],
+      rows)
+# long cells of words are not cut, though a line of them has numbers
+pieces = [piece("Study", 50, 700), piece("Setting", 150, 700), piece("Findings", 260, 700)]
+y = 680
+for line in [("Alpha", "Two towns in", "Coping was"), ("", "2019 and", "shaped by 3"),
+             ("", "2020", "themes")]:
+    pieces += [piece(t, x, y) for t, x in zip(line, (50, 150, 260)) if t]
+    y -= 9
+g = grid(build(pieces, rules=[(696, 1.0)]))
+check("cells of words over several lines stay together",
+      g[(2, 2)]["text"] == "Two towns in 2019 and 2020", g)
+
+# a tall symbol from another font does not move its cell off the line
+row = text_line("Aged >60 12", 50, 700, 8.0, gaps=(2,))
+row.chars = [c if c[0] != ">" else (c[0], c[1], c[2] - 4, c[3], c[4] + 1, c[5]) for c in row.chars]
+frags = Line(row.chars).fragments(0.6, table=True)
+check("a tall symbol does not change the height of its cell",
+      len(frags) == 2 and frags[0][2] == frags[1][2] and frags[0][4] == frags[1][4], frags)
+
+# tables_vs_xml: signs are left out of the comparison, so lost ones are counted
+sys.path.insert(0, str(ROOT / "evaluation"))
+from tables_vs_xml import compare, signs  # noqa: E402
+check("signs of a cell", signs("\u22120.5 \u00b1 0.1") == {"minus", "plus-minus"}
+      and signs("2010\u20132015") == set() and signs("\u2265 3") == {"comparison"}
+      and signs("(\u2212.35, .02)") == {"minus"})
+_c = dict(role="body", header="", row_label="")
+_tot, _ = compare({("P", "1"): [dict(_c, text="-0.51"), dict(_c, text="-0.62"), dict(_c, text="0.73")]},
+                  {("P", "1"): [dict(_c, text="0.51"), dict(_c, text="\u22120.62"), dict(_c, text="0.73")]})
+check("a minus lost in the PDF is counted",
+      _tot["found"] == 3 and _tot["signs minus"] == 2 and _tot["lost minus"] == 1, dict(_tot))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

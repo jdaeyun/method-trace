@@ -66,6 +66,7 @@ BULLET = re.compile(r"^[\u2022\u25cf\u25aa\u2023\u2013\u2014*-]\s")
 SECTION_NUMBER = re.compile(r"^\d{1,2}(\.\d{1,2})*\.\s*[A-Z]|^\d{1,2}(\.\d{1,2})+\s+[A-Z]|^\d{1,2}(\.\d{1,2})*\s*\|\s*[A-Z]")
 WIDE_GAP = 3.0      # a gap wider than this many heights is always a cell break
 TABLE_GAP = 0.6     # inside a table, a gap wider than this many heights splits cells
+TALL = 1.3          # a character box over this many times the usual height of its block
 GAP = 1.0           # a gap wider than this many character heights splits a line into blocks
 PROSE_SIZE = 0.93   # a line at least this share of the running-text size is running text
 PROSE_LENGTH = 25   # and has at least this many characters
@@ -139,14 +140,20 @@ class Line:
         return spans
 
     def fragments(self, gap=None, table=False):
-        """The blocks of the line as (text, left, bottom, right, top)."""
+        """The blocks of the line as (text, left, bottom, right, top).
+        Characters over TALL x the usual height of the block do not count
+        for its bottom and top: the box of a symbol from another font (a
+        plus-minus or "at least" sign) can be almost twice as tall as
+        the letters', and would move the block out of its line."""
         out = []
         for a, b in self.block_spans(gap, table):
             chars = [c for c in self.chars[a:b + 1]]
             ink = [c for c in chars if not c[0].isspace()] or chars
+            usual = sorted(c[4] - c[2] for c in ink)[len(ink) // 2]
+            even = [c for c in ink if c[4] - c[2] <= TALL * usual]
             out.append(("".join(c[0] for c in chars).strip(),
-                        min(c[1] for c in ink), min(c[2] for c in ink),
-                        max(c[3] for c in ink), max(c[4] for c in ink)))
+                        min(c[1] for c in ink), min(c[2] for c in even),
+                        max(c[3] for c in ink), max(c[4] for c in even)))
         return out
 
 

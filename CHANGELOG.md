@@ -7,6 +7,20 @@ versions.
 
 ## Unreleased
 
+- PDF tables: rows that are not spaced apart are split at their lines of
+  values (numbers in two or more columns); before, a header set wider
+  apart could join the rows of a whole table. A rule under the table is
+  no longer taken for the rule under its header (the whole table became
+  header). A tall symbol from another font no longer moves its cell off
+  its line. On the development sample the share of XML body cells found
+  in the PDF tables went from 74% to 86%, with the heading and row label
+  from 44% to 49% (docs/pdf_vs_xml.md).
+- papers.csv: new column `qc_lost_signs`, the signs before numbers that
+  a PDF's font does not name (a minus read as nothing). Five or more are
+  a QC reason ("signs not read") for profiles that read table cells.
+- `evaluation/tables_vs_xml.py` also counts the signs lost in the cells
+  found (the comparison itself leaves out signs).
+- docs/pdf_vs_xml.md: the tables part is computed again.
 - `map --ppi`: the variance of the PPI++ interval always includes a
   small-sample term, 2/n^2 for n judged papers. It replaces the floor of
   1/n^2 (no disagreement between tool and reference) and the Wilson

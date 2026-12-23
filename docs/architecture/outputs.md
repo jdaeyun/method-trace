@@ -93,7 +93,15 @@ the corpus scripts write store such text as text, not as a formula.
   the limits (2%, 2%, half the pages, 300 a page) were set above that
   spread and on made-up PDFs. A picture page is one with almost no
   text whose pictures cover over half of it together (a scan stored
-  as strips counts).
+  as strips counts). Two reasons from the words (PDFs of 500 words
+  or more; columns qc_english_words, qc_shifted_words):
+  "not in English?" when under 5% of the words are common English
+  words (the, of, and, ...; an English paper has about a fifth), and
+  "garbled text (letters shifted)" when the words that are a common
+  word with each letter moved 3 on ("wkh", "ri") are 10% or more of
+  the common words (a font whose codes are off: no odd character, no
+  Unicode error). The profiles' rules are written for English papers.
+  No check-set PDF has either reason.
   `--tables` (for later profiles
   that read values from tables, e.g. I² in a meta-analysis or the
   protocol table of a target trial emulation) writes tables.csv: one

@@ -16,12 +16,21 @@ were set on made-up PDFs and on the spread of the check sets.
 - image_pages: share of the pages with almost no text (fewer than
   MIN_PAGE_CHARS visible characters) and pictures over half the page,
   together (an old scan may be stored as a few strips): scanned pages.
+- english_words: share of the words that are common English words
+  (COMMON_WORDS: the, of, and ...). An English paper has about a fifth;
+  a paper in another language has few (the rules are written for
+  English).
+- shifted_words: words that are a common English word with each letter
+  moved SHIFT places on ("wkh" for "the", "ri" for "of"), per common
+  English word: a font whose codes are off by a few letters gives text
+  that has no odd characters and no Unicode error, but cannot be read.
 - chars_per_page: visible characters per page; very few means little
   text was read.
 - tables / tables_failed: tables found by layout, and those whose grid
   could not be rebuilt (no cells, or fewer than two rows or columns).
 """
 import ctypes
+import re
 import unicodedata
 
 if __package__:
@@ -32,10 +41,20 @@ else:
 MIN_PAGE_CHARS = 200     # a page with fewer visible characters has almost no text
 IMAGE_SHARE = 0.5        # a picture over this share of the page
 LIMITS = dict(odd_chars=0.02, unmapped_chars=0.02, image_pages=0.5)
+COMMON_WORDS = {"the", "of", "and", "in", "to", "a", "with", "for", "was", "were",
+                "is", "that", "on", "by"}
+SHIFT = 3                # the shift seen in the development PDFs ("RI SDWLHQWV")
+SHIFTED_WORDS = {"".join(chr((ord(c) - 97 + SHIFT) % 26 + 97) for c in w)
+                 for w in COMMON_WORDS if len(w) > 1}
+MIN_WORDS = 500          # fewer words: no language check
+MIN_ENGLISH = 0.05       # a smaller share of common English words: not in English?
+MAX_SHIFTED = 0.1        # more shifted words per common word: garbled
+WORD = re.compile(r"[^\W\d_]+")
 MIN_CHARS_PER_PAGE = 300
 MIN_TABLES, TABLES_FAILED_SHARE = 2, 0.5
 QC_COLUMNS = ["qc", "qc_reasons", "qc_odd_chars", "qc_unmapped_chars", "qc_image_pages",
-              "qc_chars_per_page", "qc_tables", "qc_tables_failed"]
+              "qc_chars_per_page", "qc_english_words", "qc_shifted_words", "qc_tables",
+              "qc_tables_failed"]
 # BREAK (U+FFFE, a line-end hyphen in pdfium's text) and 0x02 (the same in
 # its character list) are not odd
 NOT_ODD = {"\ufffe", "\x02"}
@@ -50,12 +69,12 @@ def _odd(ch):
 
 def text_quality(path):
     """The text-layer numbers of a PDF: pages, chars, odd_chars,
-    unmapped_chars, image_pages (shares) and chars_per_page. path: a
-    file or an open pdf_doc.PdfDoc."""
+    unmapped_chars, image_pages, english_words, shifted_words (shares),
+    words and chars_per_page. path: a file or an open pdf_doc.PdfDoc."""
     import pypdfium2.raw as raw
     with opened(path) as doc:
         pages = len(doc)
-        chars = odd = unmapped = counted = image_pages = 0
+        chars = odd = unmapped = counted = image_pages = words = common = shifted = 0
         for n in range(pages):
             page = doc.page(n)
             textpage = doc.textpage(n)
@@ -69,7 +88,13 @@ def text_quality(path):
                             for k in range(total))
             if len(visible) < MIN_PAGE_CHARS and _has_page_picture(page, raw):
                 image_pages += 1
-        return dict(pages=pages, chars=chars,
+            for w in WORD.findall(text.lower()):
+                words += 1
+                common += w in COMMON_WORDS
+                shifted += w in SHIFTED_WORDS
+        return dict(pages=pages, chars=chars, words=words,
+                    english_words=common / words if words else 0.0,
+                    shifted_words=shifted / common if common else float(shifted > 0),
                     odd_chars=odd / chars if chars else 0.0,
                     unmapped_chars=unmapped / counted if counted else 0.0,
                     image_pages=image_pages / pages if pages else 0.0,
@@ -127,6 +152,12 @@ def qc_reasons(text, tables=0, failed=0, use_tables=False):
                        "characters)")
     if text["unmapped_chars"] > LIMITS["unmapped_chars"]:
         reasons.append(f"characters without a Unicode map ({text['unmapped_chars']:.1%})")
+    if text.get("words", 0) >= MIN_WORDS:
+        if text["shifted_words"] >= MAX_SHIFTED:
+            reasons.append(f"garbled text (letters shifted: {text['shifted_words']:.0%} "
+                           "as many shifted common words as common words)")
+        elif text["english_words"] < MIN_ENGLISH:
+            reasons.append(f"not in English? ({text['english_words']:.1%} common English words)")
     if use_tables and tables >= MIN_TABLES and failed >= TABLES_FAILED_SHARE * tables:
         reasons.append(f"tables not rebuilt ({failed} of {tables} without a grid)")
     return reasons
@@ -144,4 +175,6 @@ def qc_row(path, tables=(), use_tables=False, text=None):
                 qc_unmapped_chars=f"{text['unmapped_chars']:.4f}",
                 qc_image_pages=f"{text['image_pages']:.2f}",
                 qc_chars_per_page=f"{text['chars_per_page']:.0f}",
+                qc_english_words=f"{text.get('english_words', 0.0):.3f}",
+                qc_shifted_words=f"{text.get('shifted_words', 0.0):.3f}",
                 qc_tables=n, qc_tables_failed=failed)

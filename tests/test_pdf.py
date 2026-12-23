@@ -822,6 +822,49 @@ check("a reference entry after the statements is back in the reference list",
       bool(brown) and brown[0]["part"] == "references",
       [(r["part"], r["section"], r["sentence"]) for r in arows])
 
+# December 2026: the reference list in the first half of the PDF (figures
+# and tables printed after it), other titles of it, and Cell Press methods
+
+
+def parts_of(pages):
+    """{first 20 characters of a sentence: part} of a made-up PDF."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "refs.pdf"
+        make_pdf(path, pages)
+        return {r["sentence"][:20]: r["part"] for r in extract_sentences(path)}
+
+
+BODY_PAGE = ["Introduction", "Nurses support patients at home.", "Methods",
+             "We interviewed twenty nurses.", "Results", "Three themes were found."]
+ENTRY = "Smith J, Jones K. A study of nurses. Nurs Res. 2020."
+FILLER = [["Some text of a figure is here."], ["More text of a figure is here."],
+          ["Last text of a figure is here."]]
+got = parts_of([BODY_PAGE, ["Discussion", "The themes agree.", "Funding", "The Example Trust paid.",
+                            "References", ENTRY]] + FILLER)
+check("References in the first half, after the back matter, starts the list",
+      got.get("Smith J, Jones K. A ") == "references" and got.get("The Example Trust pa") == "back_matter", got)
+got = parts_of([["Introduction", "Nurses support patients at home."],
+                ["References", "A column of a table of studies.", "Methods",
+                 "We interviewed twenty nurses."]] + FILLER)
+check("References before a later body heading does not",
+      got.get("We interviewed twent") == "methods", got)
+got = parts_of([["Introduction", "Nurses support patients at home."],
+                ["References", "A column of a table of studies.", "Care at home differs by place."]]
+               + FILLER + [["References", ENTRY]])
+check("nor a table column in a review whose own reference list comes later",
+      got.get("Care at home differs") == "introduction" and got.get("Smith J, Jones K. A ") == "references", got)
+for title in ("REFERENCES AND NOTES", "References:", "REFERENCES AND NOTES 1.", "REFERENCE"):
+    got = parts_of([BODY_PAGE, ["Funding", "The Example Trust paid.", title, ENTRY]])
+    check(f"{title}: starts the reference list", got.get("Smith J, Jones K. A ") == "references", got)
+got = parts_of([BODY_PAGE, ["Reference", "Number of patients in the study.", "The themes agree well."]])
+check("Reference over other text (a table column) does not",
+      "references" not in got.values(), got)
+got = parts_of([BODY_PAGE, ["Discussion", "The themes agree.", "References", ENTRY,
+                            "STAR\u00b7METHODS", "Mice were kept in cages.", "Data availability",
+                            "All data are in the paper.", "METHOD DETAILS", "Mice were weighed daily."]])
+check("STAR METHODS after the reference list is the Methods, also after its data statement",
+      got.get("Mice were kept in ca") == "methods" and got.get("Mice were weighed da") == "methods", got)
+
 # Page notes in the margin: a small licence line under the running text
 # is left out; a small reference entry there is kept
 NOTES = [[("text", 72, 780, 10, "The review followed the three stages of a thematic synthesis study."),

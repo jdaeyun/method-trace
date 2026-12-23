@@ -44,21 +44,21 @@ Shares per paper (median and mean over papers), then pooled over words.
 | measure | what it is | median | mean |
 |---|---|---|---|
 | body_recall | running text of the XML found in the PDF text | 0.997 | 0.972 |
-| body_precision | running text of the PDF found in the XML text | 0.978 | 0.960 |
+| body_precision | running text of the PDF found in the XML text | 0.979 | 0.963 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.968 |
-| headings_found | XML section headings that are PDF headings too | 0.941 | 0.866 |
-| part_agreement | words found in both with the same part | 0.860 | 0.750 |
+| headings_found | XML section headings that are PDF headings too | 0.941 | 0.868 |
+| part_agreement | words found in both with the same part | 0.868 | 0.760 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
-| methods | 0.844 | 0.810 |
+| methods | 0.866 | 0.812 |
 | results | 0.937 | 0.747 |
-| back matter | 0.679 | 0.334 |
+| back matter | 0.670 | 0.487 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
-A Methods part was found in both texts for 570 papers, in the XML only
-for 44 and in the PDF only for 10.
+A Methods part was found in both texts for 579 papers, in the XML only
+for 39 and in the PDF only for 9.
 
 The running text is almost all there: in 28 of 911 papers less than 90%
 of the XML's running text was found in the PDF text (scanned pages,
@@ -66,13 +66,13 @@ text set as outlines, columns read out of order). Most of the
 disagreement is about where a part starts and ends:
 
 - Back matter (acknowledgements, funding, conflicts of interest, author
-  contributions): of the words the PDF reader puts there, 35% are back
-  matter in the XML too, 24% are the reference list and 16% table and
+  contributions): of the words the PDF reader puts there, 51% are back
+  matter in the XML too, 14% are the reference list and 6% table and
   figure text, read after a back-matter heading and before the next
-  heading that changes the part; 13% are not in the XML text at all
+  heading that changes the part; 16% are not in the XML text at all
   (page notes, licence and journal lines). Back-matter statements in
   the running-text font, run into the text, are often missed.
-- Results and Methods: of the words the PDF reader puts in Results, 78%
+- Results and Methods: of the words the PDF reader puts in Results, 77%
   are Results in the XML, 9% are in a top-level section with another
   name (part "other" in the XML), which the PDF reader keeps in the part
   before it when it misses the heading or reads it as a subsection, and 5% are table and figure text
@@ -123,7 +123,7 @@ Paper x item cells of the transparency profile from the two formats
 | reg | 61 | 1 | 1 | 0.998 | 0.068 | 0.068 |
 | data | 132 | 7 | 5 | 0.987 | 0.153 | 0.150 |
 | code | 28 | 2 | 1 | 0.997 | 0.033 | 0.032 |
-| reporting | 62 | 1 | 0 | 0.999 | 0.069 | 0.068 |
+| reporting | 61 | 2 | 0 | 0.998 | 0.069 | 0.067 |
 
 These say how often the PDF route gives the same answer as the XML
 route, not whether either answer is right (accuracy against hand-made

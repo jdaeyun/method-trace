@@ -429,10 +429,72 @@ cells = build([dict(p, bold=False) for p in bold_pieces])
 heads = sorted({c["row"] for c in cells if c["role"] == "header"})
 check("no bold rows: the first row is the header", heads == [1], heads)
 
-from table_grid import MAX_TABLE_WIDTH, columns  # noqa: E402
+from table_grid import columns  # noqa: E402
+
+# Review 18: cell order, one-row bold header, short last note line, close
+# columns measured exactly, bold header in a captionless table
+heading_rows = [piece("Outcome", 50, 700), piece("Value", 150, 700)]
+for k in range(4):
+    y = 688 - 10 * k
+    heading_rows += [piece(f"Pain {k}", 50, y), piece("4.1 to 5.9 points", 150, y)]
+heading_rows += [piece("Mean", 150, 652), dict(piece("(SD)", 172, 652), top=660.3)]
+cells = build(heading_rows, rules=[(697, 1.0)])
+order = [c["text"] for c in cells if "SD" in c["text"]]
+check("cell: two pieces of one line left to right (a raised top does not come first)",
+      order == ["Mean (SD)"], order)
+
+wrapped = [dict(piece("Outcome", 50, 700), bold=True), dict(piece("Mean", 150, 700), bold=True),
+           dict(piece("measure", 50, 692), bold=True), dict(piece("(SD)", 150, 692), bold=True)]
+for k in range(3):  # body rows of two lines, rows set apart
+    y = 670 - 24 * k
+    wrapped += [dict(piece(f"Pain {k}", 50, y), bold=False), dict(piece("score", 50, y - 9), bold=False),
+                dict(piece("4.1", 150, y), bold=False)]
+cells = build(wrapped)
+heads = [c["text"] for c in cells if c["role"] == "header"]
+check("one bold header row of two lines stays the header (no rule)",
+      heads == ["Outcome measure", "Mean (SD)"], [(c["row"], c["role"], c["text"]) for c in cells])
+
+noted = [piece("Study", 50, 700), piece("Year", 150, 700), piece("I2", 250, 700)]
+for k in range(3):
+    y = 688 - 10 * k
+    noted += [piece(f"S{k}", 50, y), piece("2001", 150, y), piece("45%", 250, y)]
+noted += [piece("Abbreviations: S, study; I2, heterogeneity; SD, standard", 50, 652),
+          piece("deviation.", 50, 642)]
+notes = [c["text"] for c in build(noted, rules=[(697, 1.0)]) if c["role"] == "note"]
+check("notes: a short last line ends the note above it", notes ==
+      ["Abbreviations: S, study; I2, heterogeneity; SD, standard", "deviation."], notes)
+
+close = []
+for k in range(5):
+    y = 700 - 10 * k
+    close += [dict(text="12.3", left=50.6, right=66.9, bottom=y, top=y + 8),
+              dict(text="45.6", left=71.3, right=87.6, bottom=y, top=y + 8)]
+check("columns: a gap of 4.4 points is measured without rounding",
+      len(columns(close, 8.0)) == 2, columns(close, 8.0))
+
+with tempfile.TemporaryDirectory() as tmp:
+    page_a = [("text", 72, 760, 10, "Results")] + [("text", 72, 740 - 14 * i, 10, t)
+                                                    for i, t in enumerate(PROSE[:3])]
+    page_b = [("rect", 72, 780, 300, 0),
+              ("text", 72, 768, 8, "Code", "bold"), ("text", 172, 768, 8, "Count", "bold"),
+              ("text", 272, 768, 8, "Kept", "bold"),
+              ("text", 172, 758, 8, "(n)", "bold"), ("text", 272, 758, 8, "(yes/no)", "bold")]
+    for k, (a, b, c) in enumerate([("Code A", "12", "Yes"), ("Code B", "7", "No"), ("Code C", "3", "No")]):
+        page_b += [("text", 72, 746 - 10 * k, 8, a), ("text", 172, 746 - 10 * k, 8, b),
+                   ("text", 272, 746 - 10 * k, 8, c)]
+    page_b += [("rect", 72, 716, 300, 0)] + [("text", 72, 700 - 14 * i, 10, t)
+                                             for i, t in enumerate(PROSE[3:6])]
+    pdf = Path(tmp) / "bold_ruled.pdf"
+    make_layout_pdf(pdf, [page_a, page_b])
+    found = []
+    extract_sentences(pdf, tables=found, pdf_reading={"captionless_tables": True})
+    heads = sorted({c["row"] for t in found for c in t["cells"] if c["role"] == "header"})
+    check("captionless table: bold header rows read (the text page is passed on)",
+          heads == [1, 2], [(c["row"], c["role"], c["text"]) for t in found for c in t["cells"]])
+
 wild = [dict(left=0, right=5, text="a"), dict(left=1e8, right=1e8 + 5, text="b")]
 check("absurd positions: one column, no huge list",
-      columns(wild, 10) == [(0, 1e8 + 5)] and 1e8 > MAX_TABLE_WIDTH)
+      columns(wild, 10) == [(0, 1e8 + 5)])
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

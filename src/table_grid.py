@@ -7,7 +7,8 @@ each column of a row), so the grid is rebuilt from positions only:
 - Pieces: the blocks of words of each table line (pdf_layout
   Line.fragments), each with its box.
 - Notes: lines at the end of the table that run across the columns
-  ("Abbreviations: ...", footnotes) are notes, not rows.
+  ("Abbreviations: ...", footnotes) are notes, not rows; a short last
+  line that starts where the note line above it starts ends that note.
 - Columns: the x positions that (almost) no piece covers are the gaps
   between columns ("rivers" of white space), found without the lines
   of one wide piece (SPAN_SHARE: group rows, headings over several
@@ -24,8 +25,9 @@ each column of a row), so the grid is rebuilt from positions only:
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
   title line alone does not count); without such a rule, the leading
-  rows that are all bold (pieces with bold=True, two or more rows, a
-  body row after them: bold_header); else the first row.
+  rows that are all bold (pieces with bold=True, a body row after
+  them: bold_header; one bold row of two lines stays one header row);
+  else the first row.
 
 Each cell: row and column (from 1), column and row span, role (header,
 body, note), its text, the column heading (header cells over the
@@ -72,42 +74,30 @@ def _lines(pieces, size):
     return lines
 
 
-# a table wider than this (in points; an A0 page is about 2400) is not read
-# into columns
-MAX_TABLE_WIDTH = 10000
-
-
 def columns(pieces, size):
     """Column ranges [(left, right), ...] from the gaps that (almost) no
-    piece covers."""
+    piece covers. The cover is counted along x from the pieces' exact
+    edges (no rounding to whole points, which narrowed close gaps)."""
     if not pieces:
         return []
     left = min(p["left"] for p in pieces)
     right = max(p["right"] for p in pieces)
-    width = int(right - left) + 1
-    if width > MAX_TABLE_WIDTH:
-        # a broken PDF with absurd positions: one column, not a list of
-        # millions of counters
-        return [(left, right)]
-    cover = [0] * (width + 1)
-    for p in pieces:
-        for x in range(int(p["left"] - left), int(p["right"] - left) + 1):
-            cover[x] += 1
+    # at an edge where one piece ends and another begins, the end first
+    events = sorted([(p["left"], 1) for p in pieces] + [(p["right"], -1) for p in pieces],
+                    key=lambda e: (e[0], e[1]))
     # one piece may cross a gap (a heading over two columns)
     allowed = max(1, int(RIVER_SHARE * len(pieces)))
-    cols, start, x = [], 0, 0
-    while x <= width:
-        if cover[x] <= allowed:
-            run = x
-            while run <= width and cover[run] <= allowed:
-                run += 1
-            if run - x >= RIVER_WIDTH * size and x > start and run <= width:
-                cols.append((left + start, left + x))
-                start = run
-            x = run
-        else:
-            x += 1
-    cols.append((left + start, right))
+    cols, start, cover, low = [], left, 0, None
+    for x, step in events:
+        before, cover = cover, cover + step
+        if before > allowed >= cover:
+            low = x  # a gap starts
+        elif before <= allowed < cover and low is not None:
+            if x - low >= RIVER_WIDTH * size and low > start and x < right:
+                cols.append((start, low))
+                start = x
+            low = None
+    cols.append((start, right))
     return cols
 
 
@@ -198,8 +188,9 @@ def _split_aligned(row, cols, size):
 def bold_header(rows, cols):
     """Without a rule under the header: the header ends under the leading
     rows that are all bold (pieces in two or more columns, or the first
-    row), when a later row is not all bold. Returns the bottom of the
-    header, or None."""
+    row), when a later row is not all bold; one such row too, so that
+    its lines are kept together. Returns the bottom of the header, or
+    None."""
     def bold(row):
         known = [p for p in row if "bold" in p]
         return bool(known) and len(known) == len(row) and all(p["bold"] for p in known)
@@ -207,8 +198,8 @@ def bold_header(rows, cols):
     while k < len(rows) and bold(rows[k]) and (
             k == 0 or len({_span(p, cols)[0] for p in rows[k]}) >= 2):
         k += 1
-    if k < 2 or k == len(rows) or bold(rows[k]):
-        return None  # one header row is the default; no body row after
+    if k == 0 or k == len(rows) or bold(rows[k]):
+        return None  # no bold row at the top, or no body row after
     return min(p["bottom"] for p in rows[k - 1])
 
 
@@ -229,10 +220,20 @@ def build(pieces, rules=()):
     body_pieces = list(pieces)
     narrow = [p for p in pieces if p["right"] - p["left"] < NOTE_SHARE * width]
     first_cols = columns(narrow or pieces, size)
+    def note_line(line):
+        return (len(line) == 1 and line[0]["right"] - line[0]["left"] >= NOTE_SHARE * width
+                and _span(line[0], first_cols)[1] >= 2)
+    # a short last line of one piece that starts at the left of the line
+    # of a note above it ends that note ("deviation.")
+    if (len(lines) > 2 and len(lines[-1]) == 1 and not note_line(lines[-1])
+            and note_line(lines[-2])
+            and abs(lines[-1][0]["left"] - lines[-2][0]["left"]) <= size):
+        notes.insert(0, lines[-1][0])
+        body_pieces.remove(lines[-1][0])
+        lines.pop()
     while lines and len(lines) > 1:
         last = lines[-1]
-        wide = [p for p in last if p["right"] - p["left"] >= NOTE_SHARE * width]
-        if len(last) == 1 and wide and _span(wide[0], first_cols)[1] >= 2:
+        if note_line(last):
             notes.insert(0, last[0])
             body_pieces.remove(last[0])
             lines.pop()
@@ -268,7 +269,9 @@ def build(pieces, rules=()):
             col, span = _span(p, cols)
             by_cell.setdefault((col, span), []).append(p)
         for (col, span), ps in sorted(by_cell.items()):
-            ps.sort(key=lambda p: (-p["top"], p["left"]))
+            # lines top to bottom, each left to right (a capital or a
+            # superscript raises a piece's top a little)
+            ps = [p for line in _lines(ps, size) for p in sorted(line, key=lambda p: p["left"])]
             cells.append(dict(row=r, col=col, col_span=span, row_span=1,
                               role="header" if is_header else "body",
                               text=_join(p["text"] for p in ps)))

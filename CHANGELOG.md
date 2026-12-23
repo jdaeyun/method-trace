@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- PDF parts: "References" starts the reference list also in the first
+  half of a PDF when the paper's text is over (author manuscripts with
+  the figures and tables after the list); before, the list, tables and
+  figures were read as back matter. New titles of the list: "References
+  and notes", "References:", "Reference" over an entry. "STAR Methods"
+  and "Method details" (Cell Press) are Methods headings, in PDF and
+  XML. On the development sample the back-matter precision against the
+  XML went from 0.33 to 0.49, the Methods recall from 0.84 to 0.87
+  (docs/pdf_vs_xml.md).
 - PDF: minus, plus-minus, comparison, multiplication and degree signs,
   asterisks and bullets that a common publisher symbol font
   (AdvP4C4E74) sets without a Unicode value are read from their glyph

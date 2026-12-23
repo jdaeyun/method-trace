@@ -570,9 +570,25 @@ def run_in_next(next_line):
     return next_line
 
 
-def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pages, outline):
+# "REFERENCE" over a list of one entry: a heading only if the next line
+# starts an entry ("1.", "[1] Li H", "Li YT, Chang WH."), since a table
+# column is called so too
+_ONE_REFERENCE = re.compile(r"^reference(\s*:)?(\s+\[?1[.\])])?$", re.I)
+_ENTRY_START = re.compile(r"^\[?1[.\])]|^[A-Z][\w'’-]+,?\s+[A-Z]{1,3}\b[.,]")
+
+
+def names_references(title, next_line):
+    """Whether a heading title names the reference list."""
+    title = unspace_heading(title)
+    return bool(REFERENCE_TITLES.match(title)
+                or (_ONE_REFERENCE.match(title) and _ENTRY_START.match(next_line or "")))
+
+
+def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pages, outline,
+                   refs_ok=False):
     """Whether a line is a heading, and whether it starts the reference
-    list (is_refs)."""
+    list (is_refs). refs_ok: "References" may do so on this page too,
+    in the first half of the paper."""
     if style.get("rest"):
         return False, False     # the text after a run-in heading
     if style.get("run_in") and style.get("styled") is False:
@@ -590,10 +606,11 @@ def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pag
     plain_numbered = (plain and bool(numbered) and len(numbered[0]) == 1
                       and not common_part(numbered[1]))
     plain_long = plain and len(line.split()) >= PLAIN_HEADING_WORDS
-    # The reference list is in the second half of the paper. This
-    # also stops a table column called "References" from ending
+    # The reference list is in the second half of the paper, or (figures
+    # and tables printed after it) where refs_ok says so (ENDED_PARTS).
+    # This also stops a table column called "References" from ending
     # the paper early.
-    is_refs = bool(REFERENCE_TITLES.match(unspace_heading(title))) and page > n_pages / 2
+    is_refs = names_references(title, next_line) and (page > n_pages / 2 or refs_ok)
     # A title of the PDF's outline is a heading even when the line
     # before did not end a sentence (a heading stored between the
     # lines of a paragraph: "Methods/design")
@@ -624,6 +641,31 @@ def later_body_heading(flat, i, part):
         if common_part(title) in later:
             return True
     return False
+
+
+# "References" in the first half of the PDF starts the reference list if
+# the paper's text is over: no body heading comes later, and one of these
+# parts has started or it is the last such heading (in a review with
+# headings of its own, a table column is called "References" too).
+ENDED_PARTS = {"discussion", "back_matter"}
+# Cell Press prints its methods after the reference list: this heading ends
+# the list
+LATE_METHODS = re.compile(r"^STAR\W*METHODS$", re.I)
+
+
+def last_headings(flat):
+    """The indices of the last line that is a common heading of a body
+    part and of the last one that names the reference list (-1: none)."""
+    body = refs = -1
+    for k, (_, line) in enumerate(flat):
+        if REFERENCE_TITLES.match(unspace_heading(line)):
+            refs = k
+        elif line[:1].isupper() or line[:1].isdigit():
+            numbered = chain_candidate(line)
+            title = numbered[1] if numbered else line
+            if common_part(title) in BODY_PARTS and not LATE_METHODS.match(title):
+                body = k
+    return body, refs
 
 
 # A back-matter name at the start of a line in the reference list,
@@ -730,6 +772,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     if styled:
         flat, flat_styles = join_heading_lines(flat, flat_styles)
     part_lines = part_heading_lines(flat, flat_styles) if styled else {}
+    last_body, last_refs = last_headings(flat)
     chain = None
     if (pdf_reading or {}).get("heading_numbers"):
         chain = heading_chain(flat, flat_styles, styled, len(pages))
@@ -762,6 +805,13 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                     continue
                 buffer, marks = line, [(0, page)]
                 continue
+            if LATE_METHODS.match(line.strip()):
+                flush()
+                in_references, part, section = False, "methods", normalise_hyphens(line)
+                part_from = i
+                out.append({"page": page, "part": part, "section": section,
+                            "sentence": section, "is_heading": True})
+                continue
             if CAPTION.match(line):
                 # Tables and figures printed after the reference list
                 flush()
@@ -778,8 +828,10 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
         else:
             numbered, list_heading = numbered_line(line, i, chain, top, list_top, part)
             heading, is_refs = starts_section(line, next_line, page, flat_styles[i], numbered,
-                                              buffer, styled, len(pages), outline)
-            if heading and flat_styles[i].get("run_in"):
+                                              buffer, styled, len(pages), outline,
+                                              refs_ok=page > 1 and i > last_body and (
+                                                  i >= last_refs or part in ENDED_PARTS))
+            if heading and flat_styles[i].get("run_in") and not is_refs:
                 # A run-in heading ("Data sources. We searched ...")
                 # names a subsection; it starts no part (a structured
                 # abstract's "Methods:" stays in the abstract)

@@ -6,7 +6,11 @@ other."""
 import re
 
 REFERENCE_TITLES = re.compile(
-    r"^(references|bibliography|reference\s+list|literature\s+cited|works\s+cited)$", re.I)
+    r"^(references(\s+and\s+notes)?|notes\s+and\s+references|bibliography|"
+    r"reference\s+list|literature\s+cited|works\s+cited)"
+    # a colon, or the number of the first entry on the same line
+    # ("REFERENCES AND NOTES 1.")
+    r"(\s*:)?(\s+\[?1[.\])])?$", re.I)
 # Section names found in most papers, and the part of the paper each one
 # starts. A line with only one of these is always a heading, even if the
 # line before did not end a sentence. Other headings are subsections: they
@@ -16,7 +20,10 @@ PARTS = [
     ("keywords", r"keywords?|key\s*words"),
     ("introduction", r"background|introduction"),
     ("methods", r"methods?|methodology|materials?\s+and\s+methods|"
-                r"methods\s+and\s+(analysis|design|materials)|patients\s+and\s+methods"),
+                r"methods\s+and\s+(analysis|design|materials)|patients\s+and\s+methods|"
+                # Cell Press: "STAR★METHODS", printed after the Discussion or
+                # the references, and its main section
+                r"star\W*methods|method\s+details"),
     ("results", r"results|findings|(results|findings)\s+and\s+discussion|"
                 # stress test, December 2026
                 r"results\s+and\s+findings|findings\s+and\s+results"),

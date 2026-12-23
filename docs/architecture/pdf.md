@@ -117,8 +117,18 @@ unknown before the first heading that sets a part (see `section_part`):
   section the note interrupted. `later_body_heading` counts only
   lines that start with a capital or a number, and stops at the
   reference list.
-- "References" starts the reference list only in the second half of the
-  paper (a table column called "Reference" once cut a paper short).
+- "References" (also "References and notes", or with a colon or the
+  first entry's number after it) starts the reference list in the second
+  half of the PDF. In the first half (author manuscripts print the
+  figures and tables after the list) it does so from page 2 on if no
+  common heading of a body part comes later, and the Discussion or the
+  back matter has started or no other such heading follows
+  (`last_headings`, `ENDED_PARTS`): a table column may be called
+  "References" too. "Reference" alone counts only if the next line
+  starts an entry ("1.", "Li YT, Chang WH.").
+- "STAR Methods" and "Method details" (Cell Press) are common names of
+  the Methods; "STAR Methods" also ends the reference list it is
+  printed after (`LATE_METHODS`).
 - After the reference list, "Table N" / "Figure N" start their own section.
 
 ## Tables, figures and layout (`src/pdf_layout.py`)

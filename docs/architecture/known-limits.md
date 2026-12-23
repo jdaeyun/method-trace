@@ -27,9 +27,11 @@ when a paper looks wrong.
   whole paper) is meant for this, but no profile turns it on: it
   changed nothing on the check sets.
 - PDFs with peer-review reports after the paper (F1000, Wellcome Open
-  Research): when the reference list has no heading we find, its
-  numbered entries read as numbered headings, and the reports'
-  "Methods" headings can start a Methods part again.
+  Research): "References" of the paper, before the reports, is not
+  taken as the reference list when a report has a heading such as
+  "Methods" after it; its numbered entries then read as numbered
+  headings, and the reports' "Methods" headings can start a Methods
+  part again.
 - A back-matter heading set in the running text's font, without a stop
   ("Funding This study ..." all in one font), is not found: the
   statement stays in the section before it.

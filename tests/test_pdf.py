@@ -1044,5 +1044,16 @@ check("after the reference list, a note in the Methods is not gone back to",
       bool(neutral) and neutral[0]["part"] == "back_matter",
       [(r["part"], r["sentence"]) for r in nrows])
 
+# A caption's label alone on its line at the top of many pages is no running
+# header; a real one is
+from pdf_text import repeated_lines  # noqa: E402
+_pages = [["Doe et al. Care homes", f"FIGURE {k}", "Some text of the page.", "More text."] for k in range(1, 6)]
+check("FIGURE 1, FIGURE 2 ... are no running header",
+      repeated_lines(_pages) == {"doe et al. care homes", "some text of the page.", "more text."},
+      repeated_lines(_pages))
+_pages = [[f"Table {k} (continued)", "a", "b", "c", "d", "e", "f"] for k in range(1, 6)]
+check("Table 2 (continued) is no running header", not any("table" in x for x in repeated_lines(_pages)),
+      repeated_lines(_pages))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

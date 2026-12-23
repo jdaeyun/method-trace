@@ -36,6 +36,7 @@ supplement hit only when the sentence matches its profile entry's
 checklist or flow diagram itself (its title, caption or printed source
 line), not a mention of PRISMA.
 """
+import codecs
 import re
 import shutil
 import subprocess
@@ -139,6 +140,8 @@ def _own_text(p):
             parts.append(child.text or "")
         elif tag in ("tab", "br", "cr"):
             parts.append(" ")
+        elif tag == "noBreakHyphen":        # "GRADE-CERQual" kept on one line
+            parts.append("-")
         else:
             parts.append(_own_text(child))
     return "".join(parts)
@@ -229,8 +232,11 @@ def pdf_paragraphs(path):
 
 
 def text_paragraphs(path):
-    # utf-8-sig: a byte-order mark (Windows editors) is not text
-    text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
+    # Windows editors start a file with a byte-order mark: it says UTF-16
+    # ("Unicode") or UTF-8, and is not text (utf-16 and utf-8-sig drop it)
+    with open(path, "rb") as f:
+        utf16 = f.read(2) in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+    text = Path(path).read_text(encoding="utf-16" if utf16 else "utf-8-sig", errors="replace")
     return [x for x in re.split(r"\n\s*\n", text) if x.strip()]
 
 

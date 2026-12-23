@@ -212,10 +212,16 @@ def join_citations(text):
         text = joined
 
 
+# The number and the stop of a title written into it ("3. Results",
+# "IV. Discussion", "Methods:"): not part of the name
+_TITLE_NUMBER = re.compile(r"^(?:\d{1,2}(?:\.\d{1,2})*|[IVX]{1,5}(?=[.)]))\s*[.)|]?\s*(?=[A-Z])|[.:]$")
+
+
 def sec_part(sec, title, part, top_level):
     """The part of the paper after this section heading.
     - sec-type, if the XML gives one, decides.
-    - Common names start their part ("Methods", "Findings").
+    - Common names start their part ("Methods", "Findings"), also with
+      a number or a stop written into the title ("3. Results", "Methods:").
     - A top-level section with another name is "methods" if the name is
       about methods ("Search strategy"), else "other".
     - A methods-like subsection in the introduction, in "other", or before
@@ -229,6 +235,7 @@ def sec_part(sec, title, part, top_level):
       style) still starts methods. (v0.38)
     """
     sec_type = (sec.get("sec-type") or "").lower()
+    title = _TITLE_NUMBER.sub("", title.strip())
     if not top_level and part in ("results", "discussion"):
         if sec_type == "ref-list" or REFERENCE_TITLES.match(title.strip()):
             return "references"

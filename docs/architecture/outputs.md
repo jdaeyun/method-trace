@@ -64,10 +64,10 @@ the corpus scripts write store such text as text, not as a formula.
   match parts).
   Readers: docx/pptx and xlsx (part names in any case) from the XML in the zip (standard
   library; a part that unpacks to more than 200 MB is not read, so a zip
-  bomb is "not read", not a full memory; in docx / pptx a tab or line break is a space, and a text
+  bomb is "not read", not a full memory; in docx / pptx a tab or line break is a space, a no-break hyphen "-", and a text
   box is a paragraph of its own, read once: not inside its anchor
   paragraph and not again from mc:Fallback), PDF through pdf_text.extract_sentences (parts set to
-  "supplement"), .txt, old Office formats through LibreOffice when it
+  "supplement"), .txt (UTF-8, or UTF-16 with its byte-order mark), old Office formats through LibreOffice when it
   is installed (a separate process with its own user profile, so
   conversions can run at the same time, given the file's full path;
   otherwise "not read"); a paper's supplement folder is found from one

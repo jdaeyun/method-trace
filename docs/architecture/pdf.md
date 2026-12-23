@@ -52,7 +52,8 @@ into sentences with page numbers.
 - Removes page numbers and lines that repeat on many pages (headers,
   footers), also when pdfium glues a footer to a word broken at a line end.
   "Many" is a little under half the pages (at least 3), so odd/even page
-  headers are caught.
+  headers are caught. A caption's label alone on its line ("FIGURE 1",
+  "Table 2 (continued)"; `BARE_LABEL`) is not such a line.
 - `BREAK` is written as the escape "\ufffe" in the source, so an editor
   cannot silently change the character.
 - Each line is tidied before lines are joined (pdf_text `_tidy`, also
@@ -178,7 +179,9 @@ unknown before the first heading that sets a part (see `section_part`):
   (not text boxes: >= 3 prose lines or a "Box N" line; not page
   backgrounds). Blocks (cells): a gap > 1 height and > 2.5 x the
   line's smallest space, or > 3 heights (justified text is one
-  block). Running headers are never taken. Rows: part
+  block). Running headers are never taken, nor is a whole number alone on
+  one of the first or last 3 lines of the page (the page number); inside
+  the page such a number is a cell (`PAGE_EDGE`). Rows: part
   tables_figures, section = caption's first line, so cited figures
   are kept as in XML. About 0.3 s per PDF.
 - Lines that turn (pdf_layout `split_turns`): on a

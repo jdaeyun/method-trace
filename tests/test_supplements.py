@@ -320,5 +320,25 @@ with tempfile.TemporaryDirectory() as _tmp:
     check("byte-order mark of a text file", text_paragraphs(_txt)
           == ["We followed the PRISMA statement."], text_paragraphs(_txt))
 
+# a text file saved as "Unicode" (UTF-16) by a Windows editor
+with tempfile.TemporaryDirectory() as _tmp:
+    _got = []
+    for _coding in ("utf-16-le", "utf-16-be"):
+        _txt = Path(_tmp) / f"{_coding}.txt"
+        _txt.write_bytes("\ufeffWe followed the PRISMA statement.\r\n\r\nSecond.".encode(_coding))
+        _got.append([x.strip() for x in text_paragraphs(_txt)])
+    check("UTF-16 text file", _got == [["We followed the PRISMA statement.", "Second."]] * 2, _got)
+
+# Word's hyphen that does not break the line is a hyphen
+from supplements import zip_paragraphs  # noqa: E402
+_W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+with tempfile.TemporaryDirectory() as _tmp:
+    _docx = Path(_tmp) / "s1.docx"
+    with zipfile.ZipFile(_docx, "w") as _z:
+        _z.writestr("word/document.xml", f"<w:document {_W}><w:body><w:p><w:r><w:t>GRADE</w:t>"
+                    "<w:noBreakHyphen/><w:t>CERQual was used.</w:t></w:r></w:p></w:body></w:document>")
+    check("no-break hyphen of a .docx", zip_paragraphs(_docx) == ["GRADE-CERQual was used."],
+          zip_paragraphs(_docx))
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -822,6 +822,58 @@ check("a reference entry after the statements is back in the reference list",
       bool(brown) and brown[0]["part"] == "references",
       [(r["part"], r["section"], r["sentence"]) for r in arows])
 
+# A reference list without a heading we know: its numbered entries start it;
+# a numbered list of the body (no years) does not
+from pdf_text import reference_list_start  # noqa: E402
+
+ENTRIES = [f"[{k}] A. Doe, B. Roe, Made-up J. {2000 + k}, {k}, 12." for k in range(1, 8)]
+STEPS = [f"{k}. Read the papers again and write notes on them" for k in range(1, 8)]
+NO_HEADING = [[("text", 72, 780, 12, "Introduction", "bold"),
+               ("text", 72, 760, 10, "Care homes were studied in many countries before this review.")],
+              [("text", 72, 780, 12, "Discussion", "bold"),
+               ("text", 72, 760, 10, "The review followed the three stages of a thematic synthesis study."),
+               ("text", 72, 740, 10, "Published online: December 2, 2020")]
+              + [("text", 72, 720 - 14 * k, 10, entry) for k, entry in enumerate(ENTRIES)]]
+with tempfile.TemporaryDirectory() as tmp:
+    hpdf = Path(tmp) / "no_heading.pdf"
+    make_layout_pdf(hpdf, NO_HEADING)
+    hrows = extract_sentences(hpdf)
+check("a reference list without a heading starts at its first entry",
+      [r["part"] for r in hrows if r["sentence"].startswith("[1]")] == ["references"]
+      and all(r["part"] == "references" for r in hrows if "Made-up J." in r["sentence"])
+      and all(r["part"] != "references" for r in hrows if "Published online" in r["sentence"]),
+      [(r["part"], r["sentence"]) for r in hrows])
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "first_page.pdf", [NO_HEADING[1], [
+        ("text", 72, 780, 10, "We report the case of a person who lived in a care home.")]])
+    frows = extract_sentences(Path(tmp) / "first_page.pdf")
+check("a list on page 1 with the text after it starts no reference list",
+      all(r["part"] != "references" for r in frows), [(r["part"], r["sentence"]) for r in frows])
+_flat = lambda lines: [(1, x) for x in lines]  # noqa: E731
+check("reference_list_start: entries need years, a run from 1, and no body heading after them",
+      reference_list_start(_flat(["Text"] + ENTRIES), -1) == 1
+      and reference_list_start(_flat(ENTRIES[:3] + ENTRIES[4:]), -1) == 0      # a label lost
+      and reference_list_start(_flat(STEPS), -1) is None
+      and reference_list_start(_flat(ENTRIES[:4]), -1) is None
+      and reference_list_start(_flat(ENTRIES[1:]), -1) is None
+      and reference_list_start(_flat(ENTRIES), 3) is None)
+
+# "Open access" over the title of a letter is no back matter; at the end of
+# the paper (over the licence) it is
+LETTER = [[("text", 72, 780, 12, "Open access", "bold"),
+           ("text", 72, 740, 16, "Care homes after the storm", "bold"),
+           ("text", 72, 700, 10, "Many care homes were closed for some weeks after the storm.")],
+          [("text", 72, 780, 10, "The staff told us that they had slept in the building."),
+           ("text", 72, 750, 12, "Open access", "bold"),
+           ("text", 72, 730, 10, "This made-up article is free to read.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "letter.pdf", LETTER)
+    lrows = extract_sentences(Path(tmp) / "letter.pdf")
+lparts = {r["sentence"][:9]: r["part"] for r in lrows}
+check("Open access on page 1 of a letter does not start the back matter",
+      lparts["Many care"] == "unknown" and lparts["The staff"] == "unknown"
+      and lparts["This made"] == "back_matter", [(r["part"], r["sentence"]) for r in lrows])
+
 # December 2026: the reference list in the first half of the PDF (figures
 # and tables printed after it), other titles of it, and Cell Press methods
 

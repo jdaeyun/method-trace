@@ -32,6 +32,9 @@ when a paper looks wrong.
   "Methods" after it; its numbered entries then read as numbered
   headings, and the reports' "Methods" headings can start a Methods
   part again.
+- A reference list without a heading the reader knows is found only if
+  its entries are numbered: author-year lists under another name
+  ("Referencias") stay in the part before them.
 - A back-matter heading set in the running text's font, without a stop
   ("Funding This study ..." all in one font), is not found: the
   statement stays in the section before it.

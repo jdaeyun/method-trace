@@ -31,6 +31,13 @@ versions.
   XML. On the development sample the back-matter precision against the
   XML went from 0.33 to 0.49, the Methods recall from 0.84 to 0.87
   (docs/pdf_vs_xml.md).
+- PDF parts: a reference list without a heading we know (Wiley prints
+  none; "Referencias"; "■ REFERENCES") starts at its first numbered
+  entry; before, the list was read as back matter or as the last part of
+  the text. "Open access" over the title of a paper of up to three pages
+  no longer makes the whole paper back matter. On the development sample
+  the back-matter precision against the XML went from 0.49 to 0.52, the
+  median part agreement from 0.87 to 0.88 (docs/pdf_vs_xml.md).
 - PDF: minus, plus-minus, comparison, multiplication and degree signs,
   asterisks and bullets that a common publisher symbol font
   (AdvP4C4E74) sets without a Unicode value are read from their glyph

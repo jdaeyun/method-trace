@@ -47,13 +47,13 @@ Shares per paper (median and mean over papers), then pooled over words.
 | body_precision | running text of the PDF found in the XML text | 0.980 | 0.963 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.968 |
 | headings_found | XML section headings that are PDF headings too | 0.941 | 0.868 |
-| part_agreement | words found in both with the same part | 0.868 | 0.760 |
+| part_agreement | words found in both with the same part | 0.882 | 0.771 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
-| methods | 0.866 | 0.812 |
+| methods | 0.866 | 0.816 |
 | results | 0.937 | 0.748 |
-| back matter | 0.670 | 0.487 |
+| back matter | 0.669 | 0.523 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
@@ -66,10 +66,10 @@ text set as outlines, columns read out of order). Most of the
 disagreement is about where a part starts and ends:
 
 - Back matter (acknowledgements, funding, conflicts of interest, author
-  contributions): of the words the PDF reader puts there, 51% are back
-  matter in the XML too, 14% are the reference list and 6% table and
+  contributions): of the words the PDF reader puts there, 54% are back
+  matter in the XML too, 11% are the reference list and 6% table and
   figure text, read after a back-matter heading and before the next
-  heading that changes the part; 16% are not in the XML text at all
+  heading that changes the part; 17% are not in the XML text at all
   (page notes, licence and journal lines). Back-matter statements in
   the running-text font, run into the text, are often missed.
 - Results and Methods: of the words the PDF reader puts in Results, 77%
@@ -80,7 +80,7 @@ disagreement is about where a part starts and ends:
   whose Methods heading is missed, or has an unusual name, keep the
   Methods text in the part before it.
 - By publisher the shares vary widely: part_agreement has a median of
-  0.92 for Elsevier and Frontiers papers, 0.82 for Wiley and 0.46 for
+  0.94 for Frontiers papers, 0.93 for Elsevier, 0.87 for Wiley and 0.46 for
   the 24 papers of one weekly report journal, whose sections have no
   common names. Run `structure_vs_xml.py` with `--by` (a CSV with a
   publisher column) or `--pdf-group producer` to see your own papers'

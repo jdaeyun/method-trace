@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- PDF: more names of the competing-interests and funding headings
+  start the back matter ("Declaration of competing interest",
+  "Disclosure statement", "Funding/Support" and others), and a
+  statement after the reference list ("Competing interests: none")
+  is back matter, no longer part of the references.
 - QC: two new reasons to check a PDF by hand, "not in English?" (few
   common English words) and "garbled text (letters shifted)" (text
   whose letters are moved a few places by a broken font, which gives

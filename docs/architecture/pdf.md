@@ -187,7 +187,20 @@ unknown before the first heading that sets a part (see `section_part`):
   The back-matter titles include "data availability", "code
   availability", "data sharing" (with "statement") and "open
   access" (the BMJ licence note, which otherwise ran on in the
-  data statement). Development PDFs (2023 sample): more funding
+  data statement), and other names of the statements:
+  "Declaration of competing interest(s)", "(Potential) conflicting
+  interests", "Conflict of interest disclosures", "Disclosure
+  (statement)", "Financial support", "Funding/Support", "Sources of
+  funding".
+- A statement after the reference list (pdf_text
+  `back_matter_after_references`): a line in the references that
+  starts with a back-matter title, alone or before a colon
+  ("Competing interests: none", "Acknowledgments Funding: This work
+  ..."), starts the back matter; a numbered reference entry after it
+  ("13.Denov M, ...", `REFERENCE_ENTRY`) goes back to the reference
+  list (a list in two columns beside the statements). Before, these
+  statements stayed in the references, which the transparency
+  profile does not read. Development PDFs (2023 sample): more funding
   statements found; TS check sets: one cell changed (a Covidence
   seat in an author-contributions note, now back matter).
 - Page notes in the margin (pdf_layout `drop_margin_notes`): a line smaller than the running text, wholly

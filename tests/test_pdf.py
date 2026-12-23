@@ -785,6 +785,43 @@ check("a data availability heading without a stop is split off",
       bool(shared) and shared[0]["section"] == "Data availability",
       [(r["is_heading"], r["part"], r["section"], r["sentence"]) for r in rrows3])
 
+# December 2026: other names of the statements start the back matter
+# ("Declaration of competing interest", "Disclosure statement",
+# "Funding/Support"); a body heading that is not one keeps its part
+from section_names import common_part  # noqa: E402
+check("other names of the statements are back-matter headings",
+      all(common_part(t) == "back_matter" for t in (
+          "Declaration of competing interest", "Declaration of Conflicting Interests",
+          "Potential conflicts of interest", "Disclosure statement", "Funding/Support",
+          "Conflict of Interest Disclosures", "Sources of funding", "Financial support"))
+      and common_part("Financial outcomes") is None and common_part("Disclosure of diagnosis") is None)
+
+# December 2026: a statement after the reference list ("Competing
+# interests: none", "Acknowledgments Funding: ...") starts the back matter;
+# a numbered reference entry after it goes back to the reference list
+AFTER_REFS = [[("text", 72, 780, 12, "Methods", "bold"),
+               ("text", 72, 760, 10, "The review followed the three stages of a thematic synthesis study."),
+               ("text", 72, 740, 12, "References", "bold"),
+               ("text", 72, 720, 10, "1. Smith J, Jones K. A study of nurses. Nurs Res. 2020;3:1-9."),
+               ("text", 72, 706, 10, "Competing interests: The authors declare no competing interests."),
+               ("text", 72, 692, 10, "Acknowledgments Funding: This work was supported by the Example Trust."),
+               ("text", 72, 678, 10, "2. Brown A, Green B. Funding of care homes. Lancet. 2021;4:2-8.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    apdf = Path(tmp) / "after_refs.pdf"
+    make_layout_pdf(apdf, AFTER_REFS)
+    arows = extract_sentences(apdf)
+declared = [r for r in arows if "declare no competing" in r["sentence"]]
+supported = [r for r in arows if "supported by the Example Trust" in r["sentence"]]
+brown = [r for r in arows if "Brown A" in r["sentence"]]
+check("a statement after the reference list is back matter",
+      bool(declared) and declared[0]["part"] == "back_matter"
+      and declared[0]["section"] == "Competing interests"
+      and bool(supported) and supported[0]["part"] == "back_matter",
+      [(r["part"], r["section"], r["sentence"]) for r in arows])
+check("a reference entry after the statements is back in the reference list",
+      bool(brown) and brown[0]["part"] == "references",
+      [(r["part"], r["section"], r["sentence"]) for r in arows])
+
 # Page notes in the margin: a small licence line under the running text
 # is left out; a small reference entry there is kept
 NOTES = [[("text", 72, 780, 10, "The review followed the three stages of a thematic synthesis study."),

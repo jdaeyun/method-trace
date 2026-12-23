@@ -83,7 +83,8 @@ checked.
   studies that judge n random papers and reports the coverage and width
   of the PPI++ interval and of the judged sample's own interval, the
   bias and the width ratio, per item and n; from a batch table and a
-  reference CSV; results in docs/ppi_coverage.md). The agreement of the
+  reference CSV; --corpus N plays out a large corpus instead of the
+  sample itself; results in docs/ppi_coverage.md). The agreement of the
   PDF and XML readers on the transparency development sample
   (structure_vs_xml, tables_vs_xml and the items) is in
   docs/pdf_vs_xml.md. The sets file with real paths stays outside the

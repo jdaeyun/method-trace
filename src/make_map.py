@@ -145,7 +145,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            item_tiers, known_draw, load_accuracy, pair_measures, read_csv,
                            tier, wilson)
     from .map_svg import heatmap_svg
-    from .ppi import (FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean, ppi_stratified,
+    from .ppi import (MIN_LABELLED, dsl_rows, ppi_mean, ppi_stratified,
                       split_values)
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
 else:                           # run as a script: python src/make_map.py
@@ -156,7 +156,7 @@ else:                           # run as a script: python src/make_map.py
                           corrected_pair_interval, fmt, item_tiers, known_draw,
                           load_accuracy, pair_measures, read_csv, tier, wilson)
     from map_svg import heatmap_svg  # noqa: E402
-    from ppi import (FEW_MINORITY, MIN_LABELLED, dsl_rows, ppi_mean,  # noqa: E402
+    from ppi import (MIN_LABELLED, dsl_rows, ppi_mean,  # noqa: E402
                      ppi_stratified, split_values)
     from paths import DEFAULT_ITEMS as _ITEMS, items_for_output  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
@@ -511,24 +511,6 @@ def ppi_rates(table, columns, groups, reference, accuracy=None, person=frozenset
                                  "counted as unjudged (assumed missing at random)")
                 if est["clamped"]:
                     notes.append("the estimate fell outside 0 and 1 and was set to the nearer end")
-                # with strata, the smallest of the strata (each has its
-                # own normal interval), not the pooled count
-                minority = est["minority"]
-                if 0 < minority < FEW_MINORITY:
-                    notes.append(f"fewer than {FEW_MINORITY} judged papers with (or without) the item"
-                                 f"{' in a stratum' if est.get('strata') else ''}: "
-                                 "the interval may be too narrow; judge more papers")
-                if est["wilson"] and est.get("strata"):
-                    notes.append("in a stratum every judged paper has the same reference "
-                                 "value: its variance is from its Wilson interval")
-                elif est["wilson"]:
-                    notes.append("every judged paper has the same reference value: "
-                                 "the interval is the sample's Wilson interval")
-                elif est["gain"] is None:
-                    notes.append("no variance: the interval has no width")
-                if est["floor"]:
-                    notes.append("no judged paper where the tool and the reference disagree: "
-                                 "variance floor 1/n^2 (one disagreement) for the correction term")
                 if not unlabelled:
                     notes.append("every paper judged: the sample's own rate")
             if decides:

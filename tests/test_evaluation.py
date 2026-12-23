@@ -271,6 +271,13 @@ _res, _runs = simulate(_y, _f, 50, 50, random.Random(1))
 check("ppi_coverage: an agreeing tool covers the rate with a narrower interval",
       _runs == 50 and _res["cov_ppi"] >= 0.9 and _res["width_ppi"] < _res["width_sample"]
       and abs(_res["bias"]) < 0.02, _res)
+# a large corpus: 1 paper in 20 has the item and the tool misses it (not
+# so in a small corpus only): the interval must hold the rate there too
+_f2 = {p: int(v and int(p[1:]) % 20 != 0) for p, v in _y.items()}
+_res2, _runs2 = simulate(_y, _f2, 100, 1000, random.Random(2), corpus=100000)
+check("ppi_coverage --corpus: few one-sided errors in a large corpus are covered",
+      _runs2 == 1000 and _res2["cov_ppi"] >= 0.93 and _res2["width_ppi"] < _res2["width_sample"],
+      _res2)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

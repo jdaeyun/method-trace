@@ -12,23 +12,30 @@ tool's value for the rest, and reports for each item and n:
 - the width ratio (PPI++ / sample alone).
 
     python evaluation/ppi_coverage.py TABLE REFERENCE [--items a,b]
-        [--n 25,50,100,200] [--reps 2000] [--seed 1] [--out coverage.csv]
+        [--n 25,50,100,200] [--reps 2000] [--seed 1] [--corpus N]
+        [--out coverage.csv]
 
 TABLE: paper_item_table.csv from batch (or any CSV with paper_id and
 0 / 1 item columns). REFERENCE: a CSV with paper_id and the same item
 columns, 0 / 1 for every paper. Papers missing a value in either are
 left out. The rates are for the sample itself (no finite-population
 correction), so with n a large share of the sample coverage runs above
-95%. Standard library only.
+95%. The unjudged papers are then few, and their own variance hides a
+correction term whose variance comes out too small. --corpus N plays out
+a large corpus instead: the n judged papers and N unjudged ones are
+drawn from the sample with replacement, so the sample's rate is the
+population's (the tool's count among the N is drawn from the normal
+approximation of the binomial). Standard library only.
 """
 import argparse
 import csv
+import math
 import random
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from ppi import ppi_mean  # noqa: E402
+from ppi import ppi_counts  # noqa: E402
 
 
 def read(path):
@@ -39,15 +46,23 @@ def read(path):
     return {r["paper_id"]: r for r in rows}, list(rows[0])
 
 
-def simulate(y, f, n, reps, rng):
-    """Coverage and widths over reps repetitions judging n papers."""
+def simulate(y, f, n, reps, rng, corpus=None):
+    """Coverage and widths over reps repetitions judging n papers of the
+    sample, or, with corpus, n papers of a population like the sample
+    with corpus unjudged papers."""
     ids = sorted(y)
     true = sum(y.values()) / len(ids)
+    pairs, ones = [(y[p], f[p]) for p in ids], sum(f.values())
     out = dict(cov_sample=0, cov_ppi=0, width_sample=0.0, width_ppi=0.0, bias=0.0, lam=0.0, runs=0)
     for _ in range(reps):
-        judged = set(rng.sample(ids, n))
-        est = ppi_mean([(y[p], f[p]) for p in ids if p in judged],
-                       [f[p] for p in ids if p not in judged])
+        if corpus:
+            judged = rng.choices(pairs, k=n)
+            q = ones / len(ids)
+            found = round(rng.gauss(corpus * q, math.sqrt(corpus * q * (1 - q))))
+            est = ppi_counts(judged, min(corpus, max(0, found)), corpus)
+        else:
+            judged = rng.sample(pairs, n)
+            est = ppi_counts(judged, ones - sum(b for _, b in judged), len(ids) - n)
         if est is None:
             continue
         out["runs"] += 1
@@ -69,6 +84,8 @@ def main():
     ap.add_argument("--n", default="25,50,100,200", help="numbers of judged papers")
     ap.add_argument("--reps", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--corpus", type=int,
+                    help="unjudged papers of a large corpus (1000 or more), drawn like the sample")
     ap.add_argument("--out", help="also write the results to this CSV")
     a = ap.parse_args()
     tool, tool_cols = read(a.table)
@@ -78,6 +95,8 @@ def main():
     sizes = [int(x) for x in a.n.split(",")]
     if a.reps < 1 or any(n < 1 for n in sizes):
         sys.exit("--reps and --n must be 1 or more")
+    if a.corpus is not None and a.corpus < 1000:
+        sys.exit("--corpus must be 1000 or more")
     rows = []
     for item in items:
         pairs = {p: (int(ref[p][item]), int(tool[p][item])) for p in ref
@@ -88,11 +107,11 @@ def main():
         y = {p: v[0] for p, v in pairs.items()}
         f = {p: v[1] for p, v in pairs.items()}
         for n in sizes:
-            if n >= len(pairs):
+            if n >= len(pairs) and not a.corpus:
                 print(f"{item}: n={n} is not below the {len(pairs)} papers", file=sys.stderr)
                 continue
             rng = random.Random(f"{a.seed}-{item}-{n}")
-            res, runs = simulate(y, f, n, a.reps, rng)
+            res, runs = simulate(y, f, n, a.reps, rng, a.corpus)
             rows.append(dict(item=item, papers=len(pairs), n=n, reps=runs,
                              true_rate=sum(y.values()) / len(y), tool_rate=sum(f.values()) / len(f),
                              **res, width_ratio=res["width_ppi"] / res["width_sample"]

@@ -31,8 +31,8 @@ papers (a blind sample) are not yet available.
   the coverage check: the truth is simply the label.
 - Tool: MethodTrace 0.2.1 (transparency profile 0.2.0), run on the
   JATS XML and, separately, on the PDF of each paper. The intervals are
-  those of `src/ppi.py` with the variance floor for a judged sample
-  without disagreements (see below).
+  those of `src/ppi.py` with its small-sample term 2/n^2 (0.3.0; see
+  below), for PPI++ and for the sample alone.
 - For each item and n: 2000 repetitions; each judges n papers drawn at
   random without replacement and keeps only the tool's value for the
   others. The "true rate" is the share of all the papers with the label.
@@ -45,37 +45,72 @@ papers (a blind sample) are not yet available.
 - The intervals are for the population the papers come from, with no
   finite-population correction: when n is a large share of the sample
   (200 of 954), coverage runs above 95%.
+- A sample of 954 papers leaves few unjudged ones, and their own
+  variance widens the interval. In a map of many thousands of papers
+  that part is gone and errors in the correction show. So the
+  simulation is also run for a large corpus (`--corpus 100000`): the n
+  judged papers and 100,000 unjudged ones are drawn from the sample with
+  replacement (5000 repetitions).
 
-## Results: XML
+## Results: large corpus (XML, 100,000 unjudged papers)
 
 | item | n | true rate | tool rate | sample alone: coverage / width | PPI++: coverage / width | PPI++ bias | width ratio |
 |---|---|---|---|---|---|---|---|
-| coi | 25 | 0.932 | 0.937 | 0.993 / 0.176 | 1.000 / 0.139 | +0.015 | 0.79 |
-| coi | 50 | 0.932 | 0.937 | 0.884 / 0.129 | 0.962 / 0.086 | +0.009 | 0.66 |
-| coi | 100 | 0.932 | 0.937 | 0.920 / 0.097 | 0.941 / 0.056 | +0.005 | 0.58 |
-| coi | 200 | 0.932 | 0.937 | 0.948 / 0.070 | 0.974 / 0.043 | +0.003 | 0.62 |
-| fund | 25 | 0.547 | 0.532 | 0.961 / 0.390 | 0.973 / 0.202 | +0.004 | 0.52 |
-| fund | 50 | 0.547 | 0.532 | 0.929 / 0.276 | 0.969 / 0.140 | +0.001 | 0.51 |
-| fund | 100 | 0.547 | 0.532 | 0.961 / 0.195 | 0.986 / 0.108 | +0.001 | 0.55 |
-| fund | 200 | 0.547 | 0.532 | 0.969 / 0.138 | 0.995 / 0.086 | +0.000 | 0.62 |
-| reg | 25 | 0.054 | 0.068 | 0.999 / 0.159 | 1.000 / 0.130 | -0.015 | 0.82 |
-| reg | 50 | 0.054 | 0.068 | 0.998 / 0.114 | 0.993 / 0.079 | -0.008 | 0.69 |
-| reg | 100 | 0.054 | 0.068 | 0.919 / 0.086 | 0.931 / 0.055 | -0.005 | 0.64 |
-| reg | 200 | 0.054 | 0.068 | 0.948 / 0.063 | 0.970 / 0.042 | -0.003 | 0.67 |
-| data | 25 | 0.123 | 0.146 | 0.864 / 0.237 | 0.911 / 0.164 | -0.016 | 0.69 |
-| data | 50 | 0.123 | 0.146 | 0.958 / 0.180 | 0.932 / 0.114 | -0.009 | 0.64 |
-| data | 100 | 0.123 | 0.146 | 0.947 / 0.128 | 0.960 / 0.084 | -0.005 | 0.65 |
-| data | 200 | 0.123 | 0.146 | 0.967 / 0.091 | 0.983 / 0.064 | -0.002 | 0.70 |
-| code | 25 | 0.035 | 0.033 | 0.999 / 0.145 | 1.000 / 0.122 | -0.014 | 0.84 |
-| code | 50 | 0.035 | 0.033 | 0.998 / 0.090 | 1.000 / 0.071 | -0.008 | 0.79 |
-| code | 100 | 0.035 | 0.033 | 0.898 / 0.066 | 0.977 / 0.045 | -0.004 | 0.68 |
-| code | 200 | 0.035 | 0.033 | 0.942 / 0.050 | 0.958 / 0.031 | -0.003 | 0.63 |
-| reporting | 25 | 0.063 | 0.070 | 0.995 / 0.171 | 1.000 / 0.136 | -0.015 | 0.80 |
-| reporting | 50 | 0.063 | 0.070 | 0.866 / 0.124 | 0.948 / 0.080 | -0.009 | 0.65 |
-| reporting | 100 | 0.063 | 0.070 | 0.958 / 0.093 | 0.960 / 0.051 | -0.005 | 0.55 |
-| reporting | 200 | 0.063 | 0.070 | 0.952 / 0.067 | 0.976 / 0.039 | -0.003 | 0.58 |
+| coi | 50 | 0.932 | 0.937 | 0.974 / 0.154 | 0.976 / 0.119 | +0.008 | 0.77 |
+| coi | 100 | 0.932 | 0.937 | 0.965 / 0.110 | 0.971 / 0.072 | +0.004 | 0.65 |
+| coi | 200 | 0.932 | 0.937 | 0.962 / 0.075 | 0.978 / 0.043 | +0.002 | 0.57 |
+| coi | 300 | 0.932 | 0.937 | 0.961 / 0.060 | 0.965 / 0.032 | +0.002 | 0.54 |
+| fund | 50 | 0.547 | 0.532 | 0.965 / 0.297 | 0.992 / 0.170 | +0.001 | 0.57 |
+| fund | 100 | 0.547 | 0.532 | 0.950 / 0.203 | 0.979 / 0.107 | +0.000 | 0.53 |
+| fund | 200 | 0.547 | 0.532 | 0.952 / 0.141 | 0.963 / 0.071 | +0.000 | 0.51 |
+| fund | 300 | 0.547 | 0.532 | 0.956 / 0.114 | 0.959 / 0.057 | -0.000 | 0.50 |
+| reg | 50 | 0.054 | 0.068 | 0.998 / 0.136 | 1.000 / 0.108 | -0.009 | 0.79 |
+| reg | 100 | 0.054 | 0.068 | 0.975 / 0.099 | 0.978 / 0.072 | -0.005 | 0.73 |
+| reg | 200 | 0.054 | 0.068 | 0.957 / 0.068 | 0.970 / 0.045 | -0.003 | 0.65 |
+| reg | 300 | 0.054 | 0.068 | 0.965 / 0.054 | 0.970 / 0.034 | -0.002 | 0.63 |
+| data | 50 | 0.123 | 0.146 | 0.951 / 0.206 | 0.984 / 0.153 | -0.008 | 0.74 |
+| data | 100 | 0.123 | 0.146 | 0.959 / 0.139 | 0.968 / 0.095 | -0.005 | 0.69 |
+| data | 200 | 0.123 | 0.146 | 0.949 / 0.095 | 0.965 / 0.062 | -0.003 | 0.65 |
+| data | 300 | 0.123 | 0.146 | 0.951 / 0.076 | 0.957 / 0.049 | -0.002 | 0.64 |
+| code | 50 | 0.035 | 0.033 | 1.000 / 0.108 | 1.000 / 0.086 | -0.008 | 0.79 |
+| code | 100 | 0.035 | 0.033 | 0.972 / 0.078 | 0.975 / 0.059 | -0.004 | 0.76 |
+| code | 200 | 0.035 | 0.033 | 0.966 / 0.056 | 0.970 / 0.035 | -0.002 | 0.63 |
+| code | 300 | 0.035 | 0.033 | 0.944 / 0.045 | 0.975 / 0.026 | -0.002 | 0.58 |
+| reporting | 50 | 0.063 | 0.070 | 0.962 / 0.147 | 0.964 / 0.110 | -0.008 | 0.75 |
+| reporting | 100 | 0.063 | 0.070 | 0.948 / 0.106 | 0.987 / 0.067 | -0.005 | 0.63 |
+| reporting | 200 | 0.063 | 0.070 | 0.965 / 0.072 | 0.984 / 0.038 | -0.003 | 0.53 |
+| reporting | 300 | 0.063 | 0.070 | 0.960 / 0.058 | 0.979 / 0.028 | -0.002 | 0.49 |
 
-Coverage of the sample-alone interval (normal) is shown for comparison;
+## Results: the sample itself (XML)
+
+| item | n | true rate | tool rate | sample alone: coverage / width | PPI++: coverage / width | PPI++ bias | width ratio |
+|---|---|---|---|---|---|---|---|
+| coi | 25 | 0.932 | 0.937 | 0.999 / 0.214 | 1.000 / 0.173 | +0.015 | 0.81 |
+| coi | 50 | 0.932 | 0.937 | 0.967 / 0.153 | 0.969 / 0.120 | +0.009 | 0.79 |
+| coi | 100 | 0.932 | 0.937 | 0.978 / 0.110 | 0.985 / 0.077 | +0.005 | 0.70 |
+| coi | 200 | 0.932 | 0.937 | 0.973 / 0.075 | 0.991 / 0.051 | +0.003 | 0.68 |
+| fund | 25 | 0.547 | 0.532 | 0.961 / 0.449 | 0.994 / 0.292 | +0.004 | 0.65 |
+| fund | 50 | 0.547 | 0.532 | 0.965 / 0.297 | 0.994 / 0.179 | +0.001 | 0.60 |
+| fund | 100 | 0.547 | 0.532 | 0.961 / 0.203 | 0.995 / 0.121 | +0.001 | 0.60 |
+| fund | 200 | 0.547 | 0.532 | 0.976 / 0.141 | 0.998 / 0.090 | +0.000 | 0.64 |
+| reg | 25 | 0.054 | 0.068 | 1.000 / 0.193 | 1.000 / 0.159 | -0.015 | 0.82 |
+| reg | 50 | 0.054 | 0.068 | 1.000 / 0.136 | 1.000 / 0.109 | -0.008 | 0.81 |
+| reg | 100 | 0.054 | 0.068 | 0.980 / 0.099 | 0.983 / 0.076 | -0.005 | 0.77 |
+| reg | 200 | 0.054 | 0.068 | 0.972 / 0.069 | 0.985 / 0.051 | -0.003 | 0.74 |
+| data | 25 | 0.123 | 0.146 | 0.962 / 0.286 | 0.964 / 0.233 | -0.016 | 0.82 |
+| data | 50 | 0.123 | 0.146 | 0.958 / 0.207 | 0.988 / 0.157 | -0.009 | 0.76 |
+| data | 100 | 0.123 | 0.146 | 0.975 / 0.140 | 0.987 / 0.101 | -0.005 | 0.72 |
+| data | 200 | 0.123 | 0.146 | 0.967 / 0.095 | 0.992 / 0.070 | -0.002 | 0.73 |
+| code | 25 | 0.035 | 0.033 | 1.000 / 0.167 | 1.000 / 0.135 | -0.014 | 0.81 |
+| code | 50 | 0.035 | 0.033 | 1.000 / 0.109 | 1.000 / 0.087 | -0.008 | 0.80 |
+| code | 100 | 0.035 | 0.033 | 0.972 / 0.078 | 0.973 / 0.062 | -0.004 | 0.79 |
+| code | 200 | 0.035 | 0.033 | 0.983 / 0.056 | 0.989 / 0.041 | -0.003 | 0.73 |
+| reporting | 25 | 0.063 | 0.070 | 0.999 / 0.208 | 1.000 / 0.164 | -0.015 | 0.79 |
+| reporting | 50 | 0.063 | 0.070 | 0.966 / 0.147 | 0.967 / 0.112 | -0.009 | 0.76 |
+| reporting | 100 | 0.063 | 0.070 | 0.961 / 0.106 | 0.989 / 0.072 | -0.005 | 0.68 |
+| reporting | 200 | 0.063 | 0.070 | 0.977 / 0.072 | 0.991 / 0.048 | -0.003 | 0.66 |
+
+Coverage of the sample-alone interval is shown for comparison;
 width ratio = PPI++ width / sample-alone width (0.5: the sample alone
 would need about four times as many judged papers for the same width).
 
@@ -90,51 +125,44 @@ halves each time n doubles. Its sign follows the rate: negative for rare
 items, positive for near-universal ones (coi), near 0 for a rate near
 0.5 (fund). From n = 100 it is about 0.005 or less.
 
-## Results: PDF (n = 50 and 100)
+## Results: the sample itself (PDF, n = 50 and 100)
 
 | item | n | true rate | tool rate | sample alone: coverage / width | PPI++: coverage / width | PPI++ bias | width ratio |
 |---|---|---|---|---|---|---|---|
-| coi | 50 | 0.934 | 0.928 | 0.874 / 0.127 | 0.916 / 0.088 | +0.008 | 0.70 |
-| coi | 100 | 0.934 | 0.928 | 0.904 / 0.095 | 0.944 / 0.063 | +0.005 | 0.67 |
-| fund | 50 | 0.565 | 0.517 | 0.946 / 0.275 | 0.958 / 0.156 | -0.001 | 0.57 |
-| fund | 100 | 0.565 | 0.517 | 0.961 / 0.194 | 0.975 / 0.119 | +0.001 | 0.61 |
-| reg | 50 | 0.053 | 0.068 | 0.998 / 0.112 | 0.994 / 0.079 | -0.009 | 0.71 |
-| reg | 100 | 0.053 | 0.068 | 0.902 / 0.084 | 0.922 / 0.055 | -0.006 | 0.66 |
-| data | 50 | 0.128 | 0.149 | 0.907 / 0.182 | 0.934 / 0.120 | -0.008 | 0.66 |
-| data | 100 | 0.128 | 0.149 | 0.954 / 0.130 | 0.953 / 0.088 | -0.005 | 0.68 |
-| code | 50 | 0.036 | 0.032 | 0.999 / 0.092 | 1.000 / 0.072 | -0.008 | 0.79 |
-| code | 100 | 0.036 | 0.032 | 0.913 / 0.068 | 0.965 / 0.047 | -0.005 | 0.69 |
-| reporting | 50 | 0.061 | 0.068 | 0.865 / 0.123 | 0.948 / 0.081 | -0.008 | 0.66 |
-| reporting | 100 | 0.061 | 0.068 | 0.960 / 0.093 | 0.962 / 0.052 | -0.005 | 0.56 |
+| coi | 50 | 0.934 | 0.928 | 0.964 / 0.150 | 0.966 / 0.123 | +0.008 | 0.81 |
+| coi | 100 | 0.934 | 0.928 | 0.965 / 0.108 | 0.973 / 0.083 | +0.005 | 0.77 |
+| fund | 50 | 0.565 | 0.517 | 0.976 / 0.296 | 0.987 / 0.192 | -0.001 | 0.65 |
+| fund | 100 | 0.565 | 0.517 | 0.967 / 0.202 | 0.989 / 0.131 | +0.001 | 0.65 |
+| reg | 50 | 0.053 | 0.068 | 0.999 / 0.134 | 1.000 / 0.109 | -0.009 | 0.81 |
+| reg | 100 | 0.053 | 0.068 | 0.978 / 0.097 | 0.978 / 0.076 | -0.006 | 0.78 |
+| data | 50 | 0.128 | 0.149 | 0.960 / 0.210 | 0.981 / 0.162 | -0.008 | 0.77 |
+| data | 100 | 0.128 | 0.149 | 0.958 / 0.141 | 0.980 / 0.104 | -0.005 | 0.74 |
+| code | 50 | 0.036 | 0.032 | 1.000 / 0.111 | 1.000 / 0.090 | -0.008 | 0.81 |
+| code | 100 | 0.036 | 0.032 | 0.979 / 0.080 | 0.979 / 0.064 | -0.005 | 0.80 |
+| reporting | 50 | 0.061 | 0.068 | 0.964 / 0.146 | 0.965 / 0.113 | -0.008 | 0.77 |
+| reporting | 100 | 0.061 | 0.068 | 0.964 / 0.106 | 0.990 / 0.073 | -0.005 | 0.69 |
 
 The tool's own rate of fund on PDFs (0.517) is well below the true rate
 (0.565): read alone, it would be biased. PPI++ removes that bias.
 
 ## What this shows, and what changed
 
-- With 100 judged papers PPI++ held the true rate about as often as the
-  95% interval of the judged papers alone (coverage 0.92-0.99), with an
-  interval 0.55 to 0.69 times as wide.
-- In 0.1.x, a judged sample with no positive paper (common for a rare
-  item with 25-50 judged papers) gave an interval of no width, and the
-  coverage of code at n = 25 was 0.59. Such intervals are now the
-  sample's Wilson interval.
-- A judged sample in which the tool and the reference never disagree
-  (common for an accurate tool with 25-100 judged papers) made the
-  variance of the correction term about 0, and the interval too narrow:
-  coverage 0.89 for coi at n = 50 and 0.90 for code at n = 100. The
-  variance of the correction term now has a floor of 1/n^2 in that case,
-  the variance one disagreement among n papers gives with lambda = 1, so a
-  sample with no disagreement and one with a single disagreement get
-  about the same width. The floor is of order 1/n^2 against a variance of
-  order 1/n and applies less often as n grows (a tool with any error has
-  disagreements in a large sample), so the interval's large-sample
-  behaviour is unchanged. Coverage rose to 0.96 (coi, n = 50) and 0.98
-  (code, n = 100); widths at n = 25-50 rose (width ratio up to 0.84).
-  `make_map` says so in the note column. The floor was set after this
-  simulation was seen, so the coverage here is not an independent check
-  of it.
-- With few positive (or negative) papers in the judged sample and some
-  disagreements, normal intervals can still be too narrow (coverage
-  0.91-0.93 for data at n = 25-50 and reg at n = 100). `make_map` notes
-  groups with fewer than five judged papers with (or without) the item.
+- In a large corpus PPI++ held the true rate in 0.957 to 1.000 of the
+  repetitions. With 100 judged papers its interval was 0.53 to 0.76
+  times as wide as that of the judged papers alone, with 300 papers 0.49
+  to 0.64 times. With 50 judged papers it covers more than it needs to.
+- Up to 0.2.x the interval had two special cases: a variance floor of
+  1/n^2 when the tool and the reference agreed on every judged paper,
+  and the Wilson interval when every judged paper had the same reference
+  value. They were set on the sample itself, where coverage was 0.91 to
+  1.00. In the large corpus the same rules gave less: 0.89 to 0.91 for
+  coi (n = 100 to 300), 0.90 to 0.91 for code (n = 200 and 300) and 0.90
+  for reg (n = 100). With one to a few disagreements neither case
+  applied, and the variance was still too small.
+- Since 0.3.0 one term, 2/n^2, is always added to the variance instead
+  (the reasons are in [statistics.md](statistics.md)). It makes the
+  intervals wider: with 100 judged papers by about 15 to 55%, with 300
+  by about 5 to 36%, most for items on which the tool rarely errs.
+- The size of the term was chosen with simulations of made-up rates and
+  error rates, before it was run on these papers; no other size was
+  tried on them.

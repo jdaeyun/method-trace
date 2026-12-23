@@ -9,7 +9,9 @@ For a simulation check of the PPI++ intervals on a development sample, see [ppi_
 ## 1. Common estimand and missing values
 
 ### Superpopulation estimand
-Every rate and interval in MethodTrace targets the **superpopulation** behind the set of papers — the reporting probability $`\pi`$ in the broader literature from which the papers were drawn — rather than the finite-sample proportion of the exact files on disk. No finite-population correction is applied. When the judged sample is a large fraction of the mapped papers, empirical coverage against the mapped set's own proportion runs above 95% (see [ppi_coverage.md](ppi_coverage.md)).
+Every interval in MethodTrace is for the **superpopulation** behind the set of papers, the broader literature from which they were drawn, rather than for the exact files on disk. The corrected rates (Rogan-Gladen, combined, PPI++) estimate the reporting probability $`\pi`$ in it. A raw rate estimates something else: the probability $`p = Se\,\pi + (1 - Sp)(1 - \pi)`$ that the *tool* finds the item, and its interval does not cover the tool's error. No finite-population correction is applied. When the judged sample is a large fraction of the mapped papers, empirical coverage against the mapped set's own proportion runs above 95% (see [ppi_coverage.md](ppi_coverage.md)).
+
+The intervals treat papers as independent. Papers of one journal or publisher resemble each other (a journal may require a statement of every author), so when a few journals make up much of the corpus the intervals for the broader literature are too narrow. A rate for the mapped papers themselves (PPI++ with a random sample of them) is not affected in this way.
 
 ### Unread papers
 Papers that the batch could not read (damaged PDF, scanned PDF without a text layer, unreadable XML) have empty cells in `paper_item_table.csv`. Every estimator — raw rates, Rogan-Gladen and combined rates, co-occurrence, PPI++ and DSL input — excludes unread papers, so all outputs share the same target population: **papers the tool can read**. If unreadable papers differ systematically in their reporting (for example, older scanned PDFs), estimates apply only to readable papers and that limitation should be stated alongside the results.
@@ -60,6 +62,8 @@ From an evaluation sample (`compare.py --results`), let $`\mathrm{TP}, \mathrm{F
 
 These count floors assume an evaluation sample of at least `MIN_SAMPLE = 80` papers (smaller samples emit a warning on stderr). Only items in tiers `auto` and `map` receive corrected rates, group differences and corrected co-occurrence.
 
+The tier and the correction use the same evaluation sample. An item whose true $`Se`$ or $`Sp`$ is near a cut-off passes more often when its estimate happens to be too high, so among the items that pass, $`\widehat{Se}`$ and $`\widehat{Sp}`$ are on average a little too high near the cut-offs. The interval does not account for this selection. (In a simulation with a true $`Se`$ of 0.68, 100 evaluation papers and a rate of 0.5, the corrected rate was 0.02 too low on average among the samples that passed.) Read the corrected rate of an item close to a cut-off with this in mind; PPI++ has no such step.
+
 ### Standard Rogan-Gladen estimator
 If the tool has true sensitivity $`Se`$ and specificity $`Sp`$, the expected raw rate is $`p = Se\,\pi + (1 - Sp)(1 - \pi)`$. Inverting gives the Rogan-Gladen estimator (Rogan & Gladen, 1978):
 
@@ -99,7 +103,7 @@ and combined as $`c^{(d)} = \bigl(n_{\text{known}}\pi_{\text{known}}^{(d)} + n\,
 - *Quantiles*: the 2.5% and 97.5% bounds are taken from the sorted valid draws at indices `int(0.025 * m)` and `int(0.975 * m)` (clamped to `m - 1`).
 
 ### Group differences (`differences.csv`)
-With `--accuracy` and `--by`, for each group $`g \ge 1`$ compared against the first group $`g = 0`$, the point difference is $`\hat{\pi}_{\mathrm{comb}, g} - \hat{\pi}_{\mathrm{comb}, 0}`$. In each Monte Carlo draw $`d`$, a **single** pair $`(Se^{(d)}, Sp^{(d)})`$ is shared across all groups while each group draws its own $`p_g^{(d)}`$ and $`\pi_{\text{known}, g}^{(d)}`$ independently, yielding $`\Delta_g^{(d)} = c_g^{(d)} - c_0^{(d)}`$. Sharing $`(Se^{(d)}, Sp^{(d)})`$ cancels common misclassification error in the difference, producing narrower intervals than comparing two marginal intervals.
+With `--accuracy` and `--by`, for each group $`g \ge 1`$ compared against the first group $`g = 0`$, the point difference is $`\hat{\pi}_{\mathrm{comb}, g} - \hat{\pi}_{\mathrm{comb}, 0}`$. In each Monte Carlo draw $`d`$, a **single** pair $`(Se^{(d)}, Sp^{(d)})`$ is shared across all groups while each group draws its own $`p_g^{(d)}`$ and $`\pi_{\text{known}, g}^{(d)}`$ independently, yielding $`\Delta_g^{(d)} = c_g^{(d)} - c_0^{(d)}`$. Sharing $`(Se^{(d)}, Sp^{(d)})`$ removes part of the common error: without clipping or reference papers the difference is $`(p_g - p_0) / (Se + Sp - 1)`$, so the shift by $`1 - Sp`$ cancels and the scale $`Se + Sp - 1`$ does not. The interval is usually narrower than the two marginal intervals suggest.
 
 ### Assumptions and failure modes
 - **Transportability**: $`Se`$ and $`Sp`$ measured on the evaluation sample must hold on the target corpus. If the target corpus differs in publisher layout, period, discipline or wording, $`\hat{\pi}_{\mathrm{RG}}`$ is biased. (Use PPI++ when a random sample of the target corpus itself can be judged.)
@@ -154,9 +158,9 @@ Direct inversion $`M_A^{-1} Q (M_B^{-1})^\top`$ can produce negative cells or ce
 
 and reconstructs the full table as $`(\hat{p}_{11},\; a - \hat{p}_{11},\; b - \hat{p}_{11},\; 1 - a - b + \hat{p}_{11})`$ (clamped at $`0`$ against floating-point underflow). This guarantees:
 1. Every corrected cell is in $`[0, 1]`$ and the four cells sum to $`1`$.
-2. The row and column margins equal the single-item `corrected_rate` values in `rates.csv`.
+2. The row and column margins equal the single-item Rogan-Gladen rates: the `corrected_rate` values in `rates.csv` when `--reference` is not used. With `--reference`, `rates.csv` has the combined rates of Section 3, which the co-occurrence does not use, so the margins differ.
 
-Corrected `b_given_a`, `a_given_b`, `jaccard` and `phi` are then evaluated on this projected table.
+Corrected `share_both`, `b_given_a`, `a_given_b` and `phi` are then evaluated on this projected table (the Jaccard index is given for the observed table only).
 
 ### Monte Carlo 95% intervals (`corrected_pair_interval`)
 In each draw $`d = 1, \dots, D`$:
@@ -185,30 +189,39 @@ Given a random sample of $`n`$ hand-judged readable papers $`L = \{(y_i, f_i)\}_
 \hat{\theta} = \hat{\lambda}\,\bar{f}_U + \frac{1}{n}\sum_{i \in L}(y_i - \hat{\lambda} f_i)
 ```
 
-with power-tuning weight (clipped to $`[0, 1]`$ so the estimator is asymptotically no less efficient than the labelled sample alone):
+with power-tuning weight, chosen to minimise the asymptotic variance, so that the estimator is asymptotically no less efficient than the labelled sample alone:
 
 ```math
 \hat{\lambda} = \mathrm{clip}_{[0, 1]}\!\left(\frac{\widehat{\mathrm{Cov}}_L(y, f_L)}{(1 + n / N)\,\widehat{\mathrm{Var}}_{L \cup U}(f)}\right)
 ```
 
-where $`\widehat{\mathrm{Cov}}_L`$ and $`\widehat{\mathrm{Var}}`$ use the $`m - 1`$ sample denominator, and $`\hat{\lambda} = 0`$ if $`N = 0`$ or $`\widehat{\mathrm{Var}}_{L \cup U}(f) = 0`$. The asymptotic CLT variance and 95% normal interval are:
+The paper clips $`\hat{\lambda}`$ to $`[0, 1]`$ to keep other estimation problems convex; a mean does not need it. Here it only removes sampling noise and negative weights: for $`0/1`$ values the optimal weight is $`(\Pr(y = 1 \mid f = 1) - \Pr(y = 1 \mid f = 0)) / (1 + n/N)`$, which is never above 1, and is negative only for a tool that is wrong more often than chance. $`\widehat{\mathrm{Cov}}_L`$ and $`\widehat{\mathrm{Var}}`$ use the $`m - 1`$ sample denominator, and $`\hat{\lambda} = 0`$ if $`N = 0`$ or $`\widehat{\mathrm{Var}}_{L \cup U}(f) = 0`$. The asymptotic variance is
 
 ```math
-\widehat{V} = \hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_U(f)}{N} + \frac{\widehat{\mathrm{Var}}_L(y - \hat{\lambda} f)}{n}, \qquad \hat{\theta} \pm z\sqrt{\widehat{V}}.
+\widehat{V}_0 = \hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_U(f)}{N} + \frac{\widehat{\mathrm{Var}}_L(y - \hat{\lambda} f)}{n}.
 ```
 
-For comparison, the labelled sample alone has mean $`\bar{y}_L`$, variance $`\widehat{V}_{\text{sample}} = \widehat{\mathrm{Var}}_L(y)/n`$, and reported efficiency ratio $`\text{gain} = \widehat{V}_{\text{sample}} / \widehat{V}`$ (the approximate factor by which the judged sample would need to grow to match the PPI++ interval width).
+### MethodTrace small-sample term ($`2/n^2`$)
+The interval of the PPI++ paper is $`\hat{\theta} \pm z\sqrt{\widehat{V}_0}`$, with a coverage guarantee as $`n \to \infty`$. MethodTrace uses
 
-### MethodTrace finite-sample adjustments to PPI++
-The standard normal PPI++ interval can collapse to zero width or under-cover in small judged samples, especially for rare or near-universal items and highly accurate tools. MethodTrace adds six explicit adjustments; all but the third are flagged in the `note` column of `rates_ppi.csv`:
+```math
+\widehat{V} = \widehat{V}_0 + \frac{2}{n^2}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta} \pm z\sqrt{\widehat{V}}\bigr).
+```
 
-1. **Minimum labelled size**: groups with $`n < \text{MIN\_LABELLED} = 10`$ return no PPI estimate.
-2. **Boundary clipping**: $`\hat{\theta}`$ and both CI bounds are clipped to $`[0, 1]`$. When the unclipped $`\hat{\theta}`$ falls outside $`[0, 1]`$, `clamped` is set and noted.
-3. **Single unjudged paper ($`N = 1`$):** $`\widehat{\mathrm{Var}}_U(f)`$ is not defined for one observation; rather than setting it to $`0`$ (which would understate variance), $`\widehat{\mathrm{Var}}_{L \cup U}(f)`$ is used in its place.
-4. **Zero-disagreement variance floor ($`1/n^2`$):** when $`N > 0`$, every judged paper agrees with the tool ($`y_i = f_i`$ for all $`i \in L`$), and $`\widehat{\mathrm{Var}}_L(y - \hat{\lambda} f) / n < 1/n^2`$, the rectifier variance term is raised to $`1/n^2`$.
-   - *Rationale*: zero disagreements in $`n`$ papers does not prove zero error; it only bounds the error rate at order $`1/n`$. With $`\lambda = 1`$, a single disagreement among $`n`$ papers ($`n - 1`$ zeros and one $`\pm 1`$) has sample variance $`\frac{1}{n-1}\bigl[(n-1)\frac{1}{n^2} + (1 - \frac{1}{n})^2\bigr] = \frac{1}{n}`$, so dividing by $`n`$ gives variance $`1/n^2`$. Raising the zero-disagreement term to $`1/n^2`$ gives zero and one disagreements similar widths. Because the floor is $`O(1/n^2)`$ against a variance of order $`O(1/n)`$ and ceases to trigger as $`n`$ grows whenever the tool has any non-zero error rate, large-sample behaviour is unchanged.
-5. **One-valued judged sample ($`\sum_{i \in L} y_i \in \{0, n\}`$):** here $`\widehat{\mathrm{Cov}}_L(y, f_L) = 0 \implies \hat{\lambda} = 0`$, $`\hat{\theta} = \bar{y}_L \in \{0, 1\}`$, and both normal intervals would have width $`0`$. Both the PPI++ interval and the sample-alone interval are replaced by the sample's Wilson 95% interval $`\text{wilson}(\sum y_i, n)`$, `gain` is left empty, and the $`1/n^2`$ floor is not applied.
-6. **Small minority warning (`FEW_MINORITY = 5`)**: when $`0 < \min(\sum y_i, n - \sum y_i) < 5`$, the normal approximation can still be slightly too narrow (see [ppi_coverage.md](ppi_coverage.md)), and the `note` column flags the row.
+**The term $`2/n^2`$ is ours; it is not part of PPI++.**
+
+- *Why it is needed*: $`y`$ and $`f`$ are $`0/1`$ values. With an accurate tool, $`y_i - \hat{\lambda} f_i`$ is nearly the same for every judged paper but the few where the tool and the reference disagree. With an error rate of 1% and $`n = 100`$ there is one such paper on average, often none. The number of rare events is not close to normal, and its variance is estimated from those same few events: with none, $`\widehat{V}_0`$ says that the tool makes no error; with one or two it is still too small, more so when all errors go the same way. A Wald interval for a rare proportion fails for the same reason. When $`N`$ is small the first term of $`\widehat{V}_0`$ hides the problem; in a large corpus it does not.
+- *Why this size*: at $`\hat{\lambda} = 1`$ a disagreement adds about $`1/n^2`$ to $`\widehat{V}_0`$, so $`2/n^2`$ is about what two more disagreements would add, one in each direction (the reference has the item and the tool does not, and the reverse), which leave the estimate where it is. This is the idea of the Agresti-Min (2005) interval for a difference of paired proportions, which adds half an observation to each of the four cells; the size here was chosen by simulation ($`1/n^2`$ was too small, $`3/n^2`$ wider than needed).
+- *What it replaces*: the term is always added, without cases. It also covers a judged sample in which no paper, or every paper, has the item: then $`\hat{\lambda} = 0`$, $`\hat{\theta} \in \{0, 1\}`$ and the interval reaches $`z\sqrt{2}/n \approx 2.8/n`$ from the end (compare the "rule of three", $`3/n`$).
+- *Large samples*: $`2/n^2`$ is of order $`1/n^2`$ against a $`\widehat{V}_0`$ of order $`1/n`$, so the asymptotic guarantee and efficiency of PPI++ are unchanged.
+- *How well it works*: in a simulation over 8,640 settings ($`n`$ 10 to 500; $`N`$ 500, 2,000 and 100,000; rates 0.01 to 0.98; $`Se`$ 0.6 to 1, $`Sp`$ 0.9 to 1; 4,000 samples each) the coverage of the 95% interval was 0.94 or more in over 99% of the settings and never below 0.92. Its cost is width: for $`n`$ up to about 50 the interval covers more than 95% (often 98% or more) and is wider than it needs to be. The size of the term was chosen with such simulations, so they are not an independent check of it. For results on real papers see [ppi_coverage.md](ppi_coverage.md).
+
+The labelled sample alone, given for comparison, gets the same term: mean $`\bar{y}_L`$, variance $`\widehat{V}_{\text{sample}} = \widehat{\mathrm{Var}}_L(y)/n + 2/n^2`$. The efficiency ratio is $`\text{gain} = \widehat{V}_{\text{sample}} / \widehat{V}`$: about how many times more judged papers the sample alone would need for the same width (1 when $`\hat{\lambda} = 0`$).
+
+**Other details:**
+1. *Minimum labelled size*: groups with $`n < \text{MIN\_LABELLED} = 10`$ return no PPI estimate (noted).
+2. *Clipping*: $`\hat{\theta}`$ and both ends of the interval are kept within $`[0, 1]`$; when $`\hat{\theta}`$ itself fell outside, the `note` column says so.
+3. *Single unjudged paper ($`N = 1`$)*: $`\widehat{\mathrm{Var}}_U(f)`$ is not defined for one observation; $`\widehat{\mathrm{Var}}_{L \cup U}(f)`$ is used in its place.
 
 ### Finite-sample bias of PPI++
 Although $`\hat{\theta}`$ is strictly unbiased for any *fixed* $`\lambda`$, estimating $`\hat{\lambda}`$ from the same labelled sample $`L`$ introduces an $`O(1/n)`$ finite-sample bias:
@@ -229,12 +242,8 @@ When judged papers were sampled independently within strata $`h = 1, \dots, H`$ 
 
 **MethodTrace finite-sample adjustments for stratified PPI:**
 - *Unclipped stratum averaging*: strata are averaged using their unclipped `raw_rate` and clipped only once at the total. Clipping each small stratum first would truncate negative errors at $`0`$ (or positive errors at $`1`$) without truncating errors of the opposite sign, creating cumulative boundary bias across many strata.
-- *Effective variance for Wilson-fallback strata*: if stratum $`h`$ has $`\sum_{i \in L_h} y_i \in \{0, n_h\}`$, its normal variance is $`0`$ and its own interval is the Wilson interval $`[l_h, u_h]`$. To avoid letting that stratum contribute zero variance to $`\widehat{V}_{\text{strat}}`$, MethodTrace substitutes an effective variance derived from the Wilson half-width:
-
-  $$\widehat{V}_h = \left(\frac{u_h - l_h}{2z}\right)^2.$$
-
-  This is a pragmatic approximation rather than an exact stratified score interval: it ensures a one-valued stratum contributes non-zero uncertainty to the weighted sum, while keeping the symmetric normal combination $`\sum W_h^2 \widehat{V}_h`$. When a stratum uses this fallback, the `note` column states so. That stratum enters $`\hat{\theta}_{\text{strat}}`$ with its sample mean ($`0`$ or $`1`$), not the Wilson centre, so when such a stratum carries most of the weight the symmetric combined interval can differ a little from an exact stratified score interval.
-- *Stratum-level minority warning*: `FEW_MINORITY` is checked against the smallest minority count across the non-Wilson strata, rather than the pooled minority count.
+- *Small-sample term*: each $`\widehat{V}_h`$ includes its own $`2/n_h^2`$, so a stratum in which no judged paper (or every one) has the item, or in which the tool and the reference always agree, still adds to the uncertainty.
+- *Weights taken as known*: $`W_h`$ are the strata's shares of the mapped papers. For the broader literature they are estimates themselves; the variance that adds, $`\sum_h W_h(\theta_h - \theta)^2 / \sum_h (n_h + N_h)`$, is left out. It is negligible for a corpus of thousands of papers.
 
 ### Design-based supervised learning input (`dsl_rows`, `--dsl`)
 For regressions on predicted outcomes (such as reporting trends by year or journal) using the `dsl` R package (Egami et al., 2023), `dsl_input.csv` outputs one row per readable paper with:
@@ -292,6 +301,7 @@ Two exact stratified permutation checks are computed by **convolving four indepe
 
 ## 7. References
 
+- Agresti, A., & Min, Y. (2005). Simple improved confidence intervals for comparing matched proportions. *Statistics in Medicine*, 24(5), 729–740.
 - Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I., & Zrnic, T. (2023). Prediction-powered inference. *Science*, 382(6671), 669–674.
 - Angelopoulos, A. N., Duchi, J. C., & Zrnic, T. (2023/2024). PPI++: Efficient prediction-powered inference. *arXiv:2311.01453*.
 - Egami, N., Hinck, M., Stewart, B. M., & Wei, H. (2023). Using imperfect surrogates for downstream inference: Design-based supervised learning for social science applications of large language models. *Advances in Neural Information Processing Systems (NeurIPS)*, 36.

@@ -167,52 +167,35 @@ the corpus scripts write store such text as text, not as a formula.
   item and group: rate = lambda x mean of the tool over the papers not
   judged + mean of (reference - lambda x tool) over the judged ones; lambda
   = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1
-  (lambda 0 = the sample's own rate, so never wider than it); normal 95%
-  interval from lambda^2 var/N + var(reference - lambda tool)/n (with one
+  (lambda 0 = the sample's own rate); normal 95% interval from
+  lambda^2 var/N + var(reference - lambda tool)/n + 2/n^2 (with one
   unjudged paper, var of all the tool's values), kept within 0 and 1;
   an estimate outside 0 and 1 is set to the nearer end and the note
-  says so, as it does for an interval of no width. A judged paper the tool could not read is left out.
+  says so. A judged paper the tool could not read is left out.
   Fewer than MIN_LABELLED (10) judged papers in a group: no rate. The
   tier is shown but not used; person_decides items are noted.
   Assumes the judged papers are a random sample of the table's
-  papers. Checked against the authors' package (ppi_python, not a
-  dependency): same point within 0.001, interval ends within 0.003 (it
-  estimates lambda slightly differently); in simulation with 40 judged
-  and 500 other papers coverage was close to 95% (about 0.93, as for
-  the sample's own normal interval) and the interval about a third
-  narrower. When every judged paper has the same reference value (none
-  reports the item, or all do), lambda is 0 and both normal intervals
-  would have no width: both are then the sample's Wilson interval and
-  the note says so (a coverage simulation found these zero-width
-  intervals behind all the misses for a rare item with 25 to 50
-  judged papers; see [docs/ppi_coverage.md](../ppi_coverage.md)). With fewer than FEW_MINORITY
-  (5) judged papers with the item (or without it) the normal interval
-  can still be too narrow: the note says so. When no judged paper has
-  the tool and the reference disagreeing, the variance of the
-  correction term (var_L(reference - lambda * tool) / n) is at least 1/n^2:
-  the variance one disagreement among n papers gives with
-  lambda = 1, so zero and one disagreement give about the same width; the
-  tool's error in the sample is unseen, not known to be zero. It is a
-  finite-sample floor of order 1/n^2 (the variance is of order 1/n), so
-  large-sample behaviour is unchanged; the result has `floor` and the
-  note says so. Widening such intervals to
-  the Wilson interval was tried and dropped: it gave back most of the
-  narrower interval for rare items. Other floors were simulated
-  (lambda^2/n^2, 3 lambda^2/n^2) for small and large n and n/N: 1/n^2
-  kept the overall coverage at or near 95% in nearly every case; a
-  larger floor only widened intervals that already covered more than
-  95%, and rare items (rate near 0.05) stay a little short whatever
-  the floor (a limit of the normal interval, not of the floor), so
-  1/n^2 was kept. `--strata COLUMN` (`ppi_stratified`):
-  PPI++ within each stratum (its own lambda), rate = sum of W_h x rate_h
-  with W_h = (n_h + N_h) / all papers, variance = sum of W_h^2 x var_h;
-  the strata's rates are weighted before they are kept within 0 and 1
-  (raw_rate), so errors of strata near 0 or 1 can cancel; a stratum with
-  no paper read has weight 0 and is left out (one stratum left: plain
-  PPI++); no rate if a stratum has fewer than MIN_LABELLED judged papers;
-  the FEW_MINORITY note looks at the smallest stratum that uses the
-  normal interval; lambda is left empty and `strata` gives the count. Without it a
-  simple random sample is assumed (a note on stderr). In every mode a
+  papers. The point estimate was checked against the authors' package
+  (ppi_python, not a dependency): the same within 0.001 (it estimates
+  lambda slightly differently). The term 2/n^2 (`PSEUDO`) is ours: with
+  0 / 1 values and an accurate tool, none or a few of the judged papers
+  show a disagreement, and the plain variance is then 0 or far too
+  small; the same happens when none, or all, of them have the item. It
+  is added always, to the sample's own variance too, so there are no
+  special cases and strata add up like any others. It replaces a floor
+  of 1/n^2 for no disagreement and the Wilson interval for a one-valued
+  sample, which left the interval too short with one to a few
+  disagreements in a large corpus. Formula and simulation:
+  [docs/statistics.md](../statistics.md),
+  [docs/ppi_coverage.md](../ppi_coverage.md). `--strata COLUMN`
+  (`ppi_stratified`): PPI++ within each stratum (its own lambda), rate =
+  sum of W_h x rate_h with W_h = (n_h + N_h) / all papers, variance =
+  sum of W_h^2 x var_h; the strata's rates are weighted before they are
+  kept within 0 and 1 (raw_rate), so errors of strata near 0 or 1 can
+  cancel; a stratum with no paper read has weight 0 and is left out (one
+  stratum left: plain PPI++); no rate if a stratum has fewer than
+  MIN_LABELLED judged papers; lambda is left empty and `strata` gives
+  the count. Without it a simple random sample is assumed (a note on stderr). In every mode a
   paper the batch could not read is left out, and a judged paper with
   no yes / no (unclear, n/a) counts as not judged (`judged_no_value`).
   Results of that simulation:

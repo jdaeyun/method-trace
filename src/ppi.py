@@ -17,11 +17,12 @@ within 0 and 1) makes the interval no wider than with L alone (lam = 0
 is the sample's own rate); with a tool that agrees with the reference,
 lam is near 1 and the interval is narrower. 95% interval: normal,
 
-    var = lam^2 * var_U(tool) / N + var_L(reference - lam * tool) / n,
+    var = lam^2 * var_U(tool) / N + var_L(reference - lam * tool) / n
+          + 2 / n^2,
 
-kept within 0 and 1; with no disagreement between tool and reference in
-L, the second term is at least 1 / n^2 (one disagreement). When every
-judged paper has the same reference value, the sample's Wilson interval.
+kept within 0 and 1. The last term is ours, not in the papers cited: a
+small-sample correction for 0 / 1 values with few disagreements (see
+PSEUDO).
 The rate is that of the population the papers come from
 (superpopulation), as the Rogan-Gladen rates of make_map.
 
@@ -35,12 +36,12 @@ import math
 
 Z = 1.959963984540054
 MIN_LABELLED = 10   # fewer judged papers in a group: no PPI rate
-# Fewer judged papers than this with the item (or without it): the normal
-# interval can be too narrow (coverage simulation, December 2026), noted
-FEW_MINORITY = 5
-# No judged paper where the tool and the reference disagree: the
-# variance of the correction term is at least that of one disagreement
-# among n papers, 1 / n^2 (see ppi_mean)
+# Added to the variance as PSEUDO / n^2: about what two more judged
+# papers would add, one where only the reference and one where only the
+# tool has the item (each adds 1 / n^2 at lam = 1; the idea of the
+# Agresti-Min interval for paired proportions). Of order 1 / n^2 against
+# a variance of order 1 / n, so large samples are unchanged
+PSEUDO = 2
 
 
 def _mean(xs):
@@ -53,6 +54,12 @@ def _var(xs):
         return 0.0
     m = _mean(xs)
     return sum((x - m) ** 2 for x in xs) / (len(xs) - 1)
+
+
+def _var01(ones, n):
+    """Sample variance (n - 1) of n values of which ones are 1, the
+    others 0; 0 for fewer than 2 values."""
+    return ones * (n - ones) / (n * (n - 1)) if n > 1 else 0.0
 
 
 def _clip(x):
@@ -77,78 +84,54 @@ def _cov(xs, ys):
 
 
 def ppi_mean(labelled, unlabelled):
-    """PPI++ estimate of a mean. labelled: [(reference, tool)] for the
-    judged papers; unlabelled: [tool] for the others. Returns dict(rate,
-    ci_low, ci_high, clamped, lam, n, N, sample_rate, sample_ci_low,
-    sample_ci_high, gain, wilson, floor) or None if there are fewer than MIN_LABELLED
-    judged papers. sample_rate is the judged papers' own rate (normal
-    interval, for comparison); wilson: every judged paper has the same
-    reference value, so both intervals are the sample's Wilson interval;
-    floor: no judged paper where tool and reference disagree, so the
-    variance of the correction term was raised to 1 / n^2; gain = how many times more judged papers
-    the sample alone would need for the same width (1 = no gain; None
-    when both intervals are the sample's Wilson interval); clamped:
-    the estimate fell outside 0 and 1 and was set to the nearer end
-    (raw_rate keeps the value before that); minority: the judged papers
-    with the rarer reference value."""
-    n, big_n = len(labelled), len(unlabelled)
+    """PPI++ estimate of the rate of a 0 / 1 value. labelled:
+    [(reference, tool)] for the judged papers; unlabelled: [tool] for the
+    others. Returns dict(rate, ci_low, ci_high, clamped, lam, n, N,
+    sample_rate, sample_ci_low, sample_ci_high, gain, var, sample_var,
+    raw_rate) or None if there are fewer than MIN_LABELLED judged papers. sample_rate is the judged papers'
+    own rate (for comparison; its interval has the same small-sample
+    term); gain = how many times more judged papers the sample alone would
+    need for about the same width (1 = no gain); clamped: the estimate
+    fell outside 0 and 1 and was set to the nearer end (raw_rate keeps
+    the value before that)."""
+    return ppi_counts(labelled, sum(unlabelled), len(unlabelled))
+
+
+def ppi_counts(labelled, ones, big_n):
+    """ppi_mean with the unjudged papers given as counts: the tool found
+    the item in ones of big_n papers."""
+    n = len(labelled)
     if n < MIN_LABELLED:
         return None
     y = [float(a) for a, _ in labelled]
     f_l = [float(b) for _, b in labelled]
-    f_u = [float(b) for b in unlabelled]
+    lam = var_f = var_u = mean_u = 0.0
     if big_n:
-        var_f = _var(f_l + f_u)
+        var_f = _var01(sum(f_l) + ones, n + big_n)
         lam = _cov(y, f_l) / ((1 + n / big_n) * var_f) if var_f > 0 else 0.0
         lam = min(1.0, max(0.0, lam))
-    else:
-        lam = 0.0
+        mean_u = ones / big_n
+        # one unjudged paper has no variance of its own: use that of all
+        # the tool's values (as for lam)
+        var_u = _var01(ones, big_n) if big_n >= 2 else var_f
     rect = [a - lam * b for a, b in zip(y, f_l)]
-    rate = (lam * _mean(f_u) if big_n else 0.0) + _mean(rect)
-    # one unjudged paper has no variance of its own: use that of all the
-    # tool's values (as for lam)
-    var_u = (_var(f_u) if big_n >= 2 else var_f) if big_n else 0.0
-    var_rect = _var(rect) / n
-    # No disagreement in the judged sample: the tool's error there is
-    # unseen, not known to be zero, and var_rect falls to about 0 (lam
-    # near 1). It is raised to 1 / n^2, the value one disagreement gives
-    # with lam = 1 (sample variance 1 / n of n - 1 zeros and one +-1,
-    # divided by n), so 0 and 1 disagreements give about the same width.
-    # A finite-sample floor of order 1/n^2: as n grows a tool with any
-    # error rate has disagreements and the floor no longer applies
-    floor = big_n > 0 and not any(a != b for a, b in zip(y, f_l)) and var_rect < 1 / (n * n)
-    if floor:
-        var_rect = 1 / (n * n)
-    var = (lam * lam * var_u / big_n if big_n else 0.0) + var_rect
-    half = Z * math.sqrt(var)
-    sample = _mean(y)
-    sample_var = _var(y) / n
-    s_half = Z * math.sqrt(sample_var)
+    rate = lam * mean_u + _mean(rect)
+    # The variance of a mean of n values of which nearly all are equal
+    # (an accurate tool: 0 to a few disagreements; a rare item: 0 to a few
+    # papers with it) is badly estimated, and is 0 when all are equal:
+    # what the sample has not shown is not known to be absent. PSEUDO / n^2
+    # is always added (see PSEUDO)
+    small = PSEUDO / (n * n)
+    var = (lam * lam * var_u / big_n if big_n else 0.0) + _var(rect) / n + small
+    sample, sample_var = _mean(y), _var(y) / n + small
+    half, s_half = Z * math.sqrt(var), Z * math.sqrt(sample_var)
     # a rate (and so its interval) is kept within 0 and 1: the correction
     # term can push the estimate past them; clamped says so
-    clamped = not 0.0 <= rate <= 1.0
-    ci = (_clip(rate - half), _clip(rate + half))
-    s_ci = (_clip(sample - s_half), _clip(sample + s_half))
-    same = sum(y) in (0, n)
-    if same:
-        # every judged paper has the same reference value (none reports the
-        # item, or all do): lam is 0, the rate is the sample's and both
-        # normal intervals have no width. The sample's Wilson interval
-        # instead (coverage simulation, December 2026: with a rare item
-        # and few judged papers the zero-width intervals missed the rate)
-        ci = s_ci = wilson(sum(y), n)
-    # the variance behind the interval (for strata, ppi_stratified): the
-    # Wilson interval's half-width when it is used
-    used_var = ((ci[1] - ci[0]) / (2 * Z)) ** 2 if same else var
-    used_sample_var = ((s_ci[1] - s_ci[0]) / (2 * Z)) ** 2 if same else sample_var
-    return dict(rate=_clip(rate), raw_rate=rate, ci_low=ci[0], ci_high=ci[1],
-                var=used_var, sample_var=used_sample_var,
-                minority=min(sum(y), n - sum(y)),
-                clamped=clamped, wilson=same, floor=floor and not same,
-                lam=lam, n=n, N=big_n, sample_rate=sample,
-                sample_ci_low=s_ci[0], sample_ci_high=s_ci[1],
-                # the Wilson interval is used for both: no gain to give
-                gain=(sample_var / var) if (var > 0 and not same) else None)
+    return dict(rate=_clip(rate), raw_rate=rate, ci_low=_clip(rate - half),
+                ci_high=_clip(rate + half), var=var, sample_var=sample_var,
+                clamped=not 0.0 <= rate <= 1.0, lam=lam, n=n, N=big_n,
+                sample_rate=sample, sample_ci_low=_clip(sample - s_half),
+                sample_ci_high=_clip(sample + s_half), gain=sample_var / var)
 
 
 def ppi_stratified(strata):
@@ -164,10 +147,8 @@ def ppi_stratified(strata):
     cancel; only the total is kept within 0 and 1 (clamped says so).
     A stratum with no paper (all its papers unread) has weight 0 and is
     left out; with one stratum left, the result is ppi_mean's. Returns
-    the dict of ppi_mean (lam is None: one per stratum; wilson and floor:
-    true for any stratum; minority: the smallest of the strata that do
-    not use the Wilson interval, else 0) plus strata, or None when a
-    stratum has fewer than MIN_LABELLED judged papers."""
+    the dict of ppi_mean (lam is None: one per stratum) plus strata, or None
+    when a stratum has fewer than MIN_LABELLED judged papers."""
     strata = [(lab, unlab) for lab, unlab in strata if lab or unlab]
     if len(strata) == 1:
         return ppi_mean(*strata[0])
@@ -182,16 +163,13 @@ def ppi_stratified(strata):
     sample = sum(wi * e["sample_rate"] for wi, e in zip(w, ests))
     sample_var = sum(wi * wi * e["sample_var"] for wi, e in zip(w, ests))
     half, s_half = Z * math.sqrt(var), Z * math.sqrt(sample_var)
-    normal = [e["minority"] for e in ests if not e["wilson"]]
     return dict(rate=_clip(rate), raw_rate=rate, ci_low=_clip(rate - half),
                 ci_high=_clip(rate + half), var=var, sample_var=sample_var,
-                minority=min(normal) if normal else 0,
-                clamped=not 0.0 <= rate <= 1.0, wilson=any(e["wilson"] for e in ests),
-                floor=any(e["floor"] for e in ests), lam=None,
+                clamped=not 0.0 <= rate <= 1.0, lam=None,
                 n=sum(e["n"] for e in ests), N=sum(e["N"] for e in ests),
                 sample_rate=sample, sample_ci_low=_clip(sample - s_half),
                 sample_ci_high=_clip(sample + s_half),
-                gain=(sample_var / var) if var > 0 else None, strata=len(ests))
+                gain=sample_var / var, strata=len(ests))
 
 
 def split_values(pids, rows_by_id, column, reference):

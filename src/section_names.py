@@ -24,6 +24,12 @@ PARTS = [
     ("back_matter", r"acknowledge?ments?|funding|supplementary\s+materials?|"
                     r"supporting\s+information|appendix|appendices|"
                     r"competing\s+interests?|conflicts?\s+of\s+interests?|declarations?|"
+                    # December 2026: other names of the statements (development PDFs)
+                    r"(declarations?\s+of\s+|potential\s+)?(competing|conflicting)\s+interests?|"
+                    r"(potential\s+)?conflicts?\s+of\s+interests?(\s+(disclosures?|statements?))?|"
+                    r"disclosures?(\s+statements?)?|financial\s+(support|disclosures?)|"
+                    r"funding(\s*/\s*support|\s+sources?|\s+statements?|\s+information)?|"
+                    r"sources?\s+of\s+funding|"
                     r"authors?['’]?\s+contributions?|abbreviations|"
                     # 0.1.0 review: other names of the contributions section
                     r"contributions?\s+of\s+(the\s+)?authors?|contributorship|authors?\s+roles?|"

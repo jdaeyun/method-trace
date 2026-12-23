@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- PDF: more names of the competing-interests and funding headings
+  start the back matter ("Declaration of competing interest",
+  "Disclosure statement", "Funding/Support" and others), and a
+  statement after the reference list ("Competing interests: none")
+  is back matter, no longer part of the references.
 - Sentences (PDF and XML): a period inside square brackets no longer
   ends a sentence ("[A review of 17 cases. Author's transl]"); one
   capital letter after a word in lower case ends a sentence when a

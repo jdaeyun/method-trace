@@ -626,6 +626,25 @@ def later_body_heading(flat, i, part):
     return False
 
 
+# A back-matter name at the start of a line in the reference list,
+# alone or followed by a colon ("Competing interests: none")
+_AFTER_REFERENCES = re.compile(
+    r"^((?:(?i:acknowledge?ments?)\s+)?(?P<title>[A-Z][\w’'/ -]{2,60}?))(?:\s*:\s+\S.*|\s*[.:]?)$")
+
+
+# A numbered reference entry: "13.Denov M, ...", "[4] Smith JA, ..."
+REFERENCE_ENTRY = re.compile(r"^\[?\d{1,3}[.\])]\s*[A-Z][\w'’-]+,?\s+[A-Z]{1,3}\b")
+
+
+def back_matter_after_references(line):
+    """The heading of a back-matter statement that starts this line, or
+    None."""
+    m = _AFTER_REFERENCES.match(line.strip())
+    if m and common_part(m.group("title").rstrip(".: ")) == "back_matter":
+        return m.group(1)
+    return None
+
+
 def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
     """The part after a heading that does not start the reference list
     and is not a numbered list item."""
@@ -696,7 +715,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     out = []
     section = ""
     part = "unknown"
-    in_references = False
+    in_references = after_references = False
     top = None  # number of the last numbered top-level section
     list_top = None  # number of the last item of a numbered list of subsections
     resume = None  # the part a back-matter heading inside the body interrupted
@@ -729,11 +748,33 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     for i, (page, line) in enumerate(flat):
         next_line = flat[i + 1][1] if i + 1 < len(flat) else None
         if in_references:
+            statement = back_matter_after_references(line)
+            if statement:
+                # a statement after the reference list ("Competing
+                # interests: ...", "Acknowledgments Funding: ..."): the
+                # back matter goes on
+                flush()
+                in_references, part, after_references = False, "back_matter", True
+                section = normalise_hyphens(statement)
+                if statement == line.strip():
+                    out.append({"page": page, "part": part, "section": section,
+                                "sentence": section, "is_heading": True})
+                    continue
+                buffer, marks = line, [(0, page)]
+                continue
             if CAPTION.match(line):
                 # Tables and figures printed after the reference list
                 flush()
                 section = CAPTION.match(line).group(0)
                 part = "tables_figures"
+        elif after_references and part == "back_matter" and REFERENCE_ENTRY.match(line):
+            # the reference list goes on after the statements (a list in
+            # two columns beside them)
+            flush()
+            in_references, part, after_references = True, "references", False
+            section = "References"
+            buffer, marks = line, [(0, page)]
+            continue
         else:
             numbered, list_heading = numbered_line(line, i, chain, top, list_top, part)
             heading, is_refs = starts_section(line, next_line, page, flat_styles[i], numbered,

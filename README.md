@@ -297,9 +297,9 @@ Known limits of PDF reading: running headers and page numbers are removed
 only when they repeat; two-column pages are read in the order stored in
 the PDF (unless `reading_order` is set, below); a hyphen at the end of a
 line is kept or dropped by simple rules, which are sometimes wrong;
-section names are a guess; a table without a caption on its page (unless
-`captionless_tables` is set, below, or it continues a table at the end
-of the page before, between rules or in smaller letters), stays in the running text (a few simple rules move rows that look like
+section names are a guess; a table with neither a caption nor rules
+stays in the running text, unless it continues a table of the page
+before in smaller letters (a few simple rules move rows that look like
 table rows). Use
 `--sentences` to see what was read.
 
@@ -431,15 +431,15 @@ The output folder gets:
   for your own analyses (for example values such as I² taken from a
   results table). XML tables come with their cells; PDF tables are
   rebuilt from the positions of their text (see below). By default
-  only tables with a caption ("Table 2 ...") on their page are found;
-  a profile can also ask for ruled tables without one (below).
+  only tables with a caption ("Table 2 ...") on their page or between
+  rules (below) are found.
   `run.py --tables CELLS.csv` does the same for one paper.
 
   How well PDF tables are rebuilt was compared with the XML of the same
   44 papers (`evaluation/tables_vs_xml.py`; optimistic numbers, since the
-  rules were revised on these papers): all 130 tables
-  found; of the XML body cells in them, 83% have a PDF cell with the
-  same text and 65% also have the same column heading and row label;
+  rules were revised on these papers): all 131 tables
+  found; of the XML body cells in them, 84% have a PDF cell with the
+  same text and 68% also have the same column heading and row label;
   7% are inside a larger PDF cell (cells or rows joined). Tables whose
   text is a picture are not read.
 
@@ -467,8 +467,8 @@ The output folder gets:
 
   PDF tables without a caption on their page (the part of a long
   table carried over to the next page, or a table set between thin
-  rules) are found when the profile says
-  `pdf_reading: {captionless_tables: true}`. At least three lines
+  rules) are found too, unless the profile says
+  `pdf_reading: {captionless_tables: false}`. At least three lines
   between two or more horizontal rules (each at least 30% of the width
   of the page's text) that are mostly not prose, with at least two
   columns and two body rows, are taken as a table; numbered reference
@@ -538,18 +538,19 @@ evidence before using a flag.
 
 ### PDF reading options
 
-The profile key `pdf_reading` turns on other ways of reading PDFs. All
-are off by default and in every bundled profile; none made the results
-better on the PDF check sets. `captionless_tables` is described under
-"Many papers" above.
+The profile key `pdf_reading` changes how PDFs are read.
+`captionless_tables` (under "Many papers" above) and `heading_numbers`
+are on by default; the others are off by default and in every bundled
+profile, because they did not make the results better on the PDF check
+sets.
 
-Numbered PDF headings ("2.1 Search strategy") are by default taken
-line by line: a number must follow the one before. With
-`pdf_reading: {heading_numbers: true}` in the profile, the tool
-instead chooses, for the whole paper at once, the longest chain of
-numbered lines whose numbers follow each other (a skipped number
-costs a little), so a numbered list in the text does not throw the
-count off. A paper without such a chain keeps the default rule.
+For numbered PDF headings ("2.1 Search strategy") the tool chooses, for
+the whole paper at once, the longest chain of numbered lines whose
+numbers follow each other (a skipped number costs a little), so a
+numbered list in the text does not throw the count off. In a paper
+without such a chain, and in every paper with
+`pdf_reading: {heading_numbers: false}`, the headings are taken line by
+line: a number must follow the one before.
 
 The running text of a PDF page is read in the order pdfium gives,
 which is usually right. With `pdf_reading: {reading_order: true}`, the

@@ -7,6 +7,45 @@ versions.
 
 ## Unreleased
 
+- PDF tables, from background colours, rules and repeated headings, each
+  tried on its own against the XML of the same papers (December 2026):
+  - a header on a coloured band ends where the colour ends, and the edges
+    of coloured row stripes part the rows;
+  - in a table with a rule for each row, the lines between two rules are
+    one row; a label beside several rows (rules that leave out the first
+    column) is one cell over them;
+  - a heading stands over several columns when the headings under it
+    repeat ("n | %" under "Men" and under "Women");
+  - tagged PDFs: headings no longer lie over each other, and the row under
+    a heading over several columns is a header row too;
+  - a table on a page turned sideways is found when its caption is the last
+    line of the file ("Table 1 (Continued)"), and a caption without a table
+    takes the one table without a caption on its page;
+  - boxes with a statement or an abstract, and rules around text in two
+    letter sizes, are no longer read as tables.
+- `pdf_reading.captionless_tables` and `pdf_reading.heading_numbers` are
+  on by default; a profile can set them to false. They were left out
+  before because they changed nothing on the check sets; with the present
+  reader both bring the text closer to the XML. (December 2026)
+- PDF headings and parts (December 2026):
+  - the font, size and capitals of the paper's own headings tell a
+    top-level heading from a subheading, and a heading over two lines is
+    joined;
+  - numbered run-in headings ("2.1. Data analysis. We ..."), part names
+    with a number out of order or a Roman number, and more names of the
+    supplement are found;
+  - an abstract set in its own letters is read as one block, also beside
+    the introduction;
+  - notes in small print at the foot of the first two pages (funding,
+    conflicts of interest) are back matter; the text goes on after them;
+  - long figure legends in small print are read whole, also over a column
+    or a page after the reference list;
+  - running heads with the page number on the left of even pages and on the
+    right of odd ones are removed; before, many stayed in the text;
+  - text of fonts without Unicode values is read from the glyph numbers
+    when they are in the standard order.
+- XML: a formula in TeX is read without its TeX code, and the text of a
+  paper before its first section is the introduction. (December 2026)
 - PDF tables found by letter size (December 2026):
   - a table that goes on over the next pages without a caption there is
     read as "Table N (continued)" when it is set smaller than the running

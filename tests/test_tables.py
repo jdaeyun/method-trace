@@ -379,7 +379,7 @@ with tempfile.TemporaryDirectory() as tmp:
     rows_on = extract_sentences(pdf, tables=on, pdf_reading={"captionless_tables": True})
     texts_on = [s["sentence"] for s in rows_on]
     off = []
-    rows_off = extract_sentences(pdf, tables=off)
+    rows_off = extract_sentences(pdf, tables=off, pdf_reading={"captionless_tables": False})
     texts_off = [s["sentence"] for s in rows_off]
     gamma_part = {k: [s["part"] for s in rows if "Gamma" in s["sentence"]]
                   for k, rows in (("on", rows_on), ("off", rows_off))}
@@ -705,6 +705,126 @@ check("whole numbers alone on a line are cells of the table",
       _cells.get("12") == ("Beds", "North") and _cells.get("7") == ("Visits", "East"), _cells)
 check("the page number is no cell and no text", "17" not in _cells
       and not any("17" in r["sentence"] for r in _sents), [r["sentence"] for r in _sents])
+
+
+# headers, rows and groups from coloured bands and rules
+BLUE, PALE = (170, 220, 250), (230, 240, 250)
+
+
+def shape(cells):
+    """{(row, column): text}, of the body or all rows."""
+    return {(c["row"], c["col"]): c["text"] for c in cells}
+
+
+def heads(cells):
+    return sorted((c["row"], c["col"], c["col_span"], c["text"]) for c in cells if c["role"] == "header")
+
+
+_rows = [piece("Town", 50, 700), piece("Homes", 150, 700), piece("Visits", 250, 700),
+         piece("(name)", 50, 690), piece("(n)", 150, 690), piece("(n)", 250, 690)]
+for _k, _name in enumerate(("Alpha", "Beta", "Gamma", "Delta", "Eta")):
+    _rows += [piece(_name, 50, 670 - 12 * _k), piece(str(12 + _k), 150, 670 - 12 * _k),
+              piece(str(40 + _k), 250, 670 - 12 * _k)]
+_cells = build(_rows, fills=[(45, 686, 280, 712, BLUE)])
+check("a header on a coloured band ends where the colour ends",
+      {c["row"] for c in _cells if c["role"] == "header"} == {1, 2}
+      or grid(_cells)[(1, 2)]["text"] == "Homes (n)" and grid(_cells)[(2, 1)]["role"] == "body", heads(_cells))
+_cells = build(_rows, fills=[(45, 610, 280, 712, BLUE)])
+check("a colour behind the whole table tells nothing", heads(_cells) == heads(build(_rows)), heads(_cells))
+
+# the last line on the band, under a rule, is a group of rows
+_rows = [piece("Town", 50, 700), piece("Homes", 150, 700), piece("Visits", 250, 700), piece("In the north", 50, 686)]
+for _k, _name in enumerate(("Alpha", "Beta", "Gamma", "Delta")):
+    _rows += [piece(_name, 50, 670 - 12 * _k), piece(str(12 + _k), 150, 670 - 12 * _k),
+              piece(str(40 + _k), 250, 670 - 12 * _k)]
+_cells = build(_rows, rules=[(697, 1.0)], fills=[(45, 682, 280, 712, BLUE)])
+check("a group row on the band of the header is no heading",
+      {c["text"] for c in _cells if c["role"] == "header"} == {"Town", "Homes", "Visits"}, heads(_cells))
+
+# headings that repeat: the heading above stands over one repeat
+_rows = [piece("Town", 50, 700), piece("Men", 150, 712), piece("Women", 250, 712)]
+for _x, _t in ((150, "n"), (200, "%"), (250, "n"), (300, "%")):
+    _rows.append(piece(_t, _x, 700))
+for _k, _name in enumerate(("Alpha", "Beta", "Gamma")):
+    _rows += [piece(_name, 50, 684 - 12 * _k)] + [piece(str(10 * _k + _n + 11), _x, 684 - 12 * _k)
+                                                  for _n, _x in enumerate((150, 200, 250, 300))]
+_cells = build(_rows, rules=[(696, 1.0)])
+_g = grid(_cells)
+check("n and % repeat under Men and Women: each heading is over two columns",
+      _g[(1, 2)]["col_span"] == 2 and _g[(1, 4)]["col_span"] == 2, heads(_cells))
+check("... and heads the cells of both", ["Women" in _g[(3, k)]["header"] for k in (2, 3, 4, 5)]
+      == [False, False, True, True], [_g[(3, k)]["header"] for k in (2, 3, 4, 5)])
+_other = [dict(p, text="mean") if p["text"] == "%" and p["left"] == 300 else p for p in _rows]
+check("other headings under them: nothing repeats, nothing is widened",
+      grid(build(_other, rules=[(696, 1.0)]))[(1, 2)]["col_span"] == 1)
+
+# a rule for each row: the lines between two rules are one row
+_rows = [piece("Study", 50, 700), piece("Findings", 150, 700)]
+_rules, _y = [(696, 1.0)], 684
+for _k in range(5):
+    _rows += [piece(f"Home {_k}", 50, _y), piece("the staff were", 150, _y), piece("kind", 150, _y - 10),
+              piece("(2001)", 50, _y - 10)]
+    _rules.append((_y - 14, 1.0))
+    _y -= 28
+_cells = build(_rows, rules=_rules)
+check("a rule under each row: its lines are one row",
+      shape(_cells).get((2, 1)) == "Home 0 (2001)" and shape(_cells).get((6, 2)) == "the staff were kind", shape(_cells))
+_bands = [(45, 670 - 56 * _k, 300, 698 - 56 * _k, PALE) for _k in range(3)]
+_cells = build(_rows, rules=[(696, 1.0)], fills=_bands)
+check("... and so are the lines on one stripe", shape(_cells).get((3, 1)) == "Home 1 (2001)", shape(_cells))
+
+# a rule that leaves out the first column lies inside a group of rows
+_rows = [piece("Item", 50, 700), piece("Group", 150, 700), piece("Visits", 250, 700), piece("Days", 330, 700)]
+_rules, _y = [(712, 1.0, 45, 360), (696, 1.0, 45, 360)], 684
+for _name, _pair in (("Sex", ("Women", "Men")), ("Age", ("Young", "Old")), ("Home", ("Large", "Small"))):
+    _rows += [piece(_name, 50, _y - 8)]
+    for _k, _t in enumerate(_pair):
+        _rows += [piece(_t, 150, _y - 16 * _k), piece(str(20 + _k), 250, _y - 16 * _k),
+                  piece(str(60 + _k), 330, _y - 16 * _k)]
+    _rules += [(_y - 5, 0.6, 145, 360), (_y - 20, 1.0, 45, 360)]
+    _y -= 32
+_cells = build(_rows, rules=_rules)
+_g = grid(_cells)
+check("a label halfway between its rows is one cell over them",
+      _g[(2, 1)]["text"] == "Sex" and _g[(2, 1)]["row_span"] == 2
+      and [_g[(r, 3)]["row_label"].split()[0] for r in (2, 3, 4)] == ["Sex", "Sex", "Age"], shape(_cells))
+
+# headings of a tagged table
+from table_grid import tagged_header  # noqa: E402
+
+
+def cell(row, col, text, role="body", span=1):
+    return dict(row=row, col=col, col_span=span, row_span=1, role=role, text=text)
+
+
+_t = [cell(1, 1, "Town", "header"), cell(1, 2, "Men", "header", 2), cell(1, 3, "Women", "header", 2),
+      cell(2, 2, "n"), cell(2, 3, "%"), cell(2, 4, "n"), cell(2, 5, "%"),
+      cell(3, 1, "Alpha"), cell(3, 2, "1"), cell(3, 3, "2"), cell(3, 4, "3"), cell(3, 5, "4")]
+_g = grid(tagged_header(_t))
+check("tagged table: headings over each other are set side by side", (1, 4) in _g and _g[(1, 4)]["text"] == "Women", _g)
+check("... and the row under a heading over several columns is a header too",
+      _g[(2, 4)]["role"] == "header" and "Women" in _g[(3, 5)]["header"] and "%" in _g[(3, 5)]["header"], _g[(3, 5)])
+
+# a sideways table whose caption is the last line of the file
+from pdf_layout import CONTINUES, Line, sideways_block, upright  # noqa: E402
+
+
+def turned(text, x, y):
+    """A line that runs up the page: x across the page, y its start."""
+    ln = Line([(c, x, y + 4 * k, x + 8, y + 4 * k + 4, -1) for k, c in enumerate(text)])
+    ln.angle = 270
+    return ln
+
+
+_lines = [turned("Town Homes", 80, 60), turned("Alpha 12", 92, 60), turned("Beta 14", 104, 60),
+          turned("Table 2. Continued", 60, 60)]
+_up = [upright(ln) for ln in _lines]
+check("a sideways table is found by its place under the caption",
+      sideways_block(_lines, _up, 3, {3}, lambda t: False) == [0, 1, 2],
+      sideways_block(_lines, _up, 3, {3}, lambda t: False))
+check("words that a table goes on are no cell", [bool(CONTINUES.fullmatch(t)) for t in (
+    "(Continued)", "(Continues)", "(Continued to the next page)", "Continued care of the old at home")]
+    == [True, True, True, False])
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

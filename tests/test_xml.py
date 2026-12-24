@@ -515,5 +515,10 @@ check("numbered titles without sec-type", (_nr["Care homes were visited."], _nr[
       _nr["Visits were short."], _nr["We visited homes."], _nr["Homes in one town."], _nr["Visits help."])
       == ("introduction", "results", "discussion", "methods", "methods", "discussion"), _nr)
 
+# a formula in TeX is read as plain text; text before the first section is the introduction
+from xml_text import tex_text  # noqa: E402
+check("TeX becomes plain text", tex_text(r"\documentclass[12pt]{minimal} \begin{document}$$I^2 \ge 50\%$$\end{document}")
+      == "I2 \u226550%", tex_text(r"\documentclass[12pt]{minimal} \begin{document}$$I^2 \ge 50\%$$\end{document}"))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

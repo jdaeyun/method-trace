@@ -110,5 +110,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the same characters of another font stay",
           "\u2032" not in "".join(read(pdf)) and "=" not in "".join(read(pdf)), read(pdf))
 
+from pdf_signs import glyph_text  # noqa: E402
+_words = "the people of the town were asked twice, and 60% of them came"
+_codes = [ord(c) - 29 for c in _words]
+check("glyph numbers in the standard order are read as letters",
+      "".join(glyph_text(_codes) or []) == _words, glyph_text(_codes))
+check("... with the signs of the upper half", glyph_text(_codes + [3, 149, 3])[-2:] == ["\u2265", " "])
+check("codes without spaces among them, or few of them, are left",
+      glyph_text([c for c in _codes if c != 3]) is None and glyph_text(_codes[:30]) is None)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

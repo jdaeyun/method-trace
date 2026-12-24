@@ -87,6 +87,59 @@ def font_tables(page):
     return tables
 
 
+# A TrueType font without Unicode values gives the numbers of its glyphs.
+# Most fonts have them in one order, that of Apple's standard glyph list:
+# 3 is the space, 4 to 97 are ASCII 33 to 126 and 98 on the upper half of
+# Mac Roman. "stretching" is read as "VWUHWFKLQJ", each letter 29 too low.
+GLYPH_CHARS = 40            # unread characters of a font that show its order
+GLYPH_SPACES = (0.08, 0.3)  # share of glyph 3 in running text
+GLYPH_LETTERS = 0.6         # share of small letters and spaces once read
+
+
+def glyph_char(code):
+    """The character of a glyph number in the standard order, or None."""
+    if 3 <= code <= 97:
+        return chr(code + 29)
+    if 98 <= code <= 223:
+        return bytes([code + 30]).decode("mac_roman").replace("\xa0", " ")
+    return None
+
+
+def glyph_text(codes):
+    """The characters of a font's unread codes if they are glyph numbers
+    in the standard order: read so, they are running text with spaces
+    between the words. Else None."""
+    if len(codes) < GLYPH_CHARS or not GLYPH_SPACES[0] <= codes.count(3) / len(codes) <= GLYPH_SPACES[1]:
+        return None
+    read = [glyph_char(code) for code in codes]
+    small = sum(c is not None and (c.islower() or c == " ") for c in read)
+    return read if small >= GLYPH_LETTERS * len(codes) else None
+
+
+def glyph_numbers(chars):
+    """{index: character} for the fonts of the page (pdf_doc.PageChars)
+    whose unread codes are glyph numbers (glyph_text)."""
+    import pypdfium2.raw as raw
+    if len(chars.unmapped) < GLYPH_CHARS:
+        return {}
+    fonts, of_object = {}, {}
+    for k in sorted(chars.unmapped):
+        obj = chars.objects[k]
+        if not obj:
+            continue
+        if obj not in of_object:    # one text object has one font
+            font = raw.FPDFTextObj_GetFont(raw.FPDFText_GetTextObject(chars.textpage.raw, k))
+            of_object[obj] = ctypes.addressof(font.contents) if font else 0
+        fonts.setdefault(of_object[obj], []).append(k)
+    found = {}
+    for ks in fonts.values():
+        for k, c in zip(ks, glyph_text([chars.codes[k] for k in ks]) or ()):
+            # pdfium has put spaces of its own in the wider gaps
+            if c and not (c == " " and 32 in chars.codes[max(0, k - 1):k + 2]):
+                found[k] = c
+    return found
+
+
 def page_signs(chars, tables_of):
     """{index in pdfium's list: sign} for the characters of a text page
     (pdf_doc.PageChars) that pdfium could not read and whose glyph name says what they are,
@@ -94,8 +147,10 @@ def page_signs(chars, tables_of):
     gives font_tables of the page; it is called only when the page has
     an unreadable character of a SIGNS font."""
     import pypdfium2.raw as raw
-    signs, tables, fonts = {}, None, {}
+    signs, tables, fonts = glyph_numbers(chars), None, {}
     for k, code in enumerate(chars.codes):
+        if k in signs:
+            continue
         unread = k in chars.unmapped
         if not unread and code not in _MISREAD_CODES:
             continue

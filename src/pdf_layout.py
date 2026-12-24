@@ -72,6 +72,7 @@ PROSE_SIZE = 0.93   # a line at least this share of the running-text size is run
 PROSE_LENGTH = 25   # and has at least this many characters
 SAME_SIZE = 0.04    # sizes within 4% are the same
 MAX_CAPTION_LINES = 12
+MAX_LEGEND_LINES = 60     # of a figure, in letters smaller than the running text
 TEXT_BOX_LINES = 3  # a drawing with this many lines of running text is a text box
 MIN_DRAWING = 30    # points: smaller drawings (icons, rules) are not figures
 PAGE_SHARE = 0.8    # a drawing that covers this share of the page is a background
@@ -278,7 +279,7 @@ def page_lines(read, artifacts=False, signs=None):
     artifacts = artifact_chars(read) if artifacts else set()
     for chars in lines:
         for turn in [p for t in split_turns(textpage, chars) for p in split_jumps(textpage, t)]:
-            pieces = split_run_in(textpage, turn)
+            pieces = split_run_in(textpage, turn, not out or bool(SENTENCE_END.search(out[-1].text)))
             for k, piece in enumerate(pieces):
                 ln = Line(piece)
                 ln.run_in_head = len(pieces) > 1 and k == 0   # a run-in heading
@@ -373,16 +374,19 @@ def upright(line):
     return turned
 
 
-RUN_IN_CHARS = 60   # a run-in heading ends within this many characters
-RUN_IN_WORDS = 6    # and has at most this many words
+RUN_IN_CHARS, RUN_IN_WORDS = 60, 6          # a run-in heading is at most this long
+LONG_RUN_IN_CHARS, LONG_RUN_IN_WORDS = 120, 15      # where a paragraph starts
+RUN_IN_NUMBER = r"(?:\d{1,2}(?:\.\d{1,2})*\.?\s*(?:\|\s*)?)?"      # "2.4. " before it
 
 
-def split_run_in(textpage, chars):
+def split_run_in(textpage, chars, starts=False):
     """The characters of one line, split after a run-in heading
     ("Data source. We used ...", "Methods: We searched ..."): the line
-    starts with a capital letter, a full stop or colon comes within
-    RUN_IN_CHARS characters and after at most RUN_IN_WORDS words, the
-    letters before it are in one font and the text after it in another
+    starts with a capital letter (or a number, "2.4. Data analysis."), a
+    full stop, colon or dash comes within RUN_IN_CHARS characters and
+    after at most RUN_IN_WORDS words (starts: the line before ended a
+    sentence, so a paragraph may start here: LONG_RUN_IN_CHARS and
+    _WORDS), the letters before it are in one font and the text after it in another
     (the bold heading, then the running text); or the letters before
     the first change of font are a back-matter title without a stop
     (_back_matter_cut). Only lines whose first and last letters differ
@@ -394,15 +398,18 @@ def split_run_in(textpage, chars):
     if head_font is None or head_font == char_font(textpage, chars[letters[-1]][5]):
         return [chars]
     text = "".join(c[0] for c in chars)
-    cut = (_stop_cut(textpage, chars, letters, head_font, text)
+    cut = (_stop_cut(textpage, chars, letters, head_font, text, starts)
            or _back_matter_cut(textpage, chars, letters, head_font, text))
     return [chars[:cut], chars[cut:]] if cut else [chars]
 
 
-def _stop_cut(textpage, chars, letters, head_font, text):
-    """Where a run-in heading ending in a full stop or colon ends, or None."""
-    m = re.match(r"\s*([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])" % RUN_IN_CHARS, text)
-    if (not m or len(m.group(1).split()) > RUN_IN_WORDS
+def _stop_cut(textpage, chars, letters, head_font, text, starts):
+    """Where a run-in heading ending in a full stop, colon or dash ends, or None."""
+    chars_most, words_most = ((LONG_RUN_IN_CHARS, LONG_RUN_IN_WORDS) if starts
+                              else (RUN_IN_CHARS, RUN_IN_WORDS))
+    m = (re.match(r"\s*%s([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])" % (RUN_IN_NUMBER, chars_most), text)
+         or re.match(r"\s*%s([^.:\u2014]{1,%d}\u2014)\s*(?=[A-Z0-9(])" % (RUN_IN_NUMBER, chars_most), text))
+    if (not m or len(m.group(1).split()) > words_most
             or re.match(r"\s*(Supplementa\w*\s+)?(Table|TABLE|Figure|FIGURE|Fig|FIG|Box|BOX|Panel)", text)):
         return None
     cut = m.end()
@@ -735,7 +742,9 @@ def caption_end(lines, k, body):
 
 
 def title_end(lines, k, body):
-    """Index after the last line of the caption's own type (caption_end)."""
+    """Index after the last line of the caption's own type (caption_end).
+    A figure's legend in small letters may have MAX_LEGEND_LINES lines and
+    go on at the top of the next column."""
     first = lines[k]
     plain = same_size(first.size, body)
     bare = re.fullmatch(r"(e?Table|TABLE|e?Figure|FIGURE|Fig\.?)\s*([A-Za-z]?\d+|[IVX]+)\.?", first.text)
@@ -750,8 +759,17 @@ def title_end(lines, k, body):
         j = k + 2 if title else k + 1
         return wrapped_caption(lines, k, j)
     j = k + 1
-    while j < len(lines) and j - k < MAX_CAPTION_LINES:
+    figure = caption_label(first, body).lower().lstrip("e").startswith("fig")
+    limit = (MAX_LEGEND_LINES if figure and first.size < PROSE_SIZE * body
+             else MAX_CAPTION_LINES)
+    while j < len(lines) and j - k < limit:
         ln, prev = lines[j], lines[j - 1]
+        if (limit == MAX_LEGEND_LINES and ln.bottom > prev.top and ln.left > prev.left
+                and same_size(ln.size, first.size) and ln.blocks == 1 and len(ln.text) >= PROSE_LENGTH
+                and not CAPTION_START.match(ln.text)
+                and (ln.text[:1] in "([" or ln.text[:1].islower() and not SENTENCE_END.search(prev.text))):
+            j += 1      # the legend goes on at the top of the next column
+            continue
         # the boxes of tight lines may overlap a little (tall letters)
         close = -OVERLAP * first.size <= prev.bottom - ln.top <= 0.8 * max(first.size, 1.0)
         if (not (close and same_size(ln.size, first.size)) or ln.blocks > 1
@@ -794,23 +812,38 @@ def drawings(page):
             and (b[2] - b[0]) * (b[3] - b[1]) < PAGE_SHARE * width * height]
 
 
+FILL_WHITE = 250     # a colour of these values (0 to 255) or more is white
+FILL_BLACK = 40      # a colour under these values is black
 RULE_HEIGHT = 2.0    # points: a thinner, wide path is a horizontal rule
 # "Table 2", "TABLE A1" at the start of a table's label (for continuations)
 CONTINUED_FROM = re.compile(r"^((?:e?Table|TABLE)\s*(?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))")
 
 
-def rules(page):
-    """Rules of a page, as boxes (left, bottom, right, top) of thin, long
-    paths (horizontal, or vertical on a page turned sideways)."""
-    out = []
+def rules_and_fills(page):
+    """(rules, fills) of a page. Rules: boxes (left, bottom, right, top)
+    of thin, long paths (horizontal, or vertical on a page turned
+    sideways). Fills: coloured boxes (left, bottom, right, top, colour)
+    in the order they are drawn: filled paths that are not white, not
+    (almost) black and not lines."""
+    import pypdfium2.raw as raw
+    lines, boxes = [], []
+    mode, stroke = ctypes.c_int(), ctypes.c_int()
+    red, green, blue, alpha = (ctypes.c_uint() for _ in range(4))
     for obj in page.get_objects(max_depth=2):
-        if obj.type != 2:  # path
+        if obj.type != raw.FPDF_PAGEOBJ_PATH:
             continue
         left, bottom, right, top = obj.get_bounds()
-        if ((top - bottom <= RULE_HEIGHT and right - left >= MIN_DRAWING)
-                or (right - left <= RULE_HEIGHT and top - bottom >= MIN_DRAWING)):
-            out.append((left, bottom, right, top))
-    return out
+        if min(right - left, top - bottom) <= RULE_HEIGHT:
+            if max(right - left, top - bottom) >= MIN_DRAWING:
+                lines.append((left, bottom, right, top))
+            continue
+        if not raw.FPDFPath_GetDrawMode(obj.raw, mode, stroke) or not mode.value:
+            continue
+        raw.FPDFPageObj_GetFillColor(obj.raw, red, green, blue, alpha)
+        colour = (red.value, green.value, blue.value)
+        if alpha.value and min(colour) < FILL_WHITE and max(colour) >= FILL_BLACK:
+            boxes.append((left, bottom, right, top, colour))
+    return lines, boxes
 
 
 def turn_box(box, angle):
@@ -902,7 +935,7 @@ def split_notes(lines, rules):
     return [ln for ln in lines if id(ln) not in ids], notes
 
 
-def table_cells(lines, page_rules, textpage=None):
+def table_cells(lines, page_rules, textpage=None, page_fills=()):
     """Rows and columns of a table from its lines (table_grid). A table
     whose lines run up or down the page (a landscape table) is turned
     first, with its rules."""
@@ -924,6 +957,7 @@ def table_cells(lines, page_rules, textpage=None):
             turned.append(t)
         lines = turned
         page_rules = [turn_box(r, angle) for r in page_rules]
+        page_fills = [turn_box(f[:4], angle) + (f[4],) for f in page_fills]
     page_rules = joined_rules(page_rules)
     lines, notes = split_notes(lines, page_rules)
     pieces = []
@@ -949,7 +983,7 @@ def table_cells(lines, page_rules, textpage=None):
     # shorter ones too: a rule under a heading over some columns
     ys += [(y, 0.0, a, b) for a, y, b in page_rules
            if bottom - 2 <= y <= top + 2 and 0 < min(b, right) - max(a, left) < 0.3 * width]
-    return build(pieces, ys, [ln.text for ln in notes])
+    return build(pieces, ys, [ln.text for ln in notes], page_fills)
 
 
 # Tables from the structure tree of a tagged PDF (Table > TR > TH / TD):
@@ -1115,9 +1149,9 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
     row is a header row when it is in THead, or (no THead) when it is
     the first row and all its cells are TH."""
     try:
-        from .table_grid import label_cells
+        from .table_grid import tagged_header
     except ImportError:
-        from table_grid import label_cells
+        from table_grid import tagged_header
     letters = [(c, k) for k, ln in enumerate(lines) for c in ln.chars if c[0].strip() and c[5] >= 0]
     if not letters or not tables:
         return None
@@ -1235,7 +1269,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
     width = max((c["col"] + c["col_span"] - 1 for c in out), default=1)
     out += [dict(row=len(rows) + k, col=1, col_span=width, row_span=1, role="note", text=ln.text)
             for k, ln in enumerate((ln for ln in lines[best_end:] if ln.text), 1)]
-    return label_cells(out)
+    return tagged_header(out)
 
 
 def inside(line, box):
@@ -1271,6 +1305,13 @@ REFERENCE_LINE = re.compile(r"^\[?\d{1,3}[.\]]\s|\bdoi\b|https?://|\bet al\b.*\b
                             re.IGNORECASE)
 
 
+# A table is set in one size: small print or that of the running text. With
+# a share of lines in small print between these, the rules enclose running
+# text and a figure or a list
+RULED_MIXED = (0.12, 0.98)
+ABSTRACT_LINE = re.compile(r"^(A ?B ?S ?T ?R ?A ?C ?T|Abstract)$")    # in a box with it
+
+
 def joined_rules(page_rules):
     """Horizontal rules as (left, y, right), segments at one height that
     touch joined (a rule drawn in one piece per column)."""
@@ -1286,7 +1327,14 @@ def joined_rules(page_rules):
     return joined
 
 
-def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=None):
+def is_statement(text):
+    """A line that starts with a back-matter label ("Conflict of Interest: The author ...")."""
+    label, colon, rest = text.partition(":")
+    return bool(colon and rest.strip()) and common_part(label) == "back_matter"
+
+
+def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=None,
+                 page_fills=()):
     """Tables without a caption on the page, found by their rules: two or
     more horizontal rules, each at least RULED_WIDTH of the page's text
     width, with at least RULED_LINES lines between the top and the bottom
@@ -1294,7 +1342,11 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
     RULED_PROSE of them running text, fewer than RULED_REFERENCES of
     them like a reference list (a reference list between rules must stay
     text, for the citations), and a grid of two or more columns and two
-    or more body rows. Not a box ("Box 1": boxes stay running text), and
+    or more body rows. A table is set in one letter size: not when the
+    lines are partly small print and partly running text (RULED_MIXED: a
+    figure or a list and the text around it). Not a box with an abstract
+    (ABSTRACT_LINE) or a statement (is_statement: "Conflict of Interest:
+    ..."). Not a box ("Box 1": boxes stay running text), and
     not two columns of long cells (median >= RULED_LONG characters in
     both: a page of two-column text, such as the back matter, between
     rules). Not on the first page (title, authors and abstract
@@ -1307,7 +1359,7 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
         return []
     left = min(lines[k].left for k in free)
     right = max(lines[k].right for k in free)
-    page_rules = rules(page) if page_rules is None else page_rules
+    page_rules = rules_and_fills(page)[0] if page_rules is None else page_rules
     wide = sorted((r for r in joined_rules(page_rules) if r[2] - r[0] >= RULED_WIDTH * (right - left)),
                   key=lambda r: -r[1])
     if len(wide) < 2:
@@ -1332,10 +1384,13 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
             ks = between(wide[i][1], wide[j][1])
             prose = sum(is_prose(lines[k], body) for k in ks)
             refs = sum(bool(REFERENCE_LINE.search(lines[k].text)) for k in ks)
+            small = sum(lines[k].size < PROSE_SIZE * body for k in ks)
             if (len(ks) >= RULED_LINES and prose <= RULED_PROSE * len(ks)
+                    and not RULED_MIXED[0] * len(ks) < small < RULED_MIXED[1] * len(ks)
                     and refs < RULED_REFERENCES * len(ks)
-                    and not any(BOX_START.match(lines[k].text) for k in ks)):
-                cells = table_cells([lines[k] for k in ks], page_rules, textpage)
+                    and not any(BOX_START.match(lines[k].text) or ABSTRACT_LINE.match(lines[k].text)
+                                or is_statement(lines[k].text) for k in ks)):
+                cells = table_cells([lines[k] for k in ks], page_rules, textpage, page_fills)
                 cols = sorted({c["col"] for c in cells})
                 body_rows = {c["row"] for c in cells if c["role"] == "body"}
 
@@ -1445,6 +1500,25 @@ def lines_above(lines, fl, taken, body, repeated, is_heading_text):
     return sorted(out)
 
 
+# "(Continued)", "(Continues)", "Continued on the next page": no part of the table
+CONTINUES = re.compile(r"\(?continue[sd]\b.{0,20}\)?|\(?(to be )?cont\.?\)?", re.IGNORECASE)
+
+
+def sideways_block(lines, up, at, taken, repeated):
+    """The indices of the lines of a table printed sideways, whose caption
+    is line at: the lines that run the same way, below it (seen along the
+    text) up to the next caption. By position: on such a page the caption
+    can be the last line of the file. up: the lines turned (upright)."""
+    caption = up[at]
+    if caption.angle not in SIDEWAYS:
+        return []
+    middle = {k: (ln.top + ln.bottom) / 2 for k, ln in enumerate(up) if ln.angle == caption.angle}
+    low = max((m for k, m in middle.items() if m < caption.bottom and CAPTION_START.match(lines[k].text)),
+              default=float("-inf"))
+    return [k for k, m in middle.items() if low < m < caption.bottom
+            and k not in taken and not repeated(lines[k].text)]
+
+
 def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 page_number=0, chars=None, tagged=False, continuation=False, to_page_end=False):
     """Tables and figures of one page.
@@ -1459,7 +1533,10 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     captionless, only a ruled table at the top of the page (it continues
     the table at the end of the page before). chars and tagged: the
     page's characters (pdf_doc.PageChars; bold pieces, tags) and whether the PDF is tagged (cells
-    of a captioned table from its tags, cells_from_tags)."""
+    of a captioned table from its tags, cells_from_tags).
+    A caption without a table takes the rows found below it in small
+    print, above it, or (on a page turned sideways) by position; if one
+    is left on a page with one table without a caption, they are one."""
     textpage = chars.textpage if chars is not None else None
     taken, floats = set(), []
     captions = []
@@ -1487,7 +1564,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             taken.update(range(k, end))
             k = end
             continue
-        fl = {"kind": kind, "label": lines[k].text,
+        fl = {"kind": kind, "label": lines[k].text, "at": k,
               "caption": join_lines(ln.text for ln in lines[k:end]), "lines": [],
               "top": lines[k].top, "bottom": lines[end - 1].bottom,
               "left": min(ln.left for ln in lines[k:end]),
@@ -1525,28 +1602,36 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 j += 1
         k = j
     tables = [f for f in floats if f["kind"] == "table"]
-    page_rules = None
+    if tables or ((captionless or continuation) and body and page_number > 1):
+        page_rules, page_fills = rules_and_fills(page)
     if tables:
-        page_rules = rules(page)
         read_tags()
         released = release_lines(lines, tables, taken)
         for fl in tables:
             table_lines = fl.pop("table_lines")
-            grid = table_cells(table_lines, page_rules, textpage)
+            grid = table_cells(table_lines, page_rules, textpage, page_fills)
             if not is_grid(grid):
                 below = small_block(lines, fl["bottom"], taken, body, repeated, is_heading_text)
-                cells = table_cells([lines[k] for k in below], page_rules, textpage)
+                cells = table_cells([lines[k] for k in below], page_rules, textpage, page_fills)
                 if is_grid(cells):
                     table_lines, grid = table_lines + [lines[k] for k in below], cells
                     fl["lines"] += [lines[k].text for k in below]
                     taken.update(below)
             if not is_grid(grid):
                 above = lines_above(lines, fl, taken, body, repeated, is_heading_text)
-                cells = table_cells([lines[k] for k in above], page_rules, textpage)
+                cells = table_cells([lines[k] for k in above], page_rules, textpage, page_fills)
                 if is_grid(cells):
                     table_lines, grid = [lines[k] for k in above], cells
                     fl["lines"] = [ln.text for ln in table_lines] + fl["lines"]
                     taken.update(above)
+            if not is_grid(grid):
+                block = sideways_block(lines, up, fl["at"], taken, repeated)
+                own = [ln for ln in table_lines if not CONTINUES.fullmatch(ln.text.strip())]
+                cells = table_cells(own + [lines[k] for k in block], page_rules, textpage, page_fills)
+                if block and is_grid(cells):
+                    table_lines, grid = own + [lines[k] for k in block], cells
+                    fl["lines"] += [lines[k].text for k in block]
+                    taken.update(block)
             fl["cells"] = (cells_from_tags(table_lines, tags, mcid_of, grid) if tags else None) or grid
             fl["low"] = min([fl["bottom"]] + [ln.bottom for ln in table_lines])
             fl["reach"] = max([fl["right"]] + [ln.right for ln in table_lines])
@@ -1567,11 +1652,20 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             fl["lines"].extend(lines[k].text for k in within)
             taken.update(within)
     if (captionless or continuation) and body and page_number > 1:
-        ruled = ruled_tables(page, lines, body, taken, repeated, textpage, page_rules)
+        ruled = ruled_tables(page, lines, body, taken, repeated, textpage, page_rules, page_fills)
         if ruled and tagged:
             read_tags()
             ruled = [(ks, (cells_from_tags([lines[k] for k in ks], tags, mcid_of, cells)
                            if tags else None) or cells) for ks, cells in ruled]
+        bare = [fl for fl in tables if not is_grid(fl["cells"])]
+        if len(bare) == 1 and len(ruled) == 1:
+            # one caption without a table and one table without a caption
+            (ks, cells), fl = ruled.pop(), bare[0]
+            fl["cells"] = cells
+            fl["lines"] += [lines[k].text for k in ks]
+            fl["low"] = min([fl["low"]] + [lines[k].bottom for k in ks])
+            fl["reach"] = max([fl["reach"]] + [lines[k].right for k in ks])
+            taken.update(ks)
         for ks, cells in ruled:
             top = max(lines[k].top for k in ks)
             # no running text above it on the page: it may continue a table
@@ -1589,8 +1683,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             taken.update(ks)
         if to_page_end and not any(f.get("page_top") for f in floats):
             ks = small_block(lines, float("inf"), taken, body, repeated, is_heading_text)
-            cells = table_cells([lines[k] for k in ks], rules(page) if page_rules is None
-                                else page_rules, textpage)
+            cells = table_cells([lines[k] for k in ks], page_rules, textpage, page_fills)
             if ks and is_grid(cells):
                 if tagged:
                     read_tags()

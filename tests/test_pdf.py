@@ -1459,5 +1459,123 @@ check("running text below a table or in the next column: it does not go on over 
 check("... nor when a heading follows it",
       text_after(_table, [at("References", 400, 8.0)], 10.0, lambda text: text == "References"))
 
+# How headings are set tells sections, wrapped headings and headings that no text rule knows
+BODY = ["People in the town were asked how they used the made-up library,",
+        "and most of them said that they went there with their children."]
+
+
+def page(*blocks, y=760):
+    """A page: (text, size) lines or (heading, size, "bold"), 14 points apart."""
+    out = []
+    for block in blocks:
+        for text in block[0] if isinstance(block[0], list) else [block[0]]:
+            out.append(("text", 72, y, block[1], text) + tuple(block[2:]))
+            y -= 14
+    return out
+
+
+def read(*pages):
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "p.pdf", list(pages))
+        return extract_sentences(Path(tmp) / "p.pdf")
+
+
+def parts(rows):
+    return {r["sentence"]: r["part"] for r in rows if r["is_heading"]}
+
+
+_text = (BODY * 3, 10)
+_rows = read(page(("A made-up title", 16), _text, ("Introduction", 12, "bold"), _text),
+             page(("Reading rooms of the past", 12, "bold"), _text,
+                  ("The keepers of the old reading rooms and what they thought of the visitors who", 12, "bold"),
+                  ("Came", 12, "bold"), _text, ("Discussion", 12, "bold"), _text))
+_parts = parts(_rows)
+check("a section in the look of the Introduction heading ends the introduction",
+      _parts.get("Reading rooms of the past") == "other", _parts)
+_rows = read(page(("A made-up title", 16), _text, ("1. Introduction", 12, "bold"), _text),
+             page(("2. Methods", 12, "bold"), _text, ("6. Results", 12, "bold"), _text,
+                  ("IV. Discussion", 12, "bold"), _text))
+_parts = parts(_rows)
+check("a part name after a number out of count or a Roman number starts the part",
+      _parts.get("6. Results") == "results" and _parts.get("IV. Discussion") == "discussion", _parts)
+
+_abstract = (["The people of a made-up town were asked about its library in two rounds.",
+              "Most of them went there once a week, and many of them with their children.",
+              "They asked for longer hours. We think that the town should keep its library",
+              "open in the evening, and that it should ask the people again after a year."] * 2, 8)
+_rows = read(page(("A made-up title", 16), ("Doe J, Roe R", 10), _text, _abstract, _text),
+             page(("Methods", 12, "bold"), _text, ("Results", 12, "bold"), _text))
+_found = {r["part"] for r in _rows if "asked about its library" in r["sentence"]}
+check("an abstract without a heading is found by its letter size, wherever the page has it",
+      _found == {"abstract"}, _rows)
+check("... and the running text around it is joined",
+      not any(r["part"] == "abstract" and "with their children, " in r["sentence"] for r in _rows))
+
+_rows = read(page(("Introduction", 12, "bold"), _text,
+                  (["Supported by the Made-up Library Fund.", "Disclosures: None declared."], 7), _text),
+             page(("Methods", 12, "bold"), _text))
+_found = [r["part"] for r in _rows if "Library Fund" in r["sentence"]]
+check("a note in small print at the foot of the first page is back matter", _found == ["back_matter"], _rows)
+check("... and the text after it goes on in its part",
+      [r["part"] for r in _rows if r["page"] == 1][-1] == "introduction", _rows)
+
+_refs = [f"{k}. Doe J, Roe R. A made-up title about towns. Made-up J. 2019;{k}:1-9." for k in range(1, 9)]
+_rows = read(page(("Methods", 12, "bold"), _text), page(("References", 12, "bold"), (_refs, 10)),
+             page(("Figure 1", 10, "bold"), (["The town in spring. (A) The library. (B) The school.",
+                                              "People of the town stand at the door of the library."], 10)))
+check("the legend on a page after the reference list is no reference",
+      {r["part"] for r in _rows if r["page"] == 3} == {"tables_figures"}, _rows)
+
+from section_names import common_part  # noqa: E402
+check("statement names with a stop are names; a label of the abstract is not",
+      [common_part(t) for t in ("Funding:", "Supplementary Information", "Results:")]
+      == ["back_matter", "back_matter", None])
+
+with tempfile.TemporaryDirectory() as tmp:
+    _line = [("text", 72, 746, 10, "People came."),
+             ("raw", "BT /F2 10 Tf 72 732 Td (2.1. Data analysis.) Tj /F1 10 Tf ( We counted the people who) Tj ET")]
+    make_layout_pdf(Path(tmp) / "run.pdf", [page(("1. Introduction", 12, "bold"), _text),
+                                            page(("2. Methods", 12, "bold")) + _line + page(_text, y=690)])
+    _heads = [r["sentence"] for r in extract_sentences(Path(tmp) / "run.pdf") if r["is_heading"]]
+check("a numbered heading at the start of a line is split from its text", "2.1. Data analysis." in _heads, _heads)
+
+from pdf_layout import title_end, ruled_tables  # noqa: E402
+_legend = [at("Figure 1 The town and its library in spring", 700, 8.0)] + [
+    at("the people who went to the library on that day and", 700 - 10 * k, 8.0) for k in range(1, 20)]
+check("a figure's legend in small letters may have more lines than a table's title",
+      title_end(_legend, 0, 10.0) == 20, title_end(_legend, 0, 10.0))
+_next = _legend[:5] + [at("and those who went to the school on the day after it", 750, 8.0, x=320)]
+check("... and goes on at the top of the next column", title_end(_next, 0, 10.0) == 6, title_end(_next, 0, 10.0))
+
+
+def _between_rules(sizes):
+    lines = [ln for k, size in enumerate(sizes)
+             for ln in (at("North" if k else "Town", 680 - 14 * k, size), at("12" if k else "People", 680 - 14 * k, size, x=300))]
+    rules_ = [(60, 700, 500, 700.5), (60, 676, 500, 676.5), (60, 690 - 14 * len(sizes), 500, 690.5 - 14 * len(sizes))]
+    return ruled_tables(None, lines, 10.0, set(), lambda text: False, page_rules=rules_)
+
+
+check("rules around lines of one size are a table without a caption", len(_between_rules([8.0] * 6)) == 1)
+check("rules around small print and running text are not", _between_rules([8.0, 8.0, 10.0, 10.0, 8.0, 8.0]) == [])
+
+from pdf_text import repeated_test  # noqa: E402
+# running heads with the page number on the left, then on the right
+_split = [[f"{n} Journal of Small Homes" if n % 2 else f"Journal of Small Homes {n}", "Text.", "More text."]
+          for n in range(1, 8)]
+check("a running head is one, with the page number on either side",
+      all(repeated_test(_split)(p[0]) for p in _split))
+check("rows of numbers are not", repeated_lines([[f"{n} > 0.{n} {n + 1} {n}", "a"] for n in range(8)])
+      == {"# > #.# # #", "a"}, repeated_lines([[f"{n} > 0.{n} {n + 1} {n}", "a"] for n in range(8)]))
+
+from pdf_text import INTERESTS_NOTE, KEYWORDS_LINE, repeated_lines  # noqa: E402
+from pdf_layout import is_statement  # noqa: E402
+check("a box with a statement is no table", [is_statement(t) for t in (
+    "Conflict of Interest: The author has none.", "Conflict of Interest:", "Town: Alpha")] == [True, False, False])
+check("one or more of the authors: a statement of interests", bool(INTERESTS_NOTE.match(
+    "One or more of the authors has declared the following potential conflict of interest: A.B. sells beds."))
+    and not INTERESTS_NOTE.match("One or more of the authors has visited the homes."))
+check("the keywords line", KEYWORDS_LINE.match("Keywords: care | homes").group(2) == "care | homes"
+      and not KEYWORDS_LINE.match("Keywords were chosen by us"))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

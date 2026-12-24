@@ -65,6 +65,11 @@ scripts in [development.md](development.md)).
   financial-disclosure, supported-by and funding-information ->
   "Funding", data-availability -> "Data availability", ...), not under
   "fn-group".
+- A formula in TeX (`<tex-math>`, `tex_text`): only the formula, without
+  the TeX preamble and marks ("I2 ≥50%"); not read beside the same
+  formula in MathML.
+- A paper without an "Introduction" heading: as in the PDF reader
+  (`pdf_text.mark_unheaded_introduction`).
 - Not read: the address of an `<ext-link>` whose text is not the
   address, and the captions of `<supplementary-material>` (both were
   tried on the transparency development set and found nothing more).

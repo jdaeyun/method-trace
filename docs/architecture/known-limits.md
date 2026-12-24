@@ -22,10 +22,10 @@ when a paper looks wrong.
   own clause has no use word, so the nearest one in the sentence is
   taken.
 - If a numbered heading is missed, later numbered sections are missed too
-  (the order breaks). They stay in the part before them. The opt-in
+  (the order breaks). They stay in the part before them.
   `pdf_reading.heading_numbers` (numbered headings chosen for the
-  whole paper) is meant for this, but no profile turns it on: it
-  changed nothing on the check sets.
+  whole paper, on by default) mends this where the paper has a chain of
+  numbered headings.
 - PDFs with peer-review reports after the paper (F1000, Wellcome Open
   Research): "References" of the paper, before the reports, is not
   taken as the reference list when a report has a heading such as
@@ -72,8 +72,6 @@ when a paper looks wrong.
   ("0.67" for "-0.67"), and papers.csv counts it (qc_lost_signs). A sign
   read as another character ("$" for a minus, "¼" for "=") is corrected
   only in the two fonts of `MISREAD` there, and is not counted.
-- PDF tables without a caption and without rules, and captionless
-  tables when `pdf_reading.captionless_tables` is off (except the part
-  of a table continued at the top of the next page, found by its rules
-  or its small letters), are neither
-  taken out of the text nor in tables.csv.
+- PDF tables without a caption and without rules (except the part of a
+  table continued at the top of the next page, found by its small
+  letters) are neither taken out of the text nor in tables.csv.

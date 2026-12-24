@@ -85,9 +85,31 @@ of the text and tables.
     of two lines is not split into a header and a body row; a piece is
     bold when >= 80% of its letters are, from pdfium's font weight or
     the font name, `pdf_layout.char_bold`); else the first row.
-    Vertical rules as column bounds and filled header bands were tried
-    and left out (vertical rules are rare in the development PDFs;
-    fills changed few tables, as many worse as better). The pieces of
+    Vertical rules as column bounds were tried and left out (they are
+    rare in the development PDFs).
+    Coloured boxes behind the table (`pdf_layout.rules_and_fills`; not
+    white, not black) are used twice. `banded_header`: when the first
+    line lies on a colour and later lines do not, the header ends where
+    the colour ends, also when a group row further down has the same
+    colour; a last line of one piece in the first column under a rule is
+    a group row, not a heading. `band_edges`: the edges of bands over
+    `BAND_SHARE` (70%) of the width (row stripes; boxes side by side
+    count together) are row breaks like rules.
+    Rules between the rows: with more than `RULED_ROWS` (4) full rules or
+    band edges, what lies between two of them is one row (`ruled_rows`),
+    unless many of these spaces hold several lines of values, or the
+    lines in them are as far apart as across a rule (then each line is a
+    row). Rules that leave out the first column lie inside a group of
+    rows: the text of a column that none of them crosses is one cell over
+    the group (`tall_cells`, row_span: "Sex" halfway between "Male" and
+    "Female").
+    A heading without a short rule under it stands over several columns
+    when the headings under it repeat (`repeated_span`): "n | %" under
+    "Men" and under "Women". There must be one heading over each repeat,
+    in its middle or at its left edge. Tried and left out: widening a
+    centred heading, or one at the left edge of its columns, without a
+    repeat; one heading over all columns; all header rows down to a
+    second full rule; more bold rows as header. The pieces of
     a cell are joined line by line, each line left to right (a capital
     or a superscript raises a piece's top a little). Also tried and
     left out: joining the cells of a header row whose columns overlap
@@ -97,8 +119,8 @@ of the text and tables.
     (as many tables worse as better). A later part ("Table 2 (continued)") without its own header
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
-    (evaluation/tables_vs_xml.py): 130 of 130 tables; XML body cells
-    with the same text 83%, also same heading and row label 65%,
+    (evaluation/tables_vs_xml.py): 131 of 131 tables; XML body cells
+    with the same text 84%, also same heading and row label 68%,
     inside a larger PDF cell 7%. The development PDFs (2023 sample)
     and their XML are measured the same way for each change.
   - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in
@@ -117,16 +139,18 @@ of the text and tables.
     nearest when it lies between two), unless the ranges overlap each
     other (then the tags' order is kept). This mends rows tagged
     without their empty cells or without the span of a heading over
-    several columns, which would shift cells to the left. Development
+    several columns, which would shift cells to the left. Then
+    `table_grid.tagged_header`: headings of one row that lie over each
+    other are set side by side, and the row under a heading over several
+    columns is a header row too when it holds no values. Development
     PDFs: cells and their headings much closer to the XML for tagged
     PDFs; untagged PDFs unchanged. The tags also keep in a captioned
     table the lines that look like running text (pdf.md).
     Known limits: tables as pictures; narrow column gaps that pieces
     cross; long wrapped cells with no spacing and a first column that
     also wraps; a header of several lines without a rule (only the
-    first row, unless bold); tables without a caption on their page
-    (unless `pdf_reading.captionless_tables`, in pdf.md; without it,
-    only the part of a table continued at the top of the next page).
+    first row, unless bold); tables with neither a caption on
+    their page nor rules (pdf.md).
   - Matching in tables: the
     profile key `table_text` (run.TABLE_TEXT; matcher.load_profile
     refuses other values) is `rows` (default: XML one sentence per

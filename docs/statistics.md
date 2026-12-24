@@ -252,6 +252,19 @@ With `--reference` and `--by`, each group $`g \ge 1`$ is compared with the first
 - In a simulation over 120 settings (10 to 150 judged and 100 or 1,500 unjudged papers per group; rates 0.03 to 0.97; the tool's error equal or different in the two groups; 1,500 samples each) the 95% interval held the true difference in 99% of the samples on average and in no setting in less than 94.8% (with few judged papers it is wider than it needs to be).
 
 ### Co-occurrence with PPI++ (`ppi_pair`, `cooccurrence_ppi.csv`)
+**Principle.** The method rests on three steps.
+
+1. *Co-occurrence is made of three rates.* The true $`2 \times 2`$ table of two items has four shares that sum to $`1`$, so three numbers fix it: the rate of $`A`$, the rate of $`B`$ and the share with both, $`\theta_{AB}`$. The conditional shares and $`\phi`$ are functions of these three. "Both reported" is itself a $`0/1`$ value of a paper, the product $`y^A y^B`$, so $`\theta_{AB}`$ is a rate like any other: the mean of a product.
+2. *Each rate is corrected by an identity, not by a model of the errors.* For any $`\lambda`$ and any tool,
+
+```math
+\mathbb{E}[y] = \lambda\,\mathbb{E}[f] + \mathbb{E}[y - \lambda f].
+```
+
+   The first mean is estimated on the many papers with only the tool's value, the second (the tool's net error) on the judged papers. If the judged papers are a random sample, both estimate means of the same population and the tool's error cancels, whatever it is. With $`y = y^A y^B`$ and $`f = f^A f^B`$, the second mean is the net error on "both" as it occurs, errors that come together on the two items included. The Rogan-Gladen pair correction (Section 4) never sees that error: it builds it from the $`Se`$ and $`Sp`$ of the single items, which is right only if the errors are independent given the true values.
+3. *The three estimates are correlated, and the intervals use that.* They come from the same papers: a paper with both items counts in all three. Their covariance matrix carries this over to a ratio or to $`\phi`$; treating them as independent would give wrong widths, because errors of numerator and denominator partly cancel.
+
+**Estimator.**
 For two items $`A`$ and $`B`$ let $`y^{AB} = y^A y^B`$ and $`f^{AB} = f^A f^B`$ (both items reported, both found). A paper counts as judged when both items have a yes / no reference value; at least `MIN_LABELLED` such papers are needed. The three means $`(\theta_A, \theta_B, \theta_{AB})`$ are PPI++ means as above, each with its own $`\hat{\lambda}_j`$, so $`\hat{\theta}_{AB}`$ is `ppi_mean` of the products. Their covariance matrix is
 
 ```math

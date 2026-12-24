@@ -133,44 +133,43 @@ the corpus scripts write store such text as text, not as a formula.
   the hits (include_parts, or --all-parts). The rule book shows them.
 - "found" in the batch output is what the tool found. Which items may be
   counted as reported without a person's check depends on each item's
-  measured error: batch.py --accuracy (compare.py results) writes
-  item_tiers.csv (tier, Se, Sp, PPV) and a tier column in
-  paper_items.csv; without it the tier is
-  not_measured, or person for person_decides items. A given accuracy
-  file without result rows is refused (`compare.py --results` writes
-  one). make_map writes the
-  same item_tiers.csv and PPV next to Se / Sp.
+  measured error: batch.py --accuracy (compare.py results) writes Se,
+  Sp, PPV with Wilson intervals into item_accuracy.csv (empty without
+  it; person_decides items are marked there). There are no cut-offs. A
+  given accuracy file without result rows is refused (`compare.py
+  --results` writes one). make_map writes the same item_accuracy.csv,
+  and Se, Sp and PPV in rates.csv.
 ## Rates and maps
 
-- `src/make_map.py` (with `src/accuracy.py` for tiers and corrections
+- `src/make_map.py` (with `src/accuracy.py` and `src/ppi.py` for the corrections
   and `src/map_svg.py` for the heat maps): paper_item_table.csv -> rates.csv (raw + Wilson CI;
-  tier from compare.py results on an evaluation sample; Rogan-Gladen
-  corrected rate with Monte Carlo CI for tiers auto / map, Jeffreys beta
-  draws, seed per item and group), rates by `--by` columns (of
+  with `--accuracy` the Rogan-Gladen rate with Monte Carlo CI, Jeffreys
+  beta draws, seed per item and group, for items `not_corrected` gives
+  no reason against: Se and Sp measured, Se + Sp > 1), rates by `--by` columns (of
   `--papers` or of the table), cooccurrence.csv and cooccurrence.svg
-  (heat map, own SVG, no plotting library). Tier cut-offs are constants
-  at the top of accuracy.py (TIERS). Tool items lenient by default. Co-occurrence corrected for pairs of auto / map items: the 2x2 table is inverted through each item's
+  (heat map, own SVG, no plotting library). Tool items lenient by default. With
+  `--accuracy`, co-occurrence corrected for pairs of such items: the 2x2 table is inverted through each item's
   error matrix, assuming errors independent given the true values;
   share of both kept within its Frechet bounds, margins = the corrected
   rates; Monte Carlo CI (Dirichlet for the table, Jeffreys beta for
   Se / Sp; draws with phi undefined counted in the note);
-  cooccurrence_corrected.svg. `--reference` (compare.py
-  --reference-table): papers with a reference value counted by it, the
+  cooccurrence_corrected.svg. `--known` (needs `--accuracy`; same form
+  as compare.py --reference-table): papers with a known value counted by it, the
   others corrected (`combined`); their share is drawn from its Jeffreys
   beta in the intervals (superpopulation). Only papers the batch could
-  read count (`group_counts`), so reference_papers is never more than
+  read count (`group_counts`), so known_papers is never more than
   papers.
   differences.csv: group minus first
   group with shared Se / Sp draws (a group with no paper read is named
   in the note; `compare.py --by` checks the shared Se / Sp on a
   reference standard: Wilson intervals per group, Newcombe's hybrid
   score interval for the difference from the first group, flagged at
-  |difference| >= 0.10 (DIFF_FLAG) with an interval that leaves out 0). A warning if the accuracy file has
-  fewer than 80 papers (MIN_SAMPLE). cooccurrence_phi(_corrected).svg: phi on
+  |difference| >= 0.10 (DIFF_FLAG) with an interval that leaves out 0). cooccurrence_phi(_corrected).svg: phi on
   a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
   (cooccurrence_by.csv; the group is part of the random seed, so each
   group has its own draws); methods_length added from methods_words.
-  `--ppi` (needs `--reference`; `src/ppi.py`): rates_ppi.csv, PPI++ (Angelopoulos et al. 2023) per
+  `--reference` (compare.py --reference-table of a random sample of the
+  table's papers; `src/ppi.py`): rates_ppi.csv, PPI++ (Angelopoulos et al. 2023) per
   item and group: rate = lambda x mean of the tool over the papers not
   judged + mean of (reference - lambda x tool) over the judged ones; lambda
   = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1
@@ -179,8 +178,10 @@ the corpus scripts write store such text as text, not as a formula.
   unjudged paper, var of all the tool's values), kept within 0 and 1;
   an estimate outside 0 and 1 is set to the nearer end and the note
   says so. A judged paper the tool could not read is left out.
-  Fewer than MIN_LABELLED (10) judged papers in a group: no rate. The
-  tier is shown but not used; person_decides items are noted.
+  Fewer than MIN_LABELLED (10) judged papers in a group: no rate.
+  person_decides items are noted. With `--by`, differences_ppi.csv
+  (`ppi_differences`, `ppi.ppi_difference`): each group minus the first,
+  variances added, each group corrected by its own judged papers.
   Assumes the judged papers are a random sample of the table's
   papers. The point estimate was checked against the authors' package
   (ppi_python, not a dependency): the same within 0.001 (it estimates
@@ -220,8 +221,8 @@ the corpus scripts write store such text as text, not as a formula.
   judged papers (of the stratum) with a yes / no for the item (unclear
   and n/a missing at random, as in PPI), empty where that share is 0; --papers columns named like ours (sample_prob, an
   item) are left out. The tool fits no regression.
-  The co-occurrence does not use `--reference`: the pairs of papers in
-  it are corrected like the others, and the note of each corrected pair
+  The co-occurrence uses neither `--reference` nor `--known`: the pairs
+  of papers in `--known` are corrected like the others, and the note of each corrected pair
   says so. Draws that give no rate (Se + Sp <= 1) are left out of a
   difference and counted in its note. A paper_id listed twice in the
   table or in `--papers`, or `--draws` below 1, is refused; a group
@@ -244,9 +245,9 @@ the corpus scripts write store such text as text, not as a formula.
 ## Export and viewer
 
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
-  one JSON file (format `methodtrace-review`, `schema_version` 2: values
-  from values.csv per paper, table / row / col on evidence; 1 had
-  neither; layout in its docstring) and / or, with --html, the viewer with the data
+  one JSON file (format `methodtrace-review`, `schema_version` 3: se,
+  sp and ppv on each mode of an item, where 1 and 2 had tiers; 1 had no
+  values and no table / row / col on evidence; layout in its docstring) and / or, with --html, the viewer with the data
   inside (`<script id="embedded-data" type="application/json">`, every "<"
   written as "\u003c"). Judgements are made again from the hits with judge.py, so
   they equal paper_item_table.csv; each points to its hit rows, and
@@ -256,7 +257,7 @@ the corpus scripts write store such text as text, not as a formula.
   viewer must refuse versions it does not know.
 - `viewer/index.html`: the browser viewer (one static file, no
   libraries, MIT; packaged as methodtrace.viewer). By paper / by item,
-  definitions, evidence with marks and context, tier, a person's check
+  definitions, evidence with marks and context, Se / Sp / PPV, a person's check
   per paper and item (localStorage, exported as CSV). Text from the
   JSON is put in with textContent only (never innerHTML): it comes from
   papers. Choosing the same file again reloads it; a paper that could

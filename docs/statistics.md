@@ -19,8 +19,8 @@ Papers that the batch could not read (damaged PDF, scanned PDF without a text la
 ### Missing reference judgements (`unclear`, `n/a`, empty)
 In a filled reference-standard workbook, a row marked `unclear`, `n/a` or left blank has no binary (`0`/`1`) reference value for that item:
 - `annotation/compare.py` drops the row from that item's $`2 \times 2`$ table (and from pairwise/group checks involving it).
-- `make_map --reference` treats the paper as unjudged for that item in `rates.csv` and `differences.csv`.
-- `make_map --ppi` counts the paper among the unjudged papers for that item (recording the count in `judged_no_value`) and assumes missingness is at random (MAR) conditional on the stratum.
+- `make_map --known` treats the paper as one with only the tool's value for that item in `rates.csv` and `differences.csv`.
+- `make_map --reference` (PPI++) counts the paper among the unjudged papers for that item (recording the count in `judged_no_value`) and assumes missingness is at random (MAR) conditional on the stratum.
 - `make_map --dsl` sets `COL_labelled = 0` for that item and adjusts the item-specific selection probability `COL_sample_prob` accordingly (Section 5).
 
 Throughout this document, $`z = \Phi^{-1}(0.975) \approx 1.959964`$ (`Z = 1.959963984540054`).
@@ -47,22 +47,16 @@ In `src/ppi.py`, the exact endpoints $`0`$ (when $`k = 0`$) and $`1`$ (when $`k 
 
 ## 3. Rogan-Gladen error correction, combined rates and group differences
 
-Code: `src/accuracy.py` (`tier`, `corrected`, `combined`, `combined_interval`), `src/make_map.py` (`rates`, `differences`).
+This correction is optional (`--accuracy`): it is for a map of papers of which no random sample was judged. With such a sample use PPI++ (Section 5), which needs neither assumption below.
 
-### Accuracy tiers
+Code: `src/accuracy.py` (`measures`, `item_accuracy`, `not_corrected`, `corrected`, `combined`, `combined_interval`), `src/make_map.py` (`rates`, `differences`).
+
+### Item accuracy (`item_accuracy.csv`)
 From an evaluation sample (`compare.py --results`), let $`\mathrm{TP}, \mathrm{FP}, \mathrm{FN}, \mathrm{TN}`$ be the confusion-matrix counts, with $`P = \mathrm{TP} + \mathrm{FN}`$ positives, $`N_{\text{neg}} = \mathrm{TN} + \mathrm{FP}`$ negatives, sensitivity $`\widehat{Se} = \mathrm{TP} / P`$, specificity $`\widehat{Sp} = \mathrm{TN} / N_{\text{neg}}`$, and positive predictive value $`\widehat{\mathrm{PPV}} = \mathrm{TP} / (\mathrm{TP} + \mathrm{FP})`$.
 
-| Tier | Criterion | Treated as |
-|---|---|---|
-| `not_measured` | No evaluation results given (`--accuracy` not used) | Raw rate only |
-| `person` | `person_decides: true` in the items file, or fails `map` cut-offs | Evidence shown; raw rate only |
-| `not_estimable` | $`P < 20`$ or $`N_{\text{neg}} < 20`$ | Too few cases to estimate $`Se / Sp`$; raw rate only |
-| `auto` | $`\widehat{Se} \ge 0.90`$, $`\widehat{Sp} \ge 0.95`$, $`P \ge 30`$, $`N_{\text{neg}} \ge 20`$ | Corrected rate and individual-paper judgement |
-| `map` | $`\widehat{Se} \ge 0.65`$, $`\widehat{Sp} \ge 0.95`$, $`P \ge 20`$, $`N_{\text{neg}} \ge 20`$ | Corrected rate only (aggregate map) |
+All three are given with Wilson 95% intervals (Section 2) and the counts $`P`$ and $`N_{\text{neg}}`$. No item is passed or failed by a cut-off. A selection on the same sample that gives $`\widehat{Se}`$ and $`\widehat{Sp}`$ would bias the corrected rates of the items that pass, and the interval of a corrected rate already grows when $`Se`$ or $`Sp`$ rest on few papers.
 
-These count floors assume an evaluation sample of at least `MIN_SAMPLE = 80` papers (smaller samples emit a warning on stderr). Only items in tiers `auto` and `map` receive corrected rates, group differences and corrected co-occurrence.
-
-The tier and the correction use the same evaluation sample. An item whose true $`Se`$ or $`Sp`$ is near a cut-off passes more often when its estimate happens to be too high, so among the items that pass, $`\widehat{Se}`$ and $`\widehat{Sp}`$ are on average a little too high near the cut-offs. The interval does not account for this selection. (In a simulation with a true $`Se`$ of 0.68, 100 evaluation papers and a rate of 0.5, the corrected rate was 0.02 too low on average among the samples that passed.) Read the corrected rate of an item close to a cut-off with this in mind; PPI++ has no such step.
+An item is corrected (rates, group differences and co-occurrence) when both $`\widehat{Se}`$ and $`\widehat{Sp}`$ could be computed ($`P > 0`$, $`N_{\text{neg}} > 0`$) and $`\widehat{Se} + \widehat{Sp} > 1`$, i.e. the tool does better than chance; otherwise only the raw rate is given and the `note` says why. When $`\widehat{Se} + \widehat{Sp}`$ is not far above 1 the correction divides by a small number: the corrected rate is unstable, and many draws may be dropped (below). Judge a random sample and use PPI++ for such an item.
 
 ### Standard Rogan-Gladen estimator
 If the tool has true sensitivity $`Se`$ and specificity $`Sp`$, the expected raw rate is $`p = Se\,\pi + (1 - Sp)(1 - \pi)`$. Inverting gives the Rogan-Gladen estimator (Rogan & Gladen, 1978):
@@ -71,8 +65,8 @@ If the tool has true sensitivity $`Se`$ and specificity $`Sp`$, the expected raw
 \hat{\pi}_{\mathrm{RG}}(\hat{p}, \widehat{Se}, \widehat{Sp}) = \mathrm{clip}_{[0, 1]}\!\left(\frac{\hat{p} + \widehat{Sp} - 1}{\widehat{Se} + \widehat{Sp} - 1}\right), \qquad \text{defined when } \widehat{Se} + \widehat{Sp} > 1.
 ```
 
-### Combined estimator with `--reference`
-When `--reference` provides hand-judged binary values for $`n_{\text{known}}`$ readable papers in a group ($`k_{\text{known}}`$ positive) and $`n`$ remaining readable papers have only tool values ($`f`$ positive, $`\hat{p} = f / n`$), the reference papers are kept as observed and only the remaining papers are corrected (`combined`):
+### Combined estimator with `--known`
+When `--known` provides known binary values for $`n_{\text{known}}`$ readable papers in a group ($`k_{\text{known}}`$ positive) and $`n`$ remaining readable papers have only tool values ($`f`$ positive, $`\hat{p} = f / n`$), these papers are kept as observed and only the remaining papers are corrected (`combined`):
 
 ```math
 \hat{\pi}_{\mathrm{comb}} = \frac{k_{\text{known}} + n\,\hat{\pi}_{\mathrm{RG}}(\hat{p}, \widehat{Se}, \widehat{Sp})}{n_{\text{known}} + n}.
@@ -81,7 +75,7 @@ When `--reference` provides hand-judged binary values for $`n_{\text{known}}`$ r
 When $`n_{\text{known}} = 0`$ this reduces to $`\hat{\pi}_{\mathrm{RG}}`$; when $`n = 0`$ it reduces to $`k_{\text{known}} / n_{\text{known}}`$. This prevents double-correcting annotated (and especially tuning) papers with an out-of-sample $`Se`$ that does not apply to them.
 
 ### Monte Carlo 95% intervals (`combined_interval`)
-Point uncertainty in $`\hat{p}`$, $`\widehat{Se}`$, $`\widehat{Sp}`$ and (when `--reference` is used) $`k_{\text{known}} / n_{\text{known}}`$ is propagated by $`D = 4000`$ deterministic Monte Carlo draws (`--draws`, `--seed`). In draw $`d = 1, \dots, D`$, independent **Jeffreys Beta** draws are taken:
+Point uncertainty in $`\hat{p}`$, $`\widehat{Se}`$, $`\widehat{Sp}`$ and (when `--known` is used) $`k_{\text{known}} / n_{\text{known}}`$ is propagated by $`D = 4000`$ deterministic Monte Carlo draws (`--draws`, `--seed`). In draw $`d = 1, \dots, D`$, independent **Jeffreys Beta** draws are taken:
 
 ```math
 p^{(d)} \sim \mathrm{Beta}(f + 0.5,\; n - f + 0.5) \quad (\text{if } n > 0)
@@ -98,12 +92,12 @@ Se^{(d)} \sim \mathrm{Beta}(\mathrm{TP} + 0.5,\; \mathrm{FN} + 0.5), \qquad Sp^{
 and combined as $`c^{(d)} = \bigl(n_{\text{known}}\pi_{\text{known}}^{(d)} + n\,\hat{\pi}_{\mathrm{RG}}(p^{(d)}, Se^{(d)}, Sp^{(d)})\bigr) / (n_{\text{known}} + n)`$.
 
 **MethodTrace adjustments and details:**
-- *Superpopulation draw on reference papers*: $`k_{\text{known}}`$ is replaced by $`n_{\text{known}}\pi_{\text{known}}^{(d)}`$ in every draw so that the known-reference subset also carries sampling uncertainty, matching the superpopulation estimand of the Wilson interval and PPI++.
+- *Superpopulation draw on known papers*: $`k_{\text{known}}`$ is replaced by $`n_{\text{known}}\pi_{\text{known}}^{(d)}`$ in every draw so that the known subset also carries sampling uncertainty, matching the superpopulation estimand of the Wilson interval and PPI++.
 - *Per-draw clipping and dropped draws*: $`\hat{\pi}_{\mathrm{RG}}`$ is clipped to $`[0, 1]`$ inside each draw. When there are papers to correct ($`n > 0`$), any draw with $`Se^{(d)} + Sp^{(d)} \le 1`$ is dropped and the count of dropped draws is reported in the `note` column.
 - *Quantiles*: the 2.5% and 97.5% bounds are taken from the sorted valid draws at indices `int(0.025 * m)` and `int(0.975 * m)` (clamped to `m - 1`).
 
-### Group differences (`differences.csv`)
-With `--accuracy` and `--by`, for each group $`g \ge 1`$ compared against the first group $`g = 0`$, the point difference is $`\hat{\pi}_{\mathrm{comb}, g} - \hat{\pi}_{\mathrm{comb}, 0}`$. In each Monte Carlo draw $`d`$, a **single** pair $`(Se^{(d)}, Sp^{(d)})`$ is shared across all groups while each group draws its own $`p_g^{(d)}`$ and $`\pi_{\text{known}, g}^{(d)}`$ independently, yielding $`\Delta_g^{(d)} = c_g^{(d)} - c_0^{(d)}`$. Sharing $`(Se^{(d)}, Sp^{(d)})`$ removes part of the common error: without clipping or reference papers the difference is $`(p_g - p_0) / (Se + Sp - 1)`$, so the shift by $`1 - Sp`$ cancels and the scale $`Se + Sp - 1`$ does not. The interval is usually narrower than the two marginal intervals suggest.
+### Group differences with shared error (`differences.csv`)
+With `--accuracy` and `--by`, for each group $`g \ge 1`$ compared against the first group $`g = 0`$, the point difference is $`\hat{\pi}_{\mathrm{comb}, g} - \hat{\pi}_{\mathrm{comb}, 0}`$. In each Monte Carlo draw $`d`$, a **single** pair $`(Se^{(d)}, Sp^{(d)})`$ is shared across all groups while each group draws its own $`p_g^{(d)}`$ and $`\pi_{\text{known}, g}^{(d)}`$ independently, yielding $`\Delta_g^{(d)} = c_g^{(d)} - c_0^{(d)}`$. Sharing $`(Se^{(d)}, Sp^{(d)})`$ removes part of the common error: without clipping or known papers the difference is $`(p_g - p_0) / (Se + Sp - 1)`$, so the shift by $`1 - Sp`$ cancels and the scale $`Se + Sp - 1`$ does not. The interval is usually narrower than the two marginal intervals suggest.
 
 ### Assumptions and failure modes
 - **Transportability**: $`Se`$ and $`Sp`$ measured on the evaluation sample must hold on the target corpus. If the target corpus differs in publisher layout, period, discipline or wording, $`\hat{\pi}_{\mathrm{RG}}`$ is biased. (Use PPI++ when a random sample of the target corpus itself can be judged.)
@@ -158,7 +152,7 @@ Direct inversion $`M_A^{-1} Q (M_B^{-1})^\top`$ can produce negative cells or ce
 
 and reconstructs the full table as $`(\hat{p}_{11},\; a - \hat{p}_{11},\; b - \hat{p}_{11},\; 1 - a - b + \hat{p}_{11})`$ (clamped at $`0`$ against floating-point underflow). This guarantees:
 1. Every corrected cell is in $`[0, 1]`$ and the four cells sum to $`1`$.
-2. The row and column margins equal the single-item Rogan-Gladen rates: the `corrected_rate` values in `rates.csv` when `--reference` is not used. With `--reference`, `rates.csv` has the combined rates of Section 3, which the co-occurrence does not use, so the margins differ.
+2. The row and column margins equal the single-item Rogan-Gladen rates: the `corrected_rate` values in `rates.csv` when `--known` is not used. With `--known`, `rates.csv` has the combined rates of Section 3, which the co-occurrence does not use, so the margins differ.
 
 Corrected `share_both`, `b_given_a`, `a_given_b` and `phi` are then evaluated on this projected table (the Jaccard index is given for the observed table only).
 
@@ -171,7 +165,7 @@ In each draw $`d = 1, \dots, D`$:
 **MethodTrace details:**
 - Draws where $`Se_A^{(d)} + Sp_A^{(d)} \le 1`$ or $`Se_B^{(d)} + Sp_B^{(d)} \le 1`$ are dropped (counted in `note`).
 - If a draw hits a boundary where $`a^{(d)} \in \{0, 1\}`$ or $`b^{(d)} \in \{0, 1\}`$, $`\phi^{(d)}`$ is undefined. Such draws are counted (`no_phi`) and omitted from the $`\phi`$ interval; if the point estimate $`\hat{\phi}`$ itself is undefined, no $`\phi`$ interval is output.
-- `--reference` values are **not** substituted into co-occurrence: all readable papers are corrected uniformly, and the `note` column states this.
+- `--known` values are **not** substituted into co-occurrence: all readable papers are corrected uniformly, and the `note` column states this. The co-occurrence does not use `--reference` either.
 
 ### Assumptions and failure modes
 - **Conditional independence of errors**: if the tool tends to fail on $`A`$ and $`B`$ in the same papers (for example, a missed Methods heading causes false negatives on both), errors in the $`(1, 1)`$ or $`(0, 0)`$ reference strata are positively correlated and $`\hat{p}_{11}`$ and $`\hat{\phi}`$ are biased upward. Shared errors in the discordant strata $`(1, 0)`$ or $`(0, 1)`$ bias them downward. Check this assumption on a reference standard with `compare.py --pair-errors` (Section 6).
@@ -180,7 +174,7 @@ In each draw $`d = 1, \dots, D`$:
 
 ## 5. Prediction-powered inference (PPI++), stratified PPI and DSL input
 
-Code: `src/ppi.py` (`ppi_mean`, `ppi_stratified`, `dsl_rows`), `src/make_map.py` (`ppi_rates`, `strata_of`).
+Code: `src/ppi.py` (`ppi_mean`, `ppi_stratified`, `ppi_difference`, `dsl_rows`), `src/make_map.py` (`ppi_rates`, `ppi_differences`, `strata_of`).
 
 ### Standard PPI++ estimator (`ppi_mean`)
 Given a random sample of $`n`$ hand-judged readable papers $`L = \{(y_i, f_i)\}_{i=1}^n`$ (reference $`y_i \in \{0,1\}`$, tool $`f_i \in \{0,1\}`$) and $`N`$ unjudged readable papers $`U = \{f_j\}_{j=1}^N`$ from the same corpus, the PPI++ estimator (Angelopoulos, Duchi & Zrnic, 2023/2024) is:
@@ -245,6 +239,18 @@ When judged papers were sampled independently within strata $`h = 1, \dots, H`$ 
 - *Small-sample term*: each $`\widehat{V}_h`$ includes its own $`2/n_h^2`$, so a stratum in which no judged paper (or every one) has the item, or in which the tool and the reference always agree, still adds to the uncertainty.
 - *Weights taken as known*: $`W_h`$ are the strata's shares of the mapped papers. For the broader literature they are estimates themselves; the variance that adds, $`\sum_h W_h(\theta_h - \theta)^2 / \sum_h (n_h + N_h)`$, is left out. It is negligible for a corpus of thousands of papers.
 
+### Group differences with PPI++ (`ppi_difference`, `differences_ppi.csv`)
+With `--reference` and `--by`, each group $`g \ge 1`$ is compared with the first group $`g = 0`$. Each group has its own estimate (`ppi_mean`, or `ppi_stratified` with `--strata`) from its own judged and unjudged papers. The groups have no paper in common, so the variances add:
+
+```math
+\hat{\Delta}_g = \hat{\theta}_g^{\text{raw}} - \hat{\theta}_0^{\text{raw}}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[-1,1]}\!\Bigl(\hat{\Delta}_g \pm z\sqrt{\widehat{V}_g + \widehat{V}_0}\Bigr).
+```
+
+- The unclipped estimates are used, as for strata; when a group's rate was clipped, the difference can differ from that of the two rates shown (noted).
+- Each $`\widehat{V}`$ has its own $`2/n^2`$. A group with fewer than `MIN_LABELLED` judged papers gives no difference; the note names it.
+- Nothing is assumed about the tool's error being the same in the groups, unlike `differences.csv` (Section 3): if the tool misses more in older papers, each group's own judged papers correct for it. The price is width: every group needs enough judged papers of its own.
+- In a simulation over 120 settings (10 to 150 judged and 100 or 1,500 unjudged papers per group; rates 0.03 to 0.97; the tool's error equal or different in the two groups; 1,500 samples each) the 95% interval held the true difference in 99% of the samples on average and in no setting in less than 94.8% (with few judged papers it is wider than it needs to be).
+
 ### Design-based supervised learning input (`dsl_rows`, `--dsl`)
 For regressions on predicted outcomes (such as reporting trends by year or journal) using the `dsl` R package (Egami et al., 2023), `dsl_input.csv` outputs one row per readable paper with:
 - `labelled` ($`1`$ if the paper is in `--reference`, else $`0`$) and paper-level selection probability `sample_prob` ($`\pi_i > 0`$), taken from `--sample-prob-column`, `--sample-prob`, the within-stratum judged fraction $`n_{\text{judged}, h} / (n_h + N_h)`$ under `--strata`, or the overall judged fraction among readable papers. Any stratum (or full sample) with zero judged papers is refused because design-based inverse-probability weights divide by $`\pi_i`$.
@@ -257,7 +263,7 @@ For regressions on predicted outcomes (such as reporting trends by year or journ
 When every judged paper has a `yes`/`no` for `COL`, `COL_sample_prob` equals `sample_prob`. When some judged papers are `unclear` or `n/a`, `COL_labelled` is $`0`$ for them and `COL_sample_prob` adjusts the inverse-probability weight under the assumption that `unclear`/`n/a` judgements are missing at random within each stratum. If no judged paper in a stratum has a `yes`/`no` for `COL`, `COL_sample_prob` is left empty and noted.
 
 ### Assumptions and failure modes of PPI++ and DSL
-- **Random sampling from the mapped papers**: $`L`$ must be a random sample (or stratified random sample with `--strata`) of the same population as $`U`$. Never pass tuning papers or hand-picked papers to `--ppi` or `--dsl`: tuning papers agree artificially well with the tool, biasing the rectifier toward zero and hiding real tool error.
+- **Random sampling from the mapped papers**: $`L`$ must be a random sample (or stratified random sample with `--strata`) of the same population as $`U`$. Never pass tuning papers or hand-picked papers as `--reference`: tuning papers agree artificially well with the tool, biasing the rectifier toward zero and hiding real tool error.
 - **No transportability needed**: unlike Rogan-Gladen, PPI++ and DSL remain asymptotically valid even if the tool's $`Se`$ and $`Sp`$ are poor or vary with covariates, as long as the sampling probabilities are known and strictly positive.
 - **MAR for `unclear`/`n/a`**: if papers judged `unclear` have systematically different true rates or tool error than papers judged `yes`/`no`, treating them as unjudged introduces bias.
 

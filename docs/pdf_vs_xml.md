@@ -132,6 +132,6 @@ funding statement is lost most often on PDFs: a Funding heading in the
 running-text font (read as running text of the section before it) or a
 funding note outside the page text. Using the PDF alone would lower the
 funding rate by about 3 points on these papers; a correction from a
-judged sample (`map --ppi`, see [ppi_coverage.md](ppi_coverage.md))
+judged sample (`map --reference`, see [ppi_coverage.md](ppi_coverage.md))
 removes that bias only if the judged papers are read from the same
 format as the rest.

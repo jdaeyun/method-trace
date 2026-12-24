@@ -46,7 +46,7 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/run.py` | one paper -> hits | [outputs.md](outputs.md) |
 | `src/batch.py` | many papers -> paper x item table | [outputs.md](outputs.md) |
 | `src/judge.py` | hits -> found per item | [outputs.md](outputs.md) |
-| `src/accuracy.py` | Se / Sp, tiers, corrected rates and intervals | [outputs.md](outputs.md) |
+| `src/accuracy.py` | Se / Sp / PPV, Rogan-Gladen rates and intervals | [outputs.md](outputs.md) |
 | `src/make_map.py` | rates, co-occurrence, differences by group | [outputs.md](outputs.md) |
 | `src/ppi.py` | prediction-powered rates, DSL input | [outputs.md](outputs.md) |
 | `src/map_svg.py` | heat maps of co-occurrence | [outputs.md](outputs.md) |
@@ -62,9 +62,9 @@ Corpus scripts, packaging, evaluation and tests:
   (stage_rows, dimension_rows, merged_row) and assign_use
   (use_in_sentence, then use_from_context).
 - make_map.py is split by kind of work:
-  accuracy.py has the tiers and the statistics (Se / Sp, Rogan-Gladen,
+  accuracy.py has the statistics of `--accuracy` (Se / Sp / PPV, Rogan-Gladen,
   combined rates, the pair correction and their Monte Carlo
   intervals), map_svg.py draws the heat maps, ppi.py has the PPI++ estimator
-  (`--ppi`), and make_map.py reads
+  (`--reference`), and make_map.py reads
   the tables, groups the papers and writes the files. batch.py takes
-  item_tiers and load_accuracy from accuracy.py.
+  item_accuracy and load_accuracy from accuracy.py.

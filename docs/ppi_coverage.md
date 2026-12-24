@@ -1,6 +1,6 @@
 # Coverage of the PPI++ rates: a simulation on a development sample
 
-`make_map --ppi` corrects the tool's rate of each item with a random
+`make_map --reference` corrects the tool's rate of each item with a random
 sample of papers judged by hand (prediction-powered inference, PPI++;
 the formulas are in [statistics.md](statistics.md), the options in
 [architecture/outputs.md](architecture/outputs.md)). This page checks how often its 95%

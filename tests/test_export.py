@@ -52,7 +52,11 @@ with tempfile.TemporaryDirectory() as tmp:
           code == 0 and (tmp / "new" / "r.html").exists(), out)
     data = json.loads((tmp / "r.json").read_text(encoding="utf-8"))
     check("format and schema version",
-          data["format"] == "methodtrace-review" and data["schema_version"] == 2)
+          data["format"] == "methodtrace-review" and data["schema_version"] == 3)
+    check("modes carry the measured accuracy (empty without --accuracy), no tier",
+          data["items"][0]["modes"][0].get("se") == "" and "tier" not in json.dumps(data["items"])
+          and all("tier" not in r for p in data["papers"] for r in p["results"]),
+          data["items"][0])
     check("versions", all(data["versions"].get(k) for k in ("tool", "profile", "items")),
           data["versions"])
     check("four papers", [p["id"] for p in data["papers"]] ==
@@ -74,9 +78,9 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out = run(ROOT / "src" / "cli.py", "map", tmp / "out" / "paper_item_table.csv",
                     "--out", tmp / "map")
     with open(tmp / "map" / "rates.csv", encoding="utf-8-sig") as f:
-        tiers = {r["item_id"]: r["tier"] for r in csv.DictReader(f)} if code == 0 else {}
+        notes = {r["item_id"]: r["note"] for r in csv.DictReader(f)} if code == 0 else {}
     check("map without --items uses the recorded items file (person_decides known)",
-          tiers.get("q_reflexivity") == "person", (out, tiers.get("q_reflexivity")))
+          "person_decides" in notes.get("q_reflexivity", ""), (out, notes.get("q_reflexivity")))
     sys.path.insert(0, str(ROOT / "src"))
     from paths import items_for_output, items_label  # noqa: E402
     check("items_label: a bundled file by name, another file by its path",

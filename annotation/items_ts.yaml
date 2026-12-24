@@ -35,9 +35,9 @@
 #                retired (kept for old workbooks; not scored, not in new ones)
 #   orientation  q_markers only: small_q, big_q, or procedure
 #   stage        checking only: selection or analysis
-#   person_decides  true: the tool shows the evidence, a person decides;
-#                the map never puts the item in tier auto or map, whatever
-#                its measured accuracy
+#   person_decides  true: the tool shows the evidence, a person decides,
+#                whatever its measured accuracy (named in the notes of
+#                the map and shown in the viewer)
 #   supplements  true: the item also counts when it is reported only in a
 #                supplementary file of the paper (a checklist, or a
 #                PRISMA flow diagram, given as a file). The batch counts the paper's supplement
@@ -380,8 +380,8 @@ items:
   # interpretations, (5) not stated. Recorded as three yes / no items:
   # (1) = data_all_findings_text yes; otherwise (4) = quotes and
   # interpretations yes, (2) = quotes only, (3) = interpretations only,
-  # (5) = all three no. The tool shows evidence; tiers come from the
-  # evaluation (annotated from the 2021-2025 sample on; older workbooks
+  # (5) = all three no. The tool shows evidence; the accuracy comes
+  # from the evaluation (annotated from the 2021-2025 sample on; older workbooks
   # do not have these rows and are not scored on them).
   - id: data_all_findings_text
     group: synthesised_data

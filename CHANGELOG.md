@@ -7,6 +7,34 @@ versions.
 
 ## Unreleased
 
+- Map: the accuracy tiers (`auto`, `map`, `person`, `not_estimable`) are
+  gone. Their cut-offs decided which items got a corrected rate; rates
+  corrected with a judged random sample (PPI++) do not need them, and
+  choosing items on the sample that also measures Se and Sp biases the
+  Rogan-Gladen rates. Se, Sp and PPV are now given for every item with
+  95% intervals. `person_decides` stays as a mark of the item
+  definition. (Decided in December 2026.)
+- `methodtrace map`: PPI++ is the usual way and Rogan-Gladen an option.
+  - `--reference` (reference values of a random sample of the mapped
+    papers) now gives `rates_ppi.csv` by itself; `--ppi` is removed.
+  - `--accuracy` corrects every item with Se + Sp above 1, with no
+    tier, and `person_decides` items too (named in the note).
+  - New `--known` (with `--accuracy`): papers counted by their known
+    value, such as tuning papers. This is what `--reference` did with
+    `--accuracy` before: **change `--reference` to `--known` in such
+    commands**, since tuning papers must not be used for PPI++.
+  - New `differences_ppi.csv` (`--reference` with `--by`): each group's
+    PPI++ rate minus the first group's, with a 95% interval; each group
+    is corrected by its own judged papers, so the tool's error may
+    differ between the groups (docs/statistics.md).
+- Output files: `item_tiers.csv` is now `item_accuracy.csv` (Se, Sp and
+  PPV with intervals); the columns `tier`, `tier_a` and `tier_b` are gone
+  from `paper_items.csv`, `rates.csv`, `rates_ppi.csv`,
+  `differences.csv` and `cooccurrence.csv`; `reference_papers` in
+  `rates.csv` is now `known_papers`. The export JSON is `schema_version`
+  3 (`se`, `sp`, `ppv` in place of `tier`); the viewer still reads 1 and
+  2. The warning for an accuracy file with fewer than 80 papers is gone
+  with the tiers it was for.
 - PDF parts: "Abstract" on page 1 starts the abstract also when the
   PDF gives the introduction first; a structured abstract without a
   heading ("BACKGROUND: ... METHODS: ...") is no longer read as the

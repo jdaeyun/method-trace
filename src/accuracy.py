@@ -1,27 +1,22 @@
-"""Item accuracy, tiers and corrections for measured error (used by
+"""Item accuracy and corrections for measured error (used by
 src/make_map.py and src/batch.py; standard library only).
 
 Each item's sensitivity (Se) and specificity (Sp) come from
-annotation/compare.py results on an evaluation sample. They give the
-item's tier (TIERS, below) and correct its rate
-(Rogan-Gladen, `corrected`), alone or with reference values
+annotation/compare.py results on an evaluation sample. They are listed
+with their intervals (`item_accuracy`) and correct the item's rate
+(Rogan-Gladen, `corrected`), alone or with papers whose value is known
 (`combined`), and the co-occurrence of two items (`corrected_pair`).
 Intervals are Monte Carlo with Jeffreys beta draws.
 """
 import csv
 import math
-import sys
 
 if __package__:                 # installed (pipx / pip)
     from .errors import MethodTraceError
 else:                           # run as a script
     from errors import MethodTraceError
 
-TIERS = dict(auto=dict(se=0.90, sp=0.95, positives=30),
-             map=dict(se=0.65, sp=0.95, positives=20))
-MIN_POSITIVES, MIN_NEGATIVES = 20, 20
 Z = 1.959963984540054
-MIN_SAMPLE = 80   # evaluation sample size the tier rules were set for
 
 
 def read_csv(path):
@@ -60,14 +55,6 @@ def load_accuracy(path):
     """accuracy_of the file, or stop with a message if it holds no result
     rows (e.g. the disagreements file of compare.py --out was given)."""
     accuracy = accuracy_of(read_csv(path))
-    size = max((sum(a.values()) for a in accuracy.values()), default=0)
-    if accuracy and size < MIN_SAMPLE:
-        # the minimum positive / negative counts were set for an evaluation
-        # sample of about 80-100 papers: with 20 negatives out of 40 papers,
-        # one FP in 20 (Sp 0.95) passes an item whose Sp may be 0.90
-        print(f"Warning: {path} has at most {size} papers per item; the tier rules assume "
-              f"an evaluation sample of about {MIN_SAMPLE}-100 papers (see the evaluation "
-              "notes), so read the tiers with care.", file=sys.stderr)
     if not accuracy:
         raise MethodTraceError(
             f"{path}: no accuracy rows (columns item_id, mode, TP, FP, FN, TN). Give the "
@@ -80,40 +67,56 @@ def base_item(column):
     return column[:-len("_strict")] if column.endswith("_strict") else column
 
 
-def tier(acc, person_decides=False):
-    """(tier, Se, Sp, positives, negatives) of one item. An item marked
-    person_decides is "person" whatever its accuracy."""
+def measures(acc):
+    """dict(se, sp, ppv, positives, negatives) of one item's counts; a
+    measure with no case is None (all None without accuracy)."""
     if acc is None:
-        return ("person" if person_decides else "not_measured"), None, None, 0, 0
-    pos, neg = acc["TP"] + acc["FN"], acc["TN"] + acc["FP"]
-    se = acc["TP"] / pos if pos else None
-    sp = acc["TN"] / neg if neg else None
-    if person_decides:
-        return "person", se, sp, pos, neg
-    if pos < MIN_POSITIVES or neg < MIN_NEGATIVES:
-        return "not_estimable", se, sp, pos, neg
-    for name in ("auto", "map"):
-        t = TIERS[name]
-        if se >= t["se"] and sp >= t["sp"] and pos >= t["positives"]:
-            return name, se, sp, pos, neg
-    return "person", se, sp, pos, neg
+        return dict(se=None, sp=None, ppv=None, positives=0, negatives=0)
+    pos, neg, found = acc["TP"] + acc["FN"], acc["TN"] + acc["FP"], acc["TP"] + acc["FP"]
+    return dict(se=acc["TP"] / pos if pos else None, sp=acc["TN"] / neg if neg else None,
+                ppv=acc["TP"] / found if found else None, positives=pos, negatives=neg)
 
 
-def item_tiers(columns, accuracy=None, person=frozenset()):
-    """One row per table column: tier, Se, Sp, PPV and reference counts
-    (from compare.py results), and whether the items file says a person
-    decides. PPV is the share of the tool's "found" that were right in
-    the evaluation sample: it depends on how common the item was there,
-    so read it next to Se and Sp (decision by the user)."""
+def not_corrected(acc):
+    """Why the Rogan-Gladen correction cannot be made with an item's
+    accuracy, or "" if it can: it needs Se and Sp, and Se + Sp above 1 (a
+    tool better than chance)."""
+    if acc is None:
+        return "item not in the accuracy file"
+    m = measures(acc)
+    if m["se"] is None or m["sp"] is None:
+        return (f"Se or Sp not measured (positives {m['positives']}, "
+                f"negatives {m['negatives']})")
+    if m["se"] + m["sp"] <= 1:
+        return "Se + Sp not above 1"
+    return ""
+
+
+ACCURACY_COLUMNS = ["column", "item_id", "se", "se_ci_low", "se_ci_high", "sp", "sp_ci_low",
+                    "sp_ci_high", "ppv", "ppv_ci_low", "ppv_ci_high", "ref_positives",
+                    "ref_negatives", "person_decides"]
+
+
+def item_accuracy(columns, accuracy=None, person=frozenset()):
+    """item_accuracy.csv: one row per table column with Se, Sp and PPV
+    (Wilson 95% intervals) and the reference counts from compare.py
+    results (empty without them), and whether the items file says a
+    person decides. PPV is the share of the tool's "found" that were
+    right in the evaluation sample: it depends on how common the item was
+    there, so read it next to Se and Sp."""
     out = []
     for column in columns:
         acc = accuracy.get(column) if accuracy else None
-        decides = base_item(column) in person
-        t, se, sp, pos, neg = tier(acc, decides)
-        ppv = acc["TP"] / (acc["TP"] + acc["FP"]) if acc and acc["TP"] + acc["FP"] else None
-        out.append(dict(column=column, item_id=base_item(column), tier=t, se=fmt(se),
-                        sp=fmt(sp), ppv=fmt(ppv), ref_positives=pos, ref_negatives=neg,
-                        person_decides="yes" if decides else "no"))
+        m = measures(acc)
+        row = dict(column=column, item_id=base_item(column))
+        right = {"se": ("TP", m["positives"]), "sp": ("TN", m["negatives"]),
+                 "ppv": ("TP", acc["TP"] + acc["FP"] if acc else 0)}
+        for name, (cell, n) in right.items():
+            low, high = wilson(acc[cell] if acc else 0, n)
+            row.update({name: fmt(m[name]), name + "_ci_low": fmt(low),
+                        name + "_ci_high": fmt(high)})
+        out.append(dict(row, ref_positives=m["positives"], ref_negatives=m["negatives"],
+                        person_decides="yes" if base_item(column) in person else "no"))
     return out
 
 

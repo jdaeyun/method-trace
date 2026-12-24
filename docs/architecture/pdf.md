@@ -158,10 +158,16 @@ unknown before the first heading that sets a part (see `section_part`):
   `ENTRY_LINES` (15) lines each, of which `YEARS_SHARE` (70%) name a
   year. Not if a heading of the list comes later, nor on page 1 of a
   longer PDF (a letter may print its references there and go on).
-- "Open access" on page 1 of a PDF of at most `SHORT_PAPER` (3) pages,
-  before any part, is a label over the title and starts no back matter
-  (`OPEN_ACCESS`). In longer papers it does: what follows is the box of
-  editors and dates, and the abstract or the introduction ends it.
+- "Open access" on page 1, before any part, is a label over the title
+  and starts no back matter (`OPEN_ACCESS`).
+- A back-matter statement with a run-in heading ("Funding: ...") in the
+  first half of the paper starts the back matter only when it is set in
+  letters smaller than the running text (`in_small_print`: the margin of
+  PLOS, notes at the foot of page 1). It ends at the first line of 15
+  letters or more in another size, or at the next heading; the part it
+  interrupted then goes on. Colour and rules are no help here: at the
+  border of a statement the letter size or the font changes, seldom the
+  background or a rule.
 - "STAR Methods" and "Method details" (Cell Press) are common names of
   the Methods; "STAR Methods" also ends the reference list it is
   printed after (`LATE_METHODS`).
@@ -256,8 +262,9 @@ unknown before the first heading that sets a part (see `section_part`):
   and after at most 6 words, with the letters before it in one font
   and the text after it in another ("**Data sources.** We
   searched", "**Methods:** We searched") is split there; lines
-  starting "Table", "Figure", "Fig", "Box", "Panel" or
-  "Supplementa..." are not (their captions must stay whole). The
+  starting "Table", "Figure", "Fig", "Box" or "Panel", also after
+  "Supplementary", are not (their captions must stay whole; a statement
+  "Supplementary Materials: ..." is split). The
   first piece may be a heading without its end punctuation
   (`run_in` style), only when its style differs from the running
   text ("We searched MEDLINE." in the running text's

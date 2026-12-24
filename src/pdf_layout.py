@@ -403,7 +403,7 @@ def _stop_cut(textpage, chars, letters, head_font, text):
     """Where a run-in heading ending in a full stop or colon ends, or None."""
     m = re.match(r"\s*([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])" % RUN_IN_CHARS, text)
     if (not m or len(m.group(1).split()) > RUN_IN_WORDS
-            or re.match(r"\s*(Table|TABLE|Figure|FIGURE|Fig|Box|BOX|Panel|Supplementa)", text)):
+            or re.match(r"\s*(Supplementa\w*\s+)?(Table|TABLE|Figure|FIGURE|Fig|FIG|Box|BOX|Panel)", text)):
         return None
     cut = m.end()
     head = [k for k in letters if k < cut]

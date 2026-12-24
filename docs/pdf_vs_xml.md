@@ -44,19 +44,21 @@ Shares per paper (median and mean over papers), then pooled over words.
 | measure | what it is | median | mean |
 |---|---|---|---|
 | body_recall | running text of the XML found in the PDF text | 0.997 | 0.972 |
-| body_precision | running text of the PDF found in the XML text | 0.980 | 0.961 |
+| body_precision | running text of the PDF found in the XML text | 0.980 | 0.962 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.978 |
-| headings_found | XML section headings that are PDF headings too | 0.941 | 0.870 |
-| part_agreement | words found in both with the same part | 0.933 | 0.820 |
+| headings_found | XML section headings that are PDF headings too | 0.943 | 0.870 |
+| part_agreement | words found in both with the same part | 0.959 | 0.845 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
-| methods | 0.872 | 0.830 |
-| results | 0.938 | 0.821 |
-| back matter | 0.668 | 0.542 |
+| methods | 0.884 | 0.862 |
+| results | 0.964 | 0.881 |
+| back matter | 0.708 | 0.616 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
+A phrase that stands in a text more than once is compared with all its
+places.
 A Methods part was found in both texts for 582 papers, in the XML only
 for 39 and in the PDF only for 6.
 
@@ -66,21 +68,22 @@ text set as outlines, columns read out of order). Most of the
 disagreement is about where a part starts and ends:
 
 - Back matter (acknowledgements, funding, conflicts of interest, author
-  contributions): of the words the PDF reader puts there, 56% are back
+  contributions): of the words the PDF reader puts there, 62% are back
   matter in the XML too, 7% are the reference list and 8% table and
   figure text, read after a back-matter heading and before the next
-  heading that changes the part; 17% are not in the XML text at all
-  (page notes, licence and journal lines). Back-matter statements in
+  heading that changes the part; 16% are not in the XML text at all
+  (page notes, licence and journal lines, lists of affiliations or
+  abbreviations). Back-matter statements in
   the running-text font, run into the text, are often missed.
-- Results and Methods: of the words the PDF reader puts in Results, 85%
+- Results and Methods: of the words the PDF reader puts in Results, 88%
   are Results in the XML, 3% are in a top-level section with another
   name (part "other" in the XML), which the PDF reader keeps in the part
-  before it when it misses the heading or reads it as a subsection, and 4% are table and figure text
-  the layout rules did not find. For Methods: 85%, 7% and 2%. Papers
+  before it when it misses the heading or reads it as a subsection, and 3% are table and figure text
+  the layout rules did not find. For Methods: 86%, 7% and 2%. Papers
   whose Methods heading is missed, or has an unusual name, keep the
   Methods text in the part before it.
 - By publisher the shares vary widely: part_agreement has a median of
-  0.96 for Wiley papers, 0.95 for Frontiers, 0.94 for Elsevier and 0.46 for
+  0.98 for Wiley papers, 0.97 for Elsevier, 0.96 for Frontiers and 0.79 for
   the 24 papers of one weekly report journal, whose sections have no
   common names. Run `structure_vs_xml.py` with `--by` (a CSV with a
   publisher column) or `--pdf-group producer` to see your own papers'

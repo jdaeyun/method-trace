@@ -920,6 +920,40 @@ check("Open access on page 1 of a letter does not start the back matter",
       lparts["Many care"] == "unknown" and lparts["The staff"] == "unknown"
       and lparts["This made"] == "back_matter", [(r["part"], r["sentence"]) for r in lrows])
 
+LONG = LETTER[:1] + [[("text", 72, 780, 10, f"Page {k} of the made-up report goes on here.")]
+                     for k in range(2, 6)]
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "long.pdf", LONG)
+    lparts = [r["part"] for r in extract_sentences(Path(tmp) / "long.pdf")]
+check("... nor on page 1 of a longer paper", set(lparts) == {"unknown"}, lparts)
+check("titles after the reference list: the publisher's note",
+      [common_part(t) for t in ("Publisher’s Note", "Disclaimer/Publisher’s Note",
+                                "Publisher's note", "Note")] == ["back_matter"] * 3 + [None])
+
+
+# a statement in small print on an early page (PLOS): back matter, and the
+# running text after it goes on in its part; in the text's size it is not
+def _aside(size):
+    small = lambda y, head, text: ("raw", f"BT 1 0 0 1 72 {y} Tm /F2 {size} Tf ({head}) Tj "
+                                          f"/F1 {size} Tf ({text}) Tj ET")
+    body = [("text", 72, 740 - 14 * k, 10, "The nurses of the made-up homes told us how they work.")
+            for k in range(12)]
+    first = [("text", 72, 780, 12, "Introduction", "bold")] + body + [
+        small(560, "Funding:", " The Example Trust paid for the study of the homes."),
+        small(548, "Supplementary Materials:", " The forms are on the site of the journal."),
+        ("text", 72, 520, 10, "Many homes were also closed for weeks after the storm.")]
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "aside.pdf", [first] + [body] * 4)
+        rows = extract_sentences(Path(tmp) / "aside.pdf")
+    return {r["sentence"][:9]: r["part"] for r in rows if not r["is_heading"]}
+
+
+_small, _same = _aside(8), _aside(10)
+check("a statement in small print on an early page is back matter; the text goes on",
+      (_small.get("The Examp"), _small.get("The forms"), _small.get("Many home"))
+      == ("back_matter", "back_matter", "introduction"), _small)
+check("... in the size of the running text it is not", _same.get("The Examp") == "introduction", _same)
+
 # December 2026: the reference list in the first half of the PDF (figures
 # and tables printed after it), other titles of it, and Cell Press methods
 
@@ -1169,6 +1203,13 @@ mark_structured_abstract(_st)
 check("two labels are not a structured abstract", {r["part"] for r in _st} == {"introduction"}, _st)
 
 from pdf_text import end_abstract  # noqa: E402
+_runs = ([_row("Abstract", "abstract", True), _row("We studied homes.", "abstract"),
+          _row("Abbreviations:", "back_matter", True), _row("CH, care home", "back_matter")]
+         + [_row(f"The text of page {k} goes on.", "abstract", False, k) for k in (1, 2, 3)])
+end_abstract(_runs)
+check("end_abstract: running text after a note that interrupted the abstract",
+      [r["part"] for r in _runs] == ["abstract"] * 2 + ["back_matter"] * 2 + ["other"] * 3,
+      [r["part"] for r in _runs])
 _ab = [_row("Summary", "abstract", True), _row("Pain is long.", "abstract"),
        _row("Methods:", "abstract", True), _row("We read papers.", "abstract"),
        _row("Keywords.", "abstract", True), _row("pain, care", "abstract"),

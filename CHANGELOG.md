@@ -7,6 +7,21 @@ versions.
 
 ## Unreleased
 
+- PDF back matter (December 2026):
+  - "Open access" printed over the title starts no back matter in papers
+    of any length (Frontiers; before, the editors, the title and a
+    structured abstract could follow it there);
+  - "Publisher's Note" and "Disclaimer/Publisher's Note" after the
+    reference list are back matter, not references;
+  - "Supplementary Materials: ..." (MDPI) is split off as a heading;
+  - statements in small print in the first half of a paper (PLOS, page 2;
+    notes on page 1) are back matter, and the running text goes on after
+    them.
+- evaluation/structure_vs_xml.py: a repeated phrase ("reviewed and edited
+  the manuscript") is compared with every place it has in the other text,
+  not only the first. Before, its second place counted as an error, so
+  part_agreement and the recall and precision of the parts were too low.
+  (December 2026)
 - PDF tables, tried one at a time against the XML of the same papers
   (December 2026):
   - a caption of several lines in the size of the running text is read

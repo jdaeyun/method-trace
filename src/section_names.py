@@ -55,6 +55,8 @@ PARTS = [
                     r"(?=.*\b(data|codes?)\b)" + _SHARED + r"((,|\s*/|\s*&|,?\s+and)\s*" + _SHARED + r")*\s+"
                     r"(availability|sharing)(\s+statements?)?|"
                     r"grant\s+(information|support)|footnotes\s+and\s+disclosures|"
+                    # after the reference list (MDPI, Springer Nature)
+                    r"(disclaimer\s*/\s*)?publisher['’]?s['’]?\s+note|disclaimer|"
                     # v0.38: Cochrane reviews
                     r"differences\s+between\s+protocol\s+and\s+review"),
 ]

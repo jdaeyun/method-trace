@@ -75,20 +75,8 @@ check("lost signs count only when the profile reads tables",
       and qc_reasons(dict(GOOD, lost_signs=5), use_tables=True)[0].startswith("signs not read"))
 
 
-class FakeText:
-    """A text page of pdfium: its characters as codes."""
-    def __init__(self, text):
-        self.raw = text
-
-
-class FakeRaw:
-    @staticmethod
-    def FPDFText_GetUnicode(text, k):
-        return ord(text[k])
-
-
 def lost(text, bad=()):
-    return _lost_signs(FakeText(text), len(text), {k for k, c in enumerate(text) if c in bad}, FakeRaw)
+    return _lost_signs([ord(c) for c in text], {k for k, c in enumerate(text) if c in bad})
 
 
 check("lost signs: an unreadable character before a number, not a line end or a letter",

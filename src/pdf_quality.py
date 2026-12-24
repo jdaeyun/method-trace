@@ -81,26 +81,25 @@ def text_quality(path):
     unmapped_chars, image_pages, english_words, shifted_words (shares),
     words and chars_per_page. path: a file or an open pdf_doc.PdfDoc."""
     import pypdfium2.raw as raw
+    odd_chars = _OddChars()
     with opened(path) as doc:
         pages = len(doc)
         chars = odd = unmapped = counted = image_pages = words = common = shifted = lost = 0
         for n in range(pages):
-            page = doc.page(n)
-            textpage = doc.textpage(n)
-            text = textpage.get_text_range()
-            visible = [ch for ch in text if not ch.isspace()]
-            chars += len(visible)
-            odd += sum(_odd(ch) for ch in visible)
-            total = textpage.count_chars()
-            counted += total
+            read = doc.chars(n)
+            text = read.text
+            visible = Counter({ch: c for ch, c in Counter(text).items() if not ch.isspace()})
+            n_visible = sum(visible.values())
+            chars += n_visible
+            odd += sum(c for ch, c in visible.items() if odd_chars[ch])
+            counted += read.n
             signs = doc.signs(n)    # read from their glyph names: not lost
-            codes = Counter(chr(raw.FPDFText_GetUnicode(textpage.raw, k)) for k in signs)
-            odd -= sum(min(c, visible.count(ch)) for ch, c in codes.items() if _odd(ch))
-            bad = [k for k in range(total) if k not in signs
-                   and raw.FPDFText_HasUnicodeMapError(textpage.raw, k)]
+            codes = Counter(chr(read.codes[k]) for k in signs)
+            odd -= sum(min(c, visible[ch]) for ch, c in codes.items() if odd_chars[ch])
+            bad = {k for k in read.unmapped if k not in signs}
             unmapped += len(bad)
-            lost += _lost_signs(textpage, total, set(bad), raw, signs)
-            if len(visible) < MIN_PAGE_CHARS and _has_page_picture(page, raw):
+            lost += _lost_signs(read.codes, bad, signs, odd_chars)
+            if n_visible < MIN_PAGE_CHARS and _has_page_picture(doc.page(n), raw):
                 image_pages += 1
             for w in WORD.findall(text.lower()):
                 words += 1
@@ -116,17 +115,28 @@ def text_quality(path):
                     chars_per_page=chars / pages if pages else 0.0)
 
 
-def _lost_signs(textpage, total, bad, raw, signs=()):
-    """How many characters without a usable Unicode value (bad: their
-    indices in pdfium's list; or _odd) stand right before a number, with
+class _OddChars(dict):
+    """_odd of each character, worked out once."""
+
+    def __missing__(self, ch):
+        self[ch] = _odd(ch)
+        return self[ch]
+
+
+def _lost_signs(codes, bad, signs=(), odd_chars=None):
+    """codes: the code of each character of pdfium's list (0: none). How
+    many characters without a usable Unicode value (bad: their indices in
+    the list; or _odd) stand right before a number, with
     at most a space or a decimal point between, and not after a letter
     (an odd letter or a bullet inside a word is no sign)."""
+    odd_chars = _OddChars() if odd_chars is None else odd_chars
+    text = [chr(c) if c else "" for c in codes]
+
     def char(k):
-        code = raw.FPDFText_GetUnicode(textpage.raw, k) if 0 <= k < total else 0
-        return chr(code) if code else ""
+        return text[k] if 0 <= k < len(text) else ""
     found = 0
-    for k in range(total):
-        if k in signs or char(k).isspace() or (k not in bad and not (char(k) and _odd(char(k)))):
+    for k, ch in enumerate(text):
+        if (k not in bad and not (ch and odd_chars[ch])) or k in signs or ch.isspace():
             continue  # line ends are control characters too
         after = "".join(char(n) for n in range(k + 1, k + 4))
         if SIGNED.match(after) and not char(k - 1).isalpha():

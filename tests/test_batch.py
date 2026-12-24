@@ -1,6 +1,7 @@
 """Test the judgement rule (src/judge.py) and the batch run (src/batch.py)
 with made-up papers (no real paper is stored)."""
 import csv
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -112,6 +113,28 @@ with tempfile.TemporaryDirectory() as tmp:
 
     out = tmp / "out"
     batch(PROFILE, papers, out, log=None)
+
+    # --jobs: papers read in several processes, the same files, in the same
+    # order. By the command: a new process starts the main script again
+    def files(folder):
+        return {str(p.relative_to(folder)): p.read_bytes()
+                for p in sorted(folder.rglob("*")) if p.is_file()}
+    runs = [subprocess.run([sys.executable, str(ROOT / "src" / "batch.py"), str(PROFILE),
+                            *map(str, papers), "--out", str(tmp / f"jobs{n}"), "--sentences",
+                            "--tables", "--jobs", str(n)], capture_output=True, text=True)
+            for n in (1, 3)]
+    one, three = files(tmp / "jobs1"), files(tmp / "jobs3")
+    check("--jobs 3 writes the same files as --jobs 1",
+          [r.returncode for r in runs] == [0, 0] and one == three
+          and "paper_items.csv" in one and "tables.csv" in one,
+          (runs[1].stderr[-500:], [k for k in one if one[k] != three.get(k)]))
+    check("--jobs: the hits are those of a run without it",
+          files(out / "hits") == files(tmp / "jobs3" / "hits"))
+    try:
+        batch(PROFILE, papers, tmp / "jobs0", log=None, jobs=0)
+        check("--jobs 0 is refused", False)
+    except MethodTraceError:
+        check("--jobs 0 is refused", True)
     read = lambda name: list(csv.DictReader(open(out / name, encoding="utf-8-sig")))  # noqa: E731
     papers_csv = {r["paper_id"]: r for r in read("papers.csv")}
     table = {r["paper_id"]: r for r in read("paper_item_table.csv")}

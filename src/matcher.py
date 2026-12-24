@@ -779,15 +779,15 @@ def entry_applies(paper, i, item, sec, heading, profile, listed):
     the entry holds. Used for the item's own row and for the other items
     named in the sentence, so both follow the same conditions."""
     sent = paper.texts[i]
-    # unless / unless_list: the sentence gives no row for the item
-    if excluded(item, sent):
-        return False
-    if not in_scope(paper, i, item, sec):
-        return False
+    # the item's own pattern first: it rules out most sentences, and the
+    # order of the conditions does not change the result
     if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
             not (item.get("pattern_if_listed") and item["name"] in listed
                  and rx(item["pattern_if_listed"],
                         item.get("case_sensitive", False)).search(sent)):
+        return False
+    # unless / unless_list: the sentence gives no row for the item
+    if excluded(item, sent) or not in_scope(paper, i, item, sec):
         return False
     return near_ok(item, paper.texts, i, profile, paper.blocks, paper.headings, sec or heading)
 

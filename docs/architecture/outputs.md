@@ -14,7 +14,12 @@ the corpus scripts write store such text as text, not as a formula.
 
 - `src/run.py`: one PDF or XML file (.xml, .nxml) -> hits CSV (and, with `--sentences`, all
   sentences). Only hits in `include_parts` are written; `--all-parts` keeps all.
-- `src/batch.py`: many papers (files or folders) -> OUT/hits/*.csv,
+- `src/batch.py`: many papers (files or folders); `_Reader.read` reads
+  and judges one paper, `batch` writes. With `--jobs N` the reading is
+  done by N processes (`_in_parallel`; started with "spawn" on every
+  system, each reads the profile itself), and the results are written by
+  the main process in the order of the papers, so the files are the same
+  as with one. Output: OUT/hits/*.csv,
   papers.csv (errors, Methods found, Methods words, all_parts, versions,
   items_file: the items file used, by bundled name or by the path given,
   `paths.items_label`), paper_items.csv

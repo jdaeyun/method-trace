@@ -80,7 +80,7 @@ changing the code.
   `profile_version` (and, for PDFs, the same pypdfium2 and pypdf
   releases); patterns that can be read (in the YAML files and the rule
   book) when a result needs explaining; and a run on an ordinary computer
-  without a GPU or an API, at about a second per PDF, with no text sent
+  without a GPU or an API, at half a second to a second per PDF, with no text sent
   elsewhere.
 
 ## Install
@@ -351,6 +351,10 @@ Run many papers at once (files or folders; `--recursive` also reads
 subfolders):
 
     methodtrace batch transparency papers/ --out results/
+
+With `--jobs 4` four papers are read at a time, each in its own process
+(the output is the same). More processes than the computer has cores do
+not help, and each needs its own memory.
 
 The output folder gets:
 

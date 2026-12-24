@@ -87,20 +87,22 @@ def font_tables(page):
     return tables
 
 
-def page_signs(textpage, tables_of):
+def page_signs(chars, tables_of):
     """{index in pdfium's list: sign} for the characters of a text page
-    that pdfium could not read and whose glyph name says what they are,
+    (pdf_doc.PageChars) that pdfium could not read and whose glyph name says what they are,
     and for those it read as another character (MISREAD). tables_of()
     gives font_tables of the page; it is called only when the page has
     an unreadable character of a SIGNS font."""
     import pypdfium2.raw as raw
-    signs, tables = {}, None
-    for k in range(textpage.count_chars()):
-        code = raw.FPDFText_GetUnicode(textpage.raw, k)
-        unread = raw.FPDFText_HasUnicodeMapError(textpage.raw, k)
+    signs, tables, fonts = {}, None, {}
+    for k, code in enumerate(chars.codes):
+        unread = k in chars.unmapped
         if not unread and code not in _MISREAD_CODES:
             continue
-        font = _font_name(textpage, k, raw)
+        obj = chars.objects[k]
+        if obj not in fonts:    # one text object has one font
+            fonts[obj] = _font_name(chars.textpage, k, raw)
+        font = fonts[obj]
         if unread and font in SIGNS:
             if tables is None:
                 tables = tables_of()

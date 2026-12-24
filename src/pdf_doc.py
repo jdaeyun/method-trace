@@ -9,6 +9,38 @@ the whole paper, so the lines of each page are read once, not again for
 the links, and the QC numbers come from the same text pages.
 """
 import contextlib
+import ctypes
+
+
+class PageChars:
+    """The characters of a text page, read from pdfium once: a call to
+    pdfium for every character is what reading a PDF spends most time on.
+
+    n: characters in pdfium's list; text: pdfium's page text (without some
+    characters of the list); codes: the code unit at each index of the
+    list; unmapped: the indices without a usable Unicode value."""
+
+    def __init__(self, textpage):
+        import pypdfium2.raw as raw
+        self.textpage = textpage
+        self.n = n = textpage.count_chars()
+        self.text = textpage.get_text_range()
+        page, code, error = textpage.raw, raw.FPDFText_GetUnicode, raw.FPDFText_HasUnicodeMapError
+        self.codes = [code(page, k) for k in range(n)]
+        self.unmapped = {k for k in range(n) if error(page, k)}
+        self._objects = None
+
+    @property
+    def objects(self):
+        """The address of the text object of each index (0: none): the
+        same number for characters set together, which share font and
+        marks."""
+        if self._objects is None:
+            import pypdfium2.raw as raw
+            page, get, address = self.textpage.raw, raw.FPDFText_GetTextObject, ctypes.addressof
+            found = (get(page, k) for k in range(self.n))
+            self._objects = [address(obj.contents) if obj else 0 for obj in found]
+        return self._objects
 
 
 class PdfDoc:
@@ -20,6 +52,7 @@ class PdfDoc:
         import pypdfium2.raw as raw
         self.pdf = pdfium.PdfDocument(path)
         self._pages, self._textpages, self._lines, self._signs = {}, {}, {}, {}
+        self._chars = {}
         self._reader = None    # pypdf's view of the file, opened when a page needs it
         # a tagged PDF (its catalog says so) may mark page furniture as
         # /Artifact; an untagged one is not searched for the marks
@@ -39,6 +72,12 @@ class PdfDoc:
             self._textpages[n] = self.page(n).get_textpage()
         return self._textpages[n]
 
+    def chars(self, n):
+        """The PageChars of page n."""
+        if n not in self._chars:
+            self._chars[n] = PageChars(self.textpage(n))
+        return self._chars[n]
+
     def signs(self, n):
         """pdf_signs.page_signs of page n: the signs pdfium could not read
         but the PDF names. Empty if pypdf cannot read the file."""
@@ -47,7 +86,7 @@ class PdfDoc:
                 from .pdf_signs import page_signs
             except ImportError:
                 from pdf_signs import page_signs
-            self._signs[n] = page_signs(self.textpage(n), lambda: self._font_tables(n))
+            self._signs[n] = page_signs(self.chars(n), lambda: self._font_tables(n))
         return self._signs[n]
 
     def _font_tables(self, n):
@@ -71,13 +110,14 @@ class PdfDoc:
                 from .pdf_layout import page_lines
             except ImportError:
                 from pdf_layout import page_lines
-            self._lines[n] = page_lines(self.textpage(n), self.tagged, self.signs(n))
+            self._lines[n] = page_lines(self.chars(n), self.tagged, self.signs(n))
         return self._lines[n]
 
     def close(self):
         """Close the text pages, then the pages, then the document (pdfium
         frees a page's objects when it is closed, not when the document is)."""
         self._lines.clear()
+        self._chars.clear()
         if self._reader is not None:
             self._reader.close()
             self._reader = None

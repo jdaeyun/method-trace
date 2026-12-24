@@ -170,18 +170,17 @@ def _mark_name(mark):
     return "".join(chr(c) for c in buf).rstrip("\x00")
 
 
-def artifact_chars(textpage, n):
+def artifact_chars(chars):
     """The indices of the characters whose text object is marked as an
     /Artifact (tagged PDFs mark running heads, footers and page numbers
-    so; untagged PDFs have none)."""
+    so; untagged PDFs have none). chars: the page's pdf_doc.PageChars."""
     import pypdfium2.raw as raw
     out, seen = set(), {}
-    for k in range(n):
-        obj = raw.FPDFText_GetTextObject(textpage.raw, k)
-        if not obj:
+    for k, key in enumerate(chars.objects):
+        if not key:
             continue
-        key = ctypes.cast(obj, ctypes.c_void_p).value
         if key not in seen:
+            obj = raw.FPDFText_GetTextObject(chars.textpage.raw, k)
             seen[key] = any(_mark_name(raw.FPDFPageObj_GetMark(obj, j)) == "Artifact"
                             for j in range(raw.FPDFPageObj_CountMarks(obj)))
         if seen[key]:
@@ -189,8 +188,8 @@ def artifact_chars(textpage, n):
     return out
 
 
-def page_lines(textpage, artifacts=False, signs=None):
-    """The lines of a page as Line objects. The text is pdfium's own page
+def page_lines(read, artifacts=False, signs=None):
+    """The lines of a page (read: its pdf_doc.PageChars) as Line objects. The text is pdfium's own page
     text (as pdf_text reads it); each of its characters is matched to
     pdfium's character list for its box (the list also has some control
     characters that the text leaves out, and marks a line-end hyphen
@@ -201,16 +200,16 @@ def page_lines(textpage, artifacts=False, signs=None):
     of its characters; those with the codes 2 and 3 are not in its page
     text at all and are put back at their place in the list."""
     import pypdfium2.raw as raw
-    text = textpage.get_text_range()
-    n = textpage.count_chars()
+    textpage, text, n, codes = read.textpage, read.text, read.n, read.codes
     rect = raw.FS_RECTF()
+    get_box, page, to_rect = raw.FPDFText_GetLooseCharBox, textpage.raw, ctypes.byref(rect)
 
     def unit(k):
         """(code point, units used) at index k: pdfium stores a character
         outside the basic range (maths italic "𝑛") as two UTF-16 units."""
-        u = raw.FPDFText_GetUnicode(textpage.raw, k)
+        u = codes[k]
         if 0xD800 <= u <= 0xDBFF and k + 1 < n:
-            low = raw.FPDFText_GetUnicode(textpage.raw, k + 1)
+            low = codes[k + 1]
             if 0xDC00 <= low <= 0xDFFF:
                 return 0x10000 + ((u - 0xD800) << 10) + (low - 0xDC00), 2
         return u, 1
@@ -218,10 +217,14 @@ def page_lines(textpage, artifacts=False, signs=None):
     def box_at(k):
         """The box of index k with k, left <= right and bottom <= top
         whatever the PDF says; None if it has no box."""
-        if not raw.FPDFText_GetLooseCharBox(textpage.raw, k, ctypes.byref(rect)):
+        if not get_box(page, k, to_rect):
             return None
-        return (min(rect.left, rect.right), min(rect.bottom, rect.top),
-                max(rect.left, rect.right), max(rect.bottom, rect.top), k)
+        left, bottom, right, top = rect.left, rect.bottom, rect.right, rect.top
+        if left > right:
+            left, right = right, left
+        if bottom > top:
+            bottom, top = top, bottom
+        return left, bottom, right, top, k
 
     signs = signs or {}
 
@@ -244,6 +247,12 @@ def page_lines(textpage, artifacts=False, signs=None):
                 lines.append(current)
                 current = []
             continue
+        if ci < n and codes[ci] == ord(ch):     # the usual case: the next in the list
+            box = box_at(ci)
+            if box:
+                current.append((signs.get(ci, ch),) + box)
+                ci += 1
+                continue
         box = None
         k = ci
         while k < min(n, ci + MATCH_AHEAD):
@@ -266,7 +275,7 @@ def page_lines(textpage, artifacts=False, signs=None):
     out = []
     # with artifacts (a tagged PDF): each line's share of letters marked
     # /Artifact (Line.artifact), for drop_artifacts
-    artifacts = artifact_chars(textpage, n) if artifacts else set()
+    artifacts = artifact_chars(read) if artifacts else set()
     for chars in lines:
         for turn in split_turns(textpage, chars):
             pieces = split_run_in(textpage, turn)

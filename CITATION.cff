@@ -9,8 +9,9 @@ abstract: >-
   methods, tools and procedures, with the evidence sentences for each
   result. The default profile covers transparency indicators in any
   field (competing interests, funding, registration, data and code
-  sharing, reporting guidelines); other profiles cover qualitative
-  evidence syntheses (thematic synthesis, GRADE-CERQual). Each item's error is measured against a
+  sharing, reporting guidelines); draft profiles for
+  method-specific reporting (thematic synthesis, GRADE-CERQual, target
+  trial emulation) are on hold. Each item's error is measured against a
   reference standard, so that reporting rates over many papers can be
   corrected for it.
 authors:

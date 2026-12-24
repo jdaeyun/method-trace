@@ -2,7 +2,8 @@
 
 The four papers in `papers/` are **made up** qualitative evidence
 syntheses, so this example uses the `thematic_synthesis` profile and its
-items file (`items_ts`; the default profile is `transparency`). `batch`
+items file (`items_ts`; the default profile is `transparency`, and this one is on
+hold, see the main README). `batch`
 records the items file in `out/papers.csv`, so `compare`, `map` and
 `export` find it; only `workbook` needs `--items items_ts`.
 They were written for this

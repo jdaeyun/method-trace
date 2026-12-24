@@ -3,6 +3,11 @@
 What the tool counts. Rules that put these
 decisions into code are in [matching.md](matching.md).
 
+The profiles for qualitative evidence syntheses (thematic synthesis,
+GRADE-CERQual) are on hold: their items wait for the view of qualitative
+methodologists. The decisions about them below describe the profiles as
+they are.
+
 - The stages of the method are items of their own (dimension `stages`), not
   only labels on tool hits. Set with `stages_as_items: true` in the profile.
   A heading that names a stage ("Stage 1: line-by-line coding") also counts.
@@ -157,7 +162,7 @@ MethodTrace with another rule-based tool on a blind sample
 
 The word lists have not been evaluated.
 
-## GRADE-CERQual profile (draft)
+## GRADE-CERQual profile (draft, on hold)
 
 How a qualitative evidence synthesis reports its GRADE-CERQual
 assessments (`config/profiles/cerqual.yaml`, items in

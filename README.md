@@ -6,9 +6,10 @@
 MethodTrace is a deterministic, rule-based tool for meta-research on how
 research papers report their practices and methods: from transparency
 disclosures in any field (competing interests, funding, registration,
-data and code sharing, reporting guidelines) to method-specific reporting
-(thematic synthesis, GRADE-CERQual). The rules live in plain YAML files,
-so you can read, cite and change them without changing the code.
+data and code sharing, reporting guidelines), the default, to
+method-specific reporting (draft profiles, on hold). The rules live in
+plain YAML files, so you can read, cite and change them without changing
+the code.
 
 > **Status (release 0.2.1): experimental. Performance on new papers has
 > not been measured yet.** Until the accuracy is measured on new papers,
@@ -23,15 +24,11 @@ so you can read, cite and change them without changing the code.
 > (optimistic numbers). The formulas, the finite-sample adjustments and
 > the assumptions behind every rate and interval:
 > [docs/statistics.md](https://github.com/jdaeyun/method-trace/blob/main/docs/statistics.md).
-> The thematic synthesis rules were written on 145 annotated papers from
-> 2010-2020: 19 tuning papers, then two evaluations (26 and 100 papers,
-> each with a tool frozen before the comparison) after which the rules
-> were revised on those papers too. All 145 are now tuning papers, so
-> their numbers are optimistic. An evaluation on new papers (2021-2025)
-> is planned.
-> The draft GRADE-CERQual profile has not been evaluated: its word lists
-> were written on development papers only; an evaluation sample of
-> 2021-2025 reviews is being prepared.
+> The profiles for qualitative evidence syntheses (thematic synthesis,
+> GRADE-CERQual) are on hold: which items are worth counting, and how
+> they should be defined, needs the view of qualitative methodologists
+> first. They can still be run, but no evaluation is planned for now. The
+> target trial emulation profile is on hold too.
 > Changes are listed in [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
 
 ## Design
@@ -132,8 +129,8 @@ takes the options described below (`methodtrace COMMAND --help`).
 | Profile | `--items` name | Status | Parts read | Rule book |
 |---|---|---|---|---|
 | `transparency` | `items_transparency` (default) | the default profile; draft, tuned on a development sample, blind sample being labelled | the whole paper but title, keywords and references, back matter and front-matter statements included; figure captions (guidelines only) | [rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md) |
-| `thematic_synthesis` | `items_ts` | tuned on 145 papers, new-paper evaluation planned | Methods; authors' contributions (checking by several people); figures cited from the Methods | [rulebook_ts.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_ts.md) |
-| `cerqual` | `items_cerqual` | draft; not evaluated, evaluation sample being prepared | the whole paper but the references, tables included; supplements with `--supplements` (levels and table names) | [rulebook_cerqual.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_cerqual.md) |
+| `thematic_synthesis` | `items_ts` | on hold; tuned on 145 papers, not evaluated on new ones | Methods; authors' contributions (checking by several people); figures cited from the Methods | [rulebook_ts.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_ts.md) |
+| `cerqual` | `items_cerqual` | draft, on hold; not evaluated | the whole paper but the references, tables included; supplements with `--supplements` (levels and table names) | [rulebook_cerqual.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_cerqual.md) |
 | `target_trial_emulation` | `items_tte` | draft, on hold | Methods; figures and tables cited from the Methods; data / code availability sections | [rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md) |
 
 **Transparency** (the default profile; draft): indicators in the whole paper, for
@@ -148,7 +145,14 @@ have not been evaluated:
 
 Its rule book is [docs/rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md).
 
-**Thematic synthesis** (Thomas & Harden 2008): how qualitative evidence
+The two profiles for qualitative evidence syntheses that follow are **on
+hold**. Whether their items are the right ones, and what counts as
+reporting them, is a question for qualitative methodologists; until it is
+settled their items may change and their counts should not be read as
+measures of good reporting. They are kept because they work, and as
+examples of what a profile can do.
+
+**Thematic synthesis** (Thomas & Harden 2008; on hold): how qualitative evidence
 syntheses that use thematic synthesis report their methods (tools and
 what they were used for, the three stages, checking by several people,
 citations, markers of the analysis approach). The rules are in a YAML
@@ -162,7 +166,7 @@ make it again after changing them:
 
     methodtrace rulebook thematic_synthesis --out docs/rulebook_ts.md
 
-**GRADE-CERQual** (draft): how a qualitative evidence synthesis
+**GRADE-CERQual** (draft, on hold): how a qualitative evidence synthesis
 reports its GRADE-CERQual assessments, mostly in the exact words of the
 guidance (Lewin et al. 2015; the Implementation Science series, 2018).
 The items follow the reporting questions of Wainwright et al. (2023,
@@ -300,16 +304,15 @@ repository, `python src/run.py`, `python src/batch.py`,
 `python annotation/compare.py` (and so on) are the same code with the
 same options.
 
-The examples below use the thematic synthesis profile, whose rules use
-most of the options (tool uses, stages, citations through the reference
-list). With the default profile, write `transparency` in its place and
-leave out `--items items_ts` (needed only by `workbook` and
-`upgrade-workbook`; the other commands find the items file the batch
-recorded).
+The examples below use the default profile, `transparency`. For another
+profile write its name in its place; `workbook` and `upgrade-workbook`
+then also need its `--items` name (the other commands find the items file
+the batch recorded). What is said of tool uses, stages, `ITEM_strict` and the
+citation of Thomas & Harden concerns the thematic synthesis profile.
 
 ### One paper
 
-    methodtrace run thematic_synthesis paper.pdf hits.csv --sentences sentences.csv
+    methodtrace run transparency paper.pdf hits.csv --sentences sentences.csv
 
 Output folders are made if they do not exist. `hits.csv` has one row per
 hit; the columns `tool_version` and `profile_version` say which versions
@@ -318,7 +321,7 @@ from the PDF, so you can check the reading.
 
 The same command reads JATS XML (files ending in .xml or .nxml):
 
-    methodtrace run thematic_synthesis paper.nxml hits.csv
+    methodtrace run transparency paper.nxml hits.csv
 
 XML has no page numbers, so the page column is empty. Headings inside a
 structured abstract do not count as the Methods part.
@@ -337,7 +340,7 @@ cited from the Methods ("see Figure 1") are kept too.
 Run many papers at once (files or folders; `--recursive` also reads
 subfolders):
 
-    methodtrace batch thematic_synthesis papers/ --out results/
+    methodtrace batch transparency papers/ --out results/
 
 The output folder gets:
 
@@ -766,7 +769,7 @@ Make a workbook to record the reference standard by hand (one row per
 paper and item of an items file; by default
 `annotation/items_transparency.yaml`):
 
-    methodtrace workbook annotation_data/standard.xlsx paper1.pdf paper2.pdf --items items_ts
+    methodtrace workbook annotation_data/standard.xlsx paper1.pdf paper2.pdf
 
 For the default profile leave out `--items`; for the others give
 `--items items_ts`, `--items items_cerqual` or `--items items_tte`
@@ -799,7 +802,7 @@ difference from the first group (see the map's `differences.csv`). "Yes " or "YE
 workbook count as yes; other values are listed as warnings. When the items
 file changes, move a filled workbook to the new items without losing your work:
 
-    methodtrace upgrade-workbook annotation_data/standard.xlsx annotation_data/standard_new.xlsx --items items_ts
+    methodtrace upgrade-workbook annotation_data/standard.xlsx annotation_data/standard_new.xlsx
 
 If an item with filled rows was removed from the items file, nothing is
 written and the rows are listed; add `--drop` once you have dealt with them.
@@ -828,18 +831,15 @@ often each item's 1 / 0 agrees with a person who read the paper.
   of the mapped papers judged by a person (PPI++), which holds whatever
   the tool's accuracy. Without such a sample they can be corrected for
   the measured Se and Sp (Rogan-Gladen). Details under "The map" above.
-- **Tuning and evaluation papers are kept apart.** The item rules were
-  developed on papers from 2010-2020; the PDF reading rules also on
-  papers from 2021-2025 drawn for that purpose and kept out of the
-  evaluation sample (see the next point). The two evaluations (see the
-  status above) were done with a frozen tool, but the rules were revised
-  afterwards, so their numbers are not reported as the tool's accuracy. The next
-  evaluation is on a new sample of papers from 2021-2025, not used for
-  tuning, with the plan (sample, items, analysis) fixed before the papers are read and
-  preregistered on the Open Science Framework (OSF); the link will be
-  added here. The results will be published with that evaluation;
-  until then the tool reports raw results only.
-
+- **Tuning and evaluation papers are kept apart.** The transparency
+  rules were developed on a sample of 1000 open access papers of 2023,
+  so the numbers on those papers are optimistic. The evaluation is on a
+  blind sample of 2025 papers, being labelled now: the tool is not run on
+  them before the labels are complete. The results will be published with that evaluation; until
+  then no accuracy is claimed. The thematic synthesis rules were written
+  on 145 annotated papers from 2010-2020 (two rounds with a frozen tool,
+  after which the rules were revised on those papers too), so there is no
+  accuracy to report for them either.
 - **PDF reading is checked against XML.** Papers in PubMed Central's
   open access subset come as both XML (with tagged sections) and PDF. On
   such papers the XML stands in for the answer, like labelled data in

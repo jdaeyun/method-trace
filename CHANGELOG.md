@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- The profiles for qualitative evidence syntheses (`thematic_synthesis`,
+  `cerqual`) are on hold: their items need the view of qualitative
+  methodologists before an evaluation makes sense. They stay in the
+  package unchanged; the documentation says so and uses the default
+  profile in its examples. (Decided in December 2026.)
 - Map: the accuracy tiers (`auto`, `map`, `person`, `not_estimable`) are
   gone. Their cut-offs decided which items got a corrected rate; rates
   corrected with a judged random sample (PPI++) do not need them, and

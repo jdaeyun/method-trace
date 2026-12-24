@@ -165,7 +165,7 @@ In each draw $`d = 1, \dots, D`$:
 **MethodTrace details:**
 - Draws where $`Se_A^{(d)} + Sp_A^{(d)} \le 1`$ or $`Se_B^{(d)} + Sp_B^{(d)} \le 1`$ are dropped (counted in `note`).
 - If a draw hits a boundary where $`a^{(d)} \in \{0, 1\}`$ or $`b^{(d)} \in \{0, 1\}`$, $`\phi^{(d)}`$ is undefined. Such draws are counted (`no_phi`) and omitted from the $`\phi`$ interval; if the point estimate $`\hat{\phi}`$ itself is undefined, no $`\phi`$ interval is output.
-- `--known` values are **not** substituted into co-occurrence: all readable papers are corrected uniformly, and the `note` column states this. The co-occurrence does not use `--reference` either.
+- `--known` values are **not** substituted into co-occurrence: all readable papers are corrected uniformly, and the `note` column states this. With `--reference`, `cooccurrence_ppi.csv` has the PPI++ estimates (Section 5), which do not use $`Se`$ and $`Sp`$.
 
 ### Assumptions and failure modes
 - **Conditional independence of errors**: if the tool tends to fail on $`A`$ and $`B`$ in the same papers (for example, a missed Methods heading causes false negatives on both), errors in the $`(1, 1)`$ or $`(0, 0)`$ reference strata are positively correlated and $`\hat{p}_{11}`$ and $`\hat{\phi}`$ are biased upward. Shared errors in the discordant strata $`(1, 0)`$ or $`(0, 1)`$ bias them downward. Check this assumption on a reference standard with `compare.py --pair-errors` (Section 6).
@@ -174,7 +174,7 @@ In each draw $`d = 1, \dots, D`$:
 
 ## 5. Prediction-powered inference (PPI++), stratified PPI and DSL input
 
-Code: `src/ppi.py` (`ppi_mean`, `ppi_stratified`, `ppi_difference`, `dsl_rows`), `src/make_map.py` (`ppi_rates`, `ppi_differences`, `strata_of`).
+Code: `src/ppi.py` (`ppi_mean`, `ppi_stratified`, `ppi_difference`, `ppi_pair`, `dsl_rows`), `src/make_map.py` (`ppi_rates`, `ppi_differences`, `ppi_cooccurrence`, `strata_of`).
 
 ### Standard PPI++ estimator (`ppi_mean`)
 Given a random sample of $`n`$ hand-judged readable papers $`L = \{(y_i, f_i)\}_{i=1}^n`$ (reference $`y_i \in \{0,1\}`$, tool $`f_i \in \{0,1\}`$) and $`N`$ unjudged readable papers $`U = \{f_j\}_{j=1}^N`$ from the same corpus, the PPI++ estimator (Angelopoulos, Duchi & Zrnic, 2023/2024) is:
@@ -250,6 +250,30 @@ With `--reference` and `--by`, each group $`g \ge 1`$ is compared with the first
 - Each $`\widehat{V}`$ has its own $`2/n^2`$. A group with fewer than `MIN_LABELLED` judged papers gives no difference; the note names it.
 - Nothing is assumed about the tool's error being the same in the groups, unlike `differences.csv` (Section 3): if the tool misses more in older papers, each group's own judged papers correct for it. The price is width: every group needs enough judged papers of its own.
 - In a simulation over 120 settings (10 to 150 judged and 100 or 1,500 unjudged papers per group; rates 0.03 to 0.97; the tool's error equal or different in the two groups; 1,500 samples each) the 95% interval held the true difference in 99% of the samples on average and in no setting in less than 94.8% (with few judged papers it is wider than it needs to be).
+
+### Co-occurrence with PPI++ (`ppi_pair`, `cooccurrence_ppi.csv`)
+For two items $`A`$ and $`B`$ let $`y^{AB} = y^A y^B`$ and $`f^{AB} = f^A f^B`$ (both items reported, both found). A paper counts as judged when both items have a yes / no reference value; at least `MIN_LABELLED` such papers are needed. The three means $`(\theta_A, \theta_B, \theta_{AB})`$ are PPI++ means as above, each with its own $`\hat{\lambda}_j`$, so $`\hat{\theta}_{AB}`$ is `ppi_mean` of the products. Their covariance matrix is
+
+```math
+\widehat{\Sigma}_{jk} = \hat{\lambda}_j\hat{\lambda}_k\frac{\widehat{\mathrm{Cov}}_U(f^j, f^k)}{N} + \frac{\widehat{\mathrm{Cov}}_L(y^j - \hat{\lambda}_j f^j,\; y^k - \hat{\lambda}_k f^k)}{n} + \frac{K_{jk}}{n^2}, \qquad K = \begin{pmatrix} 2 & 0 & 1 \\ 0 & 2 & 1 \\ 1 & 1 & 2 \end{pmatrix}.
+```
+
+With `--strata`, means and covariances are combined with the weights $`W_h`$ and $`W_h^2`$ as in `ppi_stratified`.
+
+**The term $`K / n^2`$ is ours.** Its diagonal is the $`2/n^2`$ of the single rates. The covariance of 1 between "both" and each item says that half of the added disagreements on "both" are disagreements on that item too; with 0 there the intervals of $`\phi`$ were wider than needed, and without the term they held the true value in as few as 25% of the samples.
+
+- *Share of both*: $`\hat{\theta}_{AB} \pm z\sqrt{\widehat{\Sigma}_{AB,AB}}`$, within $`[0, 1]`$.
+- *Conditional shares*: $`P(B \mid A) = \theta_{AB} / \theta_A`$ with **Fieller's interval**, all $`r`$ in $`[0, 1]`$ with
+
+```math
+(\hat{\theta}_{AB} - r\hat{\theta}_A)^2 \le z^2\,(\widehat{\Sigma}_{AB,AB} - 2r\,\widehat{\Sigma}_{A,AB} + r^2\,\widehat{\Sigma}_{A,A}).
+```
+
+  When $`\hat{\theta}_A`$ is not clearly above $`0`$ this set can be all of $`[0, 1]`$ or two pieces; the interval given spans them.
+- *Phi*: $`\hat{\phi} = (\hat{\theta}_{AB} - \hat{\theta}_A\hat{\theta}_B) / \sqrt{\hat{\theta}_A(1-\hat{\theta}_A)\hat{\theta}_B(1-\hat{\theta}_B)}`$, with the delta method on Fisher's scale: $`\tanh(\mathrm{artanh}\,\hat{\phi} \pm z\,\mathrm{se}(\hat{\phi}) / (1 - \hat{\phi}^2))`$, $`\mathrm{se}^2 = g^\top \widehat{\Sigma}\, g`$ with $`g`$ the gradient of $`\phi`$.
+- *Bounds*: for the values shown, $`\hat{\theta}_A`$ and $`\hat{\theta}_B`$ are kept within $`[0, 1]`$ and $`\hat{\theta}_{AB}`$ within the Fréchet bounds they allow (noted when that moved it); an interval is widened to hold its value when needed. A conditional share given an item with rate $`0`$, and $`\phi`$ of an item with rate $`0`$ or $`1`$, are not defined and left empty.
+- *No assumption about the errors*: the judged papers show how the tool errs on the two items together, so the errors need not be independent given the true values, unlike `corrected_pair` (Section 4).
+- *How well it works*: in a simulation over 768 settings ($`n`$ 30 to 200; $`N`$ 500 and 5,000; rates 0.05 to 0.95; $`\phi`$ -0.1 to 0.5 where the rates allow it; $`Se`$ / $`Sp`$ 0.95 / 0.98 and 0.75 / 0.90; errors on the two items independent or shared; 4,000 samples each) the lowest coverage of the 95% interval was 0.94 for the share of both, 0.95 for the conditional shares and 0.95 for $`\phi`$ (samples in which $`\hat{\phi}`$ or the share is defined). Intervals are wider than needed with few judged papers. $`\hat{\phi}`$ is biased towards $`0`$ or below with few judged papers and rare items (on average $`-0.035`$ at $`n = 30`$ and $`-0.007`$ at $`n = 200`$, at most $`0.10`$ and $`0.04`$ in one setting). The form of the term was chosen with these simulations, so they are not an independent check of it.
 
 ### Design-based supervised learning input (`dsl_rows`, `--dsl`)
 For regressions on predicted outcomes (such as reporting trends by year or journal) using the `dsl` R package (Egami et al., 2023), `dsl_input.csv` outputs one row per readable paper with:

@@ -730,8 +730,16 @@ With `--accuracy`, pairs of items that can both be corrected also get
 corrected co-occurrence (share with both, conditional shares, phi, with
 95% intervals) and a second heat map, `cooccurrence_corrected.svg` (and
 `cooccurrence_phi_corrected.svg`); other pairs are left uncorrected
-(hatched). The co-occurrence does not use `--reference`; for a direct
-estimate run `map` on the reference table of a random sample.
+(hatched).
+With `--reference`, `cooccurrence_ppi.csv` gives the PPI++ estimates of
+each pair instead: the share of papers with both items, the conditional
+shares (`b_given_a`, `a_given_b`) and phi, with 95% intervals, and two
+heat maps (`cooccurrence_ppi.svg`, `cooccurrence_phi_ppi.svg`); with
+`--cooccurrence-by` also `cooccurrence_by_ppi.csv`. It needs at least 10
+papers judged on both items (in each stratum). It does not assume that
+the tool's errors on the two items are independent, as the correction
+with `--accuracy` does. Phi needs many judged papers: with 50 its
+interval is about 0.9 wide on average, with 200 about 0.3.
 `cooccurrence_phi.svg` shows phi on a diverging scale (blue: together
 more often than if independent; red: less), which does not follow each
 item's own rate as the share of both does. `--cooccurrence-by
@@ -739,8 +747,9 @@ methods_length` (with a batch `papers.csv` as `--papers`) gives the
 co-occurrence within thirds of the Methods word count (papers with no
 Methods part are "0 no methods", unread papers are left out), since long
 Methods report more of everything. `--by` with an item column corrects
-only the rated item; with `--accuracy` use `corrected_b_given_a` in
-`cooccurrence.csv`. The pair correction assumes that the tool's errors on two items are
+only the rated item; use the conditional shares of
+`cooccurrence_ppi.csv` (with `--accuracy`: `corrected_b_given_a` in
+`cooccurrence.csv`). The pair correction with `--accuracy` assumes that the tool's errors on two items are
 independent given whether each item is truly reported; check this on
 the evaluation sample with `methodtrace compare ... --pair-errors
 pairs.csv` (errors on both items of a pair, observed and expected, and

@@ -26,9 +26,9 @@ def phi_color(v, vmax):
 def hatched_label(corrected, phi):
     """The legend's words for a hatched cell."""
     if corrected and phi:
-        return "not corrected (no usable Se / Sp for an item) or not defined"
+        return "not corrected or not defined (hover a cell for the reason)"
     if corrected:
-        return "not corrected (no usable Se / Sp for an item)"
+        return "not corrected (hover a cell for the reason)"
     return "not defined" if phi else ""
 
 
@@ -95,11 +95,11 @@ def _scale(pairs, key, corrected, phi):
     values = [float(p[key]) for p in pairs if p[key]]
     if phi:
         vmax = max([abs(v) for v in values] + [0.05])
-        what = ("Phi between two items, corrected for the measured error" if corrected else "Phi between the tool's findings of two items")
+        what = ("Phi between two items, corrected for the tool's error" if corrected else "Phi between the tool's findings of two items")
         return vmax, (f"{what}: blue = reported together more often than if independent, red = "
                       f"less often (-{vmax:.2f} to +{vmax:.2f}). Hover a cell for the counts.")
     vmax = max(values) if values and max(values) > 0 else 1.0
-    what = ("Share of papers reporting both items, corrected for the measured error" if corrected else
+    what = ("Share of papers reporting both items, corrected for the tool's error" if corrected else
             "Share of papers in which the tool found both items")
     return vmax, f"{what} (darker = more; 0 to {vmax:.0%}). Hover a cell for the counts."
 

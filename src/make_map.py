@@ -76,13 +76,16 @@ Output (in MAP_FOLDER):
   column methods_length (thirds of the Methods word count): longer
   Methods report more of everything, so check that an association holds
   within the length groups.
-- The co-occurrence does not use --reference. For a direct estimate, run
-  make_map on the reference table of a random sample (compare.py
-  --reference-table) as TABLE.csv: its co-occurrence is that of the
-  hand-judged papers.
+- cooccurrence_ppi.csv (with --reference; cooccurrence_by_ppi.csv with
+  --cooccurrence-by): for each pair of items the PPI++ share of papers
+  with both, the conditional shares and phi, with 95% intervals
+  (ppi.ppi_pair). Unlike the correction with --accuracy it does not
+  assume that the tool's errors on the two items are independent.
+  cooccurrence_ppi.svg and cooccurrence_phi_ppi.svg are its heat maps.
 - --by ITEM (an item of the table as the group) corrects only the rated
-  item, not the grouping item. With --accuracy use corrected_b_given_a /
-  corrected_a_given_b of cooccurrence.csv instead.
+  item, not the grouping item. Use the conditional shares of
+  cooccurrence_ppi.csv (b_given_a, a_given_b), or with --accuracy
+  corrected_b_given_a / corrected_a_given_b of cooccurrence.csv, instead.
 - The ppv column of rates.csv is the evaluation sample's PPV, repeated
   in every group; it is not the group's own PPV (PPV changes with the
   rate).
@@ -146,8 +149,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            known_draw, load_accuracy, measures, not_corrected, pair_measures,
                            read_csv, wilson)
     from .map_svg import heatmap_svg
-    from .ppi import (MIN_LABELLED, dsl_rows, ppi_difference, ppi_mean, ppi_stratified,
-                      split_values)
+    from .ppi import (MIN_LABELLED, dsl_rows, ppi_difference, ppi_mean, ppi_pair,
+                      ppi_stratified, split_pairs, split_values)
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
@@ -158,7 +161,7 @@ else:                           # run as a script: python src/make_map.py
                           pair_measures, read_csv, wilson)
     from map_svg import heatmap_svg  # noqa: E402
     from ppi import (MIN_LABELLED, dsl_rows, ppi_difference,  # noqa: E402
-                     ppi_mean, ppi_stratified, split_values)
+                     ppi_mean, ppi_pair, ppi_stratified, split_pairs, split_values)
     from paths import DEFAULT_ITEMS as _ITEMS, items_for_output  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
@@ -211,6 +214,10 @@ PAIR_COLUMNS = ["item_a", "item_b", "papers", "both", "a_only", "b_only", "neith
                 "corrected_share_both", "corrected_share_both_ci_low",
                 "corrected_share_both_ci_high", "corrected_b_given_a", "corrected_a_given_b",
                 "corrected_phi", "corrected_phi_ci_low", "corrected_phi_ci_high", "note"]
+PAIR_MEASURES = ["share_both", "b_given_a", "a_given_b", "phi"]
+PAIR_PPI_COLUMNS = (["item_a", "item_b", "judged", "tool_only", "strata"]
+                    + [m + end for m in PAIR_MEASURES for end in ("", "_ci_low", "_ci_high")]
+                    + ["note"])
 # known values change the rates, not the co-occurrence
 KNOWN_NOTE = ("papers in --known are corrected like the others here (co-occurrence does not "
               "use the known values)")
@@ -622,6 +629,53 @@ def cooccurrence(table, columns, accuracy=None, seed=2010, draws=4000, group="",
     return out
 
 
+def ppi_cooccurrence(table, columns, reference, strata=None):
+    """cooccurrence_ppi.csv: one row per pair of items with the PPI++
+    share of both, conditional shares and phi (see ppi.ppi_pair)."""
+    rows_by_id = {r["paper_id"]: r for r in table}
+    by_stratum = {}
+    for p in rows_by_id:
+        by_stratum.setdefault(strata[p] if strata else "", []).append(p)
+    out = []
+    for i, a in enumerate(columns):
+        for b in columns[i + 1:]:
+            parts = [split_pairs(ps, rows_by_id, a, b, reference)
+                     for _, ps in sorted(by_stratum.items())]
+            row = dict({c: "" for c in PAIR_PPI_COLUMNS}, item_a=a, item_b=b,
+                       judged=sum(len(x) for x, _ in parts),
+                       tool_only=sum(len(x) for _, x in parts))
+            est = ppi_pair(parts)
+            if est is None:
+                row["note"] = (("a stratum has " if len(parts) > 1 else "")
+                               + f"fewer than {MIN_LABELLED} papers judged on both items: "
+                               "no PPI estimate")
+            else:
+                row.update({c: fmt(est[c]) for c in PAIR_PPI_COLUMNS
+                            if c.startswith(tuple(PAIR_MEASURES))})
+                notes = ["assumes the judged papers are a random sample"
+                         + (" within each stratum" if est["strata"] > 1 else "")]
+                if est["strata"] > 1:
+                    row["strata"] = est["strata"]
+                if est["clamped"]:
+                    notes.append("the share of both was moved to the range the two items' "
+                                 "rates allow")
+                if est["b_given_a"] is None or est["a_given_b"] is None:
+                    notes.append("a conditional share is not defined (an item's rate is 0)")
+                if est["phi"] is None:
+                    notes.append("phi not defined (an item's rate is 0 or 1)")
+                row["note"] = "; ".join(notes)
+            out.append(row)
+    return out
+
+
+def with_ppi(pairs, ppi_pairs):
+    """The pairs of cooccurrence.csv with the PPI++ values in place of the
+    corrected ones, for the heat maps."""
+    names = [m + end for m in ("share_both", "phi") for end in ("", "_ci_low", "_ci_high")]
+    return [dict(p, note=q["note"], **{"corrected_" + c: q[c] for c in names})
+            for p, q in zip(pairs, ppi_pairs)]
+
+
 def write(path, rows, columns):
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=columns)
@@ -763,6 +817,13 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     (out / "cooccurrence.svg").write_text(heatmap_svg(columns, pairs, title), encoding="utf-8")
     (out / "cooccurrence_phi.svg").write_text(heatmap_svg(columns, pairs, title, measure="phi"),
                                               encoding="utf-8")
+    if reference:
+        ppi_pairs = ppi_cooccurrence(table, columns, reference, strata)
+        write(out / "cooccurrence_ppi.csv", ppi_pairs, PAIR_PPI_COLUMNS)
+        for measure, name in (("share", "cooccurrence_ppi.svg"), ("phi", "cooccurrence_phi_ppi.svg")):
+            (out / name).write_text(
+                heatmap_svg(columns, with_ppi(pairs, ppi_pairs), title + ", PPI++",
+                            corrected=True, measure=measure), encoding="utf-8")
     if accuracy:
         (out / "cooccurrence_corrected.svg").write_text(
             heatmap_svg(columns, pairs, title + ", corrected", corrected=True),
@@ -771,7 +832,7 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
             heatmap_svg(columns, pairs, title + ", corrected", corrected=True, measure="phi"),
             encoding="utf-8")
     if cooccurrence_by:
-        by_rows = []
+        by_rows, by_ppi = [], []
         for (column, value), pids in groups_of(table, meta, cooccurrence_by).items():
             if column == "all":
                 continue
@@ -780,7 +841,13 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
             for row in cooccurrence(sub, columns, accuracy, seed, draws,
                                     group=f"{column}={value}", known=known):
                 by_rows.append(dict(group_by=column, group=value, **row))
+            if reference:
+                by_ppi += [dict(group_by=column, group=value, **row)
+                           for row in ppi_cooccurrence(sub, columns, reference, strata)]
         write(out / "cooccurrence_by.csv", by_rows, ["group_by", "group"] + PAIR_COLUMNS)
+        if reference:
+            write(out / "cooccurrence_by_ppi.csv", by_ppi,
+                  ["group_by", "group"] + PAIR_PPI_COLUMNS)
     return rate_rows, pairs
 
 
@@ -792,8 +859,9 @@ def main(argv=None):
     ap.add_argument("--reference",
                     help="paper x item table of reference values (annotation/compare.py "
                          "--reference-table) for a random sample of the papers in the table: "
-                         "gives rates_ppi.csv, each item's rate from the tool and the judged "
-                         "papers (prediction-powered inference, PPI++)")
+                         "gives rates_ppi.csv and cooccurrence_ppi.csv, each item's rate and "
+                         "each pair's co-occurrence from the tool and the judged papers "
+                         "(prediction-powered inference, PPI++)")
     ap.add_argument("--strata",
                     help="with --reference: the column (of --papers or of the table) by which "
                          "the judged papers were drawn, e.g. year when the same number was "

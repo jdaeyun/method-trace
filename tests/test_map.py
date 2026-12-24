@@ -391,7 +391,7 @@ check("corrected phi map: an undefined corrected phi says why",
       "Corrected phi not defined" in tip and "all or no papers" not in tip, tip[:300])
 svg = heatmap_svg(["a", "b"], [undefined], "t", corrected=True, measure="phi")
 check("corrected phi map: the hatched legend covers both reasons",
-      "not corrected (no usable Se / Sp for an item) or not defined" in svg)
+      "not corrected or not defined" in svg)
 
 # a paper listed twice and draws below 1 are refused; "nan" sorts as text
 from make_map import _sort_key  # noqa: E402
@@ -611,6 +611,53 @@ for _ in range(400):
 check("ppi_difference: no false change when the tool is worse in one group",
       _held / 400 > 0.93, _held / 400)
 
+# PPI++ co-occurrence: the share of both is ppi_mean of the product; the
+# intervals hold the true values although the tool's errors on the two
+# items come together (the pair correction with Se / Sp assumes they do
+# not); the measures of a condition or item with rate 0 are not defined
+from ppi import ppi_pair  # noqa: E402
+
+
+def _pairs(n, big_n, both, a_only, b_only):
+    lab, unl = [], []
+    for k in range(n + big_n):
+        u = _rng.random()
+        y = ((1, 1) if u < both else (1, 0) if u < both + a_only
+             else (0, 1) if u < both + a_only + b_only else (0, 0))
+        shared = _rng.random() < 0.08
+        f = tuple(v ^ int(shared or _rng.random() < 0.04) for v in y)
+        if k < n:
+            lab.append(y + f)
+        else:
+            unl.append(f)
+    return lab, unl
+
+
+_l, _u = _pairs(60, 400, 0.2, 0.2, 0.2)
+_pp = ppi_pair([(_l, _u)])
+_pm1 = ppi_mean([(a * b, c * d) for a, b, c, d in _l], [c * d for c, d in _u])
+check("ppi_pair: share of both = ppi_mean of the product",
+      all(abs(_pp["share_both" + e] - _pm1[k]) < 1e-9
+          for e, k in (("", "rate"), ("_ci_low", "ci_low"), ("_ci_high", "ci_high"))),
+      (_pp, _pm1))
+_true = dict(share_both=0.2, b_given_a=0.5, a_given_b=0.5, phi=(0.2 - 0.16) / 0.24)
+_in = dict.fromkeys(_true, 0)
+for _ in range(300):
+    _e = ppi_pair([_pairs(60, 300, 0.2, 0.2, 0.2)])
+    for _k, _v in _true.items():
+        _in[_k] += _e[_k + "_ci_low"] <= _v <= _e[_k + "_ci_high"]
+check("ppi_pair: intervals hold the true values with errors shared by the items",
+      min(_in.values()) / 300 > 0.92, _in)
+_no_a = ppi_pair([([(0, 1, 0, 1), (0, 0, 0, 0)] * 10, [(0, 1)] * 30)])
+check("ppi_pair: an item nobody reports: no share given it, no phi",
+      _no_a["b_given_a"] is None and _no_a["phi"] is None and _no_a["phi_ci_low"] is None
+      and _no_a["a_given_b"] == 0 and _no_a["share_both_ci_high"] > 0, _no_a)
+check("ppi_pair: every paper judged gives the sample's own share",
+      abs(ppi_pair([(_l, [])])["share_both"] - sum(x[0] * x[1] for x in _l) / 60) < 1e-9)
+check("ppi_pair: one unjudged paper, and strata with few judged papers",
+      ppi_pair([(_l, _u[:1])])["phi"] is not None
+      and ppi_pair([(_l, _u), (_l[:5], _u)]) is None)
+
 
 def _two_groups(folder):
     """differences_ppi.csv of a table with 20 judged papers per year."""
@@ -660,6 +707,23 @@ with tempfile.TemporaryDirectory() as _d:
         check("--reference without papers refused", False)
     except MethodTraceError as _e:
         check("--reference without papers refused", "no papers" in str(_e), str(_e))
+    _write(_d / "t2.csv", [dict(paper_id=f"P{i}", a=str(int(i % 3 == 0)), b=str(int(i % 2 == 0)))
+                           for i in range(60)], ["paper_id", "a", "b"])
+    _write(_d / "rb.csv", [dict(paper_id=f"P{i}", a=str(int(i % 3 == 0)),
+                                b="" if i == 0 else str(int(i % 2 == 0)))
+                           for i in range(30)], ["paper_id", "a", "b"])
+    make_map(_d / "t2.csv", _d / "oc", papers_path=_d / "p.csv", cooccurrence_by=["year"],
+             reference_path=_d / "rb.csv", items_path=None)
+    with open(_d / "oc" / "cooccurrence_ppi.csv", encoding="utf-8-sig") as _f:
+        (_c,) = csv.DictReader(_f)
+    with open(_d / "oc" / "cooccurrence_by_ppi.csv", encoding="utf-8-sig") as _f:
+        _cb = list(csv.DictReader(_f))
+    check("cooccurrence_ppi.csv: a paper needs both reference values to be judged",
+          _c["judged"] == "29" and _c["tool_only"] == "31" and _c["phi_ci_low"] != "", _c)
+    check("cooccurrence_by_ppi.csv: one row per group; heat maps written",
+          [r["group"] for r in _cb] == ["2020", "2021"]
+          and "Corrected: both in" in (_d / "oc" / "cooccurrence_ppi.svg").read_text("utf-8")
+          and (_d / "oc" / "cooccurrence_phi_ppi.svg").exists(), _cb)
     check("ppi: no disagreement in the judged sample still gives a width",
           float(_ppi["all"]["ppi_ci_high"]) - float(_ppi["all"]["ppi_ci_low"])
           > 2 * _Z * _m.sqrt(2) / 15, _ppi["all"])

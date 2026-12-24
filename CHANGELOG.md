@@ -27,6 +27,11 @@ versions.
     PPI++ rate minus the first group's, with a 95% interval; each group
     is corrected by its own judged papers, so the tool's error may
     differ between the groups (docs/statistics.md).
+  - New `cooccurrence_ppi.csv` (`--reference`; `cooccurrence_by_ppi.csv`
+    with `--cooccurrence-by`) and two heat maps: the PPI++ share of papers
+    with both items of a pair, the conditional shares and phi, with 95%
+    intervals. It does not assume that the tool's errors on the two items
+    are independent.
 - Output files: `item_tiers.csv` is now `item_accuracy.csv` (Se, Sp and
   PPV with intervals); the columns `tier`, `tier_a` and `tier_b` are gone
   from `paper_items.csv`, `rates.csv`, `rates_ppi.csv`,

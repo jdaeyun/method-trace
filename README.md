@@ -3,13 +3,14 @@
 [![tests](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml/badge.svg)](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25194295.svg)](https://doi.org/10.5281/zenodo.25194295)
 
-MethodTrace is a deterministic, rule-based tool for meta-research on how
-research papers report their practices and methods: from transparency
-disclosures in any field (competing interests, funding, registration,
-data and code sharing, reporting guidelines), the default, to
-method-specific reporting (draft profiles, on hold). The rules live in
-plain YAML files, so you can read, cite and change them without changing
-the code.
+MethodTrace is a rule-based tool for meta-research on how research papers
+report their practices and methods. It searches papers (PDF or JATS XML)
+for wording that reports an item and lists the sentences it found. The
+default profile looks for transparency statements (competing interests,
+funding, registration, data and code sharing, reporting guidelines);
+draft profiles for method-specific reporting are on hold. The rules are
+patterns in YAML files, so you can read, cite and change them without
+changing the code.
 
 > **Status (release 0.2.1): experimental. Performance on new papers has
 > not been measured yet.** Until the accuracy is measured on new papers,
@@ -17,8 +18,9 @@ the code.
 > included, against the evidence sentences. "No hit" does not mean "not
 > reported".
 > The transparency profile (the default) has so far been tuned on a
-> development sample only; a blind sample of 2025 papers is being
-> labelled. How the corrected rates (`methodtrace map --reference`) behave on
+> development sample only, papers of 2023 from PubMed Central (mostly
+> biomedical and life sciences); how it does on papers of other fields is
+> not known. A blind sample of 2025 papers is being labelled. How the corrected rates (`methodtrace map --reference`) behave on
 > that development sample:
 > [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md)
 > (optimistic numbers). The formulas, the finite-sample adjustments and
@@ -47,34 +49,39 @@ the code.
   close to it (the Methods after the Discussion, other names for the
   Methods heading, numbered sections, front- and back-matter
   statements). It parses PDFs and JATS XML into parts, sections,
-  sentences, captions and tables, so a YAML profile can search the
-  parts that matter: the whole paper for transparency disclosures, the
+  sentences, captions and tables, so a YAML profile can search chosen
+  parts: the whole paper for transparency disclosures, the
   Methods for thematic synthesis, the whole paper with its tables (and
   the supplements, with `--supplements`) for GRADE-CERQual. Papers
   without IMRaD-like sections (essays, commentaries, books, reports with
   their own layout) are not supported; for them the parts are guessed
   badly and the results should not be used.
-- **PDF parsing checked against JATS XML.** PubMed Central articles come
+- **PDF parsing compared with JATS XML.** PubMed Central articles come
   as both tagged XML and PDF. MethodTrace's PDF layout and section rules
-  (headings by font, run-in headings, tables, figures, margin notes) are
-  tested and refined against the XML of the same papers
-  (`evaluation/structure_vs_xml.py`), so the PDF reader also works on
-  its own as a deterministic extractor (`batch --sentences`, `--tables`).
-- **Built as an imperfect surrogate.** Perfect accuracy on single papers
-  is not the goal. MethodTrace treats its 1 / 0 outputs as imperfect
-  surrogates whose errors are measured against a hand-judged sample and
-  corrected statistically: prediction-powered inference
-  (`map --reference`), Rogan-Gladen (`map --accuracy`), or the input for
-  design-based supervised learning (`map --dsl`).
-- **Why rules rather than an LLM.** An LLM is better at open-ended
-  interpretation and implicit context; MethodTrace does a different job.
-  It runs locally in under half a second per PDF, with no API cost and
-  no text sent to outside servers (important for publisher PDFs under
-  restricted licences). It gives the same output on every run for a
-  given `tool_version` and `profile_version` (and, for PDFs, the same
-  pypdfium2 and pypdf releases), and every rule is set out in a readable rule
-  book: a fast, reproducible surrogate whose errors are corrected rather
-  than ignored.
+  (headings by font, run-in headings, tables, figures, margin notes) were
+  written by comparing the two on the same papers
+  (`evaluation/structure_vs_xml.py`). The running text mostly agrees;
+  where parts begin and end, back matter and table cells agree less well
+  ([docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)).
+  Use the XML when there is one.
+- **An imperfect stand-in for a person's judgement.** The tool makes
+  errors, and a raw rate counts them. To correct a rate you need reference
+  values made by people, on a random sample of the mapped papers
+  (prediction-powered inference, `map --reference`; or the input for
+  design-based supervised learning, `map --dsl`) or on a separate
+  evaluation sample (Rogan-Gladen, `map --accuracy`). The correction is
+  for rates over many papers; it does not make the result of a single
+  paper any better.
+- **Rules, not an LLM.** The rules find only wording that someone wrote
+  a pattern for; they miss unusual wording and do not understand context,
+  where an LLM may do better. MethodTrace has not been compared with LLMs
+  yet, so nothing is claimed about which is more accurate. What rules
+  give: the same output on every run for a given `tool_version` and
+  `profile_version` (and, for PDFs, the same pypdfium2 and pypdf
+  releases); patterns that can be read (in the YAML files and the rule
+  book) when a result needs explaining; and a run on an ordinary computer
+  without a GPU or an API, at about a second per PDF, with no text sent
+  elsewhere.
 
 ## Install
 
@@ -133,8 +140,9 @@ takes the options described below (`methodtrace COMMAND --help`).
 | `cerqual` | `items_cerqual` | draft, on hold; not evaluated | the whole paper but the references, tables included; supplements with `--supplements` (levels and table names) | [rulebook_cerqual.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_cerqual.md) |
 | `target_trial_emulation` | `items_tte` | draft, on hold | Methods; figures and tables cited from the Methods; data / code availability sections | [rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md) |
 
-**Transparency** (the default profile; draft): indicators in the whole paper, for
-any field: a competing-interests statement, funding received,
+**Transparency** (the default profile; draft): indicators in the whole
+paper, not tied to one method or field (though tuned on papers from
+PubMed Central only): a competing-interests statement, funding received,
 registration, data shared, code shared, and a reporting guideline
 followed, each about the paper's own study. It reads the back matter
 and the statements kept in the front matter of the XML (funding,
@@ -149,8 +157,9 @@ The two profiles for qualitative evidence syntheses that follow are **on
 hold**. Whether their items are the right ones, and what counts as
 reporting them, is a question for qualitative methodologists; until it is
 settled their items may change and their counts should not be read as
-measures of good reporting. They are kept because they work, and as
-examples of what a profile can do.
+measures of good reporting. They stay in the
+package because they can still be run, and as examples of how a profile is
+written.
 
 **Thematic synthesis** (Thomas & Harden 2008; on hold): how qualitative evidence
 syntheses that use thematic synthesis report their methods (tools and
@@ -225,16 +234,17 @@ checked like any other.
 
 ## What it can do now
 
-What the reader and the matcher can do; the examples of words (tools,
+What the reader and the matcher try to do; each step can go wrong, and
+how often has not been measured on new papers. The examples of words (tools,
 stages, checking) come from the thematic synthesis profile, which uses
 most of these options.
 
 - Read the text of one paper and split it into sentences: a PDF (with page
   numbers) or a JATS XML file (as from PubMed Central; sections come from
-  the XML, so no guessing)
+  the XML's own tags)
 - Search the sentences with a YAML profile: tools, guidelines, citations,
-  outputs, and the stages of the method (described in any words, and,
-  as separate items, named in the original words of Thomas & Harden:
+  outputs, and the stages of the method (in the wordings the profile
+  lists, and, as separate items, named in the original words of Thomas & Harden:
   "line-by-line coding", "descriptive themes", "analytical themes")
 - Suggest what each tool was used for (reference management, screening,
   data extraction, quality appraisal, analysis, record keeping such as an
@@ -257,11 +267,11 @@ most of these options.
 - Keep two sentences before and after each hit as context
 - Find the part (Introduction, Methods, ...) and section of each sentence
   from lines that look like headings, numbered ("2 | METHODS") or not
-- In PDFs, find tables, figures and their captions from the layout of the
+- In PDFs, look for tables, figures and their captions from the layout of the
   page (character boxes, sizes, drawings) and take them out of the
   running text, as in XML: table rows and text inside figures go to
-  `tables_figures` under their caption, so a table of included studies
-  gives no Methods hits, and a figure cited from the Methods is kept
+  `tables_figures` under their caption, so that a table of included
+  studies gives no Methods hits, and a figure cited from the Methods is kept
 - In PDFs, use fonts to tell headings from text: a numbered list item or
   the start of a sentence set in the running-text font is not a heading,
   and a heading over two lines is joined
@@ -413,8 +423,9 @@ The output folder gets:
   a profile can also ask for ruled tables without one (below).
   `run.py --tables CELLS.csv` does the same for one paper.
 
-  How well PDF tables are rebuilt was measured against the XML of the
-  same 44 papers (`evaluation/tables_vs_xml.py`): 128 of 130 tables
+  How well PDF tables are rebuilt was compared with the XML of the same
+  44 papers (`evaluation/tables_vs_xml.py`; optimistic numbers, since the
+  rules were revised on these papers): 128 of 130 tables
   found; of the XML body cells in them, 82% have a PDF cell with the
   same text and 65% also have the same column heading and row label;
   8% are inside a larger PDF cell (cells or rows joined). Tables whose
@@ -629,9 +640,12 @@ Four ways to get a rate, from the least to the most input:
 Which one to report:
 
 - **PPI++** (`--reference`): the usual choice, when a person can judge a
-  random sample of the mapped papers themselves. It assumes nothing
-  about Se and Sp, and its interval is valid however good or bad the
-  tool is on that item. With a sample drawn within groups (for example
+  random sample of the mapped papers themselves. It does not need Se and
+  Sp and does not assume that the tool is good, but it does need the
+  judged papers to be a random sample and the person's values to be
+  right. Its interval is approximate (see below), and with a poor tool or
+  a rare item it is little or no narrower than that of the judged papers
+  alone. With a sample drawn within groups (for example
   the same number of papers per year), add `--strata COLUMN`.
 - **Rogan-Gladen** (`--accuracy`): when no random sample of the mapped
   papers is judged, but Se and Sp were measured on another evaluation
@@ -827,33 +841,32 @@ often each item's 1 / 0 agrees with a person who read the paper.
   them: whether an item's 1 / 0 may be used for single papers depends on
   the use. A few items are always decided by a person
   (`person_decides`): the tool only shows the evidence.
-- **Correction.** The rates of a map are corrected with a random sample
-  of the mapped papers judged by a person (PPI++), which holds whatever
-  the tool's accuracy. Without such a sample they can be corrected for
+- **Correction.** The rates of a map can be corrected with a random
+  sample of the mapped papers judged by a person (PPI++), which does not
+  rest on the tool being accurate. Without such a sample they can be corrected for
   the measured Se and Sp (Rogan-Gladen). Details under "The map" above.
 - **Tuning and evaluation papers are kept apart.** The transparency
-  rules were developed on a sample of 1000 open access papers of 2023,
-  so the numbers on those papers are optimistic. The evaluation is on a
+  rules were developed on a sample of 1000 open access papers of 2023
+  (labels made for another tool, rtransparency, whose definitions differ
+  from ours in places), so the numbers on those papers are optimistic. The evaluation is on a
   blind sample of 2025 papers, being labelled now: the tool is not run on
-  them before the labels are complete. The results will be published with that evaluation; until
-  then no accuracy is claimed. The thematic synthesis rules were written
+  them before the labels are complete. The results will be published with
+  that evaluation; until then no accuracy is claimed. The thematic synthesis rules were written
   on 145 annotated papers from 2010-2020 (two rounds with a frozen tool,
   after which the rules were revised on those papers too), so there is no
   accuracy to report for them either.
-- **PDF reading is checked against XML.** Papers in PubMed Central's
+- **PDF reading is compared with XML.** Papers in PubMed Central's
   open access subset come as both XML (with tagged sections) and PDF. On
-  such papers the XML stands in for the answer, like labelled data in
-  supervised learning, except that the rules are written and changed by
-  hand: the PDF reader's text, parts and sentences are compared with the
+  such papers the XML stands in for the answer: the PDF reader's text, parts and sentences are compared with the
   XML reader's (`evaluation/structure_vs_xml.py`), the PDF rules are
-  changed where they disagree, and the effect is measured on papers kept
-  apart for the purpose. This is done on qualitative evidence syntheses
+  changed where they disagree. This was done on qualitative evidence syntheses
   (thematic synthesis), studies that emulate a target trial, and a
-  sample of 1000 open access papers of 2023 from all fields. How well
+  sample of 1000 open access papers of 2023 in PubMed Central. How well
   the PDF reader agrees with the XML on that sample (text, parts,
   headings, table cells and the transparency items):
   [docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)
-  (optimistic numbers: the rules were developed on these papers). How
+  (optimistic numbers: the rules were developed on these papers, and
+  agreement will be lower on new ones). How
   well PDF reading works on PDFs of journals that are not in PubMed
   Central has not been measured.
 

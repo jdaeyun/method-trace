@@ -97,19 +97,39 @@ def ppi_mean(labelled, unlabelled):
     return ppi_counts(labelled, sum(unlabelled), len(unlabelled))
 
 
-def ppi_counts(labelled, ones, big_n):
+def _tuning(cov, var_f, n, big_n, w):
+    """lam (power tuning) for the weighted mean of strata (lists with one
+    value per stratum; w = weights): the one value, for all strata, that
+    makes the variance of the weighted mean smallest, kept within 0 and 1:
+
+        sum W^2 cov(reference, tool) / n
+        / sum W^2 (1 / n + 1 / N) var(tool)
+
+    With one stratum it is the lam of PPI++. Strata with no unjudged
+    paper do not count (their estimate is the sample's own)."""
+    use = [h for h in range(len(w)) if big_n[h]]
+    top = sum(w[h] ** 2 * cov[h] / n[h] for h in use)
+    bottom = sum(w[h] ** 2 * (1 / n[h] + 1 / big_n[h]) * var_f[h] for h in use)
+    return _clip(top / bottom) if bottom > 0 else 0.0
+
+
+def ppi_counts(labelled, ones, big_n, lam=None, weight=1.0):
     """ppi_mean with the unjudged papers given as counts: the tool found
-    the item in ones of big_n papers."""
+    the item in ones of big_n papers. For a stratum (ppi_stratified): lam
+    = the common lam of the strata, weight = the stratum's share of the
+    papers, by which its small-sample term is multiplied."""
     n = len(labelled)
     if n < MIN_LABELLED:
         return None
     y = [float(a) for a, _ in labelled]
     f_l = [float(b) for _, b in labelled]
-    lam = var_f = var_u = mean_u = 0.0
-    if big_n:
+    var_u = mean_u = 0.0
+    if not big_n:
+        lam = 0.0
+    else:
         var_f = _var01(sum(f_l) + ones, n + big_n)
-        lam = _cov(y, f_l) / ((1 + n / big_n) * var_f) if var_f > 0 else 0.0
-        lam = min(1.0, max(0.0, lam))
+        if lam is None:
+            lam = _tuning([_cov(y, f_l)], [var_f], [n], [big_n], [1.0])
         mean_u = ones / big_n
         # one unjudged paper has no variance of its own: use that of all
         # the tool's values (as for lam)
@@ -121,7 +141,7 @@ def ppi_counts(labelled, ones, big_n):
     # papers with it) is badly estimated, and is 0 when all are equal:
     # what the sample has not shown is not known to be absent. PSEUDO / n^2
     # is always added (see PSEUDO)
-    small = PSEUDO / (n * n)
+    small = PSEUDO * weight / (n * n)
     var = (lam * lam * var_u / big_n if big_n else 0.0) + _var(rect) / n + small
     sample, sample_var = _mean(y), _var(y) / n + small
     half, s_half = Z * math.sqrt(var), Z * math.sqrt(sample_var)
@@ -137,8 +157,8 @@ def ppi_counts(labelled, ones, big_n):
 def ppi_stratified(strata):
     """PPI++ rate when the judged papers were drawn by strata (e.g. the
     same number per year): strata = [(labelled, unlabelled)], one pair
-    per stratum. Each stratum gets its own PPI++ estimate (ppi_mean) and
-    the rate is their mean weighted by the stratum's share of the papers,
+    per stratum. Each stratum is corrected by its own judged papers and
+    the rate is the strata's mean weighted by their share of the papers,
     W_h = (n_h + N_h) / sum; variance sum W_h^2 var_h. A stratum whose
     papers were drawn with another chance than the rest is so counted
     with its own weight, not with its share of the judged papers.
@@ -146,18 +166,32 @@ def ppi_stratified(strata):
     and 1 (raw_rate), so that the errors of small strata near 0 or 1 can
     cancel; only the total is kept within 0 and 1 (clamped says so).
     A stratum with no paper (all its papers unread) has weight 0 and is
-    left out; with one stratum left, the result is ppi_mean's. Returns
-    the dict of ppi_mean (lam is None: one per stratum) plus strata, or None
-    when a stratum has fewer than MIN_LABELLED judged papers."""
+    left out; with one stratum left, the result is ppi_mean's.
+
+    lam is one value for all strata (_tuning). Estimated in each stratum
+    from its few judged papers, it would give each stratum's estimate a
+    small bias, in the same direction in all of them, which does not
+    average out over many strata. The small-sample term is that of one
+    sample spread over the strata, sum W_h x (W_h / n_h)^2 x PSEUDO (2 /
+    n^2 when the judged papers are spread as the papers are), not one
+    whole term per stratum, which would grow with their number.
+
+    Returns the dict of ppi_mean plus strata, or None when a stratum has
+    fewer than MIN_LABELLED judged papers."""
     strata = [(lab, unlab) for lab, unlab in strata if lab or unlab]
     if len(strata) == 1:
         return ppi_mean(*strata[0])
-    ests = [ppi_mean(lab, unlab) for lab, unlab in strata]
-    if not ests or any(e is None for e in ests):
+    if not strata or any(len(lab) < MIN_LABELLED for lab, _ in strata):
         return None
     sizes = [len(lab) + len(unlab) for lab, unlab in strata]
     total = sum(sizes)
     w = [s / total for s in sizes]
+    lam = _tuning([_cov(*zip(*lab)) for lab, _ in strata],
+                  [_var01(sum(f for _, f in lab) + sum(unlab), s)
+                   for (lab, unlab), s in zip(strata, sizes)],
+                  [len(lab) for lab, _ in strata], [len(unlab) for _, unlab in strata], w)
+    ests = [ppi_counts(lab, sum(unlab), len(unlab), lam, wi)
+            for (lab, unlab), wi in zip(strata, w)]
     rate = sum(wi * e["raw_rate"] for wi, e in zip(w, ests))
     var = sum(wi * wi * e["var"] for wi, e in zip(w, ests))
     sample = sum(wi * e["sample_rate"] for wi, e in zip(w, ests))
@@ -165,7 +199,7 @@ def ppi_stratified(strata):
     half, s_half = Z * math.sqrt(var), Z * math.sqrt(sample_var)
     return dict(rate=_clip(rate), raw_rate=rate, ci_low=_clip(rate - half),
                 ci_high=_clip(rate + half), var=var, sample_var=sample_var,
-                clamped=not 0.0 <= rate <= 1.0, lam=None,
+                clamped=not 0.0 <= rate <= 1.0, lam=lam,
                 n=sum(e["n"] for e in ests), N=sum(e["N"] for e in ests),
                 sample_rate=sample, sample_ci_low=_clip(sample - s_half),
                 sample_ci_high=_clip(sample + s_half),
@@ -210,15 +244,11 @@ _PAIR_PSEUDO = [[PSEUDO, 0, PSEUDO / 2], [0, PSEUDO, PSEUDO / 2],
                 [PSEUDO / 2, PSEUDO / 2, PSEUDO]]
 
 
-def _pair_means(labelled, unlabelled):
-    """PPI++ estimates of (rate of a, rate of b, share with both) and
-    their covariance matrix, each mean with its own lambda (the one of
-    ppi_counts); None with fewer than MIN_LABELLED judged papers.
-    labelled: [(reference a, reference b, tool a, tool b)]; unlabelled:
-    [(tool a, tool b)]."""
+def _pair_moments(labelled, unlabelled):
+    """What _pair_means needs of a stratum: means and covariances of (a,
+    b, both) by reference and by tool. labelled: [(reference a, reference
+    b, tool a, tool b)]; unlabelled: [(tool a, tool b)]."""
     n, big_n = len(labelled), len(unlabelled)
-    if n < MIN_LABELLED:
-        return None
     lab, unl = [0] * 16, [0] * 16
     for ya, yb, fa, fb in labelled:
         lab[8 * ya + 4 * yb + 2 * fa + fb] += 1
@@ -228,18 +258,37 @@ def _pair_means(labelled, unlabelled):
         return sum(c * x[j] for c, x in zip(cells, xs)) / m
     yy, yf, ff = (_cov_counts(lab, x, y) for x, y in ((_REF, _REF), (_REF, _TOOL),
                                                       (_TOOL, _TOOL)))
-    lam, mean_u, uu = [0.0] * 3, [0.0] * 3, [[0.0] * 3 for _ in range(3)]
-    if big_n:
-        every = _cov_counts([a + b for a, b in zip(lab, unl)], _TOOL, _TOOL)
-        lam = [_clip(yf[j][j] / ((1 + n / big_n) * every[j][j])) if every[j][j] > 0 else 0.0
-               for j in range(3)]
-        mean_u = [mean(unl, _TOOL, j, big_n) for j in range(3)]
-        uu = _cov_counts(unl, _TOOL, _TOOL) if big_n >= 2 else every
-    est = [lam[j] * mean_u[j] + mean(lab, _REF, j, n) - lam[j] * mean(lab, _TOOL, j, n)
-           for j in range(3)]
-    cov = [[(lam[j] * lam[k] * uu[j][k] / big_n if big_n else 0.0)
-            + (yy[j][k] - lam[k] * yf[j][k] - lam[j] * yf[k][j] + lam[j] * lam[k] * ff[j][k]) / n
-            + _PAIR_PSEUDO[j][k] / (n * n) for k in range(3)] for j in range(3)]
+    every = _cov_counts([a + b for a, b in zip(lab, unl)], _TOOL, _TOOL)
+    return dict(n=n, N=big_n, yy=yy, yf=yf, ff=ff, every=every,
+                uu=_cov_counts(unl, _TOOL, _TOOL) if big_n >= 2 else every,
+                mean_y=[mean(lab, _REF, j, n) for j in range(3)],
+                mean_f=[mean(lab, _TOOL, j, n) for j in range(3)],
+                mean_u=[mean(unl, _TOOL, j, big_n) if big_n else 0.0 for j in range(3)])
+
+
+def _pair_means(strata):
+    """PPI++ estimates of (rate of a, rate of b, share with both) and
+    their covariance matrix over the strata (see _pair_moments): weights,
+    lam (one per mean, for all strata) and small-sample term as in
+    ppi_stratified."""
+    ms = [_pair_moments(lab, unlab) for lab, unlab in strata]
+    total = sum(m["n"] + m["N"] for m in ms)
+    w = [(m["n"] + m["N"]) / total for m in ms]
+    common = [_tuning([m["yf"][j][j] for m in ms], [m["every"][j][j] for m in ms],
+                      [m["n"] for m in ms], [m["N"] for m in ms], w) for j in range(3)]
+    est, cov = [0.0] * 3, [[0.0] * 3 for _ in range(3)]
+    for wi, m in zip(w, ms):
+        n, big_n = m["n"], m["N"]
+        lam = common if big_n else [0.0] * 3
+        yy, yf, ff, uu = m["yy"], m["yf"], m["ff"], m["uu"]
+        for j in range(3):
+            est[j] += wi * (lam[j] * (m["mean_u"][j] - m["mean_f"][j]) + m["mean_y"][j])
+            for k in range(3):
+                cov[j][k] += wi * wi * (
+                    (lam[j] * lam[k] * uu[j][k] / big_n if big_n else 0.0)
+                    + (yy[j][k] - lam[k] * yf[j][k] - lam[j] * yf[k][j]
+                       + lam[j] * lam[k] * ff[j][k]) / n
+                    + wi * _PAIR_PSEUDO[j][k] / (n * n))
     return est, cov
 
 
@@ -260,7 +309,7 @@ def _ratio_interval(top, bottom, v_top, v_bottom, cov):
 
 def ppi_pair(strata):
     """PPI++ co-occurrence of two items a and b. strata: [(labelled,
-    unlabelled)] as in _pair_means, one pair per stratum (one in all for a
+    unlabelled)] as in _pair_moments, one pair per stratum (one in all for a
     simple random sample). The rates of a and b and the share of papers
     with both are PPI++ means (share_both is ppi_mean of the product of
     the two values); strata are weighted as in ppi_stratified. From them:
@@ -278,14 +327,9 @@ def ppi_pair(strata):
     with rate 0 or 1), or None when a stratum has fewer than MIN_LABELLED
     judged papers."""
     strata = [(lab, unlab) for lab, unlab in strata if lab or unlab]
-    parts = [_pair_means(lab, unlab) for lab, unlab in strata]
-    if not parts or any(p is None for p in parts):
+    if not strata or any(len(lab) < MIN_LABELLED for lab, _ in strata):
         return None
-    sizes = [len(lab) + len(unlab) for lab, unlab in strata]
-    w = [s / sum(sizes) for s in sizes]
-    raw = [sum(wi * p[0][j] for wi, p in zip(w, parts)) for j in range(3)]
-    v = [[sum(wi * wi * p[1][j][k] for wi, p in zip(w, parts)) for k in range(3)]
-         for j in range(3)]
+    raw, v = _pair_means(strata)
     a, b = _clip(raw[0]), _clip(raw[1])
     both = min(a, b, max(0.0, a + b - 1, raw[2]))
     half = Z * math.sqrt(v[2][2])
@@ -318,7 +362,7 @@ def ppi_pair(strata):
 
 
 def split_pairs(pids, rows_by_id, a, b, reference):
-    """(labelled, unlabelled) of _pair_means for the columns a and b over
+    """(labelled, unlabelled) of _pair_moments for the columns a and b over
     the papers pids, as split_values: a paper needs both reference values
     to count as judged, and both tool values to count at all."""
     labelled, unlabelled = [], []

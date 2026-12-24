@@ -228,16 +228,37 @@ In the coverage simulation ([ppi_coverage.md](ppi_coverage.md)), this bias is ro
 When judged papers were sampled independently within strata $`h = 1, \dots, H`$ (for example, equal numbers per publication year) with different sampling fractions, pooling them in `ppi_mean` would weight each stratum by its judged share rather than its corpus share. With `--strata COLUMN`:
 - Empty strata (all papers unread, $`n_h + N_h = 0`$) have weight $`0`$ and are dropped. If only one stratum remains (for example, inside a `--by` subgroup that matches the stratification column), `ppi_mean` is called directly.
 - Every remaining stratum must have $`n_h \ge \text{MIN\_LABELLED} = 10`$; otherwise no stratified PPI rate is returned.
-- Each stratum gets its own `ppi_mean` estimate $`\hat{\theta}_h^{\text{raw}}`$ (unclipped) and variance $`\widehat{V}_h`$, combined with corpus-share weights $`W_h = (n_h + N_h) / \sum_{j=1}^H (n_j + N_j)`$:
+- Each stratum is corrected by its own judged papers, with one $`\hat{\lambda}`$ for all strata, and the strata are combined with corpus-share weights $`W_h = (n_h + N_h) / \sum_{j=1}^H (n_j + N_j)`$:
 
 ```math
-\hat{\theta}_{\text{strat}} = \mathrm{clip}_{[0, 1]}\!\left(\sum_{h=1}^H W_h\,\hat{\theta}_h^{\text{raw}}\right), \qquad \widehat{V}_{\text{strat}} = \sum_{h=1}^H W_h^2\,\widehat{V}_h, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta}_{\text{strat}} \pm z\sqrt{\widehat{V}_{\text{strat}}}\bigr).
+\hat{\theta}_h = \hat{\lambda}\,\bar{f}_{U,h} + \frac{1}{n_h}\sum_{i \in L_h}(y_i - \hat{\lambda} f_i), \qquad \hat{\theta}_{\text{strat}} = \mathrm{clip}_{[0, 1]}\!\left(\sum_{h=1}^H W_h\,\hat{\theta}_h\right),
 ```
 
+```math
+\widehat{V}_{\text{strat}} = \sum_{h=1}^H W_h^2 \left(\hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_{U_h}(f)}{N_h} + \frac{\widehat{\mathrm{Var}}_{L_h}(y - \hat{\lambda} f)}{n_h}\right) + 2\sum_{h=1}^H \frac{W_h^3}{n_h^2}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta}_{\text{strat}} \pm z\sqrt{\widehat{V}_{\text{strat}}}\bigr).
+```
+
+  The common weight minimises the variance of the weighted mean:
+
+```math
+\hat{\lambda} = \mathrm{clip}_{[0, 1]}\!\left(\frac{\sum_h W_h^2\,\widehat{\mathrm{Cov}}_{L_h}(y, f) / n_h}{\sum_h W_h^2\,(1/n_h + 1/N_h)\,\widehat{\mathrm{Var}}_{L_h \cup U_h}(f)}\right)
+```
+
+  (strata with $`N_h = 0`$ are left out of the sums and keep their sample rate). With $`H = 1`$ all of this is `ppi_mean`.
+
 **MethodTrace finite-sample adjustments for stratified PPI:**
-- *Unclipped stratum averaging*: strata are averaged using their unclipped `raw_rate` and clipped only once at the total. Clipping each small stratum first would truncate negative errors at $`0`$ (or positive errors at $`1`$) without truncating errors of the opposite sign, creating cumulative boundary bias across many strata.
-- *Small-sample term*: each $`\widehat{V}_h`$ includes its own $`2/n_h^2`$, so a stratum in which no judged paper (or every one) has the item, or in which the tool and the reference always agree, still adds to the uncertainty.
+- *Small-sample term that does not grow with the number of strata*: a term of $`2/n_h^2`$ in every stratum adds up to $`2\sum_h W_h^2/n_h^2`$, which is $`2H/n^2`$ for $`n`$ judged papers in $`H`$ equal strata: the same $`n`$ papers would be charged $`H`$ times for the same uncertainty. The idea of the term is about two more disagreements in the whole sample. One that falls in stratum $`h`$ moves the estimate by $`W_h/n_h`$ and so adds $`(W_h/n_h)^2`$ to the variance; two of them, falling in the strata in proportion to $`W_h`$, add $`2\sum_h W_h (W_h/n_h)^2`$. This is exactly $`2/n^2`$ when the judged papers are spread as the papers are ($`n_h = W_h n`$), whatever $`H`$ is, and more when a large stratum has few judged papers.
+- *One $`\hat{\lambda}`$ for all strata*: the finite-sample bias above comes from estimating $`\hat{\lambda}`$ on few judged papers. With a $`\hat{\lambda}_h`$ for each stratum it has the order of $`1/n_h`$, often the same sign in every stratum, and does not average out, while the standard error shrinks as strata are added. With a term of $`2/n_h^2`$ per stratum this bias is hidden by the width; with the smaller term alone, and $`\hat{\lambda}_h`$ per stratum, coverage fell to 4% in the worst setting of a first simulation (15 strata; 960 settings). The common $`\hat{\lambda}`$ is estimated from all judged papers, so its bias shrinks as strata are added. It leaves the estimator valid when the tool's error differs between strata, since the rectifier $`y - \hat{\lambda} f`$ is still averaged within each stratum; the price is efficiency, if the best weights of the strata differ much.
+- *Unclipped stratum averaging*: the strata's estimates are averaged unclipped and clipped only once at the total. Clipping each small stratum first would truncate negative errors at $`0`$ (or positive errors at $`1`$) without truncating errors of the opposite sign, creating cumulative boundary bias across many strata.
 - *Weights taken as known*: $`W_h`$ are the strata's shares of the mapped papers. For the broader literature they are estimates themselves; the variance that adds, $`\sum_h W_h(\theta_h - \theta)^2 / \sum_h (n_h + N_h)`$, is left out. It is negligible for a corpus of thousands of papers.
+- *How well it works*: a simulation over 3,072 settings ($`H`$ 2 to 15; $`n_h`$ 10 to 40; about 100 or 2,000 unjudged papers per stratum; equal strata, uneven strata, one large stratum, one stratum judged four times as much; rates equal or rising over the strata; the tool good, poor, or different between strata; 2,000 samples each). For the rates (table), the interval was also never wider on average than that of the judged sample alone. The standard error of the estimate was up to 1.4 times that with a $`\hat{\lambda}_h`$ per stratum, in settings where the tool is much worse in one stratum. For the co-occurrence measures and the group differences computed with the same strata the lowest coverage was 0.93 (share with both), 0.94 (conditional shares), 0.94 ($`\phi`$) and 0.94 (differences). The form was chosen with simulations of this kind, so they are not an independent check of it.
+
+  | Strata | Lowest coverage, term per stratum and $`\hat{\lambda}_h`$ | Lowest coverage, this method | Mean width, this method / the other |
+  |---|---|---|---|
+  | 2 | 0.955 | 0.945 | 0.91 |
+  | 5 | 0.961 | 0.946 | 0.76 |
+  | 10 | 0.957 | 0.938 | 0.68 |
+  | 15 | 0.921 | 0.938 | 0.65 |
 
 ### Group differences with PPI++ (`ppi_difference`, `differences_ppi.csv`)
 With `--reference` and `--by`, each group $`g \ge 1`$ is compared with the first group $`g = 0`$. Each group has its own estimate (`ppi_mean`, or `ppi_stratified` with `--strata`) from its own judged and unjudged papers. The groups have no paper in common, so the variances add:
@@ -247,7 +268,7 @@ With `--reference` and `--by`, each group $`g \ge 1`$ is compared with the first
 ```
 
 - The unclipped estimates are used, as for strata; when a group's rate was clipped, the difference can differ from that of the two rates shown (noted).
-- Each $`\widehat{V}`$ has its own $`2/n^2`$. A group with fewer than `MIN_LABELLED` judged papers gives no difference; the note names it.
+- Each $`\widehat{V}`$ has its own small-sample term. A group with fewer than `MIN_LABELLED` judged papers gives no difference; the note names it.
 - Nothing is assumed about the tool's error being the same in the groups, unlike `differences.csv` (Section 3): if the tool misses more in older papers, each group's own judged papers correct for it. The price is width: every group needs enough judged papers of its own.
 - In a simulation over 120 settings (10 to 150 judged and 100 or 1,500 unjudged papers per group; rates 0.03 to 0.97; the tool's error equal or different in the two groups; 1,500 samples each) the 95% interval held the true difference in 99% of the samples on average and in no setting in less than 94.8% (with few judged papers it is wider than it needs to be).
 
@@ -271,7 +292,7 @@ For two items $`A`$ and $`B`$ let $`y^{AB} = y^A y^B`$ and $`f^{AB} = f^A f^B`$ 
 \widehat{\Sigma}_{jk} = \hat{\lambda}_j\hat{\lambda}_k\frac{\widehat{\mathrm{Cov}}_U(f^j, f^k)}{N} + \frac{\widehat{\mathrm{Cov}}_L(y^j - \hat{\lambda}_j f^j,\; y^k - \hat{\lambda}_k f^k)}{n} + \frac{K_{jk}}{n^2}, \qquad K = \begin{pmatrix} 2 & 0 & 1 \\ 0 & 2 & 1 \\ 1 & 1 & 2 \end{pmatrix}.
 ```
 
-With `--strata`, means and covariances are combined with the weights $`W_h`$ and $`W_h^2`$ as in `ppi_stratified`.
+With `--strata`, means and covariances are combined with the weights $`W_h`$ and $`W_h^2`$ as in `ppi_stratified`: one $`\hat{\lambda}_j`$ per mean for all strata, and the last term becomes $`K_{jk}\sum_h W_h^3/n_h^2`$.
 
 **The term $`K / n^2`$ is ours.** Its diagonal is the $`2/n^2`$ of the single rates. The covariance of 1 between "both" and each item says that half of the added disagreements on "both" are disagreements on that item too; with 0 there the intervals of $`\phi`$ were wider than needed, and without the term they held the true value in as few as 25% of the samples.
 

@@ -543,24 +543,34 @@ check("dsl: a column with no yes / no gets an empty COL_sample_prob and a note",
 # stratified PPI (review 15): the strata's estimates are weighted before
 # they are kept within 0 and 1. Stratum A's estimate is -0.2 (the tool
 # finds the item in 3 judged papers, 1 right, and in no other paper);
-# stratum B's is 0.3; equal weights give 0.05, not (0 + 0.3) / 2
+# stratum B's is 0.3. With one lam for both, A's is 0.1 - 0.3 lam, below
+# 0, and B's stays 0.3: the mean of the two, not (0 + 0.3) / 2
 from ppi import ppi_mean as _pm, ppi_stratified as _ps  # noqa: E402
 _a = ([(1, 1)] + [(0, 1)] * 2 + [(0, 0)] * 7, [0] * 40)
 _b = ([(1, 1)] * 3 + [(0, 0)] * 7, [1] * 12 + [0] * 28)
 _ea, _eb, _es = _pm(*_a), _pm(*_b), _ps([_a, _b])
 check("ppi strata: weighted before clipping",
       abs(_ea["raw_rate"] + 0.2) < 1e-9 and _ea["rate"] == 0.0
-      and abs(_es["rate"] - (_ea["raw_rate"] + _eb["raw_rate"]) / 2) < 1e-9
-      and not _es["clamped"], (_ea["raw_rate"], _eb["raw_rate"], _es["rate"]))
+      and _es["lam"] > 1 / 3
+      and abs(_es["rate"] - ((0.1 - 0.3 * _es["lam"]) + 0.3) / 2) < 1e-9
+      and not _es["clamped"], (_ea["raw_rate"], _eb["raw_rate"], _es))
 # a stratum with no paper read has weight 0: left out, not "too few judged"
 _one = _ps([_b, ([], [])])
 check("ppi strata: an empty stratum is left out (one left: the plain estimate)",
       _one is not None and _one["rate"] == _eb["rate"] and "strata" not in _one, _one)
-# strata where no judged paper has the item: their variances add up as
-# those of any other stratum
+# the small-sample term does not grow with the number of strata: two
+# equal strata of 50 judged papers get that of one sample of 100
 _z = ([(0, 0)] * 50, [0] * 900)
-check("ppi strata: strata without the item give the interval of 2 / n^2 each",
-      abs(_ps([_z, _z])["ci_high"] - _Z * _m.sqrt(2 * 0.25 * 2 / 2500)) < 1e-9, _ps([_z, _z]))
+check("ppi strata: small-sample term 2 / n^2 for n judged papers in all",
+      abs(_ps([_z, _z])["ci_high"] - _Z * _m.sqrt(2) / 100) < 1e-9
+      and abs(_ps([_z] * 10)["ci_high"] - _Z * _m.sqrt(2) / 500) < 1e-9, _ps([_z, _z]))
+# one lam for all strata; a stratum with every paper judged has no say in
+# it and keeps its own rate
+_all = ([(1, 0)] * 6 + [(0, 0)] * 6, [])
+_e3 = _ps([_b, _all])
+check("ppi strata: a stratum judged in full does not change lam",
+      abs(_e3["lam"] - _eb["lam"]) < 1e-12
+      and abs(_e3["raw_rate"] - (50 * _eb["raw_rate"] + 12 * 0.5) / 62) < 1e-9, _e3)
 # stratified PPI: equal numbers judged in a small and a large stratum
 # with different rates; the pooled estimate leans to the small stratum,
 # the stratified one does not (review 14)
@@ -654,6 +664,11 @@ check("ppi_pair: an item nobody reports: no share given it, no phi",
       and _no_a["a_given_b"] == 0 and _no_a["share_both_ci_high"] > 0, _no_a)
 check("ppi_pair: every paper judged gives the sample's own share",
       abs(ppi_pair([(_l, [])])["share_both"] - sum(x[0] * x[1] for x in _l) / 60) < 1e-9)
+_two = [(_l, _u), (_l[:20], _u[:50])]
+check("ppi_pair: with strata, share of both = ppi_stratified of the product",
+      abs(ppi_pair(_two)["share_both"]
+          - ppi_stratified([([(x[0] * x[1], x[2] * x[3]) for x in lab],
+                             [x[0] * x[1] for x in unl]) for lab, unl in _two])["rate"]) < 1e-9)
 check("ppi_pair: one unjudged paper, and strata with few judged papers",
       ppi_pair([(_l, _u[:1])])["phi"] is not None
       and ppi_pair([(_l, _u), (_l[:5], _u)]) is None)
@@ -741,7 +756,7 @@ with tempfile.TemporaryDirectory() as _d:
     _dsl4 = list(csv.DictReader(open(_d / "o4" / "dsl_input.csv", encoding="utf-8-sig")))
     check("ppi --strata: two strata, rate given, note says so",
           _ppi4["all"]["strata"] == "2" and _ppi4["all"]["ppi_rate"] != ""
-          and "2 strata" in _ppi4["all"]["note"] and _ppi4["all"]["lambda"] == "", _ppi4["all"])
+          and "2 strata" in _ppi4["all"]["note"] and _ppi4["all"]["lambda"] != "", _ppi4["all"])
     check("dsl --strata: sample_prob of each year",
           {d["year"]: d["sample_prob"] for d in _dsl4} == {"2020": "0.333333", "2021": "0.333333"}
           or {d["year"]: round(float(d["sample_prob"]), 6) for d in _dsl4}

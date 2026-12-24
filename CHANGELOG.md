@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- README: claims toned down to what has been shown. The transparency
+  profile was tuned on PubMed Central papers, not on papers of any field;
+  the speed is about a second per PDF (it said under half a second); the
+  comparison with LLMs says that none has been made; corrections need a
+  person's judged sample, and their limits are named.
 - The profiles for qualitative evidence syntheses (`thematic_synthesis`,
   `cerqual`) are on hold: their items need the view of qualitative
   methodologists before an evaluation makes sense. They stay in the
@@ -32,6 +37,13 @@ versions.
     PPI++ rate minus the first group's, with a 95% interval; each group
     is corrected by its own judged papers, so the tool's error may
     differ between the groups (docs/statistics.md).
+  - `--strata`: one lambda for all strata and one small-sample term for
+    the whole judged sample. Before, each stratum had its own of both, so
+    the term grew with the number of strata: intervals are now about a
+    third narrower on average with 10 to 15 strata, in simulations that
+    keep the 95% coverage (docs/statistics.md). Rates with `--strata`
+    change a little; without it nothing changes. `lambda` is now filled
+    in with strata too.
   - New `cooccurrence_ppi.csv` (`--reference`; `cooccurrence_by_ppi.csv`
     with `--cooccurrence-by`) and two heat maps: the PPI++ share of papers
     with both items of a pair, the conditional shares and phi, with 95%

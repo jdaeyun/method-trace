@@ -107,7 +107,9 @@ with tempfile.TemporaryDirectory() as tmp:
     stages = sorted(r["item"] for r in rows if r["dimension"] == "stages")
     check("stage 1 found", "Stage 1: line-by-line coding" in stages, stages)
     _, all_rows = run(profile, path, all_parts=True)
-    check("all_parts keeps the others", len(all_rows) > len(rows))
+    check("all_parts keeps the others", {r["part"] for r in all_rows if r not in rows}
+          == {"title", "abstract", "keywords", "introduction", "tables_figures", "results",
+              "back_matter", "references"} and all(r in all_rows for r in rows))
     # searching only the kept sentences (v0.37, for speed) gives the same
     # rows as searching all and filtering afterwards
     from matcher import cited_floats, keep_parts, load_profile as lp  # noqa: E402
@@ -517,8 +519,11 @@ check("numbered titles without sec-type", (_nr["Care homes were visited."], _nr[
 
 # a formula in TeX is read as plain text; text before the first section is the introduction
 from xml_text import tex_text  # noqa: E402
+check("TeX: spaces after a sign are kept, not those that only end a command's name",
+      [tex_text(x) for x in (r"$10 \pm 2$", r"$\alpha = 0.7$", r"$37^\circ C$", r"$5 \mu g$")]
+      == ["10 \u00b1 2", "\u03b1 = 0.7", "37\u00b0C", "5 \u03bcg"])
 check("TeX becomes plain text", tex_text(r"\documentclass[12pt]{minimal} \begin{document}$$I^2 \ge 50\%$$\end{document}")
-      == "I2 \u226550%", tex_text(r"\documentclass[12pt]{minimal} \begin{document}$$I^2 \ge 50\%$$\end{document}"))
+      == "I2 \u2265 50%", tex_text(r"\documentclass[12pt]{minimal} \begin{document}$$I^2 \ge 50\%$$\end{document}"))
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

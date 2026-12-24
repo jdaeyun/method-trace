@@ -140,8 +140,9 @@ def _lost_signs(codes, bad, signs=(), odd_chars=None):
     def char(k):
         return text[k] if 0 <= k < len(text) else ""
     found = 0
-    for k, ch in enumerate(text):
-        if (k not in bad and not (ch and odd_chars[ch])) or k in signs or ch.isspace():
+    odd = {ch for ch in set(text) if ch and odd_chars[ch]}
+    for k in [k for k, ch in enumerate(text) if ch in odd or k in bad]:
+        if k in signs or text[k].isspace():
             continue  # line ends are control characters too
         after = "".join(char(n) for n in range(k + 1, k + 4))
         if SIGNED.match(after) and not char(k - 1).isalpha():

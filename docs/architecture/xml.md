@@ -66,7 +66,7 @@ scripts in [development.md](development.md)).
   "Funding", data-availability -> "Data availability", ...), not under
   "fn-group".
 - A formula in TeX (`<tex-math>`, `tex_text`): only the formula, without
-  the TeX preamble and marks ("I2 ≥50%"); not read beside the same
+  the TeX preamble and marks ("I2 ≥ 50%"); not read beside the same
   formula in MathML.
 - A paper without an "Introduction" heading: as in the PDF reader
   (`pdf_text.mark_unheaded_introduction`).

@@ -208,7 +208,8 @@ def value_rows(lines, cols, size):
     """Lines not spaced apart, cut into rows at the lines of values: a
     line with values in two or more columns after the first (and at least
     half as many as the line with the most, and half of its pieces)
-    starts a row. Not a line that goes on cells of the line above (an
+    starts a row; in a table with one column of values, a line with a
+    value and a text after the first column does. Not a line that goes on cells of the line above (an
     open bracket, "\u00b1" or "to" at their end), nor one without a label
     whose values are all in brackets (an interval under its estimate).
     The other lines belong to the row above, but a line with a label
@@ -233,8 +234,11 @@ def value_rows(lines, cols, size):
                           rest=len(rest), values=len(values),
                           own=not in_brackets and carried < max(1, 0.5 * len(rest))))
     most = max(f["values"] for f in found)
-    starts = [f["own"] and f["values"] >= max(2, 0.5 * most) and f["values"] >= 0.5 * f["rest"]
-              for f in found]
+    # one column of values: a value beside a text that is not in the first
+    # column ("Women | 20" under a label over several rows) starts a row
+    fewest = 2 if most > 1 else 1
+    starts = [f["own"] and f["values"] >= max(fewest, 0.5 * most) and f["values"] >= 0.5 * f["rest"]
+              and f["rest"] >= 2 for f in found]
     # rows with a label and other cells, but not of values: not a table of values
     others = sum(bool(f["label"]) and f["rest"] > 0 and not s for f, s in zip(found, starts))
     if sum(starts) < max(2, others):

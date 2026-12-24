@@ -21,7 +21,10 @@ for n, case in enumerate(cases, 1):
     if ok and "stage" in case:
         ok = all(r["stage"] == case["stage"] for r in rows)
     if ok and "negation" in case:
-        ok = all(r["negation_suspected"] == case["negation"] for r in rows)
+        # true or false for every row, or the items that are negated
+        want = case["negation"]
+        ok = all(r["negation_suspected"] == (r["item"] in want if isinstance(want, list) else want)
+                 for r in rows)
     if ok and "rows" in case:
         ok = len(rows) == case["rows"]
     if ok and "uses" in case:

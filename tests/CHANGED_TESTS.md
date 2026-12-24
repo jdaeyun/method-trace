@@ -1,0 +1,48 @@
+# Changed tests
+
+A test says what the tool should do. When one fails, the code is fixed,
+not the test. This list has every test, test case and measure
+(`evaluation/`, `annotation/compare.py`) that was changed or taken out
+after it was written, with the reason. `python tests/compare_tests.py
+origin/main` finds them and prints the lines to add; a pull request
+fails without them. The rules are in
+[development.md](../docs/architecture/development.md#changing-a-test).
+
+A reason says one of these, and what it rests on:
+
+- **behaviour**: the tool is meant to do something else now; say what,
+  and where it is written down (CHANGELOG.md, docs/).
+- **wrong test**: the expected value or the input was a mistake; say how
+  the right one was found without running the tool (counted by hand, a
+  formula, a definition).
+- **same meaning**: renamed, moved into a helper, stricter.
+
+## Unreleased
+
+- `test_map.py: phi legend: the hatched box follows the scale`: same meaning,
+  stricter: the distance is 80 (one label's width), as `map_svg.py` draws it;
+  the limit was raised from under 80 to under 100 when the test failed at
+  exactly 80.
+- `test_map.py: ppi: one unjudged paper still adds the tool's variance`: same
+  meaning, stricter: it accepted "lambda is 0, or the interval has a width",
+  which is always true; the variance is now worked out in the test from the
+  formula in docs/statistics.md.
+- `test_map.py: dsl --strata: sample_prob of each year`: same meaning,
+  stricter: it accepted the value as text or as a number; one form is left (10
+  judged of 30 papers, 0.333333).
+- `test_pdf_quality.py: letters shifted by three: shifted words counted`: same
+  meaning, stricter: the made-up text has no common English word as it
+  stands, and `shifted_words` is 1.0 by its definition then, not only "at
+  least 1".
+- `test_tables.py: a header on a coloured band ends where the colour ends`:
+  same meaning, stricter: it accepted a header of two rows or of one joined
+  row; the two lines of the header are one heading ("Town (name)"), as in the
+  other header tests.
+- `test_xml.py: all_parts keeps the others`: same meaning, stricter: the parts
+  that are kept are named, instead of "more rows than before".
+- `test_xml.py: TeX becomes plain text`: wrong test: the expected value had
+  been set to what the code gave ("I2 ≥50%"). The formula reads "I2 ≥ 50%";
+  the code was fixed.
+- `test_matcher.py: how the cases are judged`: same meaning, more can be said:
+  `negation` in cases.yaml may name the items that are negated. A case that
+  needed this was taken out in December 2026 when it failed; it is back.

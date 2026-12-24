@@ -14,6 +14,9 @@ for test in sorted(HERE.glob("test_*.py")):
                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     last = (result.stdout.strip().splitlines() or ["(no output)"])[-1]
     print(f"{test.name:24} {last}")
+    for line in result.stdout.splitlines():
+        if line.startswith("skip:"):        # a part that could not run here
+            print("  " + line)
     if result.returncode != 0:
         failed.append(test.name)
         # the failed checks and, if it crashed, the end of its traceback

@@ -1,6 +1,7 @@
 """Test the map script (src/make_map.py) with a made-up paper x item table."""
 import csv
 import random
+import statistics
 import sys
 import tempfile
 from pathlib import Path
@@ -431,7 +432,7 @@ check("a pair with papers '0' (text) is an empty cell",
       "no papers" in heatmap_svg(["a", "b"], [zero], "t"))
 svg = heatmap_svg(["a", "b"], [], "t", measure="phi")
 xs = sorted(float(x) for x in _re.findall(r"<rect x='([\d.]+)' y='[\d.]+' width='14'", svg))
-check("phi legend: the hatched box follows the scale", xs[-1] - xs[-2] < 100, xs[-3:])
+check("phi legend: the hatched box follows the scale", xs[-1] - xs[-2] == 80, xs[-3:])
 
 # a table without paper_id (not a paper x item table) is refused with a message
 with tempfile.TemporaryDirectory() as tmp:
@@ -462,8 +463,12 @@ check("ppi: an estimate below 0 is set to 0 and the interval stays in order",
       _neg["clamped"] and _neg["rate"] == 0.0 and 0.0 <= _neg["ci_low"] <= _neg["ci_high"] <= 1.0,
       _neg)
 _one = ppi_mean(_lab, [1])
+# by hand: lam^2 x the variance of the tool's 21 values / 1, the variance
+# of y - lam f in the judged papers / 20, and 2 / 20^2
+_f1, _r1 = [f for _, f in _lab] + [1], [y - _one["lam"] * f for y, f in _lab]
 check("ppi: one unjudged paper still adds the tool's variance",
-      _one["lam"] == 0.0 or _one["ci_high"] - _one["ci_low"] > 0, _one)
+      _one["lam"] > 0 and abs(_one["var"] - (_one["lam"] ** 2 * statistics.variance(_f1)
+                                             + statistics.variance(_r1) / 20 + 2 / 20 ** 2)) < 1e-12, _one)
 # 2 / n^2 is always added to the variance, so nothing seen in the judged
 # sample is not taken as nothing there: no judged paper with the item,
 # or no disagreement, still gives an interval with a width
@@ -758,9 +763,8 @@ with tempfile.TemporaryDirectory() as _d:
           _ppi4["all"]["strata"] == "2" and _ppi4["all"]["ppi_rate"] != ""
           and "2 strata" in _ppi4["all"]["note"] and _ppi4["all"]["lambda"] != "", _ppi4["all"])
     check("dsl --strata: sample_prob of each year",
-          {d["year"]: d["sample_prob"] for d in _dsl4} == {"2020": "0.333333", "2021": "0.333333"}
-          or {d["year"]: round(float(d["sample_prob"]), 6) for d in _dsl4}
-          == {"2020": 0.333333, "2021": 0.333333}, _dsl4[:2])
+          {(d["year"], round(float(d["sample_prob"]), 6)) for d in _dsl4}
+          == {("2020", 0.333333), ("2021", 0.333333)}, _dsl4[:2])
     try:
         make_map(_d / "t.csv", _d / "o5", papers_path=_d / "p.csv", items_path=None,
                  strata_column="year")

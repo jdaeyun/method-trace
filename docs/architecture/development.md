@@ -106,3 +106,32 @@ checked.
   scripts, examples
   and consistency. The test PDF is made at run time by
   `tests/make_pdf.py`, so no PDF is stored in the repository.
+
+## Changing a test
+
+A test is a goal, written before or beside the code. It is not moved to
+where the code happens to land.
+
+- **A failing test: fix the code.** Also when the test is new and its
+  rule was written a minute ago. If the code cannot do it yet, keep the
+  rule out, or write the case down in `known-limits.md` and in the pull
+  request; do not make the input easier until it passes.
+- **An expected value comes from the definition**, not from the output:
+  counted by hand, a formula, the items file. It is never copied from
+  what the tool printed.
+- **A test changes for two reasons only**: the tool is meant to behave
+  differently (say so in CHANGELOG.md), or the test was wrong (say how
+  the right value was found without the tool). Loosening a condition,
+  taking a case out, and changing an input count as changes.
+- **A check accepts one result** (no "A or B") and can fail; nothing
+  stands after a test file's exit. `tests/test_tests.py` checks this.
+- **A measure is a goal too**: when `structure_vs_xml.py`,
+  `tables_vs_xml.py`, `pdf_vs_xml.py` or `compare.py` counts in another
+  way, the numbers before and after are both measured in the new way,
+  and the report says how much of the change comes from the measure.
+- Every changed test goes in `tests/CHANGED_TESTS.md` with its reason.
+  `tests/compare_tests.py BASE` lists them; the job `changed-tests`
+  fails a pull request that lacks one, and shows the old and the new
+  text in the summary of its run. It cannot tell a good reason from a
+  bad one: that is for the person who merges, so the description of the
+  pull request names the changed tests too.

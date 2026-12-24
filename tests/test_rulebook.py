@@ -165,9 +165,6 @@ from rulebook import code  # noqa: E402
 for text, want in (("a", "`a`"), ("a`b", "`` a`b ``"), ("a``b", "``` a``b ```")):
     check(f"code() fence longer than any backtick run in {text!r}", code(text) == want, code(text))
 
-print(f"{sum(checks)}/{len(checks)} passed")
-sys.exit(0 if all(checks) else 1)
-
 # a single phrase written as a string (phrases.py allows it) is one phrase
 with tempfile.TemporaryDirectory() as tmp:
     data = yaml.safe_load(PROFILE.read_text(encoding="utf-8"))
@@ -193,3 +190,6 @@ try:
 except MethodTraceError as e:
     refused = "does not fit" in str(e)
 check("TTE profile with the thematic synthesis items is refused", refused)
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

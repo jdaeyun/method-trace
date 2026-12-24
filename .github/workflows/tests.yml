@@ -33,6 +33,22 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python tests/run_all.py
 
+  # a pull request may not change a test without saying why
+  # (tests/CHANGED_TESTS.md); the summary of the run shows the old and
+  # the new text of each changed test
+  changed-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2      # the merge commit and main before it
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install PyYAML
+      - run: python tests/compare_tests.py HEAD^1
+
   # the versions the claims rest on: the exact versions of the
   # evaluations (requirements-lock.txt) and the lowest versions allowed
   # by requirements.txt

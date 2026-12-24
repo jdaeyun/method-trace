@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory() as tmp:
                for n in range(40)]
     make_pdf(tmp / "shifted.pdf", [shifted, shifted])
     q = text_quality(tmp / "shifted.pdf")
-    check("letters shifted by three: shifted words counted", q["shifted_words"] >= 1, q)
+    check("letters shifted by three: shifted words counted", q["shifted_words"] == 1.0, q)
     check("shifted text: garbled reason",
           qc_row(tmp / "shifted.pdf")["qc_reasons"].startswith("garbled text (letters shifted"))
     q = text_quality(tmp / "good.pdf")

@@ -84,7 +84,7 @@ changing the code.
   `profile_version` (and, for PDFs, the same pypdfium2 and pypdf
   releases); patterns that can be read (in the YAML files and the rule
   book) when a result needs explaining; and a run on an ordinary computer
-  without a GPU or an API, at about half a second per PDF (100 papers of 11
+  without a GPU or an API, at about 0.4 seconds per PDF (100 papers of 11
   pages on average, one core of a 2.1 GHz server; `--jobs` uses more
   cores), with no text sent elsewhere.
 

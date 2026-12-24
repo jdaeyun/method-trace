@@ -7,6 +7,34 @@ versions.
 
 ## Unreleased
 
+- Tests: a test is no longer changed to fit the code without saying so
+  (December 2026).
+  - The rules are in docs/architecture/development.md ("Changing a
+    test"): a failing test means that the code is fixed; an expected
+    value is never copied from the output; a check accepts one result.
+  - `tests/compare_tests.py BASE` lists every check, input, case and
+    measure that a change alters or takes out. Each needs a reason in
+    `tests/CHANGED_TESTS.md`; the new job `changed-tests` fails a pull
+    request without one and shows the old and the new text.
+  - `tests/test_tests.py`: no check accepts "A or B" or cannot fail, and
+    nothing stands after a test file's exit. It found five checks of
+    `test_rulebook.py` that had never run (they pass).
+  - All earlier changes of tests were looked through. Three tests had
+    been given an easier input or the output as expected value; the first
+    form is back and the code is fixed:
+    - PDF tables: with one column of values, the rows beside a label over
+      several rows ("Sex" beside "Women | 20" and "Men | 21") stay apart;
+    - XML: TeX keeps the space after a sign ("I2 ≥ 50%", not
+      "I2 ≥50%");
+    - PDF: a short line that ends in ".[12]" is a sentence, not a
+      heading.
+    Four checks that accepted two results or a loose limit are exact now,
+    and a case that had been taken out is back.
+- A PDF takes about 13% less time (measured on 100 papers), with the
+  same output: the text object of a character is asked for only where it
+  is needed, a line without special characters is not searched for them,
+  and headings and running headers are worked out once per line.
+  (December 2026)
 - PDF tables, from background colours, rules and repeated headings, each
   tried on its own against the XML of the same papers (December 2026):
   - a header on a coloured band ends where the colour ends, and the edges

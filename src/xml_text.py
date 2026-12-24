@@ -89,13 +89,20 @@ TEX_SIGNS = {"pm": "±", "ge": "≥", "geq": "≥", "geqslant": "≥", "le": "�
              "omega": "ω", "Delta": "Δ", "circ": "°", "infty": "∞"}
 
 
+def _tex_sign(m):
+    sign = TEX_SIGNS.get(m.group(1), " ")
+    return sign + ("" if m.group(3) and (sign.isalpha() or sign == "°") else m.group(2))
+
+
 def tex_text(tex):
     """The formula of a <tex-math> as plain text: "$$I^2 \\ge 50\\%$$" ->
-    "I2 ≥50%"."""
+    "I2 ≥ 50%". The space after a command only ends its name in TeX; it
+    is kept after a relation or operator, and before anything but a
+    letter or digit ("\\alpha = 0.7", but "37^\\circ C" -> "37°C")."""
     body = TEX_BODY.search(tex)
     tex = body.group(1) if body else tex
     tex = re.sub(r"\\[,:;! ]|~", " ", tex)     # spaces
-    tex = re.sub(r"\\([A-Za-z]+)\s?", lambda m: TEX_SIGNS.get(m.group(1), " "), tex)
+    tex = re.sub(r"\\([A-Za-z]+)(\s*)(?=(\w?))", _tex_sign, tex)
     return re.sub(r"\s+", " ", re.sub(r"[\\${}^_]", "", tex)).strip()
 
 

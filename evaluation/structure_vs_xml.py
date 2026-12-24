@@ -15,7 +15,9 @@ out) are aligned
 - text_recall = matched / xml_words (XML text found in the PDF text) and
   text_precision = matched / pdf_words (PDF text that is in the XML);
 - part_agreement: share of the XML words found in the PDF (in a run of
-  NGRAM words, without order) that have the same part in both;
+  NGRAM words, without order) that have the same part in both. A run
+  that stands in the other text more than once agrees when one of its
+  places has the same part;
 - body_recall, body_precision: the same, without order, for the
   running text only (BODY parts by each text's own labels): share of
   XML body words inside a run of NGRAM words that the PDF text also has
@@ -24,8 +26,9 @@ out) are aligned
   are low for them; the body shares say how much running text is lost
   or added;
 - for the parts in PARTS: part_recall_P = XML words of part P found in
-  the PDF with part P (same unordered mapping) / XML words of part P,
-  and part_precision_P = the same / PDF words of part P (found or not);
+  the PDF with part P (without order, as above) / XML words of part P,
+  and part_precision_P = PDF words of part P found in the XML with part
+  P / PDF words of part P (found or not);
 - methods_xml, methods_pdf: whether each text has a methods part;
 - sentence_f1: sentence ends at the same matched word (F1 over the ends
   inside matched blocks, body parts of the XML only: table rows and
@@ -104,6 +107,22 @@ def covered(tokens, parts, other):
     return sum(body) / len(body) if body else ""
 
 
+def same_part(tokens, parts, other, other_parts):
+    """For each word of tokens: is it inside an NGRAM-word run that is in
+    the other text too, and does such a run stand there in the word's own
+    part (the part at the word's place in the run)? Two lists."""
+    places = {}
+    for j in range(len(other) - NGRAM + 1):
+        places.setdefault(tuple(other[j:j + NGRAM]), set()).add(tuple(other_parts[j:j + NGRAM]))
+    found, same = [False] * len(tokens), [False] * len(tokens)
+    for i in range(len(tokens) - NGRAM + 1):
+        for there in places.get(tuple(tokens[i:i + NGRAM]), ()):
+            for k in range(NGRAM):
+                found[i + k] = True
+                same[i + k] = same[i + k] or there[k] == parts[i + k]
+    return found, same
+
+
 def compare(xml_path, pdf_path):
     xt, xp, xe, xh = read(xml_path)
     pt, pp, pe, ph = read(pdf_path)
@@ -116,39 +135,23 @@ def compare(xml_path, pdf_path):
     out["body_precision"] = covered(pt, pp, xt)
     # Parts are compared without order too: tables and figures sit in other
     # places in the two texts, which breaks an ordered alignment of whole
-    # sections. Each XML word inside a run of NGRAM words found in the PDF
-    # is mapped to the first PDF place of that run.
-    where = {}
-    for j in range(len(pt) - NGRAM + 1):
-        where.setdefault(tuple(pt[j:j + NGRAM]), j)
-    xmap = {}
-    for i in range(len(xt) - NGRAM + 1):
-        j = where.get(tuple(xt[i:i + NGRAM]))
-        if j is not None:
-            for k in range(NGRAM):
-                xmap.setdefault(i + k, j + k)
-    same = sum(xp[i] == pp[j] for i, j in xmap.items())
-    out["part_agreement"] = same / len(xmap) if xmap else ""
-    xcount, pcount, both = defaultdict(int), defaultdict(int), defaultdict(int)
-    # PDF words matched with the same part, each counted once: several XML
-    # words can map to one PDF word (a repeated 5-gram), so precision
-    # counts PDF positions, recall XML positions
-    both_pdf = defaultdict(set)
-    for p in xp:
-        xcount[p] += 1
-    for p in pp:
-        pcount[p] += 1
-    for i, j in xmap.items():
-        if xp[i] == pp[j]:
-            both[xp[i]] += 1
-            both_pdf[xp[i]].add(j)
+    # sections. A word is matched when a run of NGRAM words around it is in
+    # the other text, and agrees when that run stands there in the same part
+    # at least once: statements often repeat a phrase ("reviewed and edited
+    # the manuscript"), so no single place of a run is taken as the match.
+    x_found, x_same = same_part(xt, xp, pt, pp)
+    _, p_same = same_part(pt, pp, xt, xp)
+    out["part_agreement"] = sum(x_same) / sum(x_found) if any(x_found) else ""
     for p in PARTS:
-        out[f"xml_{p}_words"] = xcount[p]
-        out[f"pdf_{p}_words"] = pcount[p]
-        out[f"part_recall_{p}"] = both[p] / xcount[p] if xcount[p] else ""
-        out[f"part_precision_{p}"] = len(both_pdf[p]) / pcount[p] if pcount[p] else ""
-    out["methods_xml"] = "yes" if xcount["methods"] else "no"
-    out["methods_pdf"] = "yes" if pcount["methods"] else "no"
+        xcount, pcount = xp.count(p), pp.count(p)
+        out[f"xml_{p}_words"] = xcount
+        out[f"pdf_{p}_words"] = pcount
+        out[f"part_recall_{p}"] = (sum(s for s, q in zip(x_same, xp) if q == p) / xcount
+                                   if xcount else "")
+        out[f"part_precision_{p}"] = (sum(s for s, q in zip(p_same, pp) if q == p) / pcount
+                                      if pcount else "")
+    out["methods_xml"] = "yes" if "methods" in xp else "no"
+    out["methods_pdf"] = "yes" if "methods" in pp else "no"
     # Sentence ends, counted only inside matched blocks (not at their last
     # word, where the texts part anyway).
     inner = {i: j for b in blocks for i, j in

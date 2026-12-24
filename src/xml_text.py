@@ -367,7 +367,7 @@ class XmlReader:
     def table_name(self, f, label, section):
         """A table's name: its label, or for a table without one "Table
         (no label: section)", numbered from the second in the paper
-        ("Table (no label 2: section)"; decision by the user)."""
+        ("Table (no label 2: section)")."""
         if label:
             return normalise_hyphens(label)
         if id(f) not in self.unlabelled:

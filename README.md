@@ -65,13 +65,17 @@ changing the code.
   ([docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)).
   Use the XML when there is one.
 - **An imperfect stand-in for a person's judgement.** The tool makes
-  errors, and a raw rate counts them. To correct a rate you need reference
-  values made by people, on a random sample of the mapped papers
-  (prediction-powered inference, `map --reference`; or the input for
-  design-based supervised learning, `map --dsl`) or on a separate
-  evaluation sample (Rogan-Gladen, `map --accuracy`). The correction is
-  for rates over many papers; it does not make the result of a single
-  paper any better.
+  errors, and a raw rate counts them. MethodTrace therefore combines its
+  output on the whole corpus with a person's judgements on a random
+  sample of the same papers: prediction-powered inference (PPI++,
+  `map --reference`) for rates, group differences and co-occurrence, and
+  input for design-based supervised learning (DSL, `map --dsl`) for
+  regressions. Both measure the tool's error on that sample and correct
+  for it, without assuming that the accuracy found on other papers holds
+  here. Rogan-Gladen correction from a separate evaluation sample
+  (`map --accuracy`) is there for when no random sample of the mapped
+  papers can be judged. Any correction is for summaries over many papers;
+  it does not make the result of a single paper any better.
 - **Rules, not an LLM.** The rules find only wording that someone wrote
   a pattern for; they miss unusual wording and do not understand context,
   where an LLM may do better. MethodTrace has not been compared with LLMs
@@ -643,6 +647,32 @@ Four ways to get a rate, from the least to the most input:
 | Corrected for measured error (Rogan-Gladen, Monte Carlo interval) | `--accuracy RESULTS.csv` | Se and Sp from a separate evaluation sample | `rates.csv` |
 | Input for design-based supervised learning (DSL, R package `dsl`) | `--reference REFERENCE.csv --dsl` | as for PPI++ | `dsl_input.csv` |
 
+**Why PPI++ and DSL.** A common way to correct a detector is to measure
+its sensitivity (Se) and specificity (Sp) on an evaluation sample and
+adjust the raw rate (Rogan-Gladen). Wording, journal templates and PDF
+layouts differ between years, fields and publishers, so Se and Sp from
+one set of papers may not hold in another, or in each of the groups
+compared, and errors on two items can come together in one paper. PPI++
+and DSL do not need them to: the tool runs on every paper, a person
+judges a random sample of the same papers, and the difference seen there
+corrects the tool's summary. They became known for machine-learning and
+LLM predictions, but hold for any automatic output, simple rules too.
+
+- No accuracy threshold is needed. When the rules agree well with people,
+  fewer judged papers give the same precision; when they do not, PPI++
+  gives them less weight and the interval is about that of the judged
+  sample.
+- One judged sample serves both: PPI++ for overall rates, a few group
+  differences and co-occurrence; DSL for a regression in R, such as a
+  trend over many years or several covariates at once.
+- Plan the sample first. As a rough guide, judge 100 or more papers for a
+  rate, 50 to 100 in each group you want to compare, and 200 or more for
+  phi (widths by sample size: docs/statistics.md). Below 10 judged papers
+  in a group, or in any stratum of a group, there is no PPI rate:
+  `--strata year --by journal` needs 10 for every year of every journal.
+  So draw the sample by the groups you will compare, and use `--dsl` for
+  many small groups.
+
 Which one to report:
 
 - **PPI++** (`--reference`): the usual choice, when a person can judge a
@@ -692,7 +722,10 @@ Which one to report:
   not.
 - `--strict`: tool items counted strictly (use stated in the same
   sentence) instead of leniently.
-The output: `rates.csv`, `item_accuracy.csv`, `cooccurrence.csv` (for each
+The output: `rates.csv` (raw rates, and Rogan-Gladen rates with
+`--accuracy`; with `--reference` the rates to report are in
+`rates_ppi.csv`), `item_accuracy.csv` (with `--accuracy`),
+`cooccurrence.csv` (for each
 pair of items: papers with both, one or neither, conditional shares,
 Jaccard, phi), `cooccurrence.svg` (heat map; hover a cell for its
 counts) and `cooccurrence_phi.svg` (below); with `--cooccurrence-by`,

@@ -297,7 +297,7 @@ def enclosing_brackets(sent, start, end):
     """(start, end) of the innermost round or square brackets around
     sent[start:end], or None. A match that is itself a whole bracket (a
     numbered citation "[2]", an XML citation "(Braun et al., 2006)")
-    counts as inside it (decision by the user, December 2026)."""
+    counts as inside it."""
     pairs = {")": "(", "]": "["}
     stack = []
     for k, ch in enumerate(sent):

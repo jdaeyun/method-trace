@@ -142,7 +142,7 @@ the corpus scripts write store such text as text, not as a formula.
   Sp, PPV with Wilson intervals into item_accuracy.csv (empty without
   it; person_decides items are marked there). There are no cut-offs. A
   given accuracy file without result rows is refused (`compare.py
-  --results` writes one). make_map writes the same item_accuracy.csv,
+  --results` writes one). make_map --accuracy writes the same item_accuracy.csv,
   and Se, Sp and PPV in rates.csv.
 ## Rates and maps
 

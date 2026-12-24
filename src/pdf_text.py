@@ -750,9 +750,14 @@ def back_matter_after_references(line):
 
 
 # "Open access" printed over the title of the paper: a label, not the back
-# matter. In a longer paper the abstract or the introduction ends it.
+# matter (it took the editors, the title and a structured abstract with it).
 OPEN_ACCESS = re.compile(r"^open\s+access$", re.I)
-SHORT_PAPER = 3         # pages
+
+
+def in_small_print(style):
+    """A line in letters smaller than the running text."""
+    size, body = style.get("size"), style.get("body")
+    return bool(size and body and size < body and not close_size(size, body))
 
 
 def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
@@ -855,6 +860,9 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
         chain = heading_chain(flat, flat_styles, styled, len(pages))
     buffer, marks = "", []  # marks: (offset in buffer, page) where each line starts
     buffer_marker = False  # a line in the buffer starts with a list marker
+    # a statement in small print beside or below the running text (PLOS,
+    # page 2): its letter size, and the part and section it interrupted
+    aside = None
     block = None  # page 1 before any part: (letter size, running-text size) of the buffer
 
     def flush():
@@ -943,10 +951,19 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                             and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):
                         resume, resume_page, resume_section = before, page, section_before
                     part_from = i
+                elif (common_part(line.rstrip(".: ")) == "back_matter" and in_small_print(flat_styles[i])
+                        and (aside or part in BODY_PARTS | {"unknown", "other", "abstract"})):
+                    # earlier in the paper only in small print; the
+                    # running text goes on where the letter size changes
+                    aside = aside or (flat_styles[i]["size"], part, section_before)
+                    part = "back_matter"
                 out.append({"page": page, "part": part, "section": section,
                             "sentence": section, "is_heading": True})
                 continue
             if heading:
+                if aside:
+                    flush()
+                    (_, part, section), aside = aside, None
                 flush()
                 section_before = section
                 section = normalise_hyphens(line)
@@ -962,8 +979,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                         top = numbered[0][0]
                     title = numbered[1] if numbered else line
                     before = part
-                    if not (part == "unknown" and page == 1 and len(pages) <= SHORT_PAPER
-                            and OPEN_ACCESS.match(title)):
+                    if not (part == "unknown" and page == 1 and OPEN_ACCESS.match(title)):
                         part = part_after_heading(title, part, numbered, new_top, i, page,
                                                   part_lines)
                     if part == "abstract" and before in BODY_PARTS:
@@ -991,6 +1007,10 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                 out.append({"page": page, "part": part, "section": section,
                             "sentence": normalise_hyphens(line), "is_heading": True})
                 continue
+        if (aside and len(line) >= SIZED_LINE and flat_styles[i].get("size")
+                and not close_size(aside[0], flat_styles[i]["size"])):
+            flush()
+            (_, part, section), aside = aside, None
         if over and part in ("abstract", "keywords") and page > 1:
             # the text that the abstract interrupted on page 1 goes on
             flush()
@@ -1265,7 +1285,8 @@ def end_abstract(rows):
     """End an abstract that goes on into the paper because the headings
     after it have names we do not know ("Definition of the disease"):
     at the first heading after its keywords, or where it reaches a third
-    page (ABSTRACT_PAGES), at the last heading before that. The rest,
+    page (ABSTRACT_PAGES), at the last heading before that (also one of
+    a note that interrupted it). The rest,
     up to the next part of the text, is "other". Notes and keywords
     inside the abstract do not end it; a second abstract further on in
     the paper is left alone."""
@@ -1276,6 +1297,8 @@ def end_abstract(rows):
     for k in range(start + 1, len(rows)):
         r = rows[k]
         if r["part"] in ("back_matter", "keywords", "tables_figures"):
+            if r["part"] == "back_matter" and r["is_heading"]:
+                heading = k     # the text after a list of abbreviations
             continue
         if r["part"] != "abstract":
             return

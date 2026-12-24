@@ -11,7 +11,7 @@ around it, so pdf_text can find each link in its sentences
 a number for a numbered list, or the text of the entry that starts at
 the destination's point. A paper's links are used only if they agree
 with their own text for at least LINK_AGREEMENT of the links that can
-be checked (decision by the user, December 2026); otherwise they are
+be checked; otherwise they are
 left out and the paper is read as without links.
 """
 import ctypes

@@ -814,5 +814,32 @@ with tempfile.TemporaryDirectory() as _d:
     _text = "".join(f.read_text(encoding="utf-8-sig") for f in (_d / "out").glob("*.csv"))
     check("--by with a short row in the papers file: (empty)", "(empty)" in _text, _text[:300])
 
+# why a PPI rate is missing: the strata with a paper read are counted
+_one10, _one3 = [(1, 1)] * 10, [(1, 1)] * 3
+check("too_few: strata without a paper read are not counted",
+      [_mm.too_few(x, "judged papers") for x in (
+          [(_one3, [1]), ([], [])], [(_one3, [1]), (_one10, [1]), ([], [0]), ([], [])])]
+      == ["fewer than 10 judged papers", "2 of 3 strata with fewer than 10 judged papers"])
+with tempfile.TemporaryDirectory() as _d:
+    _d = Path(_d)
+    _ids = [f"p{k}" for k in range(60)]
+    (_d / "t.csv").write_text("paper_id,x\n" + "".join(
+        f"{p},{k % 3 % 2}\n" for k, p in enumerate(_ids)))
+    (_d / "y.csv").write_text("paper_id,year\n" + "".join(
+        f"{p},{2020 + k % 2}\n" for k, p in enumerate(_ids)))
+    (_d / "ref.csv").write_text("paper_id,x\n" + "".join(f"p{k},{k % 3 % 2}\n"
+                                                         for k in range(24) if k % 2 == 0 or k < 9))
+    _err = io.StringIO()
+    with contextlib.redirect_stderr(_err):
+        make_map(_d / "t.csv", _d / "out", reference_path=_d / "ref.csv", items_path=None,
+                 papers_path=_d / "y.csv", strata_column="year")
+    _row = next(csv.DictReader(open(_d / "out" / "rates_ppi.csv", encoding="utf-8-sig")))
+    check("map --reference --strata: empty rates are counted and the note says why",
+          "1 of 1 rates left empty" in _err.getvalue()
+          and "1 of 2 strata with fewer than 10 judged papers" in _row["note"],
+          (_err.getvalue(), _row["note"]))
+    check("map without --accuracy writes no item_accuracy.csv",
+          not (_d / "out" / "item_accuracy.csv").exists())
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

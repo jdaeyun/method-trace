@@ -497,7 +497,7 @@ def continue_table(first, cells):
 
 def cell_units(cells):
     """The texts a profile with `table_text: cells` matches in a table
-    (decision by the user, December 2026), so that an item and its value
+   , so that an item and its value
     are seen together even when they sit in different cells: each header
     row as one text (cells joined with " | "); each body cell as "row
     label | column heading: text" (parts left out when empty); a

@@ -169,7 +169,7 @@ def combined_interval(counts, acc, rng, draws):
         sp = rng.betavariate(acc["TN"] + 0.5, acc["FP"] + 0.5)
         # papers with a reference value: their share is drawn too, so the
         # interval is for the papers behind the frame, as the Wilson
-        # interval of the raw rate (decision by the user, sixth review)
+        # interval of the raw rate
         k = n_known * known_draw(rng, known_pos, n_known)
         c = combined(k, n_known, p, n, se, sp)
         if c is None:

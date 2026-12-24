@@ -1,7 +1,6 @@
 """Take numbers out of papers: one row per value (values.csv).
 
-The tool takes numbers out; it does no statistics (decision by the user,
-December 2026). A profile lists its values under `values`:
+The tool takes numbers out; it does no statistics. A profile lists its values under `values`:
 
     values:
       - name: I2

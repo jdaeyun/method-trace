@@ -3,7 +3,7 @@
 In a batch of thousands of papers a person cannot open every PDF. These
 checks give each PDF a few numbers from its text layer and its tables,
 and the reasons to look at it by hand when a number passes its limit
-(decision by the user, December 2026: such papers are read as usual and
+(such papers are read as usual and
 marked; batch.py lists them in qc_review.csv). The limits are tuning
 numbers: the open-access check sets have almost no bad PDFs, so they
 were set on made-up PDFs and on the spread of the check sets.

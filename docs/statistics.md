@@ -6,6 +6,26 @@ For a simulation check of the PPI++ intervals on a development sample, see [ppi_
 
 ---
 
+## Why PPI++ and DSL, and when Rogan-Gladen
+
+Reading thousands of papers by hand is rarely feasible, and counting a tool's raw hits treats its errors as reporting: a raw rate is biased, and its interval does not cover the tool's error.
+
+The classical correction, **Rogan-Gladen**, measures sensitivity ($`Se`$) and specificity ($`Sp`$) on an evaluation sample and inverts the error. It needs assumptions that may not hold across a corpus of papers:
+
+- *Transportability*: $`Se`$ and $`Sp`$ measured on one set of papers hold for the mapped papers, although wording, journal styles and PDF layouts differ between fields, publishers and years.
+- *Non-differential error* (for group comparisons): $`Se`$ and $`Sp`$ are the same in every group, for example in older and newer papers.
+- *Conditional independence of errors* (for co-occurrence): given the true values, errors on two items occur independently. This fails when one reading problem, such as a missed Methods heading, hides several items of the same paper.
+
+**Prediction-powered inference (PPI++)** and **design-based supervised learning (DSL)** replace these assumptions about the tool by one about the design: a person judges a random (or stratified random) sample of the mapped papers themselves. On that sample the difference between the person's and the tool's values is seen directly, and it corrects the tool's summary over the other papers. Both were written with machine-learning predictions in mind (DSL: annotations by large language models), but they do not depend on how the predictions are made, so rules can take their place.
+
+- *Valid whatever the tool's accuracy*: nothing is assumed about $`Se`$, $`Sp`$, equal errors in groups or independent errors. What removes the bias is the correction measured on the judged sample. The weight $`\hat{\lambda}`$ decides only how much the tool's values are used: with a tool that agrees well with people the interval is narrower than that of the judged sample alone; with a poor tool $`\hat{\lambda}`$ goes towards $`0`$ and the result towards that of the judged sample.
+- *What they do need*: a random sample, judgements that are right (an error of the person is not corrected), and enough judged papers, since the intervals are approximate (Section 3).
+- *One judged sample for both*: PPI++ (`--reference`) gives rates, a few group differences and co-occurrence in MethodTrace. DSL (`--dsl`) writes the input for regressions in R, such as a trend over many years or several covariates at once, where separate PPI++ estimates would leave too few judged papers per group.
+
+**Rogan-Gladen (`--accuracy`)** remains for the case that no random sample of the mapped papers can be judged and only $`Se`$ and $`Sp`$ from another evaluation sample are known. State its assumptions next to the results.
+
+---
+
 ## 1. Common estimand and missing values
 
 ### Superpopulation estimand
@@ -21,7 +41,7 @@ In a filled reference-standard workbook, a row marked `unclear`, `n/a` or left b
 - `annotation/compare.py` drops the row from that item's $`2 \times 2`$ table (and from pairwise/group checks involving it).
 - `make_map --known` treats the paper as one with only the tool's value for that item in `rates.csv` and `differences.csv`.
 - `make_map --reference` (PPI++) counts the paper among the unjudged papers for that item (recording the count in `judged_no_value`) and assumes missingness is at random (MAR) conditional on the stratum.
-- `make_map --dsl` sets `COL_labelled = 0` for that item and adjusts the item-specific selection probability `COL_sample_prob` accordingly (Section 5).
+- `make_map --dsl` sets `COL_labelled = 0` for that item and adjusts the item-specific selection probability `COL_sample_prob` accordingly (Section 3).
 
 Throughout this document, $`z = \Phi^{-1}(0.975) \approx 1.959964`$ (`Z = 1.959963984540054`).
 
@@ -45,9 +65,183 @@ In `src/ppi.py`, the exact endpoints $`0`$ (when $`k = 0`$) and $`1`$ (when $`k 
 
 ---
 
-## 3. Rogan-Gladen error correction, combined rates and group differences
+## 3. Prediction-powered inference (PPI++), stratified PPI and DSL input
 
-This correction is optional (`--accuracy`): it is for a map of papers of which no random sample was judged. With such a sample use PPI++ (Section 5), which needs neither assumption below.
+Code: `src/ppi.py` (`ppi_mean`, `ppi_stratified`, `ppi_difference`, `ppi_pair`, `dsl_rows`), `src/make_map.py` (`ppi_rates`, `ppi_differences`, `ppi_cooccurrence`, `strata_of`).
+
+### Standard PPI++ estimator (`ppi_mean`)
+Given a random sample of $`n`$ hand-judged readable papers $`L = \{(y_i, f_i)\}_{i=1}^n`$ (reference $`y_i \in \{0,1\}`$, tool $`f_i \in \{0,1\}`$) and $`N`$ unjudged readable papers $`U = \{f_j\}_{j=1}^N`$ from the same corpus, the PPI++ estimator (Angelopoulos, Duchi & Zrnic, 2023/2024) is:
+
+```math
+\hat{\theta} = \hat{\lambda}\,\bar{f}_U + \frac{1}{n}\sum_{i \in L}(y_i - \hat{\lambda} f_i)
+```
+
+with power-tuning weight, chosen to minimise the asymptotic variance, so that the estimator is asymptotically no less efficient than the labelled sample alone:
+
+```math
+\hat{\lambda} = \mathrm{clip}_{[0, 1]}\!\left(\frac{\widehat{\mathrm{Cov}}_L(y, f_L)}{(1 + n / N)\,\widehat{\mathrm{Var}}_{L \cup U}(f)}\right)
+```
+
+The paper clips $`\hat{\lambda}`$ to $`[0, 1]`$ to keep other estimation problems convex; a mean does not need it. Here it only removes sampling noise and negative weights: for $`0/1`$ values the optimal weight is $`(\Pr(y = 1 \mid f = 1) - \Pr(y = 1 \mid f = 0)) / (1 + n/N)`$, which is never above 1, and is negative only for a tool that is wrong more often than chance. $`\widehat{\mathrm{Cov}}_L`$ and $`\widehat{\mathrm{Var}}`$ use the $`m - 1`$ sample denominator, and $`\hat{\lambda} = 0`$ if $`N = 0`$ or $`\widehat{\mathrm{Var}}_{L \cup U}(f) = 0`$. The asymptotic variance is
+
+```math
+\widehat{V}_0 = \hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_U(f)}{N} + \frac{\widehat{\mathrm{Var}}_L(y - \hat{\lambda} f)}{n}.
+```
+
+### MethodTrace small-sample term ($`2/n^2`$)
+The interval of the PPI++ paper is $`\hat{\theta} \pm z\sqrt{\widehat{V}_0}`$, with a coverage guarantee as $`n \to \infty`$. MethodTrace uses
+
+```math
+\widehat{V} = \widehat{V}_0 + \frac{2}{n^2}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta} \pm z\sqrt{\widehat{V}}\bigr).
+```
+
+**The term $`2/n^2`$ is ours; it is not part of PPI++.**
+
+- *Why it is needed*: $`y`$ and $`f`$ are $`0/1`$ values. With an accurate tool, $`y_i - \hat{\lambda} f_i`$ is nearly the same for every judged paper but the few where the tool and the reference disagree. With an error rate of 1% and $`n = 100`$ there is one such paper on average, often none. The number of rare events is not close to normal, and its variance is estimated from those same few events: with none, $`\widehat{V}_0`$ says that the tool makes no error; with one or two it is still too small, more so when all errors go the same way. A Wald interval for a rare proportion fails for the same reason. When $`N`$ is small the first term of $`\widehat{V}_0`$ hides the problem; in a large corpus it does not.
+- *Why this size*: at $`\hat{\lambda} = 1`$ a disagreement adds about $`1/n^2`$ to $`\widehat{V}_0`$, so $`2/n^2`$ is about what two more disagreements would add, one in each direction (the reference has the item and the tool does not, and the reverse), which leave the estimate where it is. This is the idea of the Agresti-Min (2005) interval for a difference of paired proportions, which adds half an observation to each of the four cells; the size here was chosen by simulation ($`1/n^2`$ was too small, $`3/n^2`$ wider than needed).
+- *What it replaces*: the term is always added, without cases. It also covers a judged sample in which no paper, or every paper, has the item: then $`\hat{\lambda} = 0`$, $`\hat{\theta} \in \{0, 1\}`$ and the interval reaches $`z\sqrt{2}/n \approx 2.8/n`$ from the end (compare the "rule of three", $`3/n`$).
+- *Large samples*: $`2/n^2`$ is of order $`1/n^2`$ against a $`\widehat{V}_0`$ of order $`1/n`$, so the asymptotic guarantee and efficiency of PPI++ are unchanged.
+- *How well it works*: in a simulation over 8,640 settings ($`n`$ 10 to 500; $`N`$ 500, 2,000 and 100,000; rates 0.01 to 0.98; $`Se`$ 0.6 to 1, $`Sp`$ 0.9 to 1; 4,000 samples each) the coverage of the 95% interval was 0.94 or more in over 99% of the settings and never below 0.92. Its cost is width: for $`n`$ up to about 50 the interval covers more than 95% (often 98% or more) and is wider than it needs to be. The size of the term was chosen with such simulations, so they are not an independent check of it. For results on real papers see [ppi_coverage.md](ppi_coverage.md).
+
+The labelled sample alone, given for comparison, gets the same term: mean $`\bar{y}_L`$, variance $`\widehat{V}_{\text{sample}} = \widehat{\mathrm{Var}}_L(y)/n + 2/n^2`$. The efficiency ratio is $`\text{gain} = \widehat{V}_{\text{sample}} / \widehat{V}`$: about how many times more judged papers the sample alone would need for the same width (1 when $`\hat{\lambda} = 0`$).
+
+**Other details:**
+1. *Minimum labelled size*: groups with $`n < \text{MIN\_LABELLED} = 10`$ return no PPI estimate (noted).
+2. *Clipping*: $`\hat{\theta}`$ and both ends of the interval are kept within $`[0, 1]`$; when $`\hat{\theta}`$ itself fell outside, the `note` column says so.
+3. *Single unjudged paper ($`N = 1`$)*: $`\widehat{\mathrm{Var}}_U(f)`$ is not defined for one observation; $`\widehat{\mathrm{Var}}_{L \cup U}(f)`$ is used in its place.
+
+### How many papers to judge
+`MIN_LABELLED` is the least that gives a number, not a sample size to aim for: with 10 judged papers the small-sample term alone makes the interval $`\pm 0.28`$. Half-widths of the 95% interval in a simulation (5,000 mapped papers, for $`\phi`$ 2,000; 1,500 samples each, for $`\phi`$ 300):
+
+| Estimate | Tool ($`Se`$ / $`Sp`$) | $`n = 10`$ | 50 | 100 | 200 | 400 |
+|---|---|---|---|---|---|---|
+| Rate of 0.5 | 0.95 / 0.98 | 0.30 | 0.08 | 0.05 | 0.03 | 0.02 |
+| | 0.80 / 0.95 | 0.33 | 0.11 | 0.07 | 0.05 | 0.03 |
+| | judged sample alone | 0.39 | 0.15 | 0.10 | 0.07 | 0.05 |
+| Rate of 0.1 | 0.95 / 0.98 | 0.18 | 0.07 | 0.04 | 0.03 | 0.02 |
+| | 0.80 / 0.95 | 0.19 | 0.08 | 0.05 | 0.03 | 0.02 |
+| | judged sample alone | 0.21 | 0.09 | 0.07 | 0.04 | 0.03 |
+| Difference of two groups with rate 0.5 ($`n`$ in each) | 0.95 / 0.98 | 0.42 | 0.11 | 0.07 | 0.04 | 0.03 |
+| | 0.80 / 0.95 | 0.47 | 0.15 | 0.10 | 0.07 | 0.05 |
+| $`\phi = 0.3`$, rates 0.5 and 0.4 | 0.95 / 0.98 | | 0.22 | 0.13 | 0.09 | 0.06 |
+| | 0.80 / 0.95 | | 0.29 | 0.18 | 0.12 | 0.09 |
+
+As a rough guide: 100 or more judged papers for a rate, 50 to 100 in each group for a difference, 200 or more for $`\phi`$ (more for rare items). With `--strata`, every stratum of every group needs at least 10 judged papers: `--strata year --by journal` needs them for each year within each journal. So draw the sample by the groups that are to be compared, and use `--dsl` for many small groups or a trend.
+
+### Finite-sample bias of PPI++
+Although $`\hat{\theta}`$ is strictly unbiased for any *fixed* $`\lambda`$, estimating $`\hat{\lambda}`$ from the same labelled sample $`L`$ introduces an $`O(1/n)`$ finite-sample bias:
+- When $`\sum y_i \in \{0, n\}`$, $`\hat{\lambda} = 0`$ and the estimate stays at $`0`$ or $`1`$ instead of pulling toward $`\bar{f}_U`$.
+- Even when $`0 < \sum y_i < n`$, correlation between $`\hat{\lambda}`$ and $`(\bar{f}_U - \bar{f}_L)`$ produces a small negative bias for rare items ($`\pi < 0.5`$), a symmetric positive bias for near-universal items ($`\pi > 0.5`$), and near-zero bias around $`\pi \approx 0.5`$.
+
+In the coverage simulation ([ppi_coverage.md](ppi_coverage.md)), this bias is roughly $`\pm 0.015`$ at $`n = 25`$, halves each time $`n`$ doubles, and is $`\le 0.005`$ from $`n = 100`$.
+
+### Stratified PPI (`ppi_stratified`, `--strata`)
+When judged papers were sampled independently within strata $`h = 1, \dots, H`$ (for example, equal numbers per publication year) with different sampling fractions, pooling them in `ppi_mean` would weight each stratum by its judged share rather than its corpus share. With `--strata COLUMN`:
+- Empty strata (all papers unread, $`n_h + N_h = 0`$) have weight $`0`$ and are dropped. If only one stratum remains (for example, inside a `--by` subgroup that matches the stratification column), `ppi_mean` is called directly.
+- Every remaining stratum must have $`n_h \ge \text{MIN\_LABELLED} = 10`$; otherwise no stratified PPI rate is returned.
+- Each stratum is corrected by its own judged papers, with one $`\hat{\lambda}`$ for all strata, and the strata are combined with corpus-share weights $`W_h = (n_h + N_h) / \sum_{j=1}^H (n_j + N_j)`$:
+
+```math
+\hat{\theta}_h = \hat{\lambda}\,\bar{f}_{U,h} + \frac{1}{n_h}\sum_{i \in L_h}(y_i - \hat{\lambda} f_i), \qquad \hat{\theta}_{\text{strat}} = \mathrm{clip}_{[0, 1]}\!\left(\sum_{h=1}^H W_h\,\hat{\theta}_h\right),
+```
+
+```math
+\widehat{V}_{\text{strat}} = \sum_{h=1}^H W_h^2 \left(\hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_{U_h}(f)}{N_h} + \frac{\widehat{\mathrm{Var}}_{L_h}(y - \hat{\lambda} f)}{n_h}\right) + 2\sum_{h=1}^H \frac{W_h^3}{n_h^2}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta}_{\text{strat}} \pm z\sqrt{\widehat{V}_{\text{strat}}}\bigr).
+```
+
+  The common weight minimises the variance of the weighted mean:
+
+```math
+\hat{\lambda} = \mathrm{clip}_{[0, 1]}\!\left(\frac{\sum_h W_h^2\,\widehat{\mathrm{Cov}}_{L_h}(y, f) / n_h}{\sum_h W_h^2\,(1/n_h + 1/N_h)\,\widehat{\mathrm{Var}}_{L_h \cup U_h}(f)}\right)
+```
+
+  (strata with $`N_h = 0`$ are left out of the sums and keep their sample rate). With $`H = 1`$ all of this is `ppi_mean`.
+
+**MethodTrace finite-sample adjustments for stratified PPI:**
+- *Small-sample term that does not grow with the number of strata*: a term of $`2/n_h^2`$ in every stratum adds up to $`2\sum_h W_h^2/n_h^2`$, which is $`2H/n^2`$ for $`n`$ judged papers in $`H`$ equal strata: the same $`n`$ papers would be charged $`H`$ times for the same uncertainty. The idea of the term is about two more disagreements in the whole sample. One that falls in stratum $`h`$ moves the estimate by $`W_h/n_h`$ and so adds $`(W_h/n_h)^2`$ to the variance; two of them, falling in the strata in proportion to $`W_h`$, add $`2\sum_h W_h (W_h/n_h)^2`$. This is exactly $`2/n^2`$ when the judged papers are spread as the papers are ($`n_h = W_h n`$), whatever $`H`$ is, and more when a large stratum has few judged papers.
+- *One $`\hat{\lambda}`$ for all strata*: the finite-sample bias above comes from estimating $`\hat{\lambda}`$ on few judged papers. With a $`\hat{\lambda}_h`$ for each stratum it has the order of $`1/n_h`$, often the same sign in every stratum, and does not average out, while the standard error shrinks as strata are added. With a term of $`2/n_h^2`$ per stratum this bias is hidden by the width; with the smaller term alone, and $`\hat{\lambda}_h`$ per stratum, coverage fell to 4% in the worst setting of a first simulation (15 strata; 960 settings). The common $`\hat{\lambda}`$ is estimated from all judged papers, so its bias shrinks as strata are added. It leaves the estimator valid when the tool's error differs between strata, since the rectifier $`y - \hat{\lambda} f`$ is still averaged within each stratum; the price is efficiency, if the best weights of the strata differ much.
+- *Unclipped stratum averaging*: the strata's estimates are averaged unclipped and clipped only once at the total. Clipping each small stratum first would truncate negative errors at $`0`$ (or positive errors at $`1`$) without truncating errors of the opposite sign, creating cumulative boundary bias across many strata.
+- *The sample's own rate* (`sample_rate`) is weighted in the same way, $`\sum_h W_h\,\bar{y}_{L_h}`$; it is not the plain share of the judged papers.
+- *Weights taken as known*: $`W_h`$ are the strata's shares of the mapped papers. For the broader literature they are estimates themselves; the variance that adds, $`\sum_h W_h(\theta_h - \theta)^2 / \sum_h (n_h + N_h)`$, is left out. It is negligible for a corpus of thousands of papers.
+- *How well it works*: a simulation over 3,072 settings ($`H`$ 2 to 15; $`n_h`$ 10 to 40; about 100 or 2,000 unjudged papers per stratum; equal strata, uneven strata, one large stratum, one stratum judged four times as much; rates equal or rising over the strata; the tool good, poor, or different between strata; 2,000 samples each). For the rates (table), the interval was also never wider on average than that of the judged sample alone. The standard error of the estimate was up to 1.4 times that with a $`\hat{\lambda}_h`$ per stratum, in settings where the tool is much worse in one stratum. For the co-occurrence measures and the group differences computed with the same strata the lowest coverage was 0.93 (share with both), 0.94 (conditional shares), 0.94 ($`\phi`$) and 0.94 (differences). The form was chosen with simulations of this kind, so they are not an independent check of it.
+
+  | Strata | Lowest coverage, term per stratum and $`\hat{\lambda}_h`$ | Lowest coverage, this method | Mean width, this method / the other |
+  |---|---|---|---|
+  | 2 | 0.955 | 0.945 | 0.91 |
+  | 5 | 0.961 | 0.946 | 0.76 |
+  | 10 | 0.957 | 0.938 | 0.68 |
+  | 15 | 0.921 | 0.938 | 0.65 |
+
+### Group differences with PPI++ (`ppi_difference`, `differences_ppi.csv`)
+With `--reference` and `--by`, each group $`g \ge 1`$ is compared with the first group $`g = 0`$. Each group has its own estimate (`ppi_mean`, or `ppi_stratified` with `--strata`) from its own judged and unjudged papers. The groups have no paper in common, so the variances add:
+
+```math
+\hat{\Delta}_g = \hat{\theta}_g^{\text{raw}} - \hat{\theta}_0^{\text{raw}}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[-1,1]}\!\Bigl(\hat{\Delta}_g \pm z\sqrt{\widehat{V}_g + \widehat{V}_0}\Bigr).
+```
+
+- The unclipped estimates are used, as for strata; when a group's rate was clipped, the difference can differ from that of the two rates shown (noted).
+- Each $`\widehat{V}`$ has its own small-sample term. A group with fewer than `MIN_LABELLED` judged papers gives no difference; the note names it.
+- Nothing is assumed about the tool's error being the same in the groups, unlike `differences.csv` (Section 4): if the tool misses more in older papers, each group's own judged papers correct for it. The price is width: every group needs enough judged papers of its own.
+- In a simulation over 120 settings (10 to 150 judged and 100 or 1,500 unjudged papers per group; rates 0.03 to 0.97; the tool's error equal or different in the two groups; 1,500 samples each) the 95% interval held the true difference in 99% of the samples on average and in no setting in less than 94.8% (with few judged papers it is wider than it needs to be).
+
+### Co-occurrence with PPI++ (`ppi_pair`, `cooccurrence_ppi.csv`)
+**Principle.** The method rests on three steps.
+
+1. *Co-occurrence is made of three rates.* The true $`2 \times 2`$ table of two items has four shares that sum to $`1`$, so three numbers fix it: the rate of $`A`$, the rate of $`B`$ and the share with both, $`\theta_{AB}`$. The conditional shares and $`\phi`$ are functions of these three. "Both reported" is itself a $`0/1`$ value of a paper, the product $`y^A y^B`$, so $`\theta_{AB}`$ is a rate like any other: the mean of a product.
+2. *Each rate is corrected by an identity, not by a model of the errors.* For any $`\lambda`$ and any tool,
+
+```math
+\mathbb{E}[y] = \lambda\,\mathbb{E}[f] + \mathbb{E}[y - \lambda f].
+```
+
+   The first mean is estimated on the many papers with only the tool's value, the second (the tool's net error) on the judged papers. If the judged papers are a random sample, both estimate means of the same population and the tool's error cancels, whatever it is. With $`y = y^A y^B`$ and $`f = f^A f^B`$, the second mean is the net error on "both" as it occurs, errors that come together on the two items included. The Rogan-Gladen pair correction (Section 5) never sees that error: it builds it from the $`Se`$ and $`Sp`$ of the single items, which is right only if the errors are independent given the true values.
+3. *The three estimates are correlated, and the intervals use that.* They come from the same papers: a paper with both items counts in all three. Their covariance matrix carries this over to a ratio or to $`\phi`$; treating them as independent would give wrong widths, because errors of numerator and denominator partly cancel.
+
+**Estimator.**
+For two items $`A`$ and $`B`$ let $`y^{AB} = y^A y^B`$ and $`f^{AB} = f^A f^B`$ (both items reported, both found). A paper counts as judged when both items have a yes / no reference value; at least `MIN_LABELLED` such papers are needed. The three means $`(\theta_A, \theta_B, \theta_{AB})`$ are PPI++ means as above, each with its own $`\hat{\lambda}_j`$, so $`\hat{\theta}_{AB}`$ is `ppi_mean` of the products. Their covariance matrix is
+
+```math
+\widehat{\Sigma}_{jk} = \hat{\lambda}_j\hat{\lambda}_k\frac{\widehat{\mathrm{Cov}}_U(f^j, f^k)}{N} + \frac{\widehat{\mathrm{Cov}}_L(y^j - \hat{\lambda}_j f^j,\; y^k - \hat{\lambda}_k f^k)}{n} + \frac{K_{jk}}{n^2}, \qquad K = \begin{pmatrix} 2 & 0 & 1 \\ 0 & 2 & 1 \\ 1 & 1 & 2 \end{pmatrix}.
+```
+
+With `--strata`, means and covariances are combined with the weights $`W_h`$ and $`W_h^2`$ as in `ppi_stratified`: one $`\hat{\lambda}_j`$ per mean for all strata, and the last term becomes $`K_{jk}\sum_h W_h^3/n_h^2`$.
+
+**The term $`K / n^2`$ is ours.** Its diagonal is the $`2/n^2`$ of the single rates. The covariance of 1 between "both" and each item says that half of the added disagreements on "both" are disagreements on that item too; with 0 there the intervals of $`\phi`$ were wider than needed, and without the term they held the true value in as few as 25% of the samples.
+
+- *Share of both*: $`\hat{\theta}_{AB} \pm z\sqrt{\widehat{\Sigma}_{AB,AB}}`$, within $`[0, 1]`$.
+- *Conditional shares*: $`P(B \mid A) = \theta_{AB} / \theta_A`$ with **Fieller's interval**, all $`r`$ in $`[0, 1]`$ with
+
+```math
+(\hat{\theta}_{AB} - r\hat{\theta}_A)^2 \le z^2\,(\widehat{\Sigma}_{AB,AB} - 2r\,\widehat{\Sigma}_{A,AB} + r^2\,\widehat{\Sigma}_{A,A}).
+```
+
+  When $`\hat{\theta}_A`$ is not clearly above $`0`$ this set can be all of $`[0, 1]`$ or two pieces; the interval given spans them. If the whole set lies outside $`[0, 1]`$, the interval is the nearer end, with width $`0`$ (as when any interval here is cut to $`[0, 1]`$).
+- *Phi*: $`\hat{\phi} = (\hat{\theta}_{AB} - \hat{\theta}_A\hat{\theta}_B) / \sqrt{\hat{\theta}_A(1-\hat{\theta}_A)\hat{\theta}_B(1-\hat{\theta}_B)}`$, with the delta method on Fisher's scale: $`\tanh(\mathrm{artanh}\,\hat{\phi} \pm z\,\mathrm{se}(\hat{\phi}) / (1 - \hat{\phi}^2))`$, $`\mathrm{se}^2 = g^\top \widehat{\Sigma}\, g`$ with $`g`$ the gradient of $`\phi`$.
+- *Bounds*: for the values shown, $`\hat{\theta}_A`$ and $`\hat{\theta}_B`$ are kept within $`[0, 1]`$ and $`\hat{\theta}_{AB}`$ within the Fréchet bounds they allow (noted when that moved it); an interval is widened to hold its value when needed. A conditional share given an item with rate $`0`$, and $`\phi`$ of an item with rate $`0`$ or $`1`$, are not defined and left empty.
+- *No assumption about the errors*: the judged papers show how the tool errs on the two items together, so the errors need not be independent given the true values, unlike `corrected_pair` (Section 5).
+- *How well it works*: in a simulation over 768 settings ($`n`$ 30 to 200; $`N`$ 500 and 5,000; rates 0.05 to 0.95; $`\phi`$ -0.1 to 0.5 where the rates allow it; $`Se`$ / $`Sp`$ 0.95 / 0.98 and 0.75 / 0.90; errors on the two items independent or shared; 4,000 samples each) the lowest coverage of the 95% interval was 0.94 for the share of both, 0.95 for the conditional shares and 0.95 for $`\phi`$ (samples in which $`\hat{\phi}`$ or the share is defined). Intervals are wider than needed with few judged papers. $`\hat{\phi}`$ is biased towards $`0`$ or below with few judged papers and rare items (on average $`-0.035`$ at $`n = 30`$ and $`-0.007`$ at $`n = 200`$, at most $`0.10`$ and $`0.04`$ in one setting). The form of the term was chosen with these simulations, so they are not an independent check of it.
+
+### Design-based supervised learning input (`dsl_rows`, `--dsl`)
+For regressions on predicted outcomes (such as reporting trends by year or journal) using the `dsl` R package (Egami et al., 2023), `dsl_input.csv` outputs one row per readable paper with:
+- `labelled` ($`1`$ if the paper is in `--reference`, else $`0`$) and paper-level selection probability `sample_prob` ($`\pi_i > 0`$), taken from `--sample-prob-column`, `--sample-prob`, the within-stratum judged fraction $`n_{\text{judged}, h} / (n_h + N_h)`$ under `--strata`, or the overall judged fraction among readable papers. Any stratum (or full sample) with zero judged papers is refused because design-based inverse-probability weights divide by $`\pi_i`$.
+- For each item column `COL`: reference value `COL` (`1`, `0`, or empty), indicator `COL_labelled` ($`1`$ if `COL` has a `yes`/`no` reference value), tool prediction `COL_pred`, and item-specific probability:
+
+```math
+\text{COL\_sample\_prob}_i = \pi_i \times \frac{\text{judged papers (in paper } i\text{'s stratum) with a yes/no for COL}}{\text{judged papers (in paper } i\text{'s stratum)}}.
+```
+
+When every judged paper has a `yes`/`no` for `COL`, `COL_sample_prob` equals `sample_prob`. When some judged papers are `unclear` or `n/a`, `COL_labelled` is $`0`$ for them and `COL_sample_prob` adjusts the inverse-probability weight under the assumption that `unclear`/`n/a` judgements are missing at random within each stratum. If no judged paper in a stratum has a `yes`/`no` for `COL`, `COL_sample_prob` is left empty and noted.
+
+### Assumptions and failure modes of PPI++ and DSL
+- **Random sampling from the mapped papers**: $`L`$ must be a random sample (or stratified random sample with `--strata`) of the same population as $`U`$. Never pass tuning papers or hand-picked papers as `--reference`: tuning papers agree artificially well with the tool, biasing the rectifier toward zero and hiding real tool error.
+- **No transportability needed**: unlike Rogan-Gladen, PPI++ and DSL remain asymptotically valid even if the tool's $`Se`$ and $`Sp`$ are poor or vary with covariates, as long as the sampling probabilities are known and strictly positive.
+- **MAR for `unclear`/`n/a`**: if papers judged `unclear` have systematically different true rates or tool error than papers judged `yes`/`no`, treating them as unjudged introduces bias.
+
+---
+
+## 4. Rogan-Gladen error correction, combined rates and group differences
+
+This correction is optional (`--accuracy`): it is for a map of papers of which no random sample was judged. With such a sample use PPI++ (Section 3), which needs neither assumption below.
 
 Code: `src/accuracy.py` (`measures`, `item_accuracy`, `not_corrected`, `corrected`, `combined`, `combined_interval`), `src/make_map.py` (`rates`, `differences`).
 
@@ -106,7 +300,7 @@ With `--accuracy` and `--by`, for each group $`g \ge 1`$ compared against the fi
 
 ---
 
-## 4. Error-corrected co-occurrence and $`\phi`$
+## 5. Error-corrected co-occurrence and $`\phi`$
 
 Code: `src/accuracy.py` (`pair_measures`, `corrected_pair`, `corrected_pair_interval`), `src/make_map.py` (`cooccurrence`).
 
@@ -152,7 +346,7 @@ Direct inversion $`M_A^{-1} Q (M_B^{-1})^\top`$ can produce negative cells or ce
 
 and reconstructs the full table as $`(\hat{p}_{11},\; a - \hat{p}_{11},\; b - \hat{p}_{11},\; 1 - a - b + \hat{p}_{11})`$ (clamped at $`0`$ against floating-point underflow). This guarantees:
 1. Every corrected cell is in $`[0, 1]`$ and the four cells sum to $`1`$.
-2. The row and column margins equal the single-item Rogan-Gladen rates: the `corrected_rate` values in `rates.csv` when `--known` is not used. With `--known`, `rates.csv` has the combined rates of Section 3, which the co-occurrence does not use, so the margins differ.
+2. The row and column margins equal the single-item Rogan-Gladen rates: the `corrected_rate` values in `rates.csv` when `--known` is not used. With `--known`, `rates.csv` has the combined rates of Section 4, which the co-occurrence does not use, so the margins differ.
 
 Corrected `share_both`, `b_given_a`, `a_given_b` and `phi` are then evaluated on this projected table (the Jaccard index is given for the observed table only).
 
@@ -165,165 +359,10 @@ In each draw $`d = 1, \dots, D`$:
 **MethodTrace details:**
 - Draws where $`Se_A^{(d)} + Sp_A^{(d)} \le 1`$ or $`Se_B^{(d)} + Sp_B^{(d)} \le 1`$ are dropped (counted in `note`).
 - If a draw hits a boundary where $`a^{(d)} \in \{0, 1\}`$ or $`b^{(d)} \in \{0, 1\}`$, $`\phi^{(d)}`$ is undefined. Such draws are counted (`no_phi`) and omitted from the $`\phi`$ interval; if the point estimate $`\hat{\phi}`$ itself is undefined, no $`\phi`$ interval is output.
-- `--known` values are **not** substituted into co-occurrence: all readable papers are corrected uniformly, and the `note` column states this. With `--reference`, `cooccurrence_ppi.csv` has the PPI++ estimates (Section 5), which do not use $`Se`$ and $`Sp`$.
+- `--known` values are **not** substituted into co-occurrence: all readable papers are corrected uniformly, and the `note` column states this. With `--reference`, `cooccurrence_ppi.csv` has the PPI++ estimates (Section 3), which do not use $`Se`$ and $`Sp`$.
 
 ### Assumptions and failure modes
 - **Conditional independence of errors**: if the tool tends to fail on $`A`$ and $`B`$ in the same papers (for example, a missed Methods heading causes false negatives on both), errors in the $`(1, 1)`$ or $`(0, 0)`$ reference strata are positively correlated and $`\hat{p}_{11}`$ and $`\hat{\phi}`$ are biased upward. Shared errors in the discordant strata $`(1, 0)`$ or $`(0, 1)`$ bias them downward. Check this assumption on a reference standard with `compare.py --pair-errors` (Section 6).
-
----
-
-## 5. Prediction-powered inference (PPI++), stratified PPI and DSL input
-
-Code: `src/ppi.py` (`ppi_mean`, `ppi_stratified`, `ppi_difference`, `ppi_pair`, `dsl_rows`), `src/make_map.py` (`ppi_rates`, `ppi_differences`, `ppi_cooccurrence`, `strata_of`).
-
-### Standard PPI++ estimator (`ppi_mean`)
-Given a random sample of $`n`$ hand-judged readable papers $`L = \{(y_i, f_i)\}_{i=1}^n`$ (reference $`y_i \in \{0,1\}`$, tool $`f_i \in \{0,1\}`$) and $`N`$ unjudged readable papers $`U = \{f_j\}_{j=1}^N`$ from the same corpus, the PPI++ estimator (Angelopoulos, Duchi & Zrnic, 2023/2024) is:
-
-```math
-\hat{\theta} = \hat{\lambda}\,\bar{f}_U + \frac{1}{n}\sum_{i \in L}(y_i - \hat{\lambda} f_i)
-```
-
-with power-tuning weight, chosen to minimise the asymptotic variance, so that the estimator is asymptotically no less efficient than the labelled sample alone:
-
-```math
-\hat{\lambda} = \mathrm{clip}_{[0, 1]}\!\left(\frac{\widehat{\mathrm{Cov}}_L(y, f_L)}{(1 + n / N)\,\widehat{\mathrm{Var}}_{L \cup U}(f)}\right)
-```
-
-The paper clips $`\hat{\lambda}`$ to $`[0, 1]`$ to keep other estimation problems convex; a mean does not need it. Here it only removes sampling noise and negative weights: for $`0/1`$ values the optimal weight is $`(\Pr(y = 1 \mid f = 1) - \Pr(y = 1 \mid f = 0)) / (1 + n/N)`$, which is never above 1, and is negative only for a tool that is wrong more often than chance. $`\widehat{\mathrm{Cov}}_L`$ and $`\widehat{\mathrm{Var}}`$ use the $`m - 1`$ sample denominator, and $`\hat{\lambda} = 0`$ if $`N = 0`$ or $`\widehat{\mathrm{Var}}_{L \cup U}(f) = 0`$. The asymptotic variance is
-
-```math
-\widehat{V}_0 = \hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_U(f)}{N} + \frac{\widehat{\mathrm{Var}}_L(y - \hat{\lambda} f)}{n}.
-```
-
-### MethodTrace small-sample term ($`2/n^2`$)
-The interval of the PPI++ paper is $`\hat{\theta} \pm z\sqrt{\widehat{V}_0}`$, with a coverage guarantee as $`n \to \infty`$. MethodTrace uses
-
-```math
-\widehat{V} = \widehat{V}_0 + \frac{2}{n^2}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta} \pm z\sqrt{\widehat{V}}\bigr).
-```
-
-**The term $`2/n^2`$ is ours; it is not part of PPI++.**
-
-- *Why it is needed*: $`y`$ and $`f`$ are $`0/1`$ values. With an accurate tool, $`y_i - \hat{\lambda} f_i`$ is nearly the same for every judged paper but the few where the tool and the reference disagree. With an error rate of 1% and $`n = 100`$ there is one such paper on average, often none. The number of rare events is not close to normal, and its variance is estimated from those same few events: with none, $`\widehat{V}_0`$ says that the tool makes no error; with one or two it is still too small, more so when all errors go the same way. A Wald interval for a rare proportion fails for the same reason. When $`N`$ is small the first term of $`\widehat{V}_0`$ hides the problem; in a large corpus it does not.
-- *Why this size*: at $`\hat{\lambda} = 1`$ a disagreement adds about $`1/n^2`$ to $`\widehat{V}_0`$, so $`2/n^2`$ is about what two more disagreements would add, one in each direction (the reference has the item and the tool does not, and the reverse), which leave the estimate where it is. This is the idea of the Agresti-Min (2005) interval for a difference of paired proportions, which adds half an observation to each of the four cells; the size here was chosen by simulation ($`1/n^2`$ was too small, $`3/n^2`$ wider than needed).
-- *What it replaces*: the term is always added, without cases. It also covers a judged sample in which no paper, or every paper, has the item: then $`\hat{\lambda} = 0`$, $`\hat{\theta} \in \{0, 1\}`$ and the interval reaches $`z\sqrt{2}/n \approx 2.8/n`$ from the end (compare the "rule of three", $`3/n`$).
-- *Large samples*: $`2/n^2`$ is of order $`1/n^2`$ against a $`\widehat{V}_0`$ of order $`1/n`$, so the asymptotic guarantee and efficiency of PPI++ are unchanged.
-- *How well it works*: in a simulation over 8,640 settings ($`n`$ 10 to 500; $`N`$ 500, 2,000 and 100,000; rates 0.01 to 0.98; $`Se`$ 0.6 to 1, $`Sp`$ 0.9 to 1; 4,000 samples each) the coverage of the 95% interval was 0.94 or more in over 99% of the settings and never below 0.92. Its cost is width: for $`n`$ up to about 50 the interval covers more than 95% (often 98% or more) and is wider than it needs to be. The size of the term was chosen with such simulations, so they are not an independent check of it. For results on real papers see [ppi_coverage.md](ppi_coverage.md).
-
-The labelled sample alone, given for comparison, gets the same term: mean $`\bar{y}_L`$, variance $`\widehat{V}_{\text{sample}} = \widehat{\mathrm{Var}}_L(y)/n + 2/n^2`$. The efficiency ratio is $`\text{gain} = \widehat{V}_{\text{sample}} / \widehat{V}`$: about how many times more judged papers the sample alone would need for the same width (1 when $`\hat{\lambda} = 0`$).
-
-**Other details:**
-1. *Minimum labelled size*: groups with $`n < \text{MIN\_LABELLED} = 10`$ return no PPI estimate (noted).
-2. *Clipping*: $`\hat{\theta}`$ and both ends of the interval are kept within $`[0, 1]`$; when $`\hat{\theta}`$ itself fell outside, the `note` column says so.
-3. *Single unjudged paper ($`N = 1`$)*: $`\widehat{\mathrm{Var}}_U(f)`$ is not defined for one observation; $`\widehat{\mathrm{Var}}_{L \cup U}(f)`$ is used in its place.
-
-### Finite-sample bias of PPI++
-Although $`\hat{\theta}`$ is strictly unbiased for any *fixed* $`\lambda`$, estimating $`\hat{\lambda}`$ from the same labelled sample $`L`$ introduces an $`O(1/n)`$ finite-sample bias:
-- When $`\sum y_i \in \{0, n\}`$, $`\hat{\lambda} = 0`$ and the estimate stays at $`0`$ or $`1`$ instead of pulling toward $`\bar{f}_U`$.
-- Even when $`0 < \sum y_i < n`$, correlation between $`\hat{\lambda}`$ and $`(\bar{f}_U - \bar{f}_L)`$ produces a small negative bias for rare items ($`\pi < 0.5`$), a symmetric positive bias for near-universal items ($`\pi > 0.5`$), and near-zero bias around $`\pi \approx 0.5`$.
-
-In the coverage simulation ([ppi_coverage.md](ppi_coverage.md)), this bias is roughly $`\pm 0.015`$ at $`n = 25`$, halves each time $`n`$ doubles, and is $`\le 0.005`$ from $`n = 100`$.
-
-### Stratified PPI (`ppi_stratified`, `--strata`)
-When judged papers were sampled independently within strata $`h = 1, \dots, H`$ (for example, equal numbers per publication year) with different sampling fractions, pooling them in `ppi_mean` would weight each stratum by its judged share rather than its corpus share. With `--strata COLUMN`:
-- Empty strata (all papers unread, $`n_h + N_h = 0`$) have weight $`0`$ and are dropped. If only one stratum remains (for example, inside a `--by` subgroup that matches the stratification column), `ppi_mean` is called directly.
-- Every remaining stratum must have $`n_h \ge \text{MIN\_LABELLED} = 10`$; otherwise no stratified PPI rate is returned.
-- Each stratum is corrected by its own judged papers, with one $`\hat{\lambda}`$ for all strata, and the strata are combined with corpus-share weights $`W_h = (n_h + N_h) / \sum_{j=1}^H (n_j + N_j)`$:
-
-```math
-\hat{\theta}_h = \hat{\lambda}\,\bar{f}_{U,h} + \frac{1}{n_h}\sum_{i \in L_h}(y_i - \hat{\lambda} f_i), \qquad \hat{\theta}_{\text{strat}} = \mathrm{clip}_{[0, 1]}\!\left(\sum_{h=1}^H W_h\,\hat{\theta}_h\right),
-```
-
-```math
-\widehat{V}_{\text{strat}} = \sum_{h=1}^H W_h^2 \left(\hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_{U_h}(f)}{N_h} + \frac{\widehat{\mathrm{Var}}_{L_h}(y - \hat{\lambda} f)}{n_h}\right) + 2\sum_{h=1}^H \frac{W_h^3}{n_h^2}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta}_{\text{strat}} \pm z\sqrt{\widehat{V}_{\text{strat}}}\bigr).
-```
-
-  The common weight minimises the variance of the weighted mean:
-
-```math
-\hat{\lambda} = \mathrm{clip}_{[0, 1]}\!\left(\frac{\sum_h W_h^2\,\widehat{\mathrm{Cov}}_{L_h}(y, f) / n_h}{\sum_h W_h^2\,(1/n_h + 1/N_h)\,\widehat{\mathrm{Var}}_{L_h \cup U_h}(f)}\right)
-```
-
-  (strata with $`N_h = 0`$ are left out of the sums and keep their sample rate). With $`H = 1`$ all of this is `ppi_mean`.
-
-**MethodTrace finite-sample adjustments for stratified PPI:**
-- *Small-sample term that does not grow with the number of strata*: a term of $`2/n_h^2`$ in every stratum adds up to $`2\sum_h W_h^2/n_h^2`$, which is $`2H/n^2`$ for $`n`$ judged papers in $`H`$ equal strata: the same $`n`$ papers would be charged $`H`$ times for the same uncertainty. The idea of the term is about two more disagreements in the whole sample. One that falls in stratum $`h`$ moves the estimate by $`W_h/n_h`$ and so adds $`(W_h/n_h)^2`$ to the variance; two of them, falling in the strata in proportion to $`W_h`$, add $`2\sum_h W_h (W_h/n_h)^2`$. This is exactly $`2/n^2`$ when the judged papers are spread as the papers are ($`n_h = W_h n`$), whatever $`H`$ is, and more when a large stratum has few judged papers.
-- *One $`\hat{\lambda}`$ for all strata*: the finite-sample bias above comes from estimating $`\hat{\lambda}`$ on few judged papers. With a $`\hat{\lambda}_h`$ for each stratum it has the order of $`1/n_h`$, often the same sign in every stratum, and does not average out, while the standard error shrinks as strata are added. With a term of $`2/n_h^2`$ per stratum this bias is hidden by the width; with the smaller term alone, and $`\hat{\lambda}_h`$ per stratum, coverage fell to 4% in the worst setting of a first simulation (15 strata; 960 settings). The common $`\hat{\lambda}`$ is estimated from all judged papers, so its bias shrinks as strata are added. It leaves the estimator valid when the tool's error differs between strata, since the rectifier $`y - \hat{\lambda} f`$ is still averaged within each stratum; the price is efficiency, if the best weights of the strata differ much.
-- *Unclipped stratum averaging*: the strata's estimates are averaged unclipped and clipped only once at the total. Clipping each small stratum first would truncate negative errors at $`0`$ (or positive errors at $`1`$) without truncating errors of the opposite sign, creating cumulative boundary bias across many strata.
-- *Weights taken as known*: $`W_h`$ are the strata's shares of the mapped papers. For the broader literature they are estimates themselves; the variance that adds, $`\sum_h W_h(\theta_h - \theta)^2 / \sum_h (n_h + N_h)`$, is left out. It is negligible for a corpus of thousands of papers.
-- *How well it works*: a simulation over 3,072 settings ($`H`$ 2 to 15; $`n_h`$ 10 to 40; about 100 or 2,000 unjudged papers per stratum; equal strata, uneven strata, one large stratum, one stratum judged four times as much; rates equal or rising over the strata; the tool good, poor, or different between strata; 2,000 samples each). For the rates (table), the interval was also never wider on average than that of the judged sample alone. The standard error of the estimate was up to 1.4 times that with a $`\hat{\lambda}_h`$ per stratum, in settings where the tool is much worse in one stratum. For the co-occurrence measures and the group differences computed with the same strata the lowest coverage was 0.93 (share with both), 0.94 (conditional shares), 0.94 ($`\phi`$) and 0.94 (differences). The form was chosen with simulations of this kind, so they are not an independent check of it.
-
-  | Strata | Lowest coverage, term per stratum and $`\hat{\lambda}_h`$ | Lowest coverage, this method | Mean width, this method / the other |
-  |---|---|---|---|
-  | 2 | 0.955 | 0.945 | 0.91 |
-  | 5 | 0.961 | 0.946 | 0.76 |
-  | 10 | 0.957 | 0.938 | 0.68 |
-  | 15 | 0.921 | 0.938 | 0.65 |
-
-### Group differences with PPI++ (`ppi_difference`, `differences_ppi.csv`)
-With `--reference` and `--by`, each group $`g \ge 1`$ is compared with the first group $`g = 0`$. Each group has its own estimate (`ppi_mean`, or `ppi_stratified` with `--strata`) from its own judged and unjudged papers. The groups have no paper in common, so the variances add:
-
-```math
-\hat{\Delta}_g = \hat{\theta}_g^{\text{raw}} - \hat{\theta}_0^{\text{raw}}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[-1,1]}\!\Bigl(\hat{\Delta}_g \pm z\sqrt{\widehat{V}_g + \widehat{V}_0}\Bigr).
-```
-
-- The unclipped estimates are used, as for strata; when a group's rate was clipped, the difference can differ from that of the two rates shown (noted).
-- Each $`\widehat{V}`$ has its own small-sample term. A group with fewer than `MIN_LABELLED` judged papers gives no difference; the note names it.
-- Nothing is assumed about the tool's error being the same in the groups, unlike `differences.csv` (Section 3): if the tool misses more in older papers, each group's own judged papers correct for it. The price is width: every group needs enough judged papers of its own.
-- In a simulation over 120 settings (10 to 150 judged and 100 or 1,500 unjudged papers per group; rates 0.03 to 0.97; the tool's error equal or different in the two groups; 1,500 samples each) the 95% interval held the true difference in 99% of the samples on average and in no setting in less than 94.8% (with few judged papers it is wider than it needs to be).
-
-### Co-occurrence with PPI++ (`ppi_pair`, `cooccurrence_ppi.csv`)
-**Principle.** The method rests on three steps.
-
-1. *Co-occurrence is made of three rates.* The true $`2 \times 2`$ table of two items has four shares that sum to $`1`$, so three numbers fix it: the rate of $`A`$, the rate of $`B`$ and the share with both, $`\theta_{AB}`$. The conditional shares and $`\phi`$ are functions of these three. "Both reported" is itself a $`0/1`$ value of a paper, the product $`y^A y^B`$, so $`\theta_{AB}`$ is a rate like any other: the mean of a product.
-2. *Each rate is corrected by an identity, not by a model of the errors.* For any $`\lambda`$ and any tool,
-
-```math
-\mathbb{E}[y] = \lambda\,\mathbb{E}[f] + \mathbb{E}[y - \lambda f].
-```
-
-   The first mean is estimated on the many papers with only the tool's value, the second (the tool's net error) on the judged papers. If the judged papers are a random sample, both estimate means of the same population and the tool's error cancels, whatever it is. With $`y = y^A y^B`$ and $`f = f^A f^B`$, the second mean is the net error on "both" as it occurs, errors that come together on the two items included. The Rogan-Gladen pair correction (Section 4) never sees that error: it builds it from the $`Se`$ and $`Sp`$ of the single items, which is right only if the errors are independent given the true values.
-3. *The three estimates are correlated, and the intervals use that.* They come from the same papers: a paper with both items counts in all three. Their covariance matrix carries this over to a ratio or to $`\phi`$; treating them as independent would give wrong widths, because errors of numerator and denominator partly cancel.
-
-**Estimator.**
-For two items $`A`$ and $`B`$ let $`y^{AB} = y^A y^B`$ and $`f^{AB} = f^A f^B`$ (both items reported, both found). A paper counts as judged when both items have a yes / no reference value; at least `MIN_LABELLED` such papers are needed. The three means $`(\theta_A, \theta_B, \theta_{AB})`$ are PPI++ means as above, each with its own $`\hat{\lambda}_j`$, so $`\hat{\theta}_{AB}`$ is `ppi_mean` of the products. Their covariance matrix is
-
-```math
-\widehat{\Sigma}_{jk} = \hat{\lambda}_j\hat{\lambda}_k\frac{\widehat{\mathrm{Cov}}_U(f^j, f^k)}{N} + \frac{\widehat{\mathrm{Cov}}_L(y^j - \hat{\lambda}_j f^j,\; y^k - \hat{\lambda}_k f^k)}{n} + \frac{K_{jk}}{n^2}, \qquad K = \begin{pmatrix} 2 & 0 & 1 \\ 0 & 2 & 1 \\ 1 & 1 & 2 \end{pmatrix}.
-```
-
-With `--strata`, means and covariances are combined with the weights $`W_h`$ and $`W_h^2`$ as in `ppi_stratified`: one $`\hat{\lambda}_j`$ per mean for all strata, and the last term becomes $`K_{jk}\sum_h W_h^3/n_h^2`$.
-
-**The term $`K / n^2`$ is ours.** Its diagonal is the $`2/n^2`$ of the single rates. The covariance of 1 between "both" and each item says that half of the added disagreements on "both" are disagreements on that item too; with 0 there the intervals of $`\phi`$ were wider than needed, and without the term they held the true value in as few as 25% of the samples.
-
-- *Share of both*: $`\hat{\theta}_{AB} \pm z\sqrt{\widehat{\Sigma}_{AB,AB}}`$, within $`[0, 1]`$.
-- *Conditional shares*: $`P(B \mid A) = \theta_{AB} / \theta_A`$ with **Fieller's interval**, all $`r`$ in $`[0, 1]`$ with
-
-```math
-(\hat{\theta}_{AB} - r\hat{\theta}_A)^2 \le z^2\,(\widehat{\Sigma}_{AB,AB} - 2r\,\widehat{\Sigma}_{A,AB} + r^2\,\widehat{\Sigma}_{A,A}).
-```
-
-  When $`\hat{\theta}_A`$ is not clearly above $`0`$ this set can be all of $`[0, 1]`$ or two pieces; the interval given spans them.
-- *Phi*: $`\hat{\phi} = (\hat{\theta}_{AB} - \hat{\theta}_A\hat{\theta}_B) / \sqrt{\hat{\theta}_A(1-\hat{\theta}_A)\hat{\theta}_B(1-\hat{\theta}_B)}`$, with the delta method on Fisher's scale: $`\tanh(\mathrm{artanh}\,\hat{\phi} \pm z\,\mathrm{se}(\hat{\phi}) / (1 - \hat{\phi}^2))`$, $`\mathrm{se}^2 = g^\top \widehat{\Sigma}\, g`$ with $`g`$ the gradient of $`\phi`$.
-- *Bounds*: for the values shown, $`\hat{\theta}_A`$ and $`\hat{\theta}_B`$ are kept within $`[0, 1]`$ and $`\hat{\theta}_{AB}`$ within the Fréchet bounds they allow (noted when that moved it); an interval is widened to hold its value when needed. A conditional share given an item with rate $`0`$, and $`\phi`$ of an item with rate $`0`$ or $`1`$, are not defined and left empty.
-- *No assumption about the errors*: the judged papers show how the tool errs on the two items together, so the errors need not be independent given the true values, unlike `corrected_pair` (Section 4).
-- *How well it works*: in a simulation over 768 settings ($`n`$ 30 to 200; $`N`$ 500 and 5,000; rates 0.05 to 0.95; $`\phi`$ -0.1 to 0.5 where the rates allow it; $`Se`$ / $`Sp`$ 0.95 / 0.98 and 0.75 / 0.90; errors on the two items independent or shared; 4,000 samples each) the lowest coverage of the 95% interval was 0.94 for the share of both, 0.95 for the conditional shares and 0.95 for $`\phi`$ (samples in which $`\hat{\phi}`$ or the share is defined). Intervals are wider than needed with few judged papers. $`\hat{\phi}`$ is biased towards $`0`$ or below with few judged papers and rare items (on average $`-0.035`$ at $`n = 30`$ and $`-0.007`$ at $`n = 200`$, at most $`0.10`$ and $`0.04`$ in one setting). The form of the term was chosen with these simulations, so they are not an independent check of it.
-
-### Design-based supervised learning input (`dsl_rows`, `--dsl`)
-For regressions on predicted outcomes (such as reporting trends by year or journal) using the `dsl` R package (Egami et al., 2023), `dsl_input.csv` outputs one row per readable paper with:
-- `labelled` ($`1`$ if the paper is in `--reference`, else $`0`$) and paper-level selection probability `sample_prob` ($`\pi_i > 0`$), taken from `--sample-prob-column`, `--sample-prob`, the within-stratum judged fraction $`n_{\text{judged}, h} / (n_h + N_h)`$ under `--strata`, or the overall judged fraction among readable papers. Any stratum (or full sample) with zero judged papers is refused because design-based inverse-probability weights divide by $`\pi_i`$.
-- For each item column `COL`: reference value `COL` (`1`, `0`, or empty), indicator `COL_labelled` ($`1`$ if `COL` has a `yes`/`no` reference value), tool prediction `COL_pred`, and item-specific probability:
-
-```math
-\text{COL\_sample\_prob}_i = \pi_i \times \frac{\text{judged papers (in paper } i\text{'s stratum) with a yes/no for COL}}{\text{judged papers (in paper } i\text{'s stratum)}}.
-```
-
-When every judged paper has a `yes`/`no` for `COL`, `COL_sample_prob` equals `sample_prob`. When some judged papers are `unclear` or `n/a`, `COL_labelled` is $`0`$ for them and `COL_sample_prob` adjusts the inverse-probability weight under the assumption that `unclear`/`n/a` judgements are missing at random within each stratum. If no judged paper in a stratum has a `yes`/`no` for `COL`, `COL_sample_prob` is left empty and noted.
-
-### Assumptions and failure modes of PPI++ and DSL
-- **Random sampling from the mapped papers**: $`L`$ must be a random sample (or stratified random sample with `--strata`) of the same population as $`U`$. Never pass tuning papers or hand-picked papers as `--reference`: tuning papers agree artificially well with the tool, biasing the rectifier toward zero and hiding real tool error.
-- **No transportability needed**: unlike Rogan-Gladen, PPI++ and DSL remain asymptotically valid even if the tool's $`Se`$ and $`Sp`$ are poor or vary with covariates, as long as the sampling probabilities are known and strictly positive.
-- **MAR for `unclear`/`n/a`**: if papers judged `unclear` have systematically different true rates or tool error than papers judged `yes`/`no`, treating them as unjudged introduces bias.
 
 ---
 
@@ -343,7 +382,7 @@ A group is flagged in the `flag` column when $`|d| \ge 0.10`$ (`DIFF_FLAG`) **an
 ### Pairwise conditional error independence check (`--pair-errors`)
 Code: `annotation/compare.py` (`_hypergeom`, `_convolve`, `_two_sided`, `pair_errors`).
 
-To check the conditional independence assumption behind `corrected_pair` (Section 4), for each pair of items $`(A, B)`$ with at least one error on each item, the papers with binary reference values for both are partitioned into the four true-value strata $`g \in \{(1,1), (1,0), (0,1), (0,0)\}`$ of size $`m_g`$. Testing pooled over all papers would be invalid whenever $`Se \ne Sp`$, because error rates depend on the true values.
+To check the conditional independence assumption behind `corrected_pair` (Section 5), for each pair of items $`(A, B)`$ with at least one error on each item, the papers with binary reference values for both are partitioned into the four true-value strata $`g \in \{(1,1), (1,0), (0,1), (0,0)\}`$ of size $`m_g`$. Testing pooled over all papers would be invalid whenever $`Se \ne Sp`$, because error rates depend on the true values.
 
 Two exact stratified permutation checks are computed by **convolving four independent hypergeometric distributions** (one per stratum $`g`$, conditioning on the stratum marginals):
 

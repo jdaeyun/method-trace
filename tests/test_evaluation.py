@@ -248,6 +248,17 @@ with tempfile.TemporaryDirectory() as tmp:
     st2 = structure_compare(tmp / "x2.csv", tmp / "p2.csv")
     check("structure: part precision counts each PDF word once",
           st2["part_precision_methods"] == 1.0 and st2["part_recall_methods"] == 1.0, st2)
+    # a phrase of the statements that also stands in another part, and
+    # twice among the statements: no place of it is an error
+    phrase = "read and approved the final version of the made-up report"
+    rows = [["1", "methods", "Methods", "False", phrase],
+            ["2", "back_matter", "Authors", "False", "Ann " + phrase + " Bob " + phrase]]
+    sentences(tmp / "x4.csv", rows)
+    sentences(tmp / "p4.csv", rows[::-1])
+    st4 = structure_compare(tmp / "x4.csv", tmp / "p4.csv")
+    check("structure: a repeated phrase is compared with all its places",
+          st4["part_agreement"] == 1.0 and st4["part_recall_back_matter"] == 1.0
+          and st4["part_precision_back_matter"] == 1.0, st4)
     # no text in common (e.g. a scanned PDF): sentence_f1 not measured
     sentences(tmp / "p3.csv", [["1", "unknown", "", "False", "zzz yyy xxx www vvv uuu"]])
     st3 = structure_compare(tmp / "x2.csv", tmp / "p3.csv")

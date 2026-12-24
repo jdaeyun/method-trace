@@ -72,7 +72,7 @@ details.item[open] > summary::before { content: "\25BE"; }
 .chip.found { color: var(--found); background: var(--found-bg); }
 .chip.not { color: var(--not); background: var(--not-bg); }
 .chip.neg { color: var(--warn); background: var(--warn-bg); }
-.chip.tier { color: var(--muted); border: 1px solid var(--line); }
+.chip.accuracy { color: var(--muted); border: 1px solid var(--line); }
 .chip.check { color: var(--accent); border: 1px solid var(--accent); }
 .chip.check:empty, [hidden] { display: none !important; }
 .body { padding: 4px 14px 12px 30px; }
@@ -161,7 +161,7 @@ function loadText(text, name) {
     try { data = JSON.parse(text); } catch (err) { return fail("This file is not JSON."); }
     if (data.format !== "methodtrace-review") return fail("This JSON was not written by methodtrace export.");
     // schema 1: no values, no table / row / col; 2: both
-    if (data.schema_version !== 1 && data.schema_version !== 2) return fail(data.schema_version > 2 ?
+    if (![1, 2, 3].includes(data.schema_version)) return fail(data.schema_version > 3 ?
       "This file is from a newer MethodTrace (schema " + data.schema_version + "). Update the viewer." :
       "This file has no schema version this viewer knows.");
     if (!Array.isArray(data.papers) || !data.papers.length) return fail("This file has no papers.");
@@ -300,6 +300,15 @@ function refreshCheckChip(wrap, verdict) {
   if (chip) chip.textContent = verdict ? "checked: " + verdict : "";
   if (chip) chip.hidden = !verdict;
 }
+// Se, Sp and PPV of the item on an evaluation sample (batch --accuracy)
+function accuracyChip(item, r) {
+  const m = item.modes.find((x) => x.mode === r.mode) || {};
+  if (!m.se && !m.sp) return null;
+  const pct = (v) => v ? Math.round(100 * Number(v)) + "%" : "–";
+  return el("span", { class: "chip accuracy",
+    title: "Measured on an evaluation sample: Se = papers with the item that the tool found, Sp = papers without it that the tool left out, PPV = found papers that had it" },
+    "Se " + pct(m.se) + " · Sp " + pct(m.sp) + " · PPV " + pct(m.ppv));
+}
 function itemBlock(paper, r, withPaperTitle) {
   const item = state.itemsById[r.item_id];
   const c = state.checks[checkKey(paper.id, r)] || {};
@@ -309,8 +318,9 @@ function itemBlock(paper, r, withPaperTitle) {
     el("summary", {},
       el("span", { class: "label" }, withPaperTitle ? paper.id : item.label),
       statusChip(r),
-      el("span", { class: "chip tier", title: "Tier: how far the tool's judgement may be used" },
-         item.person_decides ? "person decides" : r.tier.replace(/_/g, " ")),
+      item.person_decides ? el("span", { class: "chip accuracy",
+        title: "The tool shows the evidence; a person decides this item" }, "person decides") : null,
+      accuracyChip(item, r),
       el("span", { class: "chip check", hidden: !c.verdict }, c.verdict ? "checked: " + c.verdict : "")),
     el("div", { class: "body" },
       withPaperTitle ? null : el("p", { class: "definition" },
@@ -387,7 +397,7 @@ function renderPaper() {
     if (p.values && p.values.length) out.push(el("h3", {}, "values taken out"), valuesBlock(p.values));
   }
   out.push(el("p", { class: "note" }, "Found = the tool found matching sentences. Whether an item may be ",
-    "counted as reported without a person's check depends on its measured accuracy (the tier)."));
+    "counted as reported without a person's check depends on its accuracy (Se, Sp, PPV) measured on new papers."));
   $("content").replaceChildren(...out);
 }
 

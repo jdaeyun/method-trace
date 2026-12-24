@@ -17,7 +17,7 @@ so you can read, cite and change them without changing the code.
 > reported".
 > The transparency profile (the default) has so far been tuned on a
 > development sample only; a blind sample of 2025 papers is being
-> labelled. How the corrected rates (`methodtrace map --ppi`) behave on
+> labelled. How the corrected rates (`methodtrace map --reference`) behave on
 > that development sample:
 > [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md)
 > (optimistic numbers). The formulas, the finite-sample adjustments and
@@ -41,10 +41,10 @@ so you can read, cite and change them without changing the code.
   they interpreted their data.
 - **Close reading stays with people.** Every result comes with its
   evidence sentences and context, as a starting point for close reading
-  rather than a substitute for it. An item is judged by the tool alone
-  only after its recall and precision have been measured on new papers
-  and found good enough; no item has been measured that way yet, so for
-  now a person checks every result.
+  rather than a substitute for it. Whether an item's 1 / 0 may be used
+  for a single paper without a check depends on its recall and precision
+  on new papers and on the use; no item has been measured that way yet,
+  so for now a person checks every result.
 - **IMRaD papers as semi-structured text.** MethodTrace is written for
   papers laid out as Introduction, Methods, Results and Discussion, or
   close to it (the Methods after the Discussion, other names for the
@@ -66,8 +66,8 @@ so you can read, cite and change them without changing the code.
 - **Built as an imperfect surrogate.** Perfect accuracy on single papers
   is not the goal. MethodTrace treats its 1 / 0 outputs as imperfect
   surrogates whose errors are measured against a hand-judged sample and
-  corrected statistically: Rogan-Gladen (`map --accuracy`),
-  prediction-powered inference (`map --ppi`), or the input for
+  corrected statistically: prediction-powered inference
+  (`map --reference`), Rogan-Gladen (`map --accuracy`), or the input for
   design-based supervised learning (`map --dsl`).
 - **Why rules rather than an LLM.** An LLM is better at open-ended
   interpretation and implicit context; MethodTrace does a different job.
@@ -366,13 +366,12 @@ The output folder gets:
   (found) or 0 (not found); empty if the paper could not be read. Tool
   items have a second column `ITEM_strict` that counts only a use stated
   in the same sentence.
-- `item_tiers.csv`: the tier of each item: `auto` (the tool's judgement
-  may be used for single papers), `map` (corrected rates only),
-  `person` (a person decides), `not_estimable` (too few reference
-  cases), or `not_measured`. Give `--accuracy RESULTS.csv` (the output
-  of `methodtrace compare` on an evaluation sample) to get tiers with
-  Se, Sp and PPV; items marked `person_decides` in the items file are
-  always `person`. `paper_items.csv` repeats the tier on each row.
+- `item_accuracy.csv`: sensitivity (Se), specificity (Sp) and positive
+  predictive value (PPV) of each item with 95% intervals, when
+  `--accuracy RESULTS.csv` (the output of `methodtrace compare` on an
+  evaluation sample) is given; without it they are empty. The items
+  marked `person_decides` in the items file (the tool shows the
+  evidence, a person decides) are marked here too.
   `--accuracy` cannot be used with `--all-parts` (the error was measured
   on the parts the profile reads, include_parts, only). Use an empty output folder: a `hits/` folder with
   files of other papers is refused, since compare would read them.
@@ -600,7 +599,7 @@ exported as CSV. `viewer/index.html` also opens a JSON file written with
 `--out`. When the batch folder has `values.csv`, each paper's values
 are in the JSON too, and the viewer shows them in a table under the
 items ("values taken out"). The JSON (format `methodtrace-review`,
-`schema_version` 2; 1 had no values and no table / row / col) is
+`schema_version` 3; 1 and 2 had tiers in place of Se, Sp and PPV) is
 described in `src/export_json.py`; other programs can read it too. Both
 files hold sentences from the papers: share them only as the papers'
 licences allow.
@@ -608,52 +607,61 @@ licences allow.
 ### The map: rates, corrections and co-occurrence
 
 Make the map from a paper x item table: reporting rates (overall and by
-group), rates corrected for each item's measured error, and how often
+group), rates corrected for the tool's error, and how often
 items are reported together (the formulas and their assumptions:
 [docs/statistics.md](https://github.com/jdaeyun/method-trace/blob/main/docs/statistics.md)):
 
     methodtrace map results/paper_item_table.csv --out map/ \
-        --accuracy evaluation_results.csv --papers papers_info.csv --by year
+        --reference judged_sample.csv --papers papers_info.csv --by year
 
 Four ways to get a rate, from the least to the most input:
 
 | Estimate | Options | Needs | File |
 |---|---|---|---|
 | Raw rate (Wilson interval) | none | the paper x item table | `rates.csv` |
-| Corrected for measured error (Rogan-Gladen, Monte Carlo interval) | `--accuracy RESULTS.csv` | Se and Sp from an evaluation sample; only items in tier `auto` / `map` | `rates.csv` |
-| Prediction-powered (PPI++) | `--reference REFERENCE.csv --ppi` | reference values for a random sample of the mapped papers | `rates_ppi.csv` |
+| Prediction-powered (PPI++) | `--reference REFERENCE.csv` | reference values for a random sample of the mapped papers | `rates_ppi.csv` |
+| Corrected for measured error (Rogan-Gladen, Monte Carlo interval) | `--accuracy RESULTS.csv` | Se and Sp from a separate evaluation sample | `rates.csv` |
 | Input for design-based supervised learning (DSL, R package `dsl`) | `--reference REFERENCE.csv --dsl` | as for PPI++ | `dsl_input.csv` |
 
 Which one to report:
 
-- **Raw rate**: to explore, or for items a person decides. It counts the
-  tool's errors as reporting, so it is not a prevalence.
-- **Rogan-Gladen** (`--accuracy`): when Se and Sp were measured on an
-  evaluation sample that is not part of the mapped papers, and the item
-  is in tier `auto` or `map`. It assumes that Se and Sp carry over to the
-  mapped papers and are the same in every group.
-- **PPI++** (`--ppi`): when a person can judge a random sample of the
-  mapped papers themselves. It assumes nothing about Se and Sp, and its
-  interval is valid however good or bad the tool is on that item. With a
-  sample drawn within groups (for example the same number of papers per
-  year), add `--strata COLUMN`.
+- **PPI++** (`--reference`): the usual choice, when a person can judge a
+  random sample of the mapped papers themselves. It assumes nothing
+  about Se and Sp, and its interval is valid however good or bad the
+  tool is on that item. With a sample drawn within groups (for example
+  the same number of papers per year), add `--strata COLUMN`.
+- **Rogan-Gladen** (`--accuracy`): when no random sample of the mapped
+  papers is judged, but Se and Sp were measured on another evaluation
+  sample. It assumes that Se and Sp carry over to the mapped papers and
+  are the same in every group.
+- **Raw rate**: to explore. It counts the tool's errors as reporting, so
+  it is not a prevalence.
 - **DSL** (`--dsl`): for regressions (a rate by year, by journal ...) on
   the same kind of judged sample; fit them in R with the `dsl` package.
 
+- `--reference`: reference values (1 / 0) of a random sample of the
+  papers in the table, from `methodtrace compare ... --reference-table
+  REFERENCE.csv`. Never give tuning papers or papers chosen by hand: the
+  tool agrees with tuning papers too well, and its error would be
+  hidden.
 - `--accuracy`: the output of `methodtrace compare --results` on an
-  evaluation sample (not on tuning papers). It gives each item's
-  sensitivity (Se) and specificity (Sp) and its tier (`auto`, `map`,
-  `not_estimable` or `person`; cut-offs under [Evaluation](#evaluation)).
-  Items in `auto` and `map` get a corrected rate
-  (Rogan-Gladen) with a 95% interval that includes the uncertainty of Se
-  and Sp (Monte Carlo with a fixed seed, so the numbers repeat). Other
-  items get the raw rate only: a person has to decide them. PPV (the
-  share of the tool's "found" that were right in the evaluation sample)
-  is given next to Se and Sp; it depends on how common the item was
-  there. `item_tiers.csv` lists the tier of every item. Items
-  marked `person_decides: true` in the items file (e.g. check_analysis_checked,
-  q_reflexivity) are always `person`, whatever their accuracy (`--items`
-  for another items file).
+  evaluation sample (not on tuning papers): each item's Se and Sp
+  correct its raw rate (Rogan-Gladen), with a 95% interval that includes
+  the uncertainty of Se and Sp (Monte Carlo with a fixed seed, so the
+  numbers repeat). An item whose Se or Sp was not measured, or with
+  Se + Sp not above 1 (no better than chance), gets no corrected rate.
+  `item_accuracy.csv` lists Se, Sp and PPV of every item with 95%
+  intervals: a wide interval, or a low Se or Sp, is a reason to judge a
+  random sample instead. PPV (the share of the tool's "found" that were
+  right in the evaluation sample) depends on how common the item was
+  there.
+- `--known KNOWN.csv` (with `--accuracy`): a table of the same form as
+  `--reference`, for mapped papers whose answer is known, above all the
+  papers the tool was tuned on: they are counted by their value and only
+  the others are corrected.
+- `--items`: another items file than the one the batch used. Items
+  marked `person_decides: true` in it (e.g. check_analysis_checked,
+  q_reflexivity) are named in the notes.
 - `--papers` (with `--id-column` if the id column is not `paper_id`) and
   `--by`: rates for each value of a column, e.g. year, period, field or
   journal. A column of the table works too: `--by other_braun_clarke`
@@ -661,33 +669,12 @@ Which one to report:
   not.
 - `--strict`: tool items counted strictly (use stated in the same
   sentence) instead of leniently.
-The output: `rates.csv`, `item_tiers.csv`, `cooccurrence.csv` (for each
+The output: `rates.csv`, `item_accuracy.csv`, `cooccurrence.csv` (for each
 pair of items: papers with both, one or neither, conditional shares,
 Jaccard, phi), `cooccurrence.svg` (heat map; hover a cell for its
 counts) and `cooccurrence_phi.svg` (below); with `--cooccurrence-by`,
-`cooccurrence_by.csv`. With
-`--accuracy`, pairs of items that are both in tier `auto` or `map` also
-get corrected co-occurrence (share with both, conditional shares, phi,
-with 95% intervals) and a second heat map,
-`cooccurrence_corrected.svg` (and `cooccurrence_phi_corrected.svg`);
-other pairs are left uncorrected (hatched).
-With `--reference REFERENCE.csv` (from `methodtrace compare ...
---reference-table REFERENCE.csv`), papers that have a reference value
-are counted by it and only the others are corrected (the intervals
-treat the reference papers as a sample too, so they are for the
-papers behind the table, like the Wilson intervals); use it when the
-mapped papers include annotated (above all tuning) papers. Its ids are
-linked to the table as in compare.py; no paper in common stops, and
-papers not linked are counted in a warning. With `--accuracy` and
-`--by`, `differences.csv` gives each group's corrected rate minus the first
-group's, with an interval in which both groups share the same Se and
-Sp: compare periods with it, not by whether two rate intervals overlap.
-Check that assumption with `methodtrace compare ... --by year --groups
-papers_info.csv --group-results groups.csv` on an evaluation sample that
-spans the groups: a group whose Se or Sp differs from the first group's
-by 0.10 or more, with an interval that leaves out 0, is flagged.
-The `ppv` column is the evaluation sample's PPV in every group.
-With `--reference` and `--ppi`, `rates_ppi.csv` gives each item's rate
+`cooccurrence_by.csv`.
+With `--reference`, `rates_ppi.csv` gives each item's rate
 by prediction-powered inference: the tool's values on the papers nobody
 judged, corrected by how the tool differed from the reference on the
 judged ones. It does not assume that Se and Sp carry over from another
@@ -706,7 +693,12 @@ small-sample term, 2 / n^2 for n judged papers, is always added to its
 variance (ours, not part of PPI++; see docs/statistics.md). In
 simulations the 95% interval then held the true rate in about 94% of the
 samples or more, small and large corpora alike; with fewer than about
-100 judged papers it is wider than it needs to be. `--dsl` (also with
+100 judged papers it is wider than it needs to be.
+With `--reference` and `--by`, `differences_ppi.csv` gives each group's
+PPI++ rate minus the first group's, with a 95% interval: compare periods
+with it, not by whether two rate intervals overlap. Each group is
+corrected by its own judged papers (at least 10), so the tool may be
+better in one group than in another. `--dsl` (also with
 `--reference`) writes `dsl_input.csv` (one row per paper the batch could
 read: reference and tool values, a
 `COLUMN_labelled` flag per item that is 1 only when the reference gives
@@ -721,16 +713,33 @@ group, with `--strata`) judged yes or no on it; use it as the sample
 probability of an item some judged papers have as unclear or n/a. A
 group, or a table, with no judged paper is refused (its probability
 would be 0).
+With `--accuracy`, the papers of `--known` are counted by their value
+and only the others are corrected (the intervals treat the known papers
+as a sample too, so they are for the papers behind the table, like the
+Wilson intervals). The ids of `--reference` and `--known` are linked to
+the table as in compare.py; no paper in common stops, and papers not
+linked are counted in a warning. With `--accuracy` and `--by`,
+`differences.csv` gives each group's Rogan-Gladen rate minus the first
+group's, with an interval in which both groups share the same Se and Sp.
+Check that assumption with `methodtrace compare ... --by year --groups
+papers_info.csv --group-results groups.csv` on an evaluation sample that
+spans the groups: a group whose Se or Sp differs from the first group's
+by 0.10 or more, with an interval that leaves out 0, is flagged.
+The `ppv` column is the evaluation sample's PPV in every group.
+With `--accuracy`, pairs of items that can both be corrected also get
+corrected co-occurrence (share with both, conditional shares, phi, with
+95% intervals) and a second heat map, `cooccurrence_corrected.svg` (and
+`cooccurrence_phi_corrected.svg`); other pairs are left uncorrected
+(hatched). The co-occurrence does not use `--reference`; for a direct
+estimate run `map` on the reference table of a random sample.
 `cooccurrence_phi.svg` shows phi on a diverging scale (blue: together
 more often than if independent; red: less), which does not follow each
 item's own rate as the share of both does. `--cooccurrence-by
 methods_length` (with a batch `papers.csv` as `--papers`) gives the
 co-occurrence within thirds of the Methods word count (papers with no
 Methods part are "0 no methods", unread papers are left out), since long
-Methods report more of everything. Pairs with an item a person decides
-are not corrected: run `make_map` on the reference table of a random
-sample for them. `--by` with an item column corrects only the rated
-item; for two items in tier `auto` / `map` use `corrected_b_given_a` in
+Methods report more of everything. `--by` with an item column corrects
+only the rated item; with `--accuracy` use `corrected_b_given_a` in
 `cooccurrence.csv`. The pair correction assumes that the tool's errors on two items are
 independent given whether each item is truly reported; check this on
 the evaluation sample with `methodtrace compare ... --pair-errors
@@ -738,7 +747,7 @@ pairs.csv` (errors on both items of a pair, observed and expected, and
 the papers the tool finds both items in against their expectation, with a
 two-sided chance: errors that avoid each other bias the correction too);
 add `--strict` to check the columns that `map --strict` corrects. The
-corrected rates assume that Se and Sp measured on the evaluation sample
+Rogan-Gladen rates assume that Se and Sp measured on the evaluation sample
 hold for the mapped papers and for every group. Tool items are counted
 leniently by default.
 
@@ -801,21 +810,15 @@ often each item's 1 / 0 agrees with a person who read the paper.
   (Sp) and positive predictive value (PPV, precision), with
   `methodtrace compare`. Disagreements are listed one by one, with the
   evidence sentences, so each can be traced to its cause.
-- **Tiers.** An item is judged by the tool alone (`auto`) only with
-  Se >= 0.90, Sp >= 0.95 and at least 30 reference positives; it is
-  used in the map with a correction (`map`) with Se >= 0.65,
-  Sp >= 0.95 and at least 20 positives. Items with fewer than 20
-  positives or 20 negatives are `not_estimable`, and a few items are
-  always decided by a person (`person`). The cut-offs and minimum
-  counts were fixed before the frozen tool was compared with the second
-  evaluation sample, and stay fixed for the next one. They assume an
-  evaluation sample of about 80-100 papers (a warning is printed for a
-  smaller one).
-- **Correction.** For `auto` and `map` items the map corrects the raw
-  rate for the measured Se and Sp (Rogan-Gladen), with intervals that
-  include the uncertainty of Se and Sp (Monte Carlo) and, with
-  `--reference`, papers counted by their reference value. Details
-  under "The map" above.
+- **No cut-offs.** Se, Sp and PPV are given for every item with 95%
+  intervals (`item_accuracy.csv`), and no item is passed or failed by
+  them: whether an item's 1 / 0 may be used for single papers depends on
+  the use. A few items are always decided by a person
+  (`person_decides`): the tool only shows the evidence.
+- **Correction.** The rates of a map are corrected with a random sample
+  of the mapped papers judged by a person (PPI++), which holds whatever
+  the tool's accuracy. Without such a sample they can be corrected for
+  the measured Se and Sp (Rogan-Gladen). Details under "The map" above.
 - **Tuning and evaluation papers are kept apart.** The item rules were
   developed on papers from 2010-2020; the PDF reading rules also on
   papers from 2021-2025 drawn for that purpose and kept out of the
@@ -823,8 +826,7 @@ often each item's 1 / 0 agrees with a person who read the paper.
   status above) were done with a frozen tool, but the rules were revised
   afterwards, so their numbers are not reported as the tool's accuracy. The next
   evaluation is on a new sample of papers from 2021-2025, not used for
-  tuning, with the plan (sample, items, cut-offs, when to use separate
-  Se and Sp for different years) fixed before the papers are read and
+  tuning, with the plan (sample, items, analysis) fixed before the papers are read and
   preregistered on the Open Science Framework (OSF); the link will be
   added here. The results will be published with that evaluation;
   until then the tool reports raw results only.

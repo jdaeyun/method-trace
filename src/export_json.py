@@ -9,19 +9,21 @@ Usage:
 a browser by itself (no server, nothing uploaded).
 
 BATCH_FOLDER is the output folder of src/batch.py (papers.csv,
-item_tiers.csv, hits/, and values.csv when the profile takes values out). The judgement is made again from the hits with
+item_accuracy.csv, hits/, and values.csv when the profile takes values
+out). The judgement is made again from the hits with
 the rule of src/judge.py, so it is the same as in paper_item_table.csv,
 and each judgement points to the hit rows behind it. Items with
 `supplements: true` (e.g. PRISMA, ENTREQ) also count supplement_hits/ (batch
 --supplements) rows with supplement_cue "yes", as the batch does; those rows are added to the
 evidence with part "supplement" and the file name in section.
 
-The JSON (format "methodtrace-review", schema_version 2):
+The JSON (format "methodtrace-review", schema_version 3):
 
-    {"format": "methodtrace-review", "schema_version": 2,
+    {"format": "methodtrace-review", "schema_version": 3,
      "versions": {"tool": ..., "profile": ..., "items": ...},
      "items": [{"id", "label", "group", "reported_if", "not_if",
-                "person_decides", "modes": [{"mode", "column", "tier"}]}],
+                "person_decides", "modes": [{"mode", "column", "se", "sp",
+                                          "ppv"}]}],
      "papers": [{"id", "file", "input_type", "methods_found",
                  "methods_words", "error",
                  "evidence": [{"id", "dimension", "item", "match",
@@ -37,7 +39,7 @@ The JSON (format "methodtrace-review", schema_version 2):
                              "end", "table", "table_caption", "row",
                              "col", "row_label"}],
                  "results": [{"item_id", "mode", "column", "found",
-                              "tier", "evidence": [ids],
+                              "evidence": [ids],
                               "negated_evidence": [ids]}]}]}
 
 spans are character offsets of the matched words in "sentence" (end not
@@ -46,7 +48,10 @@ counted because a negation was suspected; a person may want to read them.
 table, row and col say where a hit from a table is (empty for text).
 values are the rows of values.csv for the paper (empty without it);
 numbers stay as the text values.csv has, and start / end are offsets
-in "sentence". Schema 1 had no values and no table, row, col.
+in "sentence". se, sp and ppv are the text of item_accuracy.csv (empty
+without --accuracy). Schema 1 had no values and no table, row, col;
+schemas 1 and 2 had a "tier" in place of se, sp and ppv, and in each
+result.
 
 The JSON holds sentences from the papers: keep it out of public
 repositories unless the licences of the papers allow it.
@@ -76,7 +81,7 @@ else:                           # run as a script: python src/export_json.py
                        supplement_rows)
     from version import __version__  # noqa: E402
 
-FORMAT, SCHEMA_VERSION = "methodtrace-review", 2
+FORMAT, SCHEMA_VERSION = "methodtrace-review", 3
 VALUE_FIELDS = ("relation", "value", "lower", "upper", "unit", "raw", "source", "page",
                 "part", "section", "sentence", "start", "end", "table", "table_caption",
                 "row", "col", "row_label")
@@ -129,9 +134,9 @@ def export(folder, items_path=None):
     with open(items_path, encoding="utf-8") as f:
         items_file = yaml.safe_load(f)
     items = judged_items(items_file["items"])
-    tiers = {}
-    if (folder / "item_tiers.csv").exists():
-        tiers = {r["column"]: r["tier"] for r in read_csv(folder / "item_tiers.csv")}
+    accuracy = {}
+    if (folder / "item_accuracy.csv").exists():
+        accuracy = {r["column"]: r for r in read_csv(folder / "item_accuracy.csv")}
     papers_csv = read_csv(folder / "papers.csv")
     values = _values_by_paper(folder)
     versions = {"tool": papers_csv[0]["tool_version"] if papers_csv else __version__,
@@ -141,8 +146,9 @@ def export(folder, items_path=None):
         "id": i["id"], "label": i.get("label", i["id"]), "group": i.get("group", ""),
         "reported_if": i.get("reported_if", ""), "not_if": i.get("not_if", ""),
         "person_decides": bool(i.get("person_decides")),
-        "modes": [{"mode": m, "column": column_name(i, m),
-                   "tier": tiers.get(column_name(i, m), "not_measured")} for m in modes(i)],
+        "modes": [dict({"mode": m, "column": column_name(i, m)},
+                       **{k: accuracy.get(column_name(i, m), {}).get(k, "")
+                          for k in ("se", "sp", "ppv")}) for m in modes(i)],
     } for i in items]
 
     out_papers = []
@@ -150,7 +156,7 @@ def export(folder, items_path=None):
         pid = p["paper_id"]
         text_rows, supp_rows = _paper_rows(folder, pid, items)
         evidence = _evidence(text_rows + supp_rows)
-        results = [] if p.get("error") else _results(text_rows, supp_rows, items, tiers)
+        results = [] if p.get("error") else _results(text_rows, supp_rows, items)
         out_papers.append({
             "id": pid, "file": p.get("file", ""), "input_type": p.get("input_type", ""),
             "methods_found": p.get("methods_found", "") == "yes",
@@ -211,7 +217,7 @@ def _evidence(rows):
     return evidence
 
 
-def _results(text_rows, supp_rows, items, tiers):
+def _results(text_rows, supp_rows, items):
     """The paper's result for each item and mode, with the ids of its
     evidence (rows that count, and negated rows)."""
     results = []
@@ -223,8 +229,7 @@ def _results(text_rows, supp_rows, items, tiers):
             counted_ids = {r["_id"] for r in counted}
             results.append({
                 "item_id": item["id"], "mode": mode, "column": column_name(item, mode),
-                "found": bool(counted), "tier": tiers.get(column_name(item, mode),
-                                                          "not_measured"),
+                "found": bool(counted),
                 "evidence": sorted(counted_ids),
                 "negated_evidence": sorted(r["_id"] for r in every
                                            if r["_id"] not in counted_ids),

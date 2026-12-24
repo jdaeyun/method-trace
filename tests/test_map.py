@@ -8,7 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from errors import MethodTraceError  # noqa: E402
-from accuracy import accuracy_of, corrected, combined_interval, tier, wilson  # noqa: E402
+from accuracy import (ACCURACY_COLUMNS, accuracy_of, corrected,  # noqa: E402
+                      combined_interval, item_accuracy, not_corrected, wilson)
 from make_map import cooccurrence, item_columns, make_map  # noqa: E402
 
 checks = []
@@ -35,17 +36,19 @@ check("correction is kept at 0 (raw below 1 - Sp)", corrected(0.02, 0.80, 0.95) 
 check("correction is kept at 1", corrected(0.99, 0.80, 0.95) == 1.0)
 check("no correction when Se + Sp <= 1", corrected(0.3, 0.5, 0.5) is None)
 
-# tiers (decisions in the evaluation notes)
+# which items can be corrected: Se and Sp measured, and Se + Sp above 1
 acc = lambda tp, fn, tn, fp: dict(TP=tp, FN=fn, TN=tn, FP=fp)  # noqa: E731
-check("auto: Se 0.94, Sp 0.98, 32 positives", tier(acc(30, 2, 49, 1))[0] == "auto")
-check("map: Se 0.94 with 25 positives (< 30)", tier(acc(24, 1, 49, 1))[0] == "map")
-check("map: Se 0.70", tier(acc(28, 12, 49, 1))[0] == "map")
-check("person: Sp 0.90", tier(acc(30, 0, 45, 5))[0] == "person")
-check("not_estimable: 19 positives", tier(acc(19, 0, 50, 0))[0] == "not_estimable")
-check("not_estimable: 19 negatives", tier(acc(50, 0, 19, 0))[0] == "not_estimable")
-check("not_measured without accuracy", tier(None)[0] == "not_measured")
-check("person_decides: person even at the auto cut-offs",
-      tier(acc(30, 2, 49, 1), person_decides=True)[0] == "person")
+check("corrected: a middling item, few positives", not_corrected(acc(8, 4, 45, 5)) == "")
+check("not corrected: no accuracy", "not in the accuracy file" in not_corrected(None))
+check("not corrected: no positives", "not measured" in not_corrected(acc(0, 0, 50, 0)))
+check("not corrected: Se + Sp = 1", "not above 1" in not_corrected(acc(5, 5, 20, 20)))
+_ia = item_accuracy(["x", "y_strict"], {"x": acc(40, 1, 57, 2)}, {"y"})
+check("item_accuracy: Se, Sp and PPV with Wilson intervals; empty without accuracy",
+      _ia[0]["ppv"] == "0.9524" and _ia[0]["ref_negatives"] == 59
+      and float(_ia[0]["se_ci_low"]) < float(_ia[0]["se"]) < float(_ia[0]["se_ci_high"])
+      and close(float(_ia[0]["ppv_ci_low"]), wilson(40, 42)[0])
+      and _ia[1]["se"] == _ia[1]["sp_ci_low"] == "" and _ia[1]["person_decides"] == "yes"
+      and list(_ia[0]) == ACCURACY_COLUMNS, _ia)
 
 # accuracy file from compare.py: strict rows go to ITEM_strict, summary lines skipped
 rows = [dict(item_id="tool_x", mode="lenient", TP="1", FP="0", FN="0", TN="5"),
@@ -120,14 +123,14 @@ check("pair correction: no negative cell, margins = single corrected rates",
 check("pair correction: no answer when Se + Sp <= 1", corrected_pair(observed, 0.5, 0.5, 1, 1) is None)
 tab = [dict(paper_id=f"p{i}", a=str(int(i % 2 == 0)), b=str(int(i % 3 == 0)), c=str(int(i < 5)))
        for i in range(60)]
-good, weak = dict(TP=40, FN=1, TN=58, FP=1), dict(TP=10, FN=1, TN=80, FP=1)
+good, weak = dict(TP=40, FN=1, TN=58, FP=1), dict(TP=0, FN=0, TN=80, FP=1)
 rows = {(r["item_a"], r["item_b"]): r for r in cooc(tab, ["a", "b", "c"],
                                                     dict(a=good, b=good, c=weak), draws=300)}
-check("pair of auto items corrected, with an interval",
+check("pair of measured items corrected, with an interval",
       rows[("a", "b")]["corrected_share_both"] and rows[("a", "b")]["corrected_phi_ci_low"],
       rows[("a", "b")])
-check("pair with a not-estimable item not corrected",
-      not rows[("a", "c")]["corrected_share_both"] and "not in tier" in rows[("a", "c")]["note"],
+check("pair with an item whose Se was not measured: not corrected, the note says why",
+      not rows[("a", "c")]["corrected_share_both"] and "c: Se or Sp not measured" in rows[("a", "c")]["note"],
       rows[("a", "c")])
 
 # an item never found: corrected phi not defined, so no interval either
@@ -164,13 +167,6 @@ rare = ([dict(paper_id=f"p{i}", a=str(int(i % 2 == 0)), b=str(int(i < 10))) for 
 pr = cooc(rare, ["a", "b"], dict(a=good, b=dict(TP=40, FN=2, TN=69, FP=1)), draws=1000)[0]
 check("draws with phi not defined are counted in the note",
       "phi not defined in" in pr["note"], pr["note"])
-with tempfile.TemporaryDirectory() as tmp:
-    small = Path(tmp) / "small.csv"
-    small.write_text("item_id,mode,n,TP,FP,FN,TN\nstage_3,all,40,20,1,0,19\n", encoding="utf-8")
-    err = _io.StringIO()
-    with _cl.redirect_stderr(err):
-        load_accuracy(small)
-    check("a small evaluation sample gives a warning", "assume" in err.getvalue(), err.getvalue())
 check("pair with no paper: note says so", e["papers"] == 0 and "no paper" in e["note"], e)
 
 # whole run, grouped by a papers file column and by an item column
@@ -192,18 +188,17 @@ with tempfile.TemporaryDirectory() as tmp:
         w = csv.writer(f)
         w.writerow(["item_id", "mode", "TP", "FP", "FN", "TN"])
         w.writerow(["stage_3", "all", 40, 1, 2, 57])
-        w.writerow(["other_braun_clarke", "all", 9, 0, 0, 91])
+        w.writerow(["other_braun_clarke", "all", 0, 3, 0, 97])
     rates, pairs = make_map(tmp / "table.csv", tmp / "out", tmp / "acc.csv", tmp / "papers.csv",
                             ["year", "other_braun_clarke"], id_column="pmcid", draws=500)
     by = {(r["column"], r["group_by"], r["group"]): r for r in rates}
     s3 = by[("stage_3", "all", "all")]
     check("unread paper left out", s3["papers"] == 60, s3)
-    check("auto item gets a corrected rate and interval",
-          s3["tier"] == "auto" and s3["corrected_rate"] and s3["corrected_ci_low"], s3)
+    check("measured item gets a corrected rate and interval",
+          s3["corrected_rate"] and s3["corrected_ci_low"], s3)
     bc = by[("other_braun_clarke", "all", "all")]
-    check("not_estimable item: raw rate only, note says why",
-          bc["tier"] == "not_estimable" and not bc["corrected_rate"]
-          and "too few" in bc["note"], bc)
+    check("item without positives in the evaluation: raw rate only, note says why",
+          bc["raw_rate"] and not bc["corrected_rate"] and "not measured" in bc["note"], bc)
     from make_map import rates as rates_of  # noqa: E402
     empty = rates_of([{"paper_id": "p1", "stage_3": ""}], ["stage_3"],
                      {("all", "all"): ["p1"]}, {"stage_3": {"TP": 40, "FP": 1, "FN": 2, "TN": 57}},
@@ -226,10 +221,9 @@ with tempfile.TemporaryDirectory() as tmp:
     pd, pp = make_map(tmp / "table.csv", tmp / "out3", tmp / "acc.csv", tmp / "papers.csv",
                       [], id_column="pmcid", draws=200, items_path=tmp / "items.yaml")
     s3 = pd[0]
-    check("person_decides item: tier person, raw rate only, note says why",
-          s3["tier"] == "person" and not s3["corrected_rate"] and "person_decides" in s3["note"], s3)
-    check("person_decides item: co-occurrence not corrected",
-          not pp[0]["corrected_share_both"] and pp[0]["tier_a"] == "person", pp[0])
+    check("person_decides item: corrected like the others, the note names it",
+          s3["corrected_rate"] == by[("stage_3", "all", "all")]["corrected_rate"]
+          and "person_decides" in s3["note"], s3)
     import make_map as mm
     ids = mm.person_items(ROOT / "annotation" / "items_ts.yaml")
     check("items file: check_analysis_checked and q_reflexivity are person_decides",
@@ -251,22 +245,22 @@ acc2 = dict(stage_3=dict(TP=40, FN=2, TN=57, FP=1))
 meta2 = {f"p{i}": dict(paper_id=f"p{i}", period="early" if i < 100 else "late")
          for i in range(200)}
 g2 = _groups(tab2, meta2, ["period"])
-r_ref = {(r["group"]): r for r in _rates(tab2, ["stage_3"], g2, acc2, draws=300, reference=ref2)}
-check("rates: reference papers counted and noted",
-      r_ref["all"]["reference_papers"] == 20 and "20 papers counted" in r_ref["all"]["note"],
+r_ref = {(r["group"]): r for r in _rates(tab2, ["stage_3"], g2, acc2, draws=300, known=ref2)}
+check("rates: known papers counted and noted",
+      r_ref["all"]["known_papers"] == 20 and "20 papers counted" in r_ref["all"]["note"],
       r_ref["all"])
 # a judged paper the batch could not read is left out of the reference
 # count too, so reference_papers never exceeds papers (review 15)
 tab2u = [dict(r, stage_3="") if r["paper_id"] in ("p0", "p1") else r for r in tab2]
 r_unread = {(r["group"]): r for r in _rates(tab2u, ["stage_3"], g2, acc2, draws=300,
-                                             reference=ref2)}
-check("rates: unread judged papers not counted by their reference value",
-      r_unread["all"]["papers"] == 198 and r_unread["all"]["reference_papers"] == 18,
+                                             known=ref2)}
+check("rates: unread papers not counted by their known value",
+      r_unread["all"]["papers"] == 198 and r_unread["all"]["known_papers"] == 18,
       r_unread["all"])
 r_plain = {(r["group"]): r for r in _rates(tab2, ["stage_3"], g2, acc2, draws=300)}
-check("rates: without reference the old numbers",
+check("rates: without known papers the plain corrected rate",
       r_plain["all"]["corrected_rate"] == fmt(corrected(0.6, 40 / 42, 57 / 58))
-      and r_plain["all"]["reference_papers"] == "", r_plain["all"])
+      and r_plain["all"]["known_papers"] == "", r_plain["all"])
 # group differences with shared Se / Sp draws
 tab3 = [dict(paper_id=f"p{i}", stage_3=str(int((i % 10) < (4 if i < 300 else 6))))
         for i in range(600)]
@@ -370,9 +364,9 @@ check("co-occurrence by group: each group has its own draws",
       one["corrected_share_both"] == other["corrected_share_both"]
       and one["corrected_share_both_ci_low"] != other["corrected_share_both_ci_low"],
       (one["corrected_share_both_ci_low"], other["corrected_share_both_ci_low"]))
-noted = cooc(tab, ["a", "b"], dict(a=good, b=good), draws=50, reference={"p1": {}})[0]
-check("co-occurrence notes that reference values are not used",
-      "papers in --reference are corrected like the others" in noted["note"], noted["note"])
+noted = cooc(tab, ["a", "b"], dict(a=good, b=good), draws=50, known={"p1": {}})[0]
+check("co-occurrence notes that known values are not used",
+      "papers in --known are corrected like the others" in noted["note"], noted["note"])
 import make_map as _mm  # noqa: E402
 _orig, _calls = _mm.combined, [0]
 
@@ -391,14 +385,13 @@ dn = differences(tab3, ["stage_3"], g3, acc3, draws=500)[0]
 check("difference: draws left out are counted in the note",
       _re.search(r"\b\d+ of 500 draws had Se \+ Sp <= 1", dw["note"])
       and "draws had" not in dn["note"], (dw["note"], dn["note"]))
-undefined = dict(pair, corrected_phi="", corrected_phi_ci_low="", corrected_phi_ci_high="",
-                 tier_a="auto", tier_b="map")
+undefined = dict(pair, corrected_phi="", corrected_phi_ci_low="", corrected_phi_ci_high="")
 tip = heatmap_svg(["a", "b"], [undefined], "t", corrected=True, measure="phi").split("<title>")[1]
 check("corrected phi map: an undefined corrected phi says why",
       "Corrected phi not defined" in tip and "all or no papers" not in tip, tip[:300])
 svg = heatmap_svg(["a", "b"], [undefined], "t", corrected=True, measure="phi")
 check("corrected phi map: the hatched legend covers both reasons",
-      "not corrected (an item not in tier auto or map) or not defined" in svg)
+      "not corrected (no usable Se / Sp for an item) or not defined" in svg)
 
 # a paper listed twice and draws below 1 are refused; "nan" sorts as text
 from make_map import _sort_key  # noqa: E402
@@ -600,6 +593,39 @@ check("ppi_stratified: no bias from equal allocation; the pooled estimate has so
       (_bias_strat / _reps, _bias_pooled / _reps))
 check("ppi_stratified: a stratum with too few judged papers gives no rate",
       ppi_stratified([_stratum(0.5, 5, 100, 0.1), _stratum(0.5, 20, 100, 0.1)]) is None)
+
+# group differences with PPI++: the groups' variances add; the 95%
+# interval holds the true difference also when the tool is worse in one
+# group (which Rogan-Gladen with a shared Se / Sp would take for a change)
+from ppi import Z as _Zd, ppi_difference  # noqa: E402
+_d1, _d2 = ppi_mean(*_stratum(0.3, 40, 400, 0.05)), ppi_mean(*_stratum(0.5, 40, 400, 0.3))
+_dd = ppi_difference(_d2, _d1)
+check("ppi_difference: rate minus rate, variances added",
+      abs(_dd[0] - (_d2["raw_rate"] - _d1["raw_rate"])) < 1e-12
+      and abs((_dd[2] - _dd[1]) / 2 - _Zd * (_d1["var"] + _d2["var"]) ** 0.5) < 1e-12, _dd)
+_held = 0
+for _ in range(400):
+    _lo, _hi = ppi_difference(ppi_mean(*_stratum(0.4, 40, 300, 0.3)),
+                              ppi_mean(*_stratum(0.4, 40, 300, 0.02)))[1:]
+    _held += _lo <= 0 <= _hi
+check("ppi_difference: no false change when the tool is worse in one group",
+      _held / 400 > 0.93, _held / 400)
+
+
+def _two_groups(folder):
+    """differences_ppi.csv of a table with 20 judged papers per year."""
+    _write(folder / "r2.csv", [dict(paper_id=f"P{i}", a="1" if i % 3 == 0 or i == 1 else "0")
+                               for i in range(40)], ["paper_id", "a"])
+    make_map(folder / "t.csv", folder / "od", papers_path=folder / "p.csv", by=["year"],
+             reference_path=folder / "r2.csv", items_path=None)
+    with open(folder / "od" / "differences_ppi.csv", encoding="utf-8-sig") as f:
+        (row,) = csv.DictReader(f)
+    return (row["group"] == "2021" and row["compared_with"] == "2020"
+            and abs(float(row["difference"]) - float(row["rate"])
+                    + float(row["rate_compared_with"])) < 2e-4
+            and float(row["ci_low"]) < float(row["difference"]) < float(row["ci_high"]))
+
+
 with tempfile.TemporaryDirectory() as _d:
     _d = Path(_d)
     _rows = [dict(paper_id=f"P{i}", a="1" if i % 3 == 0 else "0") for i in range(60)]
@@ -609,7 +635,7 @@ with tempfile.TemporaryDirectory() as _d:
     _write(_d / "p.csv", [dict(paper_id=f"P{i}", year=str(2020 + i % 2)) for i in range(60)],
            ["paper_id", "year"])
     make_map(_d / "t.csv", _d / "o", papers_path=_d / "p.csv", by=["year"],
-             reference_path=_d / "r.csv", ppi=True, dsl=True, items_path=None)
+             reference_path=_d / "r.csv", dsl=True, items_path=None)
     _ppi = {r["group"]: r for r in csv.DictReader(open(_d / "o" / "rates_ppi.csv",
                                                        encoding="utf-8-sig"))}
     _dsl = list(csv.DictReader(open(_d / "o" / "dsl_input.csv", encoding="utf-8-sig")))
@@ -617,6 +643,23 @@ with tempfile.TemporaryDirectory() as _d:
           _ppi["all"]["judged"] == "15" and _ppi["all"]["tool_only"] == "45"
           and _ppi["all"]["ppi_rate"] != "" and _ppi["2021"]["ppi_rate"] == ""
           and "fewer than" in _ppi["2021"]["note"], _ppi)
+    _dif = list(csv.DictReader(open(_d / "o" / "differences_ppi.csv", encoding="utf-8-sig")))
+    check("ppi differences: a group with few judged papers has none, the note names it",
+          len(_dif) == 1 and _dif[0]["difference"] == "" and "group 2021: fewer than"
+          in _dif[0]["note"] and not (_d / "o" / "differences.csv").exists(), _dif)
+    check("ppi differences: written with two judged groups, rate minus the first group's",
+          _two_groups(_d), "")
+    try:
+        make_map(_d / "t.csv", _d / "ok", known_path=_d / "r.csv", items_path=None)
+        check("--known without --accuracy refused", False)
+    except MethodTraceError as _e:
+        check("--known without --accuracy refused", "--accuracy" in str(_e), str(_e))
+    (_d / "none.csv").write_text("paper_id,a\n", encoding="utf-8")
+    try:
+        make_map(_d / "t.csv", _d / "ok", reference_path=_d / "none.csv", items_path=None)
+        check("--reference without papers refused", False)
+    except MethodTraceError as _e:
+        check("--reference without papers refused", "no papers" in str(_e), str(_e))
     check("ppi: no disagreement in the judged sample still gives a width",
           float(_ppi["all"]["ppi_ci_high"]) - float(_ppi["all"]["ppi_ci_low"])
           > 2 * _Z * _m.sqrt(2) / 15, _ppi["all"])
@@ -628,7 +671,7 @@ with tempfile.TemporaryDirectory() as _d:
     _write(_d / "r3.csv", [dict(paper_id=f"P{i}", a="1" if i % 3 == 0 else "0")
                            for i in range(0, 60, 3)], ["paper_id", "a"])
     make_map(_d / "t.csv", _d / "o4", papers_path=_d / "p.csv", reference_path=_d / "r3.csv",
-             ppi=True, dsl=True, items_path=None, strata_column="year")
+             dsl=True, items_path=None, strata_column="year")
     _ppi4 = {r["group"]: r for r in csv.DictReader(open(_d / "o4" / "rates_ppi.csv",
                                                         encoding="utf-8-sig"))}
     _dsl4 = list(csv.DictReader(open(_d / "o4" / "dsl_input.csv", encoding="utf-8-sig")))
@@ -642,9 +685,9 @@ with tempfile.TemporaryDirectory() as _d:
     try:
         make_map(_d / "t.csv", _d / "o5", papers_path=_d / "p.csv", items_path=None,
                  strata_column="year")
-        check("--strata without --ppi or --dsl refused", False)
+        check("--strata without --reference refused", False)
     except MethodTraceError as _e:
-        check("--strata without --ppi or --dsl refused", "--strata" in str(_e), str(_e))
+        check("--strata without --reference refused", "--strata" in str(_e), str(_e))
     for _kw, _want in ((dict(sample_prob=0.5, sample_prob_column="year"), "not both"),
                        (dict(sample_prob_column="year"), "no number above 0")):
         try:
@@ -677,10 +720,10 @@ with tempfile.TemporaryDirectory() as _d:
     except MethodTraceError as _e:
         check("a wrong --items name: a clear error", "items_tte" in str(_e), str(_e))
     try:
-        make_map(_d / "t.csv", _d / "o2", ppi=True, items_path=None)
-        check("ppi: refused without --reference", False)
+        make_map(_d / "t.csv", _d / "o2", dsl=True, items_path=None)
+        check("dsl: refused without --reference", False)
     except MethodTraceError as _e:
-        check("ppi: refused without --reference", "--reference" in str(_e), str(_e))
+        check("dsl: refused without --reference", "--reference" in str(_e), str(_e))
 
 # a row of --papers with fewer cells than the header (it raised TypeError)
 with tempfile.TemporaryDirectory() as _d:

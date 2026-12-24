@@ -26,9 +26,9 @@ def phi_color(v, vmax):
 def hatched_label(corrected, phi):
     """The legend's words for a hatched cell."""
     if corrected and phi:
-        return "not corrected (an item not in tier auto or map) or not defined"
+        return "not corrected (no usable Se / Sp for an item) or not defined"
     if corrected:
-        return "not corrected (an item not in tier auto or map)"
+        return "not corrected (no usable Se / Sp for an item)"
     return "not defined" if phi else ""
 
 
@@ -95,13 +95,11 @@ def _scale(pairs, key, corrected, phi):
     values = [float(p[key]) for p in pairs if p[key]]
     if phi:
         vmax = max([abs(v) for v in values] + [0.05])
-        what = ("Phi between two items, corrected for the measured error (pairs in tier "
-                "auto or map)" if corrected else "Phi between the tool's findings of two items")
+        what = ("Phi between two items, corrected for the measured error" if corrected else "Phi between the tool's findings of two items")
         return vmax, (f"{what}: blue = reported together more often than if independent, red = "
                       f"less often (-{vmax:.2f} to +{vmax:.2f}). Hover a cell for the counts.")
     vmax = max(values) if values and max(values) > 0 else 1.0
-    what = ("Share of papers reporting both items, corrected for the measured error "
-            "(pairs of items in tier auto or map)" if corrected else
+    what = ("Share of papers reporting both items, corrected for the measured error" if corrected else
             "Share of papers in which the tool found both items")
     return vmax, f"{what} (darker = more; 0 to {vmax:.0%}). Hover a cell for the counts."
 
@@ -124,11 +122,8 @@ def _cell(by_pair, a, b, key, corrected, phi, vmax):
                 f"phi {p['corrected_phi'] or '-'} "
                 f"(95% interval {p['corrected_phi_ci_low'] or '-'} to "
                 f"{p['corrected_phi_ci_high'] or '-'})")
-    estimable = all(p.get(t) in ("auto", "map") for t in ("tier_a", "tier_b"))
     if corrected and not p[key] and not p["corrected_share_both"]:
-        return "url(#na)", tip + (". Not corrected: the correction could not be computed."
-                                  if estimable else
-                                  ". Not corrected: an item is not in tier auto or map.")
+        return "url(#na)", tip + ". Not corrected: " + (p.get("note") or "no Se / Sp") + "."
     if phi and not p[key]:
         return "url(#na)", tip + (". Corrected phi not defined (an item's corrected rate "
                                   "is 0 or 1)." if corrected else

@@ -301,8 +301,9 @@ def reference_table(records, items):
     """Rows of a paper x item table of reference values, with the same
     columns as the tool's paper_item_table.csv (ITEM, and ITEM_strict for
     tool items: reported with use_basis stated): 1 / 0, empty when the
-    record is unclear, n/a or empty. For make_map --reference: papers with
-    a reference value are counted by it, not corrected."""
+    record is unclear, n/a or empty. For make_map --reference (the papers
+    are a random sample of the mapped ones: PPI++) or --known (they are
+    counted by their value, not corrected)."""
     papers = sorted({p for p, _ in records})
     rows = []
     for paper in papers:

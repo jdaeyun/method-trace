@@ -97,7 +97,7 @@ def items_for_output(given, papers_csv, default=None):
             was = resolve_items(recorded)
             if was is None or Path(was).resolve() != Path(path).resolve():
                 print(f"Warning: the batch run used the items file {recorded}, not "
-                      f"{given}: items and tiers may not match.", file=sys.stderr)
+                      f"{given}: the items may not match.", file=sys.stderr)
         return path, "given"
     if recorded:
         path = resolve_items(recorded)

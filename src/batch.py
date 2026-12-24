@@ -42,12 +42,9 @@ is refused. The output folder gets:
 - paper_item_table.csv: one row per paper, one column per item: 1 (found),
   0 (not found), empty (the paper could not be read). Tool items have a
   second column ITEM_strict (use stated in the same sentence).
-- item_tiers.csv: one row per table column: its tier (auto: the tool's
-  judgement may be used for single papers; map: corrected rates only;
-  person: a person decides; not_estimable: too few reference cases;
-  not_measured: no --accuracy given), with Se, Sp and PPV from
-  --accuracy. Items marked person_decides in the items file are always
-  "person". paper_items.csv repeats the tier on every row.
+- item_accuracy.csv: one row per table column: Se, Sp and PPV with 95%
+  intervals and the reference counts from --accuracy (empty without it),
+  and whether the items file marks the item person_decides.
 - tables.csv (with --tables): one row per table cell of every paper:
   table label, page, row, column, spans, role (header / body / note),
   the column heading, the row label (first column), the cell text and
@@ -84,7 +81,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .errors import MethodTraceError, reported
     from .judge import (column_name, counts_supplements, judge, judged_items, modes,
                         supplement_item, supplement_rows)
-    from .accuracy import item_tiers, load_accuracy
+    from .accuracy import ACCURACY_COLUMNS, item_accuracy, load_accuracy
     from .matcher import load_profile, write_csv
     from .pdf_quality import QC_COLUMNS, qc_row
     from .paths import items_label
@@ -99,7 +96,7 @@ else:                           # run as a script: python src/batch.py
     from errors import MethodTraceError, reported  # noqa: E402
     from judge import (column_name, counts_supplements, judge, judged_items,  # noqa: E402
                        modes, supplement_item, supplement_rows)
-    from accuracy import item_tiers, load_accuracy  # noqa: E402
+    from accuracy import ACCURACY_COLUMNS, item_accuracy, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
     from pdf_quality import QC_COLUMNS, qc_row  # noqa: E402
     from paths import items_label  # noqa: E402
@@ -120,11 +117,9 @@ PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
 # parts whose reading makes a profile read more than the Methods
 READ_WHOLE = {"abstract", "introduction", "results", "discussion", "back_matter"}
 QC_REVIEW_COLUMNS = ["paper_id", "file", "input_type", "error"] + QC_COLUMNS
-ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "tier", "hit_rows", "evidence",
+ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "hit_rows", "evidence",
                 "in_supplement", "supplement_evidence",
                 "tool_version", "profile_version", "items_version"]
-TIER_COLUMNS = ["column", "item_id", "tier", "se", "sp", "ppv", "ref_positives",
-                "ref_negatives", "person_decides"]
 WORD = re.compile(r"\w+(?:[-'’]\w+)*")
 
 
@@ -243,12 +238,8 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
     paper_rows, item_rows, table = [], [], []
     values_too = bool(profile.get("values"))
     columns = [column_name(i, m) for i in items for m in modes(i)]
-    # tiers: from the measured accuracy (compare.py results on an
-    # evaluation sample), and person_decides in the items file
     accuracy = load_accuracy(accuracy_path) if accuracy_path else None
     person = {i["id"] for i in items_file["items"] if i.get("person_decides")}
-    tiers = item_tiers(columns, accuracy, person)
-    tier_of = {t["column"]: t["tier"] for t in tiers}
     # supplements have no parts: an item's match parts do not apply there
     supplement_items = [supplement_item(i) for i in items]
     # the profile reads table cells: tables without a grid are a QC reason
@@ -301,7 +292,7 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
                 **quality(path, is_pdf, error, tables, use_tables, checks), **versions,
                 items_file=items_name))
             line, judged = _judge_paper(pid, rows, supp_rows, error, items, supplement_items,
-                                        len(columns), tier_of, versions)
+                                        len(columns), versions)
             item_rows += judged
             table.append(line)
             if log and (n % 25 == 0 or n == len(papers)):
@@ -311,7 +302,8 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
            [{k: r[k] for k in QC_REVIEW_COLUMNS} for r in paper_rows if r["qc"] == "check"])
     _write(out / "paper_items.csv", ITEM_COLUMNS, item_rows)
     _write(out / "paper_item_table.csv", ["paper_id"] + columns, table)
-    _write(out / "item_tiers.csv", TIER_COLUMNS, tiers)
+    _write(out / "item_accuracy.csv", ACCURACY_COLUMNS,
+           item_accuracy(columns, accuracy, person))
     return paper_rows, item_rows, table
 
 
@@ -350,8 +342,7 @@ def _write_paper_files(out, pid, rows, sentences=None):
             w.writerows(sentences)
 
 
-def _judge_paper(pid, rows, supp_rows, error, items, supplement_items, n_columns, tier_of,
-                 versions):
+def _judge_paper(pid, rows, supp_rows, error, items, supplement_items, n_columns, versions):
     """(row of the paper x item table, rows of paper_items.csv) for one
     paper. A paper that could not be read has empty cells and no item
     rows. supp_rows: the supplements' hit rows, or None (no folder)."""
@@ -369,7 +360,7 @@ def _judge_paper(pid, rows, supp_rows, error, items, supplement_items, n_columns
             found = found + supplement_rows(supp)
         line[col] = 1 if found else 0
         item_rows.append(dict(paper_id=pid, item_id=item["id"], mode=mode,
-                              found="yes" if found else "no", tier=tier_of[col],
+                              found="yes" if found else "no",
                               hit_rows=len(found),
                               evidence=evidence(found),
                               in_supplement="" if supp is None else ("yes" if supp else "no"),
@@ -463,9 +454,8 @@ def main(argv=None):
                          "name (e.g. items_tte); default: the one the profile names, else "
                          "items_transparency.yaml")
     ap.add_argument("--accuracy",
-                    help="annotation/compare.py results on an evaluation sample: gives each "
-                         "item its tier (auto, map, person, not_estimable) in item_tiers.csv "
-                         "and paper_items.csv")
+                    help="annotation/compare.py results on an evaluation sample: each "
+                         "item's Se, Sp and PPV go into item_accuracy.csv")
     ap.add_argument("--recursive", action="store_true", help="also read subfolders")
     ap.add_argument("--sentences", action="store_true",
                     help="also write every extracted sentence (OUT/sentences/)")

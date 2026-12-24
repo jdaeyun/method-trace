@@ -172,6 +172,19 @@ def ppi_stratified(strata):
                 gain=sample_var / var, strata=len(ests))
 
 
+def ppi_difference(est, base):
+    """(difference, ci_low, ci_high) of two groups' PPI++ estimates (est
+    minus base; dicts of ppi_mean or ppi_stratified). The groups have no
+    paper in common, so neither the judged nor the unjudged papers are
+    shared and the variances add (each with its own small-sample term);
+    nothing is assumed about the tool's error being the same in the two
+    groups. The estimates are taken before they are kept within 0 and 1
+    (raw_rate), as for strata; the result is kept within -1 and 1."""
+    d = est["raw_rate"] - base["raw_rate"]
+    half = Z * math.sqrt(est["var"] + base["var"])
+    return tuple(min(1.0, max(-1.0, x)) for x in (d, d - half, d + half))
+
+
 def split_values(pids, rows_by_id, column, reference):
     """(labelled, unlabelled) of one column over the papers pids:
     labelled = [(reference, tool)] for papers with both values, unlabelled

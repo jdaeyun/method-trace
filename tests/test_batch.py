@@ -145,22 +145,22 @@ with tempfile.TemporaryDirectory() as tmp:
     check("versions on every row",
           all(r["tool_version"] and r["items_version"] for r in read("paper_items.csv")))
 
-    tiers = {r["column"]: r for r in read("item_tiers.csv")}
-    check("tiers without accuracy: not_measured, person_decides items person",
-          tiers["tool_analysis"]["tier"] == "not_measured"
-          and tiers["check_analysis_checked"]["tier"] == "person"
-          and long[("paper_a", "check_analysis_checked", "all")]["tier"] == "person", tiers)
+    listed = {r["column"]: r for r in read("item_accuracy.csv")}
+    check("item_accuracy.csv without accuracy: empty Se, person_decides marked",
+          listed["tool_analysis"]["se"] == ""
+          and listed["tool_analysis"]["person_decides"] == "no"
+          and listed["check_analysis_checked"]["person_decides"] == "yes", listed)
     with open(tmp / "acc.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["item_id", "mode", "TP", "FP", "FN", "TN"])
         w.writerow(["tool_analysis", "lenient", 40, 2, 1, 57])
     batch(PROFILE, papers, tmp / "out2", log=None, accuracy_path=tmp / "acc.csv")
-    t2 = {r["column"]: r for r in csv.DictReader(open(tmp / "out2" / "item_tiers.csv",
+    t2 = {r["column"]: r for r in csv.DictReader(open(tmp / "out2" / "item_accuracy.csv",
                                                        encoding="utf-8-sig"))}
-    check("tiers with accuracy: tier, Se, Sp and PPV",
-          t2["tool_analysis"]["tier"] == "auto" and t2["tool_analysis"]["ppv"] == "0.9524"
-          and t2["tool_analysis_strict"]["tier"] == "not_measured", t2["tool_analysis"])
-    # review 6: no tiers for --all-parts hits; old hits files of other
+    check("item_accuracy.csv with accuracy: Se, Sp and PPV",
+          t2["tool_analysis"]["se"] == "0.9756" and t2["tool_analysis"]["ppv"] == "0.9524"
+          and t2["tool_analysis_strict"]["se"] == "", t2["tool_analysis"])
+    # review 6: no accuracy for --all-parts hits; old hits files of other
     # papers in the output folder stop the run; all_parts in papers.csv
     try:
         batch(PROFILE, papers, tmp / "out3", log=None, all_parts=True,

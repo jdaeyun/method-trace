@@ -23,8 +23,7 @@ left out). Each file is read by its type:
   - .doc, .ppt, .pps, .xls, .rtf, .odt: converted to text by
     LibreOffice (soffice) when it is installed, run as a separate
     program (it is not part of MethodTrace); otherwise not read;
-  - images: not read (OCR of figures and table images is not done,
-    decision by the user, December 2026);
+  - images: not read (OCR of figures and table images is not done);
   - peer review files (BMJ "reviewer_comments", "draft_revisions"):
     left out.
 Files not read are listed with the reason, so a person knows what was

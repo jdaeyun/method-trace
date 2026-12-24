@@ -23,7 +23,7 @@ is refused. The output folder gets:
   the reason.
 - qc_review.csv: the papers to check by hand: PDFs whose quality
   checks found a reason, and papers that could not be read. They are
-  read and counted as usual (decision by the user); this is the queue
+  read and counted as usual; this is the queue
   for a person.
 - paper_items.csv: one row per paper, item and mode, with found (yes / no),
   the number of hit rows and the evidence (each hit sentence with its
@@ -31,7 +31,7 @@ is refused. The output folder gets:
   --supplements also in_supplement (yes / no; empty if the paper has no
   supplement folder) and the supplement evidence (with the file name).
   in_supplement is a flag for a person, not part of found or of the
-  table (decision by the user, December 2026), except for items with
+  table, except for items with
   `supplements: true` in the items file (PRISMA): their supplement hits
   whose sentence matches the entry's supplement_pattern (a checklist
   title or flow diagram caption; supplement_cue yes) count as found,

@@ -22,6 +22,15 @@ versions.
   not only the first. Before, its second place counted as an error, so
   part_agreement and the recall and precision of the parts were too low.
   (December 2026)
+- Map: `item_accuracy.csv` is written only with `--accuracy` (before, it
+  was written empty without it). With `--reference`, the last line names
+  `rates_ppi.csv` as the rates to report, a message counts the rows left
+  empty for too few judged papers, and the note says how many strata have
+  too few (strata without a paper read are not counted). (December 2026)
+- docs/statistics.md and README: why PPI++ and DSL, and when Rogan-Gladen;
+  a table of interval widths by the number of judged papers. In
+  docs/statistics.md PPI++ and DSL now come before Rogan-Gladen (Sections
+  3 to 5 renumbered). (December 2026)
 - PDF tables, tried one at a time against the XML of the same papers
   (December 2026):
   - a caption of several lines in the size of the running text is read

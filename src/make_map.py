@@ -57,7 +57,7 @@ Output (in MAP_FOLDER):
 - cooccurrence.svg: heat map of the share of papers in which the tool
   found both items (hover a cell for the counts).
 - item_accuracy.csv: each item's Se, Sp and PPV with Wilson 95%
-  intervals and the reference counts (empty without --accuracy), and
+  intervals and the reference counts (only with --accuracy), and
   whether it is marked person_decides.
 - With --accuracy, for pairs of items that can both be corrected: the
   corrected co-occurrence in cooccurrence.csv (with Monte Carlo
@@ -459,6 +459,16 @@ def strata_of(table, meta, column):
     return out
 
 
+def too_few(parts, what):
+    """Why there is no PPI estimate: parts = [(labelled, unlabelled)] per
+    stratum; strata without a paper read are not counted."""
+    parts = [p for p in parts if p[0] or p[1]]
+    if len(parts) < 2:
+        return f"fewer than {MIN_LABELLED} {what}"
+    short = sum(len(labelled) < MIN_LABELLED for labelled, _ in parts)
+    return f"{short} of {len(parts)} strata with fewer than {MIN_LABELLED} {what}"
+
+
 def ppi_estimate(pids, rows_by_id, column, reference, strata=None):
     """(PPI++ estimate or None, note for None) of one column in one group:
     ppi_stratified when the group's papers are in more than one stratum,
@@ -468,10 +478,10 @@ def ppi_estimate(pids, rows_by_id, column, reference, strata=None):
         for p in pids:
             by_stratum.setdefault(strata[p], []).append(p)
         if len(by_stratum) > 1:
-            est = ppi_stratified([split_values(ps, rows_by_id, column, reference)
-                                  for _, ps in sorted(by_stratum.items())])
-            return est, ("" if est else f"a stratum has fewer than {MIN_LABELLED} judged "
-                                        "papers: no PPI rate")
+            parts = [split_values(ps, rows_by_id, column, reference)
+                     for _, ps in sorted(by_stratum.items())]
+            est = ppi_stratified(parts)
+            return est, "" if est else too_few(parts, "judged papers") + ": no PPI rate"
     est = ppi_mean(*split_values(pids, rows_by_id, column, reference))
     return est, "" if est else f"fewer than {MIN_LABELLED} judged papers: no PPI rate"
 
@@ -646,9 +656,7 @@ def ppi_cooccurrence(table, columns, reference, strata=None):
                        tool_only=sum(len(x) for _, x in parts))
             est = ppi_pair(parts)
             if est is None:
-                row["note"] = (("a stratum has " if len(parts) > 1 else "")
-                               + f"fewer than {MIN_LABELLED} papers judged on both items: "
-                               "no PPI estimate")
+                row["note"] = too_few(parts, "papers judged on both items") + ": no PPI estimate"
             else:
                 row.update({c: fmt(est[c]) for c in PAIR_PPI_COLUMNS
                             if c.startswith(tuple(PAIR_MEASURES))})
@@ -784,8 +792,14 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                                "not both (each sets sample_prob)")
     strata = strata_of(table, meta, strata_column)
     if reference:
-        write(out / "rates_ppi.csv",
-              ppi_rates(table, columns, groups, reference, person, strata), PPI_COLUMNS)
+        ppi_rows = ppi_rates(table, columns, groups, reference, person, strata)
+        write(out / "rates_ppi.csv", ppi_rows, PPI_COLUMNS)
+        empty = sum(r["ppi_rate"] == "" for r in ppi_rows)
+        if empty:
+            print(f"rates_ppi.csv: {empty} of {len(ppi_rows)} rates left empty (fewer than "
+                  f"{MIN_LABELLED} judged papers in the group"
+                  + (" or in one of its strata" if strata else "")
+                  + "; see note). For many small groups or a trend use --dsl", file=sys.stderr)
         if by:
             write(out / "differences_ppi.csv",
                   ppi_differences(table, columns, groups, reference, strata),
@@ -809,8 +823,9 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
         write(out / "differences.csv",
               differences(table, columns, groups, accuracy, known, seed, draws),
               DIFFERENCE_COLUMNS)
-    write(out / "item_accuracy.csv", item_accuracy(columns, accuracy, person),
-          ACCURACY_COLUMNS)
+    if accuracy:
+        write(out / "item_accuracy.csv", item_accuracy(columns, accuracy, person),
+              ACCURACY_COLUMNS)
     pairs = cooccurrence(table, columns, accuracy, seed, draws, known=known)
     write(out / "cooccurrence.csv", pairs, PAIR_COLUMNS)
     title = f"Items reported together ({len(table)} papers)"
@@ -909,7 +924,9 @@ def main(argv=None):
                                 args.reference, args.cooccurrence_by, args.dsl,
                                 args.sample_prob, args.sample_prob_column, args.strata,
                                 args.known)
-    print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}.")
+    print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}."
+          + (" Rates to report: rates_ppi.csv (rates.csv has the raw rates)."
+             if args.reference else ""))
 
 
 if __name__ == "__main__":

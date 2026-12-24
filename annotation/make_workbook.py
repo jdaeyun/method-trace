@@ -51,11 +51,8 @@ RECORD_COLUMNS = [
     ("evidence_note", 40, True),
     ("comment", 30, True),
     # checking items at the analysis stage only: which step was checked
-    # (decision by the user: record it first, decide later whether to split
-    # the analysis items)
     ("analysis_step", 18, True),
     # yes when the item is reported only outside the Methods heading
-    # (decision by the user, evaluation round 1)
     ("outside_methods", 16, True),
 ]
 # columns that belong to some items only: {column: test on the items}

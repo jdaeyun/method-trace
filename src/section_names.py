@@ -30,7 +30,9 @@ PARTS = [
                 # stress test, December 2026
                 r"results\s+and\s+findings|findings\s+and\s+results"),
     ("discussion", r"discussion|conclusions?|limitations|strengths\s+and\s+limitations"),
-    ("back_matter", r"acknowledge?ments?|funding|supplementary\s+materials?|"
+    ("back_matter", r"acknowledge?ments?|funding|"
+                    r"supplement(ary|al)\s+(information|data|(online\s+)?materials?)|"
+                    r"electronic\s+supplementary\s+materials?|"
                     r"supporting\s+information|appendix|appendices|"
                     r"competing\s+interests?|conflicts?\s+of\s+interests?|declarations?|"
                     # December 2026: other names of the statements (development PDFs)
@@ -128,6 +130,9 @@ def top_level_part(title, part):
 def common_part(title):
     """The part a common heading title starts, or None."""
     m = COMMON_TITLES.match(unspace_heading(title))
+    if not m:   # with a stop only in the back matter: "Results:" is a label of the abstract
+        m = COMMON_TITLES.match(unspace_heading(title).rstrip(".: "))
+        m = m if m and m.group("back_matter") else None
     if not m:
         return None
     return next(name for name, _ in PARTS if m.group(name))

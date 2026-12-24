@@ -43,47 +43,47 @@ Shares per paper (median and mean over papers), then pooled over words.
 
 | measure | what it is | median | mean |
 |---|---|---|---|
-| body_recall | running text of the XML found in the PDF text | 0.997 | 0.972 |
-| body_precision | running text of the PDF found in the XML text | 0.980 | 0.962 |
+| body_recall | running text of the XML found in the PDF text | 0.997 | 0.975 |
+| body_precision | running text of the PDF found in the XML text | 0.981 | 0.966 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.978 |
-| headings_found | XML section headings that are PDF headings too | 0.943 | 0.871 |
-| part_agreement | words found in both with the same part | 0.960 | 0.846 |
+| headings_found | XML section headings that are PDF headings too | 1.000 | 0.914 |
+| part_agreement | words found in both with the same part | 0.977 | 0.891 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
-| methods | 0.884 | 0.865 |
-| results | 0.964 | 0.884 |
-| back matter | 0.709 | 0.646 |
+| methods | 0.921 | 0.880 |
+| results | 0.969 | 0.893 |
+| back matter | 0.727 | 0.657 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
 A phrase that stands in a text more than once is compared with all its
 places.
-A Methods part was found in both texts for 582 papers, in the XML only
-for 39 and in the PDF only for 6.
+A Methods part was found in both texts for 590 papers, in the XML only
+for 31 and in the PDF only for 6.
 
-The running text is almost all there: in 28 of 911 papers less than 90%
+The running text is almost all there: in 23 of 911 papers less than 90%
 of the XML's running text was found in the PDF text (scanned pages,
 text set as outlines, columns read out of order). Most of the
 disagreement is about where a part starts and ends:
 
 - Back matter (acknowledgements, funding, conflicts of interest, author
-  contributions): of the words the PDF reader puts there, 65% are back
-  matter in the XML too, 6% are the reference list and 5% table and
+  contributions): of the words the PDF reader puts there, 66% are back
+  matter in the XML too, 6% are the reference list and 4% table and
   figure text, read after a back-matter heading and before the next
-  heading that changes the part; 16% are not in the XML text at all
+  heading that changes the part; 17% are not in the XML text at all
   (page notes, licence and journal lines, lists of affiliations or
   abbreviations). Back-matter statements in
   the running-text font, run into the text, are often missed.
-- Results and Methods: of the words the PDF reader puts in Results, 88%
+- Results and Methods: of the words the PDF reader puts in Results, 89%
   are Results in the XML, 3% are in a top-level section with another
   name (part "other" in the XML), which the PDF reader keeps in the part
-  before it when it misses the heading or reads it as a subsection, and 3% are table and figure text
-  the layout rules did not find. For Methods: 87%, 7% and 1%. Papers
+  before it when it misses the heading or reads it as a subsection, and 2% are table and figure text
+  the layout rules did not find. For Methods: 88%, 7% and 1%. Papers
   whose Methods heading is missed, or has an unusual name, keep the
   Methods text in the part before it.
 - By publisher the shares vary widely: part_agreement has a median of
-  0.98 for Wiley papers, 0.97 for Elsevier, 0.96 for Frontiers and 0.79 for
+  0.99 for Wiley and Elsevier papers, 0.98 for Frontiers and 0.82 for
   the 24 papers of one weekly report journal, whose sections have no
   common names. Run `structure_vs_xml.py` with `--by` (a CSV with a
   publisher column) or `--pdf-group producer` to see your own papers'
@@ -93,13 +93,13 @@ disagreement is about where a part starts and ends:
 
 | measure | count | share |
 |---|---|---|
-| XML tables found in the PDF (by caption number) | 1645 of 1662 | 99% |
-| XML body cells with the same text in a PDF cell of that table | 96696 of 108893 | 89% |
-| ... with the same column heading and row label too | 67565 | 62% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 5706 | 5% |
-| PDF body cells that are no XML cell of that table | 9921 of 114264 | 9% |
+| XML tables found in the PDF (by caption number) | 1650 of 1662 | 99% |
+| XML body cells with the same text in a PDF cell of that table | 98221 of 109172 | 90% |
+| ... with the same column heading and row label too | 74093 | 68% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 5619 | 5% |
+| PDF body cells that are no XML cell of that table | 8611 of 114367 | 8% |
 | Minus before a number, lost in the PDF cell with the same text | 38 of 3894 | 1% |
-| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3808 | 0% |
+| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3858 | 0% |
 
 The comparison of texts leaves out signs, so lost signs are counted on
 their own. Most signs that have no Unicode value in a PDF are read from
@@ -122,11 +122,11 @@ Paper x item cells of the transparency profile from the two formats
 | item | found in both | XML only | PDF only | same value | rate XML | rate PDF |
 |---|---|---|---|---|---|---|
 | coi | 857 | 0 | 1 | 0.999 | 0.941 | 0.942 |
-| fund | 468 | 33 | 7 | 0.956 | 0.550 | 0.521 |
-| reg | 61 | 1 | 0 | 0.999 | 0.068 | 0.067 |
-| data | 137 | 2 | 6 | 0.991 | 0.153 | 0.157 |
-| code | 30 | 0 | 1 | 0.999 | 0.033 | 0.034 |
-| reporting | 62 | 1 | 1 | 0.998 | 0.069 | 0.069 |
+| fund | 473 | 28 | 7 | 0.962 | 0.550 | 0.527 |
+| reg | 62 | 0 | 0 | 1.000 | 0.068 | 0.068 |
+| data | 138 | 1 | 7 | 0.991 | 0.153 | 0.159 |
+| code | 30 | 0 | 0 | 1.000 | 0.033 | 0.033 |
+| reporting | 62 | 1 | 0 | 0.999 | 0.069 | 0.068 |
 
 These say how often the PDF route gives the same answer as the XML
 route, not whether either answer is right (accuracy against hand-made
@@ -134,7 +134,7 @@ labels is measured separately, on papers the tool has not seen). The
 funding statement is lost most often on PDFs: a Funding heading in the
 running-text font (read as running text of the section before it) or a
 funding note outside the page text. Using the PDF alone would lower the
-funding rate by about 3 points on these papers; a correction from a
+funding rate by about 2 points on these papers; a correction from a
 judged sample (`map --reference`, see [ppi_coverage.md](ppi_coverage.md))
 removes that bias only if the judged papers are read from the same
 format as the rest.

@@ -14,11 +14,11 @@ import xml.etree.ElementTree as ET
 from xml.parsers import expat
 
 if __package__:
-    from .pdf_text import normalise_hyphens, split_sentences
+    from .pdf_text import mark_unheaded_introduction, normalise_hyphens, split_sentences
     from .section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
     from .table_grid import cell_units, label_cells
 else:
-    from pdf_text import normalise_hyphens, split_sentences
+    from pdf_text import mark_unheaded_introduction, normalise_hyphens, split_sentences
     from section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
     from table_grid import cell_units, label_cells
 
@@ -75,6 +75,28 @@ BLOCKS = {"p", "title", "label", "caption", "list-item", "td", "th", "tr", "sec"
           "article-title", "kwd", "break",
           # an award group's funder and award number ("Council AB-123")
           "funding-source", "award-id", "principal-award-recipient"}
+
+
+# The TeX of a formula is a whole document ("\documentclass[12pt]{minimal}
+# ... \begin{document}$$I^2 \ge 50$$\end{document}"): only the formula is
+# text, without the marks of TeX, and with the signs that values and units use
+TEX_BODY = re.compile(r"\\begin\{document\}(.*?)\\end\{document\}", re.S)
+TEX_SIGNS = {"pm": "±", "ge": "≥", "geq": "≥", "geqslant": "≥", "le": "≤", "leq": "≤",
+             "leqslant": "≤", "times": "×", "sim": "~", "approx": "≈", "cdot": "·",
+             "neq": "≠", "ne": "≠", "gt": ">", "lt": "<", "rightarrow": "→", "to": "→",
+             "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "kappa": "κ",
+             "lambda": "λ", "mu": "μ", "rho": "ρ", "sigma": "σ", "tau": "τ", "chi": "χ",
+             "omega": "ω", "Delta": "Δ", "circ": "°", "infty": "∞"}
+
+
+def tex_text(tex):
+    """The formula of a <tex-math> as plain text: "$$I^2 \\ge 50\\%$$" ->
+    "I2 ≥50%"."""
+    body = TEX_BODY.search(tex)
+    tex = body.group(1) if body else tex
+    tex = re.sub(r"\\[,:;! ]|~", " ", tex)     # spaces
+    tex = re.sub(r"\\([A-Za-z]+)\s?", lambda m: TEX_SIGNS.get(m.group(1), " "), tex)
+    return re.sub(r"\s+", " ", re.sub(r"[\\${}^_]", "", tex)).strip()
 
 
 # The text of a citation by number: "3", "[3]", "3-5", "3,5"
@@ -158,7 +180,11 @@ def text_of(el, skip=FLOATS, cites=None):
                     if child.tail:
                         parts.append(child.tail)
                     continue
-            if name not in skip:
+            if name == "tex-math":
+                # beside the same formula in MathML it is not read
+                if not any(local(c.tag) == "math" for c in e):
+                    parts.append(tex_text("".join(child.itertext())))
+            elif name not in skip:
                 block = name in BLOCKS
                 if block:
                     parts.append(" ")
@@ -679,4 +705,6 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
         # NCBI efetch wraps articles: <pmc-articleset><article>...
         article = find_deep(root, "article")
         root = article if article is not None else root
-    return XmlReader(root, tables, table_text).read()
+    rows = XmlReader(root, tables, table_text).read()
+    mark_unheaded_introduction(rows)    # as in the PDF reader
+    return rows

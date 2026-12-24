@@ -11,16 +11,18 @@ not listed here. Standard library only.
 # how tables become sentences (run.read_paper, table_grid.cell_units)
 TABLE_TEXT = ("rows", "cells")
 
-# PDF reading options a profile can switch on (`pdf_reading`), all off by
-# default: captionless_tables (tables without a caption on their page,
-# found by their rules; pdf_layout.ruled_tables; without it only the
-# continued part of a table at the top of a page), heading_numbers
-# (numbered headings chosen for the whole paper; pdf_text.numbered_chain),
+# PDF reading options a profile can set (`pdf_reading`, true or false).
+# On by default (PDF_READING_ON): captionless_tables (tables without a
+# caption on their page, found by their rules; pdf_layout.ruled_tables;
+# without it only the continued part of a table at the top of a page) and
+# heading_numbers (numbered headings chosen for the whole paper;
+# pdf_text.numbered_chain). Off by default:
 # reading_order (running text in XY-cut order; pdf_layout.xy_order),
 # superscripts (raised digits as superscript digits; pdf_layout.superscript_text),
 # link_citations (citations from the PDF's internal links; pdf_links)
 PDF_READING = ("captionless_tables", "heading_numbers", "reading_order", "superscripts",
                "link_citations")
+PDF_READING_ON = ("captionless_tables", "heading_numbers")
 
 # The parts a sentence can be in (pdf_text / xml_text): for include_parts,
 # an entry's parts / not_parts and an item's match.parts
@@ -71,6 +73,11 @@ def scope_rule(profile, key):
     if default is REQUIRED:
         return rules[key]
     return rules.get(key, default)
+
+
+def reading_option(pdf_reading, name):
+    """Whether a PDF reading option is on: the profile's value, else the default."""
+    return bool((pdf_reading or {}).get(name, name in PDF_READING_ON))
 
 
 def check_options(profile):

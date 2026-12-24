@@ -23,7 +23,11 @@ each column of a row), so the grid is rebuilt from positions only:
   all have a piece in the first column and in another column, is split
   into one row per line (short rows that are not spaced apart). Else a
   row with several lines of values (numbers in two or more columns) is
-  split at these lines (value_rows).
+  split at these lines (value_rows). The edges of coloured bands behind
+  the rows (row stripes) are row breaks too (band_edges). In a table with
+  a rule or a band for each row, what lies between two of them is one
+  row (ruled_rows); a rule that leaves out the first column lies between
+  the rows of one group, whose label is one cell over them (tall_cells).
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
   title line alone does not count; and with no more lines above it than
@@ -31,7 +35,11 @@ each column of a row), so the grid is rebuilt from positions only:
   such a rule, the leading
   rows that are all bold (pieces with bold=True, a body row after
   them: bold_header; one bold row of two lines stays one header row);
-  else the first row.
+  else the first row. A header on a coloured band ends where the colour
+  ends (banded_header). A heading stands over the columns of the short
+  rule under it (ruled_span), or over the columns whose headings repeat
+  under it and its neighbours: "n | %" under "Men" and under "Women"
+  (repeated_span).
 
 Each cell: row and column (from 1), column and row span, role (header,
 body, note), its text, the column heading (header cells over the
@@ -53,6 +61,12 @@ OVERLAP = 0.3        # pieces overlapping by more than this many heights are one
 FULL_RULE = 0.7      # a rule over this share of the table's width can end the header
 SPAN_SHARE = 0.4     # a line of one piece this wide (share of the table width) does not set columns
 HEADER_LINES = 3     # a header of more lines than this has at least as many lines below it
+CENTRED = 0.15       # a heading this near (share of the width) to the middle of its columns is centred
+BAND_SHARE = 0.7     # a coloured band over this share of the table's width lies behind its rows
+RULED_ROWS = 4       # a table with more rules or band edges than this may have one for each row
+RULED_MULTI = 0.1    # ... unless more than this share of the spaces between them hold several rows
+SAME_PITCH = 0.95    # ... or their lines are as far apart as lines on both sides of a rule
+PART_RULE = 0.3      # a rule over this share of the table's width can lie between two rows
 INDENT = 0.3         # first-column pieces this many heights apart are indented differently
 WIDER = 0.2          # a gap this many heights wider than another is wider
 # A cell with a value: no letters but a digit, or a mark for none
@@ -335,12 +349,232 @@ def ruled_span(piece, line, below, cols, rules, size):
     return (hit[0], hit[-1] - hit[0] + 1) if hit else None
 
 
-def build(pieces, rules=(), under=()):
+def banded_header(lines, fills, cols, rules, size):
+    """The bottom of a header on a coloured band (fills), or None: the
+    lines from the top whose pieces all lie on the colour of the first
+    line, when lines on another colour (or none) follow. A last line of
+    one piece that starts in the first column, under a rule, is a group
+    row on the same band. fills: (left, bottom, right, top, colour), in the
+    order they were drawn (the last one is on top)."""
+    def colour(p):
+        x, y = (p["left"] + p["right"]) / 2, (p["bottom"] + p["top"]) / 2
+        hit = [f[4] for f in fills if f[0] - 2 <= x <= f[2] + 2 and f[1] <= y <= f[3]]
+        return hit[-1] if hit else None
+    if not fills:
+        return None
+    first = colour(lines[0][0])
+    if first is None:
+        return None
+    k = 0
+    while k < len(lines) and all(colour(p) == first for p in lines[k]):
+        k += 1
+    while (k > 1 and len(lines[k - 1]) == 1 and _span(lines[k - 1][0], cols)[0] == 1
+           and any(lines[k - 1][0]["top"] - SAME_LINE * size <= r[0]
+                   <= min(p["bottom"] for p in lines[k - 2]) + SAME_LINE * size for r in rules)):
+        k -= 1
+    if k in (0, len(lines)) or k > max(HEADER_LINES, len(lines) - k):
+        return None
+    return min(p["bottom"] for line in lines[:k] for p in line)
+
+
+def band_edges(fills, lines, left, right, size):
+    """The heights where a coloured band behind the table's rows starts or
+    ends (a band: a box, or boxes side by side, over BAND_SHARE of the
+    width), without those that run through a line."""
+    bands = {}
+    for a, b, c, d, colour in fills:
+        if min(c, right) - max(a, left) >= BAND_SHARE * (right - left):
+            bands[(a, b, c, d)] = [right - left]
+        else:
+            bands.setdefault((round(b), round(d), colour), []).append(min(c, right) - max(a, left))
+    ys = set()
+    for key, widths in bands.items():
+        if sum(widths) >= BAND_SHARE * (right - left):
+            ys.update((round(key[1], 1), round(key[3], 1)) if len(key) == 4 else key[:2])
+    return [y for y in ys if not any(
+        min(p["bottom"] for p in line) + OVERLAP * size < y < max(p["top"] for p in line) - OVERLAP * size
+        for line in lines)]
+
+
+def _middle(row):
+    return (min(p["bottom"] for p in row) + max(p["top"] for p in row)) / 2
+
+
+def _value_line(line, cols):
+    """A line of values: two of them, or one beside a label in the first column."""
+    values = sum(is_value(p["text"]) for p in line)
+    return values >= 2 or (values == 1 and len(line) > 1 and any(
+        _span(p, cols)[0] == 1 and not is_value(p["text"]) for p in line))
+
+
+def ruled_rows(rows, cols, rules, edges, size):
+    """The body rows of a table with a rule or the edge of a band (edges)
+    for each row: what lies between two of them is one row, whose further
+    lines are wrapped text. Not when more than RULED_MULTI of the spaces
+    hold several lines of values, or when the lines in them are as far
+    apart as the lines on both sides of a rule (each line is a row)."""
+    ys = {round(r[0]) for r in rules if r[1] >= FULL_RULE} | {round(y) for y in edges}
+    if len(ys) <= RULED_ROWS or len(rows) < RULED_ROWS:
+        return rows
+    ys |= {round(r[0]) for r in rules if len(r) > 2 and r[1] >= PART_RULE}
+    spaces = {}
+    for row in rows:
+        spaces.setdefault(sum(y > _middle(row) for y in ys), []).append(row)
+    if len(spaces) < RULED_ROWS:
+        return rows
+    spaces = [spaces[k] for k in sorted(spaces)]
+    lines = [_lines([p for row in space for p in row], size) for space in spaces]
+    several = [sum(_value_line(line, cols) for line in found) >= 2 for found in lines]
+    if sum(several) > RULED_MULTI * len(spaces):
+        return rows
+    at = [[min(p["bottom"] for p in line) for line in found] for found in lines]
+    within = sorted(a - b for ys_ in at for a, b in zip(ys_, ys_[1:]))
+    across = sorted(a[-1] - b[0] for a, b in zip(at, at[1:]))
+    if within and within[len(within) // 2] >= SAME_PITCH * across[len(across) // 2]:
+        return rows
+    out = []
+    for space, keep in zip(spaces, several):
+        out += space if keep else [[p for row in space for p in row]]
+    return out
+
+
+def tall_cells(rows, cols, rules, size):
+    """(rows, {id of a piece: number of rows}) where the rules between the
+    rows leave out some columns. Between two rules that reach the first
+    column, the text of a column that no rule crosses is one cell over all
+    the rows (the label "Sex" halfway between "Male" and "Female"): it
+    moves to the first of them. Not when a column has as many lines as
+    there are rows. A column without a rule at the edges of a group
+    either is not judged (rules shorter than pdf_layout.MIN_DRAWING are
+    not known)."""
+    if len(rows) < 3 or len(cols) < 3:
+        return rows, {}
+    levels = []     # [height, columns under a rule at this height]
+    for y, a, b in sorted(((r[0], r[2], r[3]) for r in rules if len(r) > 2), reverse=True):
+        under = {k for k, (left, right) in enumerate(cols, 1)
+                 if min(b, right) - max(a, left) > 0.5 * (right - left)}
+        if levels and levels[-1][0] - y <= 1:
+            levels[-1][1] |= under
+        else:
+            levels.append([y, under])
+    inner = [(y, under) for y, under in levels if under and 1 not in under]
+    if not inner:
+        return rows, {}
+    most = max(len(under) for _, under in inner)
+    outer = [(y, under) for y, under in levels if 1 in under and len(under) > most]
+    if not outer:
+        return rows, {}
+    unknown = set(range(1, len(cols) + 1)) - set().union(*(under for _, under in outer))
+    groups = {}
+    for row in rows:
+        groups.setdefault(sum(y > _middle(row) for y, _ in outer), []).append(row)
+    out, tall = [], {}
+    for key in sorted(groups):
+        group = groups[key]
+        top = max(p["top"] for row in group for p in row)
+        low = min(p["bottom"] for row in group for p in row)
+        inside = [under for y, under in inner if low < y < top]
+        crossed = set().union(unknown, *inside)
+        whole, rest = {}, []
+        for row in group if inside else []:
+            left = []
+            for p in row:
+                col, span = _span(p, cols)
+                (left if span > 1 or col in crossed else whole.setdefault(col, [])).append(p)
+            if left:
+                rest.append(left)
+        found = [_lines(ps, size) for ps in whole.values()]
+        if (1 not in whole or len(rest) < 2 or any(len(lines) >= len(rest) for lines in found)
+                or any(min(q["bottom"] for q in a) - max(q["top"] for q in b) > 0.8 * size
+                       for lines in found for a, b in zip(lines, lines[1:]))):
+            out += group
+            continue
+        for lines in found:
+            pieces = [p for line in lines for p in line]
+            rest[0] = rest[0] + pieces
+            tall.update((id(p), len(rest)) for p in pieces)
+        out += rest
+    return out, tall
+
+
+def _over(piece, first, last, below, cols, size):
+    """Whether a heading stands in the middle or at the left edge of the
+    headings of the columns first to last under it."""
+    left = min((q["left"] for q in below if _span(q, cols)[0] == first), default=cols[first - 1][0])
+    right = max((q["right"] for q in below if _span(q, cols)[0] == last), default=cols[last - 1][1])
+    return (abs(piece["left"] + piece["right"] - left - right) / 2 <= CENTRED * (right - left)
+            or abs(piece["left"] - left) <= 0.5 * size)
+
+
+def repeated_span(piece, line, below, cols, size):
+    """The columns over which a heading stands when the headings under its
+    line repeat: (first column, number of columns), or None. Either the
+    columns are repeats of one series ("n | % | n | %") with one heading
+    of the line over each; or the headings from its column on are those
+    from the column of another heading of the line. line: the pieces of
+    the heading's line; below: the pieces of the header under it."""
+    n = len(cols)
+    at = {id(q): _span(q, cols) for q in line}
+    starts = sorted({col for col, _ in at.values()} | {n + 1})
+    if not below or len(starts) < 3:
+        return None     # no second heading in the line
+    names = [""] * (n + 1)
+    for q in sorted(below, key=lambda q: (-q["top"], q["left"])):
+        col, span = _span(q, cols)
+        for k in range(col, col + span):
+            names[k] += (re.sub(r"\W+", "", q["text"]) or q["text"].strip()).lower()   # "%"
+    best = None
+    for size_ in range(2, n // 2 + 1):
+        for s in range(1, n - 2 * size_ + 2):
+            series = names[s:s + size_]
+            if not all(series) or any(size_ % d == 0 and series == series[:d] * (size_ // d)
+                                      for d in range(1, size_)):
+                continue
+            times = 1
+            while names[s + times * size_:s + (times + 1) * size_] == series:
+                times += 1
+            heads = []
+            for a in range(s, s + times * size_, size_):
+                own = [q for q in line if cols[a - 1][0] - 1 <= (q["left"] + q["right"]) / 2
+                       <= cols[a + size_ - 2][1] + 1]
+                if len(own) != 1 or not _over(own[0], a, a + size_ - 1, below, cols, size):
+                    break
+                heads.append((own[0], a))
+            if times > 1 and len(heads) == times and (best is None or times * size_ > best[0]):
+                best = (times * size_, size_, heads)
+    if best:
+        for q, a in best[2]:
+            if q is piece:
+                return a, best[1]
+
+    def reach(q):   # from its column to the next heading of the line, all with a heading under them
+        col = at[id(q)][0]
+        end = next(k for k in starts if k > col)
+        found = names[col:end]
+        return found[:found.index("")] if "" in found else found
+    col, span = at[id(piece)]
+    mine, same = reach(piece), 0
+    for q in line:
+        if at[id(q)][0] == col:
+            continue
+        k = 0
+        for a, b in zip(mine, reach(q)):
+            if a != b:
+                break
+            k += 1
+        same = max(same, k)
+    if same >= max(2, span) and _over(piece, col, col + same - 1, below, cols, size):
+        return col, same
+    return None
+
+
+def build(pieces, rules=(), under=(), fills=()):
     """Cells of a table. pieces: dicts with text, left, bottom, right, top
     (PDF points, y upwards); rules: horizontal rules over the table, as
     y positions, (y, share of the table's width they cover) or (y, share,
     left, right): with the ends, a heading takes the columns of the short
-    rule under it (ruled_span). Returns a list of cell dicts (see the module docstring)."""
+    rule under it (ruled_span); fills: coloured boxes behind the table, as
+    (left, bottom, right, top, colour). Returns a list of cell dicts (see the module docstring)."""
     pieces = [p for p in pieces if p["text"].strip()]
     if not pieces:
         return []
@@ -392,10 +626,18 @@ def build(pieces, rules=(), under=()):
              and r[2] >= cols[0][1] - 1
              and any(f < r[0] and 1 <= sum(f < y < r[0] for y in lines_at) <= 2 for f in full)
              else r for r in rules]
-    rules = [r[:2] for r in rules]
-    rows, first_rule = _row_groups(body_pieces, size, sorted(rules), cols)
+    body_lines = _lines(body_pieces, size)
+    fills = [f for f in fills if min(f[2], table_right) > max(f[0], table_left)
+             and f[3] - f[1] >= 0.8 * size]
+    edges = band_edges(fills, body_lines, table_left, table_right, size)
+    breaks = [r[:2] for r in rules]
+    breaks += [(y, 0.0) for y in edges if all(abs(y - r[0]) > 2 for r in rules)]
+    rows, first_rule = _row_groups(body_pieces, size, sorted(breaks), cols)
     if first_rule is None:
         first_rule = bold_header(rows, cols)
+    banded = banded_header(body_lines, fills, cols, rules, size)
+    if banded is not None:
+        first_rule = banded
     parts = []
     for row in rows:
         if first_rule is not None and min(p["bottom"] for p in row) >= first_rule - 1:
@@ -408,25 +650,35 @@ def build(pieces, rules=(), under=()):
         split = [(n == 0, row) for n, row in enumerate(parts)]
     if len(split) < 2:
         split = [(False, part) for _, part in split]  # one row: no header
+    body = ruled_rows([row for head, row in split if not head], cols, rules, edges, size)
+    body, tall = tall_cells(body, cols, rules, size)
+    split = [(True, row) for head, row in split if head] + [(False, row) for row in body]
     cells = []
     for r, (is_header, row) in enumerate(split, 1):
         by_cell = {}
-        head_lines = _lines(row, size) if is_header and spanning else []
+        head_lines = _lines(row, size) if is_header else []
         for p in row:
             col, span = _span(p, cols)
             for n, line in enumerate(head_lines):
                 if any(q is p for q in line):
+                    later = [q for lower in head_lines[n + 1:] for q in lower]
+                    later += [q for head, lower in split[r:] if head for q in lower]
                     below = head_lines[n + 1] if n + 1 < len(head_lines) else (
-                        _lines(split[r][1], size)[0] if r < len(split) and split[r][0] else [])
+                        _lines(split[r][1], size)[0] if later else [])
                     wide = ruled_span(p, line, below, cols, spanning, size)
                     if wide and wide[0] <= col and wide[1] > span:
+                        col, span = wide
+                        continue
+                    wide = (repeated_span(p, line, below, cols, size)
+                            or repeated_span(p, line, later, cols, size))
+                    if wide and wide[1] > span:
                         col, span = wide
             by_cell.setdefault((col, span), []).append(p)
         for (col, span), ps in sorted(by_cell.items()):
             # lines top to bottom, each left to right (a capital or a
             # superscript raises a piece's top a little)
             ps = [p for line in _lines(ps, size) for p in sorted(line, key=lambda p: p["left"])]
-            cells.append(dict(row=r, col=col, col_span=span, row_span=1,
+            cells.append(dict(row=r, col=col, col_span=span, row_span=tall.get(id(ps[0]), 1),
                               role="header" if is_header else "body",
                               text=_join(p["text"] for p in ps)))
     last_row = len(split)
@@ -469,6 +721,37 @@ def label_cells(cells):
         c["header"] = "" if c["role"] == "note" else " / ".join(headings.get(c["col"], []))
         c["row_label"] = labels.get(c["row"], "") if c["role"] == "body" else ""
     return cells
+
+
+def tagged_header(cells):
+    """The cells of a tagged table (pdf_layout.cells_from_tags) with their
+    headings put right: heading cells of a row do not lie over each other,
+    and the row under a heading over several columns is a header row too,
+    when it holds no values and its first column is empty (or under the
+    heading as well)."""
+    grid = [c for c in cells if c["role"] != "note"]
+    width = max((c["col"] + c["col_span"] - 1 for c in grid), default=0)
+    head = [c for c in grid if c["role"] == "header"]
+    for r in {c["row"] for c in head}:
+        end, moved = 0, []
+        for c in sorted((c for c in head if c["row"] == r), key=lambda c: c["col"]):
+            moved.append((c, max(c["col"], end + 1)))
+            end = moved[-1][1] + c["col_span"] - 1
+        if end <= width:
+            for c, col in moved:
+                c["col"] = col
+    for _ in range(2):
+        last = max((c["row"] for c in grid if c["role"] == "header"), default=None)
+        wide = [c for c in grid if c["role"] == "header" and c["row"] == last
+                and 2 <= c["col_span"] < width]
+        row = [c for c in grid if c["row"] == (last or 0) + 1 and c["text"].strip()]
+        if (not wide or len(row) < 2 or max(c["row"] for c in grid) <= last + 1
+                or (any(c["col"] == 1 for c in row) and all(c["col"] > 1 for c in wide))
+                or 3 * sum(is_value(c["text"]) for c in row) > len(row)):
+            break
+        for c in row:
+            c["role"] = "header"
+    return label_cells(cells)
 
 
 def continue_table(first, cells):

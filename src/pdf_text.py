@@ -9,9 +9,11 @@ import re
 from collections import Counter
 
 if __package__:                 # installed: methodtrace.pdf_text
+    from .profile_options import reading_option
     from .section_names import (METHODS_LIKE, REFERENCE_TITLES, common_part,
                                 mend_spacing, top_level_part, unspace_heading)
 else:                           # python src/pdf_text.py, or imported from src/
+    from profile_options import reading_option
     from section_names import (METHODS_LIKE, REFERENCE_TITLES, common_part,
                                mend_spacing, top_level_part, unspace_heading)
 
@@ -127,7 +129,12 @@ def normalise_hyphens(text):
 
 
 def _norm(line):
-    return re.sub(r"\d+", "#", _tidy(line.strip()).lower())
+    """The line in small letters, with # for each number and without a
+    page number at either end (left on even pages, right on odd ones)."""
+    text = re.sub(r"\d+", "#", _tidy(line.strip()).lower())
+    if len(text.split()) >= 4 and sum(c.isalpha() for c in text) >= 4:
+        text = re.sub(r"^# ?\|? |[ |]+#$", "", text)
+    return text
 
 
 # A caption's label alone on its line ("FIGURE 1", "Table 2 (continued)"),
@@ -524,7 +531,8 @@ def section_part(title, part, top_level_number):
         return common
     if top_level_number:
         return top_level_part(title, part)
-    if part in ("unknown", "keywords", "introduction", "other") and METHODS_LIKE.search(unspace_heading(title)):
+    if (part in ("unknown", "keywords", "introduction", "other")
+            and METHODS_LIKE.search(unspace_heading(title))):
         return "methods"
     if part == "keywords" and not re.search(r"[:@]", title):
         return "other"          # not "Correspondence:", an e-mail address
@@ -545,6 +553,12 @@ def flat_lines(pages, repeated, styles, vocab):
     return flat, flat_styles
 
 
+def run_in_title(line, style):
+    """A run-in heading without its stop ("2.4. Data analysis."); other
+    lines as they are."""
+    return line.rstrip(".:\u2014 ") if style.get("run_in") else line
+
+
 def heading_chain(flat, flat_styles, styled, n_pages):
     """pdf_reading.heading_numbers: the indices of the numbered headings
     chosen for the whole paper (numbered_chain), or None. A paper
@@ -553,6 +567,7 @@ def heading_chain(flat, flat_styles, styled, n_pages):
     refs_at = next((i for i, (pg, ln) in enumerate(flat)
                     if pg > n_pages / 2 and REFERENCE_TITLES.match(unspace_heading(
                         (chain_candidate(ln) or (None, ln))[1]))), len(flat))
+    flat = [(pg, run_in_title(ln, st)) for (pg, ln), st in zip(flat, flat_styles)]
     return numbered_chain(flat, flat_styles, styled, refs_at) or None
 
 
@@ -828,19 +843,14 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
     return out
 
 
+# An entry of a list of abbreviations ("DED Dry eye disease"), or a line of
+# a list written on ("DED: dry eye disease; QoL: ...")
+SHORT_FORM = re.compile(r"^\S*[A-Z]\S*[A-Z0-9]\S*\s")
+SHORT_FORM_LIST = re.compile(r"\b[A-Z][\w-]*[A-Z0-9]\s*[:=,]\s.*[;,]")
+
+
 def _extract_sentences(path, tables, table_text, pdf_reading):
     """extract_sentences for path, a file or an open pdf_doc.PdfDoc."""
-    out = []
-    section = ""
-    part = "unknown"
-    in_references = after_references = False
-    top = None  # number of the last numbered top-level section
-    list_top = None  # number of the last item of a numbered list of subsections
-    resume = None  # the part a back-matter heading inside the body interrupted
-    part_from = 0  # the line where the current part started
-    resume_page = None  # the page of that back-matter heading
-    resume_section = ""  # the section that heading interrupted
-    over = None  # the part and section that "Abstract" interrupted on page 1
     pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading)
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
@@ -848,21 +858,171 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     styled = heading_style(flat, flat_styles)
     if styled:
         flat, flat_styles = join_heading_lines(flat, flat_styles)
+    looks = heading_looks(flat, flat_styles)
+    flat, flat_styles = join_wrapped_headings(flat, flat_styles, looks)
+    paper = dict(vocab=vocab, legends=legend_pages(flat, floats), styled=styled, looks=looks,
+                 n_pages=len(pages), outline=outline,
+                 heading_numbers=reading_option(pdf_reading, "heading_numbers"))
+    out = mark_parts(line_rows(flat, flat_styles, **paper))
+    if abstract_words(out) < ABSTRACT_LEAST:
+        found = abstract_block(flat, flat_styles)
+        if found:
+            # read the paper without the block, then put the block before it
+            start, end = found
+            rows = line_rows(flat[:start] + flat[end:], flat_styles[:start] + flat_styles[end:], **paper)
+            at = next((k for k, r in enumerate(rows) if r["part"] != "unknown" or r["page"] > 1), len(rows))
+            rows[at:at] = block_rows(flat[start:end], vocab)
+            out = mark_parts(rows)
+    mark_table_text(out)
+    if reading_option(pdf_reading, "link_citations"):
+        add_link_citations(path, out)
+    found = table_rows(floats, vocab) if tables is not None or table_text == "cells" else []
+    out.extend(float_rows(floats, vocab,
+                          [t["cells"] for t in found] if table_text == "cells" else None))
+    if tables is not None:
+        tables.extend(found)
+    return out
+
+
+def mark_parts(out):
+    """The parts that are seen only in the whole text: the abstract, the
+    end of the keywords, an introduction without a heading."""
+    end_keywords(out)
+    mark_unheaded_abstract(out)
+    mark_structured_abstract(out)
+    mark_plain_abstract(out)
+    for r in out:
+        r.pop("size", None)
+        r.pop("body", None)
+    end_abstract(out)
+    out = split_statements(out)
+    mark_unheaded_introduction(out)
+    return out
+
+
+ABSTRACT_LEAST = 40         # words: with fewer, no abstract was found
+BLOCK_WORDS = (60, 600)     # words of an abstract set as a block of its own
+BLOCK_LINE = 40             # characters of a line of running text
+SMALL_WORDS = 0.6           # share of the words of a text that start with a small letter
+
+
+# words of a licence, a note or a statement, not of an abstract
+NOT_ABSTRACT = re.compile(r"creative commons|open[- ]access|licen[cs]e|copyright|"
+                          r"(conflicts? of|competing) interest|authors? declare|original article|@", re.I)
+
+
+def abstract_words(rows):
+    return sum(len(r["sentence"].split()) for r in rows
+               if r["part"] == "abstract" and not r["is_heading"])
+
+
+def abstract_block(flat, styles):
+    """The lines of page 1 that are the abstract by their letters: the
+    longest run of lines in one size that is set in another size or font
+    than the running text and reads as text (sentences, most words with a
+    small first letter: not names, affiliations or keywords). (start,
+    end), or None."""
+    best, start = None, 0
+    last = next((i for i, (page, _) in enumerate(flat) if page > 1), len(flat))
+    for i in range(1, last + 1):
+        size, first = (styles[i].get("size") if i < last else None), styles[start].get("size")
+        if i < last and size and first and close_size(first, size):
+            continue
+        k = start
+        while k < i and not flat[k][1][:1].isupper() or (k < i and len(flat[k][1]) < BLOCK_LINE
+                                                         and not styles[k].get("run_in")):
+            k += 1          # keywords before it in the same letters
+        lines = [ln for _, ln in flat[k:i]]
+        text = " ".join(lines)
+        words = text.split()
+        letters = [w for w in words if w[:1].isalpha()]
+        long_lines = [st for (_, ln), st in zip(flat[k:i], styles[k:i]) if len(ln) >= BLOCK_LINE]
+        if (BLOCK_WORDS[0] <= len(words) <= BLOCK_WORDS[1] and long_lines
+                and sum(st.get("styled") is not False for st in long_lines) > len(long_lines) / 2
+                and sum(w[0].islower() for w in letters) >= SMALL_WORDS * len(letters)
+                and text.count(". ") >= 2 and not NOT_ABSTRACT.search(text)
+                and (best is None or len(words) > best[2])):
+            best = (k, i, len(words))
+        start = i
+    return best and best[:2]
+
+
+def block_rows(lines, vocab):
+    """The sentences of the abstract that stands in these lines."""
+    text = ""
+    for _, line in lines:
+        if text.endswith(BREAK) or (text.endswith("-") and line[:1].islower()):
+            text = join_break(text[:-1], line, vocab)
+        else:
+            text = (text + " " + line).strip()
+    text = normalise_hyphens(text.replace(BREAK, "-"))
+    return [{"page": 1, "part": "abstract", "section": "Abstract", "sentence": s, "is_heading": False}
+            for _, s in split_sentences(text)]
+
+
+# what a page of a reference list has: numbered entries, links, years in brackets
+_REFERENCE_PAGE = re.compile(r"^\[?\d{1,3}[.\])]\s*[A-Z]|\bdoi\b|PubMed|\bet al\b|[;(]\s*(19|20)\d\d|(19|20)\d\d\s*[;)]")
+
+
+def legend_pages(flat, floats):
+    """{page: label} of the pages with a figure and no entry of a
+    reference list: after the list, their text is the figure's legend."""
+    figures = {f["page"]: f["label"] for f in floats if f["kind"] == "figure" and f["label"]}
+    listed = Counter(page for page, line in flat if page in figures and _REFERENCE_PAGE.search(line))
+    return {page: label for page, label in figures.items() if listed[page] < 3}
+
+
+# A part name after a number that does not fit the count ("7. Discussion"),
+# or after a Roman number ("IV. Discussion")
+COUNTED = re.compile(r"^(?:\d{1,2}|[IVX]{1,5})(?:\s*[.|)]\s*|\s+)(?P<title>[A-Z].*)$")
+
+
+KEYWORDS_LINE = re.compile(r"^(key\s?words):\s+(\S.*)", re.I)
+# How the notes at the foot of the first pages start
+FOOT_NOTE = re.compile(
+    r"(partly |partially )?(supported|funded|sponsored|financed) (in part )?by\b|"
+    r"(grant |financial |funding )?support\w*:|"
+    r"(this|the|our) (work|study|research|project|article)( was|'s)? (partly |partially |also )?"
+    r"(supported|funded|financed)|(financial )?disclosures?\b|"
+    r"(potential )?(conflicts? of|competing) interests?|fund(ing|ed)\b|submitted\b|"
+    r"(the institutions? of |each |all |one |no )(one or more of the |of the )?authors?\b|the authors?\b", re.I)
+
+# ... and a statement of interests among them, whose own words name it
+INTERESTS_NOTE = re.compile(
+    r"one or more of the authors? ha(s|ve) (declared|disclosed) .*\bconflicts? of interest", re.I)
+
+
+def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline, heading_numbers):
+    """The sentences and headings of the paper's lines, with their part and
+    section."""
+    out = []
+    section = ""
+    part = "unknown"
+    in_references = after_references = False
+    refs_page = None  # the page where the reference list started
+    top = None  # number of the last numbered top-level section
+    list_top = None  # number of the last item of a numbered list of subsections
+    resume = None  # the part a back-matter heading inside the body interrupted
+    part_from = 0  # the line where the current part started
+    resume_page = None  # the page of that back-matter heading
+    resume_section = ""  # the section that heading interrupted
+    over = None  # the part and section that "Abstract" interrupted on page 1
     part_lines = part_heading_lines(flat, flat_styles) if styled else {}
+    nested = nested_looks(flat, flat_styles)
+    opener = None  # how the heading that started the current part is set
     last_body, last_refs = last_headings(flat)
     unheaded_refs = reference_list_start(flat, last_body)
     if unheaded_refs is not None and (
             unheaded_refs < last_refs           # the heading of the list comes later
-            or (flat[unheaded_refs][0] == 1 and len(pages) > 1)):   # so does the text
+            or (flat[unheaded_refs][0] == 1 and n_pages > 1)):   # so does the text
         unheaded_refs = None
-    chain = None
-    if (pdf_reading or {}).get("heading_numbers"):
-        chain = heading_chain(flat, flat_styles, styled, len(pages))
+    chain = heading_chain(flat, flat_styles, styled, n_pages) if heading_numbers else None
     buffer, marks = "", []  # marks: (offset in buffer, page) where each line starts
     buffer_marker = False  # a line in the buffer starts with a list marker
     # a statement in small print beside or below the running text (PLOS,
     # page 2): its letter size, and the part and section it interrupted
     aside = None
+    short_forms = False  # inside a list of abbreviations on page 1
     block = None  # page 1 before any part: (letter size, running-text size) of the buffer
 
     def flush():
@@ -901,7 +1061,13 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                 out.append({"page": page, "part": part, "section": section,
                             "sentence": section, "is_heading": True})
                 continue
-            if CAPTION.match(line):
+            if refs_page is None:
+                refs_page = page
+            if page in legends and page > refs_page and part != "tables_figures":
+                # the legend under a figure printed after the reference list
+                flush()
+                part, section = "tables_figures", legends[page]
+            elif CAPTION.match(line):
                 # Tables and figures printed after the reference list
                 flush()
                 section = CAPTION.match(line).group(0)
@@ -922,11 +1088,21 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
             buffer, marks = line, [(0, page)]
             continue
         else:
-            numbered, list_heading = numbered_line(line, i, chain, top, list_top, part)
+            numbered, list_heading = numbered_line(run_in_title(line, flat_styles[i]), i, chain,
+                                                   top, list_top, part)
             heading, is_refs = starts_section(line, next_line, page, flat_styles[i], numbered,
-                                              buffer, styled, len(pages), outline,
+                                              buffer, styled, n_pages, outline,
                                               refs_ok=page > 1 and i > last_body and (
                                                   i >= last_refs or part in ENDED_PARTS))
+            if (not heading and (flat_styles[i].get("wrapped")
+                                 or in_heading_look(line, flat_styles[i], looks))
+                    and page > 1 and line[:1].isalnum() and not line[:1].islower()
+                    and sum(ch.isalpha() for ch in line) > 2 and not CAPTION.match(line)
+                    and not REFERENCE_TITLES.match(unspace_heading(line))
+                    and not (FINISHED.search(line) and len(line) > HEADING_LENGTH)):
+                heading = True
+            if short_forms and flat_styles[i].get("styled") is False and SHORT_FORM.match(line):
+                heading = False     # "CFD Computational fluid dynamics"
             if heading and flat_styles[i].get("run_in") and not is_refs:
                 # A run-in heading ("Data sources. We searched ...")
                 # names a subsection; it starts no part (a structured
@@ -940,7 +1116,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                 section_before = section
                 section = normalise_hyphens(line)
                 before = part
-                if (common_part(line.rstrip(".: ")) == "back_matter" and page > len(pages) / 2
+                if (common_part(line.rstrip(".: ")) == "back_matter" and page > n_pages / 2
                         and part in BODY_PARTS | {"unknown", "other"}):
                     # a back-matter statement in the second half of the
                     # paper ("Funding This study ...", Springer): the back
@@ -978,10 +1154,21 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                     if numbered and len(numbered[0]) == 1:
                         top = numbered[0][0]
                     title = numbered[1] if numbered else line
+                    if not numbered:
+                        m = COUNTED.match(line)
+                        if m and common_part(m.group("title")):
+                            title = m.group("title")
                     before = part
                     if not (part == "unknown" and page == 1 and OPEN_ACCESS.match(title)):
                         part = part_after_heading(title, part, numbered, new_top, i, page,
                                                   part_lines)
+                        look = heading_look(line, flat_styles[i])
+                        if common_part(title) == "introduction":
+                            opener = look
+                        elif (not nested and not numbered and part == before
+                              and same_look(look, opener)
+                              and part == "introduction"):
+                            part = top_level_part(title, part)
                     if part == "abstract" and before in BODY_PARTS:
                         # without an introduction before it, the part came
                         # from a line of the title page ("METHODS ARTICLE")
@@ -1002,6 +1189,9 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                         part, resume = resume, None
                     elif part != "back_matter":
                         resume = None
+                    short_forms = (page == 1 and part == "back_matter"
+                                   and before in ("unknown", "abstract", "keywords")
+                                   and title.lower().startswith("abbreviations"))
                     if part != before:
                         part_from = i
                 out.append({"page": page, "part": part, "section": section,
@@ -1011,10 +1201,35 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                 and not close_size(aside[0], flat_styles[i]["size"])):
             flush()
             (_, part, section), aside = aside, None
+        if (page <= 2 and not aside and not in_references and in_small_print(flat_styles[i])
+                and (part in BODY_PARTS or (part in ("unknown", "other") and i
+                                            and (not in_small_print(flat_styles[i - 1])
+                                                 or INTERESTS_NOTE.match(line))))
+                and (FOOT_NOTE.match(line) or INTERESTS_NOTE.match(line))):
+            # a note at the foot of the first pages, in small print
+            flush()
+            aside = (flat_styles[i]["size"], part, section)
+            part, section = "back_matter", ("Conflict of interest" if INTERESTS_NOTE.match(line) else "")
+        keywords = (KEYWORDS_LINE.match(line) if page <= 2 and part == "back_matter"
+                    and FINISHED.search(buffer.rstrip() or ".") else None)
+        if keywords:
+            # after a note on the title page ("Funding: ...")
+            flush()
+            part, section, line = "keywords", keywords.group(1), keywords.group(2)
+            out.append({"page": page, "part": part, "section": section, "sentence": section,
+                        "is_heading": True})
         if over and part in ("abstract", "keywords") and page > 1:
             # the text that the abstract interrupted on page 1 goes on
             flush()
             (part, section), over = over, None
+        if (short_forms and part == "back_matter" and len(line) >= SIZED_LINE
+                and not SHORT_FORM.match(line) and flat_styles[i].get("styled") is False
+                and not SHORT_FORM_LIST.search(line)):
+            # the running text after a list of abbreviations on page 1
+            flush()
+            part, section, resume = "unknown", "", None
+        if part != "back_matter":
+            short_forms = False
         if resume and part == "back_matter" and page > resume_page:
             # A box of abbreviations or a note set beside the running
             # text ends with its page; the sentence running on from it
@@ -1050,24 +1265,6 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
             marks.append((len(buffer), page))
             buffer += line
     flush()
-    end_keywords(out)
-    mark_unheaded_abstract(out)
-    mark_structured_abstract(out)
-    mark_plain_abstract(out)
-    for r in out:
-        r.pop("size", None)
-        r.pop("body", None)
-    end_abstract(out)
-    out = split_statements(out)
-    mark_unheaded_introduction(out)
-    mark_table_text(out)
-    if (pdf_reading or {}).get("link_citations"):
-        add_link_citations(path, out)
-    found = table_rows(floats, vocab) if tables is not None or table_text == "cells" else []
-    out.extend(float_rows(floats, vocab,
-                          [t["cells"] for t in found] if table_text == "cells" else None))
-    if tables is not None:
-        tables.extend(found)
     return out
 
 
@@ -1448,6 +1645,30 @@ def mark_plain_abstract(rows):
             r["part"] = "abstract"
 
 
+INTRODUCTION_WORDS = 100
+
+
+def after_abstract(rows):
+    """Without a Methods heading either: only the text between the
+    abstract and the first heading after it is the introduction, if a
+    heading follows (a letter without headings has none)."""
+    k = max(i for i, r in enumerate(rows) if r["part"] == "abstract") + 1
+    found, words = [], 0
+    for r in rows[k:]:
+        if r["is_heading"] and r["part"] in ("references", "back_matter") and r["page"] != 1:
+            return          # a text without headings of its own
+        if r["is_heading"] and words >= INTRODUCTION_WORDS:
+            for q in found:
+                q["part"] = "introduction"
+            return
+        if r["part"] == "back_matter" and r["page"] in (1, 2):
+            continue        # a list of abbreviations before the text
+        if r["part"] != "unknown":
+            return
+        found.append(r)
+        words += len(r["sentence"].split())
+
+
 def mark_unheaded_introduction(rows):
     """A paper without an "Introduction" heading (Nature and other
     journals start the text after the abstract with no heading): if the
@@ -1459,10 +1680,15 @@ def mark_unheaded_introduction(rows):
     Methods section with another name). XML / PDF stress test, December
     2026."""
     parts = {r["part"] for r in rows}
+    if "abstract" in parts and not parts & {"introduction", "methods"}:
+        after_abstract(rows)
+        return
     if "methods" not in parts or "introduction" in parts:
         return
     for r in rows:
-        if r["part"] not in ("unknown", "abstract", "keywords"):
+        if r["part"] == "back_matter" and r["page"] in (1, 2):
+            continue        # a list of abbreviations before the text
+        if r["part"] not in ("title", "unknown", "abstract", "keywords"):
             break
         if r["part"] == "unknown":
             r["part"] = "introduction"
@@ -1521,7 +1747,6 @@ def read_pages_and_floats(path, pdf_reading=None):
     """The text of each page without its tables and figures (pdf_layout),
     the tables and figures, and the running headers and footers.
     pdf_reading: the profile's PDF reading options (see profile_options.PDF_READING)."""
-    options = pdf_reading or {}
     try:
         from .pdf_layout import read_layout
     except ImportError:
@@ -1539,9 +1764,9 @@ def read_pages_and_floats(path, pdf_reading=None):
                     or REFERENCE_TITLES.match(unspace_heading(text)))
 
     texts, floats, styles = read_layout(path, repeated_of, heading_text,
-                                        captionless=bool(options.get("captionless_tables")),
-                                        reading_order=bool(options.get("reading_order")),
-                                        superscripts=bool(options.get("superscripts")))
+                                        captionless=reading_option(pdf_reading, "captionless_tables"),
+                                        reading_order=reading_option(pdf_reading, "reading_order"),
+                                        superscripts=reading_option(pdf_reading, "superscripts"))
     return texts, floats, found["set"], styles
 
 
@@ -1602,6 +1827,72 @@ def part_heading_lines(flat, styles):
     return lines
 
 
+def heading_look(line, style):
+    """How a heading is set: its font and size, and whether it is all in
+    capitals ("METHODS" over "Search strategy" in the same font)."""
+    m = NUMBERED.match(line)
+    title = m.group("title") if m else line
+    return (style["key"], title.upper() == title) if style["key"] and style["styled"] else None
+
+
+def same_look(a, b):
+    return bool(a and b and a[1] == b[1] and same_style(a[0], b[0]))
+
+
+LONG_HEADING = 200     # characters of a heading over several lines
+TEXT_SHARE = 0.1       # a look with more finished sentences than this is text
+
+
+def heading_looks(flat, styles):
+    """The looks in which this paper sets headings: another font or size
+    than the running text, used for a part name or a numbered heading
+    after page 1 ("Methods", "2.1 Search strategy"), and seldom for
+    lines that end a sentence."""
+    lines, named = [], []
+    for (page, line), st in zip(flat, styles):
+        look = None if st.get("run_in") or st.get("rest") or st.get("sideways") else heading_look(line, st)
+        if not look or page == 1:
+            continue
+        lines.append((look, line))
+        m = NUMBERED.match(line)
+        title = (m.group("title") if m else line).strip()
+        if len(line) <= HEADING_LENGTH and title[:1].isupper() and (
+                common_part(title) in BODY_PARTS | {"back_matter"} or (m and "." in m.group("num").strip("."))):
+            named.append(look)
+    looks = []
+    for look in dict.fromkeys(named):
+        same = [ln for k, ln in lines if same_look(k, look)]
+        if sum(bool(FINISHED.search(ln)) and len(ln) > HEADING_LENGTH / 2 for ln in same) <= TEXT_SHARE * len(same):
+            looks.append(look)
+    return looks
+
+
+def in_heading_look(line, style, looks):
+    if style.get("run_in") or style.get("rest") or style.get("sideways"):
+        return False
+    look = heading_look(line, style)
+    return any(same_look(look, k) for k in looks)
+
+
+def nested_looks(flat, styles):
+    """Whether headings with other names stand between "Methods" (or
+    "Results") and the next part name in the look of the part's own
+    heading: then the look does not tell the levels of this paper."""
+    opened = None
+    for (page, line), st in zip(flat, styles):
+        look = None if st.get("run_in") or len(line) > HEADING_LENGTH else heading_look(line, st)
+        if not look or not line[:1].isalnum():
+            continue
+        m = NUMBERED.match(line)
+        title = (m.group("title") if m else line).strip()
+        name = common_part(title)
+        if name or REFERENCE_TITLES.match(unspace_heading(title)):
+            opened = look if name in ("methods", "results") else None
+        elif title[:1].isupper() and same_look(look, opened):
+            return True
+    return False
+
+
 def same_style(a, b):
     """Same font, and sizes within 5% (sizes are rounded and differ a
     little between lines set in the same style)."""
@@ -1646,6 +1937,34 @@ def join_heading_lines(flat, styles):
                 if "room" in st:
                     # the room at the end of the joined heading is the last line's
                     out_styles[-1] = dict(prev_st, room=st["room"])
+                continue
+        out.append((page, line))
+        out_styles.append(st)
+    return out, out_styles
+
+
+def join_wrapped_headings(flat, styles, looks):
+    """Join the lines of a heading that fills its line and goes on in the
+    next one, both set in a look of this paper's headings: the next
+    line's first word would not have fitted."""
+    out, out_styles = [], []
+    for (page, line), st in zip(flat, styles):
+        if out and out[-1][0] == page and in_heading_look(line, st, looks):
+            prev, prev_st = out[-1][1], out_styles[-1]
+            m = NUMBERED.match(prev)
+            if (in_heading_look(prev, prev_st, looks) and same_look(heading_look(prev, prev_st), heading_look(line, st))
+                    and prev[:1].isalnum() and not prev[:1].islower()
+                    and not ENDS_SENTENCE.search(prev) and not NUMBERED.match(line) and not CAPTION.match(line)
+                    and not CAPTION.match(prev)
+                    and not common_part(m.group("title") if m else prev)
+                    and prev_st.get("room") is not None and prev_st["room"] < (st.get("lead") or 0)
+                    and len(prev) + len(line) < LONG_HEADING):
+                if prev.endswith(BREAK):
+                    joined = prev[:-1] + (line if line[:1].islower() else "-" + line)
+                else:
+                    joined = prev + " " + line
+                out[-1] = (page, joined)
+                out_styles[-1] = dict(prev_st, room=st.get("room"), wrapped=True)
                 continue
         out.append((page, line))
         out_styles.append(st)

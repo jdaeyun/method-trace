@@ -55,7 +55,9 @@ into sentences with page numbers.
   footers), also when pdfium glues a footer to a word broken at a line end.
   "Many" is a little under half the pages (at least 3), so odd/even page
   headers are caught. A caption's label alone on its line ("FIGURE 1",
-  "Table 2 (continued)"; `BARE_LABEL`) is not such a line.
+  "Table 2 (continued)"; `BARE_LABEL`) is not such a line. The lines are
+  compared without a page number at either end (`_norm`), which stands
+  on the left on even pages and on the right on odd ones.
 - `BREAK` is written as the escape "\ufffe" in the source, so an editor
   cannot silently change the character.
 - Each line is tidied before lines are joined (pdf_text `_tidy`, also
@@ -384,6 +386,18 @@ unknown before the first heading that sets a part (see `section_part`):
   abstract: part abstract (on
   the check sets no cell changed, 17 abstract rows left out of
   Methods).
+- The look of a heading (`heading_look`: font, size, all capitals or
+  not). `heading_looks` collects the looks in which the paper sets part
+  names and numbered headings after page 1, when lines in that look
+  seldom end a sentence (`TEXT_SHARE`). They are used to join a heading
+  that fills its line with its next line (`join_wrapped_headings`), and
+  to tell a top-level heading from a subheading: a heading in the look of
+  the one that started the part ends it, unless headings with other names
+  stand in this look inside the Methods or Results (`nested_looks`: then
+  the look says nothing about the levels).
+- Part names after a number that does not fit the count ("7.
+  Discussion") or a Roman number ("IV. Discussion") are headings too
+  (`COUNTED`).
 - The PDF's outline (bookmarks, `outline_titles`), when it has
   one: a line equal to an outline title (letters and digits), on
   that title's page if known, and not in the running-text style, is
@@ -398,13 +412,16 @@ unknown before the first heading that sets a part (see `section_part`):
   outline. A numbered title or line ("2.1 Study design") is matched
   with its number and without it.
 
-## Opt-in reading options (`pdf_reading`)
+## Reading options (`pdf_reading`)
 
-Numbered headings by DP / LIS, XY-cut reading order, tables from thin
-rules, superscripts and citations from internal links fixed nothing on
-the check sets; they are opt-in features for later profiles (profile
-key `pdf_reading`, run.PDF_READING, checked by matcher.load_profile;
-all off by default).
+The profile key `pdf_reading` (profile_options.PDF_READING, checked by
+matcher.load_profile) turns ways of reading on or off.
+`captionless_tables` and `heading_numbers` are on unless the profile
+sets them to false (`PDF_READING_ON`, `reading_option`): both moved
+the text closer to the XML of the same papers. XY-cut reading order,
+superscripts and citations from internal links are off by default: they
+fixed nothing on the check sets (reading order was tried again later:
+about as many papers better as worse).
 
 - Tables without a caption (`pdf_reading.captionless_tables`,
   pdf_layout `ruled_tables`): from page 2, two or more horizontal
@@ -417,21 +434,23 @@ all off by default).
   between rules more than 4 points apart (`RULED_DOUBLE`: rules
   closer than that are one double rule). Its grid needs >= 2
   columns and >= 2 body rows and must not be two text columns (2
-  columns, median cell >= 40 characters). Label: a first line that
+  columns, median cell >= 40 characters). A table is set in one letter
+  size: not when the share of its lines in small print lies between the
+  bounds of `RULED_MIXED` (rules around a figure or a list and the
+  running text next to it). Not a box with "Abstract" on a line
+  (`ABSTRACT_LINE`) or with a back-matter statement (`is_statement`).
+  If the page also has one caption without a table, the two are one
+  table ("(Continued)" printed as the last line of the file). Label: a first line that
   starts with "Table N" (a caption the caption rules missed, such as
   "Table 2 (continued)") is the label; else "Table N (continued)" at
   the top of a page after a table that was the last float of the
   page before (the header is carried over by continue_table); else
-  "Table (no caption, page N)". Bundled
-  hits unchanged on every check set; with it on, unann_pdf lost 3
-  cells in one paper (table text that had leaked into Methods).
-  Without the option, `ruled_tables` still runs on a page whose page
+  "Table (no caption, page N)".
+  With the option off, `ruled_tables` still runs on a page whose page
   before ended with a table labelled "Table N" (read_layout
   `continuation`), and keeps only a table at the top of the page
   (no running text above it): the continued part of a long table,
-  labelled "Table N (continued)", leaves the running text. Development
-  PDFs: no cell changed, table rows moved out of the body text;
-  check sets: the same 3 unann_pdf cells as with the option on.
+  labelled "Table N (continued)", leaves the running text.
   Known false tables: a flow diagram drawn with rules, a BMC
   "Additional file" block.
 - Table parts found by letter size (always on; `small_block`): nine in
@@ -452,6 +471,11 @@ all off by default).
   - under a caption without rows, when the file gives the rows
     elsewhere (before the caption): the block below the caption is the
     table. Tried before the rows above the caption (`lines_above`).
+- Tables on a page turned sideways (`sideways_block`): the caption can
+  be the last line of the page in the file. When a sideways caption has
+  no table, all lines that run the same way and lie below it, seen along
+  the text, are its table, up to the next caption. "(Continued)" and
+  "(Continued on the next page)" (`CONTINUES`) are no cells.
 - Numbered headings for the whole paper
   (`pdf_reading.heading_numbers`, `numbered_chain`): candidates = numbered lines (`chain_candidate`: the
   numbered_heading tests without the order; a top-level number
@@ -468,8 +492,7 @@ all off by default).
   the paper keeps the line-by-line rule (and its numbered lists
   of subsections). A line repeating a chosen heading on the same
   page is a heading too; a numbered common name off the chain is
-  still taken. Bundled hits unchanged; with it on, no cell changed
-  on the PDF check sets (2 unannotated papers with other rows).
+  still taken.
   Tuning numbers.
 - Reading order by XY-cut (`pdf_reading.reading_order`,
   pdf_layout `xy_order`): applied to the kept lines
@@ -576,7 +599,9 @@ all off by default).
   body part (title, authors, an abstract without a heading, the
   introduction) become "introduction", so they are not searched as
   if they could be the Methods. Without a Methods heading the text
-  stays "unknown" (it may be a Methods section with another name).
+  stays "unknown" (it may be a Methods section with another name),
+  except the text between the abstract and the first heading after it
+  (`after_abstract`). The XML reader does the same.
 - An abstract without an "Abstract" heading (`mark_unheaded_abstract`):
   on page 1, before any part, two or more different labels at the
   start of sentences ("Background.", "Methods:") make part abstract
@@ -603,6 +628,22 @@ all off by default).
   heading ("Case report") is no sign of an abstract: letters and
   editorials start with text and such a heading. Never more than 600
   words.
+- An abstract set as a block of its own on page 1 (`abstract_block`): the
+  longest run of lines in one letter size, in another size or font than
+  the running text, that reads as text (60 to 600 words, most of them
+  starting with a small letter: no names, affiliations or keywords). The
+  paper is read without the block, and the block is put before it
+  (`mark_parts`), so an abstract beside or between the lines of the
+  introduction is not mixed with it.
+- Notes at the foot of the first two pages (`FOOT_NOTE`,
+  `INTERESTS_NOTE`): a line in small print that starts like a statement
+  ("Supported by ...", "The authors ...", "One or more of the authors has
+  declared ... conflict of interest") is back matter, and the running
+  text goes on after it. "Keywords: ..." among them starts the keywords
+  (`KEYWORDS_LINE`), and a list of abbreviations on page 1 ends where the
+  running text goes on.
+- Pages with a figure and no reference after the reference list
+  (`legend_pages`): their text is the figure's legend.
 - The end of the abstract (`end_abstract`): when no heading after it has
   a known name, the abstract would go on into the paper. It ends at the
   first heading after its keywords, or, when it reaches a third page

@@ -42,8 +42,10 @@ from collections import Counter
 
 if __package__:
     from .pdf_doc import opened
+    from .pdf_signs import GLYPH_CHARS
 else:
     from pdf_doc import opened
+    from pdf_signs import GLYPH_CHARS
 
 MIN_PAGE_CHARS = 200     # a page with fewer visible characters has almost no text
 IMAGE_SHARE = 0.5        # a picture over this share of the page
@@ -101,6 +103,9 @@ def text_quality(path):
             lost += _lost_signs(read.codes, bad, signs, odd_chars)
             if n_visible < MIN_PAGE_CHARS and _has_page_picture(doc.page(n), raw):
                 image_pages += 1
+            if len(signs) >= GLYPH_CHARS:
+                # letters read from their glyph numbers: the text with them
+                text = "".join(signs.get(k, chr(c) if c else "") for k, c in enumerate(read.codes))
             for w in WORD.findall(text.lower()):
                 words += 1
                 common += w in COMMON_WORDS

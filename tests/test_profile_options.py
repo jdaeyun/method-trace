@@ -111,5 +111,12 @@ check("entry parts and not_parts keep rows to the right parts",
       _got == [("back_matter", "not intro"), ("methods", "not intro"),
                ("methods", "only methods")], _got)
 
+# PDF reading options: two are on unless the profile turns them off
+from profile_options import reading_option  # noqa: E402
+check("captionless_tables and heading_numbers are on by default, reading_order is not",
+      [reading_option({}, n) for n in ("captionless_tables", "heading_numbers", "reading_order")]
+      == [True, True, False])
+check("... and can be turned off", not reading_option({"captionless_tables": False}, "captionless_tables"))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

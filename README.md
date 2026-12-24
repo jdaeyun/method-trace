@@ -118,6 +118,7 @@ it is on main. Running the scripts from the repository, and the tests:
     methodtrace rulebook transparency --out rulebook.md
     methodtrace phrase "free cod*" --try "Free codes were made."
     methodtrace workbook standard.xlsx paper1.pdf paper2.pdf
+    methodtrace workbook judged.xlsx --from-batch results/ --sample 100
     methodtrace compare standard.xlsx results/hits/*.csv
     methodtrace upgrade-workbook standard.xlsx standard_new.xlsx
 
@@ -130,7 +131,8 @@ takes the options described below (`methodtrace COMMAND --help`).
 > (column `items_file`). `export`, `map` (the `papers.csv` next to the
 > table) and `compare` (with `--papers`) then use the recorded one when
 > `--items` is not given, and warn when `--items` names another.
-> `workbook` and `upgrade-workbook` come before any batch run: for a
+> So does `workbook --from-batch`. `workbook` with papers named, and
+> `upgrade-workbook`, know of no batch run: for a
 > profile other than transparency give them `--items items_ts`,
 > `--items items_cerqual` or `--items items_tte` (see the table below).
 > Without a recorded file and without `--items`, every command uses
@@ -672,7 +674,8 @@ LLM predictions, but hold for any automatic output, simple rules too.
   in a group, or in any stratum of a group, there is no PPI rate:
   `--strata year --by journal` needs 10 for every year of every journal.
   So draw the sample by the groups you will compare, and use `--dsl` for
-  many small groups.
+  many small groups. `methodtrace workbook --from-batch` draws it
+  ([below](#judge-a-random-sample-of-a-batch-run)).
 
 Which one to report:
 
@@ -830,6 +833,37 @@ For the default profile leave out `--items`; for the others give
 (and the same `--items` to `upgrade-workbook`; `compare` takes the one
 the batch recorded when given `--papers`).
 
+#### Judge a random sample of a batch run
+
+For PPI++ and DSL (`map --reference`) the judged papers must be a random
+sample of the mapped ones. `--from-batch` draws them from the output
+folder of a batch run and makes the workbook:
+
+    methodtrace workbook annotation_data/judged.xlsx --from-batch results/ --sample 100
+    methodtrace workbook annotation_data/judged.xlsx --from-batch results/ --sample 20 \
+        --strata year --papers papers_info.csv
+
+- The first draws 100 papers, the second 20 from each year (all papers of
+  a year with fewer). Give `map` the same `--strata` and `--papers`. The
+  column must be in `--papers` (by default the run's `papers.csv`). With
+  fewer than 10 papers in a stratum a warning says that there will be no
+  PPI rate; join small groups in the column first.
+- Papers the batch could not read are not drawn (they are in no estimate).
+- The papers are in random order. Judge them in that order, and do not
+  leave out or swap any: then the papers done so far are a random sample
+  too. The same `--seed` gives the same papers, and a larger `--sample`
+  with it starts with the same ones, so you can add papers later.
+- `judged_sample.csv` lists the papers with their files, stratum and
+  probability of being drawn (`sample_prob`). The workbook says how they
+  were drawn, for your Methods section. A workbook that exists already is
+  not overwritten.
+- Do not look at the tool's results for a paper before you have judged it.
+
+The command prints the two next steps (`compare`, which turns the filled
+workbook into reference values, and `map --reference`).
+
+#### Keep, compare and move workbooks
+
 Filled workbooks hold your judgements and notes about papers. Keep them in
 `annotation_data/`, which is not uploaded to Git.
 
@@ -844,7 +878,9 @@ has a `mode` column). `--results` writes the same table to a CSV: give
 that file to `batch --accuracy` / `map --accuracy` (not the disagreements file; a
 file without accuracy rows is refused). With `--papers papers.csv` (the
 batch run's), papers the batch could not read are left out, as in the
-map; without it their empty hits files count as "not found". Rows the tool marks `negation_suspected` do not count
+map; without it their empty hits files count as "not found". It also lets
+you give the hits of the whole run when the workbook has only a sample of
+its papers. Rows the tool marks `negation_suspected` do not count
 as found (add `--keep-negated` to count them). With `--supplement-hits
 RUN/supplement_hits` (from `batch --supplements`), the supplement
 hits of items with `supplements: true` count as found (a PRISMA or

@@ -33,6 +33,16 @@ versions.
   `rates_ppi.csv` as the rates to report, a message counts the rows left
   empty for too few judged papers, and the note says how many strata have
   too few (strata without a paper read are not counted). (December 2026)
+- `methodtrace workbook OUT.xlsx --from-batch RESULTS --sample N`: draws
+  the papers to judge at random from those a batch run could read, for
+  `map --reference`; with `--strata COLUMN`, N from each value. The
+  papers come in random order, the same `--seed` gives the same papers
+  and a larger N keeps them. The design is written in the workbook, and
+  the list with each paper's `sample_prob` in OUT_sample.csv.
+  (December 2026)
+- `methodtrace compare --papers`: hits files of papers of the run that are
+  not in the workbook are left out, so the whole `hits/` folder can be
+  given for a sample (before, it stopped). (December 2026)
 - docs/statistics.md and README: why PPI++ and DSL, and when Rogan-Gladen;
   a table of interval widths by the number of judged papers. In
   docs/statistics.md PPI++ and DSL now come before Rogan-Gladen (Sections

@@ -15,6 +15,10 @@ Each hits file is linked to a paper by its paper_id column (or file name):
 an exact match, or a paper_id that ends with "-" + the workbook's paper id
 (uploaded files sometimes get a prefix).
 
+With --papers PAPERS.csv (the batch run's), the hits files of papers that
+are in the run but not in the workbook are left out, so the whole hits/
+folder can be given for a workbook with a sample of the run.
+
 Tool items are scored twice: lenient (use stated or from context) and
 strict (only rows where the workbook says use_basis "stated" and the tool
 says use_basis "stated").
@@ -113,9 +117,17 @@ def read_records(path, warnings=None):
     return out
 
 
-def read_hits(paths, paper_ids):
+def run_ids(papers_csv):
+    """The paper ids of a batch run (its papers.csv)."""
+    with open(papers_csv, encoding="utf-8-sig", newline="") as f:
+        return {r.get("paper_id") for r in csv.DictReader(f)}
+
+
+def read_hits(paths, paper_ids, run=()):
     """{paper id: [rows]}. Raises if a file cannot be linked to one paper,
-    or if two files link to the same paper."""
+    or if two files link to the same paper. A file of a paper of the batch
+    run (run: its paper ids) that is not in the workbook is left out: the
+    workbook has a sample of the run."""
     out, sources = {}, {}
     for path in paths:
         with open(path, encoding="utf-8-sig", newline="") as f:
@@ -127,9 +139,13 @@ def read_hits(paths, paper_ids):
         found = [p for p in paper_ids if p in names]
         if not found:
             found = [p for p in paper_ids if any(n.endswith("-" + p) for n in names)]
+        if not found and Path(path).stem in run:
+            continue
         if len(found) != 1:
             raise SystemExit(f"Cannot link {path} to one paper in the workbook "
-                             f"(found {found or 'none'}). Rename the file to the paper id.")
+                             f"(found {found or 'none'}). Rename the file to the paper id, or "
+                             "give the run's papers.csv with --papers if the workbook has only "
+                             "some of its papers.")
         if found[0] in out:
             raise SystemExit(f"Two hits files for paper {found[0]}: {sources[found[0]]} "
                              f"and {path}. Keep one.")
@@ -460,7 +476,8 @@ def main(argv=None):
                          "sentence), the columns map --strict corrects")
     ap.add_argument("--papers",
                     help="papers.csv of the batch run: papers it could not read (error "
-                         "column) are left out, as in the map")
+                         "column) are left out, as in the map; hits files of its papers "
+                         "that are not in the workbook (a sample) are left out too")
     ap.add_argument("--keep-negated", action="store_true",
                     help="count rows marked negation_suspected as found")
     ap.add_argument("--supplement-hits",
@@ -490,7 +507,10 @@ def main(argv=None):
     records = read_records(args.workbook, warnings)
     warnings += missing_use_basis(records, items)
     papers = sorted({p for p, _ in records})
-    hits = read_hits(args.hits, papers)
+    run = run_ids(args.papers) if args.papers else ()
+    hits = read_hits(args.hits, papers, run)
+    if not hits:
+        raise SystemExit("None of the hits files is of a paper in the workbook.")
     unread = unreadable(args.papers, hits) if args.papers else []
     for p in unread:
         del hits[p]
@@ -500,7 +520,7 @@ def main(argv=None):
         folder = Path(args.supplement_hits)
         if not folder.is_dir():
             raise SystemExit(f"Supplement hits folder not found: {folder}")
-        supplements = read_hits(sorted(folder.glob("*.csv")), papers)
+        supplements = read_hits(sorted(folder.glob("*.csv")), papers, run)
     results, disagreements = compare(records, hits, items, args.keep_negated, supplements)
 
     cols = ["item_id", "mode", "n", "TP", "FP", "FN", "TN", "recall", "precision"]

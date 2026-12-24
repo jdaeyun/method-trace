@@ -2,11 +2,22 @@
 
 Usage:
     python annotation/make_workbook.py OUT.xlsx PAPER [PAPER ...] [--items ITEMS.yaml]
+    python annotation/make_workbook.py OUT.xlsx --from-batch RESULTS --sample N
+        [--strata COLUMN [--papers PAPERS.csv [--id-column COLUMN]]] [--seed N]
 
 Each PAPER is a paper id or a file name (.pdf, .xml or .nxml; the id is the
 file name without the ending, the same as paper_id in the tool's output). The workbook has one row
 for each paper and item in the items file given (default:
 annotation/items_transparency.yaml).
+
+With --from-batch the papers are drawn at random from those a batch run
+could read (src/sampling.py), for the PPI++ rates of map --reference:
+--sample N papers, or N from each value of the column --strata. The
+papers are in random order. The list goes to OUT_sample.csv, with each
+paper's file and its probability of being drawn (sample_prob), and the
+design is written in the workbook. OUT.xlsx must not exist yet. The
+items file is the one the batch used unless --items is given.
+
 The guidance that belongs to one method (what the scope is, extra notes,
 the example row) comes from the items file's annotation_guide; the
 columns for tools and for checked analysis steps are added only when the
@@ -16,6 +27,7 @@ Keep filled-in workbooks out of the repository: they hold your judgements
 and notes about papers. The folder annotation_data/ is ignored by Git.
 """
 import argparse
+import csv
 import sys
 from pathlib import Path
 
@@ -26,10 +38,12 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.make_workbook
-    from ..paths import bundled_items, resolve_items
+    from ..errors import reported
+    from ..paths import bundled_items, items_for_output, resolve_items
 else:                           # python annotation/make_workbook.py
     sys.path.insert(0, str(HERE.parent / "src"))
-    from paths import bundled_items, resolve_items  # noqa: E402
+    from errors import reported  # noqa: E402
+    from paths import bundled_items, items_for_output, resolve_items  # noqa: E402
 FONT = Font(name="Arial", size=10)
 BOLD = Font(name="Arial", size=10, bold=True)
 TITLE = Font(name="Arial", size=12, bold=True)
@@ -68,6 +82,7 @@ ANALYSIS_STEPS = ["coding", "descriptive_themes", "analytical_themes", "confiden
                   "several", "not_stated"]
 
 
+DEFAULT_NAME = "items_transparency.yaml"
 PAPER_SUFFIXES = (".pdf", ".xml", ".nxml")
 
 
@@ -103,11 +118,12 @@ def header(ws, names, widths):
 
 
 def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml", notes=None,
-                  include_retired=False):
+                  include_retired=False, sample=None):
     """papers: list of paper ids. notes: optional {paper id: note} for the
     Papers sheet. Retired items are left out unless include_retired: True
     for all of them, or a set of ids (used when an old workbook is
-    upgraded, so its filled rows are kept)."""
+    upgraded, so its filled rows are kept). sample: how the papers were
+    drawn, in words, for the "How to use" sheet."""
     notes = notes or {}
     seen = {}
     for p in papers:
@@ -174,8 +190,13 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
         ("", None),
         ("Example row", "(made up; not a real paper)"),
     ]
+    if sample:
+        lines.insert(3, ("Sample", sample + " Judge the papers in the order given (it is random): "
+                                   "if you stop early, those done are still a random sample. Do "
+                                   "not leave out or swap papers."))
+    at = 6 if sample else 5  # after Scope
     for note in reversed(guide.get("notes") or []):
-        lines.insert(5, (note["label"], note["text"]))
+        lines.insert(at, (note["label"], note["text"]))
     lines = [(a, b) for a, b in lines if a not in ITEM_COLUMNS or a in names]
     for r, (a, b) in enumerate(lines, 1):
         ws.cell(row=r, column=1, value=a).font = TITLE if r == 1 else BOLD
@@ -296,22 +317,97 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
     return last_record - 1
 
 
+def write_sample(path, rows):
+    """The list of a drawn sample (sampling.SAMPLE_COLUMNS)."""
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def sampled_workbook(args):
+    """workbook --from-batch: draw the papers, write the workbook and the
+    list of the sample, and say how to go on."""
+    if __package__:
+        from ..sampling import draw_sample
+    else:
+        from sampling import draw_sample
+    out = Path(args.out)
+    listing = out.with_name(out.stem + "_sample.csv")
+    for path in (out, listing):
+        if path.exists():
+            sys.exit(f"{path} exists already and may hold judgements: give another name.")
+    results = Path(args.from_batch)
+    rows, design, warnings = draw_sample(results, args.sample, args.seed, args.strata,
+                                         args.papers_file, args.id_column)
+    items = items_for_output(args.items, results / "papers.csv", HERE / DEFAULT_NAME)[0]
+    n = make_workbook(out, [r["paper_id"] for r in rows], items_path=items, sample=design)
+    write_sample(listing, rows)
+    for line in warnings:
+        print("Warning: " + line, file=sys.stderr)
+    reference = out.with_name(out.stem + "_reference.csv")
+    same_items = f" --items {args.items}" if args.items else ""
+    strata = ""
+    if args.strata:
+        strata = f" --papers {args.papers_file or results / 'papers.csv'} --strata {args.strata}"
+        if args.id_column != "paper_id":
+            strata += f" --id-column {args.id_column}"
+    print(f"{design}\nWrote {out}: {len(rows)} papers, {n} rows to fill; {listing}: the list "
+          "of the papers and their files.\nWhen it is filled in:\n"
+          f"  methodtrace compare {out} {results / 'hits'}/*.csv --papers "
+          f"{results / 'papers.csv'}{same_items} --reference-table {reference}\n"
+          f"  methodtrace map {results / 'paper_item_table.csv'} --out map/ --reference "
+          f"{reference}{strata}{same_items}")
+
+
+@reported
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="methodtrace workbook",
         description="Make an Excel workbook for recording the reference standard: one row "
                     "for each paper and item.")
     ap.add_argument("out", help="the workbook to write (.xlsx)")
-    ap.add_argument("papers", nargs="+",
+    ap.add_argument("papers", nargs="*",
                     help="paper ids or file names (.pdf, .xml, .nxml; the id is the name "
-                         "without the ending)")
-    ap.add_argument("--items", default=HERE / "items_transparency.yaml",
+                         "without the ending); or --from-batch and --sample")
+    ap.add_argument("--items",
                     help="items file: a YAML file or a bundled name, e.g. items_ts "
-                         "(default: %(default)s)")
+                         "(default: items_transparency; with --from-batch the one the batch "
+                         "used)")
+    ap.add_argument("--from-batch", metavar="RESULTS",
+                    help="draw the papers at random from this output folder of a batch run "
+                         "(the papers it could read), for map --reference")
+    ap.add_argument("--sample", type=int, metavar="N",
+                    help="with --from-batch: how many papers; with --strata, how many from "
+                         "each stratum")
+    ap.add_argument("--strata", metavar="COLUMN",
+                    help="with --from-batch: draw N papers from each value of this column, "
+                         "e.g. year (then give map the same --strata)")
+    ap.add_argument("--papers", dest="papers_file", metavar="PAPERS.csv",
+                    help="with --strata: the CSV with that column (default: the run's "
+                         "papers.csv)")
+    ap.add_argument("--id-column", default="paper_id",
+                    help="the column of --papers with the paper id (default: %(default)s)")
+    ap.add_argument("--seed", type=int, default=2010,
+                    help="with --from-batch: seed of the draw; the same seed gives the same "
+                         "papers (default: %(default)s)")
     args = ap.parse_args(argv)
-    args.items = items_file(args.items)
     if not args.out.lower().endswith(".xlsx"):
         ap.error(f"OUT must be an .xlsx file, not {args.out!r}")
+    if args.from_batch:
+        if args.papers:
+            ap.error("give papers or --from-batch, not both")
+        if args.sample is None:
+            ap.error("--from-batch needs --sample N")
+        if args.papers_file and not args.strata:
+            ap.error("--papers goes with --strata")
+        sampled_workbook(args)
+        return
+    if args.sample is not None or args.strata or args.papers_file:
+        ap.error("--sample, --strata and --papers need --from-batch")
+    if not args.papers:
+        ap.error("give the papers, or --from-batch RESULTS --sample N")
+    args.items = items_file(args.items or HERE / DEFAULT_NAME)
     papers = [paper_id(p) for p in args.papers]
     try:
         n = make_workbook(args.out, papers, items_path=args.items)

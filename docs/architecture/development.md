@@ -102,6 +102,7 @@ checked.
   readers (XML, PDF, PDF links and quality, tables, values), citations,
   supplements, each bundled profile (transparency, CERQual, target trial
   emulation, with its pipeline), batch, map, export, the command line,
-  the rule books, annotation, corpus and evaluation scripts, examples
+  the rule books, annotation, the sample to judge, corpus and evaluation
+  scripts, examples
   and consistency. The test PDF is made at run time by
   `tests/make_pdf.py`, so no PDF is stored in the repository.

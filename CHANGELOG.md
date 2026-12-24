@@ -14,7 +14,8 @@ versions.
   its other conditions. The output is unchanged.
 - README: claims toned down to what has been shown. The transparency
   profile was tuned on PubMed Central papers, not on papers of any field;
-  the speed is about a second per PDF (it said under half a second); the
+  the speed is half a second to a second per PDF (it said under half a
+  second); the
   comparison with LLMs says that none has been made; corrections need a
   person's judged sample, and their limits are named.
 - The profiles for qualitative evidence syntheses (`thematic_synthesis`,

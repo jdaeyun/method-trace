@@ -80,8 +80,9 @@ changing the code.
   `profile_version` (and, for PDFs, the same pypdfium2 and pypdf
   releases); patterns that can be read (in the YAML files and the rule
   book) when a result needs explaining; and a run on an ordinary computer
-  without a GPU or an API, at half a second to a second per PDF, with no text sent
-  elsewhere.
+  without a GPU or an API, at about half a second per PDF (100 papers of 11
+  pages on average, one core of a 2.1 GHz server; `--jobs` uses more
+  cores), with no text sent elsewhere.
 
 ## Install
 
@@ -430,10 +431,10 @@ The output folder gets:
 
   How well PDF tables are rebuilt was compared with the XML of the same
   44 papers (`evaluation/tables_vs_xml.py`; optimistic numbers, since the
-  rules were revised on these papers): 128 of 130 tables
+  rules were revised on these papers): all 130 tables
   found; of the XML body cells in them, 82% have a PDF cell with the
-  same text and 66% also have the same column heading and row label;
-  8% are inside a larger PDF cell (cells or rows joined). Tables whose
+  same text and 65% also have the same column heading and row label;
+  7% are inside a larger PDF cell (cells or rows joined). Tables whose
   text is a picture are not read.
 
   How tables are matched is set in the profile with `table_text`.

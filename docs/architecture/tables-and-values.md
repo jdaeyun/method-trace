@@ -89,14 +89,14 @@ of the text and tables.
     (as many tables worse as better). A later part ("Table 2 (continued)") without its own header
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
-    (evaluation/tables_vs_xml.py): 128 of 130 tables; XML body cells
-    with the same text 82%, also same heading and row label 66%,
-    inside a larger PDF cell 8%. The development PDFs (2023 sample)
+    (evaluation/tables_vs_xml.py): 130 of 130 tables; XML body cells
+    with the same text 82%, also same heading and row label 65%,
+    inside a larger PDF cell 7%. The development PDFs (2023 sample)
     and their XML are measured the same way for each change.
   - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in
     a tagged PDF (PdfDoc.tagged), the structure tree's Table > TR >
     TH / TD elements (ColSpan / RowSpan when pdfium reads them) give a
-    captioned table's cells when the tagged table holds
+    table's cells (captioned, or found by its rules) when the tagged table holds
     `TAG_COVER` (80%) of the letters of the table's lines (by
     marked-content id, `char_mcids`); else the grid from positions is
     used. A cell's text = its letters in the order of the lines.

@@ -277,7 +277,7 @@ def page_lines(read, artifacts=False, signs=None):
     # /Artifact (Line.artifact), for drop_artifacts
     artifacts = artifact_chars(read) if artifacts else set()
     for chars in lines:
-        for turn in split_turns(textpage, chars):
+        for turn in [p for t in split_turns(textpage, chars) for p in split_jumps(textpage, t)]:
             pieces = split_run_in(textpage, turn)
             for k, piece in enumerate(pieces):
                 ln = Line(piece)
@@ -285,6 +285,8 @@ def page_lines(read, artifacts=False, signs=None):
                 ln.run_in_rest = k > 0      # the text after it
                 ln.font = line_font(textpage, ln)
                 ln.angle = line_angle(textpage, ln)
+                if ln.angle in SIDEWAYS:
+                    ln.size = upright(ln).size
                 letters = [c for c in ln.chars if c[0].strip()]
                 ln.artifact = (sum(c[5] in artifacts for c in letters) / len(letters)
                                if letters and artifacts else 0.0)
@@ -320,6 +322,55 @@ def split_turns(textpage, chars):
         last = a
     pieces.append(chars[start:])
     return [p for p in pieces if "".join(c[0] for c in p).strip()]
+
+
+SIDEWAYS = (90, 270)   # the angles of text that runs up or down the page
+JUMP = 2.0    # text this many heights below a line-end hyphen is not its next line
+
+
+def split_jumps(textpage, chars):
+    """The characters of one of pdfium's lines, split where the text goes
+    on somewhere else. pdfium does not end a line at a line-end hyphen
+    (U+FFFE), so the last line of a column can run on into a table's
+    caption at the top of the page; and on a page turned sideways it can
+    give a whole table as one line. A line running across the page is cut
+    after a hyphen when the text goes on higher up, or more than JUMP
+    heights further down; sideways text is cut wherever the next
+    character is on another line."""
+    marked = [k for k, c in enumerate(chars) if c[5] >= 0 and not c[0].isspace()]
+    if len(marked) < 2:
+        return [chars]
+    angle = char_angle(textpage, chars[marked[len(marked) // 2]][5])
+    if angle not in SIDEWAYS and not any(c[0] == "\ufffe" for c in chars[:-1]):
+        return [chars]
+    pieces, start, before, last = [], 0, None, None
+    for k in marked:
+        box = turn_box(chars[k][1:5], angle)
+        if before is not None:
+            _, last_bottom, _, last_top = last
+            if angle in SIDEWAYS:
+                cut = box[1] > last_top or box[3] < last_bottom
+            else:
+                size = max(box[3] - box[1], last_top - last_bottom, 1.0)
+                cut = chars[before][0] == "\ufffe" and (
+                    box[1] > last_top or last_bottom - box[3] > JUMP * size)
+            if cut:
+                pieces.append(chars[start:k])
+                start = k
+        last, before = box, k
+    pieces.append(chars[start:])
+    return pieces
+
+
+def upright(line):
+    """The line with its boxes in the frame of its own text (turn_box)
+    if it runs up or down the page, else the line itself."""
+    if line.angle not in SIDEWAYS:
+        return line
+    turned = Line([(c[0],) + turn_box(c[1:5], line.angle) + (c[5],) for c in line.chars])
+    turned.angle, turned.font = line.angle, line.font
+    turned.run_in_head, turned.run_in_rest = line.run_in_head, line.run_in_rest
+    return turned
 
 
 RUN_IN_CHARS = 60   # a run-in heading ends within this many characters
@@ -556,9 +607,43 @@ def same_size(a, b):
     return abs(a - b) <= SAME_SIZE * max(a, b, 1.0)
 
 
+# Captions CAPTION_START leaves out: a title after a dash or in quotes
+# ("Table 1 - Characteristics", "Table 2 \u2018Experience\u2019 items"), or one
+# that starts with a small letter or a number ("TABLE 1 siRNA sequences").
+# The last kind is also how a sentence goes on ("Table 1 shows"): not
+# with one of these words, and only with the label in capitals or in
+# another size than the running text (is_caption).
+LOOSE_CAPTION = re.compile(
+    r"^(Table|TABLE|Figure|FIGURE|Fig\.?)\s*(?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z]))\s+"
+    r"(?:(?P<marked>[-\u2013\u2014]\s+\S|[\"'\u2018\u201c]\w)|(?=[a-z0-9])"
+    r"(?!(?:shows?|showed|presents?|lists?|gives?|summari[sz]es?|provides?|reports?|describes?|"
+    r"displays?|depicts?|demonstrates?|illustrates?|compares?|details?|contains?|outlines?|"
+    r"includes?|indicates?|reveals?|suggests?|represents?|highlights?|offers?|reflects?|"
+    r"and|or|to|for|in|of|the|with|is|are|was|were|as|by|from|on|at|that|which|also|below|above)"
+    r"\b)\S)")
+# "Table. Characteristics" (the only table, without a number) and the
+# "Extended Data Table 2" of the Nature journals
+UNNUMBERED_CAPTION = re.compile(r"(Table|TABLE)[.:]\s+[A-Z]")
+EXTENDED_CAPTION = re.compile(r"Extended Data (Table|Figure|Fig\.?)\s*\d+\b")
+
+
+def caption_label(line, body):
+    """The word of a caption's label ("Table", "Fig.") that starts a
+    line, or None."""
+    text = line.text
+    m = (CAPTION_START.match(text) or UNNUMBERED_CAPTION.match(text)
+         or EXTENDED_CAPTION.match(text))
+    if m:
+        return m.group(1)
+    m = LOOSE_CAPTION.match(text)
+    if m and (m.group("marked") or m.group(1).isupper() or not same_size(line.size, body)):
+        return m.group(1)
+    return None
+
+
 def is_caption(lines, k, body):
-    m = CAPTION_START.match(lines[k].text)
-    if not m:
+    label = caption_label(lines[k], body)
+    if not label:
         return None
     if k > 0:
         before = lines[k - 1]
@@ -566,7 +651,7 @@ def is_caption(lines, k, body):
         if not (SENTENCE_END.search(before.text) or before.text.endswith(":") or far
                 or not same_size(before.size, lines[k].size)):
             return None
-    return "table" if m.group(1).lower().startswith("tab") else "figure"
+    return "table" if label.lower().lstrip("e").startswith("tab") else "figure"
 
 
 OVERLAP = 0.3  # share of the caption size two caption lines' boxes may overlap
@@ -628,10 +713,32 @@ def first_word(line):
 
 
 def caption_end(lines, k, body):
-    """Index after the last line of the caption that starts at line k."""
+    """Index after the last line of the caption that starts at line k.
+    For a table, a description under the caption in the size of the
+    running text (PMC author manuscripts) belongs to it when it ends at
+    smaller type close below, the table."""
+    end = j = title_end(lines, k, body)
+    if not caption_label(lines[k], body).lower().lstrip("e").startswith("tab"):
+        return end
+    angle = lines[k].angle
+    while j < len(lines) and j - k < MAX_CAPTION_LINES:
+        ln = lines[j]
+        if (ln.size < PROSE_SIZE * body or ln.blocks > 1 or ln.angle != angle
+                or wide_gap(ln, CAPTION_GAP) or CAPTION_START.match(ln.text)
+                or not -OVERLAP * ln.size <= lines[j - 1].bottom - ln.top <= 0.8 * ln.size):
+            break
+        j += 1
+    if (end < j < len(lines) and lines[j].size < PROSE_SIZE * body and lines[j].angle == angle
+            and -OVERLAP * body <= lines[j - 1].bottom - lines[j].top <= 2 * body):
+        return j
+    return end
+
+
+def title_end(lines, k, body):
+    """Index after the last line of the caption's own type (caption_end)."""
     first = lines[k]
     plain = same_size(first.size, body)
-    bare = re.fullmatch(r"(Table|TABLE|Figure|FIGURE|Fig\.?)\s*([A-Z]?\d+|[IVX]+)\.?", first.text)
+    bare = re.fullmatch(r"(e?Table|TABLE|e?Figure|FIGURE|Fig\.?)\s*([A-Za-z]?\d+|[IVX]+)\.?", first.text)
     title = lines[k + 1] if bare and k + 1 < len(lines) else None
     # a bare label over a title in the size of the running text
     titled = (title and same_size(title.size, body) and title.blocks == 1
@@ -1069,7 +1176,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
         col, span = place.get(n, (c["col"], c["col_span"]))
         out.append(dict(row=renum[c["row"]], col=col, col_span=span,
                         row_span=c["row_span"], role="header" if renum[c["row"]] in head else "body",
-                        text=" ".join(texts.get(n, []))))
+                        text=join_lines(texts.get(n, []))))
     return label_cells(out)
 
 
@@ -1263,14 +1370,15 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     of a captioned table from its tags, cells_from_tags)."""
     taken, floats = set(), []
     captions = []
+    up = [upright(ln) for ln in lines]    # the rules for captions and text look along the line
     tag_ids = None
     k = 0
     while k < len(lines):
-        kind = None if repeated(lines[k].text) else is_caption(lines, k, body)
+        kind = None if repeated(lines[k].text) else is_caption(up, k, body)
         if not kind:
             k += 1
             continue
-        end = caption_end(lines, k, body)
+        end = caption_end(up, k, body)
         if any(f["label"] == lines[k].text for f in captions):
             # the same caption twice (a shadow or an overprint): one is enough
             taken.update(range(k, end))
@@ -1297,13 +1405,15 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                     # the page is a cell set on a line of its own
                     j += 1
                     continue
+                # running text is not set up or down the page
+                sideways = ln.angle in SIDEWAYS and lines[k].angle == ln.angle
                 heading = ((ln.text[:1].isupper() or ln.text[:1].isdigit())  # "3 RESULTS"
                            and ln.size >= PROSE_SIZE * body
                            and is_heading_text(ln.text))
-                if (is_caption(lines, j, body) or heading or BOX_START.match(ln.text)
-                        or is_section_heading(ln, body)
-                        or statement_starts(lines, j)
-                        or (text_resumes(lines, j, body)
+                if (is_caption(up, j, body) or heading or BOX_START.match(ln.text)
+                        or (not sideways and is_section_heading(up[j], body))
+                        or statement_starts(up, j)
+                        or (not sideways and text_resumes(up, j, body)
                             and not same_tagged_table(fl["table_lines"], ln, tag_ids))):
                     break
                 fl["lines"].append(ln.text)
@@ -1346,7 +1456,13 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             fl["lines"].extend(lines[k].text for k in within)
             taken.update(within)
     if (captionless or continuation) and body and page_number > 1:
-        for ks, cells in ruled_tables(page, lines, body, taken, repeated, textpage, page_rules):
+        ruled = ruled_tables(page, lines, body, taken, repeated, textpage, page_rules)
+        if ruled and tagged:
+            tags = tagged_tables(page)
+            mcid_of = char_mcids(textpage, textpage.count_chars()) if tags else []
+            ruled = [(ks, (cells_from_tags([lines[k] for k in ks], tags, mcid_of, cells)
+                           if tags else None) or cells) for ks, cells in ruled]
+        for ks, cells in ruled:
             top = max(lines[k].top for k in ks)
             # no running text above it on the page: it may continue a table
             page_top = not any(is_prose(ln, body) and ln.bottom > top
@@ -1569,7 +1685,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                 kept = xy_order(kept)
             texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))
             page_styles = [dict(line_style(ln, body, font), run_in=ln.run_in_head,
-                                rest=ln.run_in_rest) for ln in kept]
+                                rest=ln.run_in_rest, sideways=ln.angle in SIDEWAYS)
+                           for ln in kept]
             for st, (room, lead) in zip(page_styles, line_room(kept)):
                 st["room"], st["lead"] = room, lead
             styles.append(page_styles)

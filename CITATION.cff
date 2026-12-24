@@ -7,13 +7,13 @@ title: MethodTrace
 abstract: >-
   A rule-based tool that finds where research papers report their
   methods, tools and procedures, with the evidence sentences for each
-  result. The default profile covers transparency indicators in any
-  field (competing interests, funding, registration, data and code
+  result. The default profile covers transparency indicators
+  (competing interests, funding, registration, data and code
   sharing, reporting guidelines); draft profiles for
   method-specific reporting (thematic synthesis, GRADE-CERQual, target
-  trial emulation) are on hold. Each item's error is measured against a
-  reference standard, so that reporting rates over many papers can be
-  corrected for it.
+  trial emulation) are on hold. Accuracy on new
+  papers has not been measured yet. Reporting rates over many papers can
+  be corrected for the tool's error with a sample judged by a person.
 authors:
   - family-names: Jeong
     given-names: Dae Yun

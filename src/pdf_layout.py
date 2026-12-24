@@ -1389,6 +1389,40 @@ def release_lines(lines, tables, taken):
     return out
 
 
+SMALL_SHARE = 0.9   # of the letters of a table without a rule or caption to show it
+
+
+def small_print(lines, ks, body):
+    """Whether the lines ks are set in letters smaller than the running
+    text (SMALL_SHARE of their letters), as nine in ten table lines are."""
+    total = sum(len(lines[k].text) for k in ks)
+    small = sum(len(lines[k].text) for k in ks if lines[k].size < PROSE_SIZE * body)
+    return total > 0 and small >= SMALL_SHARE * total
+
+
+def small_block(lines, top, taken, body, repeated, is_heading_text, sides=None):
+    """The lines from the height top down to the first line of running
+    text, caption, heading or statement, when they are small print; else
+    []. By position, not in the order of the file (a file may give a
+    table's rows before its caption). sides: (left, right), only lines
+    that reach between them count."""
+    free = [k for k, ln in enumerate(lines)
+            if k not in taken and not repeated(ln.text) and (ln.top + ln.bottom) / 2 < top
+            and (sides is None or (ln.right > sides[0] and ln.left < sides[1]))]
+    ends = [lines[k].top for k in free
+            if is_prose(lines[k], body) or is_section_heading(lines[k], body)
+            or BOX_START.match(lines[k].text) or caption_label(lines[k], body)
+            or (lines[k].size >= PROSE_SIZE * body and is_heading_text(lines[k].text))
+            or statement_starts(lines, k)]
+    low = max(ends, default=float("-inf"))
+    block = [k for k in free if (lines[k].top + lines[k].bottom) / 2 > low]
+    refs = sum(bool(REFERENCE_LINE.search(lines[k].text)) for k in block)
+    if (len(block) < RULED_LINES or not small_print(lines, block, body)
+            or refs >= RULED_REFERENCES * len(block)):
+        return []
+    return block
+
+
 def lines_above(lines, fl, taken, body, repeated, is_heading_text):
     """The indices of the lines of a table set above its caption (as in
     Scientific Reports): from the caption (fl) up to the running text, a
@@ -1412,7 +1446,7 @@ def lines_above(lines, fl, taken, body, repeated, is_heading_text):
 
 
 def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
-                page_number=0, chars=None, tagged=False, continuation=False):
+                page_number=0, chars=None, tagged=False, continuation=False, to_page_end=False):
     """Tables and figures of one page.
 
     lines: Line objects; repeated(text) is True for a running header or
@@ -1500,6 +1534,13 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             table_lines = fl.pop("table_lines")
             grid = table_cells(table_lines, page_rules, textpage)
             if not is_grid(grid):
+                below = small_block(lines, fl["bottom"], taken, body, repeated, is_heading_text)
+                cells = table_cells([lines[k] for k in below], page_rules, textpage)
+                if is_grid(cells):
+                    table_lines, grid = table_lines + [lines[k] for k in below], cells
+                    fl["lines"] += [lines[k].text for k in below]
+                    taken.update(below)
+            if not is_grid(grid):
                 above = lines_above(lines, fl, taken, body, repeated, is_heading_text)
                 cells = table_cells([lines[k] for k in above], page_rules, textpage)
                 if is_grid(cells):
@@ -1507,6 +1548,8 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                     fl["lines"] = [ln.text for ln in table_lines] + fl["lines"]
                     taken.update(above)
             fl["cells"] = (cells_from_tags(table_lines, tags, mcid_of, grid) if tags else None) or grid
+            fl["low"] = min([fl["bottom"]] + [ln.bottom for ln in table_lines])
+            fl["reach"] = max([fl["right"]] + [ln.right for ln in table_lines])
         for fl, k in released:
             if k not in taken:  # no table took it: it stays with the first
                 fl["lines"].append(lines[k].text)
@@ -1540,8 +1583,26 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             floats.append({"kind": "table", "label": None, "caption": "",
                            "lines": [lines[k].text for k in ks], "cells": cells,
                            "top": top, "bottom": min(lines[k].bottom for k in ks),
+                           "low": min(lines[k].bottom for k in ks),
+                           "reach": max(lines[k].right for k in ks),
                            "page_top": page_top})
             taken.update(ks)
+        if to_page_end and not any(f.get("page_top") for f in floats):
+            ks = small_block(lines, float("inf"), taken, body, repeated, is_heading_text)
+            cells = table_cells([lines[k] for k in ks], rules(page) if page_rules is None
+                                else page_rules, textpage)
+            if ks and is_grid(cells):
+                if tagged:
+                    read_tags()
+                    cells = (cells_from_tags([lines[k] for k in ks], tags, mcid_of, cells)
+                             if tags else None) or cells
+                floats.insert(0, {"kind": "table", "label": None, "caption": "",
+                                  "lines": [lines[k].text for k in ks], "cells": cells,
+                                  "top": max(lines[k].top for k in ks),
+                                  "bottom": min(lines[k].bottom for k in ks), "page_top": True,
+                                  "low": min(lines[k].bottom for k in ks),
+                                  "reach": max(lines[k].right for k in ks)})
+                taken.update(ks)
     return taken, floats
 
 
@@ -1707,6 +1768,14 @@ def xy_order(lines):
     return head + cut(flat) + foot + turned
 
 
+def text_after(fl, kept, body, is_heading_text):
+    """Whether running text or a heading ("References") comes after the
+    table fl on its page: below it, or in a column to its right. kept:
+    the page's lines that are not in a table or figure."""
+    return any((is_prose(ln, body) or is_heading_text(ln.text)) and (ln.top <= fl["low"] + ln.size or ln.left >= fl["reach"])
+               for ln in kept)
+
+
 def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_order=False,
                 superscripts=False):
     """Pages of a PDF without their tables and figures.
@@ -1742,7 +1811,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                             and floats[-1]["page"] == n - 1
                             and bool(CONTINUED_FROM.match(floats[-1]["label"] or "")))
             taken, found = (find_floats(page, lines, body, repeated, is_heading_text, captionless,
-                                        n, doc.chars(n - 1), doc.tagged, continuation)
+                                        n, doc.chars(n - 1), doc.tagged, continuation,
+                                        continuation and not text_after(floats[-1], kept, body, is_heading_text))
                             if body else (set(), []))
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
             if body and use_artifacts:

@@ -74,5 +74,6 @@ when a paper looks wrong.
   only in the two fonts of `MISREAD` there, and is not counted.
 - PDF tables without a caption and without rules, and captionless
   tables when `pdf_reading.captionless_tables` is off (except the part
-  of a table continued at the top of the next page), are neither
+  of a table continued at the top of the next page, found by its rules
+  or its small letters), are neither
   taken out of the text nor in tables.csv.

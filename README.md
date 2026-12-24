@@ -851,7 +851,7 @@ often each item's 1 / 0 agrees with a person who read the paper.
   from ours in places), so the numbers on those papers are optimistic. The evaluation is on a
   blind sample of 2025 papers, being labelled now: the tool is not run on
   them before the labels are complete. The results will be published with
-  that evaluation, whatever they are; until then no accuracy is claimed. The thematic synthesis rules were written
+  that evaluation; until then no accuracy is claimed. The thematic synthesis rules were written
   on 145 annotated papers from 2010-2020 (two rounds with a frozen tool,
   after which the rules were revised on those papers too), so there is no
   accuracy to report for them either.

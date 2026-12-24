@@ -1433,5 +1433,31 @@ _got = table_rows([dict(kind="table", label="Table 1", caption="Table 1 Out\u00a
 check("soft hyphens and zero-width spaces are left out of cells and captions",
       _got[0]["cells"][0]["text"] == "quality of life" and _got[0]["caption"] == "Table 1 Outcomes", _got)
 
+from pdf_layout import small_block, text_after  # noqa: E402
+_rows = [at("Town", 700, 8.0), at("People", 700, 8.0, x=300), at("North", 688, 8.0),
+         at("many", 688, 8.0, x=300)]
+_text = at("The people of both towns were asked what they thought of it.", 600)
+
+
+def _block(lines, top=float("inf")):
+    return small_block(lines, top, set(), 10.0, lambda text: False, lambda text: False)
+
+
+check("lines in small letters over the running text are a table's",
+      _block(_rows + [_text]) == [0, 1, 2, 3], _block(_rows + [_text]))
+check("... wherever the file gives them, and only below the height asked for",
+      _block([_text] + _rows) == [1, 2, 3, 4] and _block(_rows, 695) == [])
+check("lines in the size of the running text are not",
+      _block([at(ln.text, ln.bottom, x=ln.left) for ln in _rows] + [_text]) == [])
+check("a reference list in small letters is not",
+      _block([at(f"{k}. Smith J, et al. A made-up title. 2019;{k}:1-9", 700 - 12 * k, 8.0)
+              for k in range(1, 6)]) == [])
+_table = {"low": 500.0, "reach": 290.0}
+check("running text below a table or in the next column: it does not go on over the page",
+      [text_after(_table, [at("The people of both towns were asked again.", y, x=x)], 10.0, lambda text: False)
+       for y, x in ((400, 60), (700, 300), (700, 60))] == [True, True, False])
+check("... nor when a heading follows it",
+      text_after(_table, [at("References", 400, 8.0)], 10.0, lambda text: text == "References"))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

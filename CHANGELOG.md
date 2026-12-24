@@ -7,6 +7,12 @@ versions.
 
 ## Unreleased
 
+- PDF tables found by letter size (December 2026):
+  - a table that goes on over the next pages without a caption there is
+    read as "Table N (continued)" when it is set smaller than the running
+    text, also without rules. Before, its rows stayed in the running text;
+  - rows below a caption that the file gives in another place are read as
+    the rows of that table.
 - PDF back matter (December 2026):
   - "Open access" printed over the title starts no back matter in papers
     of any length (Frontiers; before, the editors, the title and a

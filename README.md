@@ -297,7 +297,7 @@ the PDF (unless `reading_order` is set, below); a hyphen at the end of a
 line is kept or dropped by simple rules, which are sometimes wrong;
 section names are a guess; a table without a caption on its page (unless
 `captionless_tables` is set, below, or it continues a table at the end
-of the page before), stays in the running text (a few simple rules move rows that look like
+of the page before, between rules or in smaller letters), stays in the running text (a few simple rules move rows that look like
 table rows). Use
 `--sentences` to see what was read.
 
@@ -475,7 +475,8 @@ The output folder gets:
   right after a table, it is labelled "Table N (continued)"; otherwise
   "Table (no caption, page N)". Page 1 is never searched. Off by
   default and in every bundled profile; without it, only the part of a
-  table continued at the top of the next page is found.
+  table continued at the top of the next page is found (between rules, or
+  in letters smaller than the running text).
 
 ### Supplementary files
 

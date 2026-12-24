@@ -46,14 +46,14 @@ Shares per paper (median and mean over papers), then pooled over words.
 | body_recall | running text of the XML found in the PDF text | 0.997 | 0.972 |
 | body_precision | running text of the PDF found in the XML text | 0.980 | 0.962 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.978 |
-| headings_found | XML section headings that are PDF headings too | 0.943 | 0.870 |
-| part_agreement | words found in both with the same part | 0.959 | 0.845 |
+| headings_found | XML section headings that are PDF headings too | 0.943 | 0.871 |
+| part_agreement | words found in both with the same part | 0.960 | 0.846 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
-| methods | 0.884 | 0.862 |
-| results | 0.964 | 0.881 |
-| back matter | 0.708 | 0.616 |
+| methods | 0.884 | 0.865 |
+| results | 0.964 | 0.884 |
+| back matter | 0.709 | 0.646 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
@@ -68,8 +68,8 @@ text set as outlines, columns read out of order). Most of the
 disagreement is about where a part starts and ends:
 
 - Back matter (acknowledgements, funding, conflicts of interest, author
-  contributions): of the words the PDF reader puts there, 62% are back
-  matter in the XML too, 7% are the reference list and 8% table and
+  contributions): of the words the PDF reader puts there, 65% are back
+  matter in the XML too, 6% are the reference list and 5% table and
   figure text, read after a back-matter heading and before the next
   heading that changes the part; 16% are not in the XML text at all
   (page notes, licence and journal lines, lists of affiliations or
@@ -79,7 +79,7 @@ disagreement is about where a part starts and ends:
   are Results in the XML, 3% are in a top-level section with another
   name (part "other" in the XML), which the PDF reader keeps in the part
   before it when it misses the heading or reads it as a subsection, and 3% are table and figure text
-  the layout rules did not find. For Methods: 86%, 7% and 2%. Papers
+  the layout rules did not find. For Methods: 87%, 7% and 1%. Papers
   whose Methods heading is missed, or has an unusual name, keep the
   Methods text in the part before it.
 - By publisher the shares vary widely: part_agreement has a median of
@@ -93,13 +93,13 @@ disagreement is about where a part starts and ends:
 
 | measure | count | share |
 |---|---|---|
-| XML tables found in the PDF (by caption number) | 1643 of 1662 | 99% |
-| XML body cells with the same text in a PDF cell of that table | 95270 of 108670 | 88% |
-| ... with the same column heading and row label too | 66464 | 61% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 5663 | 5% |
-| PDF body cells that are no XML cell of that table | 9166 of 111627 | 8% |
-| Minus before a number, lost in the PDF cell with the same text | 38 of 3876 | 1% |
-| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3779 | 0% |
+| XML tables found in the PDF (by caption number) | 1645 of 1662 | 99% |
+| XML body cells with the same text in a PDF cell of that table | 96696 of 108893 | 89% |
+| ... with the same column heading and row label too | 67565 | 62% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 5706 | 5% |
+| PDF body cells that are no XML cell of that table | 9921 of 114264 | 9% |
+| Minus before a number, lost in the PDF cell with the same text | 38 of 3894 | 1% |
+| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3808 | 0% |
 
 The comparison of texts leaves out signs, so lost signs are counted on
 their own. Most signs that have no Unicode value in a PDF are read from
@@ -123,8 +123,8 @@ Paper x item cells of the transparency profile from the two formats
 |---|---|---|---|---|---|---|
 | coi | 857 | 0 | 1 | 0.999 | 0.941 | 0.942 |
 | fund | 468 | 33 | 7 | 0.956 | 0.550 | 0.521 |
-| reg | 61 | 1 | 1 | 0.998 | 0.068 | 0.068 |
-| data | 136 | 3 | 6 | 0.990 | 0.153 | 0.156 |
+| reg | 61 | 1 | 0 | 0.999 | 0.068 | 0.067 |
+| data | 137 | 2 | 6 | 0.991 | 0.153 | 0.157 |
 | code | 30 | 0 | 1 | 0.999 | 0.033 | 0.034 |
 | reporting | 62 | 1 | 1 | 0.998 | 0.069 | 0.069 |
 

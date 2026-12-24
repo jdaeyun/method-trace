@@ -434,6 +434,24 @@ all off by default).
   check sets: the same 3 unann_pdf cells as with the option on.
   Known false tables: a flow diagram drawn with rules, a BMC
   "Additional file" block.
+- Table parts found by letter size (always on; `small_block`): nine in
+  ten lines of a table are set smaller than the running text. A block
+  runs from a height on the page down to the first line of running
+  text, caption, heading or statement, by position and not by the order
+  of the file. It counts when 90% of its letters are smaller than the
+  running text (`SMALL_SHARE`), it has at least 3 lines, less than 30%
+  of them reference-like, and its cells make a grid (`is_grid`). Used
+  twice:
+  - at the top of the page after a table "Table N" that is the last
+    thing on its page (`text_after`: no running text or heading below it
+    or in a column to its right): the block is "Table N (continued)", with or
+    without rules. Without the `text_after` condition, reference lists
+    in small print after the back matter were taken as tables. It
+    also misses a table set at the top of its page over running text
+    that goes on at the top of the next page (Scientific Reports);
+  - under a caption without rows, when the file gives the rows
+    elsewhere (before the caption): the block below the caption is the
+    table. Tried before the rows above the caption (`lines_above`).
 - Numbered headings for the whole paper
   (`pdf_reading.heading_numbers`, `numbered_chain`): candidates = numbered lines (`chain_candidate`: the
   numbered_heading tests without the order; a top-level number

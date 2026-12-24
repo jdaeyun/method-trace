@@ -412,6 +412,52 @@ check("table text gives no Methods hit; the cited figure's text is kept",
       and any(r["item"] == "EPPI-Reviewer" and r["part"] == "tables_figures" for r in lhits),
       sorted((r["item"], r["part"]) for r in lhits))
 
+# Tables above their captions (as in Scientific Reports): captions of two
+# lines in the size of the running text, and the caption of Table 2 given
+# in the file before the rows of Table 1
+TEXT = ["The records were screened by two reviewers who worked apart from",
+        "each other and met every week to settle what they did not agree on."]
+
+
+def rows_at(y, rows):
+    return [("text", x, y - 12 * k, 8, t) for k, row in enumerate(rows)
+            for x, t in zip((72, 200, 300), row)]
+
+
+ABOVE = [[("text", 72, 780, 12, "Methods")]
+         + [("text", 72, 760 - 12 * k, 10, t) for k, t in enumerate(TEXT)]
+         + rows_at(545, [("Reason", "Usual", "New"), ("Moved away", "3", "5"), ("Too busy", "7", "2")])
+         + [("text", 72, 500, 10, "Table 2. Reasons for leaving the study in each of the two arms and"),
+            ("text", 72, 489, 10, "the number of people who gave each of these reasons at the end.")]
+         + rows_at(700, [("Arm", "People", "Women"), ("Usual care", "41", "20"), ("New care", "43", "22")])
+         + [("text", 72, 655, 10, "Table 1. People in each of the two arms of the study at baseline and"),
+            ("text", 72, 644, 10, "the number of women among them as counted by the study nurses.")]]
+STATEMENT = [[("text", 72, 780, 12, "Methods")]
+             + [("text", 72, 760 - 12 * k, 10, t) for k, t in enumerate(TEXT * 4)]
+             + [("text", 72, 600, 8, "Table S1. Primers used in the study.")]
+             + rows_at(588, [("Gene", "Forward", "Reverse"), ("Alpha", "12", "15")])
+             + [("text", 72, 550, 8, "Funding", "bold"),
+                ("text", 72, 539, 8, "This work was supported by a grant from the Made-up Fund.")]]
+with tempfile.TemporaryDirectory() as tmp:
+    apdf, spdf = Path(tmp) / "above.pdf", Path(tmp) / "statement.pdf"
+    make_layout_pdf(apdf, ABOVE)
+    make_layout_pdf(spdf, STATEMENT)
+    above = []
+    arows = extract_sentences(apdf, tables=above)
+    srows = extract_sentences(spdf)
+got = {t["table"][:8]: sorted(c["text"] for c in t["cells"]) for t in above}
+check("a table above its caption gets its own rows",
+      "Usual care" in got.get("Table 1.", []) and "Moved away" not in got["Table 1."]
+      and "Moved away" in got.get("Table 2.", []) and "Usual care" not in got["Table 2."], got)
+check("the second line of a caption is not running text",
+      all(r["part"] == "tables_figures" for r in arows if "study nurses" in r["sentence"]
+          or "at the end" in r["sentence"]) and any("study nurses" in r["sentence"] for r in arows),
+      [(r["part"], r["sentence"]) for r in arows])
+check("a small Funding heading ends a table",
+      any(r["part"] == "back_matter" and "Made-up Fund" in r["sentence"] for r in srows)
+      and any(r["part"] == "tables_figures" and "Alpha" in r["sentence"] for r in srows),
+      [(r["part"], r["sentence"]) for r in srows])
+
 # Headings by font (pdf_layout styles): a numbered line set in the
 # running-text font is a list item; a heading over two lines is joined
 FONTS = [[("text", 72, 780, 10, "1. Introduction", "bold"),

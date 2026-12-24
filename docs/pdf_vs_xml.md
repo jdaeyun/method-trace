@@ -47,13 +47,13 @@ Shares per paper (median and mean over papers), then pooled over words.
 | body_precision | running text of the PDF found in the XML text | 0.980 | 0.963 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.968 |
 | headings_found | XML section headings that are PDF headings too | 0.941 | 0.870 |
-| part_agreement | words found in both with the same part | 0.912 | 0.803 |
+| part_agreement | words found in both with the same part | 0.923 | 0.808 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
 | methods | 0.872 | 0.824 |
-| results | 0.938 | 0.806 |
-| back matter | 0.668 | 0.523 |
+| results | 0.938 | 0.815 |
+| back matter | 0.668 | 0.551 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
@@ -66,16 +66,16 @@ text set as outlines, columns read out of order). Most of the
 disagreement is about where a part starts and ends:
 
 - Back matter (acknowledgements, funding, conflicts of interest, author
-  contributions): of the words the PDF reader puts there, 54% are back
-  matter in the XML too, 11% are the reference list and 6% table and
+  contributions): of the words the PDF reader puts there, 57% are back
+  matter in the XML too, 7% are the reference list and 6% table and
   figure text, read after a back-matter heading and before the next
   heading that changes the part; 17% are not in the XML text at all
   (page notes, licence and journal lines). Back-matter statements in
   the running-text font, run into the text, are often missed.
-- Results and Methods: of the words the PDF reader puts in Results, 83%
+- Results and Methods: of the words the PDF reader puts in Results, 84%
   are Results in the XML, 3% are in a top-level section with another
   name (part "other" in the XML), which the PDF reader keeps in the part
-  before it when it misses the heading or reads it as a subsection, and 5% are table and figure text
+  before it when it misses the heading or reads it as a subsection, and 4% are table and figure text
   the layout rules did not find. For Methods: 84%, 7% and 2%. Papers
   whose Methods heading is missed, or has an unusual name, keep the
   Methods text in the part before it.
@@ -90,13 +90,13 @@ disagreement is about where a part starts and ends:
 
 | measure | count | share |
 |---|---|---|
-| XML tables found in the PDF (by caption number) | 1552 of 1630 | 95% |
-| XML body cells with the same text in a PDF cell of that table | 88796 of 103348 | 86% |
-| ... with the same column heading and row label too | 51188 | 50% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 6601 | 6% |
-| PDF body cells that are no XML cell of that table | 10665 of 106474 | 10% |
-| Minus before a number, lost in the PDF cell with the same text | 39 of 3659 | 1% |
-| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3658 | 0% |
+| XML tables found in the PDF (by caption number) | 1601 of 1651 | 97% |
+| XML body cells with the same text in a PDF cell of that table | 90990 of 105297 | 86% |
+| ... with the same column heading and row label too | 60249 | 57% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 6657 | 6% |
+| PDF body cells that are no XML cell of that table | 10739 of 108708 | 10% |
+| Minus before a number, lost in the PDF cell with the same text | 39 of 3767 | 1% |
+| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3711 | 0% |
 
 The comparison of texts leaves out signs, so lost signs are counted on
 their own. Most signs that have no Unicode value in a PDF are read from
@@ -119,11 +119,11 @@ Paper x item cells of the transparency profile from the two formats
 | item | found in both | XML only | PDF only | same value | rate XML | rate PDF |
 |---|---|---|---|---|---|---|
 | coi | 857 | 0 | 1 | 0.999 | 0.941 | 0.942 |
-| fund | 468 | 33 | 8 | 0.955 | 0.550 | 0.523 |
+| fund | 468 | 33 | 7 | 0.956 | 0.550 | 0.521 |
 | reg | 61 | 1 | 1 | 0.998 | 0.068 | 0.068 |
 | data | 136 | 3 | 6 | 0.990 | 0.153 | 0.156 |
 | code | 30 | 0 | 1 | 0.999 | 0.033 | 0.034 |
-| reporting | 61 | 2 | 1 | 0.997 | 0.069 | 0.068 |
+| reporting | 62 | 1 | 1 | 0.998 | 0.069 | 0.069 |
 
 These say how often the PDF route gives the same answer as the XML
 route, not whether either answer is right (accuracy against hand-made

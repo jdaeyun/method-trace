@@ -499,14 +499,7 @@ def line_room(lines):
         hi = bisect.bisect_right(lefts, ln.left + reach)
         near = sorted(o.right for o in by_left[lo:hi])
         edge = near[(3 * len(near)) // 4]  # upper quartile: a wide table line is not the edge
-        word = []
-        for c in ln.chars:
-            if c[0].isspace():
-                if word:
-                    break
-                continue
-            word.append(c)
-        lead = (word[-1][3] - word[0][1]) if word else 0.0
+        lead = first_word(ln)
         # room left over after the next line's first word and a space of
         # one line height (a safe margin over a real space)
         out.append((edge - ln.right - ln.size, lead))
@@ -522,6 +515,27 @@ def is_section_heading(line, body):
     return (line.size >= PROSE_SIZE * body and line.blocks == 1
             and bool(SECTION_NUMBER.match(line.text)) and len(line.text.split()) <= 10
             and not SENTENCE_END.search(line.text))
+
+
+def statement_starts(lines, j):
+    """Whether a statement of the back matter starts at line j, in letters
+    of any size: its heading ("Funding", or the run-in "Funding:"), and
+    under it (or after the run-in heading) a line of text in one piece."""
+    ln = lines[j]
+    if j + 1 >= len(lines) or not ln.text[:1].isupper() or ln.blocks > 1:
+        return False
+    nxt = lines[j + 1]
+    name = ln.text.strip().rstrip(":.").strip()
+    if (common_part(name) != "back_matter" or TABLE_NOTE_NAMES.match(name)
+            or nxt.blocks > 1 or len(nxt.text) < PROSE_LENGTH):
+        return False
+    return ln.run_in_head or (nxt.top <= ln.bottom + OVERLAP * ln.size
+                              and abs(nxt.left - ln.left) <= ln.size
+                              and ln.font != nxt.font)
+
+
+# back-matter names that also stand in the notes of a table
+TABLE_NOTE_NAMES = re.compile(r"abbreviations?|append|supp|open\s+access|footnotes", re.I)
 
 
 def text_resumes(lines, j, body):
@@ -573,16 +587,61 @@ def wide_gap(line, gap):
     return False
 
 
+def wrapped_caption(lines, k, j):
+    """Index after the last line of a caption in the size of the running
+    text, whose lines up to j are known: the next lines are its own when
+    they follow closely, in one piece, and go on the line before (a line
+    as long as running text, or the short end of a sentence). A block of
+    more than MAX_CAPTION_LINES lines is not a caption: j."""
+    end = j
+    while end < len(lines):
+        ln, prev = lines[end], lines[end - 1]
+        close = -OVERLAP * ln.size <= prev.bottom - ln.top <= 0.8 * max(ln.size, 1.0)
+        if (not close or not same_size(ln.size, lines[j - 1].size) or ln.blocks > 1
+                or wide_gap(ln, CAPTION_GAP) or CAPTION_START.match(ln.text)
+                or (len(ln.text) < PROSE_LENGTH and not (
+                    not SENTENCE_END.search(prev.text)
+                    and (ln.text[:1].islower() or SENTENCE_END.search(ln.text))))):
+            break
+        end += 1
+        if end - k > MAX_CAPTION_LINES:
+            return j
+    # a line is wrapped when the first word of the next one had no room
+    # left on it; else the next line is not the caption's (a table row, text)
+    edge = max(ln.right for ln in lines[j - 1:end])
+    for i in range(j, end):
+        if lines[i - 1].right + first_word(lines[i]) + lines[i].size < edge:
+            return i
+    return end
+
+
+def first_word(line):
+    """The width of the first word of a line."""
+    word = []
+    for c in line.chars:
+        if c[0].isspace():
+            if word:
+                break
+            continue
+        word.append(c)
+    return word[-1][3] - word[0][1] if word else 0.0
+
+
 def caption_end(lines, k, body):
     """Index after the last line of the caption that starts at line k."""
     first = lines[k]
     plain = same_size(first.size, body)
-    if plain:
+    bare = re.fullmatch(r"(Table|TABLE|Figure|FIGURE|Fig\.?)\s*([A-Z]?\d+|[IVX]+)\.?", first.text)
+    title = lines[k + 1] if bare and k + 1 < len(lines) else None
+    # a bare label over a title in the size of the running text
+    titled = (title and same_size(title.size, body) and title.blocks == 1
+              and -OVERLAP * title.size <= first.bottom - title.top <= 0.8 * title.size)
+    if plain or titled:
         # A caption in the size of the running text cannot be told from
         # it by size: only its first line, or the line after a bare
         # label ("Table 2" / "Table 2.")
-        bare = re.fullmatch(r"(Table|TABLE|Figure|FIGURE|Fig\.?)\s*[A-Z]?\d+\.?", first.text)
-        return k + 2 if bare and k + 1 < len(lines) else k + 1
+        j = k + 2 if title else k + 1
+        return wrapped_caption(lines, k, j)
     j = k + 1
     while j < len(lines) and j - k < MAX_CAPTION_LINES:
         ln, prev = lines[j], lines[j - 1]
@@ -717,8 +776,11 @@ def table_cells(lines, page_rules, textpage=None):
     top = max(p["top"] for p in pieces)
     bottom = min(p["bottom"] for p in pieces)
     width = max(right - left, 1.0)
-    ys = [(y, (min(b, right) - max(a, left)) / width) for a, y, b in page_rules
+    ys = [(y, (min(b, right) - max(a, left)) / width, a, b) for a, y, b in page_rules
           if bottom - 2 <= y <= top + 2 and min(b, right) - max(a, left) >= 0.3 * width]
+    # shorter ones too: a rule under a heading over some columns
+    ys += [(y, 0.0, a, b) for a, y, b in page_rules
+           if bottom - 2 <= y <= top + 2 and 0 < min(b, right) - max(a, left) < 0.3 * width]
     return build(pieces, ys)
 
 
@@ -987,6 +1049,17 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
                 continue
             a, b = extent[n]
             hit = [k for k, (x, y) in spans if min(b, y) - max(a, x) > 0]
+            if hit and len(hit) < c["col_span"] <= len(spans):
+                # a short heading centred over the columns of its span:
+                # the columns around it whose middle is nearest to its own
+                keys = [k for k, _ in spans]
+                first, last = keys.index(hit[0]), keys.index(hit[-1])
+                starts = range(max(0, last - c["col_span"] + 1),
+                               min(first, len(keys) - c["col_span"]) + 1)
+                if starts:
+                    s = min(starts, key=lambda s: abs(
+                        ranges[keys[s]][0] + ranges[keys[s + c["col_span"] - 1]][1] - a - b))
+                    hit = keys[s:s + c["col_span"]]
             if hit:
                 place[n] = (hit[0], hit[-1] - hit[0] + 1)
             else:  # between columns: the nearest
@@ -1115,6 +1188,64 @@ PAGE_NUMBER = re.compile(r"\d{1,4}")
 PAGE_EDGE = 3    # a number alone on one of this many first or last lines may be the page number
 
 
+ABOVE_GAP = 3.0   # a table above its caption is at most this many text heights from it
+
+
+def is_grid(cells):
+    """Whether cells are a table: two rows and two columns or more."""
+    return (len({c["row"] for c in cells if c["role"] != "note"}) >= 2
+            and len({c["col"] for c in cells}) >= 2)
+
+
+def release_lines(lines, tables, taken):
+    """Take lines out of a table whose caption is not theirs: they lie
+    above it, and the caption of another table without a table below it
+    is nearer (a file that gives the caption of Table 2 before the rows
+    of Table 1, set above their captions). Returns [(table, line index)]."""
+    index = {id(ln): k for k, ln in enumerate(lines)}
+
+    def over(ln, fl):
+        return ln.bottom >= fl["top"] - OVERLAP * ln.size and ln.right > fl["left"] and ln.left < fl["right"]
+    out = []
+    for fl in tables:
+        keep = []
+        for ln in fl["table_lines"]:
+            near = [o for o in tables if over(ln, o)]
+            owner = max(near, key=lambda o: o["top"]) if over(ln, fl) else fl
+            if owner is fl or any(not over(o, owner) for o in owner["table_lines"]):
+                keep.append(ln)
+            else:
+                k = index[id(ln)]
+                taken.discard(k)
+                out.append((fl, k))
+        if len(keep) < len(fl["table_lines"]):
+            fl["table_lines"] = keep
+            fl["lines"] = [ln.text for ln in keep]
+    return out
+
+
+def lines_above(lines, fl, taken, body, repeated, is_heading_text):
+    """The indices of the lines of a table set above its caption (as in
+    Scientific Reports): from the caption (fl) up to the running text, a
+    heading or another caption, in the columns of the caption."""
+    left, right = fl["left"], fl["right"]
+    out, low = [], fl["top"]
+    for k in sorted(range(len(lines)), key=lambda k: lines[k].bottom):
+        ln = lines[k]
+        if (k in taken or repeated(ln.text) or ln.bottom < fl["top"] - OVERLAP * ln.size
+                or ln.right <= left or ln.left >= right):
+            if k in taken and ln.bottom > fl["top"] and ln.right > left and ln.left < right:
+                break  # another table or figure
+            continue
+        if (is_prose(ln, body) or is_caption(lines, k, body) or is_section_heading(ln, body)
+                or is_heading_text(ln.text) or ln.bottom - low > ABOVE_GAP * max(ln.size, 1.0)):
+            break
+        out.append(k)
+        low = max(low, ln.top)
+        left, right = min(left, ln.left), max(right, ln.right)
+    return sorted(out)
+
+
 def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 page_number=0, textpage=None, tagged=False, continuation=False):
     """Tables and figures of one page.
@@ -1147,7 +1278,9 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             continue
         fl = {"kind": kind, "label": lines[k].text,
               "caption": join_lines(ln.text for ln in lines[k:end]), "lines": [],
-              "top": lines[k].top, "bottom": lines[end - 1].bottom}
+              "top": lines[k].top, "bottom": lines[end - 1].bottom,
+              "left": min(ln.left for ln in lines[k:end]),
+              "right": max(ln.right for ln in lines[k:end])}
         taken.update(range(k, end))
         floats.append(fl)
         captions.append(fl)
@@ -1169,6 +1302,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                            and is_heading_text(ln.text))
                 if (is_caption(lines, j, body) or heading or BOX_START.match(ln.text)
                         or is_section_heading(ln, body)
+                        or statement_starts(lines, j)
                         or (text_resumes(lines, j, body)
                             and not same_tagged_table(fl["table_lines"], ln, tag_ids))):
                     break
@@ -1177,6 +1311,28 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 taken.add(j)
                 j += 1
         k = j
+    tables = [f for f in floats if f["kind"] == "table"]
+    page_rules = None
+    if tables:
+        page_rules = rules(page)
+        tags = tagged_tables(page) if tagged else []
+        mcid_of = char_mcids(textpage, textpage.count_chars()) if tags else []
+        released = release_lines(lines, tables, taken)
+        for fl in tables:
+            table_lines = fl.pop("table_lines")
+            grid = table_cells(table_lines, page_rules, textpage)
+            if not is_grid(grid):
+                above = lines_above(lines, fl, taken, body, repeated, is_heading_text)
+                cells = table_cells([lines[k] for k in above], page_rules, textpage)
+                if is_grid(cells):
+                    table_lines, grid = [lines[k] for k in above], cells
+                    fl["lines"] = [ln.text for ln in table_lines] + fl["lines"]
+                    taken.update(above)
+            fl["cells"] = (cells_from_tags(table_lines, tags, mcid_of, grid) if tags else None) or grid
+        for fl, k in released:
+            if k not in taken:  # no table took it: it stays with the first
+                fl["lines"].append(lines[k].text)
+                taken.add(k)
     figures = [f for f in captions if f["kind"] == "figure"]
     if figures:
         for box in drawings(page):
@@ -1189,16 +1345,6 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             fl = min(figures, key=lambda f: min(abs(f["top"] - centre), abs(f["bottom"] - centre)))
             fl["lines"].extend(lines[k].text for k in within)
             taken.update(within)
-    tables = [f for f in floats if f["kind"] == "table"]
-    page_rules = None
-    if tables:
-        page_rules = rules(page)
-        tags = tagged_tables(page) if tagged else []
-        mcid_of = char_mcids(textpage, textpage.count_chars()) if tags else []
-        for fl in tables:
-            table_lines = fl.pop("table_lines")
-            grid = table_cells(table_lines, page_rules, textpage)
-            fl["cells"] = (cells_from_tags(table_lines, tags, mcid_of, grid) if tags else None) or grid
     if (captionless or continuation) and body and page_number > 1:
         for ks, cells in ruled_tables(page, lines, body, taken, repeated, textpage, page_rules):
             top = max(lines[k].top for k in ks)

@@ -182,12 +182,29 @@ unknown before the first heading that sets a part (see `section_part`):
   title became the table's first header row), and a line with a gap
   between two words wider than 1.5 character heights (`CAPTION_GAP`,
   `wide_gap`: the first header row of the table, in the caption's
-  size) ends it. Table = lines after a table caption in reading order
+  size) ends it. A caption in the size of the running text (Scientific
+  Reports, PMC author manuscripts, also with its label alone on the
+  first line) goes on over the next close lines in one piece that are
+  as long as running text or end its sentence, while the first word of
+  each had no room left on the line before, up to
+  `MAX_CAPTION_LINES` (`wrapped_caption`). Before, its second line
+  counted as running text and ended the table. Table = lines after a table caption in reading order
   until the running text resumes (two prose lines, a prose line that
   ends a sentence, "...:" + prose), a common heading of running-text
-  size ("Results", "3 RESULTS"), a numbered heading with a dot or
+  size ("Results", "3 RESULTS"), a back-matter heading of any size over
+  a line of text or run into it ("Funding:", `statement_starts`; not
+  names that also stand in table notes, `TABLE_NOTE_NAMES`), a numbered
+  heading with a dot or
   "|", a "Box N" line (boxes stay running text, as in XML) or the
-  next caption. In a tagged PDF a line that looks like running text
+  next caption. When these lines are no grid of two rows and two
+  columns, the table may stand above its caption (Scientific Reports):
+  the lines from the caption up to running text, a heading, another
+  caption or a gap of more than `ABOVE_GAP` (3) text heights are tried,
+  in the columns of the caption (`lines_above`, `is_grid`). A file may
+  give the caption of Table 2 before the rows of Table 1: rows above
+  the caption that took them, nearer to the caption of another table
+  without rows below it, go to that one (`release_lines`). Tables are
+  read before the text inside drawings, which would take their rows. In a tagged PDF a line that looks like running text
   (a long cell of quotes) stays in the table when TAG_COVER of its
   letters, and of the lines taken so far, are in the same tagged
   table (`same_tagged_table`; a tagged table holding more than 60% of

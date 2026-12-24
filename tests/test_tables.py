@@ -84,6 +84,46 @@ note = [c for c in cells if c["role"] == "note"]
 check("the last line across the table is a note",
       len(note) == 1 and note[0]["text"].startswith("Note:"), note)
 
+# A heading centred over several columns, with a short rule under it, and
+# a rule over all columns but the first
+SPAN = [piece("Grade", 220, 720), piece("Outcome", 50, 700), piece("One", 150, 700),
+        piece("Two", 220, 700), piece("Three", 290, 700), piece("All", 380, 700),
+        piece("Pain", 50, 680), piece("11", 150, 680), piece("12", 220, 680),
+        piece("13", 290, 680), piece("36", 380, 680),
+        piece("Mood", 50, 665), piece("21", 150, 665), piece("22", 220, 665),
+        piece("23", 290, 665), piece("66", 380, 665)]
+g = grid(build(SPAN, rules=[(714, 0.5, 148, 315), (694, 1.0, 50, 395)]))
+check("a short rule gives the columns of the heading over it",
+      [g[(3, k)]["header"] for k in range(2, 6)] == ["Grade / One", "Grade / Two", "Grade / Three", "All"],
+      [(k, c["header"]) for k, c in g.items()])
+wide = [dict(p, text="Total") if p["text"] == "All" else p for p in SPAN]
+g = grid(build(wide, rules=[(714, 0.75, 148, 395), (694, 1.0, 50, 395)]))
+check("a rule over all columns but the first does not end the header",
+      g[(2, 1)]["role"] == "header" and g[(3, 5)]["header"] == "Grade / Total",
+      [(k, c["role"], c["header"]) for k, c in g.items()])
+two = SPAN + [piece("Rate", 150, 720)]
+g = grid(build(two, rules=[(714, 0.5, 148, 315), (694, 1.0, 50, 395)]))
+check("two headings over one rule keep their own columns",
+      g[(3, 2)]["header"] == "Rate / One" and g[(3, 3)]["header"] == "Grade / Two",
+      [(k, c["header"]) for k, c in g.items()])
+
+# The first cell of a group of rows labels the rows under it; a group row
+# (a label alone) does not
+from table_grid import label_cells  # noqa: E402
+
+
+def body_cell(row, col, text):
+    return dict(row=row, col=col, text=text, role="body", row_span=1, col_span=1)
+
+
+made = label_cells([body_cell(1, 1, "Age"), body_cell(1, 2, "Under 40"), body_cell(1, 3, "12"),
+                    body_cell(2, 2, "40 or over"), body_cell(2, 3, "30"),
+                    body_cell(3, 1, "Setting"),
+                    body_cell(4, 2, "Hospital"), body_cell(4, 3, "9")])
+labels = {c["text"]: c["row_label"] for c in made}
+check("a row without a first cell takes the label above it, but not that of a group row",
+      labels["40 or over"] == "Age" and labels["30"] == "Age" and labels["Hospital"] == "", labels)
+
 # 5. A later part of a table without its own header
 first = build([piece("Study", 50, 700), piece("Year", 150, 700),
                piece("Alpha", 50, 685), piece("2001", 150, 685)], rules=[(696, 1.0)])

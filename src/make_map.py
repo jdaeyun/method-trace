@@ -532,7 +532,7 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
             if est is not None:
                 row.update(ppi_rate=fmt(est["rate"]), ppi_ci_low=fmt(est["ci_low"]),
                            ppi_ci_high=fmt(est["ci_high"]),
-                           **{"lambda": fmt(est["lam"]) if est["lam"] is not None else ""},
+                           **{"lambda": fmt(est["lam"])},
                            strata=est.get("strata", ""),
                            sample_rate=fmt(est["sample_rate"]),
                            sample_ci_low=fmt(est["sample_ci_low"]),

@@ -190,20 +190,22 @@ the corpus scripts write store such text as text, not as a formula.
   show a disagreement, and the plain variance is then 0 or far too
   small; the same happens when none, or all, of them have the item. It
   is added always, to the sample's own variance too, so there are no
-  special cases and strata add up like any others. It replaces a floor
+  special cases. It replaces a floor
   of 1/n^2 for no disagreement and the Wilson interval for a one-valued
   sample, which left the interval too short with one to a few
   disagreements in a large corpus. Formula and simulation:
   [docs/statistics.md](../statistics.md),
   [docs/ppi_coverage.md](../ppi_coverage.md). `--strata COLUMN`
-  (`ppi_stratified`): PPI++ within each stratum (its own lambda), rate =
+  (`ppi_stratified`): PPI++ within each stratum, with one lambda for all
+  strata (`_tuning`), rate =
   sum of W_h x rate_h with W_h = (n_h + N_h) / all papers, variance =
-  sum of W_h^2 x var_h; the strata's rates are weighted before they are
+  sum of W_h^2 x var_h with the small-sample term 2 sum W_h^3 / n_h^2
+  (2/n^2 for strata judged in proportion, not one term per stratum;
+  why: docs/statistics.md); the strata's rates are weighted before they are
   kept within 0 and 1 (raw_rate), so errors of strata near 0 or 1 can
   cancel; a stratum with no paper read has weight 0 and is left out (one
   stratum left: plain PPI++); no rate if a stratum has fewer than
-  MIN_LABELLED judged papers; lambda is left empty and `strata` gives
-  the count. Without it a simple random sample is assumed (a note on stderr). In every mode a
+  MIN_LABELLED judged papers; `strata` gives the count. Without it a simple random sample is assumed (a note on stderr). In every mode a
   paper the batch could not read is left out, and a judged paper with
   no yes / no (unclear, n/a) counts as not judged (`judged_no_value`).
   Results of that simulation:

@@ -185,6 +185,155 @@ def ppi_difference(est, base):
     return tuple(min(1.0, max(-1.0, x)) for x in (d, d - half, d + half))
 
 
+def _cov_counts(cells, xs, ys):
+    """Sample covariances (n - 1) of the columns of xs and ys (lists of
+    3-tuples) over values given as counts: cells = [count]; 0 for fewer
+    than 2 values. Returns a 3 x 3 list."""
+    n = sum(cells)
+    if n < 2:
+        return [[0.0] * 3 for _ in range(3)]
+    mx = [sum(c * x[j] for c, x in zip(cells, xs)) / n for j in range(3)]
+    my = [sum(c * y[j] for c, y in zip(cells, ys)) / n for j in range(3)]
+    return [[sum(c * (x[j] - mx[j]) * (y[k] - my[k]) for c, x, y in zip(cells, xs, ys))
+             / (n - 1) for k in range(3)] for j in range(3)]
+
+
+# the 16 values (reference a, b, tool a, b) of a judged paper, and for
+# each the three 0 / 1 values whose means are estimated: a, b, both
+_CELLS = [(ya, yb, fa, fb) for ya in (0, 1) for yb in (0, 1) for fa in (0, 1) for fb in (0, 1)]
+_REF = [(ya, yb, ya * yb) for ya, yb, _, _ in _CELLS]
+_TOOL = [(fa, fb, fa * fb) for _, _, fa, fb in _CELLS]
+# the small-sample term of the three means as a covariance matrix (times
+# 1 / n^2): PSEUDO for each mean, and half of it between "both" and each
+# item, since a disagreement on "both" is a disagreement on an item too
+_PAIR_PSEUDO = [[PSEUDO, 0, PSEUDO / 2], [0, PSEUDO, PSEUDO / 2],
+                [PSEUDO / 2, PSEUDO / 2, PSEUDO]]
+
+
+def _pair_means(labelled, unlabelled):
+    """PPI++ estimates of (rate of a, rate of b, share with both) and
+    their covariance matrix, each mean with its own lambda (the one of
+    ppi_counts); None with fewer than MIN_LABELLED judged papers.
+    labelled: [(reference a, reference b, tool a, tool b)]; unlabelled:
+    [(tool a, tool b)]."""
+    n, big_n = len(labelled), len(unlabelled)
+    if n < MIN_LABELLED:
+        return None
+    lab, unl = [0] * 16, [0] * 16
+    for ya, yb, fa, fb in labelled:
+        lab[8 * ya + 4 * yb + 2 * fa + fb] += 1
+    for fa, fb in unlabelled:
+        unl[2 * fa + fb] += 1
+    def mean(cells, xs, j, m):
+        return sum(c * x[j] for c, x in zip(cells, xs)) / m
+    yy, yf, ff = (_cov_counts(lab, x, y) for x, y in ((_REF, _REF), (_REF, _TOOL),
+                                                      (_TOOL, _TOOL)))
+    lam, mean_u, uu = [0.0] * 3, [0.0] * 3, [[0.0] * 3 for _ in range(3)]
+    if big_n:
+        every = _cov_counts([a + b for a, b in zip(lab, unl)], _TOOL, _TOOL)
+        lam = [_clip(yf[j][j] / ((1 + n / big_n) * every[j][j])) if every[j][j] > 0 else 0.0
+               for j in range(3)]
+        mean_u = [mean(unl, _TOOL, j, big_n) for j in range(3)]
+        uu = _cov_counts(unl, _TOOL, _TOOL) if big_n >= 2 else every
+    est = [lam[j] * mean_u[j] + mean(lab, _REF, j, n) - lam[j] * mean(lab, _TOOL, j, n)
+           for j in range(3)]
+    cov = [[(lam[j] * lam[k] * uu[j][k] / big_n if big_n else 0.0)
+            + (yy[j][k] - lam[k] * yf[j][k] - lam[j] * yf[k][j] + lam[j] * lam[k] * ff[j][k]) / n
+            + _PAIR_PSEUDO[j][k] / (n * n) for k in range(3)] for j in range(3)]
+    return est, cov
+
+
+def _ratio_interval(top, bottom, v_top, v_bottom, cov):
+    """Fieller 95% interval of top / bottom within 0 and 1: the ratios r
+    with (top - r bottom)^2 <= z^2 var(top - r bottom); 0 to 1 when the
+    bottom is not clearly above 0 and nothing is ruled out."""
+    a = bottom * bottom - Z * Z * v_bottom
+    b = -2 * (top * bottom - Z * Z * cov)
+    c = top * top - Z * Z * v_top
+    ends = [r for r in (0.0, 1.0) if a * r * r + b * r + c <= 0]
+    disc = b * b - 4 * a * c
+    if a and disc >= 0:
+        ends += [r for r in ((-b - math.sqrt(disc)) / (2 * a), (-b + math.sqrt(disc)) / (2 * a))
+                 if 0 <= r <= 1]
+    return (min(ends), max(ends)) if ends else (_clip(top / bottom),) * 2
+
+
+def ppi_pair(strata):
+    """PPI++ co-occurrence of two items a and b. strata: [(labelled,
+    unlabelled)] as in _pair_means, one pair per stratum (one in all for a
+    simple random sample). The rates of a and b and the share of papers
+    with both are PPI++ means (share_both is ppi_mean of the product of
+    the two values); strata are weighted as in ppi_stratified. From them:
+
+    - share_both: normal interval;
+    - b_given_a, a_given_b: ratio of two means, Fieller's interval;
+    - phi: delta method on Fisher's z scale.
+
+    Nothing is assumed about the tool's errors on the two items being
+    independent (Rogan-Gladen's corrected_pair does). The point estimates
+    use rates kept within 0 and 1 and a share of both within its Frechet
+    bounds (clamped says when that changed it). Returns dict(n, N, strata,
+    clamped, and for each measure its value, NAME_ci_low, NAME_ci_high;
+    None where it is not defined: a condition with rate 0, phi of an item
+    with rate 0 or 1), or None when a stratum has fewer than MIN_LABELLED
+    judged papers."""
+    strata = [(lab, unlab) for lab, unlab in strata if lab or unlab]
+    parts = [_pair_means(lab, unlab) for lab, unlab in strata]
+    if not parts or any(p is None for p in parts):
+        return None
+    sizes = [len(lab) + len(unlab) for lab, unlab in strata]
+    w = [s / sum(sizes) for s in sizes]
+    raw = [sum(wi * p[0][j] for wi, p in zip(w, parts)) for j in range(3)]
+    v = [[sum(wi * wi * p[1][j][k] for wi, p in zip(w, parts)) for k in range(3)]
+         for j in range(3)]
+    a, b = _clip(raw[0]), _clip(raw[1])
+    both = min(a, b, max(0.0, a + b - 1, raw[2]))
+    half = Z * math.sqrt(v[2][2])
+    out = dict(n=sum(len(x) for x, _ in strata), N=sum(len(x) for _, x in strata),
+               strata=len(strata), clamped=abs(both - raw[2]) > 1e-12)
+
+    def put(name, value, low, high):
+        # the value is moved to its bounds, the interval is not: it is
+        # widened to hold the value
+        out.update({name: value, name + "_ci_low": None if value is None else min(low, value),
+                    name + "_ci_high": None if value is None else max(high, value)})
+    put("share_both", both, _clip(raw[2] - half), _clip(raw[2] + half))
+    for name, j, rate in (("b_given_a", 0, a), ("a_given_b", 1, b)):
+        if rate > 0:
+            put(name, both / rate, *_ratio_interval(raw[2], raw[j], v[2][2], v[j][j], v[j][2]))
+        else:
+            put(name, None, None, None)
+    if 0 < a < 1 and 0 < b < 1:
+        d = math.sqrt(a * (1 - a) * b * (1 - b))
+        phi = (both - a * b) / d
+        grad = [-b / d - phi * (1 - 2 * a) / (2 * a * (1 - a)),
+                -a / d - phi * (1 - 2 * b) / (2 * b * (1 - b)), 1 / d]
+        var = sum(grad[j] * grad[k] * v[j][k] for j in range(3) for k in range(3))
+        inner = min(0.999, max(-0.999, phi))      # Fisher's z of 1 is infinite
+        half = Z * math.sqrt(max(0.0, var)) / (1 - inner * inner)
+        put("phi", phi, math.tanh(math.atanh(inner) - half), math.tanh(math.atanh(inner) + half))
+    else:
+        put("phi", None, None, None)
+    return out
+
+
+def split_pairs(pids, rows_by_id, a, b, reference):
+    """(labelled, unlabelled) of _pair_means for the columns a and b over
+    the papers pids, as split_values: a paper needs both reference values
+    to count as judged, and both tool values to count at all."""
+    labelled, unlabelled = [], []
+    for p in pids:
+        row, ref = rows_by_id[p], reference.get(p, {})
+        if row.get(a) not in ("0", "1") or row.get(b) not in ("0", "1"):
+            continue
+        tool = (int(row[a]), int(row[b]))
+        if ref.get(a) in ("0", "1") and ref.get(b) in ("0", "1"):
+            labelled.append((int(ref[a]), int(ref[b])) + tool)
+        else:
+            unlabelled.append(tool)
+    return labelled, unlabelled
+
+
 def split_values(pids, rows_by_id, column, reference):
     """(labelled, unlabelled) of one column over the papers pids:
     labelled = [(reference, tool)] for papers with both values, unlabelled

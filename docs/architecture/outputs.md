@@ -221,7 +221,14 @@ the corpus scripts write store such text as text, not as a formula.
   judged papers (of the stratum) with a yes / no for the item (unclear
   and n/a missing at random, as in PPI), empty where that share is 0; --papers columns named like ours (sample_prob, an
   item) are left out. The tool fits no regression.
-  The co-occurrence uses neither `--reference` nor `--known`: the pairs
+  With `--reference`, cooccurrence_ppi.csv (`ppi_cooccurrence`,
+  `ppi.ppi_pair`; per group in cooccurrence_by_ppi.csv; heat maps
+  cooccurrence_ppi.svg and cooccurrence_phi_ppi.svg, drawn from the
+  same `heatmap_svg` through `with_ppi`): share of both, conditional
+  shares (Fieller) and phi (delta method, Fisher's z) from three PPI++
+  means and their covariance; no independence of errors assumed. A paper
+  counts as judged only with both reference values.
+  cooccurrence.csv does not use `--known`: the pairs
   of papers in `--known` are corrected like the others, and the note of each corrected pair
   says so. Draws that give no rate (Se + Sp <= 1) are left out of a
   difference and counted in its note. A paper_id listed twice in the

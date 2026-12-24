@@ -292,8 +292,7 @@ the PDF (unless `reading_order` is set, below); a hyphen at the end of a
 line is kept or dropped by simple rules, which are sometimes wrong;
 section names are a guess; a table without a caption on its page (unless
 `captionless_tables` is set, below, or it continues a table at the end
-of the page before), or whose caption comes after it,
-stays in the running text (a few simple rules move rows that look like
+of the page before), stays in the running text (a few simple rules move rows that look like
 table rows). Use
 `--sentences` to see what was read.
 
@@ -418,7 +417,9 @@ The output folder gets:
 - `tables.csv` (with `--tables`): one row per table cell of every
   paper: table label, page, row, column, spans, role (`header`, `body`,
   `note`), the column heading (header cells over the column, joined
-  with " / "), the row label (the first-column cell of the row), the
+  with " / "), the row label (the first-column cell of the row; when it
+  is empty and two or more other cells are not, that of the row above,
+  unless that row is a label alone), the
   cell text and the caption. Nothing in it is judged or counted: it is
   for your own analyses (for example values such as I² taken from a
   results table). XML tables come with their cells; PDF tables are
@@ -431,7 +432,7 @@ The output folder gets:
   44 papers (`evaluation/tables_vs_xml.py`; optimistic numbers, since the
   rules were revised on these papers): 128 of 130 tables
   found; of the XML body cells in them, 82% have a PDF cell with the
-  same text and 65% also have the same column heading and row label;
+  same text and 66% also have the same column heading and row label;
   8% are inside a larger PDF cell (cells or rows joined). Tables whose
   text is a picture are not read.
 

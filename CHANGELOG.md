@@ -7,6 +7,20 @@ versions.
 
 ## Unreleased
 
+- PDF tables, tried one at a time against the XML of the same papers
+  (December 2026):
+  - a caption of several lines in the size of the running text is read
+    whole (tables and figures; before, its second line ended the table);
+  - a table above its caption is read when there is none below it
+    (Scientific Reports), and rows that a file gives after the caption of
+    another table go to their own;
+  - a back-matter heading ("Funding") in small type ends a table, so the
+    statements after it are read;
+  - a heading over several columns heads all of them: from the ColSpan of
+    a tagged PDF, or from the short rule under it; a rule over all
+    columns but the first no longer ends the header.
+- Tables (XML and PDF): a row without a first-column cell takes the row
+  label of the row above it (`tables.csv`, `table_text: cells`).
 - `batch --jobs N` reads N papers at a time, each in its own process. The
   output files are the same as without it. (December 2026)
 - Reading PDFs is faster: the characters of a page are asked from pdfium

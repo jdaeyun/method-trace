@@ -11,7 +11,13 @@ of the text and tables.
     label of every row it spans); header = rows in `<thead>`, or rows
     of `<th>` only when there is no `<thead>`. `label_cells` adds the
     column heading (header cells over the column, top to bottom,
-    " / ") and the row label (first column), for XML and PDF alike.
+    " / ") and the row label (first column), for XML and PDF alike. A
+    row with cells in two or more other columns but none in the first
+    takes the label of the row above, unless that row is a label alone
+    (a group row): the first cell of a group stands for its rows, with
+    a rowspan or without (many XML tables leave the cells empty). Doing
+    this for PDFs only was tried and left out: as many tables better as
+    worse, because the XML left the label empty.
   - PDF (`pdf_layout.table_cells` -> `table_grid.build`): pdfium gives a
     table's text in its own order (often cell by cell down a row), so
     the grid is rebuilt from positions. Pieces = blocks of each table
@@ -56,9 +62,15 @@ of the text and tables.
     XML does not have). Header = rows above the first rule across >= 70%
     of the table with pieces in >= 2 columns above it, unless more
     lines lie above it than below it and more than `HEADER_LINES` (3):
-    then it is the rule under the table, and the header has none (a
-    short rule under a heading over some columns is not used: tried and
-    left out, as was adding up short rules at one height); without such
+    then it is the rule under the table, and the header has none. A rule
+    over all columns but the first is under a heading over them, not
+    under the header, when a full rule lies one or two lines further
+    down. A short rule gives the columns of the heading over it
+    (`ruled_span`: "Grade", centred, over the columns 1 to 4) when the
+    heading is the only one of its line over the rule and two or more
+    headings stand under it; without these two conditions as many
+    tables were worse as better. (Adding up short rules at one height
+    was tried and left out.) Without such
     a rule, the leading rows whose pieces are all bold (`bold_header`:
     the second and later with pieces in >= 2 columns, and a row that is
     not all bold after them; one such row is kept whole, so a heading
@@ -78,7 +90,7 @@ of the text and tables.
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 128 of 130 tables; XML body cells
-    with the same text 81%, also same heading and row label 64%,
+    with the same text 82%, also same heading and row label 66%,
     inside a larger PDF cell 8%. The development PDFs (2023 sample)
     and their XML are measured the same way for each change.
   - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in

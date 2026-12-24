@@ -7,6 +7,22 @@ versions.
 
 ## Unreleased
 
+- PDF parts: "Abstract" on page 1 starts the abstract also when the
+  PDF gives the introduction first; a structured abstract without a
+  heading ("BACKGROUND: ... METHODS: ...") is no longer read as the
+  introduction; the keywords end at the next heading or at the first
+  full sentence after them (whole introductions, mostly of SAGE and
+  Wiley papers, were part "keywords" and not searched). Median part
+  agreement of PDF and XML on the development sample: 0.90 to 0.91
+  (docs/pdf_vs_xml.md).
+- PDF statements: a statement inside the acknowledgments ("Data, code,
+  and materials availability: ...", Science journals) gets a section of
+  its own, so rules for availability sections find it. More names of
+  statements: "Data and resource availability", "Grant information",
+  "Footnotes and Disclosures" and others (XML too). Wiley headings with
+  broken words ("DATA AVA I L A B I L I T Y") are read.
+- PDF: the ligatures fi, fl and ft in Royal Society of Chemistry PDFs
+  are read ("significant", "after", "conflicts of interest").
 - XML parts: a section title with a number or a stop written into it
   ("3. Results", "Methods:") and no sec-type starts its part; before, it
   was part "other", or Methods after the Discussion stayed in the

@@ -65,6 +65,12 @@ into sentences with page numbers.
   broken words joined as they should be. A heading whose first
   line now ends with "-" is no longer joined with its second line
   (join_heading_lines never joins after a line-end hyphen).
+- Ligatures (`LIGATURES`): the fonts of Royal Society of Chemistry PDFs
+  give fi, fl, ft and fh as private characters ("signi\ue103cant");
+  beside a letter they are spelled out.
+- Letter-spaced statement headings with spaces inside the words ("DATA
+  AVA I L A B I L I T Y", Wiley) get their name back
+  (section_names `mend_spacing`, a closed list of names).
 - Line-end hyphens: pdfium marks them with U+FFFE. Keep or drop the hyphen
   using the paper's own words (see `Vocabulary`), plus a few general English
   rules (capital or all-caps parts, prefixes like self-, suffixes like -based,
@@ -107,6 +113,15 @@ unknown before the first heading that sets a part (see `section_part`):
   REVIEW" then "3.1 | Design"; the XML reader does the same) or
   before any part, a methods-like subheading starts the methods
   part. This covers Methods headings with other names.
+- Keywords end at the next heading: one with another name starts
+  "other" (not "Correspondence:" or an e-mail address), and running text
+  without a heading (SAGE, Wiley) is "unknown" from the first full
+  sentence after the list on (`end_keywords`), so it becomes the
+  introduction if the paper has Methods.
+- "Abstract" on page 1 always starts the abstract, also when pdfium
+  gives the column with the introduction before it. The part it
+  interrupted goes on after page 1, unless a heading comes first.
+  "Summary" inside the body stays a subsection.
 - A back-matter heading ("Ethics approval", "Abbreviations") inside
   the introduction, methods or results is a note, not the end of the
   paper, if a later common heading starts a later body part or if it
@@ -502,6 +517,15 @@ all off by default).
   from the first label to at most 3 sentences after the last one
   (an introduction without a heading may follow), stopping at a
   heading, "Keywords" or the end of the page.
+- The same for an abstract that was read as another part
+  (`mark_structured_abstract`; "BACKGROUND:" as the introduction): three
+  or more different labels with a colon on page 1, a methods or results
+  label among them.
+- Statements set as running text under another heading of the back
+  matter (`split_statements`; Science journals: "Acknowledgments ...
+  Data, code, and materials availability: All data ..."): a sentence
+  that starts with a back-matter name and a colon starts a section with
+  that name.
 - Table text inside the running text (`mark_table_text`): a sentence
   that starts like a table row (two numbers or "-" cells and a
   capital abbreviation in the first six words, no small-letter word

@@ -46,14 +46,14 @@ Shares per paper (median and mean over papers), then pooled over words.
 | body_recall | running text of the XML found in the PDF text | 0.997 | 0.972 |
 | body_precision | running text of the PDF found in the XML text | 0.980 | 0.963 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.968 |
-| headings_found | XML section headings that are PDF headings too | 0.941 | 0.868 |
-| part_agreement | words found in both with the same part | 0.901 | 0.794 |
+| headings_found | XML section headings that are PDF headings too | 0.941 | 0.870 |
+| part_agreement | words found in both with the same part | 0.912 | 0.803 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
-| methods | 0.872 | 0.822 |
+| methods | 0.872 | 0.824 |
 | results | 0.938 | 0.806 |
-| back matter | 0.669 | 0.523 |
+| back matter | 0.668 | 0.523 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
@@ -118,12 +118,12 @@ Paper x item cells of the transparency profile from the two formats
 
 | item | found in both | XML only | PDF only | same value | rate XML | rate PDF |
 |---|---|---|---|---|---|---|
-| coi | 855 | 2 | 1 | 0.997 | 0.941 | 0.940 |
-| fund | 467 | 34 | 8 | 0.954 | 0.550 | 0.521 |
+| coi | 857 | 0 | 1 | 0.999 | 0.941 | 0.942 |
+| fund | 468 | 33 | 8 | 0.955 | 0.550 | 0.523 |
 | reg | 61 | 1 | 1 | 0.998 | 0.068 | 0.068 |
-| data | 132 | 7 | 5 | 0.987 | 0.153 | 0.150 |
-| code | 28 | 2 | 1 | 0.997 | 0.033 | 0.032 |
-| reporting | 61 | 2 | 0 | 0.998 | 0.069 | 0.067 |
+| data | 136 | 3 | 6 | 0.990 | 0.153 | 0.156 |
+| code | 30 | 0 | 1 | 0.999 | 0.033 | 0.034 |
+| reporting | 61 | 2 | 1 | 0.997 | 0.069 | 0.068 |
 
 These say how often the PDF route gives the same answer as the XML
 route, not whether either answer is right (accuracy against hand-made

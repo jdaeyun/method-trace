@@ -1055,5 +1055,102 @@ _pages = [[f"Table {k} (continued)", "a", "b", "c", "d", "e", "f"] for k in rang
 check("Table 2 (continued) is no running header", not any("table" in x for x in repeated_lines(_pages)),
       repeated_lines(_pages))
 
+# Page 1 with the introduction's column stored before the abstract, keywords,
+# then the introduction going on without a heading
+INTRO_FIRST = [[("text", 72, 780, 12, "Introduction", "bold"),
+                ("text", 72, 760, 10, "Night work is common in the care homes of many countries today."),
+                ("text", 72, 700, 12, "Abstract", "bold"),
+                ("text", 72, 680, 10, "We asked nurses about their work at night in three care homes."),
+                ("text", 72, 660, 12, "Keywords", "bold"),
+                ("text", 72, 640, 10, "nurses, night work")],
+               [("text", 72, 780, 10, "Few studies have asked the nurses themselves about their sleep."),
+                ("text", 72, 740, 12, "Methods", "bold"),
+                ("text", 72, 720, 10, "We held interviews with twenty nurses in three care homes.")]]
+
+
+def layout_parts(pages):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "a.pdf"
+        make_layout_pdf(path, pages)
+        return [(r["sentence"], r["part"]) for r in extract_sentences(path) if not r["is_heading"]]
+
+
+def part_with(rows, words):
+    return next((p for s, p in rows if words in s), None)
+
+
+_rows = layout_parts(INTRO_FIRST)
+check("the abstract after the introduction's first column; then the introduction goes on",
+      [part_with(_rows, w) for w in ("Night work is", "We asked nurses", "Few studies", "We held")]
+      == ["introduction", "abstract", "introduction", "methods"], _rows)
+
+check("a heading after the keywords ends them",
+      section_part("Clinical practice message", "keywords", False) == "other"
+      and section_part("Introduction and Background", "keywords", False) == "introduction"
+      and section_part("Search strategy", "keywords", False) == "methods"
+      and section_part("Correspondence:", "keywords", False) == "keywords"
+      and section_part("Summary", "discussion", False) == "discussion")
+
+from pdf_text import end_keywords, mark_structured_abstract, split_statements  # noqa: E402
+
+
+def _row(sentence, part, heading=False, page=1, section=""):
+    return dict(sentence=sentence, part=part, is_heading=heading, page=page, section=section)
+
+
+_kw = [_row("Keywords", "keywords", True, section="Keywords"),
+       _row("nurses, sleep, care homes", "keywords", section="Keywords"),
+       _row("Received 3 May 2023 by the editors and accepted after one round of review.", "keywords",
+            section="Keywords"),
+       _row("Nurses who work at night often sleep badly on the days between their shifts.", "keywords",
+            section="Keywords"),
+       _row("This is known.", "keywords", section="Keywords")]
+end_keywords(_kw)
+check("running text after the keywords is not keywords",
+      [(r["part"], r["section"]) for r in _kw] == [("keywords", "Keywords")] * 3 + [("unknown", "")] * 2, _kw)
+
+_st = [_row("A study of sleep", "unknown"), _row("BACKGROUND:", "introduction", True),
+       _row("Sleep is short.", "introduction"), _row("Purpose: To ask nurses.", "introduction"),
+       _row("METHODS:", "introduction", True), _row("We asked them.", "introduction"),
+       _row("RESULTS:", "introduction", True), _row("They slept badly.", "introduction"),
+       _row("KEY WORDS:", "introduction", True), _row("Nurses are many.", "introduction")]
+mark_structured_abstract(_st)
+check("a structured abstract without a heading, read as the introduction",
+      [r["part"] for r in _st] == ["unknown"] + ["abstract"] * 7 + ["introduction"] * 2, _st)
+_st = [_row("Background: Sleep is short.", "introduction"), _row("Purpose: To ask.", "introduction"),
+       _row("Nurses are many.", "introduction")]
+mark_structured_abstract(_st)
+check("two labels are not a structured abstract", {r["part"] for r in _st} == {"introduction"}, _st)
+
+_ack = [_row("Acknowledgments", "back_matter", True, 9, "Acknowledgments"),
+        _row("We thank the nurses.", "back_matter", page=9, section="Acknowledgments"),
+        _row("Data, code, and materials availability: All code is on our site.", "back_matter", page=9,
+             section="Acknowledgments"),
+        _row("The site is open.", "back_matter", page=9, section="Acknowledgments"),
+        _row("References", "references", True, 9, "References"),
+        _row("Funding: a history.", "references", page=9, section="References")]
+_out = split_statements(_ack)
+_name = "Data, code, and materials availability"
+check("a statement under another heading of the back matter gets its own section",
+      [(r["section"], r["is_heading"]) for r in _out]
+      == [("Acknowledgments", True), ("Acknowledgments", False), (_name, True), (_name, False),
+          (_name, False), ("References", True), ("References", False)]
+      and _out[3]["sentence"] == "All code is on our site.", _out)
+check("names of data and code statements",
+      all(common_part(t) == "back_matter" for t in (_name, "Data and Resource Availability",
+                                                    "Grant information", "Footnotes and Disclosures"))
+      and common_part("Materials availability") is None and common_part("Data analysis") is None)
+
+from section_names import mend_spacing  # noqa: E402
+check("a letter-spaced statement heading with broken words",
+      mend_spacing("DATA AVA I L A B I L I T Y S TAT EM E N T") == "DATA AVAILABILITY STATEMENT"
+      and mend_spacing("A B C TRIAL") == "A B C TRIAL")
+
+from pdf_text import spell_ligatures  # noqa: E402
+check("ligatures given as private characters",
+      spell_ligatures("signi\ue103cant con\ue104icts, so\ue09dware, \ue103nancial")
+      == "significant conflicts, software, financial"
+      and spell_ligatures("12 \ue103 34") == "12 \ue103 34")
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

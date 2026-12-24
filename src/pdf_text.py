@@ -855,6 +855,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
         chain = heading_chain(flat, flat_styles, styled, len(pages))
     buffer, marks = "", []  # marks: (offset in buffer, page) where each line starts
     buffer_marker = False  # a line in the buffer starts with a list marker
+    block = None  # page 1 before any part: (letter size, running-text size) of the buffer
 
     def flush():
         nonlocal buffer, marks
@@ -863,6 +864,8 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
             page = [pg for off, pg in marks if off <= offset][-1]
             out.append({"page": page, "part": part, "section": section,
                         "sentence": s, "is_heading": False})
+            if page == 1 and part == "unknown" and block:
+                out[-1]["size"], out[-1]["body"] = block
         buffer, marks = "", []
 
     for i, (page, line) in enumerate(flat):
@@ -1004,6 +1007,13 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
             # A list item without a full stop ends here: the next item,
             # or the running text after the list
             flush()
+        if page == 1 and part == "unknown" and len(line) >= SIZED_LINE and flat_styles[i].get("size"):
+            # title, authors, affiliations and abstract are set in
+            # different sizes: a new size starts a new sentence
+            if block and not close_size(block[0], flat_styles[i]["size"]):
+                flush()
+                block = None
+            block = block or (flat_styles[i]["size"], flat_styles[i]["body"])
         if not buffer:
             buffer_marker = False
         if LIST_MARKER.match(line):
@@ -1023,6 +1033,10 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     end_keywords(out)
     mark_unheaded_abstract(out)
     mark_structured_abstract(out)
+    mark_plain_abstract(out)
+    for r in out:
+        r.pop("size", None)
+        r.pop("body", None)
     end_abstract(out)
     out = split_statements(out)
     mark_unheaded_introduction(out)
@@ -1306,6 +1320,109 @@ def split_statements(rows):
                 r = dict(r, section=name)
         out.append(r)
     return out
+
+
+# The word "Abstract" inside a line, read together with the title or the
+# authors ("... Smith ABSTRACT: Tin ...", "a b s t r a c t")
+ABSTRACT_WORD = re.compile(
+    r"(?<!raphical )(?<!RAPHICAL )"
+    r"(?:\bABSTRACT\b|\bA B S T R A C T\b|\ba b s t r a c t\b|\b[Aa]bstract\b(?=[:.|]?\s+[A-Z]))"
+    r"[\s:.|]*")
+FIRST_SECTION = re.compile(r"(1|I)[.\s|]+[A-Za-z]")  # "1. Contracting cardiac muscle"
+PLAIN_ABSTRACT_SENTENCES = 3  # full sentences, when the word is not there
+PLAIN_ABSTRACT_WORDS = 600
+
+
+SIZED_LINE = 15       # letters of a line whose size counts (not a drop capital or a mark)
+SIZE_CHANGE = 0.06    # sizes further apart than 6% are different
+
+
+def close_size(a, b):
+    return abs(a - b) <= SIZE_CHANGE * max(a, b, 1.0)
+
+
+def is_full_sentence(row):
+    text = row["sentence"]
+    return (not row["is_heading"] and text[-1:] in ".?!" and len(text.split()) >= PROSE_WORDS
+            and not FRONT_NOTE.search(text))
+
+
+def follows_abstract(row):
+    """Keywords, the introduction or a heading numbered 1."""
+    return (row["part"] == "keywords" or bool(KEYWORDS_ROW.match(row["sentence"]))
+            or row["is_heading"] and (common_part(row["sentence"]) == "introduction"
+                                      or bool(FIRST_SECTION.match(row["sentence"]))))
+
+
+def abstract_from_word(rows, page1):
+    """The rows from the word "Abstract" inside a line of page 1 to what
+    follows an abstract, or []. What stands before the word becomes a row
+    of its own."""
+    for k, r in enumerate(page1):
+        m = ABSTRACT_WORD.search(r["sentence"])
+        if not m or r["part"] != "unknown" or r["is_heading"]:
+            continue
+        # the word may be the end of the authors' row, the text the next
+        inside = len(r["sentence"][m.end():].split()) >= 4
+        first = k if inside else k + 1
+        end = next((j for j in range(k + 1, len(page1))
+                    if page1[j]["is_heading"] or follows_abstract(page1[j])), None)
+        if end is None or end <= first or not follows_abstract(page1[end]):
+            return []
+        if inside:
+            before = r["sentence"][:m.start()].rstrip()
+            if before:
+                at = next(j for j, q in enumerate(rows) if q is r)
+                rows.insert(at, dict(r, sentence=before))
+            r["sentence"] = r["sentence"][m.end():]
+        return page1[first:end]
+    return []
+
+
+def abstract_from_block(rows, page1):
+    """The first block of page 1 (rows of one letter size without a
+    heading between them) with PLAIN_ABSTRACT_SENTENCES full sentences
+    that is an abstract, or []: keywords, the introduction or a heading
+    numbered 1 come after it, or its size is not that of the running text
+    and running text follows."""
+    start, body_seen = 0, False
+    while start < len(page1):
+        r, end = page1[start], start
+        while (end < len(page1) and page1[end]["part"] == "unknown" and not page1[end]["is_heading"]
+               and page1[end].get("size") == r.get("size")
+               and not KEYWORDS_ROW.match(page1[end]["sentence"])):
+            end += 1
+        block = page1[start:end]
+        if sum(map(is_full_sentence, block)) >= PLAIN_ABSTRACT_SENTENCES:
+            stop = next((q for q in page1[end:] if q["is_heading"] or q["part"] != "unknown"
+                         or follows_abstract(q)), None)
+            own_size = bool(r.get("size")) and not close_size(r["size"], r["body"])
+            text_follows = any(is_full_sentence(q) and (
+                q["page"] == 2 or q["page"] == 1 and q.get("size") and close_size(q["size"], q["body"]))
+                for q in page1[end:] + [q for q in rows if q["page"] == 2])
+            if stop and follows_abstract(stop) or own_size and text_follows and not body_seen:
+                while not is_full_sentence(block[0]):
+                    block = block[1:]    # a title or author in the same size
+                return block
+            body_seen = body_seen or not own_size
+        start = max(end, start + 1)
+    return []
+
+
+def mark_plain_abstract(rows):
+    """An abstract without a heading and without labels, in a paper where
+    no abstract was found: on page 1, after the word "Abstract" inside a
+    line (abstract_from_word), or else the first block of text that is
+    set or followed like one (abstract_from_block). Another heading
+    ("Case report") does not end an abstract: letters and editorials
+    start with text and such a heading."""
+    if any(r["part"] == "abstract" for r in rows):
+        return
+    page1 = [r for r in rows if r["page"] == 1]
+    found = abstract_from_word(rows, page1) or abstract_from_block(rows, page1)
+    if sum(len(r["sentence"].split()) for r in found) <= PLAIN_ABSTRACT_WORDS:
+        for r in found:
+            r["part"] = "abstract"
 
 
 def mark_unheaded_introduction(rows):

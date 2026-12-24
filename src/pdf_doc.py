@@ -29,6 +29,7 @@ class PageChars:
         self.codes = [code(page, k) for k in range(n)]
         self.unmapped = {k for k in range(n) if error(page, k)}
         self._objects = None
+        self._mcids = None
 
     @property
     def objects(self):
@@ -41,6 +42,16 @@ class PageChars:
             found = (get(page, k) for k in range(self.n))
             self._objects = [address(obj.contents) if obj else 0 for obj in found]
         return self._objects
+
+    @property
+    def mcids(self):
+        """The marked-content id of each index (-1: none)."""
+        if self._mcids is None:
+            import pypdfium2.raw as raw
+            ids = {a: raw.FPDFPageObj_GetMarkedContentID(ctypes.cast(a, raw.FPDF_PAGEOBJECT)) if a else -1
+                   for a in set(self.objects)}
+            self._mcids = [ids[a] for a in self.objects]
+        return self._mcids
 
 
 class PdfDoc:

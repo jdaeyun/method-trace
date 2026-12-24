@@ -335,7 +335,7 @@ def ruled_span(piece, line, below, cols, rules, size):
     return (hit[0], hit[-1] - hit[0] + 1) if hit else None
 
 
-def build(pieces, rules=()):
+def build(pieces, rules=(), under=()):
     """Cells of a table. pieces: dicts with text, left, bottom, right, top
     (PDF points, y upwards); rules: horizontal rules over the table, as
     y positions, (y, share of the table's width they cover) or (y, share,
@@ -430,6 +430,7 @@ def build(pieces, rules=()):
                               role="header" if is_header else "body",
                               text=_join(p["text"] for p in ps)))
     last_row = len(split)
+    notes += [dict(text=t) for t in under]
     for k, p in enumerate(notes, 1):
         cells.append(dict(row=last_row + k, col=1, col_span=len(cols), row_span=1,
                           role="note", text=p["text"]))

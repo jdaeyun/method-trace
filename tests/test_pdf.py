@@ -1190,6 +1190,51 @@ _ab = [_row("Abstract", "abstract", True), _row("Background:", "abstract", True)
 end_abstract(_ab)
 check("an abstract of two pages stays whole", {r["part"] for r in _ab} == {"abstract"}, _ab)
 
+from pdf_text import mark_plain_abstract  # noqa: E402
+_long = ["We measured the pain of many people in three large towns.",
+         "The pain was much longer in the old than in the young.",
+         "Care for the old should start with a talk about their pain."]
+
+
+def _plain(*rows):
+    rows = [_row(t, "unknown", h) for t, h in rows]
+    mark_plain_abstract(rows)
+    return rows
+
+
+_text = [(t, False) for t in _long]
+_ab = _plain(("Pain in towns", False), *_text, ("Keywords: pain, town", False))
+check("an abstract without heading or labels: from the first full sentence to the keywords",
+      [r["part"] for r in _ab] == ["unknown"] + ["abstract"] * 3 + ["unknown"], _ab)
+_ab = _plain(*_text, ("1. Kinds of pain", True))
+check("... or to the first numbered heading", {r["part"] for r in _ab[:3]} == {"abstract"}, _ab)
+_ab = _plain(*_text, ("Case report", True), ("2. Methods", True))
+check("another heading does not end an abstract: nothing is marked",
+      {r["part"] for r in _ab} == {"unknown"}, _ab)
+_ab = _plain(*_text[:2], ("Introduction", True))
+check("two sentences are too few without the word", {r["part"] for r in _ab} == {"unknown"}, _ab)
+_ab = _plain(("Pain in towns A. Smith ABSTRACT: Pain is long in many towns.", False), ("Introduction", True))
+check("the word Abstract inside a line starts the abstract",
+      [(r["sentence"], r["part"]) for r in _ab[:2]]
+      == [("Pain in towns A. Smith", "unknown"), ("Pain is long in many towns.", "abstract")], _ab)
+_ab = _plain(("Graphical abstract Pain is long in many towns.", False), ("Introduction", True))
+check("a graphical abstract does not", {r["part"] for r in _ab} == {"unknown"}, _ab)
+
+
+
+def _sized(*rows):
+    rows = [dict(_row(t, "unknown"), size=z, body=9.0) for t, z in rows]
+    mark_plain_abstract(rows)
+    return [r["part"] for r in rows]
+
+
+_body = ("Many people live with pain in the towns of the north and south.", 9.0)
+check("a block in its own size before the running text is an abstract",
+      _sized(("Pain in towns", 16.0), *[(t, 10.0) for t in _long], _body)
+      == ["unknown"] + ["abstract"] * 3 + ["unknown"])
+check("... but not a block in the size of the running text, or one after it",
+      set(_sized(*[(t, 9.0) for t in _long], *[(t, 7.0) for t in _long], _body)) == {"unknown"})
+
 _ack = [_row("Acknowledgments", "back_matter", True, 9, "Acknowledgments"),
         _row("We thank the nurses.", "back_matter", page=9, section="Acknowledgments"),
         _row("Data, code, and materials availability: All code is on our site.", "back_matter", page=9,
@@ -1287,6 +1332,34 @@ _desc = [at("Table 2:", 700, 9.8),
 check("a description under a table's caption belongs to it when the table follows",
       caption_end(_desc, 0, 10.0) == 3 and caption_end(_desc[:3], 0, 10.0) < 3,
       (caption_end(_desc, 0, 10.0), caption_end(_desc[:3], 0, 10.0)))
+
+from pdf_layout import cells_from_tags, split_notes  # noqa: E402
+_grid = [at(t, y, 9.0) for t, y in (("Town People", 700), ("North many", 688), ("South few", 676))]
+_foot = [at("Many: more than half", 660, 9.0), at("Few: the others", 648, 9.0)]
+_rules = [[60, 710, 260], [60, 697, 260], [60, 672, 260]]
+check("lines under the rule that closes a table are its notes",
+      [ln.text for ln in split_notes(_grid + _foot, _rules)[1]]
+      == ["Many: more than half", "Few: the others"])
+check("a rule under every row closes nothing",
+      split_notes(_grid, [[60, y, 260] for y in (710, 697, 685)])[1] == [])
+check("smaller last lines are notes without a rule",
+      len(split_notes(_grid + [at("Few: the others", 660, 7.0)], [])[1]) == 1)
+check("a last row of values is no note",
+      split_notes(_grid + [at("All 12 (3.1) 14 (2.9)", 660, 7.0)], [])[1] == [])
+check("lines side by side are cells, not notes",
+      split_notes(_grid + [at("many people there", 660, 7.0), at("few people there", 660, 7.0, x=200)],
+                  [])[1] == [])
+# "North town" / "many" / a note: characters 0-14 tagged, the space not
+_tagged = [Line([(ch, 60 + 5 * k, 700, 65 + 5 * k, 709, k) for k, ch in enumerate("Town of")]),
+           Line([(ch, 60 + 5 * k, 688, 65 + 5 * k, 697, 7 + k) for k, ch in enumerate("North")]),
+           Line([(ch, 60 + 5 * k, 670, 65 + 5 * k, 679, 12 + k)
+                 for k, ch in enumerate("A note longer than the table itself")])]
+_mcid = [1] * 4 + [-1] + [1] * 2 + [2] * 5 + [-1] * 35
+_cell = dict(col=1, col_span=1, row_span=1, head=False, th=False)
+_cells = cells_from_tags(_tagged, [[dict(_cell, row=1, mcids={1}), dict(_cell, row=2, mcids={2})]], _mcid)
+check("a tagged table keeps its cells when untagged notes follow, and its spaces",
+      [(c["role"], c["text"]) for c in _cells or []]
+      == [("header", "Town of"), ("body", "North"), ("note", "A note longer than the table itself")], _cells)
 
 SIDE_TABLE = [("text", 72, 800, 8, "Made-up et al. Journal (2026) 1:2 Page 5 of 9"),
               ("raw", "BT /F1 9 Tf 0 1 -1 0 80 60 Tm (Table 2 Summary of the made-up studies) Tj "

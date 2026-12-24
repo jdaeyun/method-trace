@@ -33,7 +33,15 @@ of the text and tables.
     thin long paths, segments at one height joined. Notes = last lines
     across >= 60% of the table and >= 2 columns; a short last line of
     one piece that starts where such a line above it starts ends that
-    note ("deviation."). Columns = x runs covered by at most max(1, 2%)
+    note ("deviation."). Before that, `split_notes` takes away the last
+    lines of one block under the rule that closes the table (a rule over
+    `FULL_RULE` of the width, more than one row below the next rule; a
+    table with a rule under every row has no such rule), and last lines
+    in letters <= 94% of the table's (`NOTE_SIZE`); not a line whose
+    words are mostly values, and not lines side by side (cells). In a
+    tagged PDF the last lines with < 20% of their letters in the tagged
+    table (`TAG_OUT`) are notes and do not count for `TAG_COVER`.
+    Columns = x runs covered by at most max(1, 2%)
     of the pieces, >= 0.5 height wide (the cover counted from the
     pieces' exact edges, not whole points),
     found without the lines of one piece >= 40% of the table's width
@@ -90,7 +98,7 @@ of the text and tables.
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 130 of 130 tables; XML body cells
-    with the same text 82%, also same heading and row label 65%,
+    with the same text 83%, also same heading and row label 65%,
     inside a larger PDF cell 7%. The development PDFs (2023 sample)
     and their XML are measured the same way for each change.
   - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in
@@ -98,7 +106,7 @@ of the text and tables.
     TH / TD elements (ColSpan / RowSpan when pdfium reads them) give a
     table's cells (captioned, or found by its rules) when the tagged table holds
     `TAG_COVER` (80%) of the letters of the table's lines (by
-    marked-content id, `char_mcids`); else the grid from positions is
+    marked-content id, `PageChars.mcids`); else the grid from positions is
     used. A cell's text = its letters in the order of the lines.
     Rows without text are left out. Header rows = those in THead; else
     the leading rows of TH cells only; else the leading rows whose

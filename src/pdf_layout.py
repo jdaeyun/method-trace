@@ -842,6 +842,66 @@ def char_bold(textpage, index):
     return bool(name and BOLD_NAME.search(name))
 
 
+NOTE_SIZE = 0.94     # note lines are at most this share of the table's usual letter size
+NOTE_MARK = 6        # letters: a mark set apart from its note ("a", "Note:") is no cell
+
+
+def is_note_line(line):
+    """One block of text that is not a row of values ("Total 12 (3.1) 14
+    (2.9)", a row whose columns are close together)."""
+    words = line.text.split()
+    values = sum(any(ch.isdigit() for ch in w) or w in "-\u2013\u2014" for w in words)
+    return line.blocks == 1 and not (len(words) >= 3 and values >= 0.5 * len(words))
+
+
+def split_notes(lines, rules):
+    """(lines of a table, lines of the notes under it). The notes are the
+    last lines (is_note_line) that lie under the rule that closes the
+    table (a rule over FULL_RULE of its width, with another above it and
+    rows between the two), or that are set smaller than the table
+    (NOTE_SIZE). Lines side by side are cells: then there are no notes.
+    rules: joined_rules."""
+    try:
+        from .table_grid import FULL_RULE
+    except ImportError:
+        from table_grid import FULL_RULE
+    order = sorted(lines, key=lambda ln: -ln.bottom)
+    n = len(order)
+    if n < 3:
+        return lines, []
+    left, right = min(ln.left for ln in lines), max(ln.right for ln in lines)
+    usual = sorted(ln.size for ln in lines)[n // 2]
+    tail = n    # from here on all lines can be notes
+    while tail > 2 and is_note_line(order[tail - 1]):
+        tail -= 1
+    cut = n
+    while cut > tail and order[cut - 1].size <= NOTE_SIZE * usual:
+        cut -= 1
+    full = sorted(y for a, y, c in rules
+                  if min(c, right) - max(a, left) >= FULL_RULE * (right - left) and y <= order[0].top + 2)
+    for k, y in enumerate(full):
+        first = next((m for m, ln in enumerate(order) if ln.top < y + 2), None)
+        if first is None:
+            continue    # nothing under this rule
+        # the rows between it and the next rule above: one row only is a
+        # table with a rule under every row
+        above = next((o for o in full[k + 1:] if any(y < ln.bottom and ln.top < o + 2 for ln in order[:first])), None)
+        between = [ln for ln in order[:first] if above is not None and y < ln.bottom and ln.top < above + 2]
+        closes = bool(between) and (max(ln.bottom for ln in between) - min(ln.bottom for ln in between)
+                                    > 0.8 * usual)
+        if first >= tail and closes and all(ln.top < y + 2 for ln in order[first:]):
+            cut = min(cut, first)
+        break
+    notes = order[cut:]
+    beside = sum(
+        b.top - a.bottom > 0.5 * b.size and min(len(a.text), len(b.text)) > NOTE_MARK
+        for a, b in zip(notes, notes[1:]))
+    if not notes or 2 * beside >= len(notes):
+        return lines, []
+    ids = {id(ln) for ln in notes}
+    return [ln for ln in lines if id(ln) not in ids], notes
+
+
 def table_cells(lines, page_rules, textpage=None):
     """Rows and columns of a table from its lines (table_grid). A table
     whose lines run up or down the page (a landscape table) is turned
@@ -865,6 +925,7 @@ def table_cells(lines, page_rules, textpage=None):
         lines = turned
         page_rules = [turn_box(r, angle) for r in page_rules]
     page_rules = joined_rules(page_rules)
+    lines, notes = split_notes(lines, page_rules)
     pieces = []
     for ln in lines:
         frags = ln.fragments(TABLE_GAP, table=True)
@@ -888,13 +949,14 @@ def table_cells(lines, page_rules, textpage=None):
     # shorter ones too: a rule under a heading over some columns
     ys += [(y, 0.0, a, b) for a, y, b in page_rules
            if bottom - 2 <= y <= top + 2 and 0 < min(b, right) - max(a, left) < 0.3 * width]
-    return build(pieces, ys)
+    return build(pieces, ys, [ln.text for ln in notes])
 
 
 # Tables from the structure tree of a tagged PDF (Table > TR > TH / TD):
 # used for a captioned table when the tagged table holds TAG_COVER of its
 # letters, else the grid is rebuilt from positions (table_grid)
 TAG_COVER = 0.8
+TAG_OUT = 0.2    # a last line with less of its letters in the tagged table is a note
 
 
 def _wide(fn, *args):
@@ -1009,34 +1071,16 @@ def tagged_tables(page):
     return tables
 
 
-def char_mcids(textpage, n):
-    """The marked-content id of each character index (-1: none)."""
-    import pypdfium2.raw as raw
-    out, seen = [], {}
-    for k in range(n):
-        obj = raw.FPDFText_GetTextObject(textpage.raw, k)
-        if not obj:
-            out.append(-1)
-            continue
-        key = ctypes.cast(obj, ctypes.c_void_p).value
-        if key not in seen:
-            seen[key] = raw.FPDFPageObj_GetMarkedContentID(obj)
-        out.append(seen[key])
-    return out
-
-
 TAGGED_PAGE_SHARE = 0.6   # a tagged table with more of the page's letters is not trusted
 
 
-def tagged_ids(page, textpage, lines):
+def tagged_ids(tables, mcid_of, lines):
     """(mcid of each character index, [set of marked-content ids of each
     tagged table of the page]), leaving out a table that holds more than
     TAGGED_PAGE_SHARE of the page's letters (a broken tree that tags the
     running text as a table)."""
-    tables = tagged_tables(page)
-    if not tables or textpage is None:
+    if not tables:
         return [], []
-    mcid_of = char_mcids(textpage, textpage.count_chars())
     letters = [mcid_of[c[5]] for ln in lines for c in ln.chars
                if c[0].strip() and 0 <= c[5] < len(mcid_of)]
     out = []
@@ -1077,12 +1121,20 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
     letters = [(c, k) for k, ln in enumerate(lines) for c in ln.chars if c[0].strip() and c[5] >= 0]
     if not letters or not tables:
         return None
-    best, best_cover = None, 0.0
+    best, best_cover, best_end = None, 0.0, len(lines)
     for cells in tables:
         ids = set().union(*(c["mcids"] for c in cells))
-        cover = sum(mcid_of[c[5]] in ids for c, _ in letters if c[5] < len(mcid_of)) / len(letters)
+        inside = [0] * len(lines)
+        count = [0] * len(lines)
+        for c, k in letters:
+            count[k] += 1
+            inside[k] += c[5] < len(mcid_of) and mcid_of[c[5]] in ids
+        end = len(lines)
+        while end > 0 and inside[end - 1] < TAG_OUT * max(count[end - 1], 1):
+            end -= 1    # the notes under the table have no tag of it
+        cover = sum(inside[:end]) / max(sum(count[:end]), 1)
         if cover > best_cover:
-            best, best_cover = cells, cover
+            best, best_cover, best_end = cells, cover, end
     if best is None or best_cover < TAG_COVER or len({c["row"] for c in best}) < 2:
         return None
     owner = {}
@@ -1093,9 +1145,12 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
     angles = Counter(ln.angle for ln in lines)
     angle = angles.most_common(1)[0][0] if angles else 0
     for ln in lines:
-        parts = {}
+        parts, last = {}, None
         for ch in ln.chars:
             n = owner.get(mcid_of[ch[5]]) if 0 <= ch[5] < len(mcid_of) else None
+            if n is None and ch[0].isspace():
+                n = last    # a space without a tag, between two words of a cell
+            last = n if n is not None else last
             if n is not None:
                 parts.setdefault(n, []).append(ch[0])
                 if ch[0].strip():
@@ -1177,6 +1232,9 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
         out.append(dict(row=renum[c["row"]], col=col, col_span=span,
                         row_span=c["row_span"], role="header" if renum[c["row"]] in head else "body",
                         text=join_lines(texts.get(n, []))))
+    width = max((c["col"] + c["col_span"] - 1 for c in out), default=1)
+    out += [dict(row=len(rows) + k, col=1, col_span=width, row_span=1, role="note", text=ln.text)
+            for k, ln in enumerate((ln for ln in lines[best_end:] if ln.text), 1)]
     return label_cells(out)
 
 
@@ -1354,7 +1412,7 @@ def lines_above(lines, fl, taken, body, repeated, is_heading_text):
 
 
 def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
-                page_number=0, textpage=None, tagged=False, continuation=False):
+                page_number=0, chars=None, tagged=False, continuation=False):
     """Tables and figures of one page.
 
     lines: Line objects; repeated(text) is True for a running header or
@@ -1365,13 +1423,24 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     captionless: also find tables without a caption (ruled_tables); their
     label is None here (read_layout sets it). continuation: without
     captionless, only a ruled table at the top of the page (it continues
-    the table at the end of the page before). textpage and tagged: the
-    page's text page (bold pieces) and whether the PDF is tagged (cells
+    the table at the end of the page before). chars and tagged: the
+    page's characters (pdf_doc.PageChars; bold pieces, tags) and whether the PDF is tagged (cells
     of a captioned table from its tags, cells_from_tags)."""
+    textpage = chars.textpage if chars is not None else None
     taken, floats = set(), []
     captions = []
     up = [upright(ln) for ln in lines]    # the rules for captions and text look along the line
-    tag_ids = None
+    # the tagged tables of the page and the marked-content id of each
+    # character, read once and only when a table needs them
+    tags = mcid_of = tag_ids = None
+
+    def read_tags():
+        nonlocal tags, mcid_of
+        if tags is None:
+            tags = tagged_tables(page) if tagged and chars is not None else []
+            mcid_of = chars.mcids if tags else []
+        return tags, mcid_of
+
     k = 0
     while k < len(lines):
         kind = None if repeated(lines[k].text) else is_caption(up, k, body)
@@ -1396,7 +1465,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
         if kind == "table":
             fl["table_lines"] = []
             if tagged and tag_ids is None:
-                tag_ids = tagged_ids(page, textpage, lines)
+                tag_ids = tagged_ids(*read_tags(), lines)
             while j < len(lines):
                 ln = lines[j]
                 if repeated(ln.text) and not (PAGE_NUMBER.fullmatch(ln.text.strip())
@@ -1425,8 +1494,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     page_rules = None
     if tables:
         page_rules = rules(page)
-        tags = tagged_tables(page) if tagged else []
-        mcid_of = char_mcids(textpage, textpage.count_chars()) if tags else []
+        read_tags()
         released = release_lines(lines, tables, taken)
         for fl in tables:
             table_lines = fl.pop("table_lines")
@@ -1458,8 +1526,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     if (captionless or continuation) and body and page_number > 1:
         ruled = ruled_tables(page, lines, body, taken, repeated, textpage, page_rules)
         if ruled and tagged:
-            tags = tagged_tables(page)
-            mcid_of = char_mcids(textpage, textpage.count_chars()) if tags else []
+            read_tags()
             ruled = [(ks, (cells_from_tags([lines[k] for k in ks], tags, mcid_of, cells)
                            if tags else None) or cells) for ks, cells in ruled]
         for ks, cells in ruled:
@@ -1675,7 +1742,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                             and floats[-1]["page"] == n - 1
                             and bool(CONTINUED_FROM.match(floats[-1]["label"] or "")))
             taken, found = (find_floats(page, lines, body, repeated, is_heading_text, captionless,
-                                        n, doc.textpage(n - 1), doc.tagged, continuation)
+                                        n, doc.chars(n - 1), doc.tagged, continuation)
                             if body else (set(), []))
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
             if body and use_artifacts:
@@ -1685,7 +1752,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                 kept = xy_order(kept)
             texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))
             page_styles = [dict(line_style(ln, body, font), run_in=ln.run_in_head,
-                                rest=ln.run_in_rest, sideways=ln.angle in SIDEWAYS)
+                                rest=ln.run_in_rest, sideways=ln.angle in SIDEWAYS,
+                                size=ln.size, body=body)
                            for ln in kept]
             for st, (room, lead) in zip(page_styles, line_room(kept)):
                 st["room"], st["lead"] = room, lead

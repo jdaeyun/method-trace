@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- `batch --jobs N` reads N papers at a time, each in its own process. The
+  output files are the same as without it. (December 2026)
+- Reading PDFs is faster: the characters of a page are asked from pdfium
+  once and shared by the readers, and a rule's own pattern is tried before
+  its other conditions. The output is unchanged.
 - README: claims toned down to what has been shown. The transparency
   profile was tuned on PubMed Central papers, not on papers of any field;
   the speed is about a second per PDF (it said under half a second); the

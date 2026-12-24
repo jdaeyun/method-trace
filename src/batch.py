@@ -3,7 +3,7 @@
 Usage:
     python src/batch.py PROFILE.yaml INPUT [INPUT ...] --out OUT_FOLDER
         [--items ITEMS] [--accuracy RESULTS.csv] [--recursive] [--sentences] [--tables] [--all-parts]
-        [--supplements FOLDER]
+        [--supplements FOLDER] [--jobs N]
 
 INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
 --recursive, also its subfolders). --items is a YAML file or a bundled
@@ -56,6 +56,10 @@ is refused. The output folder gets:
   offsets, and for tables the table, caption, row, column and row
   label. No statistics are done.
 
+--jobs N reads N papers at a time, each in its own process (default 1).
+The output is the same, in the same order: the processes read and judge,
+and this one writes.
+
 The judgement rule is in src/judge.py: it is the rule the tool was
 measured with against the reference standard. "found" is what the tool
 found, not a final "reported": use each item's measured error (and a
@@ -66,11 +70,15 @@ The output holds sentences from the papers: keep it out of public
 repositories unless the licences of the papers allow it.
 """
 import argparse
+import collections
 import contextlib
 import csv
+import multiprocessing
 import re
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import xml.etree.ElementTree as ET
@@ -213,37 +221,144 @@ def read_one(profile, path, all_parts, stop_on_error=False, tables=None, values=
         return [], [], f"error while reading: {type(e).__name__}: {e}".replace("\n", " ")
 
 
+class _Reader:
+    """Reads and judges one paper at a time: everything batch does for a
+    paper but writing. With --jobs each process has its own (_start)."""
+
+    def __init__(self, profile, items_file, items_name, all_parts=False, sentences_too=False,
+                 stop_on_error=False, tables_too=False, supplements=None):
+        self.profile, self.items_name = profile, items_name
+        self.all_parts, self.sentences_too = all_parts, sentences_too
+        self.stop_on_error, self.tables_too = stop_on_error, tables_too
+        self.supplements = supplements
+        self.items = judged_items(items_file["items"])
+        # supplements have no parts: an item's match parts do not apply there
+        self.supplement_items = [supplement_item(i) for i in self.items]
+        self.columns = [column_name(i, m) for i in self.items for m in modes(i)]
+        self.values_too = bool(profile.get("values"))
+        # the profile reads table cells: tables without a grid are a QC reason
+        self.use_tables = self.values_too or profile.get("table_text") == "cells"
+        self.versions = dict(tool_version=__version__,
+                             profile_version=str(profile.get("version", "")),
+                             items_version=str(items_file.get("version", "")))
+
+    def read(self, path, pid):
+        """What batch writes for the paper: dict(rows, sentences, cells,
+        values, supp_rows: the rows of its files, None where there is
+        nothing to write; paper, line, judged: its rows of papers.csv,
+        the paper x item table and paper_items.csv)."""
+        is_pdf = path.suffix.lower() not in XML_SUFFIXES
+        # the tables of a PDF are always taken (the QC counts those without
+        # a grid); it does not change the sentences
+        tables = [] if self.tables_too or is_pdf else None
+        values = [] if self.values_too else None
+        checks = {}     # text checks, read with the sentences (one opening of the PDF)
+        sentences, rows, error = read_one(self.profile, path, self.all_parts,
+                                          self.stop_on_error, tables, values, checks)
+        try:
+            sha = file_sha256(path)
+        except OSError as e:                 # gone or locked since it was listed
+            sha = ""
+            error = error or f"not readable: {e}".replace("\n", " ")
+        cells = table_csv_rows(tables, pid, sha) if self.tables_too and not error else None
+        value_rows = ([dict(v, paper_id=pid) for v in values]
+                      if self.values_too and not error else None)
+        if not error and not sentences:
+            error = "no text found (a scanned PDF, or XML without body text)"
+        methods = any(x["part"] == "methods" for x in sentences)
+        supp_rows, supp_cols = None, {}
+        if self.supplements is not None:
+            supp_rows, supp_cols = read_supplements(self.profile, self.supplements, pid, path,
+                                                    self.stop_on_error)
+        paper = dict(
+            paper_id=pid, file=str(path),
+            input_type="pdf" if is_pdf else "xml",
+            sentences=len(sentences), methods_found="yes" if methods else "no",
+            methods_words=methods_words(sentences), hits=len(rows), error=error,
+            all_parts="yes" if self.all_parts else "no", file_sha256=sha, **supp_cols,
+            **quality(path, is_pdf, error, tables, self.use_tables, checks), **self.versions,
+            items_file=self.items_name)
+        line, judged = _judge_paper(pid, rows, supp_rows, error, self.items,
+                                    self.supplement_items, len(self.columns), self.versions)
+        return dict(rows=rows, sentences=sentences if self.sentences_too else None,
+                    cells=cells, values=value_rows, supp_rows=supp_rows,
+                    paper=paper, line=line, judged=judged)
+
+
+_reader = None      # the _Reader of a worker process
+
+
+def _start(profile_file, *settings):
+    """Starts a worker process: the profile is read again there (its
+    compiled patterns stay in the process)."""
+    global _reader
+    _reader = _Reader(load_profile(profile_file), *settings)
+
+
+def _work(path, pid):
+    return _reader.read(path, pid)
+
+
+def _in_parallel(jobs, start_args, papers, ids):
+    """_Reader.read of each paper, in the order of papers, by up to jobs
+    processes. Only a few papers more than the processes can read are
+    handed out at a time, so finished ones do not pile up behind a long
+    one."""
+    if sys.platform == "win32":
+        jobs = min(jobs, 61)        # the most Windows can wait for
+    # spawn on every system: a fresh process, no copy of open files
+    pool = ProcessPoolExecutor(min(jobs, len(papers)), multiprocessing.get_context("spawn"),
+                               _start, start_args)
+    waiting, left = collections.deque(), iter(papers)
+    try:
+        while True:
+            while len(waiting) < 4 * jobs:
+                path = next(left, None)
+                if path is None:
+                    break
+                waiting.append(pool.submit(_work, path, ids[path]))
+            if not waiting:
+                return
+            yield waiting.popleft().result()
+    except BrokenProcessPool:
+        raise MethodTraceError("a process of --jobs stopped before its paper was read (too "
+                               "little memory, or a file that crashes the PDF reader): try a "
+                               "smaller --jobs, or run without it") from None
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
 def batch(profile_path, papers, out, items_path=None, all_parts=False,
           sentences_too=False, log=print, accuracy_path=None, stop_on_error=False,
-          tables_too=False, supplements=None):
+          tables_too=False, supplements=None, jobs=1):
+    """Run the tool on papers and write the output folder (see the top of
+    this file). Returns the rows of papers.csv, paper_items.csv and
+    paper_item_table.csv. A script that calls it with jobs above 1 needs
+    `if __name__ == "__main__":` around the call (multiprocessing)."""
+    if jobs < 1:
+        raise MethodTraceError(f"--jobs {jobs}: give 1 or more")
     if all_parts and accuracy_path:
         # the accuracy was measured on hits from include_parts only
         raise MethodTraceError("--accuracy cannot be used with --all-parts: the measured error "
                                "is for hits from the parts the profile reads "
                                "(include_parts) only")
-    profile = load_profile(resolve_profile(profile_path))
+    profile_file = resolve_profile(profile_path)
+    profile = load_profile(profile_file)
     # the items file given, or the one the profile names (key items)
     items_path = choose_items(items_path, profile, f"the profile {Path(str(profile_path)).stem}")
     with open(items_path, encoding="utf-8") as f:
         items_file = yaml.safe_load(f)
-    items = judged_items(items_file["items"])
-    items_name = items_label(items_path)
-    versions = dict(tool_version=__version__,
-                    profile_version=str(profile.get("version", "")),
-                    items_version=str(items_file.get("version", "")))
+    settings = (items_file, items_label(items_path), all_parts, sentences_too, stop_on_error,
+                tables_too, supplements)
+    reader = _Reader(profile, *settings)
+    columns = reader.columns
     ids = paper_ids(papers)
     out = Path(out)
     _prepare_output(out, ids, supplements, sentences_too)
 
     paper_rows, item_rows, table = [], [], []
-    values_too = bool(profile.get("values"))
-    columns = [column_name(i, m) for i in items for m in modes(i)]
     accuracy = load_accuracy(accuracy_path) if accuracy_path else None
     person = {i["id"] for i in items_file["items"] if i.get("person_decides")}
-    # supplements have no parts: an item's match parts do not apply there
-    supplement_items = [supplement_item(i) for i in items]
-    # the profile reads table cells: tables without a grid are a QC reason
-    use_tables = values_too or profile.get("table_text") == "cells"
     start = time.time()
     # tables.csv and values.csv are written paper by paper (they can be
     # large): rows of the papers read so far stay if the run stops
@@ -251,50 +366,27 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
         cell_out = (streams.enter_context(_Stream(out / "tables.csv", TABLE_COLUMNS))
                     if tables_too else None)
         value_out = (streams.enter_context(_Stream(out / "values.csv", VALUE_COLUMNS))
-                     if values_too else None)
-        for n, path in enumerate(papers, 1):
-            pid = ids[path]
-            is_pdf = path.suffix.lower() not in XML_SUFFIXES
-            # the tables of a PDF are always taken (the QC counts those without
-            # a grid); it does not change the sentences
-            tables = [] if tables_too or is_pdf else None
-            values = [] if values_too else None
-            checks = {}     # text checks, read with the sentences (one opening of the PDF)
-            sentences, rows, error = read_one(profile, path, all_parts, stop_on_error, tables,
-                                              values, checks)
-            try:
-                sha = file_sha256(path)
-            except OSError as e:                 # gone or locked since it was listed
-                sha = ""
-                error = error or f"not readable: {e}".replace("\n", " ")
-            if tables_too and not error:
-                cell_out.write(table_csv_rows(tables, pid, sha))
-            if values_too and not error:
-                value_out.write([dict(v, paper_id=pid) for v in values])
-            _write_paper_files(out, pid, rows, sentences if sentences_too else None)
-            if not error and not sentences:
-                error = "no text found (a scanned PDF, or XML without body text)"
-            methods = any(x["part"] == "methods" for x in sentences)
-            supp_rows, supp_cols = None, {}
-            if supplements is not None:
-                supp_rows, supp_cols = read_supplements(profile, supplements, pid, path,
-                                                        stop_on_error)
-                if supp_rows is not None:
-                    with open(out / "supplement_hits" / f"{pid}.csv", "w", encoding="utf-8-sig",
-                              newline="") as f:
-                        write_supplement_hits(supp_rows, f)
-            paper_rows.append(dict(
-                paper_id=pid, file=str(path),
-                input_type="pdf" if is_pdf else "xml",
-                sentences=len(sentences), methods_found="yes" if methods else "no",
-                methods_words=methods_words(sentences), hits=len(rows), error=error,
-                all_parts="yes" if all_parts else "no", file_sha256=sha, **supp_cols,
-                **quality(path, is_pdf, error, tables, use_tables, checks), **versions,
-                items_file=items_name))
-            line, judged = _judge_paper(pid, rows, supp_rows, error, items, supplement_items,
-                                        len(columns), versions)
-            item_rows += judged
-            table.append(line)
+                     if reader.values_too else None)
+        if jobs > 1 and len(papers) > 1:
+            results = _in_parallel(jobs, (profile_file,) + settings, papers, ids)
+        else:
+            results = (reader.read(path, ids[path]) for path in papers)
+        # closed at once when the run stops, so that no process goes on
+        streams.enter_context(contextlib.closing(results))
+        for n, done in enumerate(results, 1):
+            pid = done["paper"]["paper_id"]
+            if done["cells"] is not None:
+                cell_out.write(done["cells"])
+            if done["values"] is not None:
+                value_out.write(done["values"])
+            _write_paper_files(out, pid, done["rows"], done["sentences"])
+            if done["supp_rows"] is not None:
+                with open(out / "supplement_hits" / f"{pid}.csv", "w", encoding="utf-8-sig",
+                          newline="") as f:
+                    write_supplement_hits(done["supp_rows"], f)
+            paper_rows.append(done["paper"])
+            item_rows += done["judged"]
+            table.append(done["line"])
             if log and (n % 25 == 0 or n == len(papers)):
                 log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
     _write(out / "papers.csv", PAPER_COLUMNS, paper_rows)
@@ -470,6 +562,10 @@ def main(argv=None):
     ap.add_argument("--stop-on-error", action="store_true",
                     help="stop at the first error that is not an unreadable file "
                          "(default: write it in papers.csv and go on)")
+    ap.add_argument("--jobs", type=int, default=1, metavar="N",
+                    help="read N papers at a time, each in its own process (default 1; at "
+                         "most the number of processor cores is useful). The output is the "
+                         "same; memory use grows with N")
     args = ap.parse_args(argv)
     papers = find_papers(args.inputs, args.recursive)
     if not papers:
@@ -477,7 +573,7 @@ def main(argv=None):
     paper_rows, _, _ = batch(args.profile, papers, args.out, args.items, args.all_parts,
                              args.sentences, accuracy_path=args.accuracy,
                              stop_on_error=args.stop_on_error, tables_too=args.tables,
-                             supplements=args.supplements)
+                             supplements=args.supplements, jobs=args.jobs)
     errors = sum(bool(r["error"]) for r in paper_rows)
     no_methods = sum(r["methods_found"] == "no" and not r["error"] for r in paper_rows)
     to_check = sum(r["qc"] == "check" and not r["error"] for r in paper_rows)

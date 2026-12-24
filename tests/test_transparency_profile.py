@@ -100,6 +100,11 @@ CASES = [
      "methods", {("data_sharing", "Data in a repository or accession")}),
     ("Scripts are available at https://doi.org/10.5281/zenodo.1234567.", "Methods",
      "methods", {("code_sharing", "Code available")}),
+    # Science journals: one statement for data and code
+    ("All data and code needed to evaluate the conclusions are in the paper.",
+     "Data, code, and materials availability", "back_matter",
+     {("code_sharing", "Code availability section"),
+      ("data_sharing", "Data in the article or its supplements")}),
     ("https://doi.org/10.5281/zenodo.1234567", "Code availability", "back_matter", set()),
     ("The data and scripts are at https://doi.org/10.5281/zenodo.1234567.", "Methods",
      "methods", {("data_sharing", "Data in a repository or accession")}),

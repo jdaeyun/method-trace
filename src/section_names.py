@@ -15,10 +15,12 @@ REFERENCE_TITLES = re.compile(
 # starts. A line with only one of these is always a heading, even if the
 # line before did not end a sentence. Other headings are subsections: they
 # change the section but not the part (see section_part for exceptions).
+_SHARED = r"(data|codes?|materials?|software|resources?)"
 PARTS = [
     ("abstract", r"abstract|summary"),
     ("keywords", r"keywords?|key\s*words"),
-    ("introduction", r"background|introduction"),
+    ("introduction", r"background|introduction|introduction\s+and\s+background|"
+                     r"background\s+and\s+introduction"),
     ("methods", r"methods?|methodology|materials?\s+and\s+methods|"
                 r"methods\s+and\s+(analysis|design|materials)|patients\s+and\s+methods|"
                 # Cell Press: "STAR★METHODS", printed after the Discussion or
@@ -48,6 +50,11 @@ PARTS = [
                     r"data\s+sharing(\s+statements?)?|open\s+access|"
                     r"ethics\s+approval(\s+and\s+consent\s+to\s+participate)?|"
                     r"consent\s+for\s+publication|"
+                    # "Data, code, and materials availability" (Science),
+                    # "Data and resource availability"; data or code among them
+                    r"(?=.*\b(data|codes?)\b)" + _SHARED + r"((,|\s*/|\s*&|,?\s+and)\s*" + _SHARED + r")*\s+"
+                    r"(availability|sharing)(\s+statements?)?|"
+                    r"grant\s+(information|support)|footnotes\s+and\s+disclosures|"
                     # v0.38: Cochrane reviews
                     r"differences\s+between\s+protocol\s+and\s+review"),
 ]
@@ -83,6 +90,23 @@ def unspace_heading(line):
         if any(len(w) >= 3 for w in joined):
             return " ".join(joined)
     return s
+
+
+# Statement headings set with letter spacing, which pdfium gives with
+# spaces inside the words ("DATA AVA I L A B I L I T Y S TAT EM E N T", Wiley)
+_SPACED_NAMES = {name.replace(" ", ""): name for name in (
+    "DATA AVAILABILITY STATEMENT", "DATA AVAILABILITY", "ETHICS APPROVAL", "ETHICS STATEMENT",
+    "ETHICS APPROVAL STATEMENT", "CONFLICT OF INTEREST", "CONFLICT OF INTEREST STATEMENT",
+    "CONFLICTS OF INTEREST", "FUNDING INFORMATION", "ACKNOWLEDGMENTS", "ACKNOWLEDGEMENTS",
+    "AUTHOR CONTRIBUTIONS", "SUPPORTING INFORMATION", "KEYWORDS")}
+
+
+def mend_spacing(line):
+    """A line that is one of _SPACED_NAMES but for its spaces, as that
+    name; other lines as they are."""
+    if not line.isupper():
+        return line
+    return _SPACED_NAMES.get(re.sub(r"\s+", "", line), line)
 
 
 def top_level_part(title, part):

@@ -10,10 +10,10 @@ from collections import Counter
 
 if __package__:                 # installed: methodtrace.pdf_text
     from .section_names import (METHODS_LIKE, REFERENCE_TITLES, common_part,
-                                top_level_part, unspace_heading)
+                                mend_spacing, top_level_part, unspace_heading)
 else:                           # python src/pdf_text.py, or imported from src/
     from section_names import (METHODS_LIKE, REFERENCE_TITLES, common_part,
-                               top_level_part, unspace_heading)
+                               mend_spacing, top_level_part, unspace_heading)
 
 
 # pdfium puts this character where a line ended with a hyphen, and joins
@@ -167,13 +167,24 @@ def repeated_test(split):
     return lambda ln: bool(re.fullmatch(r"\d{1,4}", ln.strip())) or _norm(ln) in repeated
 
 
+# Ligatures in the fonts of Royal Society of Chemistry PDFs: private
+# characters without a Unicode meaning ("signi\ue103cant", "a\ue09der")
+LIGATURES = {"\ue103": "fi", "\ue104": "fl", "\ue09d": "ft", "\ue098": "fh"}
+LIGATURE = re.compile("(?<=[A-Za-z])[%s]|[%s](?=[a-z])" % (("".join(LIGATURES),) * 2))
+
+
+def spell_ligatures(text):
+    """LIGATURES beside a letter, spelled out."""
+    return LIGATURE.sub(lambda m: LIGATURES[m.group()], text)
+
+
 def _tidy(ln):
     """A line as pdfium gives it, before lines are joined: zero-width
     spaces (U+200B) and soft hyphens (U+00AD) left out, a soft hyphen at
     the end a line-end break (BREAK, so the word is joined), and the
     hyphens of HYPHENS made "-" (so a word broken at a hyphen U+2010 is
     joined as one broken at "-")."""
-    ln = ln.replace("\u200b", "")
+    ln = spell_ligatures(ln.replace("\u200b", ""))
     if ln.endswith("\u00ad"):
         ln = ln[:-1] + BREAK
     return ln.replace("\u00ad", "").translate(HYPHENS)
@@ -223,7 +234,7 @@ class Vocabulary:
     is part of the word."""
 
     def __init__(self, pages):
-        text = "\n".join(pages)
+        text = spell_ligatures("\n".join(pages))
         clean = re.sub(r"\S*" + BREAK + r"\S*", " ", text)  # drop broken words
         clean = re.sub(r"\S*-\s*[\r\n]+\S*", " ", clean)     # and words broken by a plain hyphen
         self.hyphenated = set()
@@ -271,6 +282,7 @@ def join_break(left, right, vocab):
 
 def resolve_breaks(line, vocab):
     """Resolve the BREAK marks that pdfium put inside a line."""
+    line = spell_ligatures(line)
     while BREAK in line:
         left, right = line.split(BREAK, 1)
         line = join_break(left, right, vocab)
@@ -487,6 +499,9 @@ def split_sentences(text):
     return sentences
 
 
+ABSTRACT_TITLE = re.compile(r"^abstract\s*[.:]?$", re.I)
+
+
 def section_part(title, part, top_level_number):
     """The part of the paper after a heading with this title.
     - Common names start their part ("Methods", "3 | RESULTS").
@@ -496,7 +511,9 @@ def section_part(title, part, top_level_number):
       any common heading) starts the methods part ("Review approach"
       papers; "3 | THE REVIEW" then "3.2 | Search methods"), as in the
       XML reader.
-    - "Summary" (or "Abstract") inside the body keeps the part.
+    - Any other heading after the keywords ends them: "other".
+    - "Summary" (or "Abstract") inside the body keeps the part (on page 1
+      see part_after_heading).
     """
     common = common_part(title)
     if common == "abstract" and part in BODY_PARTS:
@@ -509,6 +526,8 @@ def section_part(title, part, top_level_number):
         return top_level_part(title, part)
     if part in ("unknown", "keywords", "introduction", "other") and METHODS_LIKE.search(unspace_heading(title)):
         return "methods"
+    if part == "keywords" and not re.search(r"[:@]", title):
+        return "other"          # not "Correspondence:", an e-mail address
     return part
 
 
@@ -521,7 +540,7 @@ def flat_lines(pages, repeated, styles, vocab):
     for n, (lines, line_styles) in enumerate(zip(kept, kept_styles), 1):
         for ln, st in zip(lines, line_styles):
             end = BREAK if ln.endswith(BREAK) else ""
-            flat.append((n, resolve_breaks(ln[:-1] if end else ln, vocab) + end))
+            flat.append((n, mend_spacing(resolve_breaks(ln[:-1] if end else ln, vocab)) + end))
             flat_styles.append(st)
     return flat, flat_styles
 
@@ -737,6 +756,9 @@ SHORT_PAPER = 3         # pages
 def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
     """The part after a heading that does not start the reference list
     and is not a numbered list item."""
+    if page == 1 and ABSTRACT_TITLE.match(unspace_heading(title)):
+        # also when pdfium gives the column with the introduction first
+        return "abstract"
     named = common_part(title)
     if (not (new_top and numbered) and named in BODY_PARTS
             and (part == "abstract" or (part == "unknown" and page == 1))
@@ -811,6 +833,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     part_from = 0  # the line where the current part started
     resume_page = None  # the page of that back-matter heading
     resume_section = ""  # the section that heading interrupted
+    over = None  # the part and section that "Abstract" interrupted on page 1
     pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading)
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
@@ -937,6 +960,14 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                             and OPEN_ACCESS.match(title)):
                         part = part_after_heading(title, part, numbered, new_top, i, page,
                                                   part_lines)
+                    if part == "abstract" and before in BODY_PARTS:
+                        # without an introduction before it, the part came
+                        # from a line of the title page ("METHODS ARTICLE")
+                        over = ((before, section_before)
+                                if any(r["part"] == "introduction" for r in out)
+                                else ("unknown", ""))
+                    elif part not in ("abstract", "keywords"):
+                        over = None
                     named = common_part(title)
                     if (named == "back_matter" and before in INTERRUPTED_PARTS
                             and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):
@@ -954,6 +985,10 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                 out.append({"page": page, "part": part, "section": section,
                             "sentence": normalise_hyphens(line), "is_heading": True})
                 continue
+        if over and part in ("abstract", "keywords") and page > 1:
+            # the text that the abstract interrupted on page 1 goes on
+            flush()
+            (part, section), over = over, None
         if resume and part == "back_matter" and page > resume_page:
             # A box of abbreviations or a note set beside the running
             # text ends with its page; the sentence running on from it
@@ -982,7 +1017,10 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
             marks.append((len(buffer), page))
             buffer += line
     flush()
+    end_keywords(out)
     mark_unheaded_abstract(out)
+    mark_structured_abstract(out)
+    out = split_statements(out)
     mark_unheaded_introduction(out)
     mark_table_text(out)
     if (pdf_reading or {}).get("link_citations"):
@@ -1131,6 +1169,93 @@ def mark_unheaded_abstract(rows):
                 or (r["is_heading"] and not is_label_heading(r)) or k > last + ABSTRACT_AFTER_LABEL or r["sentence"].lower().startswith("keywords")):
             break
         r["part"] = "abstract"
+
+
+PROSE_WORDS = 10  # words of a full sentence after the keywords
+FRONT_NOTE = re.compile(r"@|\b(received|accepted|copyright|licen[sc]e|correspond\w+)\b", re.I)
+
+
+def end_keywords(rows):
+    """The running text after the keywords, without a heading (SAGE,
+    Wiley), is not part of them: from the first full sentence after the
+    list on, the rows are "unknown" (then see
+    mark_unheaded_introduction)."""
+    start, prose = None, False
+    for k, r in enumerate(rows):
+        if r["part"] != "keywords":
+            start = None
+            continue
+        if start is None:
+            start, prose = k, False
+        if (k > start + 1 and not r["is_heading"] and r["sentence"][-1:] in ".?!"
+                and len(r["sentence"].split()) >= PROSE_WORDS
+                and not FRONT_NOTE.search(r["sentence"])):
+            prose = True
+        if prose:
+            r["part"] = "unknown"
+            if r["section"] == rows[start]["section"]:
+                r["section"] = ""
+
+
+# Labels of a structured abstract, with a colon, on lines of their own or
+# at the start of a sentence
+STRUCTURED_LABEL = re.compile(
+    r"^(Background|Introduction|Objectives?|Aims?|Purpose|Context|Study Design|Design|Setting|"
+    r"Methods?|Materials? and Methods|Patients and Methods|Results|Findings|Conclusions?|"
+    r"Interpretation|Discussion)\s*:(\s|$)", re.I)
+STRUCTURED_LABELS = 3  # different labels on page 1
+
+
+def mark_structured_abstract(rows):
+    """A structured abstract without an "Abstract" heading that was read
+    as another part ("BACKGROUND:" as the introduction): three or more
+    different labels on page 1, a methods or results label among them.
+    Part "abstract" from the first label to at most ABSTRACT_AFTER_LABEL
+    sentences after the last one, stopping at a heading or the keywords."""
+    page1 = [r for r in rows if r["page"] == 1]
+    if any(r["is_heading"] and r["part"] == "abstract"
+           and common_part(r["sentence"]) == "abstract" for r in page1):
+        return
+    labels, places = set(), []
+    for k, r in enumerate(page1):
+        m = STRUCTURED_LABEL.match(r["sentence"])
+        if m:
+            labels.add(m.group(1).lower().split()[-1].rstrip("s"))
+            places.append(k)
+    if len(labels) < STRUCTURED_LABELS or not labels & {"method", "result"}:
+        return
+    for k in range(places[0], min(len(page1), places[-1] + ABSTRACT_AFTER_LABEL + 1)):
+        r = page1[k]
+        if (r["part"] in ("back_matter", "keywords", "tables_figures", "references")
+                or (r["is_heading"] and k > places[-1])
+                or re.match(r"key\s*words", r["sentence"], re.I)):
+            break
+        r["part"] = "abstract"
+
+
+STATEMENT_LABEL = re.compile(r"^([A-Z][\w’'/,& -]{3,60}?)\s*:\s+(?=\S)")
+
+
+def split_statements(rows):
+    """Statements set as running text under another heading of the back
+    matter ("Acknowledgments ... Data, code, and materials availability:
+    All data ...", Science journals): the label becomes a heading, and
+    the text after it is in its section."""
+    out, name, old = [], None, None
+    for r in rows:
+        if r["is_heading"] or r["section"] != old or r["part"] != "back_matter":
+            name = None
+        old = r["section"]
+        if r["part"] == "back_matter" and not r["is_heading"]:
+            m = STATEMENT_LABEL.match(r["sentence"])
+            if m and common_part(m.group(1)) == "back_matter":
+                name = m.group(1)
+                out.append(dict(r, section=name, sentence=name + ":", is_heading=True))
+                r = dict(r, sentence=r["sentence"][m.end():])
+            if name:
+                r = dict(r, section=name)
+        out.append(r)
+    return out
 
 
 def mark_unheaded_introduction(rows):

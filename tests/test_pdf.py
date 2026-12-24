@@ -1198,5 +1198,104 @@ check("ligatures given as private characters",
       == "significant conflicts, software, financial"
       and spell_ligatures("12 \ue103 34") == "12 \ue103 34")
 
+# A page turned sideways given as one line, and a line-end hyphen after
+# which the text goes on in a table's caption elsewhere on the page
+from pdf_layout import (Line, caption_end, caption_label, is_caption,  # noqa: E402
+                        split_jumps, upright)
+
+
+def boxes(text, x, y, size=10.0, angle=0):
+    """The characters of a line as page_lines makes them, without an index."""
+    out = []
+    for k, ch in enumerate(text):
+        a = x + 5 * k
+        box = (a, y, a + 5, y + size) if angle == 0 else (-y - size, a, -y, a + 5)
+        out.append((ch,) + box + (k,))
+    return out
+
+
+class TextPage:
+    """Stands in for pdfium's text page: every character has one angle."""
+    def __init__(self, angle):
+        self.angle = angle
+
+
+import pdf_layout  # noqa: E402
+_angle = pdf_layout.char_angle
+pdf_layout.char_angle = lambda textpage, k: textpage.angle
+try:
+    texts = lambda parts: ["".join(c[0] for c in p).strip() for p in parts]
+    _side = boxes("Table 2 Studies ", 60, 500, angle=270) + boxes("Study one ", 60, 480, angle=270) \
+        + boxes("Italy", 200, 480, angle=270)
+    check("sideways text given as one line is cut where the next line starts",
+          texts(split_jumps(TextPage(270), _side)) == ["Table 2 Studies", "Study one Italy"],
+          texts(split_jumps(TextPage(270), _side)))
+    _glued = boxes("searched for quali\ufffe", 60, 100) + boxes("Table 2 Studies", 60, 700)
+    check("a line-end hyphen before text higher up the page ends the line",
+          texts(split_jumps(TextPage(0), _glued)) == ["searched for quali\ufffe", "Table 2 Studies"])
+    _next = boxes("searched for quali\ufffe", 60, 100) + boxes("tative studies", 60, 88)
+    check("... but not before the next line", len(split_jumps(TextPage(0), _next)) == 1)
+finally:
+    pdf_layout.char_angle = _angle
+_ln = Line(boxes("Study one", 60, 480, size=8.0, angle=270))
+_ln.angle = 270
+check("the size of a sideways line is its height along the text", upright(_ln).size == 8.0, upright(_ln).size)
+
+
+def at(text, y, size=10.0, x=60):
+    return Line(boxes(text, x, y, size))
+
+
+check("captions with a dash, quotes, a small letter; not a sentence",
+      [bool(caption_label(at(t, 700, size), 10.0)) for t, size in (
+          ("Table 1 - Characteristics of the nurses", 10.0),
+          ("Table 2 \u2018Experience\u2019 items of the survey", 10.0),
+          ("TABLE 1 siRNA sequences", 10.0), ("Table 1 siRNA sequences", 8.0),
+          ("Table. Characteristics of the nurses", 10.0), ("Extended Data Table 2 Cases", 10.0),
+          ("Table 1 siRNA sequences", 10.0), ("Table 1 shows the nurses", 8.0),
+          ("TABLE 1 lists the nurses", 10.0), ("Table 1 and the text", 8.0))]
+      == [True] * 6 + [False] * 4)
+check("eTable and Extended Data Table are tables",
+      [is_caption([at(t, 700)], 0, 10.0) for t in ("eTable 1", "Extended Data Table 2 Cases", "eFigure 2")]
+      == ["table", "table", "figure"])
+_desc = [at("Table 2:", 700, 9.8),
+         at("Average results over fifty made-up runs for each size", 689, 10.0),
+         at("The standard error is given in brackets", 678, 10.0),
+         at("Size", 660, 7.0), at("100", 650, 7.0)]
+check("a description under a table's caption belongs to it when the table follows",
+      caption_end(_desc, 0, 10.0) == 3 and caption_end(_desc[:3], 0, 10.0) < 3,
+      (caption_end(_desc, 0, 10.0), caption_end(_desc[:3], 0, 10.0)))
+
+SIDE_TABLE = [("text", 72, 800, 8, "Made-up et al. Journal (2026) 1:2 Page 5 of 9"),
+              ("raw", "BT /F1 9 Tf 0 1 -1 0 80 60 Tm (Table 2 Summary of the made-up studies) Tj "
+                      "0 1 -1 0 100 60 Tm (Study) Tj 0 1 -1 0 100 200 Tm (Country) Tj "
+                      "0 1 -1 0 100 340 Tm (Method) Tj 0 1 -1 0 120 60 Tm (Doe 2011) Tj "
+                      "0 1 -1 0 120 200 Tm (Italy) Tj 0 1 -1 0 120 340 Tm (Interviews) Tj "
+                      "0 1 -1 0 140 60 Tm (Roe 2012) Tj 0 1 -1 0 140 200 Tm (Spain) Tj "
+                      "0 1 -1 0 140 340 Tm (Diaries) Tj ET")]
+SIDE_LIST = [("raw", f"BT /F2 9 Tf 0 1 -1 0 {x} 60 Tm ({t}) Tj ET") for x, t in
+             ((100, "FUNDING"), (120, "Describe sources of funding for the review. Page 17"))]
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "side.pdf"
+    page1 = [("text", 72, 760 - 14 * i, 10, "This line gives the running text its size and its font here.")
+             for i in range(8)]
+    make_layout_pdf(pdf, [page1, SIDE_TABLE, SIDE_LIST])
+    tables = []
+    rows = extract_sentences(pdf, tables=tables)
+    check("a table on a sideways page has its cells",
+          tables and [c["text"] for c in tables[0]["cells"]]
+          == ["Study", "Country", "Method", "Doe 2011", "Italy", "Interviews", "Roe 2012", "Spain", "Diaries"],
+          tables)
+    check("a word of a checklist on a sideways page is no heading",
+          not any(r["is_heading"] for r in rows if r["page"] == 3), rows)
+
+from pdf_text import table_rows, Vocabulary  # noqa: E402
+_cells = [dict(row=1, col=1, col_span=1, row_span=1, role="body", text="qual\u00adity\u200b of life",
+               header="", row_label="")]
+_got = table_rows([dict(kind="table", label="Table 1", caption="Table 1 Out\u00adcomes", page=1,
+                        cells=_cells)], Vocabulary([""]))
+check("soft hyphens and zero-width spaces are left out of cells and captions",
+      _got[0]["cells"][0]["text"] == "quality of life" and _got[0]["caption"] == "Table 1 Outcomes", _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

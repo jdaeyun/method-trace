@@ -66,7 +66,8 @@ into sentences with page numbers.
   one broken at "-". Development PDFs (2023 sample): no cell changed;
   broken words joined as they should be. A heading whose first
   line now ends with "-" is no longer joined with its second line
-  (join_heading_lines never joins after a line-end hyphen).
+  (join_heading_lines never joins after a line-end hyphen). Captions,
+  cells and figure text are tidied the same way (`tidy_float`).
 - Ligatures (`LIGATURES`): the fonts of Royal Society of Chemistry PDFs
   give fi, fl, ft and fh as private characters ("signi\ue103cant");
   beside a letter they are spelled out.
@@ -176,7 +177,15 @@ unknown before the first heading that sets a part (see `section_part`):
   Captions ("Table N", "Figure N", "Fig. N" + ".", ":", "|", capital,
   "continued" or line end, at the start of a block; "Table 1 shows"
   is not one; N may be a Roman numeral, "Table I", or carry a letter,
-  "Table e1", "eTable 2"). A caption goes on over the next close lines
+  "Table e1", "eTable 2"). Also captions (`caption_label`): a title
+  after a dash or in quotes ("Table 1 - Characteristics"); one starting
+  with a small letter or a number ("TABLE 1 siRNA sequences") when the
+  label is in capitals or in another size than the running text, and
+  not before a word that goes on a sentence ("shows", "and";
+  `LOOSE_CAPTION`); "Table. Characteristics" without a number;
+  "Extended Data Table 2". Under a table's caption, lines in the size of
+  the running text are its description when smaller type, the table,
+  follows close below (PMC author manuscripts, `caption_end`). A caption goes on over the next close lines
   of its size: their boxes may overlap by up to 30% of the size
   (`OVERLAP`; before, such a caption ended after its label and its
   title became the table's first header row), and a line with a gap
@@ -217,7 +226,7 @@ unknown before the first heading that sets a part (see `section_part`):
   one of the first or last 3 lines of the page (the page number); inside
   the page such a number is a cell (`PAGE_EDGE`). Rows: part
   tables_figures, section = caption's first line, so cited figures
-  are kept as in XML. About 0.3 s per PDF.
+  are kept as in XML.
 - Lines that turn (pdf_layout `split_turns`): on a
   page turned sideways (a landscape table) pdfium can join the
   running header, set across the page, and the first line of the
@@ -229,6 +238,19 @@ unknown before the first heading that sets a part (see `section_part`):
   papers from other fields (stress test); on the check sets no
   cell changed (the context of two unannotated papers lost a
   header or a side note).
+- Lines pdfium does not end (`split_jumps`). After a line-end hyphen
+  (U+FFFE) pdfium goes on in the same line wherever the next text is:
+  the last line of a column can run on into a table's caption at the
+  top of the page. Such a line is cut after the hyphen when the text
+  goes on higher up, or more than `JUMP` (2) heights further down. On a
+  page turned sideways pdfium can give a whole table as one line: it is
+  cut wherever the next character is on another line.
+- Sideways text (`Line.angle` 90 or 270, `upright`): the size of a line
+  is its height along the text, and the rules for captions and running
+  text look at the lines in that frame. A sideways table is not ended by
+  a line that looks like running text or a numbered heading, and no
+  sideways line is a heading or starts the back matter (a PRISMA
+  checklist has a row "Funding").
 - Run-in headings (pdf_layout `split_run_in`): a line
   that starts with a capital, has "." or ":" within 60 characters
   and after at most 6 words, with the letters before it in one font

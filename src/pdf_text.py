@@ -612,8 +612,10 @@ def starts_section(line, next_line, page, style, numbered, buffer, styled, n_pag
     """Whether a line is a heading, and whether it starts the reference
     list (is_refs). refs_ok: "References" may do so on this page too,
     in the first half of the paper."""
-    if style.get("rest"):
-        return False, False     # the text after a run-in heading
+    if style.get("rest") or style.get("sideways"):
+        # the text after a run-in heading; a page turned sideways holds a
+        # table or a checklist, whose words are not the paper's headings
+        return False, False
     if style.get("run_in") and style.get("styled") is False:
         # split off in the running text's font ("We searched MEDLINE.",
         # then an italic sentence): a sentence, not a run-in heading
@@ -866,7 +868,8 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     for i, (page, line) in enumerate(flat):
         next_line = flat[i + 1][1] if i + 1 < len(flat) else None
         if in_references:
-            statement = back_matter_after_references(line)
+            sideways = flat_styles[i].get("sideways")
+            statement = None if sideways else back_matter_after_references(line)
             if statement:
                 # a statement after the reference list ("Competing
                 # interests: ...", "Acknowledgments Funding: ..."): the
@@ -880,7 +883,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
                     continue
                 buffer, marks = line, [(0, page)]
                 continue
-            if LATE_METHODS.match(line.strip()):
+            if LATE_METHODS.match(line.strip()) and not sideways:
                 flush()
                 in_references, part, section = False, "methods", normalise_hyphens(line)
                 part_from = i
@@ -1061,6 +1064,12 @@ def add_link_citations(path, out):
 TABLE_NUMBER_LABEL = re.compile(r"^(?:e?Table|TABLE)\s*((?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))")
 
 
+def tidy_float(text, vocab):
+    """The text of a caption, a cell or a figure's line as the running
+    text: _tidy, and line-end hyphens resolved."""
+    return normalise_hyphens(resolve_breaks(_tidy(text), vocab).replace(BREAK, "-"))
+
+
 def table_rows(floats, vocab):
     """The tables found by layout with their cells (pdf_layout,
     table_grid): dicts with table (the caption's first line), page,
@@ -1068,7 +1077,7 @@ def table_rows(floats, vocab):
     part of a table ("Table 2 (continued)") without its own header gets
     the header of the first part (table_grid.continue_table)."""
     def tidy(text):
-        return normalise_hyphens(resolve_breaks(text, vocab).replace(BREAK, "-"))
+        return tidy_float(text, vocab)
     try:
         from .table_grid import continue_table
     except ImportError:
@@ -1478,8 +1487,8 @@ def float_rows(floats, vocab, table_cells=None):
     rows = []
     tables = iter(table_cells) if table_cells is not None else None
     for fl in floats:
-        section = normalise_hyphens(resolve_breaks(fl["label"], vocab).replace(BREAK, "-"))
-        caption = normalise_hyphens(resolve_breaks(fl["caption"], vocab).replace(BREAK, "-"))
+        section = tidy_float(fl["label"], vocab)
+        caption = tidy_float(fl["caption"], vocab)
         texts = [(s, False, {}) for _, s in split_sentences(caption)]
         cells = next(tables) if tables is not None and fl["kind"] == "table" else None
         table = section if fl["kind"] == "table" else ""
@@ -1493,7 +1502,7 @@ def float_rows(floats, vocab, table_cells=None):
                           if u["role"] == "note" else [(u["text"], True, where)])
         else:
             in_table = fl["kind"] == "table" and bool(fl.get("cells"))
-            texts += [(normalise_hyphens(resolve_breaks(t, vocab).replace(BREAK, "-")), in_table,
+            texts += [(tidy_float(t, vocab), in_table,
                        {"table": table})
                       for t in fl["lines"]]
         rows += [{"page": fl["page"], "part": "tables_figures", "section": section,

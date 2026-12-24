@@ -18,7 +18,20 @@ versions.
     statements after it are read;
   - a heading over several columns heads all of them: from the ColSpan of
     a tagged PDF, or from the short rule under it; a rule over all
-    columns but the first no longer ends the header.
+    columns but the first no longer ends the header;
+  - text that pdfium gives as one line although it is not is cut: a table
+    on a page turned sideways, and the last line of a column that runs on
+    into a caption after a line-end hyphen;
+  - a sideways table is not ended by long cells that look like running
+    text, and a word on a sideways page is no heading;
+  - more captions are found: "Table 1 - ...", a title in quotes or
+    starting with a small letter or a number, "Table." without a number,
+    "Extended Data Table 2"; a description in the size of the running
+    text under a caption belongs to it;
+  - a table without a caption that continues one takes its cells from the
+    tags of a tagged PDF too;
+  - soft hyphens and zero-width spaces are left out of cells and
+    captions, and a word broken at a line end in a tagged cell is joined.
 - Tables (XML and PDF): a row without a first-column cell takes the row
   label of the row above it (`tables.csv`, `table_text: cells`).
 - `batch --jobs N` reads N papers at a time, each in its own process. The

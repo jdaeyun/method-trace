@@ -562,6 +562,22 @@ all off by default).
   (`mark_structured_abstract`; "BACKGROUND:" as the introduction): three
   or more different labels with a colon on page 1, a methods or results
   label among them.
+- Letter size on page 1 (`SIZED_LINE`, `close_size`): before any part,
+  a line of 15 letters or more in another size than the line before
+  (more than 6%) starts a new sentence, so the title, the authors and the
+  abstract are not read as one. The size stays on the row until the
+  abstract is marked. The space between lines is no such sign (it also
+  changes inside abstracts), nor the font (italic words).
+- An abstract with no heading and no labels (`mark_plain_abstract`), only
+  in a paper where no abstract was found, on page 1. Either the text
+  after the word "Abstract" inside a line, up to the keywords, the
+  introduction or a heading numbered 1 (`abstract_from_word`). Or the
+  first block of one letter size with at least 3 full sentences
+  (`abstract_from_block`) that is followed by one of these, or that has
+  another size than the running text and stands before it. Another
+  heading ("Case report") is no sign of an abstract: letters and
+  editorials start with text and such a heading. Never more than 600
+  words.
 - The end of the abstract (`end_abstract`): when no heading after it has
   a known name, the abstract would go on into the paper. It ends at the
   first heading after its keywords, or, when it reaches a third page

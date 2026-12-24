@@ -44,10 +44,10 @@ Shares per paper (median and mean over papers), then pooled over words.
 | measure | what it is | median | mean |
 |---|---|---|---|
 | body_recall | running text of the XML found in the PDF text | 0.997 | 0.972 |
-| body_precision | running text of the PDF found in the XML text | 0.980 | 0.963 |
-| sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.968 |
+| body_precision | running text of the PDF found in the XML text | 0.980 | 0.961 |
+| sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.978 |
 | headings_found | XML section headings that are PDF headings too | 0.941 | 0.870 |
-| part_agreement | words found in both with the same part | 0.925 | 0.814 |
+| part_agreement | words found in both with the same part | 0.933 | 0.820 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
@@ -80,7 +80,7 @@ disagreement is about where a part starts and ends:
   whose Methods heading is missed, or has an unusual name, keep the
   Methods text in the part before it.
 - By publisher the shares vary widely: part_agreement has a median of
-  0.94 for Frontiers papers, 0.93 for Elsevier and Wiley and 0.46 for
+  0.96 for Wiley papers, 0.95 for Frontiers, 0.94 for Elsevier and 0.46 for
   the 24 papers of one weekly report journal, whose sections have no
   common names. Run `structure_vs_xml.py` with `--by` (a CSV with a
   publisher column) or `--pdf-group producer` to see your own papers'
@@ -91,12 +91,12 @@ disagreement is about where a part starts and ends:
 | measure | count | share |
 |---|---|---|
 | XML tables found in the PDF (by caption number) | 1643 of 1662 | 99% |
-| XML body cells with the same text in a PDF cell of that table | 94016 of 108670 | 87% |
-| ... with the same column heading and row label too | 64578 | 59% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 6940 | 6% |
-| PDF body cells that are no XML cell of that table | 10652 of 111617 | 10% |
-| Minus before a number, lost in the PDF cell with the same text | 39 of 3828 | 1% |
-| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3742 | 0% |
+| XML body cells with the same text in a PDF cell of that table | 95270 of 108670 | 88% |
+| ... with the same column heading and row label too | 66464 | 61% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 5663 | 5% |
+| PDF body cells that are no XML cell of that table | 9166 of 111627 | 8% |
+| Minus before a number, lost in the PDF cell with the same text | 38 of 3876 | 1% |
+| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3779 | 0% |
 
 The comparison of texts leaves out signs, so lost signs are counted on
 their own. Most signs that have no Unicode value in a PDF are read from

@@ -34,6 +34,18 @@ versions.
     captions, and a word broken at a line end in a tagged cell is joined.
 - Tables (XML and PDF): a row without a first-column cell takes the row
   label of the row above it (`tables.csv`, `table_text: cells`).
+- PDF: an abstract without a heading and without labels is found on page 1
+  when keywords, the introduction or a heading numbered 1 follow it, or
+  when it is set in another letter size than the running text (Nature
+  journals, ACS, MDPI, Hindawi and others). There, a change of the letter
+  size also parts the title and the authors from the abstract. (December
+  2026)
+- PDF tables: the notes under a table are no longer read as its rows. They
+  are the last lines under the rule that closes the table, or in smaller
+  letters, or, in a tagged PDF, without a tag of the table; such a table
+  now keeps its tagged cells. (December 2026)
+- PDF tables: words of a cell of a tagged table are no longer joined when
+  the space between them has no tag. (December 2026)
 - PDF: an abstract that went on into the paper, because the headings after
   it have names the rules do not know, ends at the first heading after its
   keywords, or at the last heading before the third page it reaches; the

@@ -779,8 +779,11 @@ def entry_applies(paper, i, item, sec, heading, profile, listed):
     the entry holds. Used for the item's own row and for the other items
     named in the sentence, so both follow the same conditions."""
     sent = paper.texts[i]
-    # the item's own pattern first: it rules out most sentences, and the
-    # order of the conditions does not change the result
+    # the part first (no search needed), then the item's own pattern: they
+    # rule out most sentences, and the order of the conditions does not
+    # change the result
+    if not in_parts(item, paper, i):
+        return False
     if not rx(item["pattern"], item.get("case_sensitive", False)).search(sent) and \
             not (item.get("pattern_if_listed") and item["name"] in listed
                  and rx(item["pattern_if_listed"],

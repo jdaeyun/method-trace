@@ -10,6 +10,7 @@ the links, and the QC numbers come from the same text pages.
 """
 import contextlib
 import ctypes
+import itertools
 
 
 class PageChars:
@@ -26,10 +27,18 @@ class PageChars:
         self.n = n = textpage.count_chars()
         self.text = textpage.get_text_range()
         page, code, error = textpage.raw, raw.FPDFText_GetUnicode, raw.FPDFText_HasUnicodeMapError
-        self.codes = [code(page, k) for k in range(n)]
-        self.unmapped = {k for k in range(n) if error(page, k)}
+        self.codes = list(map(code, itertools.repeat(page, n), range(n)))
+        self.unmapped = {k for k, e in enumerate(map(error, itertools.repeat(page, n), range(n))) if e}
         self._objects = None
         self._mcids = None
+
+    def object_at(self, k):
+        """objects[k], without asking for the whole page."""
+        if self._objects is not None:
+            return self._objects[k]
+        import pypdfium2.raw as raw
+        obj = raw.FPDFText_GetTextObject(self.textpage.raw, k)
+        return ctypes.addressof(obj.contents) if obj else 0
 
     @property
     def objects(self):
@@ -97,6 +106,8 @@ class PdfDoc:
                 from .pdf_signs import page_signs
             except ImportError:
                 from pdf_signs import page_signs
+            if self.tagged:     # the marks need the objects of every character
+                self.chars(n).objects
             self._signs[n] = page_signs(self.chars(n), lambda: self._font_tables(n))
         return self._signs[n]
 

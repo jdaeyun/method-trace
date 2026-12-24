@@ -3,6 +3,7 @@ pdf_layout) and the XML reader (xml_text): the common heading names and
 the part each starts, methods-like headings, and letter-spaced headings.
 Standard library only, so the readers import it without importing each
 other."""
+import functools
 import re
 
 REFERENCE_TITLES = re.compile(
@@ -81,6 +82,7 @@ ANALYSIS_LIKE = re.compile(r"\b(synthes[ie]s|analys[ie]s)\b", re.I)
 _SPACED_WORD = re.compile(r"^[A-Z](?: [A-Z])*$")
 
 
+@functools.lru_cache(maxsize=4096)
 def unspace_heading(line):
     """Join letter-spaced all-caps headings ("A B S T R A C T" -> "ABSTRACT";
     words are split by two or more spaces). Other lines are returned
@@ -127,6 +129,7 @@ def top_level_part(title, part):
     return "other"
 
 
+@functools.lru_cache(maxsize=4096)
 def common_part(title):
     """The part a common heading title starts, or None."""
     m = COMMON_TITLES.match(unspace_heading(title))

@@ -124,7 +124,7 @@ def glyph_numbers(chars):
         return {}
     fonts, of_object = {}, {}
     for k in sorted(chars.unmapped):
-        obj = chars.objects[k]
+        obj = chars.object_at(k)
         if not obj:
             continue
         if obj not in of_object:    # one text object has one font
@@ -148,13 +148,12 @@ def page_signs(chars, tables_of):
     an unreadable character of a SIGNS font."""
     import pypdfium2.raw as raw
     signs, tables, fonts = glyph_numbers(chars), None, {}
-    for k, code in enumerate(chars.codes):
+    unmapped = chars.unmapped
+    for k in [k for k, code in enumerate(chars.codes) if code in _MISREAD_CODES or k in unmapped]:
         if k in signs:
             continue
-        unread = k in chars.unmapped
-        if not unread and code not in _MISREAD_CODES:
-            continue
-        obj = chars.objects[k]
+        code, unread = chars.codes[k], k in unmapped
+        obj = chars.object_at(k)
         if obj not in fonts:    # one text object has one font
             fonts[obj] = _font_name(chars.textpage, k, raw)
         font = fonts[obj]

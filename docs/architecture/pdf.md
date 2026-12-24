@@ -14,7 +14,9 @@ the links (`pdf_links.read_links`) and the QC text checks
 text page, characters (`PageChars`: pdfium's text, the code of each
 character, which have no Unicode value, and the text object of each) and
 lines (`pdf_layout.page_lines`) are read once and shared: a call to
-pdfium for each character is what reading a PDF spends most time on; asked with `quality={}`, it also returns the text checks,
+pdfium for each character is what reading a PDF spends most time on
+(the text object of a character is asked for only where it is needed,
+in an untagged PDF: `object_at`); asked with `quality={}`, it also returns the text checks,
 which batch puts in papers.csv instead of opening the PDF again. The
 shared Line objects are not changed after `page_lines`, so sharing
 them does not change the output. The readers open the PDF with

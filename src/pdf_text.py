@@ -4,6 +4,7 @@ The rules are simple and deterministic. They do not use OCR, so pages
 without a text layer give no sentences. Section names are a guess based
 on short lines that look like headings.
 """
+import functools
 import hashlib
 import re
 from collections import Counter
@@ -125,14 +126,15 @@ HYPHENS = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2212": "-"})
 
 
 def normalise_hyphens(text):
-    return text.translate(HYPHENS)
+    return text if text.isascii() else text.translate(HYPHENS)
 
 
 def _norm(line):
     """The line in small letters, with # for each number and without a
     page number at either end (left on even pages, right on odd ones)."""
     text = re.sub(r"\d+", "#", _tidy(line.strip()).lower())
-    if len(text.split()) >= 4 and sum(c.isalpha() for c in text) >= 4:
+    if ("#" in (text[:1], text[-1:]) and len(text.split()) >= 4
+            and sum(c.isalpha() for c in text) >= 4):
         text = re.sub(r"^# ?\|? |[ |]+#$", "", text)
     return text
 
@@ -182,6 +184,8 @@ LIGATURE = re.compile("(?<=[A-Za-z])[%s]|[%s](?=[a-z])" % (("".join(LIGATURES),)
 
 def spell_ligatures(text):
     """LIGATURES beside a letter, spelled out."""
+    if text.isascii():
+        return text
     return LIGATURE.sub(lambda m: LIGATURES[m.group()], text)
 
 
@@ -191,6 +195,8 @@ def _tidy(ln):
     the end a line-end break (BREAK, so the word is joined), and the
     hyphens of HYPHENS made "-" (so a word broken at a hyphen U+2010 is
     joined as one broken at "-")."""
+    if ln.isascii():        # most lines: nothing to do
+        return ln
     ln = spell_ligatures(ln.replace("\u200b", ""))
     if ln.endswith("\u00ad"):
         ln = ln[:-1] + BREAK
@@ -456,6 +462,8 @@ def in_open_bracket(segment):
     Pty Ltd. Version 12)", "[e.g. Smith et al. 2020]"). The limit keeps
     a bracket that is never closed from joining many sentences. (v0.38)"""
     for opening, closing in ("()", "[]"):
+        if opening not in segment:
+            continue
         depth, last_open = 0, -1
         for idx, ch in enumerate(segment):
             if ch == opening:
@@ -1756,7 +1764,9 @@ def read_pages_and_floats(path, pdf_reading=None):
 
     def repeated_of(split):
         found["set"] = repeated_lines(split)
-        return lambda ln: bool(re.fullmatch(r"\d{1,4}", ln)) or _norm(ln) in found["set"]
+        # kept for each line: find_floats asks for the same lines again and again
+        return functools.lru_cache(maxsize=None)(
+            lambda ln: bool(re.fullmatch(r"\d{1,4}", ln)) or _norm(ln) in found["set"])
 
     def heading_text(text):
         m = NUMBERED.match(text)

@@ -88,13 +88,12 @@ class Line:
         self.artifact = 0.0    # share of its letters marked /Artifact (page_lines)
         self.run_in_head = False
         self.run_in_rest = False
-        self.text = "".join(c[0] for c in chars).strip()
-        heights = sorted(round(c[4] - c[2], 1) for c in chars if not c[0].isspace())
-        self.size = heights[len(heights) // 2] if heights else 0.0
-        self.left = min(c[1] for c in chars)
-        self.right = max(c[3] for c in chars)
-        self.bottom = min(c[2] for c in chars)
-        self.top = max(c[4] for c in chars)
+        letters, lefts, bottoms, rights, tops, _ = zip(*chars)
+        self.text = "".join(letters).strip()
+        heights = sorted([t - b for ch, b, t in zip(letters, bottoms, tops) if not ch.isspace()])
+        self.size = round(heights[len(heights) // 2], 1) if heights else 0.0
+        self.left, self.right = min(lefts), max(rights)
+        self.bottom, self.top = min(bottoms), max(tops)
         self.blocks = self._blocks()
 
     def _blocks(self):
@@ -110,18 +109,18 @@ class Line:
         size = max(self.size, 1.0)
         gap = GAP if gap is None else gap
         gaps, last, last_k = [], None, None  # gaps: (width, index of the char after it)
-        first = None
-        for k, c in enumerate(self.chars):
-            if c[0].isspace():
+        first, space, back = None, 0.2 * size, 0.5 * size
+        for k, (ch, left, _, right, _, _) in enumerate(self.chars):
+            if ch.isspace():
                 continue
-            if first is None:
+            if last is None:
                 first = k
-            if last is not None and c[1] - last > 0.2 * size:
-                gaps.append((c[1] - last, k, last_k))  # a space between words (or cells)
-            elif table and last is not None and c[3] < last - 0.5 * size:
+            elif left - last > space:
+                gaps.append((left - last, k, last_k))  # a space between words (or cells)
+            elif table and right < last - back:
                 # back to the left: another cell (pdfium's order on a turned page)
                 gaps.append((WIDE_GAP * size + 1, k, last_k))
-            last, last_k = c[3], k
+            last, last_k = right, k
         if first is None:
             return [(0, len(self.chars) - 1)] if self.chars else []
         if not gaps:
@@ -310,10 +309,12 @@ def split_turns(textpage, chars):
     page) in one line, and a caption that does not start its line is not
     found. Only a line whose first and last characters turn differently
     is looked at."""
-    marked = [k for k, c in enumerate(chars) if c[5] >= 0 and not c[0].isspace()]
-    if len(marked) < 2 or char_angle(textpage, chars[marked[0]][5]) == \
-            char_angle(textpage, chars[marked[-1]][5]):
+    def ink(c):
+        return c[5] >= 0 and not c[0].isspace()
+    first, last = next(filter(ink, chars), None), next(filter(ink, reversed(chars)), None)
+    if first is last or char_angle(textpage, first[5]) == char_angle(textpage, last[5]):
         return [chars]
+    marked = [k for k, c in enumerate(chars) if ink(c)]
     pieces, start, last = [], 0, None
     for k in marked:
         a = char_angle(textpage, chars[k][5])
@@ -458,6 +459,7 @@ def line_angle(textpage, line):
 # and is at most SUP_HEIGHT x that height tall is raised.
 SUP_RAISE = 0.25
 SUP_HEIGHT = 0.85
+FONT_NAME = 128     # characters of a font's name read at once
 SUPERSCRIPT_DIGITS = str.maketrans("0123456789", "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
 
 
@@ -482,14 +484,16 @@ def superscript_text(line):
 
 
 def char_font(textpage, index):
+    """The font name of character index, or None."""
     import pypdfium2.raw as raw
-    flags = ctypes.c_int()
-    # the length first (0: no font), so a long name is not cut short
-    size = raw.FPDFText_GetFontInfo(textpage.raw, index, None, 0, ctypes.byref(flags))
+    flags, buf = ctypes.c_int(), ctypes.create_string_buffer(FONT_NAME)
+    # gives the length of the name (0: no font), and the name if it fits
+    size = raw.FPDFText_GetFontInfo(textpage.raw, index, buf, FONT_NAME, ctypes.byref(flags))
     if not size:
         return None
-    buf = ctypes.create_string_buffer(size)
-    raw.FPDFText_GetFontInfo(textpage.raw, index, buf, size, ctypes.byref(flags))
+    if size > FONT_NAME:        # a longer name is not cut short
+        buf = ctypes.create_string_buffer(size)
+        raw.FPDFText_GetFontInfo(textpage.raw, index, buf, size, ctypes.byref(flags))
     return buf.value.decode("latin-1")
 
 
@@ -1747,6 +1751,8 @@ ARTIFACT_DOC = 0.25    # marks not used in a PDF with more of its letters marked
 
 def artifact_share(all_lines):
     """The share of a PDF's letters marked /Artifact."""
+    if not any(ln.artifact for lines in all_lines for ln in lines):
+        return 0.0
     marked = total = 0
     for lines in all_lines:
         for ln in lines:

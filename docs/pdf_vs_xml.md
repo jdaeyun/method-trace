@@ -47,7 +47,7 @@ Shares per paper (median and mean over papers), then pooled over words.
 | body_precision | running text of the PDF found in the XML text | 0.980 | 0.963 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.968 |
 | headings_found | XML section headings that are PDF headings too | 0.941 | 0.870 |
-| part_agreement | words found in both with the same part | 0.925 | 0.810 |
+| part_agreement | words found in both with the same part | 0.925 | 0.814 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|

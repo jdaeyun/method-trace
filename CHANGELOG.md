@@ -34,6 +34,10 @@ versions.
     captions, and a word broken at a line end in a tagged cell is joined.
 - Tables (XML and PDF): a row without a first-column cell takes the row
   label of the row above it (`tables.csv`, `table_text: cells`).
+- PDF: an abstract that went on into the paper, because the headings after
+  it have names the rules do not know, ends at the first heading after its
+  keywords, or at the last heading before the third page it reaches; the
+  text after it is part "other". (December 2026)
 - `batch --jobs N` reads N papers at a time, each in its own process. The
   output files are the same as without it. (December 2026)
 - Reading PDFs is faster: the characters of a page are asked from pdfium

@@ -1023,6 +1023,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     end_keywords(out)
     mark_unheaded_abstract(out)
     mark_structured_abstract(out)
+    end_abstract(out)
     out = split_statements(out)
     mark_unheaded_introduction(out)
     mark_table_text(out)
@@ -1240,6 +1241,46 @@ def mark_structured_abstract(rows):
                 or re.match(r"key\s*words", r["sentence"], re.I)):
             break
         r["part"] = "abstract"
+
+
+KEYWORDS_ROW = re.compile(r"key\s*words?\b", re.I)
+ABSTRACT_PAGES = 2  # an abstract ends on the page it starts on or the next
+
+
+def end_abstract(rows):
+    """End an abstract that goes on into the paper because the headings
+    after it have names we do not know ("Definition of the disease"):
+    at the first heading after its keywords, or where it reaches a third
+    page (ABSTRACT_PAGES), at the last heading before that. The rest,
+    up to the next part of the text, is "other". Notes and keywords
+    inside the abstract do not end it; a second abstract further on in
+    the paper is left alone."""
+    start = next((k for k, r in enumerate(rows) if r["part"] == "abstract"), None)
+    if start is None:
+        return
+    keywords, heading, cut = False, None, None
+    for k in range(start + 1, len(rows)):
+        r = rows[k]
+        if r["part"] in ("back_matter", "keywords", "tables_figures"):
+            continue
+        if r["part"] != "abstract":
+            return
+        if r["is_heading"] and not KEYWORDS_ROW.match(r["sentence"]):
+            if keywords:
+                cut = k
+                break
+            if not is_label_heading(r) and common_part(r["sentence"]) != "abstract":
+                heading = k
+        keywords = keywords or bool(KEYWORDS_ROW.match(r["sentence"]))
+        if r["page"] >= rows[start]["page"] + ABSTRACT_PAGES:
+            cut = heading or k
+            break
+    if cut is not None:
+        for r in rows[cut:]:
+            if r["part"] == "abstract":
+                r["part"] = "other"
+            elif r["part"] not in ("back_matter", "keywords", "tables_figures"):
+                break
 
 
 STATEMENT_LABEL = re.compile(r"^([A-Z][\w’'/,& -]{3,60}?)\s*:\s+(?=\S)")

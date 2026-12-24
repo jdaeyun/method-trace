@@ -562,6 +562,16 @@ all off by default).
   (`mark_structured_abstract`; "BACKGROUND:" as the introduction): three
   or more different labels with a colon on page 1, a methods or results
   label among them.
+- The end of the abstract (`end_abstract`): when no heading after it has
+  a known name, the abstract would go on into the paper. It ends at the
+  first heading after its keywords, or, when it reaches a third page
+  (`ABSTRACT_PAGES`), at the last heading before that page; the text
+  after it is part other. Back matter, keywords and tables between its
+  lines do not end it, and a second abstract further on is left alone.
+  Tried and not used: labels with a period, or alone on their line, in
+  `mark_structured_abstract` (no paper read differently), and up to 8
+  sentences after a "Conclusions" label (more text of the introduction
+  than of the abstract came in).
 - Statements set as running text under another heading of the back
   matter (`split_statements`; Science journals: "Acknowledgments ...
   Data, code, and materials availability: All data ..."): a sentence

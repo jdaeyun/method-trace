@@ -1168,6 +1168,28 @@ _st = [_row("Background: Sleep is short.", "introduction"), _row("Purpose: To as
 mark_structured_abstract(_st)
 check("two labels are not a structured abstract", {r["part"] for r in _st} == {"introduction"}, _st)
 
+from pdf_text import end_abstract  # noqa: E402
+_ab = [_row("Summary", "abstract", True), _row("Pain is long.", "abstract"),
+       _row("Methods:", "abstract", True), _row("We read papers.", "abstract"),
+       _row("Keywords.", "abstract", True), _row("pain, care", "abstract"),
+       _row("Definition of pain", "abstract", True), _row("Pain is a feeling.", "abstract"),
+       _row("Methods", "methods", True, 2), _row("Abstract", "abstract", True, 9)]
+end_abstract(_ab)
+check("an abstract ends at the first heading after its keywords; a later one is left alone",
+      [r["part"] for r in _ab] == ["abstract"] * 6 + ["other"] * 2 + ["methods", "abstract"], _ab)
+_ab = [_row("Abstract", "abstract", True), _row("Pain is long.", "abstract"),
+       _row("Funding", "back_matter", True), _row("None.", "back_matter"),
+       _row("It hurts.", "abstract", page=2), _row("Kinds of pain", "abstract", True, 2),
+       _row("There are two.", "abstract", page=2), _row("The first is short.", "abstract", page=3)]
+end_abstract(_ab)
+check("an abstract that reaches a third page ends at the heading before it",
+      [r["part"] for r in _ab] == ["abstract"] * 2 + ["back_matter"] * 2 + ["abstract"] + ["other"] * 3, _ab)
+_ab = [_row("Abstract", "abstract", True), _row("Background:", "abstract", True),
+       _row("Pain is long.", "abstract"), _row("Conclusions:", "abstract", True, 2),
+       _row("It hurts.", "abstract", page=2)]
+end_abstract(_ab)
+check("an abstract of two pages stays whole", {r["part"] for r in _ab} == {"abstract"}, _ab)
+
 _ack = [_row("Acknowledgments", "back_matter", True, 9, "Acknowledgments"),
         _row("We thank the nurses.", "back_matter", page=9, section="Acknowledgments"),
         _row("Data, code, and materials availability: All code is on our site.", "back_matter", page=9,

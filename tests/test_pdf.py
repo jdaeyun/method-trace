@@ -253,6 +253,15 @@ with tempfile.TemporaryDirectory() as tmp:
           parts.get("IPW, inverse probability weighting, as defined by the authors of the "
                     "method.[12]") == "back_matter"
           and parts.get("The outcome was death within one year.") == "methods", parts)
+    # ... also when it is short (it was taken as a heading)
+    make_pdf(cpdf, [["Introduction", "Reviews use many tools.", "Methods", "We used a cohort.",
+                     "Abbreviations", "IPW inverse probability weighting.[12]"],
+                    ["The outcome was death within one year.", "Results",
+                     "We found twelve deaths."]])
+    parts = {x["sentence"]: x["part"] for x in extract_sentences(cpdf)}
+    check("a short line ending in '.[12]' is no heading",
+          parts.get("IPW inverse probability weighting.[12]") == "back_matter"
+          and parts.get("The outcome was death within one year.") == "methods", parts)
 # No "Introduction" heading (stress test, December 2026): with a Methods
 # heading somewhere, the unknown text before the first body part is the
 # introduction; without one it stays unknown (it may be a Methods section

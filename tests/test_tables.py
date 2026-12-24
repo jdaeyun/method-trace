@@ -727,8 +727,7 @@ for _k, _name in enumerate(("Alpha", "Beta", "Gamma", "Delta", "Eta")):
               piece(str(40 + _k), 250, 670 - 12 * _k)]
 _cells = build(_rows, fills=[(45, 686, 280, 712, BLUE)])
 check("a header on a coloured band ends where the colour ends",
-      {c["row"] for c in _cells if c["role"] == "header"} == {1, 2}
-      or grid(_cells)[(1, 2)]["text"] == "Homes (n)" and grid(_cells)[(2, 1)]["role"] == "body", heads(_cells))
+      heads(_cells) == [(1, 1, 1, "Town (name)"), (1, 2, 1, "Homes (n)"), (1, 3, 1, "Visits (n)")], heads(_cells))
 _cells = build(_rows, fills=[(45, 610, 280, 712, BLUE)])
 check("a colour behind the whole table tells nothing", heads(_cells) == heads(build(_rows)), heads(_cells))
 
@@ -788,6 +787,14 @@ _g = grid(_cells)
 check("a label halfway between its rows is one cell over them",
       _g[(2, 1)]["text"] == "Sex" and _g[(2, 1)]["row_span"] == 2
       and [_g[(r, 3)]["row_label"].split()[0] for r in (2, 3, 4)] == ["Sex", "Sex", "Age"], shape(_cells))
+# ... also when the table has one column of values only
+_rows = [p for p in _rows if p["left"] != 330]
+_cells = build(_rows, rules=_rules)
+_g = grid(_cells)
+check("a label halfway between its rows, one column of values",
+      _g[(2, 1)]["text"] == "Sex" and _g[(2, 1)]["row_span"] == 2
+      and [_g[(r, 2)]["text"] for r in range(2, 8)] == ["Women", "Men", "Young", "Old", "Large", "Small"]
+      and [_g[(r, 3)]["text"] for r in range(2, 8)] == ["20", "21"] * 3, shape(_cells))
 
 # headings of a tagged table
 from table_grid import tagged_header  # noqa: E402

@@ -94,12 +94,12 @@ disagreement is about where a part starts and ends:
 | measure | count | share |
 |---|---|---|
 | XML tables found in the PDF (by caption number) | 1650 of 1662 | 99% |
-| XML body cells with the same text in a PDF cell of that table | 98221 of 109172 | 90% |
-| ... with the same column heading and row label too | 74093 | 68% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 5619 | 5% |
-| PDF body cells that are no XML cell of that table | 8611 of 114367 | 8% |
+| XML body cells with the same text in a PDF cell of that table | 98293 of 109172 | 90% |
+| ... with the same column heading and row label too | 74091 | 68% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 5532 | 5% |
+| PDF body cells that are no XML cell of that table | 8638 of 114454 | 8% |
 | Minus before a number, lost in the PDF cell with the same text | 38 of 3894 | 1% |
-| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3858 | 0% |
+| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3861 | 0% |
 
 The comparison of texts leaves out signs, so lost signs are counted on
 their own. Most signs that have no Unicode value in a PDF are read from

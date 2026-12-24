@@ -115,6 +115,13 @@ only, as does the month of a change. A new module goes in the module table of
   runners are often too busy for pull requests). Keep requirements.txt lower bounds and the
   "lowest versions" job in step. Test
   sentences are made up; the test PDF and XML are made at run time.
+- A failing test means: fix the code. Never change an expected value, an
+  input, a condition or a measure so that it passes, and never copy an
+  expected value from the output. If the code cannot do it, say so (known
+  limit). A test changes only when the behaviour is meant to change or
+  the test was wrong; list it with the reason in tests/CHANGED_TESTS.md
+  and in the pull request (docs/architecture/development.md, "Changing a
+  test"). Run `python tests/compare_tests.py origin/main` before a commit.
 - A change to the rules is checked on the annotated papers and on
   unannotated papers (new false hits, lost hits) before it is kept,
   with evaluation/run_sets.py and diff_runs.py;

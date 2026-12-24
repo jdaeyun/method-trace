@@ -345,3 +345,5 @@
 - {s: ["Codes were grouped into \u201cdescriptive\u201d themes."], items: ["Term: descriptive themes", "Stage 2: descriptive themes"]}
 - {s: ["We developed \u201cdescriptive\u201d and \u201canalytical\u201d themes."], items: ["Term: descriptive themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
 - {s: ["Descriptive statistics and themes were reported."], items: []}
+# negation: a list names the items that are negated, the others are not
+- {s: ["We did not use NVivo, and Atlas.ti, and EndNote was used."], items: [NVivo, ATLAS.ti, EndNote], negation: [NVivo, ATLAS.ti]}

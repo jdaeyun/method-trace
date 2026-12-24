@@ -304,6 +304,7 @@ def is_heading(line, next_line):
     words = line.split()
     return (0 < len(words) <= 8 and len(line) <= 60
             and line[0].isupper() and not re.search(r"[.,;:?!\-]$", line)
+            and not FINISHED.search(line)       # a sentence that ends in ".[12]"
             and words[-1].lower() not in NOT_HEADING_END
             and next_line is not None and next_line[:1].isupper())
 

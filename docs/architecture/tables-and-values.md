@@ -57,7 +57,9 @@ of the text and tables.
     `value_rows` (three or more columns): a line starts a row when it
     has values (`is_value`: digits with few letters, "ref", a dash) in
     two or more columns after the first, at least half as many as the
-    line with the most and in half of its own pieces; not when it goes
+    line with the most and in half of its own pieces (in a table with
+    one column of values: a value and another piece after the first
+    column, "Women | 20"); not when it goes
     on the cells above it (an open bracket, "±" or "to" at their end)
     or has no label and only values in brackets (an interval under its
     estimate). A label alone on a line starts a row (a group row) or

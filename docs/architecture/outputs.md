@@ -310,7 +310,7 @@ the corpus scripts write store such text as text, not as a formula.
   export_json, make_map (the papers.csv next to the table) and compare
   (`--papers`) use the items file the batch recorded in papers.csv
   (`paths.items_for_output`; a given file other than the recorded one
-  gets a warning); without a record, and always for make_workbook and
+  gets a warning); without a record, and always for make_workbook (but `--from-batch`) and
   upgrade_workbook, the default is items_transparency.yaml (the default
   profile): give `--items items_ts`, `--items items_tte` or
   `--items items_cerqual` for the other profiles.
@@ -325,5 +325,19 @@ the corpus scripts write store such text as text, not as a formula.
   availability section for TTE), the "n/a" example and the example row.
   The columns tool_names and use_basis are added only when an item is
   in the tools group, analysis_step only with check_analysis_* items, so
-  a TTE workbook has neither. `annotation/upgrade_workbook.py` copies
+  a TTE workbook has neither.
+- `--from-batch RESULTS --sample N` (`src/sampling.py`) draws the papers
+  for `map --reference` from the rows of paper_item_table.csv with a 1 or
+  0: N, or N per value of `--strata` (all of a smaller one). The ids of a
+  stratum are sorted and shuffled with the seed "SEED-STRATUM", and the
+  strata take turns in the workbook, so a larger N keeps the first papers
+  and their order. The strata column must be in the papers file: an item
+  column is refused, because the list of the sample would show what the
+  tool found. Written: the workbook, with the design in "How to use", and
+  OUT_sample.csv (order, paper_id, file, stratum, stratum_papers,
+  stratum_sample, sample_prob); neither file may exist. The items file is
+  the recorded one (paths.items_for_output). compare.py leaves out the
+  hits files of papers in `--papers` that are not in the workbook; any
+  other file it cannot link stops it.
+- `annotation/upgrade_workbook.py` copies
   the filled cells by column name into the new workbook's columns.

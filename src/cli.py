@@ -7,6 +7,7 @@
     methodtrace rulebook [PROFILE] [--out RULEBOOK.md]
     methodtrace phrase PHRASE [PHRASE ...] [--try SENTENCE]   (phrases -> patterns)
     methodtrace workbook OUT.xlsx PAPER [PAPER ...]   (reference standard)
+    methodtrace workbook OUT.xlsx --from-batch RESULTS --sample N [--strata COLUMN]
     methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]
     methodtrace compare WORKBOOK.xlsx HITS.csv [...] [--out D.csv] [--results R.csv]
     methodtrace profiles        (list the bundled profiles)

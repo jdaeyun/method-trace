@@ -128,6 +128,8 @@ The labelled sample alone, given for comparison, gets the same term: mean $`\bar
 
 As a rough guide: 100 or more judged papers for a rate, 50 to 100 in each group for a difference, 200 or more for $`\phi`$ (more for rare items). With `--strata`, every stratum of every group needs at least 10 judged papers: `--strata year --by journal` needs them for each year within each journal. So draw the sample by the groups that are to be compared, and use `--dsl` for many small groups or a trend.
 
+**Drawing it** (`methodtrace workbook --from-batch RESULTS --sample N`, `src/sampling.py`): the papers are drawn without replacement, with equal probability, from the papers the batch could read. With `--strata COLUMN`, $`\min(N, N_h^{\text{all}})`$ papers are drawn from each stratum $`h`$ of $`N_h^{\text{all}}`$ readable papers, so $`\pi_i = \min(N, N_h^{\text{all}}) / N_h^{\text{all}}`$ (`sample_prob`), the value `--dsl --strata` finds when every drawn paper is judged. The same number in each stratum gives each one its own estimate; for the rate over all papers alone, a simple sample of the same total is about as good or better when the strata differ in size and not much in their rates. The order is random too, so the papers judged so far, taken in that order, are a random sample (within strata, with `--strata`), provided that the decision to stop does not depend on what was found.
+
 ### Finite-sample bias of PPI++
 Although $`\hat{\theta}`$ is strictly unbiased for any *fixed* $`\lambda`$, estimating $`\hat{\lambda}`$ from the same labelled sample $`L`$ introduces an $`O(1/n)`$ finite-sample bias:
 - When $`\sum y_i \in \{0, n\}`$, $`\hat{\lambda} = 0`$ and the estimate stays at $`0`$ or $`1`$ instead of pulling toward $`\bar{f}_U`$.

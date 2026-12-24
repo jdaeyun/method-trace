@@ -455,7 +455,7 @@ def strata_of(table, meta, column):
     for r in table:
         p = r["paper_id"]
         v = (meta.get(p) or {}).get(column, "") if column in meta_columns else r[column]
-        out[p] = v if v != "" else "(empty)"
+        out[p] = v or "(empty)"  # None: a row with fewer cells than the header
     return out
 
 

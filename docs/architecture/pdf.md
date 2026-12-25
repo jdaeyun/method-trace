@@ -210,7 +210,20 @@ unknown before the first heading that sets a part (see `section_part`):
   as long as running text or end its sentence, while the first word of
   each had no room left on the line before, up to
   `MAX_CAPTION_LINES` (`wrapped_caption`). Before, its second line
-  counted as running text and ended the table. Table = lines after a table caption in reading order
+  counted as running text and ended the table. The rules of the page
+  then put the end of a table's caption right (`caption_to_rule`), since
+  column headings are often set in the caption's size and lie right
+  under it: a line under a rule over half of the caption's width
+  (`CAPTION_RULE`) is the table's first line (not the title under a bare
+  "Table 2", nor the rest of a sentence: a line that starts with a small
+  letter after a full one); and when a rule lies further down, the lines
+  above it are the caption's if each is in one piece, at most a line's
+  height below the one before, and at the caption's left edge or in its
+  middle. Checked line by line against the captions and cells of the
+  XML, another size or font of the line was wrong about as often as
+  right in telling a heading from the caption's next line, and another
+  left edge found fewer headings than the rule: these were left out.
+  Table = lines after a table caption in reading order
   until the running text resumes (two prose lines, a prose line that
   ends a sentence, "...:" + prose), a common heading of running-text
   size ("Results", "3 RESULTS"), a back-matter heading of any size over

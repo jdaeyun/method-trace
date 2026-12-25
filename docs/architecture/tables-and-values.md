@@ -36,7 +36,9 @@ of the text and tables.
     note ("deviation."). Before that, `split_notes` takes away the last
     lines of one block under the rule that closes the table (a rule over
     `FULL_RULE` of the width, more than one row below the next rule; a
-    table with a rule under every row has no such rule), and last lines
+    table with a rule under every row has no such rule; nor is it the
+    rule under the header, when another lies under the last line and
+    fewer lines lie above than below), and last lines
     in letters <= 94% of the table's (`NOTE_SIZE`); not a line whose
     words are mostly values, and not lines side by side (cells). In a
     tagged PDF the last lines with < 20% of their letters in the tagged
@@ -162,7 +164,7 @@ of the text and tables.
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 131 of 131 tables; XML body cells
-    with the same text 85%, also same heading and row label 69%,
+    with the same text 85%, also same heading and row label 70%,
     inside a larger PDF cell 7%. The development PDFs (2023 sample)
     and their XML are measured the same way for each change.
   - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in

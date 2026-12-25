@@ -757,6 +757,8 @@ def is_caption(lines, k, body):
 
 OVERLAP = 0.3  # share of the caption size two caption lines' boxes may overlap
 CAPTION_GAP = 1.5  # a gap between words this many heights wide: not a caption line
+CAPTION_RULE = 0.5  # a rule over this share of the caption's width ends it
+BARE_LABEL = re.compile(r"\W*e?Table\s*[A-Za-z]?\w+\W*", re.IGNORECASE)     # "Table 2." without a title
 
 
 def wide_gap(line, gap):
@@ -832,6 +834,58 @@ def caption_end(lines, k, body):
     if (end < j < len(lines) and lines[j].size < PROSE_SIZE * body and lines[j].angle == angle
             and -OVERLAP * body <= lines[j - 1].bottom - lines[j].top <= 2 * body):
         return j
+    return end
+
+
+def rule_between(lines, k, i, rules):
+    """The rule between line i - 1 and line i, over CAPTION_RULE of the
+    width of the lines from k on, or None. rules: (left, y, right) of
+    each (joined_rules)."""
+    before, ln = lines[i - 1], lines[i]
+    left = min(x.left for x in lines[k:i + 1])
+    right = max(x.right for x in lines[k:i + 1])
+    slack = OVERLAP * ln.size
+    return next(((a, y, b) for a, y, b in rules
+                 if ln.top - slack <= y <= before.bottom + slack
+                 and min(b, right) - max(a, left) >= CAPTION_RULE * (right - left)), None)
+
+
+def goes_on(before, ln, right):
+    """Whether line ln goes on with the sentence of the line before: it
+    starts with a small letter, and its first word had no room left before
+    the point right."""
+    first = re.match(r"\S+", ln.text)
+    return bool(first) and ln.text[0].islower() and (
+        before.right + (ln.right - ln.left) * (len(first[0]) + 1) / len(ln.text) > right)
+
+
+def caption_to_rule(lines, k, end, rules):
+    """The end of a table's caption (caption_end) put right by the rules
+    of the page: many tables have one between the caption and the column
+    headings, which are often set in the caption's size. A line of the
+    caption under a rule is the table's first line (not the title under a
+    bare label, "Table 2", nor the rest of a sentence, goes_on: some
+    journals draw a rule under every line). Without such a line, the next
+    lines are the caption's when a rule lies under them: each in one
+    piece, close to the line above, at the caption's left edge or in its
+    middle."""
+    for i in range(k + 1, end):
+        rule = rule_between(lines, k, i, rules)
+        if rule and not (i == k + 1 and BARE_LABEL.fullmatch(lines[k].text)
+                         or goes_on(lines[i - 1], lines[i], rule[2])):
+            return i
+    i = end
+    while i + 1 < len(lines) and i - end < MAX_CAPTION_LINES and not rule_between(lines, k, i, rules):
+        ln, before = lines[i], lines[i - 1]
+        aside = (ln.left > min(x.left for x in lines[k:end]) + ln.size
+                 and abs(ln.left + ln.right - before.left - before.right) > 2 * ln.size)
+        if (ln.angle != before.angle or aside or wide_gap(ln, 1.0)
+                or CAPTION_START.match(ln.text)
+                or not -0.5 * ln.size <= before.bottom - ln.top <= ln.size):
+            return end
+        i += 1
+        if rule_between(lines, k, i, rules):
+            return i
     return end
 
 
@@ -985,8 +1039,9 @@ def split_notes(lines, rules):
     """(lines of a table, lines of the notes under it). The notes are the
     last lines (is_note_line) that lie under the rule that closes the
     table (a rule over FULL_RULE of its width, with another above it and
-    rows between the two), or that are set smaller than the table
-    (NOTE_SIZE). Lines side by side are cells: then there are no notes.
+    rows between the two; not when another closes it under the last line
+    and more lines lie under this one than above it), or that are set
+    smaller than the table (NOTE_SIZE). Lines side by side are cells: then there are no notes.
     rules: joined_rules."""
     try:
         from .table_grid import FULL_RULE
@@ -1006,10 +1061,14 @@ def split_notes(lines, rules):
         cut -= 1
     full = sorted(y for a, y, c in rules
                   if min(c, right) - max(a, left) >= FULL_RULE * (right - left) and y <= order[0].top + 2)
+    closed = False      # a rule close under the last line
     for k, y in enumerate(full):
         first = next((m for m, ln in enumerate(order) if ln.top < y + 2), None)
-        if first is None:
-            continue    # nothing under this rule
+        if first is None:   # nothing under this rule
+            closed = closed or order[-1].bottom - y <= 2 * usual
+            continue
+        if closed and first < n - first:
+            break       # the rule under the header
         # the rows between it and the next rule above: one row only is a
         # table with a rule under every row
         above = next((o for o in full[k + 1:] if any(y < ln.bottom and ln.top < o + 2 for ln in order[:first])), None)
@@ -1638,6 +1697,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     # the tagged tables of the page and the marked-content id of each
     # character, read once and only when a table needs them
     tags = mcid_of = tag_ids = None
+    page_rules = page_fills = None      # read when a table needs them
 
     def read_tags():
         nonlocal tags, mcid_of
@@ -1653,6 +1713,12 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             k += 1
             continue
         end = caption_end(up, k, body)
+        if kind == "table":
+            if page_rules is None:
+                page_rules, page_fills = rules_and_fills(page)
+            turned = up[k].angle in SIDEWAYS
+            end = caption_to_rule(up, k, end, joined_rules(
+                turn_box(r, up[k].angle) if turned else r for r in page_rules))
         if any(f["label"] == lines[k].text for f in captions):
             # the same caption twice (a shadow or an overprint): one is enough
             taken.update(range(k, end))
@@ -1696,7 +1762,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 j += 1
         k = j
     tables = [f for f in floats if f["kind"] == "table"]
-    if tables or ((captionless or continuation) and body and page_number > 1):
+    if page_rules is None and (captionless or continuation) and body and page_number > 1:
         page_rules, page_fills = rules_and_fills(page)
     if tables:
         read_tags()

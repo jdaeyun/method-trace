@@ -60,8 +60,10 @@ changing the code.
   as both tagged XML and PDF. MethodTrace's PDF layout and section rules
   (headings by font, run-in headings, tables, figures, margin notes) were
   written by comparing the two on the same papers
-  (`evaluation/structure_vs_xml.py`). The running text mostly agrees;
-  where parts begin and end, back matter and table cells agree less well
+  (`evaluation/structure_vs_xml.py`). On 2000 other research articles,
+  drawn at random after release 0.3.0, 99% of the running text was found,
+  95% of the words were in the same part, and 93% of the table cells had
+  the same text, but only 69% also the same column heading and row label
   ([docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)).
   Use the XML when there is one.
 - **An imperfect stand-in for a person's judgement.** The tool makes
@@ -84,7 +86,7 @@ changing the code.
   `profile_version` (and, for PDFs, the same pypdfium2 and pypdf
   releases); patterns that can be read (in the YAML files and the rule
   book) when a result needs explaining; and a run on an ordinary computer
-  without a GPU or an API, at about 0.4 seconds per PDF (100 papers of 11
+  without a GPU or an API, at about 0.4 seconds per PDF (300 papers of 11
   pages on average, one core of a 2.1 GHz server; `--jobs` uses more
   cores), with no text sent elsewhere.
 
@@ -436,17 +438,17 @@ The output folder gets:
   rules (below) are found. The column `table_check` (also in
   values.csv) says why a PDF table should be looked at by hand, such as
   wide spaces inside its cells (columns not separated?); it is empty for
-  the others. It is a hint, not a guarantee: more than half of the
+  the others. It is a hint, not a guarantee: two thirds of the
   wrongly read tables have no mark (docs/pdf_vs_xml.md).
   `run.py --tables CELLS.csv` does the same for one paper.
 
   How well PDF tables are rebuilt was compared with the XML of the same
-  44 papers (`evaluation/tables_vs_xml.py`; optimistic numbers, since the
-  rules were revised on these papers): all 131 tables
-  found; of the XML body cells in them, 85% have a PDF cell with the
-  same text and 72% also have the same column heading and row label;
-  7% are inside a larger PDF cell (cells or rows joined). Tables whose
-  text is a picture are not read.
+  papers, on 2000 research articles that no rule was written with
+  (docs/pdf_vs_xml.md): 99% of the tables were found; of the XML body
+  cells in them, 93% have a PDF cell with the same text and 69% also have
+  the same column heading and row label. A few papers lose signs (minus,
+  plus-minus, less than) in their table cells; check values taken from a
+  PDF against the PDF. Tables whose text is a picture are not read.
 
   How tables are matched is set in the profile with `table_text`.
   `rows` (the default, used by every bundled profile) reads a table row by
@@ -963,12 +965,10 @@ often each item's 1 / 0 agrees with a person who read the paper.
   changed where they disagree. This was done on qualitative evidence syntheses
   (thematic synthesis), studies that emulate a target trial, and a
   sample of 1000 open access papers of 2023 in PubMed Central. How well
-  the PDF reader agrees with the XML on that sample (text, parts,
-  headings, table cells and the transparency items):
-  [docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)
-  (optimistic numbers: the rules were developed on these papers, and
-  agreement will be lower on new ones). How
-  well PDF reading works on PDFs of journals that are not in PubMed
+  the PDF reader agrees with the XML on 2600 other papers of 2016 to 2025
+  (text, parts, headings, table cells and the transparency items):
+  [docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md).
+  How well PDF reading works on PDFs of journals that are not in PubMed
   Central has not been measured.
 
 To repeat the development checks on your own annotated papers, see

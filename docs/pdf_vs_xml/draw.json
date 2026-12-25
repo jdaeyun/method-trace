@@ -1,0 +1,213 @@
+{
+ "date": "2026-12-25",
+ "seed": "20261225",
+ "query": "has_pmcid:true,type:article|review,publication_year:{year}",
+ "n": 3000,
+ "quotas": {
+  "research-article": 200,
+  "review-article": 30,
+  "case-report": 30
+ },
+ "excluded_ids": 7885,
+ "years": {
+  "2016": {
+   "frame": 402102,
+   "drawn": 3000,
+   "excluded": 1,
+   "looked_up": 1002,
+   "results": {
+    "not in the bucket": 195,
+    "taken": 260,
+    "not open access": 145,
+    "other article type": 32,
+    "not in English": 2,
+    "no PDF": 7,
+    "quota full": 361
+   },
+   "taken": {
+    "research-article": 200,
+    "review-article": 30,
+    "case-report": 30
+   }
+  },
+  "2017": {
+   "frame": 434269,
+   "drawn": 3000,
+   "excluded": 0,
+   "looked_up": 851,
+   "results": {
+    "taken": 260,
+    "not open access": 124,
+    "not in the bucket": 137,
+    "other article type": 43,
+    "no PDF": 10,
+    "not in English": 3,
+    "quota full": 274
+   },
+   "taken": {
+    "research-article": 200,
+    "review-article": 30,
+    "case-report": 30
+   }
+  },
+  "2018": {
+   "frame": 463900,
+   "drawn": 3000,
+   "excluded": 4,
+   "looked_up": 817,
+   "results": {
+    "not in the bucket": 149,
+    "taken": 260,
+    "not open access": 93,
+    "no PDF": 9,
+    "other article type": 32,
+    "not in English": 3,
+    "quota full": 271
+   },
+   "taken": {
+    "research-article": 200,
+    "case-report": 30,
+    "review-article": 30
+   }
+  },
+  "2019": {
+   "frame": 516220,
+   "drawn": 3000,
+   "excluded": 3,
+   "looked_up": 751,
+   "results": {
+    "taken": 260,
+    "not in the bucket": 128,
+    "not open access": 65,
+    "other article type": 30,
+    "not in English": 4,
+    "no PDF": 4,
+    "quota full": 260
+   },
+   "taken": {
+    "review-article": 30,
+    "research-article": 200,
+    "case-report": 30
+   }
+  },
+  "2020": {
+   "frame": 685236,
+   "drawn": 3000,
+   "excluded": 3,
+   "looked_up": 585,
+   "results": {
+    "taken": 260,
+    "not in the bucket": 87,
+    "no PDF": 4,
+    "other article type": 37,
+    "not open access": 31,
+    "not in English": 4,
+    "quota full": 162
+   },
+   "taken": {
+    "case-report": 30,
+    "research-article": 200,
+    "review-article": 30
+   }
+  },
+  "2021": {
+   "frame": 809808,
+   "drawn": 3000,
+   "excluded": 1,
+   "looked_up": 685,
+   "results": {
+    "taken": 260,
+    "not in the bucket": 75,
+    "not open access": 39,
+    "other article type": 43,
+    "no PDF": 9,
+    "not in English": 8,
+    "quota full": 251
+   },
+   "taken": {
+    "case-report": 30,
+    "research-article": 200,
+    "review-article": 30
+   }
+  },
+  "2022": {
+   "frame": 869391,
+   "drawn": 3000,
+   "excluded": 1,
+   "looked_up": 544,
+   "results": {
+    "taken": 260,
+    "not open access": 37,
+    "other article type": 37,
+    "no PDF": 6,
+    "not in the bucket": 23,
+    "not in English": 1,
+    "quota full": 180
+   },
+   "taken": {
+    "research-article": 200,
+    "case-report": 30,
+    "review-article": 30
+   }
+  },
+  "2023": {
+   "frame": 779187,
+   "drawn": 3000,
+   "excluded": 7,
+   "looked_up": 438,
+   "results": {
+    "taken": 260,
+    "no PDF": 5,
+    "not in the bucket": 25,
+    "not open access": 31,
+    "other article type": 21,
+    "not in English": 4,
+    "quota full": 92
+   },
+   "taken": {
+    "research-article": 200,
+    "review-article": 30,
+    "case-report": 30
+   }
+  },
+  "2024": {
+   "frame": 806898,
+   "drawn": 3000,
+   "excluded": 3,
+   "looked_up": 579,
+   "results": {
+    "other article type": 27,
+    "taken": 260,
+    "not in the bucket": 39,
+    "not open access": 14,
+    "no PDF": 5,
+    "quota full": 234
+   },
+   "taken": {
+    "research-article": 200,
+    "case-report": 30,
+    "review-article": 30
+   }
+  },
+  "2025": {
+   "frame": 927825,
+   "drawn": 3000,
+   "excluded": 408,
+   "looked_up": 499,
+   "results": {
+    "taken": 260,
+    "other article type": 28,
+    "not in the bucket": 14,
+    "not in English": 3,
+    "no PDF": 7,
+    "not open access": 15,
+    "quota full": 172
+   },
+   "taken": {
+    "research-article": 200,
+    "review-article": 30,
+    "case-report": 30
+   }
+  }
+ }
+}

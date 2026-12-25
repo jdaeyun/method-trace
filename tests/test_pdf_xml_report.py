@@ -150,6 +150,16 @@ s = report.summarise(many, "headings_found")
 check("nine journals are too few: the interval is that of papers, with a star",
       s["journal_low"] is None and report.cell(s).endswith("*"), report.cell(s))
 
+# 12 journals: J0 has 29 of 40 papers and the others one each, 1 / (0.725^2 + 11 x 0.025^2) = 1.9
+one_big = [dict(p, journal=f"J{max(0, k - 28)}") for k, p in enumerate(many)]
+s = report.summarise(one_big, "headings_found")
+check("twelve journals, one with most of the papers: the interval is that of papers",
+      s["journals"] == 12 and s["journal_low"] is None and s["low"] is not None
+      and report.cell(s).endswith("*"), (s, report.cell(s)))
+ten = [dict(p, journal=f"J{k % 10}") for k, p in enumerate(many)]
+s = report.summarise(ten, "headings_found")
+check("ten journals with four papers each are enough", s["journal_low"] is not None, s)
+
 # --- the draw ----------------------------------------------------------------------
 check("years and quotas", draw_years.parse_years("2016-2018,2021") == [2016, 2017, 2018, 2021]
       and draw_years.parse_quotas(["case-report=2", "a=b=3"]) == {"case-report": 2, "a=b": 3})

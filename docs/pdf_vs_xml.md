@@ -94,12 +94,12 @@ disagreement is about where a part starts and ends:
 | measure | count | share |
 |---|---|---|
 | XML tables found in the PDF (by caption number) | 1650 of 1662 | 99% |
-| XML body cells with the same text in a PDF cell of that table | 98293 of 109172 | 90% |
-| ... with the same column heading and row label too | 74091 | 68% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 5532 | 5% |
-| PDF body cells that are no XML cell of that table | 8638 of 114454 | 8% |
-| Minus before a number, lost in the PDF cell with the same text | 38 of 3894 | 1% |
-| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3861 | 0% |
+| XML body cells with the same text in a PDF cell of that table | 99859 of 109172 | 91% |
+| ... with the same column heading and row label too | 78980 | 72% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 4196 | 4% |
+| PDF body cells that are no XML cell of that table | 7442 of 114755 | 6% |
+| Minus before a number, lost in the PDF cell with the same text | 34 of 4071 | 1% |
+| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3892 | 0% |
 
 The comparison of texts leaves out signs, so lost signs are counted on
 their own. Most signs that have no Unicode value in a PDF are read from
@@ -111,8 +111,11 @@ is read as "0.67". papers.csv counts such characters for each PDF
 Cell texts are mostly found, but the column heading of a cell is often
 not the same: the PDF header may lack upper header rows (a heading that
 spans several columns) or be empty, and row labels of grouped rows
-differ. Values that depend on the column heading (`values` in a
-profile) are therefore less reliable from PDFs than from XML.
+differ. Some of it is the XML's doing: where a publisher tagged the
+second row of a header ("n | %" under "Men | Women") as body, the cells
+count as different although the PDF was read right. Values that depend
+on the column heading (`values` in a profile) are therefore less
+reliable from PDFs than from XML.
 
 ## Transparency items
 
@@ -122,7 +125,7 @@ Paper x item cells of the transparency profile from the two formats
 | item | found in both | XML only | PDF only | same value | rate XML | rate PDF |
 |---|---|---|---|---|---|---|
 | coi | 857 | 0 | 1 | 0.999 | 0.941 | 0.942 |
-| fund | 473 | 28 | 7 | 0.962 | 0.550 | 0.527 |
+| fund | 485 | 13 | 3 | 0.982 | 0.547 | 0.536 |
 | reg | 62 | 0 | 0 | 1.000 | 0.068 | 0.068 |
 | data | 138 | 1 | 7 | 0.991 | 0.153 | 0.159 |
 | code | 30 | 0 | 0 | 1.000 | 0.033 | 0.033 |
@@ -134,7 +137,7 @@ labels is measured separately, on papers the tool has not seen). The
 funding statement is lost most often on PDFs: a Funding heading in the
 running-text font (read as running text of the section before it) or a
 funding note outside the page text. Using the PDF alone would lower the
-funding rate by about 2 points on these papers; a correction from a
+funding rate by about 1 point on these papers; a correction from a
 judged sample (`map --reference`, see [ppi_coverage.md](ppi_coverage.md))
 removes that bias only if the judged papers are read from the same
 format as the rest.

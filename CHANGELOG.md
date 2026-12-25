@@ -7,6 +7,18 @@ versions.
 
 ## Unreleased
 
+- PDF tables, each change tried on its own against the XML of the same
+  papers (December 2026):
+  - the rest of a caption ("... of the study", "(continued)") is a note,
+    no longer a column heading;
+  - a second header row under a rule ("n | %" under "Men | Women") is
+    part of the header; rows of data above the first rule are not, when
+    the headings are bold;
+  - a heading over a short rule spans its columns also when a line of
+    other headings lies between;
+  - a value beside its label is a cell of its own also when a few long
+    labels reach into its column;
+  - a row label over several lines is one label.
 - Transparency profile, funding (December 2026), each change tried on
   its own on papers with and without labels:
   - more wordings: "acknowledges (funding) support from", "thanks ... for

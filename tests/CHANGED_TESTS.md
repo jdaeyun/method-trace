@@ -46,3 +46,9 @@ A reason says one of these, and what it rests on:
 - `test_matcher.py: how the cases are judged`: same meaning, more can be said:
   `negation` in cases.yaml may name the items that are negated. A case that
   needed this was taken out in December 2026 when it failed; it is back.
+- `test_tables.py: no bold rows: the first row is the header`: behaviour: the
+  table's second row ("Mean | SD" over two columns of numbers) is a header row
+  by what it holds, bold or not (`is_header_row`,
+  docs/architecture/tables-and-values.md, CHANGELOG.md). That the first row is
+  the header when nothing else tells is still checked by "no rule: the first
+  row is the header".

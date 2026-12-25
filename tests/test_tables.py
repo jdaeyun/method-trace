@@ -467,7 +467,7 @@ heads = sorted({c["row"] for c in cells if c["role"] == "header"})
 check("bold rows at the top: the header (no rule)", heads == [1, 2], heads)
 cells = build([dict(p, bold=False) for p in bold_pieces])
 heads = sorted({c["row"] for c in cells if c["role"] == "header"})
-check("no bold rows: the first row is the header", heads == [1], heads)
+check("no bold rows: a second row without values, over values, is a header row", heads == [1, 2], heads)
 
 from table_grid import columns  # noqa: E402
 
@@ -832,6 +832,137 @@ check("a sideways table is found by its place under the caption",
 check("words that a table goes on are no cell", [bool(CONTINUES.fullmatch(t)) for t in (
     "(Continued)", "(Continues)", "(Continued to the next page)", "Continued care of the old at home")]
     == [True, True, True, False])
+
+# December 2026: labels and headings against the XML of the same papers
+
+# A few long labels reach the first column of values: the column is cut
+# where the other lines have their gap
+def scores(second="1%d"):
+    out = [piece("Setting", 50, 700), piece("Papers", 150, 700), piece("Median", 250, 700)]
+    for n, name in enumerate(["Acute care", "Home care", "Day care", "Ward care", "Respite care"]):
+        out += [piece(name, 50, 688 - 10 * n), piece(second % n, 150, 688 - 10 * n),
+                piece(f"7.{n}", 250, 688 - 10 * n)]
+    for n, name in enumerate(["Care for people with long illness", "Care for people after an operation"]):
+        out += [piece(name, 50, 638 - 10 * n), piece(f"8.{n}", 250, 638 - 10 * n)]
+    return out
+
+
+g = grid(build(scores(), rules=[(696, 1.0)]))
+check("a value beside its label is a cell of its own",
+      (g[(2, 1)]["text"], g[(2, 2)]["text"], g[(2, 3)]["row_label"]) == ("Acute care", "10", "Acute care"), g)
+g = grid(build(scores("(1%d)"), rules=[(696, 1.0)]))
+check("... but not the bracket of a value", g[(2, 1)]["text"] == "Acute care (10)", g[(2, 1)])
+
+
+def labels(*lines, step=10):
+    """Row labels of a table of single lines: (label, whether it has
+    values, points further in, points nearer to the line above)."""
+    out, y = [piece("Item", 50, 700), piece("Yes", 200, 700), piece("All", 260, 700)], 700 - step
+    for text, values, *more in lines:
+        x, near = (more + [0, 0])[:2]
+        y += near
+        out.append(piece(text, 50 + x, y))
+        if values:
+            out += [piece("12", 200, y), piece("34", 260, y)]
+        y -= step
+    return [c["text"] for c in build(out, rules=[(697, 1.0)]) if c["role"] == "body" and c["col"] == 1]
+
+
+check("a label that ends in 'of' goes on in the next line",
+      labels(("Age", 1), ("Number of", 1), ("Falls", 0), ("Sex", 1)) == ["Age", "Number of Falls", "Sex"])
+check("... also when the values stand in its last line",
+      labels(("Age", 1), ("Number of", 0), ("Falls", 1), ("Sex", 1)) == ["Age", "Number of Falls", "Sex"])
+check("a line in small letters goes on the label above",
+      labels(("Age", 1), ("Fear at the first", 1), ("visit", 0), ("Sex", 1))
+      == ["Age", "Fear at the first visit", "Sex"])
+check("an open bracket goes on",
+      labels(("Age", 1), ("Score (Example", 1), ("Scale)", 0), ("Sex", 1)) == ["Age", "Score (Example Scale)", "Sex"])
+check("a group row is no part of a label: capital letter, 'n (%)', footnote letter",
+      [labels(("Age", 1), ("Ward", 0), ("Day", 1), ("Night", 1)),
+       labels(("Age", 1), ("Women", 0), ("n (%)", 1), ("Night", 1), ("Day", 1), ("Ward", 1), ("Home", 1)),
+       labels(("Age (SD) a", 1), ("Ward", 0), ("Day", 1), ("Night", 1))]
+      == [["Age", "Ward", "Day", "Night"], ["Age", "Women", "n (%)", "Night", "Day", "Ward", "Home"],
+          ["Age (SD) a", "Ward", "Day", "Night"]])
+check("a footnote is no part of the last label",
+      labels(("Age", 1), ("Ward", 1), ("Night", 1), ("a Studies of", 0)) == ["Age", "Ward", "Night", "a Studies of"])
+check("two rows with values are two rows",
+      labels(("Age", 1), ("Number of", 1), ("Falls", 1), ("Sex", 1)) == ["Age", "Number of", "Falls", "Sex"])
+check("a line far below is no part of the label",
+      labels(("Age", 1), ("Number of", 1), ("Falls", 0), ("Sex", 1), step=24) == ["Age", "Number of", "Falls", "Sex"])
+check("nor in a table whose labels begin with small letters",
+      labels(("age", 1), ("ward", 0), ("day", 1), ("night", 1)) == ["age", "ward", "day", "night"])
+SCHOOL = [("Age", 1), ("Home", 1), ("Ward", 1), ("Work", 1), ("Highest School", 1)]
+check("an indented line nearer than the rows goes on",
+      labels(*SCHOOL, ("Degree", 0, 6, 1), ("Sex", 1)) == ["Age", "Home", "Ward", "Work", "Highest School Degree", "Sex"])
+check("... not when it is as far as the rows, or the rows under it are indented too",
+      [labels(*SCHOOL, ("Degree", 0, 6, 0), ("Sex", 1))[-2:],
+       labels(*SCHOOL, ("Degree", 0, 6, 1), ("Basic", 1, 6))[-2:]] == [["Degree", "Sex"], ["Degree", "Basic"]])
+
+
+def headed(*top, rules=(), rows=4, bold=()):
+    """(header rows, {column: heading}, notes) of a table with the lines
+    of pieces top over rows of values."""
+    out, y = [], 700
+    for n, line in enumerate(top):
+        out += [dict(piece(text, x, y), bold=n in bold) for text, x in line]
+        y -= 12
+    for n in range(rows):
+        out += [dict(piece(text, x, y), bold=False) for text, x in
+                ((f"Pain {n}", 50), ("4.1", 150), ("12", 210), ("5.3", 270), ("14", 330))]
+        y -= 12
+    cells = build(out, rules=rules)
+    return (max([c["row"] for c in cells if c["role"] == "header"], default=0),
+            {c["col"]: c["header"] for c in cells if c["role"] == "body"},
+            [c["text"] for c in cells if c["role"] == "note"])
+
+
+NAMES = [("Item", 50), ("Mean", 150), ("n", 210), ("Mean", 270), ("n", 330)]
+got = headed([("Women", 150), ("Men", 270)], NAMES, rules=[(697, 1.0), (685, 1.0)])
+check("a row without values over values is a header row, also under a rule",
+      got[0] == 2 and got[1][2] == "Women / Mean" and got[1][5] == "Men / n", got)
+got = headed(NAMES[1:], [("Ward A", 50), ("1 (ref)", 150), ("none", 210), ("1 (ref)", 270), ("none", 330)],
+             rules=[(697, 1.0)])
+check("a first row of data is not", got[0] == 1 and got[1][2] == "Mean", got)
+got = headed([("Item", 50), ("Mean", 150), ("SD", 210), ("Range", 270), ("Sum", 330)],
+             [("Ward A", 50), ("low", 150), ("low", 210), ("high", 270), ("high", 330)], rules=[(697, 1.0)])
+check("nor a row of words under a header that names every column", got[0] == 1, got)
+got = headed([("Women", 150), ("Men", 270)], [(text, x) for text, x in NAMES if x > 50],
+             [("(kg)", 150), ("(all)", 210), ("(cm)", 270), ("(all)", 330)], rules=[(697, 1.0), (685, 1.0), (673, 1.0)])
+check("... also with two such rows", got[0] == 3 and got[1][2] == "Women / Mean / (kg)", got)
+both = [piece(text, x, 700) for text, x in (("Women", 150), ("Men", 210))]
+for n, line in enumerate([("", "Mean", "SD"), ("Pain", "4.1", "1.2"), ("Sleep", "5.3", "1.4"),
+                          ("", "Number", "Share"), ("Falls", "12", "30"), ("Wounds", "14", "35")]):
+    both += [piece(text, x, 688 - 12 * n) for text, x in zip(line, (50, 150, 210)) if text]
+g = grid(build(both, rules=[(697, 1.0)]))
+check("nor one of two rows of other words over a group of rows each",
+      [g[(r, 2)]["header"] for r in (3, 6)] == ["Women", "Women"] and g[(5, 2)]["text"] == "Number", g)
+got = headed([("of the pain scores in the wards of the study by sex", 50)], NAMES, rules=[(697, 1.0), (685, 1.0)])
+check("the last line of the caption is a note, not a heading",
+      got[0] == 1 and got[1][2] == "Mean" and got[2] == ["of the pain scores in the wards of the study by sex"], got)
+got = headed([("of the pain scores in the wards of the study by sex", 50)], [("in both of the years", 50)], NAMES,
+             rules=[(685, 1.0), (673, 1.0)])
+check("... with a short last line over the rule",
+      got[0] == 1 and got[1][1] == "Item" and " ".join(got[2]).endswith("sex in both of the years"), got)
+got = headed([("Table 2.", 50), ("Scores of the pain in the wards of the study", 100)], NAMES,
+             rules=[(697, 1.0), (685, 1.0)])
+check("... and with the number of the table before it", got[0] == 1 and got[1][2] == "Mean" and got[2], got)
+got = headed([("What the readers of the papers were asked to do", 50)], [("i.", 50), ("Find the unit", 150)],
+             [("ii.", 50), ("Name the unit", 150)], rules=[(697, 1.0)])
+check("... but not a heading over the points of a list",
+      got[0] == 1 and got[1][1] == "What the readers of the papers were asked to do", got)
+got = headed([("What the readers of the papers were asked to do", 50)], [("15", 50), ("Find the unit", 150)],
+             [("16", 50), ("Name the unit", 150)], rules=[(697, 1.0)])
+check("... nor over numbered rows",
+      got[0] == 1 and got[1][1] == "What the readers of the papers were asked to do", got)
+got = headed([("(continued)", 50)], NAMES, rules=[(697, 1.0), (685, 1.0)])
+check("... and so is (continued)", got[0] == 1 and got[2] == ["(continued)"], got)
+got = headed(NAMES, [("Ward A", 50), ("4.0", 150), ("11", 210), ("5.0", 270), ("13", 330)],
+             rules=[(685, 1.0)], bold=(0,))
+check("a rule under the first row of data: the bold line is the header", got[0] == 1 and got[1][2] == "Mean", got)
+got = headed([("Incidence", 235)], [("Item", 50), ("All", 330)], [("Women", 150), ("Men", 210), ("Both", 270)],
+             rules=[(696, 0.6, 145, 300), (673, 1.0, 50, 345)])
+check("a heading stands over the columns of its rule, with other headings between",
+      [got[1][c] for c in (2, 3, 4, 5)] == ["Incidence / Women", "Incidence / Men", "Incidence / Both", "All"], got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

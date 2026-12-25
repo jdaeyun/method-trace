@@ -693,6 +693,8 @@ Which one to report:
   a rare item it is little or no narrower than that of the judged papers
   alone. With a sample drawn within groups (for example
   the same number of papers per year), add `--strata COLUMN`.
+  For statements about the broader literature rather than the papers in
+  the table, add `--cluster journal` (below).
 - **Rogan-Gladen** (`--accuracy`): when no random sample of the mapped
   papers is judged, but Se and Sp were measured on another evaluation
   sample. It assumes that Se and Sp carry over to the mapped papers and
@@ -760,6 +762,14 @@ variance (ours, not part of PPI++; see docs/statistics.md). In
 simulations the 95% interval then held the true rate in about 94% of the
 samples or more, small and large corpora alike; with fewer than about
 100 judged papers it is wider than it needs to be.
+Papers of one journal resemble each other, so for the broader literature
+that interval is too narrow. `--cluster journal` (a column of `--papers`
+or of the table) adds a rate with a wider interval that allows for it,
+in the `cluster_` columns (Cluster-Robust PPI++, Broska & Howes 2026).
+It needs many journals: the note warns below 50 effective ones (a
+journal with many papers counts for more than its share), and below 10
+there is no interval. For the rate among the papers in the table, use
+the `ppi_` columns.
 With `--reference` and `--by`, `differences_ppi.csv` gives each group's
 PPI++ rate minus the first group's, with a 95% interval: compare periods
 with it, not by whether two rate intervals overlap. Each group is

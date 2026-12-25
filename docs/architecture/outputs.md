@@ -223,7 +223,22 @@ the corpus scripts write store such text as text, not as a formula.
   kept within 0 and 1 (raw_rate), so errors of strata near 0 or 1 can
   cancel; a stratum with no paper read has weight 0 and is left out (one
   stratum left: plain PPI++); no rate if a stratum has fewer than
-  MIN_LABELLED judged papers; `strata` gives the count. Without it a simple random sample is assumed (a note on stderr). In every mode a
+  MIN_LABELLED judged papers; `strata` gives the count. Without it a simple random sample is assumed (a note on stderr).
+  `--cluster COLUMN` (`clusters_of`, `ppi.ppi_cluster`): Cluster-Robust
+  PPI++ (Broska and Howes 2026) beside the plain estimate, in the
+  columns clusters, clusters_effective, cluster_rate, cluster_ci_low,
+  cluster_ci_high and cluster_lambda (cluster_difference and its ends in
+  differences_ppi.csv; empty without the option). Each paper's error is
+  added up within its cluster (`sums`), and the variance is the sum of
+  their squares; `ppi_cluster_difference` subtracts the two groups' sums
+  cluster by cluster first. `_cluster_interval` has what is ours:
+  G / (G - 1), 2/n^2 and the t quantile of the effective number of
+  clusters less 1 (`_t_quantile`, a series, so that no package is
+  needed). Fewer than MIN_CLUSTERS (10) effective clusters: no interval;
+  fewer than FEW_CLUSTERS (50): a warning in the note (`cluster_note`). A paper with
+  an empty value is a cluster of its own. cooccurrence_ppi.csv and
+  dsl_input.csv do not use the option. Why and simulation:
+  docs/statistics.md. In every mode a
   paper the batch could not read is left out, and a judged paper with
   no yes / no (unclear, n/a) counts as not judged (`judged_no_value`).
   Results of that simulation:

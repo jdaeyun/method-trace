@@ -111,7 +111,47 @@ of the text and tables.
     in its middle or at its left edge. Tried and left out: widening a
     centred heading, or one at the left edge of its columns, without a
     repeat; one heading over all columns; all header rows down to a
-    second full rule; more bold rows as header. The pieces of
+    second full rule; more bold rows as header.
+    The end of the header is then put right (`header_rows`), each rule
+    tried on its own against the XML:
+    - `caption_lines`: the header's first lines are the rest of the
+      caption when each is one piece from the table's left edge over two
+      or more columns, or the table's number and one piece, or
+      "(continued)" ("Fortsetzung"), and also a short last line of it
+      over a full rule. They become notes. The headings must follow, not a numbered row
+      ("i. | Find the unit", "15 | Women valued ...").
+    - `bold_lines`: the header's first lines are bold and the next one
+      has no bold piece and a piece in the first column: the header ends
+      there (the rule was that of the first row of data).
+    - `is_header_row`: the row under the header is a header row too when
+      it has no values but values under it in more than half of its
+      columns ("n | %" under "Men | Women", with a full rule between).
+      Not when it holds the start of a value ("1 (ref)", "n=15/45",
+      "yes") or a number alone in its first column, when the header names every column already, or when a row
+      of other words in the same columns stands under rows of values
+      ("Continuous | N | M (SD)" ... "Categorical | N | n (%)"): these
+      head a group of rows each. Publishers often tag such a second
+      header row as body in the XML, so a cell can count against the
+      PDF here although the PDF is right.
+    `ruled_span` also takes the headings directly under the short rule
+    when a line of other headings lies between (`_under_rule`).
+    Tried and left out: ending the header at its first line with values,
+    and a single heading over all the columns up to the next heading.
+    `split_columns`: a few long labels can close the gap between the
+    labels and the first values ("Acute care | 113" read as one cell).
+    A column in which most lines with two pieces have the same gap, with
+    values after it, is cut there (`TWO_COLUMNS`, `TWO_LINES`); a long
+    label then lies over both. Not when the second piece starts with a
+    bracket or "±" (the rest of a value).
+    `wrapped_labels`: a label over several lines whose lines became rows
+    is joined, when one of the two rows has nothing but the label: an
+    open bracket, an end such as "of", "and" or a comma (`OPEN_LABEL`),
+    or a next line in small letters (not in a table whose labels begin
+    so; not "n (%)", "mean", "yes" and the like, `SMALL_ROW`; not a footnote, "a Studies are ..."); or an
+    indented line nearer to the one above than the rows are to each
+    other, with no indented row after it. Joining by the distance alone
+    was tried and left out (it joined group rows to their first row).
+    The pieces of
     a cell are joined line by line, each line left to right (a capital
     or a superscript raises a piece's top a little). Also tried and
     left out: joining the cells of a header row whose columns overlap
@@ -122,7 +162,7 @@ of the text and tables.
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 131 of 131 tables; XML body cells
-    with the same text 84%, also same heading and row label 68%,
+    with the same text 85%, also same heading and row label 69%,
     inside a larger PDF cell 7%. The development PDFs (2023 sample)
     and their XML are measured the same way for each change.
   - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in

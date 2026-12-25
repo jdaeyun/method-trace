@@ -438,8 +438,8 @@ The output folder gets:
   How well PDF tables are rebuilt was compared with the XML of the same
   44 papers (`evaluation/tables_vs_xml.py`; optimistic numbers, since the
   rules were revised on these papers): all 131 tables
-  found; of the XML body cells in them, 84% have a PDF cell with the
-  same text and 68% also have the same column heading and row label;
+  found; of the XML body cells in them, 85% have a PDF cell with the
+  same text and 69% also have the same column heading and row label;
   7% are inside a larger PDF cell (cells or rows joined). Tables whose
   text is a picture are not read.
 

@@ -964,5 +964,77 @@ got = headed([("Incidence", 235)], [("Item", 50), ("All", 330)], [("Women", 150)
 check("a heading stands over the columns of its rule, with other headings between",
       [got[1][c] for c in (2, 3, 4, 5)] == ["Incidence / Women", "Incidence / Men", "Incidence / Both", "All"], got)
 
+# December 2026: the rule between a caption and the column headings,
+# which are in the caption's size
+from pdf_layout import caption_to_rule, split_notes  # noqa: E402
+
+
+def cap_end(texts, rule, end, step=10, xs={}, gaps={}, wide=(50, 300)):
+    """Where the caption of the lines texts ends (step points apart, a rule
+    under line rule, end lines by the text alone)."""
+    lines = [text_line(text, xs.get(k, 50), 700 - step * k, 8.0, gaps=gaps.get(k, ()))
+             for k, text in enumerate(texts)]
+    rules = [] if rule is None else [(wide[0], 700 - step * rule - 9, wide[1])]
+    return caption_to_rule(lines, 0, end, rules)
+
+
+PLAIN = ["Table 1 Patients of the three wards", "All patients", "Age 54", "Sex 12"]
+check("caption: a rule ends it, the heading under the rule is the table's", cap_end(PLAIN, 0, 2) == 1)
+check("... not without a rule, or with a short one",
+      [cap_end(PLAIN, None, 2), cap_end(PLAIN, 0, 2, wide=(50, 90))] == [2, 2])
+TITLED = ["Table 1", "Patients of the three wards", "All patients", "Age 54"]
+check("... not the title under a bare label; the rule under the title does", [
+    cap_end(TITLED, 0, 2), cap_end(TITLED, 1, 3)] == [2, 2])
+check("... not the rest of a sentence, when the line before is full",     # it ends at 180
+      [cap_end(["Table 1 Patients of the three wards", first, "Age 54"], 0, 2, wide=(50, right))
+       for first, right in (("and their nurses", 190), ("Nurses", 190), ("n (%)", 300))] == [2, 1, 1])
+LONG = ["Table 1 Patients of the three wards", "of the hospital", "and of the clinic", "All patients", "Age 54"]
+check("caption: it goes on down to the rule", cap_end(LONG, 2, 1) == 3)
+check("... not without a rule under it, or under a rule", [cap_end(LONG, None, 1), cap_end(LONG, 0, 1)] == [1, 1])
+_two = [text_line(text, 50, 700 - 10 * k, 8.0) for k, text in enumerate(LONG)]
+check("... only the first rule counts",
+      caption_to_rule(_two, 0, 1, [(50, 691, 300), (50, 671, 300)]) == 1)
+_apart = text_line("Number", 50, 690, 8.0).chars + text_line("Share", 84, 690, 8.0).chars     # 10 points between
+_two[1] = Line(_apart)
+check("... not over headings with one wide space between them",
+      _two[1].blocks == 1 and caption_to_rule(_two, 0, 1, [(50, 671, 300)]) == 1, _two[1].blocks)
+check("... not over a line in pieces, one far below, one set aside or another caption",
+      [cap_end(LONG, 2, 1, gaps={2: (1,)}), cap_end(LONG, 2, 1, step=24),
+       cap_end(LONG, 2, 1, xs={1: 200}), cap_end(LONG[:1] + ["Table 2 Nurses of the wards"] + LONG[2:], 2, 1)]
+      == [1, 1, 1, 1])
+
+# The same in a PDF: upright, and on a page turned sideways
+from make_pdf import make_layout_pdf  # noqa: E402
+from pdf_text import extract_sentences  # noqa: E402
+SHEET = [(72, 712, "Table 1. Made-up patients"), (172, 700, "All patients"), (72, 684, "Age"), (172, 684, "54"),
+         (72, 673, "Sex"), (172, 673, "12"), (72, 662, "Pain"), (172, 662, "31")]
+RULED = [709, 694, 658]
+PROSE = [("text", 72, 760, 10, "Results")] + [("text", 72, 740 - 14 * k, 10, text) for k, text in enumerate([
+    "We asked the patients of three wards how they had slept in the week before.",
+    "The answers were mixed, and most of the patients had slept well in that week.",
+    "We report each of the answers in turn in the sections and in the table below."])]
+with tempfile.TemporaryDirectory() as tmp:
+    for name, page in (
+            ("upright", [("text", x, y, 8, text) for x, y, text in SHEET]
+             + [("rect", 72, y, 200, 0) for y in RULED]),
+            ("turned", [("raw", f"BT /F1 8 Tf 0 1 -1 0 {800 - y} {x} Tm ({text}) Tj ET") for x, y, text in SHEET]
+             + [("rect", 800 - y, 72, 0, 200) for y in RULED])):
+        make_layout_pdf(Path(tmp) / "made_up.pdf", [PROSE, page])
+        tables = []
+        extract_sentences(Path(tmp) / "made_up.pdf", tables=tables)
+        got = [(c["header"], c["row_label"], c["text"]) for c in tables[0]["cells"]
+               if c["role"] == "body" and c["col"] == 2] if tables else []
+        check(f"PDF ({name}): a heading under the caption's rule is the table's", got == [
+            ("All patients", "Age", "54"), ("All patients", "Sex", "12"), ("All patients", "Pain", "31")], got)
+
+# The rule under the header does not close a table with a rule under its
+# last line, although all lines under it look like notes
+box = [text_line("Item", 50, 700, 8.0), text_line("of care", 50, 690, 8.0)] + [
+    text_line(f"Care of the people in ward number {k}", 50, 675 - 10 * k, 8.0) for k in range(4)]
+FRAME = [(45, 701, 320), (45, 679, 320)]
+check("notes: the rule under the header is not the one that closes the table",
+      [len(split_notes(box, FRAME + [(45, 635, 320)])[1]), len(split_notes(box, FRAME)[1])] == [0, 4],
+      [len(split_notes(box, FRAME + [(45, 635, 320)])[1]), len(split_notes(box, FRAME)[1])])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

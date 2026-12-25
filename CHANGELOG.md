@@ -18,7 +18,10 @@ versions.
     other headings lies between;
   - a value beside its label is a cell of its own also when a few long
     labels reach into its column;
-  - a row label over several lines is one label.
+  - a row label over several lines is one label;
+  - the rule between a caption and the column headings ends the caption
+    (the headings, in the caption's size, had been read as its last
+    lines), and a caption goes on down to that rule.
 - Transparency profile, funding (December 2026), each change tried on
   its own on papers with and without labels:
   - more wordings: "acknowledges (funding) support from", "thanks ... for

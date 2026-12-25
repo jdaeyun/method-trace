@@ -439,7 +439,7 @@ The output folder gets:
   44 papers (`evaluation/tables_vs_xml.py`; optimistic numbers, since the
   rules were revised on these papers): all 131 tables
   found; of the XML body cells in them, 85% have a PDF cell with the
-  same text and 69% also have the same column heading and row label;
+  same text and 70% also have the same column heading and row label;
   7% are inside a larger PDF cell (cells or rows joined). Tables whose
   text is a picture are not read.
 

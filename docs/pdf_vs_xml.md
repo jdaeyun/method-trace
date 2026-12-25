@@ -46,14 +46,14 @@ Shares per paper (median and mean over papers), then pooled over words.
 | body_recall | running text of the XML found in the PDF text | 0.997 | 0.975 |
 | body_precision | running text of the PDF found in the XML text | 0.981 | 0.966 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.978 |
-| headings_found | XML section headings that are PDF headings too | 1.000 | 0.914 |
-| part_agreement | words found in both with the same part | 0.977 | 0.891 |
+| headings_found | XML section headings that are PDF headings too | 1.000 | 0.924 |
+| part_agreement | words found in both with the same part | 0.977 | 0.892 |
 
 | part (pooled over words) | recall | precision |
 |---|---|---|
 | methods | 0.921 | 0.880 |
-| results | 0.969 | 0.893 |
-| back matter | 0.727 | 0.657 |
+| results | 0.969 | 0.894 |
+| back matter | 0.728 | 0.668 |
 
 Recall: XML words of the part that the PDF reader puts in the same
 part; precision: PDF words of the part that the XML has in that part.
@@ -68,10 +68,10 @@ text set as outlines, columns read out of order). Most of the
 disagreement is about where a part starts and ends:
 
 - Back matter (acknowledgements, funding, conflicts of interest, author
-  contributions): of the words the PDF reader puts there, 66% are back
-  matter in the XML too, 6% are the reference list and 4% table and
+  contributions): of the words the PDF reader puts there, 67% are back
+  matter in the XML too, 7% are the reference list and 4% table and
   figure text, read after a back-matter heading and before the next
-  heading that changes the part; 17% are not in the XML text at all
+  heading that changes the part; 18% are not in the XML text at all
   (page notes, licence and journal lines, lists of affiliations or
   abbreviations). Back-matter statements in
   the running-text font, run into the text, are often missed.

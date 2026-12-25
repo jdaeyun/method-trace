@@ -278,19 +278,93 @@ def page_lines(read, artifacts=False, signs=None):
     artifacts = artifact_chars(read) if artifacts else set()
     for chars in lines:
         for turn in [p for t in split_turns(textpage, chars) for p in split_jumps(textpage, t)]:
-            pieces = split_run_in(textpage, turn, not out or bool(SENTENCE_END.search(out[-1].text)))
-            for k, piece in enumerate(pieces):
-                ln = Line(piece)
-                ln.run_in_head = len(pieces) > 1 and k == 0   # a run-in heading
-                ln.run_in_rest = k > 0      # the text after it
-                ln.font = line_font(textpage, ln)
-                ln.angle = line_angle(textpage, ln)
-                if ln.angle in SIDEWAYS:
-                    ln.size = upright(ln).size
-                letters = [c for c in ln.chars if c[0].strip()]
-                ln.artifact = (sum(c[5] in artifacts for c in letters) / len(letters)
-                               if letters and artifacts else 0.0)
-                out.append(ln)
+            out += run_in_lines(textpage, turn, out[-1] if out else None, artifacts)
+    return out
+
+
+def run_in_lines(textpage, chars, before, artifacts=()):
+    """The Line of these characters, or the two of a run-in heading and
+    the text after it (split_run_in). before: the Line before them, or
+    None; artifacts: the indices marked /Artifact."""
+    out = []
+    pieces = split_run_in(textpage, chars, before is None or bool(SENTENCE_END.search(before.text)))
+    for k, piece in enumerate(pieces):
+        ln = Line(piece)
+        ln.run_in_head = len(pieces) > 1 and k == 0   # a run-in heading
+        ln.run_in_rest = k > 0      # the text after it
+        ln.font = line_font(textpage, ln)
+        ln.angle = line_angle(textpage, ln)
+        if ln.angle in SIDEWAYS:
+            ln.size = upright(ln).size
+        letters = [c for c in ln.chars if c[0].strip()]
+        ln.artifact = (sum(c[5] in artifacts for c in letters) / len(letters)
+                       if letters and artifacts else 0.0)
+        out.append(ln)
+    return out
+
+
+# Line numbers in the margin (preprints, accepted manuscripts)
+NUMBER_EDGE = 3.0       # points: how far the numbers' common edge may vary
+NUMBER_RUN = 10         # numbers that go up one by one on a page (or half as many by fives)
+
+
+def number_tokens(line):
+    """The whole numbers that stand alone in a line: (first index, index
+    after the last, value, left edge, right edge)."""
+    out, k, chars = [], 0, line.chars
+    while k < len(chars):
+        end = k
+        while end < len(chars) and chars[end][0] in "0123456789":
+            end += 1
+        if end > k and end - k <= 4 and (k == 0 or chars[k - 1][0].isspace()) and (
+                end == len(chars) or chars[end][0].isspace()):
+            out.append((k, end, int("".join(c[0] for c in chars[k:end])), chars[k][1], chars[end - 1][3]))
+        k = max(end, k + 1)
+    return out
+
+
+def number_edge(lines):
+    """Where the line numbers of a page stand: (3 or 4, x), the place of
+    their left or right edge in number_tokens; None: the page has none.
+    They start most lines of the page, share an edge and go up by one
+    (or by five) from line to line."""
+    first = sorted(((-ln.top, t) for ln in lines for t in number_tokens(ln)[:1] if t[0] == 0))
+    rows = len({round(ln.bottom / 4) for ln in lines})
+    for side in (4, 3):
+        for x in dict.fromkeys(round(t[side]) for _, t in first):
+            values = [t[2] for _, t in first if abs(t[side] - x) <= NUMBER_EDGE]
+            for step, least in ((1, max(NUMBER_RUN, rows / 2)), (5, NUMBER_RUN / 2)):
+                if sum(b - a == step and b % step == 0 for a, b in zip(values, values[1:])) >= least - 1:
+                    return side, x
+    return None
+
+
+def drop_line_numbers(doc, all_lines):
+    """The lines of each page without the line numbers of a manuscript
+    ("339 Results" -> "Results"), if at least a third of the pages have
+    them (number_edge): a numbered list or a table has its numbers on a
+    page or two."""
+    edges = [number_edge(lines) for lines in all_lines]
+    found = [e for e in edges if e]
+    if len(found) < 2 or len(found) < sum(len(lines) >= NUMBER_RUN for lines in all_lines) / 3:
+        return all_lines
+    usual = max(set(found), key=found.count)
+    out = []
+    for n, (lines, edge) in enumerate(zip(all_lines, edges)):
+        side, x = edge or usual
+        page = []
+        for ln in lines:
+            cut = {k for t in number_tokens(ln) if abs(t[side] - x) <= NUMBER_EDGE for k in range(t[0], t[1])}
+            if not cut:
+                page.append(ln)
+                continue
+            rest = [c for k, c in enumerate(ln.chars) if k not in cut]
+            while rest and rest[0][0].isspace():
+                rest.pop(0)
+            if rest:
+                artifacts = {c[5] for c in rest} if ln.artifact > 0.5 else ()
+                page += run_in_lines(doc.textpage(n), rest, page[-1] if page else None, artifacts)
+        out.append(page)
     return out
 
 
@@ -408,19 +482,19 @@ def _stop_cut(textpage, chars, letters, head_font, text, starts):
     """Where a run-in heading ending in a full stop, colon or dash ends, or None."""
     chars_most, words_most = ((LONG_RUN_IN_CHARS, LONG_RUN_IN_WORDS) if starts
                               else (RUN_IN_CHARS, RUN_IN_WORDS))
-    m = (re.match(r"\s*%s([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])" % (RUN_IN_NUMBER, chars_most), text)
-         or re.match(r"\s*%s([^.:\u2014]{1,%d}\u2014)\s*(?=[A-Z0-9(])" % (RUN_IN_NUMBER, chars_most), text))
-    if (not m or len(m.group(1).split()) > words_most
-            or re.match(r"\s*(Supplementa\w*\s+)?(Table|TABLE|Figure|FIGURE|Fig|FIG|Box|BOX|Panel)", text)):
+    if re.match(r"\s*(Supplementa\w*\s+)?(Table|TABLE|Figure|FIGURE|Fig|FIG|Box|BOX|Panel)", text):
         return None
-    cut = m.end()
-    head = [k for k in letters if k < cut]
-    rest = [k for k in letters if k >= cut]
-    if not rest or any(char_font(textpage, chars[k][5]) != head_font for k in head):
-        return None
-    if char_font(textpage, chars[rest[0]][5]) == head_font:
-        return None
-    return cut
+    # the dash first: "Author contributions\u2014L. M. wrote ..." has a stop too
+    for pattern in (r"\s*%s([^.:\u2014]{1,%d}\u2014)\s*(?=[A-Z0-9(])", r"\s*%s([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])"):
+        m = re.match(pattern % (RUN_IN_NUMBER, chars_most), text)
+        if not m or len(m.group(1).split()) > words_most:
+            continue
+        head = [k for k in letters if k < m.end()]
+        rest = [k for k in letters if k >= m.end()]
+        if (rest and char_font(textpage, chars[rest[0]][5]) != head_font
+                and all(char_font(textpage, chars[k][5]) == head_font for k in head)):
+            return m.end()
+    return None
 
 
 def _back_matter_cut(textpage, chars, letters, head_font, text):
@@ -459,6 +533,8 @@ def line_angle(textpage, line):
 # and is at most SUP_HEIGHT x that height tall is raised.
 SUP_RAISE = 0.25
 SUP_HEIGHT = 0.85
+PLAIN_LETTER = 0.8  # of a line's letter height: smaller ones are raised or lowered
+SUBSET = re.compile(r"^[A-Z]{6}\+")     # before the name of a font of which a PDF holds a part
 FONT_NAME = 128     # characters of a font's name read at once
 SUPERSCRIPT_DIGITS = str.maketrans("0123456789", "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
 
@@ -500,12 +576,22 @@ def char_font(textpage, index):
 def line_font(textpage, line):
     """The font of a line: the font name of its first and last letters if
     they are the same (a heading is set in one font), else None (a line
-    that starts with an italic word, for example)."""
+    that starts with an italic word, for example). If they differ, Greek
+    and small letters are not asked ("Expression of TGF-\u03b2" ends in a
+    symbol font). The mark of a font's subset ("ABCDEF+") is left out:
+    one PDF may hold the same font twice."""
     letters = [c for c in line.chars if c[0].isalpha() and c[5] >= 0]
     if not letters:
         return None
-    first = char_font(textpage, letters[0][5])
-    return first if first is not None and first == char_font(textpage, letters[-1][5]) else None
+    def ends(chars):    # a font may have an empty name; None: no font
+        fonts = [char_font(textpage, c[5]) for c in (chars[0], chars[-1])]
+        return [f and SUBSET.sub("", f) for f in fonts]
+    first, last = ends(letters)
+    if first is not None and first != last:
+        plain = [c for c in letters if c[0].isascii() and c[4] - c[2] > PLAIN_LETTER * line.size]
+        if plain and len(plain) < len(letters):
+            first, last = ends(plain)
+    return first if first is not None and first == last else None
 
 
 def body_size(pages):
@@ -546,12 +632,15 @@ def line_style(line, body, font):
 
 
 def line_room(lines):
-    """For each line: (room, lead). room = the space left between the end
-    of the line and the right edge of its column (where
-    the lines that start near the same left edge, within two line
-    heights: their upper quartile); lead = the width of the line's first word. If the next
-    line's first word would have fitted in the room, the line break was
-    meant: the end of a paragraph or of a list item."""
+    """For each line: (room, lead, firm). room = the space left between
+    the end of the line and the right edge of its column (where the
+    lines end that start near the same left edge, within two line
+    heights: their upper quartile); lead = the width of the line's first
+    word. If the next line's first word would have fitted in the room,
+    the line break was meant: the end of a paragraph or of a list item.
+    firm: at least four of those lines (this one may be one of them)
+    reach that edge, so it is the column's and not only the end of the
+    longest of a few short lines."""
     by_left = sorted(lines, key=lambda o: o.left)
     lefts = [o.left for o in by_left]
     out = []
@@ -564,7 +653,8 @@ def line_room(lines):
         lead = first_word(ln)
         # room left over after the next line's first word and a space of
         # one line height (a safe margin over a real space)
-        out.append((edge - ln.right - ln.size, lead))
+        firm = sum(r >= edge - ln.size for r in near) > 3
+        out.append((edge - ln.right - ln.size, lead, firm))
     return out
 
 
@@ -1897,7 +1987,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
     digits (superscript_text). path: a file or an open pdf_doc.PdfDoc."""
     with opened(path) as doc:
         pages = [doc.page(n) for n in range(len(doc))]
-        all_lines = [doc.lines(n) for n in range(len(doc))]
+        all_lines = drop_line_numbers(doc, [doc.lines(n) for n in range(len(doc))])
         body = body_size(all_lines)
         repeated = repeated_of([[ln.text for ln in lines] for lines in all_lines])
         font = body_font(all_lines, body) if body else None
@@ -1924,8 +2014,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                                 rest=ln.run_in_rest, sideways=ln.angle in SIDEWAYS,
                                 size=ln.size, body=body)
                            for ln in kept]
-            for st, (room, lead) in zip(page_styles, line_room(kept)):
-                st["room"], st["lead"] = room, lead
+            for st, (room, lead, firm) in zip(page_styles, line_room(kept)):
+                st["room"], st["lead"], st["firm"] = room, lead, firm
             styles.append(page_styles)
             for fl in found:
                 fl["page"] = n

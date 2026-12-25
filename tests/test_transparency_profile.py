@@ -108,6 +108,60 @@ CASES = [
     ("https://doi.org/10.5281/zenodo.1234567", "Code availability", "back_matter", set()),
     ("The data and scripts are at https://doi.org/10.5281/zenodo.1234567.", "Methods",
      "methods", {("data_sharing", "Data in a repository or accession")}),
+    # funding: more wordings of a funder thanked or named
+    ("AB acknowledges funding support from the Example Science Foundation (52000).",
+     "Acknowledgements", "back_matter", {("funding", "Funding acknowledged")}),
+    ("The authors acknowledge support from the Example Research Council (1234).",
+     "Acknowledgements", "back_matter", {("funding", "Funding acknowledged")}),
+    ("We acknowledge the support of our colleagues in the clinic.", "Acknowledgements",
+     "back_matter", set()),
+    ("AB wishes to acknowledge the support of the APC central fund of the university.",
+     "Acknowledgements", "back_matter", set()),
+    ("CD thanks the Example Council for a Discovery Grant.", "Acknowledgements",
+     "back_matter", {("funding", "Funding acknowledged")}),
+    ("CD thanks EF for help with the grant.", "Acknowledgements", "back_matter", set()),
+    ("We acknowledge the Example Council, the Heart Trust of the northern region, the "
+     "Lung Trust and the Ministry of Health for funding the cohort.", "Acknowledgements",
+     "back_matter", {("funding", "Funding acknowledged")}),
+    ("GH would like to thank the Example Trust for partial financial support.",
+     "Acknowledgements", "back_matter", {("funding", "Funding acknowledged")}),
+    ("Financial support for the development of this work was supplied by the Example Council.",
+     "Acknowledgements", "back_matter", {("funding", "Study funded by")}),
+    ("A.B. was funded by the Example Science Foundation (grant 12).", "Conclusions",
+     "discussion", {("funding", "Study funded by")}),
+    ("The study was funded by the manufacturer.", "Conclusions", "discussion", set()),
+    # the study itself as the subject counts also under "Disclosures"
+    ("This study was funded by Example Pharmaceuticals.", "Disclosures", "back_matter",
+     {("funding", "Study funded by"), ("coi", "Competing interests section")}),
+    ("AB was funded by Example Pharmaceuticals.", "Disclosures", "back_matter",
+     {("coi", "Competing interests section")}),
+    # the study's own funding beside the open-access fee; the fee alone is none
+    ("This work, as well as its open access publication fee, was funded by the Example Trust.",
+     "Funding", "back_matter", {("funding", "Funded by"), ("funding", "Funding section")}),
+    ("This study was supported by the Example Foundation and open access funding by the "
+     "university.", "Acknowledgements", "back_matter",
+     {("funding", "Funded by"), ("funding", "Study funded by")}),
+    ("This work was supported by open access funding of the Example Foundation.",
+     "Acknowledgements", "back_matter", set()),
+    # no funding
+    ("Research funding: None declared.", "Funding", "back_matter", set()),
+    ("Study funding.", "Funding", "back_matter", set()),
+    ("This research was done without the receipt of any grant.", "Financial support",
+     "back_matter", set()),
+    # money to an author's institution, or an author's employer: a competing interest
+    ("The institution of one or more of the authors (AB) has received, during the study "
+     "period, funding from Example Devices.", "Funding", "back_matter",
+     {("coi", "Competing interests statement")}),
+    ("One author (AB) is an employee of Example Devices.", "Funding", "back_matter", set()),
+    # not a statement on funding
+    ("Catherine Grant: c.grant@example.org", "Contact", "back_matter", set()),
+    ("The analysis was supported by using a software program of the university.",
+     "Methods", "methods", set()),
+    ("This is an open access article under the Creative Commons Attribution License.",
+     "Grant information", "back_matter", set()),
+    ("Example Council 98765", "Financing information", "back_matter",
+     {("funding", "Funding section")}),
+    ("Independent budgets were not planned in the region.", "Financing", "methods", set()),
 ]
 
 failed = 0

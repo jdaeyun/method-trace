@@ -7,6 +7,24 @@ versions.
 
 ## Unreleased
 
+- Transparency profile, funding (December 2026), each change tried on
+  its own on papers with and without labels:
+  - more wordings: "acknowledges (funding) support from", "thanks ... for
+    a grant / fellowship", "for funding" after a list of funders,
+    "financial support for this work was supplied by", "A.B. was funded
+    by", a section "Financing information";
+  - "This study was funded by" counts also under "Disclosures", and
+    beside the funding of the open-access fee;
+  - no longer counted: "Research funding: None declared", a line "Study
+    funding" alone, "without the receipt of any grant", a name such as
+    "Grant: c.grant@...", "supported by using a software", and licence
+    or journal text read under a "Funding" heading;
+  - "The institution of one or more of the authors has received funding
+    from ..." is a competing interest, not the study's funding, also
+    under a "Funding" heading.
+- PDF headings: a line with an award or trial number ("NIH
+  R01HL000001", "NCT01234567") or with "acknowledges" is not a heading
+  (December 2026).
 - PDF headings, each change tried on its own against the XML of the same
   papers (December 2026):
   - the line numbers of a manuscript (bioRxiv, medRxiv; every line or

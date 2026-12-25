@@ -302,6 +302,11 @@ def resolve_breaks(line, vocab):
     return line
 
 
+# an award or trial number ("NIH R01HL000001"), or thanks to a funder over two
+# lines: not a heading (is_heading)
+AWARD = re.compile(r"\b[A-Z][A-Z\d]{0,4}\d{5,}\b|\b\d{7,}\b|\backnowledges?\b")
+
+
 def is_heading(line, next_line):
     """A short line, without end punctuation, followed by a capital letter."""
     unspaced = unspace_heading(line)
@@ -311,6 +316,7 @@ def is_heading(line, next_line):
     return (0 < len(words) <= 8 and len(line) <= 60
             and line[0].isupper() and not re.search(r"[.,;:?!\-]$", line)
             and not FINISHED.search(line)       # a sentence that ends in ".[12]"
+            and not AWARD.search(line)
             and words[-1].lower() not in NOT_HEADING_END
             and next_line is not None and next_line[:1].isupper())
 

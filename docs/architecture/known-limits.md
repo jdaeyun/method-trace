@@ -46,9 +46,12 @@ when a paper looks wrong.
   with `--supplements`, and a table given as a picture is missed.
 - Transparency profile (draft): English words only (a statement in
   Spanish or Portuguese is missed, and a "no funding" statement in
-  those languages under a "Funding" section is counted as funding); a funder named in the acknowledgements
-  without "funded" or "supported by" words and outside a "Funding"
-  section is missed; a guideline whose name is misspelt ("PRIMSA") is
+  those languages under a "Funding" section is counted as funding); a
+  funder named in the acknowledgements without words such as "funded",
+  "supported by" or "thanks ... for a grant", outside a "Funding"
+  section, is missed; a funder that the publisher's XML names in its
+  metadata only (`award-group`) is found in the XML and not in the PDF,
+  whose text does not say it; a guideline whose name is misspelt ("PRIMSA") is
   missed; a Zenodo or figshare DOI given alone, with no words on what
   it holds and outside a section on code, is counted as data shared
   even when it holds only code.

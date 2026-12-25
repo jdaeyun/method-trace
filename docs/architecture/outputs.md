@@ -191,7 +191,7 @@ the corpus scripts write store such text as text, not as a formula.
   (cooccurrence_by.csv; the group is part of the random seed, so each
   group has its own draws); methods_length added from methods_words.
   `--reference` (compare.py --reference-table of a random sample of the
-  table's papers; `src/ppi.py`): rates_ppi.csv, PPI++ (Angelopoulos et al. 2023) per
+  table's papers; `src/ppi.py`): rates_ppi.csv, PPI++ (Angelopoulos, Duchi and Zrnic 2026) per
   item and group: rate = lambda x mean of the tool over the papers not
   judged + mean of (reference - lambda x tool) over the judged ones; lambda
   = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1

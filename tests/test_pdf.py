@@ -2000,5 +2000,43 @@ _ab = [_row("ABSTRACT: Pain is long in many towns.", "unknown"), _row("Funding",
 mark_plain_abstract(_ab)
 check("... and may end at the back matter beside it", _ab[0]["part"] == "abstract", _ab)
 
+# Lines set like headings that are none
+_start = [("A made-up title", 16), ("Mary Smith and Ann Lee", 11, "bold"), ("Received 12 March 2021", 11, "bold")]
+_rows = read(page(*_start, ("Abstract", 11, "bold"), _text, ("Introduction", 11, "bold"), _text), page(_text))
+check("nothing on the title page before the abstract is a heading, but each line is a row",
+      [r["sentence"] for r in _rows if r["is_heading"]] == ["Abstract", "Introduction"]
+      and [r["sentence"] for r in _rows][:3] == [line[0] for line in _start], [r["sentence"] for r in _rows][:6])
+_rows = read(page(("A made-up title", 16), ("Reading in the Hall", 11, "bold"), _text), page(_text))
+check("... a paper without the two: its headings on page 1 stay",
+      "Reading in the Hall" in [r["sentence"] for r in _rows if r["is_heading"]], [r["sentence"] for r in _rows][:4])
+_rows = read(page(("A made-up title", 16), ("Funding", 11, "bold"), _text, ("Abstract", 11, "bold"), _text), page(_text))
+check("... and a name we know stays a heading there",
+      [r["sentence"] for r in _rows if r["is_heading"]] == ["Funding", "Abstract"], [r["sentence"] for r in _rows][:4])
+
+_ids = [("ORCID", 11, "bold"), ("Mary Smith https://orcid.org/0000-0000-0000-0000", 10, "bold"),
+        ("Ann Lee ann@example.org", 10, "bold")]
+_rows = read(page(("A made-up title", 16), ("1. Introduction", 12, "bold"), _text), page(_text, ("Funding", 11, "bold"), _text, *_ids))
+_end = [(r["sentence"], r["is_heading"], r["section"]) for r in _rows][-2:]
+check("a line with an address is no heading",
+      [r[1] for r in _end] == [False, False] and _end[1][0] == "Ann Lee ann@example.org", _end)
+check("dates of the paper are no headings",
+      [headings_of((line, 11, "bold")) for line in ("Received 12 March 2021", "Accepted: May 3, 2021", "Published online 2021-05-03")]
+      == [[], [], []])
+check("... a title that starts with such a word is",
+      [headings_of((line, 11, "bold")) for line in ("Received Support at Home", "Accepted Papers of 12 Halls")]
+      == [["Received Support at Home"], ["Accepted Papers of 12 Halls"]])
+
+_short = [("Abbreviations", 11, "bold"), ("HSL homoserine lactone", 11, "bold"), ("QOL quality of life", 11, "bold")]
+_rows = read(page(("A made-up title", 16), ("1. Introduction", 12, "bold"), _text), page(_text, *_short, ("Funding", 11, "bold"), _text))
+check("an entry of a list of abbreviations is no heading",
+      [r["sentence"] for r in _rows if r["is_heading"] and r["page"] == 2] == ["Abbreviations", "Funding"],
+      [(r["sentence"], r["is_heading"]) for r in _rows][-7:])
+
+_rows = read(page(("A made-up title", 16), ("1. Introduction", 12, "bold"), _text),
+             page(_text, ("Funding", 11, "bold"), _text, ("DNA samples of the halls", 11, "bold"), _text))
+check("... a heading like one elsewhere in the back matter is",
+      [r["sentence"] for r in _rows if r["is_heading"] and r["page"] == 2] == ["Funding", "DNA samples of the halls"],
+      [(r["sentence"], r["is_heading"]) for r in _rows][-6:])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

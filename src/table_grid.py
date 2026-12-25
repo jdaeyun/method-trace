@@ -46,6 +46,8 @@ each column of a row), so the grid is rebuilt from positions only:
   rule under it (ruled_span), or over the columns whose headings repeat
   under it and its neighbours: "n | %" under "Men" and under "Women"
   (repeated_span).
+  A header row that only goes on with the headings above it ("(n = 45)")
+  is joined to them (joined_headings).
 
 Each cell: row and column (from 1), column and row span, role (header,
 body, note), its text, the column heading (header cells over the
@@ -117,6 +119,11 @@ SMALL_ROW = re.compile(r"\W*(n|%|mean|median|sd|yes|no|male|female|ref)\b", re.I
 VALUE_FIRST = re.compile(r"\W?\s?\d")
 # a bullet, or the number of a list: "4.", "(ii)", "b)"
 LIST_MARK = re.compile(r"\W*|\(?(?:\d{1,2}|[a-z]|[ivx]+)[.)]")
+# the rest of a heading in the next line: "(n = 45)", "ratio", not "p"
+HEADING_GOES_ON = re.compile(r"[(\[]|[Nn]\s*=|(?!p\b)[a-z]{2,}")
+HEADING_GAP = 0.8    # ... at most this many heights below it
+# a row label that is a bracket only: "(IQR)" under "Age (years)" goes on with it
+BRACKET_LABEL = re.compile(r"\([^()]*\)?\W?")
 
 
 CELL_GAP = 1.0       # a space this many heights wide inside a cell: two columns read as one?
@@ -406,6 +413,14 @@ def _split_aligned(row, cols, size):
         rows = value_rows(lines, cols, size)
         if rows:
             return rows
+    # two columns: a list of labels, most of them with a value ("Gender",
+    # "Male/female | 37/28", "Age", "Median | 56.5"); wrapped_labels joins
+    # the labels over several lines
+    if len(cols) == 2 and all(1 in f for f in first):
+        with_value = [k for k, line in enumerate(lines)
+                      if any(_span(p, cols)[0] == 2 and is_value(p["text"]) for p in line)]
+        if len(with_value) >= 3 and len(with_value) >= 0.9 * with_other and several_values(lines, cols):
+            return lines
     # two or more separate blocks of the first column (a label, lines
     # without one, another label): a new row starts at each block
     starts = [k for k, f in enumerate(first) if 1 in f and (k == 0 or 1 not in first[k - 1])]
@@ -413,6 +428,20 @@ def _split_aligned(row, cols, size):
         cuts = [0] + starts[1:] + [len(lines)]
         return [[p for line in lines[a:b] for p in line] for a, b in zip(cuts, cuts[1:])]
     return [row]
+
+
+def rows_of_values(row, cols, size):
+    """A row in which values stand under values (several_values) that do
+    not go on with them, cut once more at its lines of values: a line
+    with few values beside one with many ("Normal | 119 (58.9%) | 286
+    (54.2%)" under a line with an odds ratio, an interval and a P value)."""
+    lines = _lines(row, size)
+    if len(lines) < 2 or len(cols) < 3 or not several_values(lines, cols):
+        return [row]
+    rows = value_rows(lines, cols, size)
+    if not rows or len(rows) < 2:
+        return [row]
+    return [r for part in rows for r in rows_of_values(part, cols, size)]
 
 
 def bold_header(rows, cols):
@@ -550,6 +579,42 @@ def several_values(lines, cols):
     return len(clash) >= min(2, max(1, len(held)))
 
 
+def joined_headings(cells, at, rules, size):
+    """The cells, with a header row that only goes on with the headings
+    above it joined to them ("(n = 45)" under "Control"): all cells of
+    both rows are in single columns, at least half of those under a
+    heading start like the rest of one, the lines are near and no rule
+    lies between them. at: the top and the bottom of each header row."""
+    n = max((c["row"] for c in cells if c["role"] == "header"), default=0)
+    if n < 2:
+        return cells
+    rows = {r: {c["col"]: c for c in cells if c["row"] == r} for r in range(1, n + 1)}
+    single = {r: all(c["col_span"] == 1 for c in cells if c["row"] == r) for r in rows}
+    into, gone = {}, set()
+    for r in range(2, n + 1):
+        above = into.get(r - 1, r - 1)
+        both = [c for c in rows[r] if c in rows[above]]
+        goes = sum(bool(HEADING_GOES_ON.match(rows[r][c]["text"])) for c in both)
+        high, low = at[r - 2][1], at[r - 1][0]
+        if (single[r] and single[r - 1] and both and goes >= 0.5 * len(both)
+                and high - low <= HEADING_GAP * size
+                and not any(low - 1 <= rule[0] <= high + 1 for rule in rules)):
+            into[r] = above
+            for c, cell in rows[r].items():
+                if c in rows[above]:
+                    rows[above][c]["text"] += " " + cell["text"]
+                    gone.add(id(cell))
+                else:
+                    rows[above][c] = cell
+                    cell["row"] = above
+    left = sorted({c["row"] for c in cells if id(c) not in gone})
+    number = {r: k for k, r in enumerate(left, 1)}
+    out = [c for c in cells if id(c) not in gone]
+    for c in out:
+        c["row"] = number[c["row"]]
+    return sorted(out, key=lambda c: (c["row"], c["col"]))
+
+
 def value_under_value(rows, cols, size):
     """The body rows, with a row that only goes on with the values above
     it joined to them: values in brackets without a row label ("(0.89-
@@ -565,6 +630,11 @@ def value_under_value(rows, cols, size):
             c in above and PLUS_MINUS.search(above[c])
             and (above[c].endswith("\u00b1") or here[c].startswith("\u00b1")) for c in values)
             and not (label and any(_span(p, cols)[0] == 1 for p in out[-1])))
+        # every value of the row goes on with an open "\u00b1" above: no row of
+        # its own, even with the rest of a label ("Average Hearing | 20.67
+        # \u00b1" over "Threshold | 13.23")
+        cut = cut or bool(values) and all(
+            c in above and above[c].endswith("\u00b1") and is_value(here[c]) for c in values)
         bracket = (not label and len(row) >= 2 and all(_span(p, cols)[1] == 1 for p in row)
                    and all(GOES_ON_START.match(p["text"].strip()) for p in row)
                    and all(c in above for c in values)
@@ -758,6 +828,27 @@ def bold_lines(split, cols, size):
     return None
 
 
+def first_values(split, cols, size):
+    """The number of the header's first lines, when a line of values with
+    its own label follows them in what was taken as the header ("Sex,
+    female | 91 (80%)" under "Variable | Treated"): the lines above it name
+    all its columns already. Else None."""
+    lines = _lines([p for is_head, row in split if is_head for p in row], size)
+    named = set()
+    for k, line in enumerate(lines):
+        at = {_span(p, cols)[0] for p in line}
+        rest = [p["text"].strip() for p in line if _span(p, cols)[0] > 1]
+        values = sum(is_value(v) for v in rest)
+        label = [p["text"].strip() for p in line if _span(p, cols)[0] == 1]
+        if (k and 1 in at and at <= named and rest and values >= 0.5 * len(rest)
+                and not is_value(label[0]) and not HEADING_GOES_ON.match(label[0])):
+            return k
+        for p in line:
+            c, n = _span(p, cols)
+            named |= set(range(c, c + n))
+    return None
+
+
 def is_header_row(split, n, cols):
     """Whether row n, the first one under the header, is a header row too
     ("n | %" under "Men | Women", with a rule between them): no values in
@@ -794,8 +885,8 @@ def header_rows(split, cols, rules, size):
     """(rows, notes): the rows with the end of the header put right.
     split: (whether it is the header, pieces) of each row. The rest of
     the caption is taken out of the header (caption_lines; returned as
-    notes), rows of data too (bold_lines), and header rows under a rule
-    are added (is_header_row)."""
+    notes), rows of data too (bold_lines, first_values), and header rows
+    under a rule are added (is_header_row)."""
     taken = [p for line in caption_lines(split, cols, rules, size)
              for p in sorted(line, key=lambda p: p["left"])]
     if taken:
@@ -803,7 +894,7 @@ def header_rows(split, cols, rules, size):
         split = [(is_head, [p for p in row if id(p) not in ids]) for is_head, row in split]
         split = [s for s in split if s[1]]
         split[0] = (True, split[0][1])
-    k = bold_lines(split, cols, size)
+    k = bold_lines(split, cols, size) or first_values(split, cols, size)
     if k:
         lines = _lines([p for is_head, row in split if is_head for p in row], size)
         split = ([(True, [p for line in lines[:k] for p in line])] + [(False, line) for line in lines[k:]]
@@ -866,7 +957,8 @@ def wrapped_labels(rows, cols, size):
         a, b = found[k - 1], found[k]
         if (a["label"] and b["label"] and not (rest and b["rest"])
                 and a["low"] - b["top"] <= NEXT_LINE * size
-                and (goes_on(a["text"], b["text"]) or (rest and under(k)))):
+                and (goes_on(a["text"], b["text"]) or (rest and under(k))
+                     or (rest and BRACKET_LABEL.fullmatch(b["text"]) and not a["text"].endswith(")")))):
             out[-1] += rows[k]
             rest = rest or b["rest"]
         else:
@@ -1025,7 +1117,8 @@ def build(pieces, rules=(), under=(), fills=()):
         if first_rule is not None and min(p["bottom"] for p in row) >= first_rule - 1:
             parts.append(row)  # above the first rule: the header, kept whole
         else:
-            parts += _split_aligned(row, cols, size)
+            parts += [r for part in _split_aligned(row, cols, size)
+                      for r in rows_of_values(part, cols, size)]
     if first_rule is not None:
         split = [(min(p["bottom"] for p in row) >= first_rule - 1, row) for row in parts]
     else:
@@ -1070,7 +1163,9 @@ def build(pieces, rules=(), under=(), fills=()):
                               role="header" if is_header else "body",
                               text=_join(p["text"] for p in ps),
                               **_looks(ps, size)))
-    last_row = len(split)
+    cells = joined_headings(cells, [(max(p["top"] for p in row), min(p["bottom"] for p in row))
+                                    for head, row in split if head], rules, size)
+    last_row = max(c["row"] for c in cells)
     notes += [dict(text=t) for t in under]
     for k, p in enumerate(notes, 1):
         cells.append(dict(row=last_row + k, col=1, col_span=len(cols), row_span=1,

@@ -118,6 +118,21 @@ of the text and tables.
     the group headings that stand nearer to one side. A line without a
     label whose values are all in brackets, or that ends values cut at
     "±", belongs to the row above (`value_under_value`).
+    The same holds for a row whose values all stand under an open "±",
+    also when it has the rest of a label. A label that is a bracket only
+    ("(IQR)") goes on with the label above it, if that row has other
+    cells and its label does not end with a bracket (`wrapped_labels`).
+    A row that still holds values under values is cut once more at its
+    own lines of values (`rows_of_values`): beside a line with seven
+    values, one with two did not count as a row. In a table of two
+    columns with a label on every line and a value on 90% of the others,
+    each line is a row.
+    A header row that only goes on with the headings above it is joined
+    to them (`joined_headings`: "Control" / "(n = 45)"): no heading over
+    several columns in either row, at least half of the lower cells start
+    like the rest of a heading (`HEADING_GOES_ON`: a bracket, "n =", a
+    small letter; not "p"), at most `HEADING_GAP` heights apart, and no
+    rule between them.
     A heading without a short rule under it stands over several columns
     when the headings under it repeat (`repeated_span`): "n | %" under
     "Men" and under "Women". There must be one heading over each repeat,
@@ -142,6 +157,10 @@ of the text and tables.
       next two rows, with three cells or more in more than half of the
       columns, at most a third of them values, and values under most of
       its columns. "No." is no value ("No. (%)").
+    - `first_values`: a line with a label of its own and values in half
+      or more of its other cells, under lines that name all its columns
+      already, is the first row of data ("Sex, female | 91 (80%)" over
+      the rule under the header).
     - `is_header_row`: the row under the header is a header row too when
       it has no values but values under it in more than half of its
       columns ("n | %" under "Men | Women", with a full rule between).

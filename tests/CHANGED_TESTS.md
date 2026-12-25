@@ -19,6 +19,11 @@ A reason says one of these, and what it rests on:
 
 ## Unreleased
 
+- `test_tables.py: captionless table: bold header rows read (the text page is passed on)`:
+  behaviour: "Count" / "(n)" is one header cell now (CHANGELOG.md, "PDF
+  tables"), as the XML of the development papers has such headings. The
+  check looked at the number of header rows; it now looks at the three
+  headings with their words, which still needs both bold lines.
 - `test_map.py: phi legend: the hatched box follows the scale`: same meaning,
   stricter: the distance is 80 (one label's width), as `map_svg.py` draws it;
   the limit was raised from under 80 to under 100 when the test failed at

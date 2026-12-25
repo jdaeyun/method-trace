@@ -56,3 +56,7 @@ A reason says one of these, and what it rests on:
   differently: whether the grid of each table is right whatever is a heading
   (`same_grid`), and how many tables of each kind have a `table_check`. The
   counts of cells are the same as before on the same runs.
+- `test_pdf_signs.py: sign_pdf`: the maker of the test PDF can do more
+  (another font program, content before the lines, all in a form). Without
+  the new arguments it writes the same PDF, and the checks that were there
+  are unchanged.

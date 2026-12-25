@@ -43,10 +43,10 @@ Shares per paper (median and mean over papers), then pooled over words.
 
 | measure | what it is | median | mean |
 |---|---|---|---|
-| body_recall | running text of the XML found in the PDF text | 0.997 | 0.975 |
-| body_precision | running text of the PDF found in the XML text | 0.981 | 0.966 |
+| body_recall | running text of the XML found in the PDF text | 0.997 | 0.976 |
+| body_precision | running text of the PDF found in the XML text | 0.982 | 0.966 |
 | sentence_f1 | sentence ends at the same place (running text) | 1.000 | 0.978 |
-| headings_found | XML section headings that are PDF headings too | 1.000 | 0.924 |
+| headings_found | XML section headings that are PDF headings too | 1.000 | 0.925 |
 | part_agreement | words found in both with the same part | 0.977 | 0.892 |
 
 | part (pooled over words) | recall | precision |
@@ -94,10 +94,10 @@ disagreement is about where a part starts and ends:
 | measure | count | share |
 |---|---|---|
 | XML tables found in the PDF (by caption number) | 1651 of 1662 | 99% |
-| XML body cells with the same text in a PDF cell of that table | 100233 of 109232 | 92% |
-| ... with the same column heading and row label too | 80297 | 74% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 3869 | 4% |
-| PDF body cells that are no XML cell of that table | 7335 of 115109 | 6% |
+| XML body cells with the same text in a PDF cell of that table | 100264 of 109232 | 92% |
+| ... with the same column heading and row label too | 80698 | 74% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 3875 | 4% |
+| PDF body cells that are no XML cell of that table | 7304 of 115109 | 6% |
 | Minus before a number, lost in the PDF cell with the same text | 34 of 4072 | 1% |
 | Plus-minus sign, lost in the PDF cell with the same text | 1 of 3921 | 0% |
 
@@ -125,9 +125,9 @@ the tables that look wrong from the PDF alone:
 
 | grid | tables | marked |
 |---|---|---|
-| wrong (< 60%) | 207 | 89 (43%) |
-| between | 249 | 34 (14%) |
-| right (>= 90%) | 1179 | 45 (4%) |
+| wrong (< 60%) | 205 | 89 (43%) |
+| between | 244 | 33 (14%) |
+| right (>= 90%) | 1186 | 46 (4%) |
 
 So about half of the marked tables are wrong, and more than half of the
 wrong ones have no mark: a table without a mark is not sure to be right.

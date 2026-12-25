@@ -12,7 +12,10 @@ each column of a row), so the grid is rebuilt from positions only:
 - Columns: the x positions that (almost) no piece covers are the gaps
   between columns ("rivers" of white space), found without the lines
   of one wide piece (SPAN_SHARE: group rows, headings over several
-  columns); a piece belongs to the columns it overlaps. A piece that runs over several columns (a
+  columns). Gaps that only lines of one piece cross (group headings)
+  count too, when enough lines have pieces on both sides (open_columns),
+  and a column that still holds two or more is cut (split_columns); a
+  piece belongs to the columns it overlaps. A piece that runs over several columns (a
   heading over two columns, a group row) spans them.
 - Rows: the vertical extents of all pieces are joined where they
   overlap. A gap between them is a row break when gaps are of two
@@ -48,6 +51,8 @@ in the first column of the row). A row with two or more cells but none
 in the first column takes the label of the row above it, unless that
 row has nothing but a label (a group row).
 
+table_doubts names the signs in a finished table that its grid is wrong.
+
 Standard library only.
 """
 import re
@@ -77,6 +82,7 @@ DENSE_SHARE = 0.7    # share of a row's lines with a first-column piece and anot
 HEADER_ROWS = 5      # rows are added to a header up to this many
 TWO_COLUMNS = 0.8    # share of a column's lines of two pieces with the same gap between them
 TWO_LINES = 0.4      # ... and share of all its lines
+BOTH_SIDES = 0.1     # share of a column's lines with a piece on each side of a gap that divides it
 NEXT_LINE = 2.2      # a label goes on in a line at most this many heights below
 CLOSER = 0.95        # lines this much nearer than the rows (share of their distance) are one label
 # The rest of a caption: "(continued)", in English and German
@@ -94,6 +100,18 @@ OPEN_LABEL = re.compile(r"(?:[,/&+\ufffe(\u2013-]|\b(?:of|the|and|by|for|in|to|w
 NEXT_WORDS = re.compile(r"(?![a-z] [A-Z])[a-z]+(?![A-Za-z\d])")
 # A row of its own in small letters under a group row
 SMALL_ROW = re.compile(r"\W*(n|%|mean|median|sd|yes|no|male|female|ref)\b", re.I)
+
+
+# a text that starts with a number: "0 (Referent)"
+VALUE_FIRST = re.compile(r"\W?\s?\d")
+# a bullet, or the number of a list: "4.", "(ii)", "b)"
+LIST_MARK = re.compile(r"\W*|\(?(?:\d{1,2}|[a-z]|[ivx]+)[.)]")
+
+
+CELL_GAP = 1.0       # a space this many heights wide inside a cell: two columns read as one?
+LABEL_LINES = 6      # a row label of this many lines: several rows read as one?
+DOUBT_CELLS = 0.02   # ... in at least this share of the table's body cells
+DOUBT_ROWS = 0.5     # share of the rows with one cell, or in the header
 
 
 def _size(pieces):
@@ -160,6 +178,33 @@ def _span(piece, cols):
     return hit[0], hit[-1] - hit[0] + 1
 
 
+def open_columns(cols, lines, size):
+    """Columns divided at the gaps that only lines of one piece cross (a
+    group heading, a heading over some columns, a note between the rows):
+    the gaps are looked for again without these lines. A gap counts when
+    BOTH_SIDES of the lines in the column, and at least two, have a piece
+    on each side of it: a chance gap in running text has not. A bullet or
+    the number of a list ("4.") is no piece of its own on the left."""
+    several = [line for line in lines if len(line) > 1]
+    if len(several) < 3:
+        return cols
+    found = columns([p for line in several for p in line], size)
+    out = []
+    for left, right in cols:
+        held = [[p for p in line if p["left"] < right and p["right"] > left] for line in lines]
+        held = [ps for ps in held if ps]
+        for (_, a), (b, _) in zip(found, found[1:]):
+            if not left < a < b < right:
+                continue
+            both = sum(any(left <= p["left"] and p["right"] <= a and not LIST_MARK.fullmatch(p["text"].strip())
+                           for p in ps) and any(p["left"] >= b for p in ps) for ps in held)
+            if both >= max(2, BOTH_SIDES * len(held)):
+                out.append((left, a))
+                left = b
+        out.append((left, right))
+    return out
+
+
 def split_columns(cols, lines, size):
     """Columns that hold two: a few long labels close the gap between the
     labels and the first values. Where the lines with two pieces in one
@@ -181,7 +226,7 @@ def split_columns(cols, lines, size):
             if len(ends) < fewest or x - max(ends) < RIVER_WIDTH * size:
                 continue
             after = [p["text"].strip() for ps in two for p in ps if x <= p["left"] < x + 6 * size]
-            if (sum(is_value(text) for text in after) >= 0.6 * len(ends)
+            if (sum(is_value(text) or bool(VALUE_FIRST.match(text)) for text in after) >= 0.6 * len(ends)
                     and sum(text[:1] in "([\u00b1" for text in after) <= 0.5 * len(ends)
                     and (best is None or len(ends) > best[0])):
                 best = (len(ends), max(ends), x)
@@ -849,8 +894,10 @@ def build(pieces, rules=(), under=(), fills=()):
                     if not (len(line) == 1 and line[0]["right"] - line[0]["left"] >= SPAN_SHARE * width)
                     for p in line]
     cols = columns(narrow_lines or body_pieces, size) or [(table_left, table_right)]
-    if len(cols) >= 2:
-        cols = split_columns(cols, _lines(narrow_lines, size), size)
+    lines = _lines(narrow_lines, size)
+    cols, before = open_columns(cols, lines, size), 0
+    while len(cols) > before:       # a column can hold more than two
+        before, cols = len(cols), split_columns(cols, lines, size)
     rules = [r if isinstance(r, tuple) else (r, 1.0) for r in rules]
     spanning = [(r[0], r[2], r[3]) for r in rules if len(r) > 2 and len(cols) > 2
                 and r[2] >= cols[0][1] - 1 and r[3] - r[2] > 0]
@@ -922,13 +969,46 @@ def build(pieces, rules=(), under=(), fills=()):
             ps = [p for line in _lines(ps, size) for p in sorted(line, key=lambda p: p["left"])]
             cells.append(dict(row=r, col=col, col_span=span, row_span=tall.get(id(ps[0]), 1),
                               role="header" if is_header else "body",
-                              text=_join(p["text"] for p in ps)))
+                              text=_join(p["text"] for p in ps),
+                              **_looks(ps, size)))
     last_row = len(split)
     notes += [dict(text=t) for t in under]
     for k, p in enumerate(notes, 1):
         cells.append(dict(row=last_row + k, col=1, col_span=len(cols), row_span=1,
                           role="note", text=p["text"]))
     return label_cells(cells)
+
+
+def _looks(pieces, size):
+    """What table_doubts asks of a cell of positions: lines (its number
+    of lines) and gap (True if a line of it has a space of CELL_GAP)."""
+    lines = [sorted(line, key=lambda p: p["left"]) for line in _lines(pieces, size)]
+    return dict(lines=len(lines), gap=any(b["left"] - a["right"] >= CELL_GAP * size
+                                          for line in lines for a, b in zip(line, line[1:])))
+
+
+def table_doubts(cells):
+    """Reasons to look at a table of a PDF by hand: signs in its cells
+    that the grid is wrong (a list; empty if none)."""
+    grid = [c for c in cells if c["role"] != "note"]
+    body = [c for c in grid if c["role"] == "body" and c["text"].strip()]
+    if len({c["row"] for c in grid}) < 2 or len({c["col"] for c in grid}) < 2 or not body:
+        return ["no grid (fewer than two rows or columns)"]
+    reasons = []
+    if sum(bool(c.get("gap")) for c in body) >= DOUBT_CELLS * len(body) and any(c.get("gap") for c in body):
+        reasons.append("wide spaces inside cells (columns not separated?)")
+    in_row = {}
+    for c in body:
+        in_row[c["row"]] = in_row.get(c["row"], 0) + 1
+    if sum(n == 1 for n in in_row.values()) >= max(3, DOUBT_ROWS * len(in_row)):
+        reasons.append("rows with one cell (rows or columns not found?)")
+    long = sum(c["col"] == 1 and c.get("lines", 1) >= LABEL_LINES for c in body)
+    if long and long >= DOUBT_CELLS * len(body):
+        reasons.append("long row labels (rows not separated?)")
+    head = len({c["row"] for c in grid if c["role"] == "header"})
+    if head >= max(2, DOUBT_ROWS * len({c["row"] for c in grid})):
+        reasons.append("as many header rows as body rows (header not found?)")
+    return reasons
 
 
 def label_cells(cells):

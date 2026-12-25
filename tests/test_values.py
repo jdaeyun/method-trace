@@ -138,6 +138,11 @@ check("table row: source, caption, cell text as unit with offsets",
       and r["sentence"] == "Pain | I2 (%): 30" and r["sentence"][r["start"]:r["end"]] == "30",
       r)
 
+rows = extract_values([dict(page=3, part="results", section="Pooled", sentence="So I2 = 75%.")],
+                      [dict(table, check="no grid")], PROFILE)
+check("table row: says when the table is doubtful, a value of the text does not",
+      [(r["source"], r["table_check"]) for r in rows] == [("text", "")] + [("table", "no grid")] * 3, rows)
+
 XML = """<?xml version="1.0" encoding="UTF-8"?>
 <article><front><article-meta><title-group><article-title>A made-up meta-analysis</article-title></title-group></article-meta></front>
 <body><sec><title>Methods</title><p>We used a random-effects model and I<sup>2</sup> to describe heterogeneity.</p></sec>

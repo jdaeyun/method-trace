@@ -373,11 +373,12 @@ The output folder gets:
   control characters, share of characters without a Unicode map, share
   of pages that are pictures without text, characters per page, signs
   before numbers that could not be read, tables
-  found and tables whose grid could not be rebuilt);
+  found, tables whose grid could not be rebuilt, and doubtful tables:
+  see `table_check` below);
 - `qc_review.csv`: the papers to check by hand: PDFs whose QC numbers
   pass a limit (no text layer, scanned pages, little text, garbled
-  text; tables not rebuilt and signs not read, such as a minus before a
-  number, only for profiles that read table cells) and
+  text; tables not rebuilt or doubtful, and signs not read, such as a
+  minus before a number, only for profiles that read table cells) and
   files that could not be read. These papers are still read and are in
   the other files as usual. The limits are tuning numbers, not measured
   error rates;
@@ -432,14 +433,18 @@ The output folder gets:
   results table). XML tables come with their cells; PDF tables are
   rebuilt from the positions of their text (see below). By default
   only tables with a caption ("Table 2 ...") on their page or between
-  rules (below) are found.
+  rules (below) are found. The column `table_check` (also in
+  values.csv) says why a PDF table should be looked at by hand, such as
+  wide spaces inside its cells (columns not separated?); it is empty for
+  the others. It is a hint, not a guarantee: more than half of the
+  wrongly read tables have no mark (docs/pdf_vs_xml.md).
   `run.py --tables CELLS.csv` does the same for one paper.
 
   How well PDF tables are rebuilt was compared with the XML of the same
   44 papers (`evaluation/tables_vs_xml.py`; optimistic numbers, since the
   rules were revised on these papers): all 131 tables
   found; of the XML body cells in them, 85% have a PDF cell with the
-  same text and 70% also have the same column heading and row label;
+  same text and 72% also have the same column heading and row label;
   7% are inside a larger PDF cell (cells or rows joined). Tables whose
   text is a picture are not read.
 

@@ -69,6 +69,12 @@ check("tables not rebuilt count only when the profile reads tables",
       qc_reasons(GOOD, tables=4, failed=3) == []
       and qc_reasons(GOOD, tables=4, failed=3, use_tables=True)
       == ["tables not rebuilt (3 of 4 without a grid)"])
+check("doubtful tables: half of them, only when the profile reads tables",
+      [qc_reasons(GOOD, tables=4, doubtful=n, use_tables=use) for n, use in ((2, False), (1, True), (2, True))]
+      == [[], [], ["doubtful tables (2 of 4, see table_check in tables.csv)"]])
+check("... tables without a grid are named as such",
+      qc_reasons(GOOD, tables=4, failed=2, doubtful=3, use_tables=True)
+      == ["tables not rebuilt (2 of 4 without a grid)"])
 check("lost signs count only when the profile reads tables",
       qc_reasons(dict(GOOD, lost_signs=5)) == []
       and qc_reasons(dict(GOOD, lost_signs=4), use_tables=True) == []

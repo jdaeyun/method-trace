@@ -659,6 +659,30 @@ _tot, _ = compare({("P", "1"): [dict(_c, text="-0.51"), dict(_c, text="-0.62"), 
 check("a minus lost in the PDF is counted",
       _tot["found"] == 3 and _tot["signs minus"] == 2 and _tot["lost minus"] == 1, dict(_tot))
 
+# ... and whether the grid is right whatever is a heading, with the mark
+from tables_vs_xml import same_grid  # noqa: E402
+
+
+def csv_rows(rows, head=1, check=""):
+    return [dict(role="header" if r <= head else "body", row=str(r), col=str(c), page="1", text=text,
+                 header="", row_label="", table_check=check)
+            for r, row in enumerate(rows, 1) for c, text in enumerate(row, 1)]
+
+
+_rows = [["Ward", "Women", "Men"], ["North", "11", "12"], ["South", "13", "14"]]
+check("same_grid: a header row tagged as body does not count, a joined column does",
+      [same_grid(csv_rows(_rows, head=0), csv_rows(_rows)),
+       same_grid(csv_rows(_rows), csv_rows([[a, f"{b} {c}"] for a, b, c in _rows]))] == [1.0, 2 / 12],
+      [same_grid(csv_rows(_rows, head=0), csv_rows(_rows)),
+       same_grid(csv_rows(_rows), csv_rows([[a, f"{b} {c}"] for a, b, c in _rows]))])
+_joined = [[a, f"{b} {c}"] for a, b, c in _rows]
+_tot, _ = compare({("P", str(n)): csv_rows(_rows) for n in range(4)},
+                  {("P", "0"): csv_rows(_rows), ("P", "1"): csv_rows(_rows, check="no grid"),
+                   ("P", "2"): csv_rows(_joined), ("P", "3"): csv_rows(_joined, check="no grid")})
+check("tables by their grid: how many of the right and the wrong ones are marked",
+      [_tot[k] for k in ("right tables", "right marked", "wrong tables", "wrong marked", "between tables")]
+      == [2, 1, 2, 1, 0], dict(_tot))
+
 # a tagged cell that says it spans endless columns (it filled the memory)
 class EndlessSpan:
     def __getattr__(self, name):
@@ -1035,6 +1059,113 @@ FRAME = [(45, 701, 320), (45, 679, 320)]
 check("notes: the rule under the header is not the one that closes the table",
       [len(split_notes(box, FRAME + [(45, 635, 320)])[1]), len(split_notes(box, FRAME)[1])] == [0, 4],
       [len(split_notes(box, FRAME + [(45, 635, 320)])[1]), len(split_notes(box, FRAME)[1])])
+
+# December 2026: columns that lines of one piece cross (a group heading,
+# a heading over some columns)
+from table_grid import open_columns, table_doubts  # noqa: E402
+
+
+def body_texts(cells):
+    return [[c["text"] for c in cells if c["role"] == "body" and c["row"] == r]
+            for r in sorted({c["row"] for c in cells if c["role"] == "body"})]
+
+
+CRITERIA = [piece("Aspect", 50, 700), piece("Rule", 100, 700)]
+for k, (left, right) in enumerate([("Study", "Trials with nurses in the wards of any hospital"), ("Place", "Wards in towns"), ("Age", "Adults only")]):
+    CRITERIA += [piece(left, 50, 670 - 14 * k), piece(right, 100, 670 - 14 * k)]
+CRITERIA += [piece("The papers we kept", 50, 685), piece("The papers we left out", 50, 625), piece("Study", 50, 611),
+             piece("Letters and notes", 100, 611)]
+got = body_texts(build(CRITERIA, rules=[(697, 1.0)]))
+check("columns: two group headings over the gap do not close it",
+      ["Study", "Trials with nurses in the wards of any hospital"] in got and ["Study", "Letters and notes"] in got
+      and ["The papers we kept"] in got, got)
+
+NARROW = [(50.0, 200.0)]
+
+
+def opened(rows, cols=NARROW):
+    """The number of columns after open_columns: rows of (text, x)."""
+    lines = [[piece(text, x, 700 - 12 * k) for text, x in row] for k, row in enumerate(rows)]
+    return len(open_columns(cols, lines, 8.0))
+
+
+ALONE = [("Of the nurses in the wards", 50)]
+PAIR = [("Yes", 50), ("Wards", 120)]
+check("columns: a gap with pieces on both sides in enough lines divides the column",
+      [opened([PAIR] * 3 + [ALONE] * 2), opened([PAIR] * 3 + [ALONE] * 40), opened([PAIR] * 2 + [ALONE] * 2)] == [2, 1, 1],
+      [opened([PAIR] * 3 + [ALONE] * 2), opened([PAIR] * 3 + [ALONE] * 40), opened([PAIR] * 2 + [ALONE] * 2)])
+check("columns: one line with pieces on both sides is not enough",
+      opened([PAIR, [("Yes", 50), ("Town", 300)], [("Wards", 120), ("Town", 300)]], NARROW + [(300.0, 320.0)]) == 2)
+check("columns: bullets and list numbers are no column",
+      [opened([[(mark, 50), ("Wards", 120)]] * 3 + [ALONE]) for mark in ("\u2022", "4.", "(ii)", "Yes", "12")]
+      == [1, 1, 1, 2, 2],
+      [opened([[(mark, 50), ("Wards", 120)]] * 3 + [ALONE]) for mark in ("\u2022", "4.", "(ii)", "Yes", "12")])
+
+# three columns whose gaps long labels close, and values with a word
+many = [[piece("Item", 50, 700), piece("Women", 150, 700), piece("Men", 190, 700)]]
+for k in range(8):
+    many.append([piece(f"Pain {k}", 50, 684 - 14 * k), piece(f"{k}.5", 150, 684 - 14 * k),
+                 piece("0 (none)" if k % 2 else "3 (some)", 190, 684 - 14 * k)])
+wide = [[piece("Pain in the hands, in the feet or in the back at night", 50, 684 - 14 * k)] for k in (8, 9)]
+wide = [[dict(p, right=215.0) for p in line] + [piece("2.5", 220, line[0]["bottom"])] for line in wide]
+got = body_texts(build([p for line in many + wide for p in line], rules=[(696, 1.0)]))
+check("columns: one column can hold three, and a value can end in a word",
+      got[0] == ["Pain 0", "0.5", "3 (some)"], got[:3])
+
+# December 2026: signs that the grid of a table is wrong
+def cells_of(rows, head=1, **more):
+    """Cells: rows of texts (None: no cell); more: {(row, col): keys}."""
+    return [dict(row=r, col=c, role="header" if r <= head else "body", text=text, **more.get(f"r{r}c{c}", {}))
+            for r, row in enumerate(rows, 1) for c, text in enumerate(row, 1) if text is not None]
+
+
+SOUND = [["Item", "Women", "Men"]] + [[f"Pain {k}", "4", "5"] for k in range(6)]
+first = lambda cells: [r.split(" (")[0] for r in table_doubts(cells)]  # noqa: E731
+check("doubts: none for a sound table", table_doubts(cells_of(SOUND)) == [], table_doubts(cells_of(SOUND)))
+check("doubts: no grid", [first(x) for x in ([], cells_of(SOUND[:1]), cells_of([row[:1] for row in SOUND]),
+                                             cells_of(SOUND[:2], head=2))]
+      == [["no grid"]] * 4)
+check("doubts: a wide space inside a body cell, not inside a heading",
+      [first(cells_of(SOUND, r3c2=dict(gap=True))), first(cells_of(SOUND, r1c2=dict(gap=True))),
+       first(cells_of(SOUND[:1] + SOUND[1:] * 10, r3c2=dict(gap=True)))]
+      == [["wide spaces inside cells"], [], []])
+ONES = [["Pain", None, None]]
+check("doubts: at least three rows with one cell, half of the rows",
+      [first(cells_of(SOUND[:1 + n] + ONES * m)) for n, m in ((3, 3), (4, 3), (2, 2))]
+      == [["rows with one cell"], [], []],
+      [first(cells_of(SOUND[:1 + n] + ONES * m)) for n, m in ((3, 3), (4, 3), (2, 2))])
+check("doubts: a row label of six lines, not another cell",
+      [first(cells_of(SOUND, **{at: dict(lines=n)})) for at, n in (("r3c1", 6), ("r3c1", 5), ("r3c2", 6))]
+      == [["long row labels"], [], []])
+check("... in one row of many it is no sign",
+      first(cells_of(SOUND[:1] + SOUND[1:] * 10, r3c1=dict(lines=6))) == [])
+check("doubts: header rows as many as body rows, two or more",
+      [first(cells_of(SOUND[:n], head=h)) for n, h in ((4, 2), (5, 2), (2, 1))]
+      == [["as many header rows as body rows"], [], []])
+glued = [piece("Item", 50, 700), piece("Women", 150, 700)]
+for k in range(5):
+    glued += [piece(f"Pain {k}", 50, 684 - 14 * k), piece("Yes", 150, 684 - 14 * k)]
+glued[5] = dict(glued[5], right=164.0)
+found = build(glued + [piece("No", 173, 670)], rules=[(696, 1.0)])
+check("doubts: build marks the cell with the space, and counts its lines",
+      [(c["text"], c["gap"], c["lines"]) for c in found if c["row"] in (2, 3) and c["col"] == 2]
+      == [("Yes", False, 1), ("Yes No", True, 1)] and first(found) == ["wide spaces inside cells"], found[:8])
+with tempfile.TemporaryDirectory() as tmp:
+    from batch import batch as batch_run  # noqa: E402
+    lone = [("text", 72, 712, 9, "Table 1. Made-up wards"), ("rect", 72, 704, 300, 0)] + [
+        ("text", 72, 692 - 12 * k, 8, text) for k, text in enumerate(("Wards", "North", "South", "West"))] + [
+        ("rect", 72, 648, 300, 0)]
+    make_layout_pdf(Path(tmp) / "lone.pdf", [PROSE, lone])
+    make_layout_pdf(Path(tmp) / "sound.pdf", [PROSE, [("text", x, y, 8, text) for x, y, text in SHEET]
+                                              + [("rect", 72, y, 200, 0) for y in RULED]])
+    batch_run("transparency", [Path(tmp) / "lone.pdf", Path(tmp) / "sound.pdf"], Path(tmp) / "out",
+              tables_too=True, log=None)
+    read = lambda name: list(csv.DictReader(open(Path(tmp) / "out" / name, encoding="utf-8-sig")))  # noqa: E731
+    marks = {r["paper_id"]: r["table_check"] for r in read("tables.csv")}
+    counts = {r["paper_id"]: (r["qc_tables"], r["qc_tables_doubtful"]) for r in read("papers.csv")}
+check("doubts: tables.csv says why, papers.csv counts the tables",
+      marks == {"lone": "no grid (fewer than two rows or columns)", "sound": ""}
+      and counts == {"lone": ("1", "1"), "sound": ("1", "0")}, (marks, counts))
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

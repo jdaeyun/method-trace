@@ -21,7 +21,14 @@ versions.
   - a row label over several lines is one label;
   - the rule between a caption and the column headings ends the caption
     (the headings, in the caption's size, had been read as its last
-    lines), and a caption goes on down to that rule.
+    lines), and a caption goes on down to that rule;
+  - group headings that cross the gap between two columns no longer join
+    them, and a column that still holds several is cut more than once.
+- PDF tables that look wrongly read are marked (December 2026): the new
+  column `table_check` in tables.csv and values.csv says why (no grid,
+  wide spaces inside cells, rows with one cell, long row labels, as many
+  header rows as body rows), and papers.csv counts them
+  (`qc_tables_doubtful`).
 - Transparency profile, funding (December 2026), each change tried on
   its own on papers with and without labels:
   - more wordings: "acknowledges (funding) support from", "thanks ... for

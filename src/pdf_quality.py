@@ -65,7 +65,7 @@ MIN_CHARS_PER_PAGE = 300
 MIN_TABLES, TABLES_FAILED_SHARE = 2, 0.5
 QC_COLUMNS = ["qc", "qc_reasons", "qc_odd_chars", "qc_unmapped_chars", "qc_image_pages",
               "qc_chars_per_page", "qc_english_words", "qc_shifted_words", "qc_lost_signs", "qc_tables",
-              "qc_tables_failed"]
+              "qc_tables_failed", "qc_tables_doubtful"]
 # BREAK (U+FFFE, a line-end hyphen in pdfium's text) and 0x02 (the same in
 # its character list) are not odd
 NOT_ODD = {"\ufffe", "\x02"}
@@ -182,7 +182,7 @@ def table_quality(tables):
     return len(tables), failed
 
 
-def qc_reasons(text, tables=0, failed=0, use_tables=False):
+def qc_reasons(text, tables=0, failed=0, use_tables=False, doubtful=0):
     """Reasons to check a PDF by hand (a list; empty if none). Tables that
     were not rebuilt, and signs lost before numbers, are a reason only
     when the profile reads table cells or values are asked for
@@ -213,6 +213,8 @@ def qc_reasons(text, tables=0, failed=0, use_tables=False):
                        "numbers, such as a minus)")
     if use_tables and tables >= MIN_TABLES and failed >= TABLES_FAILED_SHARE * tables:
         reasons.append(f"tables not rebuilt ({failed} of {tables} without a grid)")
+    elif use_tables and tables >= MIN_TABLES and doubtful >= TABLES_FAILED_SHARE * tables:
+        reasons.append(f"doubtful tables ({doubtful} of {tables}, see table_check in tables.csv)")
     return reasons
 
 
@@ -222,7 +224,8 @@ def qc_row(path, tables=(), use_tables=False, text=None):
     if text is None:
         text = text_quality(path)
     n, failed = table_quality(tables)
-    reasons = qc_reasons(text, n, failed, use_tables)
+    doubtful = sum(bool(t.get("check")) for t in tables)
+    reasons = qc_reasons(text, n, failed, use_tables, doubtful)
     return dict(qc="check" if reasons else "ok", qc_reasons="; ".join(reasons),
                 qc_odd_chars=f"{text['odd_chars']:.4f}",
                 qc_unmapped_chars=f"{text['unmapped_chars']:.4f}",
@@ -231,4 +234,4 @@ def qc_row(path, tables=(), use_tables=False, text=None):
                 qc_english_words=f"{text.get('english_words', 0.0):.3f}",
                 qc_shifted_words=f"{text.get('shifted_words', 0.0):.3f}",
                 qc_lost_signs=text.get("lost_signs", 0),
-                qc_tables=n, qc_tables_failed=failed)
+                qc_tables=n, qc_tables_failed=failed, qc_tables_doubtful=doubtful)

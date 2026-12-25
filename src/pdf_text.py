@@ -1013,6 +1013,7 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
     list_top = None  # number of the last item of a numbered list of subsections
     resume = None  # the part a back-matter heading inside the body interrupted
     part_from = 0  # the line where the current part started
+    beside = False      # that heading is the label over a column beside the text
     resume_page = None  # the page of that back-matter heading
     resume_section = ""  # the section that heading interrupted
     over = None  # the part and section that "Abstract" interrupted on page 1
@@ -1110,6 +1111,14 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                     and not REFERENCE_TITLES.match(unspace_heading(line))
                     and not (FINISHED.search(line) and len(line) > HEADING_LENGTH)):
                 heading = True
+            if (not heading and page > 1 and refs_page is None and line.endswith("?") and line[:1].isupper()
+                    and flat_styles[i]["styled"] and not flat_styles[i].get("run_in")
+                    and not flat_styles[i].get("rest") and not flat_styles[i].get("sideways")
+                    and not CAPTION.match(line) and len(line) <= LONG_HEADING
+                    and (not buffer or ENDS_SENTENCE.search(buffer)) and next_line and next_line[:1].isupper()
+                    and i + 1 < len(flat) and flat_styles[i + 1].get("styled") is False
+                    and not same_style(flat_styles[i]["key"], flat_styles[i - 1]["key"])):
+                heading = True      # a question on a line of its own, set apart from the text
             if short_forms and flat_styles[i].get("styled") is False and SHORT_FORM.match(line):
                 heading = False     # "CFD Computational fluid dynamics"
             if heading and flat_styles[i].get("run_in") and not is_refs:
@@ -1117,7 +1126,8 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                 # names a subsection; it starts no part (a structured
                 # abstract's "Methods:" stays in the abstract)
                 flush()
-                if resume and part == "back_matter" and not common_part(line.rstrip(".: ")):
+                if (resume and part == "back_matter" and not (beside and page == resume_page)
+                        and not common_part(line.rstrip(".:\u2014 "))):
                     # the paper's own subsection after a note ("Ethics
                     # approval" box, then "Data extraction. We ..."):
                     # back to the part before the note
@@ -1125,7 +1135,7 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                 section_before = section
                 section = normalise_hyphens(line)
                 before = part
-                if (common_part(line.rstrip(".: ")) == "back_matter" and page > n_pages / 2
+                if (common_part(line.rstrip(".:\u2014 ")) == "back_matter" and page > n_pages / 2
                         and part in BODY_PARTS | {"unknown", "other"}):
                     # a back-matter statement in the second half of the
                     # paper ("Funding This study ...", Springer): the back
@@ -1136,7 +1146,7 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                             and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):
                         resume, resume_page, resume_section = before, page, section_before
                     part_from = i
-                elif (common_part(line.rstrip(".: ")) == "back_matter" and in_small_print(flat_styles[i])
+                elif (common_part(line.rstrip(".:\u2014 ")) == "back_matter" and in_small_print(flat_styles[i])
                         and (aside or part in BODY_PARTS | {"unknown", "other", "abstract"})):
                     # earlier in the paper only in small print; the
                     # running text goes on where the letter size changes
@@ -1168,7 +1178,9 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                         if m and common_part(m.group("title")):
                             title = m.group("title")
                     before = part
-                    if not (part == "unknown" and page == 1 and OPEN_ACCESS.match(title)):
+                    label = page == 1 and bool(OPEN_ACCESS.match(title))
+                    abstract_on = part == "abstract" and common_part(section_before.rstrip(".: ")) != "keywords"
+                    if not (label and (part == "unknown" or abstract_on)):
                         part = part_after_heading(title, part, numbered, new_top, i, page,
                                                   part_lines)
                         look = heading_look(line, flat_styles[i])
@@ -1187,17 +1199,21 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                     elif part not in ("abstract", "keywords"):
                         over = None
                     named = common_part(title)
-                    if (named == "back_matter" and before in INTERRUPTED_PARTS
+                    if label and before in BODY_PARTS | {"other"}:
+                        # the column beside the text of page 1 (editors,
+                        # citation, licence): the part goes on after it
+                        resume, resume_page, resume_section, beside = before, page, section_before, True
+                    elif (named == "back_matter" and before in INTERRUPTED_PARTS
                             and (i - part_from <= NOTE_LINES or later_body_heading(flat, i, before))):
                         # "Ethics approval" or "Abbreviations" inside the
                         # Methods: a box or note, not the end of the paper
                         resume, resume_page, resume_section = before, page, section_before
-                    elif resume and part == "back_matter" and not named:
+                    elif resume and part == "back_matter" and not named and not (beside and page == resume_page):
                         # The next subheading of the paper's own goes back
                         # to the part before the note ("Study design")
                         part, resume = resume, None
                     elif part != "back_matter":
-                        resume = None
+                        resume, beside = None, False
                     short_forms = (page == 1 and part == "back_matter"
                                    and before in ("unknown", "abstract", "keywords")
                                    and title.lower().startswith("abbreviations"))
@@ -1243,9 +1259,9 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
             # A box of abbreviations or a note set beside the running
             # text ends with its page; the sentence running on from it
             # is the part's own (a finished sentence stays in the box)
-            if FINISHED.search(buffer.rstrip()):
+            if beside or FINISHED.search(buffer.rstrip()):
                 flush()
-            part, resume = resume, None
+            part, resume, beside = resume, None, False
             section = resume_section    # and the section it interrupted
         if (buffer and list_break(flat, flat_styles, i, buffer_marker)):
             # A list item without a full stop ends here: the next item,
@@ -1945,38 +1961,72 @@ def join_heading_lines(flat, styles):
                     and prev.count(" ") + line.count(" ") < 13):
                 # (a joined heading stays short enough for numbered_heading)
                 out[-1] = (page, prev + " " + line)
-                if "room" in st:
-                    # the room at the end of the joined heading is the last line's
-                    out_styles[-1] = dict(prev_st, room=st["room"])
+                # the last line says what comes after the joined heading:
+                # room, or the paragraph it starts
+                out_styles[-1] = dict(prev_st, **{k: st[k] for k in ("room", "run_in") if k in st})
                 continue
         out.append((page, line))
         out_styles.append(st)
     return out, out_styles
 
 
+ITALIC = re.compile(r"ital|obliq|slant|[-.]I(t|$)", re.I)      # names of italic fonts
+LETTERED = re.compile(r"^(?:[A-Z]|[IVX]+)\.\s")     # "A. Rationale", "IV. Discussion"
+
+
+def heading_goes_on(prev, prev_st, flat, styles, k, looks):
+    """Whether line k goes on the heading prev, which fills its line: the
+    same style, and the first word of line k would not have fitted. prev
+    is set in a look of this paper's headings; or else (the look of a
+    subheading, which no part name shows) it reads like a title, is not
+    smaller than the running text, and the running text starts right
+    after line k."""
+    (page, line), st = flat[k], styles[k]
+    m = NUMBERED.match(prev)
+    if (not (st["styled"] and prev_st["styled"] and same_style(st["key"], prev_st["key"]))
+            or prev_st.get("run_in") or prev_st.get("rest") or st.get("rest") or prev_st.get("sideways")
+            or not prev[:1].isalnum() or prev[:1].islower()
+            or NUMBERED.match(line) or LETTERED.match(line) or CAPTION.match(line) or CAPTION.match(prev)
+            or common_part(m.group("title") if m else prev)
+            # "II. FRAMEWORK" over "Rationale"; but "... in cells with" / "PRRSV"
+            or prev.isupper() and not line.isupper()
+            or prev_st.get("room") is None or prev_st["room"] >= (st.get("lead") or 0)
+            or len(prev) + len(line) >= LONG_HEADING):
+        return False
+    known = in_heading_look(prev, prev_st, looks)
+    # a colon ends a line of a heading as well ("Diversity and inclusion:")
+    if (FINISHED if known else ENDS_SENTENCE).search(prev):
+        return False
+    # "Animals" over "Mice. We kept ...": two headings, unless the first
+    # one reaches the edge of the column
+    if (st.get("run_in") or not known) and not prev_st.get("firm"):
+        return False
+    if known:
+        return True
+    after = styles[k + 1] if k + 1 < len(flat) and flat[k + 1][0] == page else None
+    # a long line in italics may be a quote
+    titled = (m and "." in m.group("num").strip(".") or is_heading(prev, line)
+              or prev[:1].isupper() and not ITALIC.search(st["key"][0]))
+    return bool(page > 1 and titled and st["size"] >= 0.97 * st["body"]
+                and after and after["styled"] is False and abs(after["size"] - st["body"]) <= 0.05 * st["body"]
+                and flat[k + 1][1][:1].isupper())
+
+
 def join_wrapped_headings(flat, styles, looks):
     """Join the lines of a heading that fills its line and goes on in the
-    next one, both set in a look of this paper's headings: the next
-    line's first word would not have fitted."""
+    next one (heading_goes_on); the last line may be the start of a
+    paragraph ("3.5. Work and" / "Engagement. Nurses said ...")."""
     out, out_styles = [], []
-    for (page, line), st in zip(flat, styles):
-        if out and out[-1][0] == page and in_heading_look(line, st, looks):
-            prev, prev_st = out[-1][1], out_styles[-1]
-            m = NUMBERED.match(prev)
-            if (in_heading_look(prev, prev_st, looks) and same_look(heading_look(prev, prev_st), heading_look(line, st))
-                    and prev[:1].isalnum() and not prev[:1].islower()
-                    and not ENDS_SENTENCE.search(prev) and not NUMBERED.match(line) and not CAPTION.match(line)
-                    and not CAPTION.match(prev)
-                    and not common_part(m.group("title") if m else prev)
-                    and prev_st.get("room") is not None and prev_st["room"] < (st.get("lead") or 0)
-                    and len(prev) + len(line) < LONG_HEADING):
-                if prev.endswith(BREAK):
-                    joined = prev[:-1] + (line if line[:1].islower() else "-" + line)
-                else:
-                    joined = prev + " " + line
-                out[-1] = (page, joined)
-                out_styles[-1] = dict(prev_st, room=st.get("room"), wrapped=True)
-                continue
+    for k, ((page, line), st) in enumerate(zip(flat, styles)):
+        if out and out[-1][0] == page and heading_goes_on(out[-1][1], out_styles[-1], flat, styles, k, looks):
+            prev = out[-1][1]
+            if prev.endswith(BREAK):
+                joined = prev[:-1] + (line if line[:1].islower() else "-" + line)
+            else:
+                joined = prev + " " + line
+            out[-1] = (page, joined)
+            out_styles[-1] = dict(out_styles[-1], room=st.get("room"), wrapped=True, run_in=st.get("run_in"))
+            continue
         out.append((page, line))
         out_styles.append(st)
     return out, out_styles

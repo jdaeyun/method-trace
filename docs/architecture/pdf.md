@@ -162,8 +162,11 @@ unknown before the first heading that sets a part (see `section_part`):
   `ENTRY_LINES` (15) lines each, of which `YEARS_SHARE` (70%) name a
   year. Not if a heading of the list comes later, nor on page 1 of a
   longer PDF (a letter may print its references there and go on).
-- "Open access" on page 1, before any part, is a label over the title
-  and starts no back matter (`OPEN_ACCESS`).
+- "Open access" on page 1 (`OPEN_ACCESS`) is a label. Before any part, or
+  in the abstract before its keywords, it changes nothing. In a body part it stands over the
+  column beside the text (editors, citation, licence; Frontiers): that
+  column is back matter to the end of the page, and the part it
+  interrupted goes on with page 2.
 - A back-matter statement with a run-in heading ("Funding: ...") in the
   first half of the paper starts the back matter only when it is set in
   letters smaller than the running text (`in_small_print`: the margin of
@@ -265,7 +268,9 @@ unknown before the first heading that sets a part (see `section_part`):
   that starts with a capital, has "." or ":" within 60 characters
   and after at most 6 words, with the letters before it in one font
   and the text after it in another ("**Data sources.** We
-  searched", "**Methods:** We searched") is split there; lines
+  searched", "**Methods:** We searched") is split there, and so is one
+  that ends in a dash ("**Author contributions**—L. M. wrote ...";
+  the dash is looked for first, as initials have stops); lines
   starting "Table", "Figure", "Fig", "Box" or "Panel", also after
   "Supplementary", are not (their captions must stay whole; a statement
   "Supplementary Materials: ..." is split). The
@@ -392,11 +397,32 @@ unknown before the first heading that sets a part (see `section_part`):
   not). `heading_looks` collects the looks in which the paper sets part
   names and numbered headings after page 1, when lines in that look
   seldom end a sentence (`TEXT_SHARE`). They are used to join a heading
-  that fills its line with its next line (`join_wrapped_headings`), and
-  to tell a top-level heading from a subheading: a heading in the look of
+  that fills its line with its next line (`join_wrapped_headings`, see
+  below), and to tell a top-level heading from a subheading: a heading in the look of
   the one that started the part ends it, unless headings with other names
   stand in this look inside the Methods or Results (`nested_looks`: then
   the look says nothing about the levels).
+- A heading over several lines (`heading_goes_on`): both lines have the
+  same style, and the first word of the second line would not have fitted
+  in the first one (`line_room`). The first line is in a look of the
+  paper's headings; or, for a subheading in a look that no part name
+  shows, it is a title after page 1, not smaller than the running text,
+  that reaches the edge of its column, with running text right after the
+  second line. The second line may start a paragraph ("3.5. Work and" /
+  "**Engagement.** Nurses said ..."), if the first one reaches the edge of
+  the column. A numbered or lettered line ("A. Reading rooms"), a caption,
+  and a line in small letters after one in capitals start anew. Without
+  the condition on the running text, affiliations and words of figures
+  became headings.
+- The style of a line comes from its first and last letters
+  (`line_font`). If their fonts differ, Greek letters and small, raised or
+  lowered ones are left out ("Expression of TGF-β" ends in a symbol
+  font). A font's subset mark ("ABCDEF+") is left out as well.
+- A line of its own that ends in "?", in another style than the text
+  around it, is a heading, after page 1 and before the reference list
+  (after it stand the questions a reviewer answers). A line in a
+  heading's look that ends in a full stop is not: tried, and it changed
+  nothing.
 - Part names after a number that does not fit the count ("7.
   Discussion") or a Roman number ("IV. Discussion") are headings too
   (`COUNTED`).

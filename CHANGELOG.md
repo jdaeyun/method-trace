@@ -7,6 +7,20 @@ versions.
 
 ## Unreleased
 
+- PDF headings, each change tried on its own against the XML of the same
+  papers (December 2026):
+  - the line numbers of a manuscript (bioRxiv, medRxiv; every line or
+    every fifth) are left out: "339 Results" was read as a numbered
+    subheading and the part before it went on;
+  - a heading over several lines is joined also in a subheading's look,
+    when its last line starts the paragraph, when its first line ends in
+    a colon, and when a Greek, raised or lowered letter in another font
+    stands at its end;
+  - "**Acknowledgments**—We thank ..." is split at the dash;
+  - a question on a line of its own, set apart from the text, is a
+    heading;
+  - "Open access" over the column beside the text of page 1 no longer
+    ends the Introduction: it goes on with page 2.
 - Tests: a test is no longer changed to fit the code without saying so
   (December 2026).
   - The rules are in docs/architecture/development.md ("Changing a

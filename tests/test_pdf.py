@@ -1586,5 +1586,180 @@ check("one or more of the authors: a statement of interests", bool(INTERESTS_NOT
 check("the keywords line", KEYWORDS_LINE.match("Keywords: care | homes").group(2) == "care | homes"
       and not KEYWORDS_LINE.match("Keywords were chosen by us"))
 
+
+# line numbers in the margin of a manuscript (preprints)
+def numbered_pages(numbers, pages=3):
+    """Pages of a manuscript with "Methods", "Results" and text; numbers(n):
+    the number in the margin of the n-th line of the paper, or None."""
+    heads = {0: "Introduction", 30: "Methods", 60: "Results"}
+    out, n = [], 0
+    for _ in range(pages):
+        page_ = []
+        for k in range(30):
+            text = heads.get(n, BODY[n % 2])
+            page_.append(("text", 72, 760 - 14 * k, 10, text) + (("bold",) if n in heads else ()))
+            if numbers(n):
+                # right-aligned, as word processors set them
+                page_.append(("text", 60 - 5.56 * len(numbers(n)), 760 - 14 * k, 10, numbers(n)))
+            n += 1
+        out.append(page_)
+    return out
+
+
+_plain_rows = read(*numbered_pages(lambda n: None))
+for _name, _numbers in (("every line", lambda n: str(n + 1)),
+                        ("every line, from 1 on each page", lambda n: str(n % 30 + 1)),
+                        ("every fifth line", lambda n: str(n + 1) if n % 5 == 4 else None)):
+    _rows = read(*numbered_pages(_numbers))
+    check(f"line numbers in the margin are left out ({_name})",
+          [(r["part"], r["is_heading"], r["sentence"]) for r in _rows]
+          == [(r["part"], r["is_heading"], r["sentence"]) for r in _plain_rows], _rows[:6])
+_one = numbered_pages(lambda n: None, pages=4)
+_one[3] = [("text", 72, 760 - 14 * k, 10, f"{k + 1} The people of town {k + 1} were asked.") for k in range(20)]
+_rows = read(*_one)
+check("a numbered list on one page keeps its numbers",
+      "3 The people of town 3 were asked." in " ".join(r["sentence"] for r in _rows), _rows[-3:])
+
+# a heading over two lines whose look no part name shows, and ones that end in other ways
+def headings_of(*lines, first=("1. Introduction", 12, "bold")):
+    """Headings on page 2 of a made-up paper: its text, then lines, then text."""
+    return [r["sentence"] for r in read(page(("A made-up title", 16), first, _text),
+                                        page(_text, *lines, _text)) if r["is_heading"] and r["page"] == 2]
+
+
+_sub = ("Reading at Home and Reading in the Library of the Town", 10.5, "bold")
+check("a subheading over two lines is one heading: the next word would not have fitted",
+      headings_of(_sub, ("Hall", 10.5, "bold"), first=("INTRODUCTION", 14, "bold"))
+      == ["Reading at Home and Reading in the Library of the Town Hall"],
+      headings_of(_sub, ("Hall", 10.5, "bold"), first=("INTRODUCTION", 14, "bold")))
+_short = ("Reading at Home", 10.5, "bold")
+check("... two headings, when it would have fitted",
+      headings_of(_short, ("Library Hall", 10.5, "bold"), first=("INTRODUCTION", 14, "bold"))
+      == ["Reading at Home", "Library Hall"],
+      headings_of(_short, ("Library Hall", 10.5, "bold"), first=("INTRODUCTION", 14, "bold")))
+check("a question on a line of its own is a heading",
+      headings_of(("Why do people read at home?", 10, "bold")) == ["Why do people read at home?"],
+      headings_of(("Why do people read at home?", 10, "bold")))
+check("... not in the letters of the text",
+      headings_of(("Why do people read at home?", 10)) == [], headings_of(("Why do people read at home?", 10)))
+
+with tempfile.TemporaryDirectory() as tmp:
+    _heading = ("text", 72, 746, 10, "2.1. How the People of the Town and Their Children Spoke of", "bold")
+    make_layout_pdf(Path(tmp) / "wrap.pdf", [
+        page(("1. Introduction", 12, "bold"), _text),
+        page(("2. Methods", 12, "bold")) + [_heading, run_in(72, 732, "Reading.", " We asked them twice and wrote it down.")]
+        + page(_text, y=718)])
+    _rows = extract_sentences(Path(tmp) / "wrap.pdf")
+check("a heading whose last line starts a paragraph is one heading",
+      [r["sentence"] for r in _rows if r["is_heading"]][-1]
+      == "2.1. How the People of the Town and Their Children Spoke of Reading.",
+      [r["sentence"] for r in _rows if r["is_heading"]])
+_mid = [("text", 270, 760, 12, "II. FRAMEWORK", "bold"), ("text", 262, 744, 12, "A. Reading rooms", "bold")]
+_rows = read(page(("INTRODUCTION", 12, "bold"), _text),
+             _mid + page(_text, ("RESULTS", 12, "bold"), _text, y=728))
+check("a section heading and the lettered heading under it, both in the middle, are two",
+      [r["sentence"] for r in _rows if r["is_heading"]]
+      == ["INTRODUCTION", "II. FRAMEWORK", "A. Reading rooms", "RESULTS"],
+      [r["sentence"] for r in _rows if r["is_heading"]])
+_mid[1] = ("text", 262, 744, 12, "Reading rooms", "bold")
+_rows = read(page(("INTRODUCTION", 12, "bold"), _text),
+             _mid + page(_text, ("RESULTS", 12, "bold"), _text, y=728))
+check("... and so are one in capitals and one that is not",
+      [r["sentence"] for r in _rows if r["is_heading"]]
+      == ["INTRODUCTION", "II. FRAMEWORK", "Reading rooms", "RESULTS"],
+      [r["sentence"] for r in _rows if r["is_heading"]])
+
+_mid = [("text", 262, 760, 12, "The framework of the study", "bold"), ("text", 262, 744, 12, "A. Reading rooms", "bold")]
+_rows = read(page(("Introduction", 12, "bold"), _text),
+             _mid + page(_text, ("Results", 12, "bold"), _text, y=728))
+check("... and so is a lettered heading under one in small letters",
+      [r["sentence"] for r in _rows if r["is_heading"]]
+      == ["Introduction", "The framework of the study", "A. Reading rooms", "Results"],
+      [r["sentence"] for r in _rows if r["is_heading"]])
+_mid = [("text", 250, 760, 10.5, "Reading in the Library", "bold"), ("text", 268, 746, 10.5, "Rooms of the Town", "bold")]
+_rows = read(page(("INTRODUCTION", 14, "bold"), _text), _mid + page(_text, y=732))
+check("short lines in the middle, in a look no heading showed, are not joined: no column edge",
+      [r["sentence"] for r in _rows if r["is_heading"]]
+      == ["INTRODUCTION", "Reading in the Library", "Rooms of the Town"],
+      [r["sentence"] for r in _rows if r["is_heading"]])
+
+with tempfile.TemporaryDirectory() as tmp:
+    _dash = [run_in(72, y, head + "\\320", rest) for y, head, rest in (
+        (600, "Acknowledgments", "We thank the people of the made-up town."),
+        (572, "Author contributions", "L. M. wrote the paper and R. S. read it."))]
+    make_layout_pdf(Path(tmp) / "dash.pdf", [page(("Introduction", 12, "bold"), _text),
+                                             page(("Discussion", 12, "bold"), _text) + _dash])
+    _rows = extract_sentences(Path(tmp) / "dash.pdf")
+check("a dash ends a heading at the start of a line, before the stop of an initial",
+      [(r["part"], r["sentence"]) for r in _rows if r["is_heading"]][-2:]
+      == [("back_matter", "Acknowledgments\u2014"), ("back_matter", "Author contributions\u2014")],
+      [(r["part"], r["sentence"]) for r in _rows if r["is_heading"]])
+
+import pdf_layout  # noqa: E402
+
+
+def font_of(pieces):
+    """line_font of a line made of (text, font name, letter height) pieces."""
+    names, chars = [], []
+    for text, font, size in pieces:
+        for ch in text:
+            chars.append((ch, 5.0 * len(chars), 0.0, 5.0 * len(chars) + 5, size, len(chars)))
+            names.append(font)
+    kept, pdf_layout.char_font = pdf_layout.char_font, lambda textpage, k: names[k]
+    try:
+        return pdf_layout.line_font(None, pdf_layout.Line(chars))
+    finally:
+        pdf_layout.char_font = kept
+
+
+check("a line's font: a Greek or lowered last letter in another font does not count",
+      [font_of([("Expression of TGF-", "Bold", 10), ("\u03b2", "Symbol", 10)]),
+       font_of([("Uptake of TcO", "Bold", 10), ("x", "Small", 6)]),
+       font_of([("Uptake of ", "Bold", 10), ("water", "Italic", 10)])] == ["Bold", "Bold", None])
+check("... nor does the mark of a font's subset",
+      font_of([("Data ", "ABCDEF+Lato-Bold", 10), ("library", "Lato-Bold", 10)]) == "Lato-Bold")
+
+# "OPEN ACCESS" over the column beside the text of page 1
+_side = ["OPEN ACCESS", "Edited by Jane Doe, University of Alpha"]
+_rows = read(page(("A made-up title", 16), ("Introduction", 12, "bold"), _text, (_side[0], 8, "bold"), (_side[1], 8)),
+             page((["The town has had a library since the flood of the year before."] + BODY * 3, 10),
+                  ("Methods", 12, "bold"), _text))
+_found = {r["sentence"][:12]: r["part"] for r in _rows}
+check("the column beside the text of page 1 is back matter, and the introduction goes on after it",
+      (_found.get("Edited by Ja"), _found.get("The town has")) == ("back_matter", "introduction"), _found)
+_rows = read(page(("A made-up title", 16), ("Introduction", 12, "bold"), _text, (_side[0], 8, "bold"),
+                  (["This article may be used by anyone who names its authors and the town, under", "and gives a link to the page where it was found"], 8)),
+             page((["The town has had a library since the flood of the year before."] + BODY * 3, 10),
+                  ("Methods", 12, "bold"), _text))
+_found = {r["sentence"]: r["part"] for r in _rows}
+check("... with no full stop at the end of the column either",
+      (_found.get("This article may be used by anyone who names its authors and the town, "
+                   "under and gives a link to the page where it was found"),
+       _found.get("The town has had a library since the flood of the year before."))
+      == ("back_matter", "introduction"), _found)
+_side = [("text", 72, 660, 8, "OPEN ACCESS", "bold"),
+         ("raw", "BT 1 0 0 1 72 646 Tm /F2 8 Tf (Citation.) Tj /F1 8 Tf ( Jane Doe, How a town reads, volume two.) Tj ET")]
+_rows = read(page(("A made-up title", 16), ("Introduction", 12, "bold"), _text)[:6] + _side,
+             page(_text, ("Methods", 12, "bold"), _text))
+_found = {r["sentence"][:12]: r["part"] for r in _rows}
+check("... and a heading at the start of a line of the column does not end it",
+      _found.get("Jane Doe, Ho") == "back_matter", _found)
+_side = ["OPEN ACCESS"]
+_rows = read(page(("A made-up title", 16), ("Abstract", 12, "bold"), _text, (_side[0], 8, "bold"),
+                  (["We think that the town should keep its library."], 10)),
+             page(("Introduction", 12, "bold"), _text, ("Methods", 12, "bold"), _text))
+_found = {r["sentence"][:12]: r["part"] for r in _rows}
+check("... and an abstract goes on under it", _found.get("We think tha") == "abstract", _found)
+
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "keys.pdf", [
+        page(("A made-up title", 16), ("Abstract", 12, "bold"), _text)
+        + [run_in(72, 640, "Keywords:", " Library; town; reading at home.")]
+        + page(("OPEN ACCESS", 8, "bold"), (["The journal is kept by the people of the town."], 8), y=620),
+        page(("Introduction", 12, "bold"), _text, ("Methods", 12, "bold"), _text)])
+    _rows = extract_sentences(Path(tmp) / "keys.pdf")
+_found = {r["sentence"][:12]: r["part"] for r in _rows}
+check("... but after the keywords it is back matter", _found.get("The journal ") == "back_matter", _found)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

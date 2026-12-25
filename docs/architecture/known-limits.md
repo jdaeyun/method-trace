@@ -78,6 +78,9 @@ when a paper looks wrong.
   letter that its font gives as a Latin one ("a" for "α") is corrected
   only in the fonts of `GREEK` there, the mu ("5 mm" for "5 μm") in other
   fonts too; nothing in papers.csv says where one was missed.
+- PDF tables: values in brackets on a line of their own under other
+  values are read as part of the cell above ("0.99" / "(0.89-1.10)"). A
+  few papers mean a row of its own, and the XML has it so.
 - PDF tables without a caption and without rules (except the part of a
   table continued at the top of the next page, found by its small
   letters) are neither taken out of the text nor in tables.csv.

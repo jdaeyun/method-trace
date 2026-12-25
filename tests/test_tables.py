@@ -1167,5 +1167,125 @@ check("doubts: tables.csv says why, papers.csv counts the tables",
       marks == {"lone": "no grid (fewer than two rows or columns)", "sound": ""}
       and counts == {"lone": ("1", "1"), "sound": ("1", "0")}, (marks, counts))
 
+# Cells over several lines: rows by rules, by two line distances, by what the values say (December 2026)
+def lined(*lines, rules=(696,), cols=(50, 150, 250), step=10):
+    """Header at 700, then lines of (text or None for each column, distance to the line above)."""
+    pieces, y = [piece(name, x, 700) for name, x in zip(("Item", "One", "Two", "Three", "Four"), cols)], 700
+    for texts, down in lines:
+        y -= down
+        pieces += [piece(text, x, y) for text, x in zip(texts, cols) if text]
+    return [r[1:] for r in rows_of(build(pieces, rules=[(y, 1.0) for y in rules]))]
+
+
+def rows_of(cells):
+    """The body rows: [row number, text of each cell from the left]."""
+    rows = {}
+    for c in cells:
+        if c["role"] == "body":
+            rows.setdefault(c["row"], []).append((c["col"], c["text"]))
+    return [[k] + [text for _, text in sorted(rows[k])] for k in sorted(rows)]
+
+
+_towns = ("North", "South", "West", "East", "Hill")
+_two = [((name if k == 0 else None, f"{n}.1" if k == 0 else f"({n}.0 to {n}.2)",
+          f"{n}.5" if k == 0 else f"({n}.4 to {n}.6)"), 14 if k == 0 else 10)
+        for n, name in enumerate(_towns, 1) for k in (0, 1)]
+_joined = [[name, f"{n}.1 ({n}.0 to {n}.2)", f"{n}.5 ({n}.4 to {n}.6)"] for n, name in enumerate(_towns, 1)]
+_even = [(texts, 12) for texts, _ in _two]
+check("values in brackets under the values are the same row, at one line distance",
+      lined(*_even) == _joined, lined(*_even))
+check("... not when the lines have labels of their own",
+      len(lined(*[((texts[0] or "Interval", *texts[1:]), 12) for texts, _ in _two])) == 10,
+      lined(*[((texts[0] or "Interval", *texts[1:]), 12) for texts, _ in _two]))
+_cut = [((name if k == 0 else None, f"{n}.1 \u00b1" if k == 0 else f"0.{n}", f"{n}.5 \u00b1" if k == 0 else f"0.{n + 1}"), 12)
+        for n, name in enumerate(_towns, 1) for k in (0, 1)]
+check("a value cut at its plus-minus sign goes on in the next line",
+      lined(*_cut) == [[name, f"{n}.1 \u00b1 0.{n}", f"{n}.5 \u00b1 0.{n + 1}"] for n, name in enumerate(_towns, 1)],
+      lined(*_cut))
+_words = [((f"{name} town" if k == 0 else None, ("Many people", "went there", "by bus")[k], ("They read", "at home", None)[k]),
+           11 if k == 0 else 10) for name in _towns for k in (0, 1, 2)]
+check("lines a little nearer than the rows are one cell",
+      lined(*_words) == [[f"{name} town", "Many people went there by bus", "They read at home"] for name in _towns],
+      lined(*_words))
+_groups = [((f"{name} town" if k == 0 else f"Age {k}", *((None, None) if k == 0 else (f"{k}1", f"{k}2"))),
+            10 if k == 0 else 11) for name in _towns for k in (0, 1, 2)]
+check("... not a group heading that stands nearer to the row above it",
+      len(lined(*_groups)) == 15, lined(*_groups))
+_pairs = [((name if k == 0 else None, f"{n}{k}", f"{k}{n}"), 11 if k == 0 else 10)
+          for n, name in enumerate(_towns, 1) for k in (0, 1)]
+check("... and not two rows of values under one label", len(lined(*_pairs)) == 10, lined(*_pairs))
+_offset = []
+for _n, _name in enumerate(_towns, 1):
+    _offset += [((None, f"{_n}.1", None, f"{_n}.5", None), 17), ((_name, None, f"0.{_n}1", None, f"0.{_n}2"), 5),
+                ((None, f"({_n}.0, {_n}.2)", None, f"({_n}.4, {_n}.6)", None), 5)]
+_rules = [696] + [700 - 27 * k - 5 for k in range(1, 6)]
+_found = lined(*_offset, rules=_rules, cols=(50, 150, 250, 300, 400))
+check("between two rules, brackets under the values do not make a second row",
+      _found == [[name, f"{n}.1 ({n}.0, {n}.2)", f"0.{n}1", f"{n}.5 ({n}.4, {n}.6)", f"0.{n}2"]
+                 for n, name in enumerate(_towns, 1)], _found)
+
+# Captions below their tables, in the whole paper
+def under_caption(n, y):
+    """A table with its caption below it; returns the page's items."""
+    rows = [("Town", "Readers", "Books")] + [(f"{name} {n}", f"{n}{k}", f"{k}{n}") for k, name in enumerate(_towns, 1)]
+    items = [("text", x, y - 12 * k, 8, text) for k, row in enumerate(rows) for x, text in zip((72, 172, 272), row)]
+    return items, [("text", 72, y - 12 * len(rows) - 10, 10, f"Table {n}. Readers of town group {n}")]
+
+
+from pdf_text import read_pages_and_floats  # noqa: E402
+_one, _cap1 = under_caption(1, 760)
+_other, _cap2 = under_caption(2, 640)
+_prose = [("text", 72, 480 - 14 * k, 10, "People in the town were asked how they used the made-up library, and")
+          for k in range(12)]
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "below.pdf", [PROSE, _one + _cap1 + _other + _cap2 + _prose, PROSE])
+    _found = read_pages_and_floats(Path(tmp) / "below.pdf", None)[1]
+_found = {f["label"][:8]: sorted({c["text"] for c in f["cells"] if c["col"] == 1})
+          for f in _found if f["kind"] == "table"}
+check("a paper with its captions below the tables: each caption takes the table above it",
+      _found == {f"Table {n}.": sorted(["Town"] + [f"{name} {n}" for name in _towns]) for n in (1, 2)}, _found)
+
+
+
+def tables_in(*pages):
+    """{first word and number of the label: texts of the first column}"""
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "t.pdf", list(pages))
+        found = read_pages_and_floats(Path(tmp) / "t.pdf", None)[1]
+    return {(f["label"] or "")[:8]: [c["text"] for c in f["cells"] if c["col"] == 1] for f in found}
+
+
+_over = [("text", 72, 772, 8, "Methods"), ("rect", 72, 784, 260, 0), ("rect", 72, 694, 260, 0)]
+_found = tables_in(PROSE, _over + _one + _cap1 + _other + _cap2 + _prose, PROSE)
+check("... with its heading row, between the rules, when that row reads like a heading of the paper",
+      _found.get("Table 1.", [""])[0] == "Methods", _found)
+
+
+def over_table(n, y):
+    """The same table, with its caption above it."""
+    items, _ = under_caption(n, y - 14)
+    return [("text", 72, y, 10, f"Table {n}. Readers of town group {n}")] + items
+
+
+_loose = [("text", x, 780 - 12 * k, 8, text) for k in range(5) for x, text in ((72, f"Hall {k}"), (172, f"3{k}"), (272, f"4{k}"))]
+_found = tables_in(PROSE, _loose + over_table(1, 700) + _prose, over_table(2, 700) + _prose)
+check("a paper with its captions above the tables: a caption does not take what stands above it",
+      _found.get("Table 1.") == ["Town"] + [f"{name} 1" for name in _towns], _found)
+
+# A part heading between the rules of a table without a caption
+_codes = [(f"Code {a}", str(12 + k), "Yes") for k, a in enumerate("ABCDEFGHIJKL")]
+_between = [(*item[:3], 10, item[4]) if item[0] == "text" else item     # in letters of the text's size
+            for item in ruled(780, _codes, ("Code", "Count", "Kept"))]
+_between += [("text", 72, 596, 13, "Discussion", "bold"), ("rect", 72, 588, 300, 0)]
+_after = [("text", 72, 566 - 14 * k, 10, "People in the town were asked how they used the made-up library.") for k in range(4)]
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "t.pdf", [PROSE, _between + _after])
+    _tables = []
+    _rows = extract_sentences(Path(tmp) / "t.pdf", tables=_tables, pdf_reading={"captionless_tables": True})
+check("a part heading between the rules of a table without a caption stays a heading",
+      [r["part"] for r in _rows if r["is_heading"] and r["sentence"] == "Discussion"] == ["discussion"]
+      and [c["text"] for c in _tables[0]["cells"] if c["col"] == 1] == ["Code"] + [row[0] for row in _codes],
+      ([(r["part"], r["sentence"][:40]) for r in _rows], _tables))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

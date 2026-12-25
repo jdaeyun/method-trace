@@ -73,6 +73,36 @@ versions.
     heading;
   - "Open access" over the column beside the text of page 1 no longer
     ends the Introduction: it goes on with page 2.
+- More names of the parts, for XML and PDF alike, when they are the
+  whole heading (December 2026): "Subjects and methods", "Experimental
+  procedures", "Experimental section", "Results and analysis", "General
+  discussion", "Conclusions and future work", "Study limitations",
+  "Background and aims", "Glossary".
+- PDF headings and parts, each change tried on its own against the XML of
+  papers not used before (December 2026):
+  - a heading of many words, alone on its line, is a heading; so is a
+    run-in heading that fills its line;
+  - headings over two lines are joined also in larger letters of two
+    fonts and before a small letter, and a part name under another
+    heading stays apart;
+  - text that goes on behind a raised or lowered character ("m6A",
+    "CO2") is no longer cut into two lines, and what stands before it is
+    no heading;
+  - part headings with a colon ("Results:") or a square before them, and
+    headings with other names in the look of the part headings, start a
+    part;
+  - an abstract ends where the running text's letters start;
+    acknowledgements in small print are back matter; a label
+    "Background" in a figure is not the introduction.
+- PDF tables, tried in the same way (December 2026):
+  - rows whose cells go over several lines are joined by the distance
+    between the lines, by the rules between the rows, and when a line
+    only goes on with the values above it ("(0.89-1.10)" under "0.99",
+    "0.17" under "82.30 ±");
+  - in a paper with its captions below the tables, a caption no longer
+    takes the table under it;
+  - a part heading between the rules of a table without a caption stays
+    a heading.
 - Tests: a test is no longer changed to fit the code without saying so
   (December 2026).
   - The rules are in docs/architecture/development.md ("Changing a

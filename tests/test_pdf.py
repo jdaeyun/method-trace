@@ -1774,5 +1774,170 @@ with tempfile.TemporaryDirectory() as tmp:
 _found = {r["sentence"][:12]: r["part"] for r in _rows}
 check("... but after the keywords it is back matter", _found.get("The journal ") == "back_matter", _found)
 
+# Names of the parts that are the whole heading, and how headings are set (December 2026)
+check("further names of the parts, when they are the whole heading",
+      [common_part(_name) for _name in (
+          "Subjects and methods", "Experimental procedures", "Experimental", "Research design and methods",
+          "Results and analysis", "General discussion", "Conclusions and future work", "Study limitations",
+          "Glossary", "Background and aims")]
+      == ["methods"] * 4 + ["results"] + ["discussion"] * 3 + ["back_matter", "introduction"],
+      [common_part(_name) for _name in ("Experimental procedures", "General discussion", "Glossary")])
+check("... not as the start of another heading",
+      [common_part(_name) for _name in ("Experimental groups of mice", "Glossary terms used by nurses",
+                                        "Study limitations of earlier work")] == [None] * 3)
+from pdf_text import drop_colons, drop_heading_mark, mark_unheaded_introduction  # noqa: E402
+_bold = {"styled": True}
+check("a square before a part heading is dropped, before an item of a list it stays",
+      [drop_heading_mark(_line, _bold) for _line in ("\u25a0 INTRODUCTION", "\u25a0 Longer hours")]
+      == ["INTRODUCTION", "\u25a0 Longer hours"])
+_rows = read(page(("A made-up title", 16), ("Introduction:", 12, "bold"), _text),
+             page(("Materials and Methods:", 12, "bold"), _text, ("Results:", 12, "bold"), _text),
+             page(("Discussion:", 12, "bold"), _text))
+check("part headings set with a colon, on lines of their own, start their parts",
+      {k: v for k, v in parts(_rows).items() if k != "A made-up title"}
+      == {"Introduction": "introduction", "Materials and Methods": "methods",
+                       "Results": "results", "Discussion": "discussion"}, parts(_rows))
+_flat = [(1, "Background:"), (1, "Methods:"), (1, "Results:"), (1, "Conclusion:")]
+check("... the labels of a structured abstract, on one page, keep theirs",
+      drop_colons(_flat, [_bold] * 4) == _flat)
+_long = "Do we ask who is in it or out of it by the end"
+check("a heading of many words, alone on a line that it does not fill, is a heading",
+      headings_of((_long, 10, "bold")) == [_long], headings_of((_long, 10, "bold")))
+check("... not in the letters of the text", headings_of((_long, 10)) == [], headings_of((_long, 10)))
+_rows = read(page(("A made-up title", 16), ("INTRODUCTION", 14, "bold"), _text),
+             page(("METHODS", 14, "bold"), _text, ("Rooms and halls", 11, "bold"), _text,
+                  ("Visits by day", 11, "bold"), _text, ("Books read there", 11, "bold"), _text),
+             page(("RESULTS", 14, "bold"), _text, ("RELATED TOWNS", 14, "bold"), _text,
+                  ("DISCUSSION", 14, "bold"), _text))
+_parts = parts(_rows)
+check("a heading with another name in the look of the part headings is a part of its own",
+      (_parts.get("RELATED TOWNS"), _parts.get("Visits by day")) == ("other", "methods"), _parts)
+_key = ("text", 72, 760, 14, "WHAT THE TOWN SAID OF THE HALLS", "bold")
+_rows = read([_key] + page(("INTRODUCTION", 14, "bold"), _text, y=744),
+             page(("METHODS", 14, "bold"), _text))
+check("a part name under a heading that fills its line, in the same look, is a heading of its own",
+      "INTRODUCTION" in parts(_rows) and parts(_rows)["INTRODUCTION"] == "introduction", parts(_rows))
+
+
+def raised_six(y, before, after, font="F2", size=12, x=72, width=0):
+    """One line: before, a small raised 6, and after straight behind it."""
+    return ("raw", f"BT 1 0 0 1 {x} {y} Tm /{font} {size} Tf ({before}) Tj 1 0 0 1 {x + width} {y + 4} Tm "
+                   f"/{font} 7 Tf (6) Tj 1 0 0 1 {x + width + 4} {y} Tm /{font} {size} Tf ({after}) Tj ET")
+
+
+# "Marks of m" is 65 points wide in Helvetica-Bold 12, "They read of m" 64 in Helvetica 10 (Adobe's font metrics)
+_rows = read(page(("INTRODUCTION", 14, "bold"), _text),
+             [raised_six(760, "Marks of m", "ine in the town", width=65)] + page(_text, y=744))
+check("a heading goes on behind a raised number, without a space",
+      [r["sentence"] for r in _rows if r["is_heading"] and r["page"] == 2] == ["Marks of m6ine in the town"],
+      [r["sentence"] for r in _rows if r["is_heading"]])
+_rows = read(page(("INTRODUCTION", 14, "bold"), _text),
+             page(_text, y=760) + [raised_six(676, "They read of m", "ine in the town.", "F1", 10, width=64)]
+             + page(_text, y=662))
+check("... and so does the running text, which is no heading",
+      [r["is_heading"] for r in _rows if r["sentence"] == "They read of m6ine in the town."] == [False],
+      [r["sentence"] for r in _rows if r["page"] == 2])
+from pdf_text import Vocabulary, flat_lines, starts_section  # noqa: E402
+check("the square before a heading is dropped when the lines are read",
+      flat_lines(["\u25a0 INTRODUCTION"], set(), [[dict(_bold, key=("A-Bold", 12))]], Vocabulary([""]))[0]
+      == [(1, "INTRODUCTION")])
+_line = ("Different amounts of Na2", "O was studied in the town.", 2)
+check("a plain line whose text goes on beside it is no heading",
+      starts_section(*_line, {"styled": None}, None, "", None, 4, {}, goes_on=True)[0] is False)
+
+_two = (["The people of a made-up town were asked about its library in two rounds.",
+         "Most of them went there once a week, and many of them with their children.",
+         "They asked for longer hours, and the town gave them longer hours that year.",
+         "We think that the town should keep its library open for all who read there."], 8)
+_rows = read(page(("A made-up title", 16), ("Abstract", 12, "bold"), _two, _text),
+             page(("Methods", 12, "bold"), _text, ("Results", 12, "bold"), _text))
+_found = {r["part"] for r in _rows if r["page"] == 1 and r["sentence"].startswith("People in the town were")}
+check("the abstract ends where the letters of the running text start, without a heading",
+      bool(_found) and "abstract" not in _found, [(r["part"], r["sentence"][:30]) for r in _rows])
+_ack = ["Acknowledgements: We thank the people of the made-up town for their time and",
+        "for the many letters that they sent to the library in the years after it."]
+_rows = read(page(("Introduction", 12, "bold"), _text), page(("Methods", 12, "bold"), _text, _text),
+             page(("Discussion", 12, "bold"), _text, ("The town kept its library.", 10), (_ack, 7)))
+check("acknowledgements in small print and one font are back matter",
+      {r["part"] for r in _rows if "thank the people" in r["sentence"]} == {"back_matter"},
+      [(r["part"], r["sentence"]) for r in _rows if r["page"] == 3])
+_abbr = [_ack[0].replace("Acknowledgements: We thank", "Abbreviations: CI, interval;"), _ack[1]]
+_rows = read(page(("Introduction", 12, "bold"), _text), page(("Methods", 12, "bold"), _text, _text),
+             page(("Discussion", 12, "bold"), _text, ("The town kept its library.", 10), (_abbr, 7)))
+check("... abbreviations, which may be a note at the foot of the page, are not",
+      "back_matter" not in {r["part"] for r in _rows if "CI, interval" in r["sentence"]},
+      [(r["part"], r["sentence"][:40]) for r in _rows][-4:])
+_rows = [_row("A made-up title", "title")] + [
+    _row("People in the town were asked how they used the library.", "unknown") for _ in range(6)] + [
+    _row("Methods", "methods", True, 2), _row("We asked them twice.", "methods", page=2),
+    _row("Background", "introduction", True, 3), _row("Town A, town B.", "introduction", page=3)]
+mark_unheaded_introduction(_rows)
+check("a label \"Background\" in a figure after the Methods is not the introduction",
+      {r["part"] for r in _rows[1:7]} == {"introduction"}, [r["part"] for r in _rows])
+_wide = [("INTRODUCTION", 14, "bold")]
+check("a heading in larger letters goes on in a second line in other letters",
+      headings_of(("How people of the town spoke of reading the", 13, "bold"),
+                  ("Iliad and other books at home", 13), first=_wide[0])
+      == ["How people of the town spoke of reading the Iliad and other books at home"],
+      headings_of(("How people of the town spoke of reading the", 13, "bold"),
+                  ("Iliad and other books at home", 13), first=_wide[0]))
+check("a heading goes on in a line that starts with a small letter, in the same letters",
+      headings_of(("Reading at Home", 10.5, "bold"), ("in the winter", 10.5, "bold"), first=_wide[0])
+      == ["Reading at Home in the winter"],
+      headings_of(("Reading at Home", 10.5, "bold"), ("in the winter", 10.5, "bold"), first=_wide[0]))
+_head = [("text", 72, 760, 10, "Reading rooms", "bold"),
+         run_in(72, 746, "Days and hours of visits by the town.", " We asked"),
+         ("text", 72, 732, 10, "them twice.")]
+_rows = read(page(("Introduction", 12, "bold"), _text), _head + page(_text, y=718))
+check("a longer heading at the start of a paragraph, right under another heading, is a heading",
+      [r["sentence"] for r in _rows if r["is_heading"] and r["page"] == 2]
+      == ["Reading rooms", "Days and hours of visits by the town."],
+      [r["sentence"] for r in _rows if r["page"] == 2][:4])
+
+
+def cut_of(pieces):
+    """The text of a run-in heading in a line made of (text, font name) pieces, or None."""
+    names = [font for text, font in pieces for _ in text]
+    chars = [(ch, 5.0 * k, 0.0, 5.0 * k + 5, 10, k) for k, ch in enumerate("".join(text for text, _ in pieces))]
+    kept, pdf_layout.char_font = pdf_layout.char_font, lambda textpage, k: names[k]
+    try:
+        out = pdf_layout.split_run_in(None, chars, True)
+    finally:
+        pdf_layout.char_font = kept
+    return "".join(c[0] for c in out[0]).strip() if len(out) > 1 else None
+
+
+check("a run-in heading with a joined letter in another font is still one",
+      cut_of([("Work", "Bold"), ("\ufb02", "Signs"), ("ow of the town library.", "Bold"), (" We asked them.", "Roman")])
+      == "Work\ufb02ow of the town library.")
+check("... not one with a word in another font",
+      cut_of([("Work in ", "Bold"), ("the town", "Italic"), (" library.", "Bold"), (" We asked them.", "Roman")]) is None)
+_heads = [run_in(72, 760, "Rooms and halls.", " We asked them twice and wrote it down."),
+          run_in(72, 704, "Days and hours.", " We asked them twice and wrote it down.")]
+_rows = read(page(("Introduction", 12, "bold"), _text),
+             _heads[:1] + page(_text, y=746)[:2] + _heads[1:] + page(_text, y=690)[:2]
+             + page(("The visits of the people of the town in the winter of that year.", 10, "bold"), _text, y=648))
+check("a heading at the start of a paragraph that fills its line is a heading, like the others",
+      [r["sentence"] for r in _rows if r["is_heading"] and r["page"] == 2]
+      == ["Rooms and halls.", "Days and hours.", "The visits of the people of the town in the winter of that year."],
+      [r["sentence"] for r in _rows if r["is_heading"]])
+
+from pdf_text import heading_size, stands_alone  # noqa: E402
+check("bold letters may measure a little smaller than the running text, others not",
+      [heading_size({"size": 9, "body": 10, "key": (font, 9)}) for font in ("Lato-Bold", "Lato-Italic")]
+      == [True, False])
+_alone = [dict(styled=True, firm=True, size=10, body=10, key=("Lato-Bold", 10), room=90, lead=30),
+          dict(styled=None, firm=True, size=10, body=10, key=None, room=0, lead=30)]
+check("a heading alone on its line, over a text that starts in another font",
+      stands_alone([(2, "Reading at home"), (2, "Iliad readers were asked first.")], _alone, 0) is True)
+_many = " ".join(["The people of the town were asked how they read at home."] * 55) + " "  # 11 words each: 605
+_ab = _plain(("ABSTRACT: " + _many, False), ("Introduction", True))
+check("after the word Abstract, an abstract may have more than 600 words",
+      _ab[0]["part"] == "abstract", [(r["part"], r["sentence"][:40]) for r in _ab])
+_ab = [_row("ABSTRACT: Pain is long in many towns.", "unknown"), _row("Funding", "back_matter", True),
+       _row("None.", "back_matter")]
+mark_plain_abstract(_ab)
+check("... and may end at the back matter beside it", _ab[0]["part"] == "abstract", _ab)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

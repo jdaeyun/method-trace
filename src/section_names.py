@@ -129,13 +129,38 @@ def top_level_part(title, part):
     return "other"
 
 
+_AND = r"(\s+and\s+|\s*&\s*|\s*/\s*)"
+# Further names of the parts, taken only when they are the whole heading
+# (December 2026): "Subjects and methods", "Experimental procedures",
+# "Conclusions and future work", "Study limitations", "Glossary".
+WHOLE_TITLES = [(name, re.compile("(" + names + ")$", re.IGNORECASE)) for name, names in (
+    ("back_matter", r"glossary"),
+    ("introduction", r"(background|introduction)\s+and\s+(objectives?|aims?|purpose)"),
+    ("methods", r"materials?" + _AND + r"methods?|"
+                r"(subjects?|participants?|patients?|data)" + _AND + r"methods?|"
+                r"methods?" + _AND + r"data|"
+                r"research\s+(design" + _AND + r")?methods?|"
+                r"experimental(\s+(sections?|procedures?|methods?|details|part))?"),
+    ("results", r"results?|results?" + _AND + r"(discussions?|analys[ei]s)|"
+                r"experimental\s+results?(" + _AND + r"discussions?)?"),
+    ("discussion", r"discussions?|(general|overall)\s+discussion|"
+                   r"discussions?" + _AND + r"(conclusions?|implications?)|"
+                   r"conclusions?" + _AND + r"discussions?|"
+                   r"(conclusions?|concluding\s+remarks|summary)(" + _AND
+                   + r"((future|further)\s+)?(\w+\s+)?(implications?|perspectives?|outlooks?|"
+                   r"directions?|works?|prospects?|recommendations?))?|"
+                   r"(study|research)\s+limitations?|"
+                   r"limitations?" + _AND + r"future\s+(research|directions?|works?)"))]
+
+
 @functools.lru_cache(maxsize=4096)
 def common_part(title):
     """The part a common heading title starts, or None."""
-    m = COMMON_TITLES.match(unspace_heading(title))
+    title = unspace_heading(title)
+    m = COMMON_TITLES.match(title)
     if not m:   # with a stop only in the back matter: "Results:" is a label of the abstract
-        m = COMMON_TITLES.match(unspace_heading(title).rstrip(".: "))
+        m = COMMON_TITLES.match(title.rstrip(".: "))
         m = m if m and m.group("back_matter") else None
-    if not m:
-        return None
-    return next(name for name, _ in PARTS if m.group(name))
+    if m:
+        return next(name for name, _ in PARTS if m.group(name))
+    return next((name for name, names in WHOLE_TITLES if names.match(title)), None)

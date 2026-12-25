@@ -107,6 +107,17 @@ of the text and tables.
     rows: the text of a column that none of them crosses is one cell over
     the group (`tall_cells`, row_span: "Sex" halfway between "Male" and
     "Female").
+    When many spaces between rules hold several lines of values, they are
+    looked at again by column (`several_values`): a value in brackets
+    under a value, or one after "±", is no second row.
+    Rows of several lines without such rules: the lines of a cell are often
+    a fixed distance apart and the rows a little more (`pitched_rows`, at
+    least `PITCH_STEP` of the letter height). Not used when the joined
+    lines hold several rows of values, or when fewer than `LATER_BARE`
+    (30%) of the further lines leave the first column empty: then it is
+    the group headings that stand nearer to one side. A line without a
+    label whose values are all in brackets, or that ends values cut at
+    "±", belongs to the row above (`value_under_value`).
     A heading without a short rule under it stands over several columns
     when the headings under it repeat (`repeated_span`): "n | %" under
     "Men" and under "Women". There must be one heading over each repeat,

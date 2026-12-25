@@ -968,6 +968,8 @@ often each item's 1 / 0 agrees with a person who read the paper.
   the PDF reader agrees with the XML on 2600 other papers of 2016 to 2025
   (text, parts, headings, table cells and the transparency items):
   [docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md).
+  GROBID and Docling on 200 of these papers, and which tool suits which
+  work: [docs/pdf_tools.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_tools.md).
   How well PDF reading works on PDFs of journals that are not in PubMed
   Central has not been measured.
 

@@ -7,6 +7,17 @@ versions.
 
 ## Unreleased
 
+- docs/pdf_vs_xml.md has new results: how PDF reading of release 0.3.0
+  agrees with the XML on 2600 papers of 2016 to 2025, drawn at random
+  after the release and not used to write any rule, by year, publisher,
+  article type and tagged PDF, with the time per paper. They replace the
+  numbers of the development papers there and in the README. The list of
+  papers and all measures are in docs/pdf_vs_xml/. (December 2026)
+- `evaluation/pdf_xml_report.py`: a group in which one journal has most
+  of the papers gets the interval with papers as units (with a star).
+  The one with journals as units was too narrow there. The values are the
+  same. (December 2026)
+
 ## 0.3.0 - 2026-12-25
 
 The largest changes since 0.2.1, with what to change in your own work:

@@ -94,9 +94,11 @@ checked.
   bias and the width ratio, per item and n; from a batch table and a
   reference CSV; --corpus N plays out a large corpus instead of the
   sample itself; results in docs/ppi_coverage.md). The agreement of the
-  PDF and XML readers on the transparency development sample
-  (structure_vs_xml, tables_vs_xml and the items) is in
-  docs/pdf_vs_xml.md. The sets file with real paths stays outside the
+  PDF and XML readers on 2600 papers drawn after release 0.3.0
+  (draw_years, pdf_xml_report, speed) is in docs/pdf_vs_xml.md, with the
+  list of papers and all measures in docs/pdf_vs_xml/. These papers are
+  for measuring: do not write or change a rule on them, and leave their
+  ids out of later draws (`draw_years.py --exclude`). The sets file with real paths stays outside the
   repository. This is how rule changes are checked: one change at a
   time, on the annotated and the unannotated sets (CLAUDE.md, Tests).
 - `examples/`: four made-up papers (XML, written for the example; the

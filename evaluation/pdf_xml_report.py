@@ -30,8 +30,11 @@ the variance is G / (G - 1) x the sum of their squares over the G units. The
 variance, R (1 - R) / variance, with the t quantile of G - 1; that of a
 difference is R -+ t x the standard error. Each is given twice: with papers
 and with journals as units, since papers of a journal look alike. With fewer
-than MIN_UNITS units there is no interval, and none for signs lost, which
-are too few: their count is given. Tried on the development papers with
+than MIN_UNITS units there is no interval; nor where a few units have most
+of the weight, for one unit against the rest says little about how units
+vary: the effective number of units, 1 / the sum of their squared shares of
+sum w x, has to be MIN_UNITS too. Signs lost are too few for an interval:
+their count is given. Tried on the development papers with
 samples of 1000 and of 100, the intervals held the value in 90 to 97% and in
 77 to 97% of the samples (least for methods_recall, where a few papers lose
 the whole part). The years are drawn apart; this is left out of account,
@@ -59,7 +62,7 @@ from ppi import _t_quantile  # noqa: E402
 
 MAIN = "research-article"
 MIN_GROUP = 30          # papers of a publisher to be shown
-MIN_UNITS = 10          # papers or journals for an interval
+MIN_UNITS = 10          # (effective) papers or journals for an interval
 COUNTED = {"minus_lost"}        # given as a count, without an interval
 MEANS = ["body_recall", "body_precision", "sentence_f1", "headings_found", "part_agreement"]
 POOLED = [f"{p}_{k}" for p in structure_vs_xml.POOLED for k in ("recall", "precision")]
@@ -166,15 +169,17 @@ def read_papers(sample, xml_run, pdf_run, jobs=1):
 def estimate(rows, difference=False):
     """Weighted ratio of rows (y, x, weight, unit), with its 95% interval:
     dict(value, low, high, units). low and high are None with fewer than
-    MIN_UNITS units. difference: the ratio is no share, but between -1
+    MIN_UNITS effective units. difference: the ratio is no share, but between -1
     and 1."""
     bottom = sum(w * x for _, x, w, _ in rows)
     value = sum(w * y for y, _, w, _ in rows) / bottom
-    parts = defaultdict(float)
+    parts, shares = defaultdict(float), defaultdict(float)
     for y, x, w, unit in rows:
         parts[unit] += w * (y - value * x) / bottom
+        shares[unit] += w * x / bottom
     g = len(parts)
-    if g < MIN_UNITS:
+    # 1e-9: ten equal shares may add up to a little less than ten units
+    if 1 / sum(s * s for s in shares.values()) < MIN_UNITS - 1e-9:
         return dict(value=value, low=None, high=None, units=g)
     var = g / (g - 1) * sum(u * u for u in parts.values())
     t = _t_quantile(g - 1)
@@ -265,7 +270,8 @@ def report(papers, left_out, summary):
             + (": " + ", ".join(left_out) if left_out else "") + ".",
             f"Flagged by the QC: {sum(p['flagged'] == 'yes' for p in main)} of the {len(main)}"
             f" ({MAIN}); PDFs with signs lost: {sum(p['signs_lost'] == 'yes' for p in main)}.",
-            "Intervals: 95%, with journals as units; * with papers as units (few journals).\n"]
+            "Intervals: 95%, with journals as units; * with papers as units"
+            " (few journals, or one with most of the papers): these may be too narrow.\n"]
 
     def section(title, column, names, note=""):
         chosen = [(c, g, ps) for c, g, ps in groups(papers) if c == column and ps]

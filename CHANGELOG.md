@@ -29,6 +29,10 @@ versions.
   wide spaces inside cells, rows with one cell, long row labels, as many
   header rows as body rows), and papers.csv counts them
   (`qc_tables_doubtful`).
+- PDF: Greek letters that a font gives as Latin ones are read as printed
+  (December 2026): "5 μm" was read as "5 mm", "χ²" as "c²", "TNF-α" as
+  "TNF-a". By the font's name for fonts that were checked; a mu is also
+  known by its shape.
 - Transparency profile, funding (December 2026), each change tried on
   its own on papers with and without labels:
   - more wordings: "acknowledges (funding) support from", "thanks ... for

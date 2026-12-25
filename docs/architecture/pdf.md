@@ -40,6 +40,17 @@ word: "=" is onequarter ("¼"), "+" thorn, brackets eth and Thorn, the
 prime zero ("the 50 end" for "the 5′ end"). `MISREAD` gives the printed
 sign for each, by font and character; the frequent ones were checked
 against the XML of the same papers.
+Fonts of Greek letters have the same fault: "5 μm" is read as "5 mm" and
+"χ²" as "c²". `GREEK` gives the Greek letter by font and letter. There are
+two orders and some exceptions ("m" is a mu in most of these fonts, "l" in
+others; "c" a chi or a gamma), so each font has its table, made from
+papers whose XML has the letter; a letter not in it stays. In a font
+without a table only the mu is found, by its shape: 20% or more of the
+"m" is below the line (`MU_BELOW`; of the 2023 sample's fonts, the mus
+have 29% or more and every other m 10% or less). The same test for "l" was
+left out: the l of an italic "fl" goes below the line too. The fonts are
+looked up from the page's text objects (`greek_letters`), which takes
+little time beside asking for the font of each character.
 
 `src/section_names.py`: the common heading names and the part each
 starts (`PARTS`, `common_part`), methods-like headings

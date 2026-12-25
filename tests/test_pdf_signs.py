@@ -19,6 +19,10 @@ BOXES = (
     "43304336433230433231433937433938433939000001018706000801010d1925313d495561f8ecbd16f888f888"
     "fc88060ef8ecbd16f888f888fc88060ef8ecbd16f888f888fc88060ef8ecbd16f888f888fc88060ef8ecbd16f8"
     "88f888fc88060ef8ecbd16f888f888fc88060ef8ecbd16f888f888fc88060ef8ecbd16f888f888fc88060e")
+# the same font with the names m, n, o, p, q, r and s; in LOW the box of the m
+# (after that of the missing glyph) goes down from the line, not up
+LETTERS = BOXES.replace("01018706", "01004e06")
+LOW = LETTERS.replace("f8ecbd16f888f888fc88060e" * 2, "f8ecbd16f888f888fc88060ef8ecbd16f888fc88fc88060e", 1)
 checks = []
 
 
@@ -27,10 +31,11 @@ def check(name, ok, detail=""):
     print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
 
 
-def sign_pdf(path, lines, fonts):
+def sign_pdf(path, lines, fonts, program=BOXES, first="", form=False):
     """A one-page PDF. lines: lists of (font, text); the font "F1" is
-    Helvetica, the others are fonts: {name: (BaseFont, Differences)}."""
-    body = []
+    Helvetica, the others are fonts: {name: (BaseFont, Differences)}.
+    first: page content before the lines; form: all of it in a form."""
+    body = [first]
     for n, line in enumerate(lines):
         body.append(f"BT 72 {770 - 20 * n} Td")
         body += [f"/{font} 10 Tf <{text.encode('latin-1').hex()}> Tj" for font, text in line]
@@ -42,7 +47,7 @@ def sign_pdf(path, lines, fonts):
     refs = "/F1 3 0 R"
     widths = " ".join(["600"] * 256)
     objects.append(f"<< /Subtype /Type1C /Filter /ASCIIHexDecode "
-                   f"/Length {len(BOXES) + 1} >>\nstream\n{BOXES}>\nendstream")
+                   f"/Length {len(program) + 1} >>\nstream\n{program}>\nendstream")
     for name, (base, differences) in fonts.items():
         objects.append(f"<< /Type /FontDescriptor /FontName /{base} /Flags 4 /ItalicAngle 0 "
                        "/Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 "
@@ -51,6 +56,14 @@ def sign_pdf(path, lines, fonts):
                        f"/LastChar 255 /Widths [{widths}] /FontDescriptor {len(objects)} 0 R "
                        f"/Encoding << /Type /Encoding /Differences [{differences}] >> >>")
         refs += f" /{name} {len(objects)} 0 R"
+    if form:
+        objects[3] = (f"<< /Type /XObject /Subtype /Form /BBox [0 0 612 842] /Resources << /Font << {refs} >> >> "
+                      f"/Length {len(stream)} >>\nstream\n{stream}\nendstream")
+        objects.append("<< /Length 6 >>\nstream\n/X1 Do\nendstream")
+        objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
+                       f"/Resources << /XObject << /X1 4 0 R >> >> /Contents {len(objects)} 0 R >>")
+        _write(path, objects, [f"{len(objects)} 0 R"])
+        return
     objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
                    f"/Resources << /Font << {refs} >> >> /Contents 4 0 R >>")
     _write(path, objects, [f"{len(objects)} 0 R"])
@@ -106,6 +119,31 @@ with tempfile.TemporaryDirectory() as tmp:
     sign_pdf(pdf, misread, {"F2": (SYMBOL, unicode_names)})
     check("signs named as other characters are read as printed, in these fonts only",
           read(pdf) == ["P = 0.02 at the 5\u2032 end of 50 \u00fe", "CD3+ cells (n)"], read(pdf))
+    sign_pdf(pdf, misread, {"F2": ("ABCDEF+OtherFont", unicode_names)})
+    # Greek letters that their font gives as Latin ones; Helvetica's own stay
+    greek = [[("F1", "5 m and 5 "), ("F2", "m"), ("F1", "m, "), ("F2", "c"), ("F1", "2 = 3, a "),
+              ("F2", "a"), ("F1", " of "), ("F2", "z")]]
+    names = "97 /a 99 /c 109 /m 122 /z"
+
+    def as_font(base, program=LETTERS, **more):
+        sign_pdf(pdf, greek, {"F2": ("ABCDEF+" + base, names)}, program, **more)
+        return read(pdf)
+
+    check("Greek letters given as Latin ones, by the table of the font; one not in it stays",
+          as_font("AdvPS3F4C13") == ["5 m and 5 \u03bcm, \u03c72 = 3, a \u03b1 of z"], as_font("AdvPS3F4C13"))
+    check("... in another font c is a gamma and m is not known",
+          as_font("AdvPSMP13") == ["5 m and 5 mm, \u03b32 = 3, a \u03b1 of z"], as_font("AdvPSMP13"))
+    check("a font not in the table: an m below the line is a mu, one on the line an m",
+          [as_font("NewFont", LOW), as_font("NewFont")]
+          == [["5 m and 5 \u03bcm, c2 = 3, a a of z"], ["5 m and 5 mm, c2 = 3, a a of z"]],
+          [as_font("NewFont", LOW), as_font("NewFont")])
+    turned = "BT /F2 10 Tf 0 1 -1 0 40 300 Tm <6d> Tj ET"
+    check("... an m that is turned does not tell",
+          "5 m and 5 \u03bcm, c2 = 3, a a of z" in as_font("NewFont", LOW, first=turned),
+          as_font("NewFont", LOW, first=turned))
+    check("... also in a form on the page",
+          as_font("NewFont", LOW, form=True) == ["5 m and 5 \u03bcm, c2 = 3, a a of z"],
+          as_font("NewFont", LOW, form=True))
     sign_pdf(pdf, misread, {"F2": ("ABCDEF+OtherFont", unicode_names)})
     check("the same characters of another font stay",
           "\u2032" not in "".join(read(pdf)) and "=" not in "".join(read(pdf)), read(pdf))

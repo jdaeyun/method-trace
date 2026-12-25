@@ -77,5 +77,34 @@ print(("ok  " if ok else "NG  ") + "CITATION.cff version and license"
       + ("" if ok else f"\n    CITATION.cff {citation.get('version')!r}, "
                        f"src/version.py {code_version!r}"))
 
+# Every link of the documents to a file of this repository leads to a file
+# that git has: one left out by .gitignore is there for its author only.
+import subprocess  # noqa: E402
+from urllib.parse import unquote  # noqa: E402
+OWN = re.compile(r"https://github\.com/jdaeyun/method-trace/(?:blob|tree)/main/")
+LINK = re.compile(r"\]\(\s*([^)\s#]+)")
+CODE = re.compile(r"^```.*?^```|(`+)(?!`).+?(?<!`)\1(?!`)", re.M | re.S)   # patterns in code look like links
+if (ROOT / ".git").exists():
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
+    known = [ROOT / name for name in listed.stdout.decode("utf-8").split("\0") if name]
+else:               # a download without git: only what was published is there
+    known = [path for path in ROOT.rglob("*") if path.is_file()]
+known = {path.resolve() for path in known}
+known |= {folder for path in known for folder in path.parents}
+missing, links = [], 0
+for page in sorted(path for path in known if path.suffix == ".md" and path.exists()):
+    for link in LINK.findall(CODE.sub("", page.read_text(encoding="utf-8"))):
+        own = OWN.match(link)
+        if not own and re.match(r"[a-z]+:", link):
+            continue
+        links += 1
+        target = ROOT / unquote(link[own.end():]) if own else page.parent / unquote(link)
+        if target.resolve() not in known:
+            missing.append(f"{page.relative_to(ROOT)}: {link}")
+ok = links > 0 and not missing
+checks.append(ok)
+print(("ok  " if ok else "NG  ") + "links to files of the repository lead to files in git"
+      + ("" if ok else "\n    " + "\n    ".join(missing or ["no link found"])))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

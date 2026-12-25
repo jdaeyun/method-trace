@@ -2,6 +2,9 @@ inputs/
 outputs/
 *.pdf
 *.csv
+# the papers and the results of docs/pdf_vs_xml.md
+!docs/pdf_vs_xml/sample.csv
+!docs/pdf_vs_xml/summary.csv
 __pycache__/
 annotation_data/
 *.xlsx

@@ -35,8 +35,22 @@ All changes:
   `evaluation/pdf_xml_report.py` gives the measures by year, publisher,
   article type and tagged PDF with 95% intervals; `evaluation/speed.py`
   measures the time per paper and names the computer.
+- PDF tables (December 2026), tried against the XML of the same papers:
+  when the header found is one cell alone, the row under it that names
+  the columns is a header row too, in tagged and untagged PDFs; "No. (%)"
+  is a heading, not the answer "no"; and `table_check` has a new reason,
+  most columns without a heading.
+- PDF and XML: joined letters ("ﬁ") and mathematical letters ("𝛘", "𝟏")
+  are read as plain ones, and "TGF-ß1" or "Aß42" with a beta. German
+  words keep their "ß". (December 2026)
+- PDF headings (December 2026): a long heading at the start of a paragraph
+  ("Isolation of ... and cytotoxicity assay: Tumors were ...") is found
+  when two others of the paper are set like it; a heading may start with
+  a name such as "mTOR"; "Abstract:" on the page after a title page
+  starts the abstract.
 - Versions: the code and the transparency and thematic synthesis profiles
-  are 0.3.0, the GRADE-CERQual profile (draft) 0.1.0; no rule changed.
+  are 0.3.0, the GRADE-CERQual profile (draft) 0.1.0; no rule of a
+  profile changed.
 - `methodtrace map --reference ... --cluster COLUMN` (December 2026):
   rates and group differences by Cluster-Robust PPI++ (Broska and Howes
   2026) beside those by PPI++, for papers that resemble each other within

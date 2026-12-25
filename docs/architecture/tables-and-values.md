@@ -136,6 +136,12 @@ of the text and tables.
     - `bold_lines`: the header's first lines are bold and the next one
       has no bold piece and a piece in the first column: the header ends
       there (the rule was that of the first row of data).
+    - `name_row` (tagged tables too): when the header found is one cell
+      alone (a heading over the columns, or a line of the caption), the
+      row that names the columns is a header row as well: one of the
+      next two rows, with three cells or more in more than half of the
+      columns, at most a third of them values, and values under most of
+      its columns. "No." is no value ("No. (%)").
     - `is_header_row`: the row under the header is a header row too when
       it has no values but values under it in more than half of its
       columns ("n | %" under "Men | Women", with a full rule between).

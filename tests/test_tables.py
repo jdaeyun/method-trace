@@ -836,6 +836,39 @@ check("tagged table: headings over each other are set side by side", (1, 4) in _
 check("... and the row under a heading over several columns is a header too",
       _g[(2, 4)]["role"] == "header" and "Women" in _g[(3, 5)]["header"] and "%" in _g[(3, 5)]["header"], _g[(3, 5)])
 
+# the header found is one cell alone, and the row under it names the columns
+def heads(rows, spans=None, head=1):
+    """The texts of the header rows after tagged_header: rows of texts
+    (None: no cell); spans: {(row, col): col_span}."""
+    cells = [cell(r, c, text, "header" if r <= head else "body", (spans or {}).get((r, c), 1))
+             for r, row in enumerate(rows, 1) for c, text in enumerate(row, 1) if text is not None]
+    out = tagged_header(cells)
+    return sorted({c["row"] for c in out if c["role"] == "header"}), {c["text"]: c["header"] for c in out}
+
+
+NAMES = ["Town", "No. of wards", "Mean", "Median"]
+VALUES = [["Alpha", "12", "3.5", "3"], ["Beta", "14", "4.5", "4"]]
+got = heads([[None, None, "Visits", None], NAMES] + VALUES)
+check("one heading alone: the row that names the columns is a header row",
+      got[0] == [1, 2] and got[1]["12"] == "No. of wards" and got[1]["3.5"] == "Visits / Mean", got)
+check("... also under a heading over all columns, and one row further down",
+      [heads([["Visits in the wards", None, None, None], NAMES] + VALUES, {(1, 1): 4})[0],
+       heads([[None, None, "Visits", None], [None, None, "a week", None], NAMES] + VALUES)[0]] == [[1, 2], [1, 2, 3]])
+WORDS = [["Alpha", "open", "large", "old"], ["Beta", "shut", "small", "new"]]
+check("... not a row of values, a group row, a row of answers, or names over words",
+      [heads([[None, None, "Visits", None]] + rows)[0]
+       for rows in (VALUES, [["Towns by the sea", None, None, None]] + VALUES,
+                    [["Is it open?", "Yes", "No", "Yes"]] + VALUES, [NAMES] + WORDS)] == [[1]] * 4)
+check("... and not when two headings were found",
+      heads([[None, "Wards", "Visits", None], NAMES] + VALUES)[0] == [1])
+_top = [piece("Visits", 250, 716)] + [piece(t, x, 700) for t, x in zip(NAMES, (50, 150, 250, 350))]
+for k in range(6):
+    _top += [piece(t, x, 684 - 14 * k) for t, x in zip((f"Alpha {k}", "12", "3.5", "3"), (50, 150, 250, 350))]
+got = build(_top, rules=[(712, 1.0)])
+check("... in a table read from positions too",
+      [[c["text"] for c in got if c["role"] == "header" and c["row"] == r] for r in (1, 2)] == [["Visits"], NAMES],
+      [(c["row"], c["role"], c["text"]) for c in got][:9])
+
 # a sideways table whose caption is the last line of the file
 from pdf_layout import CONTINUES, Line, sideways_block, upright  # noqa: E402
 
@@ -1139,6 +1172,21 @@ check("doubts: a row label of six lines, not another cell",
       == [["long row labels"], [], []])
 check("... in one row of many it is no sign",
       first(cells_of(SOUND[:1] + SOUND[1:] * 10, r3c1=dict(lines=6))) == [])
+WIDE = [["Item", "Women", "Men", "All", "Day"]] + [[f"Pain {k}", "4", "5", "9", "2"] for k in range(6)]
+
+
+def bare(*named, width=5):
+    """WIDE with only the headings of these columns, or none."""
+    return first(cells_of([[t if c in named else None for c, t in enumerate(WIDE[0], 1)][:width]]
+                          + [row[:width] for row in WIDE[1:]]))
+
+
+check("doubts: more than half of the columns have no heading, in a table of four columns or more",
+      [bare(3), bare(1, 3), bare(1, 3, 4), bare(3, width=4), bare(3, width=3), bare(1, 3, width=4)]
+      == [["most columns without a heading"], ["most columns without a heading"], [],
+          ["most columns without a heading"], [], []],
+      [bare(3), bare(1, 3), bare(1, 3, 4), bare(3, width=4), bare(3, width=3), bare(1, 3, width=4)])
+check("... none for a table without any header", bare() == [], bare())
 check("doubts: header rows as many as body rows, two or more",
       [first(cells_of(SOUND[:n], head=h)) for n, h in ((4, 2), (5, 2), (2, 1))]
       == [["as many header rows as body rows"], [], []])

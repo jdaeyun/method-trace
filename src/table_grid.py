@@ -98,7 +98,7 @@ TABLE_NUMBER = re.compile(r"(table\s+)?\d+\.?", re.I)
 # The number of a row or of a list's point in the first column: a row of data
 ROW_NUMBER = re.compile(r"\(?([ivx]+|\d+|[a-z])[.)]|\d+")
 # A value with more behind it ("5 (3-6) cm", "1 (ref)", "n=15/45"), or yes/no
-VALUE_START = re.compile(r"\W?\d[\d.,]*%?\s*\(|(yes|no)\b|n\s*=\s*\d+/", re.I)
+VALUE_START = re.compile(r"\W?\d[\d.,]*%?\s*\(|(yes|no)\b(?!\.)|n\s*=\s*\d+/", re.I)
 # a value that goes on with the one above it: "(0.89-1.10)", "\u00b1 0.17", "2.4)"
 GOES_ON_START = re.compile(r"[(\[\u00b1]|[\u2212-]?\s?\d[\d.,]*\s*[)\]]")
 # ... and a value that is not at its end: "82.30 \u00b1", "1.24 (1.13,"
@@ -122,6 +122,7 @@ LIST_MARK = re.compile(r"\W*|\(?(?:\d{1,2}|[a-z]|[ivx]+)[.)]")
 CELL_GAP = 1.0       # a space this many heights wide inside a cell: two columns read as one?
 LABEL_LINES = 6      # a row label of this many lines: several rows read as one?
 DOUBT_CELLS = 0.02   # ... in at least this share of the table's body cells
+DOUBT_COLUMNS = 4    # a table of this many columns has headings over half of them
 DOUBT_ROWS = 0.5     # share of the rows with one cell, or in the header
 
 
@@ -1074,7 +1075,7 @@ def build(pieces, rules=(), under=(), fills=()):
     for k, p in enumerate(notes, 1):
         cells.append(dict(row=last_row + k, col=1, col_span=len(cols), row_span=1,
                           role="note", text=p["text"]))
-    return label_cells(cells)
+    return label_cells(name_row(cells))
 
 
 def _looks(pieces, size):
@@ -1103,10 +1104,49 @@ def table_doubts(cells):
     long = sum(c["col"] == 1 and c.get("lines", 1) >= LABEL_LINES for c in body)
     if long and long >= DOUBT_CELLS * len(body):
         reasons.append("long row labels (rows not separated?)")
+    names = filled_columns(c for c in grid if c["role"] == "header")
+    every = filled_columns(body)
+    if names and len(every) >= DOUBT_COLUMNS and 2 * len(every - names) > len(every):
+        reasons.append("most columns without a heading (header not found?)")
     head = len({c["row"] for c in grid if c["role"] == "header"})
     if head >= max(2, DOUBT_ROWS * len({c["row"] for c in grid})):
         reasons.append("as many header rows as body rows (header not found?)")
     return reasons
+
+
+def filled_columns(cells):
+    """The columns in which a cell with text stands."""
+    return {k for c in cells if c["text"].strip() for k in range(c["col"], c["col"] + c.get("col_span", 1))}
+
+
+def name_row(cells):
+    """The cells with the row that names the columns made a header row,
+    when the header found is one cell alone (a heading over the columns,
+    or a line of the caption): one of the next two rows, with at least
+    three cells in more than half of the columns, few values in it and
+    values under most of its columns."""
+    grid = [c for c in cells if c["role"] != "note" and c["text"].strip()]
+    head = [c for c in grid if c["role"] == "header"]
+    if len(head) != 1:
+        return cells
+    width = len(filled_columns(grid))
+    for r in (head[0]["row"] + 1, head[0]["row"] + 2):
+        row = [c for c in grid if c["row"] == r]
+        if (3 * sum(is_value(c["text"]) for c in row) > len(row)
+                or any(c["col"] > 1 and VALUE_START.match(c["text"].strip()) for c in row)):
+            break
+        at = filled_columns(row)
+        if len(row) < 3 or 2 * len(at) <= width:
+            continue
+        below = {k: [is_value(c["text"]) for c in grid if c["row"] > r and c["col"] == k and c["col_span"] == 1]
+                 for k in at - {1}}
+        of_values = [2 * sum(v) >= len(v) for v in below.values() if v]
+        if 2 * sum(of_values) > len(of_values):
+            for c in cells:
+                if c["role"] == "body" and c["row"] <= r:
+                    c["role"] = "header"
+        break
+    return cells
 
 
 def label_cells(cells):
@@ -1171,7 +1211,7 @@ def tagged_header(cells):
             break
         for c in row:
             c["role"] = "header"
-    return label_cells(cells)
+    return label_cells(name_row(cells))
 
 
 def continue_table(first, cells):

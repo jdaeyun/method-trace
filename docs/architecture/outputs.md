@@ -120,7 +120,9 @@ the corpus scripts write store such text as text, not as a formula.
   a space one letter height wide inside a cell (`CELL_GAP`) in 2% of the
   body cells; three or more rows with one cell that are half of the
   rows; a row label of six lines (`LABEL_LINES`) in 2% of the body
-  cells; two or more header rows that are half of the rows. qc_tagged
+  cells; more than half of the columns without a heading, in a table of
+  four columns or more with a header (`DOUBT_COLUMNS`); two or more
+  header rows that are half of the rows. qc_tagged
   (yes / no) says whether the PDF calls itself tagged; it is no reason.
   Half of a
   paper's tables, two or more, are a reason ("doubtful tables"), under

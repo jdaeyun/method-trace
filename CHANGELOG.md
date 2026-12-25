@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- New page docs/pdf_tools.md: MethodTrace 0.3.0, GROBID, Docling and plain
+  text on 200 of the papers of docs/pdf_vs_xml.md, with the time per
+  paper and which tool suits which work. New script
+  `evaluation/other_tools.py`, which measures them with the same code.
+  (December 2026)
 - docs/pdf_vs_xml.md has new results: how PDF reading of release 0.3.0
   agrees with the XML on 2600 papers of 2016 to 2025, drawn at random
   after the release and not used to write any rule, by year, publisher,

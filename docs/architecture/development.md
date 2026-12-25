@@ -98,7 +98,9 @@ checked.
   (draw_years, pdf_xml_report, speed) is in docs/pdf_vs_xml.md, with the
   list of papers and all measures in docs/pdf_vs_xml/. These papers are
   for measuring: do not write or change a rule on them, and leave their
-  ids out of later draws (`draw_years.py --exclude`). The sets file with real paths stays outside the
+  ids out of later draws (`draw_years.py --exclude`). other_tools.py
+  (writes the output of GROBID, Docling or pypdfium2 in the form of a
+  batch run and measures all against the XML; docs/pdf_tools.md). The sets file with real paths stays outside the
   repository. This is how rule changes are checked: one change at a
   time, on the annotated and the unannotated sets (CLAUDE.md, Tests).
 - `examples/`: four made-up papers (XML, written for the example; the

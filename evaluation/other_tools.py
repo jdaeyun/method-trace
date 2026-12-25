@@ -38,7 +38,9 @@ references and tables_figures.
   structure_vs_xml.py; headings_right: of the tool's headings from the first
   to the last that the XML has too, the share that the XML has. (The XML
   lacks those of a title page: "Abstract", "Received 3 May".) A number before
-  a heading is left out;
+  a heading is left out; headings_right_all: the same for all headings of
+  the tool. The ends that headings_right leaves out also hold real errors,
+  such as an author's name read as a heading;
 - tables_found, cells_found, cells_placed, grid_right: as in
   tables_vs_xml.py, with two differences. Tables are matched by their words,
   not by their number, for a tool can read a table well and miss its caption:
@@ -47,10 +49,20 @@ references and tables_figures.
   together). And the shares are over the cells and tables of ALL numbered
   tables of the XML: a tool must not gain by missing a difficult table.
   cells_placed needs to know which cells are headings of a column; GROBID
-  does not say.
-The first five are means over papers, the others pooled; weights and
-intervals are those of pdf_xml_report.py. differences.csv has the difference
-of each run from the first one, on the same papers.
+  does not say. Texts of cells are compared with their digits, but without
+  spaces and signs ("1.23" is "123");
+- cells_found_signs: cells_found with the decimal point, minus, plus-minus and
+  the signs for less and more kept;
+- cells_right: of the tool's body cells, the share that the XML table has
+  too (as a body or a heading cell, each cell counted once). The cells of a
+  table that is not in the XML count as wrong; a table that the XML has without a
+  number is left out;
+- tables_right: of the tool's tables, the share that belongs to a numbered
+  table of the XML, again without those that the XML has without a number.
+The text and heading measures are means over papers, the others pooled;
+weights and intervals are those of pdf_xml_report.py. differences.csv has the
+difference of each run from the first one: for the means on the papers that
+both have, for the others between the two shares.
 
 These measures and the XML reader are MethodTrace's own, and its rules were
 written with such comparisons on other papers.
@@ -59,6 +71,7 @@ import argparse
 import bisect
 import csv
 import json
+import math
 import re
 import statistics
 import sys
@@ -71,14 +84,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "evaluation"), str(ROOT / "src")]
 import tables_vs_xml  # noqa: E402
-from pdf_xml_report import by_paper, estimate, read_csv, table  # noqa: E402
+from pdf_xml_report import MIN_UNITS, _t_quantile, by_paper, estimate, read_csv, table  # noqa: E402
 from structure_vs_xml import NOT_HEADINGS  # noqa: E402
 from table_grid import label_cells  # noqa: E402
 
 RUN = 25                # letters: about five words
 NOT_RUNNING = {"references", "tables_figures"}
-MEANS = ["text_found", "text_in_xml", "in_order", "headings_found", "headings_right"]
-TABLES = ["tables_found", "cells_found", "cells_placed", "grid_right"]
+MEANS = ["text_found", "text_in_xml", "in_order", "headings_found", "headings_right", "headings_right_all"]
+TABLES = ["tables_found", "tables_right", "cells_found", "cells_found_signs", "cells_right", "cells_placed",
+          "grid_right"]
 CELL_COLUMNS = ["paper_id", "table", "page", "row", "col", "row_span", "col_span", "role",
                 "header", "row_label", "text", "caption", "table_check"]
 WORD = re.compile(r"[^\W_]+")
@@ -300,6 +314,8 @@ def text_measures(xml_file, tool_file):
     if want:
         out["headings_found"] = (len(want & th.keys()) / len(want), 1)
     right = [h in xh or h in titles for h in th]
+    if right:
+        out["headings_right_all"] = (sum(right) / len(right), 1)
     if any(right):
         between = right[right.index(True):len(right) - right[::-1].index(True)]
         out["headings_right"] = (sum(between) / len(between), 1)
@@ -351,6 +367,41 @@ def table_measures(xml_tables, tool_tables, headers=True):
     return out
 
 
+def with_signs(text):
+    """Like tables_vs_xml.norm, but with the signs that change a number."""
+    text = tables_vs_xml.DASHES.sub("-", unicodedata.normalize("NFKC", text).lower())
+    return re.sub(r"[^\w.<>\u2264\u2265\u00b1-]+", "", re.sub("[\u00b7\u22c5]", ".", text))
+
+
+def precision_measures(xml_tables, unnumbered, tool_tables):
+    """{measure: (y, x)}: cells_found_signs, and what the tool has that the
+    XML has not. unnumbered: {name: cells} of the XML's other tables."""
+    norm = tables_vs_xml.norm
+
+    def texts(cells, roles=("body",)):
+        return Counter(norm(c["text"]) for c in cells if c["role"] in roles and len(norm(c["text"])) >= 2)
+
+    belong = matched(xml_tables, tool_tables)
+    cells = found = right = 0
+    for key, xml_cells in xml_tables.items():
+        have = {with_signs(c["text"]) for c in belong.get(key, []) if c["role"] == "body"}
+        want = [with_signs(c["text"]) for c in xml_cells if c["role"] == "body" and len(norm(c["text"])) >= 2]
+        cells += len(want)
+        found += sum(text in have for text in want)
+        right += sum((texts(belong.get(key, [])) & texts(xml_cells, ("body", "header"))).values())
+    known = [bool(matched(xml_tables, [table])) for table in tool_tables]
+    counted = [(table, ok) for table, ok in zip(tool_tables, known) if ok or not matched(unnumbered, [table])]
+    shown_cells = sum(sum(texts(table).values()) for table, _ in counted)
+    out = {}
+    if cells:
+        out["cells_found_signs"] = (found, cells)
+    if shown_cells:
+        out["cells_right"] = (right, shown_cells)
+    if counted:
+        out["tables_right"] = (sum(ok for _, ok in counted), len(counted))
+    return out
+
+
 def _text(args):
     return text_measures(*args)
 
@@ -366,6 +417,10 @@ def compare(sample, xml_run, runs, jobs=1):
         sys.exit(f"{len(missing)} papers of the sample are not in {xml_run}: {', '.join(missing[:5])}")
     xml_tables = {i: {key: [same_signs(c) for c in cells] for key, cells in tables.items()}
                   for i, tables in by_paper(xml_run / "tables.csv").items()}
+    unnumbered = defaultdict(lambda: defaultdict(list))
+    for c in read_csv(xml_run / "tables.csv"):
+        if not tables_vs_xml.table_key(c["table"]):
+            unnumbered[c["paper_id"]][c["table"]].append(same_signs(c))
     out = {}
     for name, run in runs.items():
         todo = [(xml_run / "sentences" / f"{i}.csv", Path(run) / "sentences" / f"{i}.csv") for i in ids]
@@ -378,27 +433,50 @@ def compare(sample, xml_run, runs, jobs=1):
         headers = any(c["role"] == "header" for tables in tool_tables.values() for cells in tables for c in cells)
         for i, measures in zip(ids, found):
             measures.update(table_measures(xml_tables.get(i, {}), tool_tables.get(i, []), headers))
+            measures.update(precision_measures(xml_tables.get(i, {}), unnumbered.get(i, {}), tool_tables.get(i, [])))
         out[name] = dict(zip(ids, found))
     return out
 
 
+def share_difference(rows):
+    """The weighted share y / x minus the share of the first run, with its 95%
+    interval; rows: (y, x, y of the first run, its x, weight, unit). The
+    variance is linearised as in pdf_xml_report.estimate, but each share
+    has its own denominator: tools show different numbers of cells."""
+    a, b = (sum(r[4] * r[k] for r in rows) for k in (1, 3))
+    first, second = sum(r[4] * r[0] for r in rows) / a, sum(r[4] * r[2] for r in rows) / b
+    parts, of_a, of_b = defaultdict(float), defaultdict(float), defaultdict(float)
+    for ya, xa, yb, xb, w, unit in rows:
+        parts[unit] += w * (ya - first * xa) / a - w * (yb - second * xb) / b
+        of_a[unit] += w * xa / a
+        of_b[unit] += w * xb / b
+    value, g = first - second, len(parts)
+    if min(1 / sum(s * s for s in of.values()) for of in (of_a, of_b)) < MIN_UNITS - 1e-9:
+        return dict(value=value, low=None, high=None, units=g)
+    half = _t_quantile(g - 1) * math.sqrt(g / (g - 1) * sum(u * u for u in parts.values()))
+    return dict(value=value, low=max(-1.0, value - half), high=min(1.0, value + half), units=g)
+
+
 def summarise(sample, measures, measure, first=None):
     """The estimate over the papers with the measure, or None. first: the
-    measures of another run; the estimate is then of the difference, on the
-    papers that both have (all but a few: a run without a heading has no
-    headings_right)."""
+    measures of another run; the estimate is then of the difference: for a mean
+    on the papers that both have (all but a few: a run without a heading has
+    no headings_right), for the others between the two shares."""
     rows = []
     for r in sample:
         a = measures[r["paper_id"]].get(measure)
-        b = first[r["paper_id"]].get(measure) if first else (0, a and a[1])
+        b = first[r["paper_id"]].get(measure) if first else (0, 0)
+        if measure in TABLES and first:
+            a, b = (a or (0, 0), b or (0, 0)) if a or b else (None, None)
         if a and b:
-            rows.append((a[0] - b[0], a[1], float(r.get("weight") or 1), r.get("journal") or r["paper_id"], r["paper_id"]))
-    if not rows:
+            rows.append((*a, *b, float(r.get("weight") or 1), r.get("journal") or r["paper_id"], r["paper_id"]))
+    if not any(r[1] for r in rows) or first and not any(r[3] for r in rows):
         return None
-    got = [estimate([(y, x, w, unit) for y, x, w, *units in rows for unit in [units[k]]], first is not None)
-           for k in (0, 1)]
+    got = [share_difference([(*r[:5], r[k]) for r in rows]) if first else
+           estimate([(r[0], r[1], r[4], r[k]) for r in rows]) for k in (5, 6)]
     e = got[0] if got[0]["low"] is not None else dict(got[1], star="*")
-    return dict(e, papers=len(rows), median=statistics.median(y / x for y, x, *_ in rows))
+    each = [y / x - (yb / xb if first else 0) for y, x, yb, xb, *_ in rows if x and (xb or not first)]
+    return dict(e, papers=len(rows), median=statistics.median(each) if each else None)
 
 
 def shown(e, difference=False):
@@ -452,7 +530,8 @@ def main(argv=None):
                     if e:
                         w.writerow([m, n, e["papers"], f"{e['value']:.4f}",
                                     *("" if e[k] is None else f"{e[k]:.4f}" for k in ("low", "high")),
-                                    "papers" if e.get("star") else "journals", f"{e['median']:.4f}"])
+                                    "papers" if e.get("star") else "journals",
+                                    "" if e["median"] is None else f"{e['median']:.4f}"])
         if shows:
             text += [f"## {title}\n", table(["measure", *shows], rows)]
     (a.out / "report.md").write_text(f"# PDF readers against the XML of {len(sample)} papers\n\n" + "\n".join(text),

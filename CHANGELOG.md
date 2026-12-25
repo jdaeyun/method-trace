@@ -12,6 +12,11 @@ versions.
   paper and which tool suits which work. New script
   `evaluation/other_tools.py`, which measures them with the same code.
   (December 2026)
+- docs/pdf_tools.md: four measures more. The share of the tool's cells
+  and tables that are right, the cells found with the decimal point and the
+  signs kept, and the share of all headings that are right, without
+  leaving out the title page and the end, which had helped MethodTrace
+  most. The other values are the same. (December 2026)
 - docs/pdf_vs_xml.md has new results: how PDF reading of release 0.3.0
   agrees with the XML on 2600 papers of 2016 to 2025, drawn at random
   after the release and not used to write any rule, by year, publisher,

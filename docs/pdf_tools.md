@@ -10,7 +10,9 @@ running text, headings and tables.
 
 - **MethodTrace**: many papers on an ordinary computer without a GPU, when
   the text, the headings and the parts of the paper (Methods, Results, ...)
-  matter. It is the fastest of the three and finds the most headings. It is
+  matter. It is the fastest of the three and finds the most headings, but
+  it also shows the most that are none: 72% of its headings are headings in
+  the XML too, against 82% of Docling's and 88% of GROBID's. It is
   written for research articles and has not been measured on other
   documents.
 - **Docling**: when tables matter most and time does not. It kept the
@@ -42,8 +44,12 @@ Percentages with 95% intervals:
 | in_order | 98.7 (98.4 to 98.9) | 97.8 (97.3 to 98.2) | 98.8 (98.5 to 99.0) | 98.7 (98.4 to 98.9) |
 | headings_found | 93.7 (92.0 to 95.1) | 80.4 (78.0 to 82.6) | 82.1 (77.1 to 86.1) | 0.0 (0.0 to 2.4) |
 | headings_right | 81.1 (77.2 to 84.6) | 92.0 (89.8 to 93.8) | 88.0 (85.8 to 89.9) | - |
+| headings_right_all | 72.0 (68.7 to 75.2) | 88.1 (85.3 to 90.3) | 82.1 (80.1 to 83.8) | - |
 | tables_found | 95.4 (90.9 to 97.7) | 66.6 (58.4 to 73.8) | 97.8 (95.6 to 98.9) | 0.0 (0.0 to 3.3) |
+| tables_right | 94.0 (90.5 to 96.3) | 95.0 (90.7 to 97.3) | 92.8 (88.7 to 95.5) | - |
 | cells_found | 92.1 (88.7 to 94.5) | 47.3 (39.3 to 55.4) | 84.7 (77.0 to 90.1) | 0.0 (0.0 to 3.3) |
+| cells_found_signs | 91.6 (88.2 to 94.0) | 47.0 (39.1 to 55.2) | 83.9 (76.2 to 89.5) | 0.0 (0.0 to 3.3) |
+| cells_right | 90.5 (86.7 to 93.3) | 79.9 (74.8 to 84.2) | 87.4 (81.1 to 91.8) | - |
 | cells_placed | 67.3 (58.0 to 75.4) | - | 62.7 (53.0 to 71.5) | - |
 | grid_right | 67.9 (61.8 to 73.3) | 30.6 (24.2 to 37.8) | 73.2 (66.8 to 78.8) | 0.0 (0.0 to 3.3) |
 
@@ -56,8 +62,12 @@ Difference from MethodTrace on the same papers, in points:
 | in_order | -0.8 (-1.3 to -0.4) | +0.1 (-0.1 to +0.3) | +0.0 (-0.0 to +0.1) |
 | headings_found | -13.3 (-15.3 to -11.4) | -11.6 (-15.6 to -7.7) | -93.7 (-95.3 to -92.2) |
 | headings_right | +10.9 (+7.7 to +14.1) | +6.9 (+3.6 to +10.1) | - |
+| headings_right_all | +16.0 (+13.6 to +18.4) | +10.0 (+6.8 to +13.2) | - |
 | tables_found | -28.8 (-37.4 to -20.3) | +2.3 (-1.4 to +6.1) | -95.4 (-98.7 to -92.2) |
+| tables_right | +1.0 (-2.4 to +4.3) | -1.2 (-4.0 to +1.5) | - |
 | cells_found | -44.8 (-54.0 to -35.7) | -7.4 (-14.6 to -0.3) | -92.1 (-95.0 to -89.2) |
+| cells_found_signs | -44.6 (-53.7 to -35.4) | -7.6 (-14.8 to -0.5) | -91.6 (-94.5 to -88.7) |
+| cells_right | -10.6 (-15.9 to -5.3) | -3.1 (-8.1 to +1.8) | - |
 | cells_placed | - | -4.5 (-12.9 to +3.8) | - |
 | grid_right | -37.3 (-45.3 to -29.3) | +5.4 (-1.8 to +12.5) | -67.9 (-73.6 to -62.1) |
 
@@ -70,17 +80,30 @@ adds.
   mostly page headers, licence lines and other text the XML lacks.
 - in_order: pieces of text in the order of the XML.
 - headings_found: headings of the XML that the tool has as headings.
-- headings_right: headings of the tool that the XML has, title page and
-  end of the paper left out.
+- headings_right_all: headings of the tool that the XML has.
+  headings_right: the same without those before the first and after the
+  last right one, since the XML lacks headings of the title page such as
+  "Abstract". This helps MethodTrace most (9 points; Docling 6, GROBID 4),
+  and what is left out also holds real errors, such as authors' names and
+  dates read as headings. So look at both.
 - tables_found: numbered tables of the XML that a table of the tool
-  belongs to.
+  belongs to; tables_right: tables of the tool that belong to one.
 - cells_found: body cells of the XML with the same text in the tool's
-  table; cells_placed: with the same column heading and row label too.
+  table. Digits are compared, spaces and signs are not, so "1.23" and
+  "123" are the same; cells_found_signs: the same with the decimal point,
+  minus, plus-minus and the signs for less and more kept.
+- cells_right: body cells of the tool that the XML table has too, each
+  counted once; cells of tables that are not in the XML count as wrong.
+- cells_placed: cells found, with the same column heading and row label too.
 - grid_right: tables in which at least 90% of the neighbouring cells of
   the XML are neighbours in the tool's table.
 
-The first five are means over papers; the table measures are over all
-cells or tables of the XML. The exact definitions are in the docstring of
+The text and heading measures are means over papers; the table measures are
+over all cells or tables of the XML, those that end in "right" (but for
+grid_right) over all of the tool. headings_right_all, tables_right,
+cells_found_signs and cells_right were added after the results of the others
+were seen; no other value changed. Whether numbers in the running text are read right
+is not measured. The exact definitions are in the docstring of
 `evaluation/other_tools.py`. They differ from those of
 [pdf_vs_xml.md](pdf_vs_xml.md) (tables are matched by their words, not by
 their caption number, and a missed table counts in every table measure), so the
@@ -125,13 +148,16 @@ faster; that was not measured.
   error.
 - `evaluation/other_tools.py` writes each output in one form and measures
   all with the same code. It was written and corrected on 60 other papers and
-  not changed after any result of the 200 was seen. The corrections took
+  not changed after any result of the 200 was seen, but for the four
+  measures added later (above). The corrections took
   away disadvantages that came from the form alone. For the other tools:
-  texts are compared without spaces and digits; a table counts even if the
+  running text is compared by its letters alone, without spaces and
+  digits; a table counts even if the
   tool missed its caption; a caption that Docling has as the first table
   row is taken out; and a row in which Docling marks one cell as a column
   heading is a heading row. For all, but it helped MethodTrace most:
-  headings_right leaves out the headings of the title page and the end.
+  headings_right leaves out the headings of the title page and the end
+  (headings_right_all does not).
 - Weights and intervals as in [pdf_vs_xml.md](pdf_vs_xml.md) (journals as
   units; a star marks papers as units). All values are in
   [summary.csv](pdf_tools/summary.csv).

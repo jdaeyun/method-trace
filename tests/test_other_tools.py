@@ -155,6 +155,33 @@ check("a table with other words belongs to none", tools.matched(XML, [table_of([
 check("no word on column headings: cells_placed is not measured",
       "cells_placed" not in tools.table_measures(XML, [first], headers=False))
 
+# what the tool has that the XML has not. Table 1 of the XML: 12 34 56, each once. The tool: 12 twice, 34, 99 and
+# the heading "Books" as a body cell; a table of nothing in the XML (2 cells of two letters or more, "7" too short);
+# and one that the XML has without a number
+shown = [[dict(c, role="body") for c in table_of([["Town", "Books"], ["North", "12"], ["North", "12"], ["South", "34"]])],
+         table_of([["Year", "Rain"], ["Spring", "99"], ["7", "8"]]), table_of([["Word", "Meaning"], ["RCT", "trial"]])]
+got = tools.precision_measures(XML, {"Words": shown[2]}, shown)
+# body cells of the first: Town Books North 12 North 12 South 34; the second North and 12 are in the XML once only
+check("cells_right: each cell counts once, headings of the XML count, tables not in the XML are wrong",
+      got["cells_right"] == (6, 10), got)
+check("tables_right: a table that the XML has without a number is left out", got["tables_right"] == (1, 2), got)
+check("no table and no cell: no share of right ones", tools.precision_measures(XML, {}, []) == {"cells_found_signs": (0, 10)})
+signed = {("P1", "1"): table_of([["Town", "Rain"], ["North", "-1.23"], ["South", "<0.05"], ["East", "3\u00b74 \u00b1 1"], ["West", "(50)"]])}
+read = [table_of([["Town", "Rain"], ["North", "123"], ["South", "0.05"], ["East", "3.4\u00b11"], ["West", "50"]])]
+check("without signs every cell is the same", tools.table_measures(signed, read)["cells_found"] == (8, 8))
+check("with signs a lost minus, point and < count, a bracket and a space do not",
+      tools.precision_measures(signed, {}, read)["cells_found_signs"] == (6, 8), tools.precision_measures(signed, {}, read))
+for name, xml_text_, tool_text_, same in (
+        ("a lost point", "1.23", "123", False), ("a middle dot is a point", "3\u00b74", "3.4", True),
+        ("a dash for a minus is a minus", "\u22121.2", "\u20131.2", True), ("a lost minus", "\u22121.2", "1.2", False),
+        ("a lost plus-minus", "12\u00b13", "123", False), ("less than for at most", "\u22645", "<5", False),
+        ("a space and a bracket", "12 (3)", "123", True)):
+    check(f"with_signs: {name}", (tools.with_signs(xml_text_) == tools.with_signs(tool_text_)) == same,
+          (tools.with_signs(xml_text_), tools.with_signs(tool_text_)))
+twice = {("P1", "1"): table_of([["Town", "Books"], ["North", "12"], ["South", "12"], ["East", "56"]])}
+got = tools.precision_measures(twice, {}, [table_of([["Town", "Books"], ["North", "12"], ["South", "78"], ["East", "90"]])])
+check("cells_found_signs is over all cells, as cells_found is", got["cells_found_signs"] == (5, 6), got)
+
 # --- the comparison ----------------------------------------------------------------------
 COLUMNS = ["part", "is_heading", "sentence"]
 
@@ -186,6 +213,8 @@ with tempfile.TemporaryDirectory() as tmp:
     m = found["B"]["P1"]
     check("headings: one of two found; those before the first and after the last known one are left out: 3 of 4 right",
           m["headings_found"] == (0.5, 1) and m["headings_right"] == (0.75, 1), m)
+    # its headings: Received, Reading in winter, Introduction, North, Table 1, Authors
+    check("headings_right_all: three of all six", m["headings_right_all"] == (0.5, 1), m)
     check("the increment sign is a Delta", m["cells_placed"] == (4, 4), m)
     m = found["B"]["P2"]
     check("a paper that a tool does not have counts as nothing found",
@@ -205,6 +234,26 @@ with tempfile.TemporaryDirectory() as tmp:
     page = (tmp / "out/report.md").read_text(encoding="utf-8")
     check("the report has each tool and the difference", "| text_found | 100.0 | 75.0 |" in page
           and "| text_found | -25.0 |" in page, page)
+
+# two tools with different numbers of cells: 80 of 100 and 40 of 80 in all, so 80% - 50% = 30 points
+rows = [(4, 5, 1, 2, 1, n) for n in range(10)] + [(4, 5, 3, 6, 1, n) for n in range(10)]
+e = tools.share_difference(rows)
+check("a difference of shares with different denominators", abs(e["value"] - 0.3) < 1e-12 and e["units"] == 10, e)
+check("no spread between the units: no width", abs(e["high"] - e["low"]) < 1e-9, e)
+# ten units; one share is 0.5 in all, the other is 1 in five units and 0 in five: by hand its variance is
+# 10 / 9 * 10 * 0.05 ** 2 = 1 / 36, and t with 9 degrees of freedom is 2.2622
+e = tools.share_difference([(n % 2, 1, 1, 2, 1, n) for n in range(10)])
+check("the interval of a difference by hand", abs(e["value"]) < 1e-12 and abs(e["high"] - 2.26216 / 6) < 1e-4, e)
+# one unit has 91 of the 100 cells of the first run, and all have the same in the other
+check("the cells of one run in few units: no interval",
+      tools.share_difference([(1, 91 if n == 0 else 1, 1, 2, 1, n) for n in range(10)])["low"] is None)
+check("... or those of the first run", tools.share_difference(
+    [(1, 2, 1, 91 if n == 0 else 1, 1, n) for n in range(10)])["low"] is None)
+check("fewer than ten units: no interval", tools.share_difference(rows[:9])["low"] is None)
+runs = [{"P1": {"cells_right": (1, 2)}, "P2": {}}, {"P1": {"cells_right": (1, 1)}, "P2": {"cells_right": (0, 3)}}]
+pair = [dict(paper_id=i, weight="1") for i in ("P1", "P2")]
+check("a paper where one tool shows no cell stays in the share of the other: 1/2 - 1/4",
+      tools.summarise(pair, runs[0], "cells_right", runs[1])["value"] == 0.25)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

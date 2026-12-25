@@ -62,7 +62,7 @@
 
 # 0.1.0 is the first release (before it: up to 0.7.0; workbooks made
 # before the release show the old numbers, e.g. 0.6.1)
-version: "0.3.0.dev0"
+version: "0.3.0"
 
 annotation_guide:
   # text for the reference-standard workbook (annotation/make_workbook.py)

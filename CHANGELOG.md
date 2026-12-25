@@ -7,6 +7,36 @@ versions.
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-25
+
+The largest changes since 0.2.1, with what to change in your own work:
+
+- `transparency` is the default profile, and `annotation/items.yaml` is
+  now `items_ts.yaml`. The profiles for evidence syntheses are on hold.
+- `methodtrace map` corrects rates with PPI++ from a sample judged by a
+  person (`--reference`), also by strata, for pairs of items and for
+  papers in clusters. The accuracy tiers are gone: `item_tiers.csv` is now
+  `item_accuracy.csv`, with other columns.
+- PDF reading was largely reworked: headings and parts by their look,
+  abstracts, back matter, table grids, signs without a Unicode value.
+  Tables that look wrongly read are marked (`table_check`). The same PDF
+  can give other parts, tables and hits than with 0.2.1.
+- `batch --jobs N` reads several papers at a time.
+
+Accuracy on new papers has not been measured yet.
+
+All changes:
+
+- papers.csv has a new column `qc_tagged`: whether a PDF says that it is
+  tagged. (December 2026)
+- New scripts to compare PDF reading with the XML on a new sample
+  (December 2026): `corpus/draw_years.py` draws open access papers with
+  both files at random for each year and article type;
+  `evaluation/pdf_xml_report.py` gives the measures by year, publisher,
+  article type and tagged PDF with 95% intervals; `evaluation/speed.py`
+  measures the time per paper and names the computer.
+- Versions: the code and the transparency and thematic synthesis profiles
+  are 0.3.0, the GRADE-CERQual profile (draft) 0.1.0; no rule changed.
 - `methodtrace map --reference ... --cluster COLUMN` (December 2026):
   rates and group differences by Cluster-Robust PPI++ (Broska and Howes
   2026) beside those by PPI++, for papers that resemble each other within

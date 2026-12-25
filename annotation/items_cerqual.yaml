@@ -5,7 +5,7 @@
 # (Health Research Policy and Systems 21:77); the texts are our own.
 # Fields as in annotation/items_ts.yaml. The word lists are in
 # config/profiles/cerqual.yaml.
-version: "0.1.0.dev0"
+version: "0.1.0"
 
 group_titles:
   naming: Naming the approach

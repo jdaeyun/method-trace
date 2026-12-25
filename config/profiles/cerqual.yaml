@@ -5,7 +5,7 @@ profile_name: "GRADE-CERQual reporting (whole paper)"
 # 2018). The items follow the reporting questions of Wainwright et al.
 # 2023 (Health Research Policy and Systems 21:77); the item texts and the
 # word lists are our own. Not evaluated yet.
-version: "0.1.0.dev0"
+version: "0.1.0"
 items: items_cerqual.yaml
 
 # The whole paper except the references: the assessments are mostly in

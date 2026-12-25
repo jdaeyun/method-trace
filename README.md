@@ -12,7 +12,7 @@ draft profiles for method-specific reporting are on hold. The rules are
 patterns in YAML files, so you can read, cite and change them without
 changing the code.
 
-> **Status (release 0.2.1): experimental. Performance on new papers has
+> **Status (release 0.3.0): experimental. Performance on new papers has
 > not been measured yet.** Until the accuracy is measured on new papers,
 > a person must check every result, the 1 / 0 judgements of `batch`
 > included, against the evidence sentences. "No hit" does not mean "not

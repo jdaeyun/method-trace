@@ -236,7 +236,9 @@ the corpus scripts write store such text as text, not as a formula.
   clusters less 1 (`_t_quantile`, a series, so that no package is
   needed). Fewer than MIN_CLUSTERS (10) effective clusters: no interval;
   fewer than FEW_CLUSTERS (50): a warning in the note (`cluster_note`). A paper with
-  an empty value is a cluster of its own. cooccurrence_ppi.csv and
+  an empty value is a cluster of its own. Checked against the authors'
+  package (ppi_py, not a dependency): the same but for how it centres the
+  values, which matters in small samples only. cooccurrence_ppi.csv and
   dsl_input.csv do not use the option. Why and simulation:
   docs/statistics.md. In every mode a
   paper the batch could not read is left out, and a judged paper with

@@ -212,6 +212,8 @@ Z_g = \frac{1}{n}\sum_{i \in L_g}(f_i - \bar{f}_{L \cup U}) - \frac{1}{N}\sum_{j
 
 These are equations 6, 7, 9 and 12 of the paper (there without the factor $`1/n`$); $`\hat{\lambda}`$ is computed with $`\hat{\theta}`$ at $`\lambda = 1`$, as it recommends. Within a cluster the papers may depend on each other in any way; only the clusters are taken as independent. The best weight differs from that of plain PPI++, so `cluster_rate` can differ a little from `ppi_rate`.
 
+*Check against the authors' package* (`ppi_py`, github.com/Michael-Howes/ppi_py, November 2026; made-up data, without the adjustments below): the package takes $`y_i`$ and $`f_i`$ from the means of the judged and of the unjudged papers, not from $`\hat{\theta}`$ and $`\bar{f}_{L \cup U}`$ as the paper's equations and MethodTrace do. With its centring, the equations as we compute them give the same rate and interval as the package. With the paper's, they differ a little in small samples: by up to 0.015 in the rate and 7% in the width with 100 to 200 judged papers (mostly far less), and by less than 0.0002 and 0.1% with 3,000.
+
 **MethodTrace adjustments, not in the paper** (which names the missing small-sample correction as a limit):
 
 ```math

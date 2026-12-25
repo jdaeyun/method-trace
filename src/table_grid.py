@@ -31,6 +31,9 @@ each column of a row), so the grid is rebuilt from positions only:
   a rule or a band for each row, what lies between two of them is one
   row (ruled_rows); a rule that leaves out the first column lies between
   the rows of one group, whose label is one cell over them (tall_cells).
+  Rows are then joined where the lines are of two distances, nearer in
+  a cell than between rows (pitched_rows), and where a line only goes on
+  with the values above it (value_under_value).
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
   title line alone does not count; and with no more lines above it than
@@ -84,6 +87,9 @@ TWO_COLUMNS = 0.8    # share of a column's lines of two pieces with the same gap
 TWO_LINES = 0.4      # ... and share of all its lines
 BOTH_SIDES = 0.1     # share of a column's lines with a piece on each side of a gap that divides it
 NEXT_LINE = 2.2      # a label goes on in a line at most this many heights below
+PITCH = 0.03         # line distances that differ by at most this many heights are the same
+PITCH_STEP = 0.05    # rows are at least this many heights further apart than the lines of a cell
+LATER_BARE = 0.3     # share of the further lines of rows without a piece in the first column
 CLOSER = 0.95        # lines this much nearer than the rows (share of their distance) are one label
 # The rest of a caption: "(continued)", in English and German
 CONTINUED = re.compile(r"\W*(continued|cont\.|fortsetzung)\W*", re.I)
@@ -93,6 +99,11 @@ TABLE_NUMBER = re.compile(r"(table\s+)?\d+\.?", re.I)
 ROW_NUMBER = re.compile(r"\(?([ivx]+|\d+|[a-z])[.)]|\d+")
 # A value with more behind it ("5 (3-6) cm", "1 (ref)", "n=15/45"), or yes/no
 VALUE_START = re.compile(r"\W?\d[\d.,]*%?\s*\(|(yes|no)\b|n\s*=\s*\d+/", re.I)
+# a value that goes on with the one above it: "(0.89-1.10)", "\u00b1 0.17", "2.4)"
+GOES_ON_START = re.compile(r"[(\[\u00b1]|[\u2212-]?\s?\d[\d.,]*\s*[)\]]")
+# ... and a value that is not at its end: "82.30 \u00b1", "1.24 (1.13,"
+OPEN_VALUE = re.compile(r"\S\s*[\u00b1(\[,\u2013-]$")
+PLUS_MINUS = re.compile(r"\u00b1$|^\W?\s?[\d.]+$")
 # A label that goes on in the next line
 OPEN_LABEL = re.compile(r"(?:[,/&+\ufffe(\u2013-]|\b(?:of|the|and|by|for|in|to|with|or|on|at|from|per|"
                         r"than|during|after|before|between|as|via|vs\.?))$", re.I)
@@ -519,6 +530,90 @@ def _value_line(line, cols):
         _span(p, cols)[0] == 1 and not is_value(p["text"]) for p in line))
 
 
+def several_values(lines, cols):
+    """Whether the lines hold more than one row of values: in two columns
+    (or in the only one with values) a value stands under another and does
+    not go on with it, as "(0.89-1.10)" does under "0.99" and "0.17"
+    under "82.30 \u00b1"."""
+    last, clash, held = {}, set(), set()
+    for line in lines:
+        for p in line:
+            c, v = _span(p, cols)[0], p["text"].strip()
+            if c == 1:
+                continue
+            if is_value(v) or GOES_ON_START.match(v):
+                held.add(c)
+                if c in last and not (GOES_ON_START.match(v) or OPEN_VALUE.search(last[c])):
+                    clash.add(c)
+                last[c] = v
+    return len(clash) >= min(2, max(1, len(held)))
+
+
+def value_under_value(rows, cols, size):
+    """The body rows, with a row that only goes on with the values above
+    it joined to them: values in brackets without a row label ("(0.89-
+    1.10)" under "0.99"), or a value cut at its \u00b1 sign ("0.17" under
+    "82.30 \u00b1"), in two or more columns."""
+    out = [list(rows[0])] if rows else []
+    for row in rows[1:]:
+        above = {_span(p, cols)[0]: p["text"].strip() for p in _lines(out[-1], size)[-1]}
+        here = {_span(p, cols)[0]: p["text"].strip() for p in row}
+        values = [c for c in here if c > 1]
+        label = 1 in here
+        cut = (len(values) >= 2 and all(
+            c in above and PLUS_MINUS.search(above[c])
+            and (above[c].endswith("\u00b1") or here[c].startswith("\u00b1")) for c in values)
+            and not (label and any(_span(p, cols)[0] == 1 for p in out[-1])))
+        bracket = (not label and len(row) >= 2 and all(_span(p, cols)[1] == 1 for p in row)
+                   and all(GOES_ON_START.match(p["text"].strip()) for p in row)
+                   and all(c in above for c in values)
+                   and not all(GOES_ON_START.match(v) for c, v in above.items() if c > 1))
+        if cut or bracket:
+            out[-1] += row
+        else:
+            out.append(list(row))
+    return out
+
+
+def pitched_rows(rows, cols, size):
+    """The body rows joined by the distances between their lines, when
+    there are two kinds: the lines of one cell a fixed distance apart,
+    the rows a little more. Not when the lines so joined hold several rows
+    of values, when most of them have a piece in the first column (group
+    headings, pairs of rows), or when the rows do not start there."""
+    if len(rows) < 2 * RULED_ROWS or len(cols) < 2:
+        return rows
+    low = [min(p["bottom"] for p in row if p["bottom"] <= min(q["bottom"] for q in row) + 1) for row in rows]
+    apart = [a - b for a, b in zip(low, low[1:])]
+    near = min(apart)
+    tight = [d <= near + PITCH * size for d in apart]
+    wide = [d for d, same in zip(apart, tight) if not same]
+    if sum(tight) < RULED_ROWS or len(wide) < RULED_ROWS or min(wide) < near + PITCH_STEP * size:
+        return rows
+    groups = [[rows[0]]]
+    for row, same in zip(rows[1:], tight):
+        if same:
+            groups[-1].append(row)
+        else:
+            groups.append([row])
+
+    def columns_of(row):
+        return {_span(p, cols)[0] for p in row}
+    full = sum(several_values([line for row in g for line in _lines(row, size)], cols) for g in groups)
+    for g in groups:
+        for a, b in zip(g, g[1:]):
+            if 1 in columns_of(b) and (len(columns_of(b)) >= len(columns_of(a)) or _value_line(b, cols)):
+                full += 1
+                break
+    starts = sum(1 in columns_of(g[0]) for g in groups)
+    later = [row for g in groups for row in g[1:]]
+    if sum(1 not in columns_of(row) for row in later) < LATER_BARE * len(later):
+        return rows      # group headings, or pairs of rows, nearer to one side
+    if full > RULED_MULTI * len(groups) or starts < 0.9 * len(groups):
+        return rows
+    return [[p for row in g for p in row] for g in groups]
+
+
 def ruled_rows(rows, cols, rules, edges, size):
     """The body rows of a table with a rule or the edge of a band (edges)
     for each row: what lies between two of them is one row, whose further
@@ -537,6 +632,8 @@ def ruled_rows(rows, cols, rules, edges, size):
     spaces = [spaces[k] for k in sorted(spaces)]
     lines = [_lines([p for row in space for p in row], size) for space in spaces]
     several = [sum(_value_line(line, cols) for line in found) >= 2 for found in lines]
+    if sum(several) > RULED_MULTI * len(spaces):
+        several = [several_values(found, cols) for found in lines]
     if sum(several) > RULED_MULTI * len(spaces):
         return rows
     at = [[min(p["bottom"] for p in line) for line in found] for found in lines]
@@ -937,6 +1034,7 @@ def build(pieces, rules=(), under=(), fills=()):
     split, taken = header_rows(split, cols, rules, size)
     notes = taken + notes
     body = ruled_rows([row for head, row in split if not head], cols, rules, edges, size)
+    body = value_under_value(pitched_rows(body, cols, size), cols, size)
     body = wrapped_labels(body, cols, size)
     body, tall = tall_cells(body, cols, rules, size)
     split = [(True, row) for head, row in split if head] + [(False, row) for row in body]

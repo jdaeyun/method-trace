@@ -246,7 +246,14 @@ unknown before the first heading that sets a part (see `section_part`):
   columns, the table may stand above its caption (Scientific Reports):
   the lines from the caption up to running text, a heading, another
   caption or a gap of more than `ABOVE_GAP` (3) text heights are tried,
-  in the columns of the caption (`lines_above`, `is_grid`). A file may
+  in the columns of the caption (`lines_above`, `is_grid`). In a paper
+  that sets its captions below the tables (`captions_below`: most
+  captions with small lines on one side only have them above), a caption
+  whose lines lie below it takes the table above it instead, up to
+  `SIDE_GAP` (4) text heights away and with the lines between the outer
+  rules of the table (`within_rules`). Taking the lines above in all such
+  papers was tried: it broke more tables than it mended, because many
+  files give the rows after the caption. A file may
   give the caption of Table 2 before the rows of Table 1: rows above
   the caption that took them, nearer to the caption of another table
   without rows below it, go to that one (`release_lines`). Tables are
@@ -438,6 +445,39 @@ unknown before the first heading that sets a part (see `section_part`):
   and a line in small letters after one in capitals start anew. Without
   the condition on the running text, affiliations and words of figures
   became headings.
+- A heading alone on its line (`stands_alone`), also one of many words
+  or with a name we do not know: after page 1 and before the reference
+  list, in another style than the running text and not smaller, on a line
+  that it does not fill, with running text that starts with a capital
+  letter after it. Bold letters may measure a little smaller
+  (`heading_size`: the height is that of the font's box).
+- Two more joins of a heading's lines, both only with running text after
+  the last line: larger letters than the running text in both lines, one
+  of them partly in another font (`larger_goes_on`), and a second line in
+  the same letters that starts with a small one (`small_letter_goes_on`).
+  A line that is a part name is never joined to the line before.
+- A line that goes on beside the line before it (pdf_layout `beside`:
+  pdfium starts a new line after a raised or lowered character, "m6" /
+  "A") is joined to it, with a space only if there is one on the page; a
+  plain line with such a rest is no heading.
+- Headings in the look of the paper's part headings
+  (`top_level_look`): when subheadings are set in another look (at least
+  `LOWER_HEADINGS`), a heading in it with a name we do not know ("Related
+  towns") starts a part of its own ("other") and does not stay in the
+  part before.
+- Part headings with a colon on lines of their own ("Results:",
+  `drop_colons`), only if no part heading of the paper goes without and
+  they stand on more than one page (else they are the labels of an
+  abstract). A square before a part heading is left out
+  (`drop_heading_mark`).
+- A run-in heading that fills its line, so that the text starts on the
+  next one, is a heading when the paper has others like it. Longer run-in
+  headings are split also right under a heading, and up to 15% of the
+  letters may be in another font (`HEAD_SHARE`: joined letters, raised
+  numbers).
+- Acknowledgements and other back matter in small print and one font
+  after the discussion ("Acknowledgements: We thank ...") start the back
+  matter; "Abbreviations: ..." does not, it may be a note on the page.
 - The style of a line comes from its first and last letters
   (`line_font`). If their fonts differ, Greek letters and small, raised or
   lowered ones are left out ("Expression of TGF-β" ends in a symbol
@@ -679,7 +719,13 @@ about as many papers better as worse).
   another size than the running text and stands before it. Another
   heading ("Case report") is no sign of an abstract: letters and
   editorials start with text and such a heading. Never more than 600
-  words.
+  words, or 700 after the word "Abstract", where the back matter in the
+  column beside it may end it too.
+- An abstract with a heading but nothing that ends it: it ends where the
+  letters change to the size of the running text, on page 1 or 2.
+- A short introduction (`INTRODUCTION_WORDS`) after the Methods, Results
+  or Discussion is a label in a figure ("Background"): the text before
+  the Methods is still the introduction.
 - An abstract set as a block of its own on page 1 (`abstract_block`): the
   longest run of lines in one letter size, in another size or font than
   the running text, that reads as text (60 to 600 words, most of them

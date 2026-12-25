@@ -647,12 +647,13 @@ items are reported together (the formulas and their assumptions:
     methodtrace map results/paper_item_table.csv --out map/ \
         --reference judged_sample.csv --papers papers_info.csv --by year
 
-Four ways to get a rate, from the least to the most input:
+Five ways to get a rate, from the least to the most input:
 
 | Estimate | Options | Needs | File |
 |---|---|---|---|
 | Raw rate (Wilson interval) | none | the paper x item table | `rates.csv` |
 | Prediction-powered (PPI++) | `--reference REFERENCE.csv` | reference values for a random sample of the mapped papers | `rates_ppi.csv` |
+| The same for the broader literature (Cluster-Robust PPI++) | `--reference REFERENCE.csv --cluster journal` | as for PPI++, and each paper's journal; many journals | `rates_ppi.csv` (`cluster_` columns) |
 | Corrected for measured error (Rogan-Gladen, Monte Carlo interval) | `--accuracy RESULTS.csv` | Se and Sp from a separate evaluation sample | `rates.csv` |
 | Input for design-based supervised learning (DSL, R package `dsl`) | `--reference REFERENCE.csv --dsl` | as for PPI++ | `dsl_input.csv` |
 
@@ -693,6 +694,16 @@ Which one to report:
   a rare item it is little or no narrower than that of the judged papers
   alone. With a sample drawn within groups (for example
   the same number of papers per year), add `--strata COLUMN`.
+- **Cluster-Robust PPI++** (`--cluster journal`, with `--reference`): when
+  the statement is about more than the papers in the table. For example,
+  with 2,000 papers from 100 journals:
+  - "Of the 2,000 papers we collected, 58% name their funding": the
+    `ppi_` columns are enough.
+  - "In this field, 58% of papers name their funding": the `cluster_`
+    columns. Other journals could have been collected, and papers of one
+    journal resemble each other, so the interval must be wider.
+    It does not correct for papers collected in a way that does not
+    represent the field.
 - **Rogan-Gladen** (`--accuracy`): when no random sample of the mapped
   papers is judged, but Se and Sp were measured on another evaluation
   sample. It assumes that Se and Sp carry over to the mapped papers and
@@ -760,6 +771,14 @@ variance (ours, not part of PPI++; see docs/statistics.md). In
 simulations the 95% interval then held the true rate in about 94% of the
 samples or more, small and large corpora alike; with fewer than about
 100 judged papers it is wider than it needs to be.
+Papers of one journal resemble each other, so for the broader literature
+that interval is too narrow. `--cluster journal` (a column of `--papers`
+or of the table) adds a rate with a wider interval that allows for it,
+in the `cluster_` columns (Cluster-Robust PPI++, Broska & Howes 2026).
+It needs many journals: the note warns below 50 effective ones (a
+journal with many papers counts for more than its share), and below 10
+there is no interval. For the rate among the papers in the table, use
+the `ppi_` columns.
 With `--reference` and `--by`, `differences_ppi.csv` gives each group's
 PPI++ rate minus the first group's, with a 95% interval: compare periods
 with it, not by whether two rate intervals overlap. Each group is

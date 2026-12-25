@@ -4,7 +4,7 @@ Usage:
     python src/make_map.py TABLE.csv --out MAP_FOLDER
         [--papers PAPERS.csv [--id-column NAME]] [--by COLUMN ...]
         [--items ITEMS.yaml] [--cooccurrence-by COLUMN ...] [--strict]
-        [--reference REFERENCE.csv [--strata COLUMN]
+        [--reference REFERENCE.csv [--strata COLUMN] [--cluster COLUMN]
          [--dsl [--sample-prob P | --sample-prob-column NAME]]]
         [--accuracy RESULTS.csv [--known KNOWN.csv] [--seed N] [--draws N]]
 
@@ -116,6 +116,16 @@ random sample of the mapped papers is judged; Rogan-Gladen (--accuracy)
 when it is not, and Se / Sp come from a separate evaluation sample; DSL
 for regressions on a judged sample (see the README).
 
+--cluster COLUMN (e.g. journal): papers with the same value in this column
+resemble each other. rates_ppi.csv and differences_ppi.csv get a second
+estimate by Cluster-Robust PPI++ (ppi.ppi_cluster; the cluster_ columns),
+for statements about the broader literature: its interval also covers
+which clusters happen to be in the table. For the rate among the mapped
+papers themselves, the ppi_ columns are enough. It needs many clusters
+(see ppi.MIN_CLUSTERS and FEW_CLUSTERS; the note says when there are
+few). A paper with an empty value is a cluster of its own. The
+co-occurrence files do not use it.
+
 --dsl (with --reference): dsl_input.csv, one row per paper with the
 reference value of each item (empty where nobody judged it or the
 reference is unclear / n/a), ITEM_labelled, the tool's value
@@ -149,8 +159,9 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            known_draw, load_accuracy, measures, not_corrected, pair_measures,
                            read_csv, wilson)
     from .map_svg import heatmap_svg
-    from .ppi import (MIN_LABELLED, dsl_rows, ppi_difference, ppi_mean, ppi_pair,
-                      ppi_stratified, split_pairs, split_values)
+    from .ppi import (FEW_CLUSTERS, MIN_CLUSTERS, MIN_LABELLED, dsl_rows, ppi_cluster,
+                      ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair,
+                      ppi_stratified, split_clusters, split_pairs, split_values)
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
@@ -160,8 +171,9 @@ else:                           # run as a script: python src/make_map.py
                           item_accuracy, known_draw, load_accuracy, measures, not_corrected,
                           pair_measures, read_csv, wilson)
     from map_svg import heatmap_svg  # noqa: E402
-    from ppi import (MIN_LABELLED, dsl_rows, ppi_difference,  # noqa: E402
-                     ppi_mean, ppi_pair, ppi_stratified, split_pairs, split_values)
+    from ppi import (FEW_CLUSTERS, MIN_CLUSTERS, MIN_LABELLED, dsl_rows,  # noqa: E402
+                     ppi_cluster, ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair,
+                     ppi_stratified, split_clusters, split_pairs, split_values)
     from paths import DEFAULT_ITEMS as _ITEMS, items_for_output  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
@@ -208,7 +220,10 @@ DIFFERENCE_COLUMNS = ["column", "item_id", "group_by", "group", "compared_with",
                       "rate_compared_with", "difference", "ci_low", "ci_high", "note"]
 PPI_COLUMNS = ["column", "item_id", "mode", "group_by", "group", "judged", "tool_only",
                "judged_no_value", "strata", "ppi_rate", "ppi_ci_low", "ppi_ci_high", "lambda", "sample_rate",
-               "sample_ci_low", "sample_ci_high", "gain", "note"]
+               "sample_ci_low", "sample_ci_high", "gain", "clusters", "clusters_effective",
+               "cluster_rate", "cluster_ci_low", "cluster_ci_high", "cluster_lambda", "note"]
+PPI_DIFFERENCE_COLUMNS = DIFFERENCE_COLUMNS[:-1] + [
+    "cluster_difference", "cluster_ci_low", "cluster_ci_high", "note"]
 PAIR_COLUMNS = ["item_a", "item_b", "papers", "both", "a_only", "b_only", "neither",
                 "share_both", "b_given_a", "a_given_b", "jaccard", "phi",
                 "corrected_share_both", "corrected_share_both_ci_low",
@@ -446,11 +461,24 @@ def _probability(value):
 def strata_of(table, meta, column):
     """{paper id: stratum} from a column of --papers or of the table
     (--strata), as for --by."""
+    return column_values(table, meta, column, "--strata")
+
+
+def clusters_of(table, meta, column):
+    """{paper id: cluster} (--cluster), as strata_of; a paper without a
+    value is a cluster of its own, (paper id,)."""
+    values = column_values(table, meta, column, "--cluster")
+    return values and {p: (p,) if v == "(empty)" else v for p, v in values.items()}
+
+
+def column_values(table, meta, column, option):
+    """{paper id: value} of a column of --papers or of the table, given
+    with option; None without a column."""
     if not column:
         return None
     meta_columns = set(next(iter(meta.values()))) if meta else set()
     if column not in meta_columns and column not in table[0]:
-        raise MethodTraceError(f"--strata {column}: not a column of --papers or of the table")
+        raise MethodTraceError(f"{option} {column}: not a column of --papers or of the table")
     out = {}
     for r in table:
         p = r["paper_id"]
@@ -486,23 +514,48 @@ def ppi_estimate(pids, rows_by_id, column, reference, strata=None):
     return est, "" if est else f"fewer than {MIN_LABELLED} judged papers: no PPI rate"
 
 
-def ppi_differences(table, columns, groups, reference, strata=None):
+def cluster_estimate(pids, rows_by_id, column, reference, clusters, strata=None):
+    """ppi_cluster of one column in one group (None as for ppi_estimate)."""
+    by_stratum = {}
+    for p in pids:
+        by_stratum.setdefault(strata[p] if strata else "", []).append(p)
+    return ppi_cluster([split_clusters(ps, rows_by_id, column, reference, clusters)
+                        for _, ps in sorted(by_stratum.items())])
+
+
+def cluster_note(effective):
+    """What to say about a cluster-robust interval with this effective
+    number of clusters ("" when there are enough)."""
+    if effective < MIN_CLUSTERS:
+        return (f"no cluster_ interval: {effective:.0f} effective clusters, fewer than "
+                f"{MIN_CLUSTERS}")
+    if effective < FEW_CLUSTERS:
+        return (f"{effective:.0f} effective clusters, fewer than {FEW_CLUSTERS}: the cluster_ "
+                "interval is probably too narrow")
+    return ""
+
+
+def ppi_differences(table, columns, groups, reference, strata=None, clusters=None):
     """differences_ppi.csv: for each --by column, the PPI++ rate of each
     group minus that of the first group, with a 95% interval (see
     ppi.ppi_difference). Each group is corrected by its own judged
-    papers, so the tool's error may differ between the groups."""
+    papers, so the tool's error may differ between the groups. With
+    clusters, the cluster_ columns too (ppi.ppi_cluster_difference)."""
     rows_by_id = {r["paper_id"]: r for r in table}
     out = []
     for by, values in compared_groups(groups):
         for column in columns:
             ests = [ppi_estimate(pids, rows_by_id, column, reference, strata)
                     for _, pids in values]
+            by_cluster = [cluster_estimate(pids, rows_by_id, column, reference, clusters, strata)
+                          if clusters else None for _, pids in values]
             base, base_note = ests[0]
-            for (value, _), (est, note) in zip(values[1:], ests[1:]):
+            for (value, _), (est, note), robust in zip(values[1:], ests[1:], by_cluster[1:]):
                 row = dict(column=column, item_id=base_item(column), group_by=by, group=value,
                            compared_with=values[0][0], rate=fmt(est and est["rate"]),
                            rate_compared_with=fmt(base and base["rate"]), difference="",
-                           ci_low="", ci_high="")
+                           ci_low="", ci_high="", cluster_difference="", cluster_ci_low="",
+                           cluster_ci_high="")
                 if est and base:
                     d, low, high = ppi_difference(est, base)
                     row.update(difference=fmt(d), ci_low=fmt(low), ci_high=fmt(high))
@@ -510,6 +563,12 @@ def ppi_differences(table, columns, groups, reference, strata=None):
                     if est["clamped"] or base["clamped"]:
                         notes.append("a rate fell outside 0 and 1 and was set to the nearer "
                                      "end; the difference is taken before that")
+                    if robust:
+                        d, low, high = ppi_cluster_difference(robust, by_cluster[0])
+                        row.update(cluster_difference=fmt(d), cluster_ci_low=fmt(low),
+                                   cluster_ci_high=fmt(high))
+                        few = cluster_note(min(robust["effective"], by_cluster[0]["effective"]))
+                        notes += [few] if few else []
                 else:
                     notes = [f"group {v}: {n}" for v, n in ((values[0][0], base_note),
                                                             (value, note)) if n]
@@ -517,9 +576,10 @@ def ppi_differences(table, columns, groups, reference, strata=None):
     return out
 
 
-def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None):
-    """rates_ppi.csv rows: PPI++ rate of each column in each group (see
-    src/ppi.py)."""
+def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None,
+              clusters=None):
+    """rates_ppi.csv rows: PPI++ rate of each column in each group, and
+    with clusters the cluster-robust one (see src/ppi.py)."""
     rows_by_id = {r["paper_id"]: r for r in table}
     out = []
     for (by, value), pids in groups.items():
@@ -536,7 +596,8 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
                        group_by=by, group=value, judged=len(labelled), tool_only=len(unlabelled),
                        judged_no_value=no_value, strata="", ppi_rate="", ppi_ci_low="", ppi_ci_high="", **{"lambda": ""},
                        sample_rate="", sample_ci_low="", sample_ci_high="", gain="",
-                       note="")
+                       clusters="", clusters_effective="", cluster_rate="", cluster_ci_low="",
+                       cluster_ci_high="", cluster_lambda="", note="")
             est, missing = ppi_estimate(pids, rows_by_id, column, reference, strata)
             notes = [missing] if missing else []
             if est is not None:
@@ -559,6 +620,16 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
                     notes.append("the estimate fell outside 0 and 1 and was set to the nearer end")
                 if not unlabelled:
                     notes.append("every paper judged: the sample's own rate")
+                if clusters:
+                    robust = cluster_estimate(pids, rows_by_id, column, reference, clusters, strata)
+                    row.update(clusters=robust["clusters"],
+                               clusters_effective=f"{robust['effective']:.1f}",
+                               cluster_rate=fmt(robust["rate"]),
+                               cluster_ci_low=fmt(robust["ci_low"]),
+                               cluster_ci_high=fmt(robust["ci_high"]),
+                               cluster_lambda=fmt(robust["lam"]))
+                    few = cluster_note(robust["effective"])
+                    notes += [few] if few else []
             if base_item(column) in person:
                 notes.append(PERSON_NOTE)
             row["note"] = "; ".join(notes)
@@ -732,7 +803,7 @@ def read_values(path, table):
 def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), strict=False,
              seed=2010, draws=4000, id_column="paper_id", items_path=DEFAULT_ITEMS,
              reference_path=None, cooccurrence_by=(), dsl=False, sample_prob=None,
-             sample_prob_column=None, strata_column=None, known_path=None):
+             sample_prob_column=None, strata_column=None, known_path=None, cluster_column=None):
     if draws < 1:
         raise MethodTraceError(f"draws must be at least 1 (got {draws})")
     table = read_csv(table_path)
@@ -787,12 +858,15 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     groups = groups_of(table, meta, by)
     if strata_column and not reference:
         raise MethodTraceError("--strata is used with --reference")
+    if cluster_column and not reference:
+        raise MethodTraceError("--cluster is used with --reference")
     if strata_column and dsl and (sample_prob is not None or sample_prob_column):
         raise MethodTraceError("--dsl: give --strata or --sample-prob / --sample-prob-column, "
                                "not both (each sets sample_prob)")
     strata = strata_of(table, meta, strata_column)
+    clusters = clusters_of(table, meta, cluster_column)
     if reference:
-        ppi_rows = ppi_rates(table, columns, groups, reference, person, strata)
+        ppi_rows = ppi_rates(table, columns, groups, reference, person, strata, clusters)
         write(out / "rates_ppi.csv", ppi_rows, PPI_COLUMNS)
         empty = sum(r["ppi_rate"] == "" for r in ppi_rows)
         if empty:
@@ -802,8 +876,14 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                   + "; see note). For many small groups or a trend use --dsl", file=sys.stderr)
         if by:
             write(out / "differences_ppi.csv",
-                  ppi_differences(table, columns, groups, reference, strata),
-                  DIFFERENCE_COLUMNS)
+                  ppi_differences(table, columns, groups, reference, strata, clusters),
+                  PPI_DIFFERENCE_COLUMNS)
+        if clusters:
+            alone = sum(isinstance(c, tuple) for c in clusters.values())
+            print(f"--cluster {cluster_column}: {len(set(clusters.values()))} clusters"
+                  + (f", {alone} of them papers without a value" if alone else "")
+                  + "; the cluster_ columns are for the broader literature, the ppi_ columns "
+                  "for the papers in the table", file=sys.stderr)
         if strata is None:
             print("rates_ppi.csv: assumes the judged papers (--reference) are a simple random "
                   "sample of the table's papers, not papers the tool was tuned on; give "
@@ -882,6 +962,11 @@ def main(argv=None):
                          "the judged papers were drawn, e.g. year when the same number was "
                          "judged each year: PPI++ is computed per stratum and weighted by each "
                          "stratum's share of the papers; DSL gets sample_prob per stratum")
+    ap.add_argument("--cluster",
+                    help="with --reference: the column (of --papers or of the table) whose "
+                         "values group papers that resemble each other, e.g. journal: adds "
+                         "Cluster-Robust PPI++ rates and differences (the cluster_ columns), "
+                         "with intervals for the broader literature; needs many clusters")
     ap.add_argument("--accuracy",
                     help="annotation/compare.py results on an evaluation sample: rates "
                          "corrected with the measured Se and Sp (Rogan-Gladen), for maps "
@@ -923,7 +1008,7 @@ def main(argv=None):
                                 _items_of(args.items, args.table),
                                 args.reference, args.cooccurrence_by, args.dsl,
                                 args.sample_prob, args.sample_prob_column, args.strata,
-                                args.known)
+                                args.known, args.cluster)
     print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}."
           + (" Rates to report: rates_ppi.csv (rates.csv has the raw rates)."
              if args.reference else ""))

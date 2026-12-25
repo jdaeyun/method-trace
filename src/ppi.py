@@ -24,7 +24,13 @@ kept within 0 and 1. The last term is ours, not in the papers cited: a
 small-sample correction for 0 / 1 values with few disagreements (see
 PSEUDO).
 The rate is that of the population the papers come from
-(superpopulation), as the Rogan-Gladen rates of make_map.
+(superpopulation), as the Rogan-Gladen rates of make_map; its interval
+takes the papers as independent.
+
+Cluster-Robust PPI++ (Broska and Howes 2026; ppi_cluster): the interval
+when papers come in clusters (journals) whose papers resemble each
+other. The errors are added up within each cluster, and the clusters,
+not the papers, are taken as independent.
 
 DSL (Egami et al. 2023, NeurIPS): regressions on such data (rate by year,
 by journal) need, for each paper, the tool's value, the reference value
@@ -42,6 +48,11 @@ MIN_LABELLED = 10   # fewer judged papers in a group: no PPI rate
 # Agresti-Min interval for paired proportions). Of order 1 / n^2 against
 # a variance of order 1 / n, so large samples are unchanged
 PSEUDO = 2
+# Clusters are counted as their effective number (see _effective): below
+# MIN_CLUSTERS no cluster-robust interval is given, below FEW_CLUSTERS it
+# is given with a warning (chosen by simulation, docs/statistics.md)
+MIN_CLUSTERS = 10
+FEW_CLUSTERS = 50
 
 
 def _mean(xs):
@@ -219,6 +230,136 @@ def ppi_difference(est, base):
     return tuple(min(1.0, max(-1.0, x)) for x in (d, d - half, d + half))
 
 
+def _t_quantile(df):
+    """97.5% quantile of Student's t (Fisher and Cornish's expansion from
+    the normal; within 0.001 for the df >= 9 used here)."""
+    z = Z
+    return (z + (z ** 3 + z) / (4 * df)
+            + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df ** 2)
+            + (3 * z ** 7 + 19 * z ** 5 + 17 * z ** 3 - 15 * z) / (384 * df ** 3))
+
+
+def _effective(weights):
+    """Effective number of clusters, (sum w)^2 / sum w^2 of the clusters'
+    total weights: their number when all are equal, near 1 when one
+    cluster has nearly all the weight."""
+    square = sum(w * w for w in weights)
+    return sum(weights) ** 2 / square if square else 0.0
+
+
+def _cluster_interval(estimate, sums, small, effective, low):
+    """(variance, ci_low, ci_high) of an estimate whose error is the sum
+    of the clusters' errors, sums = {cluster: error}: G / (G - 1) x sum of
+    squares + small, with the t quantile of effective - 1 degrees of
+    freedom; the ends kept within low and 1. (None, None, None) with
+    fewer than MIN_CLUSTERS effective clusters."""
+    if effective < MIN_CLUSTERS:
+        return None, None, None
+    g = len(sums)
+    var = g / (g - 1) * sum(s * s for s in sums.values()) + small
+    half = _t_quantile(effective - 1) * math.sqrt(var)
+    return var, max(low, min(1.0, estimate - half)), max(low, min(1.0, estimate + half))
+
+
+def ppi_cluster(strata):
+    """Cluster-Robust PPI++ (Broska and Howes 2026, arXiv:2610.09601,
+    equations 6, 7, 9 and 12) for papers in clusters, e.g. journals.
+    strata: [(labelled, unlabelled)], one pair per stratum (one in all for
+    a simple random sample); labelled: [(reference, tool, cluster)],
+    unlabelled: [(tool, cluster)]. A cluster may have judged and unjudged
+    papers, and papers in several strata.
+
+    The rate is that of PPI++, with the lam that makes the cluster-robust
+    variance smallest. The error of the rate is written as a sum over the
+    papers, e - lam z, added up within each cluster:
+
+        judged paper:    e = (reference - rate) / n,  z = (tool - mean) / n
+        unjudged paper:  e = 0,                       z = -(tool - mean) / N
+
+    (mean: of the tool's values on all papers), and the variance is the sum
+    of the squares of the clusters' sums. Papers of one cluster may so
+    depend on each other in any way.
+
+    Not in the paper: lam is kept within 0 and 1; the small-sample term
+    (PSEUDO); G / (G - 1) and the t quantile for few clusters, with the
+    effective number of clusters (_effective; the smaller of that of all
+    papers and that of the judged ones); strata. With strata, each has its
+    own rate and mean in e and z, both times its share W of the papers,
+    and every paper's e gets (rate of its stratum - rate) / papers: which
+    strata a new set of clusters would fill is not known either.
+
+    Returns dict(rate, raw_rate, clamped, ci_low, ci_high, lam, n, N,
+    clusters, effective, var, small, sums); ci_low, ci_high and var are
+    None with fewer than MIN_CLUSTERS effective clusters. None when a
+    stratum has fewer than MIN_LABELLED judged papers."""
+    strata = [(lab, unlab) for lab, unlab in strata if lab or unlab]
+    if not strata or any(len(lab) < MIN_LABELLED for lab, _ in strata):
+        return None
+    total = sum(len(lab) + len(unlab) for lab, unlab in strata)
+    parts = []
+    for lab, unlab in strata:
+        n, big_n = len(lab), len(unlab)
+        mean_l = sum(f for _, f, _ in lab) / n
+        mean_u = sum(f for f, _ in unlab) / big_n if big_n else mean_l
+        parts.append((lab, unlab, (n + big_n) / total, sum(y for y, _, _ in lab) / n,
+                      mean_u - mean_l, (n * mean_l + big_n * mean_u) / (n + big_n)))
+
+    def cluster_sums(lam):
+        """(rate, {cluster: [sum of e, sum of z]}) for this lam."""
+        rates = [y + lam * shift for _, _, _, y, shift, _ in parts]
+        rate = sum(part[2] * r for part, r in zip(parts, rates))
+        sums = {}
+        for (lab, unlab, w, _, _, mean), r in zip(parts, rates):
+            between = (r - rate) / total
+            for y, f, c in lab:
+                s = sums.setdefault(c, [0.0, 0.0])
+                s[0] += w * (y - r) / len(lab) + between
+                # nothing to correct with where every paper is judged
+                s[1] += w * (f - mean) / len(lab) if unlab else 0.0
+            for f, c in unlab:
+                s = sums.setdefault(c, [0.0, 0.0])
+                s[0] += between
+                s[1] -= w * (f - mean) / len(unlab)
+        return rate, sums
+    _, sums = cluster_sums(1.0)
+    square = sum(z * z for _, z in sums.values())
+    lam = _clip(sum(e * z for e, z in sums.values()) / square) if square > 0 else 0.0
+    rate, sums = cluster_sums(lam)
+    sums = {c: e - lam * z for c, (e, z) in sums.items()}
+    small = sum(w ** 3 * PSEUDO / len(lab) ** 2 for lab, _, w, _, _, _ in parts)
+    papers, judged = dict.fromkeys(sums, 0), {}
+    for lab, unlab, w, _, _, _ in parts:
+        for *_, c in lab:
+            papers[c] += 1
+            judged[c] = judged.get(c, 0.0) + w / len(lab)
+        for _, c in unlab:
+            papers[c] += 1
+    # rounded: 10 equal clusters are 10, not 9.999999999999998
+    effective = round(min(_effective(papers.values()), _effective(judged.values())), 6)
+    var, low, high = _cluster_interval(rate, sums, small, effective, 0.0)
+    return dict(rate=_clip(rate), raw_rate=rate, clamped=not 0.0 <= rate <= 1.0,
+                ci_low=low, ci_high=high, lam=lam, n=sum(len(p[0]) for p in parts),
+                N=sum(len(p[1]) for p in parts), clusters=len(sums), effective=effective,
+                var=var, small=small, sums=sums)
+
+
+def ppi_cluster_difference(est, base):
+    """(difference, ci_low, ci_high) of two groups' ppi_cluster estimates
+    (est minus base). The groups have no paper in common, but a cluster
+    can have papers in both (a journal in two years): its error in the
+    difference is that in est minus that in base, so what the journal
+    does the same way in both groups cancels. The degrees of freedom are
+    those of the group with fewer effective clusters; the ends are None
+    when it has fewer than MIN_CLUSTERS."""
+    d = est["raw_rate"] - base["raw_rate"]
+    sums = dict(est["sums"])
+    for c, s in base["sums"].items():
+        sums[c] = sums.get(c, 0.0) - s
+    _, low, high = _cluster_interval(d, sums, est["small"] + base["small"],
+                                     min(est["effective"], base["effective"]), -1.0)
+    return min(1.0, max(-1.0, d)), low, high
+
+
 def _cov_counts(cells, xs, ys):
     """Sample covariances (n - 1) of the columns of xs and ys (lists of
     3-tuples) over values given as counts: cells = [count]; 0 for fewer
@@ -393,6 +534,17 @@ def split_values(pids, rows_by_id, column, reference):
             labelled.append((int(ref), int(tool)))
         else:
             unlabelled.append(int(tool))
+    return labelled, unlabelled
+
+
+def split_clusters(pids, rows_by_id, column, reference, clusters):
+    """split_values for ppi_cluster: each value with the paper's cluster
+    (clusters: {paper id: cluster})."""
+    labelled, unlabelled = [], []
+    for p in pids:
+        lab, unlab = split_values([p], rows_by_id, column, reference)
+        labelled += [v + (clusters[p],) for v in lab]
+        unlabelled += [(v, clusters[p]) for v in unlab]
     return labelled, unlabelled
 
 

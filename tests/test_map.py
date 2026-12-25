@@ -845,5 +845,221 @@ with tempfile.TemporaryDirectory() as _d:
     check("map without --accuracy writes no item_accuracy.csv",
           not (_d / "out" / "item_accuracy.csv").exists())
 
+# Cluster-Robust PPI++ (ppi_cluster); expected values worked out by hand
+# from equations 6, 7, 9 and 12 of Broska and Howes (2026), with our G /
+# (G - 1), 2 / n^2 and t quantile
+import ppi  # noqa: E402
+
+check("t quantile: the table's values for 9, 20 and 49 degrees of freedom",
+      close(ppi._t_quantile(9), 2.2622) and close(ppi._t_quantile(20), 2.0860)
+      and close(ppi._t_quantile(49), 2.0096))
+# 20 judged papers in 10 journals of 2, the two alike: each journal's sum is
+# 2 x 0.5 / 20 = 0.05, the variance 10 / 9 x 10 x 0.0025 + 2 / 400 =
+# 0.032778, the half-width 2.2622 x 0.181046 = 0.4096
+_alike = [(k % 2, k % 2, k) for k in range(10) for _ in (0, 1)]
+_est = ppi.ppi_cluster([(_alike, [])])
+check("ppi_cluster: papers of a journal alike: the journals count",
+      _est["rate"] == 0.5 and close(_est["var"], 0.032778, 1e-6)
+      and close(_est["ci_low"], 0.0904) and close(_est["ci_high"], 0.9096)
+      and _est["clusters"] == 10 and close(_est["effective"], 10), _est)
+# the two papers of each journal opposite: the sums are 0, only 2 / n^2 left
+_est = ppi.ppi_cluster([([(k, k, c) for c in range(10) for k in (0, 1)], [])])
+check("ppi_cluster: papers of a journal opposite: they cancel",
+      close(_est["var"], 0.005, 1e-9), _est["var"])
+# one judged and one other paper per journal, alike, the tool always right:
+# the other paper says nothing new, so lam is 0 (PPI++ takes 0.5), and
+# the variance is 20 / 19 x (5 x 0.75^2 + 15 x 0.25^2) / 400 + 2 / 400
+_lab, _unl = [(int(c < 5), int(c < 5), c) for c in range(20)], [(int(c < 5), c) for c in range(20)]
+_est = ppi.ppi_cluster([(_lab, _unl)])
+check("ppi_cluster: lam is that of the journals, not of the papers",
+      _est["lam"] == 0 and _est["rate"] == 0.25 and close(_est["var"], 0.0148684, 1e-6)
+      and close(ppi_mean([x[:2] for x in _lab], [f for f, _ in _unl])["lam"], 0.5, 0.03),
+      (_est["lam"], _est["var"]))
+# the same papers, each a journal of its own: lam 0.5; the sums are 0.375 /
+# 20 or 0.125 / 20 in both halves
+_est = ppi.ppi_cluster([([(y, f, c) for y, f, c in _lab], [(f, c + 20) for f, c in _unl])])
+check("ppi_cluster: every paper its own journal: the PPI++ estimate",
+      close(_est["lam"], 0.5, 1e-9) and close(_est["rate"], 0.25, 1e-9)
+      and close(_est["var"], 40 / 39 * 2 * (5 * 0.375 ** 2 + 15 * 0.125 ** 2) / 400 + 0.005, 1e-9),
+      (_est["lam"], _est["var"]))
+# the correction: the tool misses half; 40 other papers with a rate of 0.3
+# by the tool, 0.25 in the judged ones where 0.5 is true
+_est = ppi.ppi_cluster([([(int(c < 10), int(c < 5), c) for c in range(20)],
+                         [(int(c < 12), 100 + c) for c in range(40)])])
+check("ppi_cluster: the rate is the PPI++ estimate for its lam",
+      0 < _est["lam"] < 1 and close(_est["rate"], 0.5 + _est["lam"] * 0.05, 1e-9)
+      and (_est["n"], _est["N"], _est["clusters"]) == (20, 40, 60), _est)
+# equations 6, 7, 9 and 12 for it: the mean of the tool is 17 / 60; the 20
+# judged papers are 5 (1, 1), 5 (1, 0) and 10 (0, 0), the others 12 and 28
+_m = 17 / 60
+_ez = (5 * 0.45 * (1 - _m) - 5 * 0.45 * _m + 10 * 0.55 * _m) / 400
+_zz = (5 * (1 - _m) ** 2 + 15 * _m ** 2) / 400 + (12 * (1 - _m) ** 2 + 28 * _m ** 2) / 1600
+_lam = _ez / _zz
+_r = 0.5 + _lam * 0.05
+_ss = ((5 * (1 - _r - _lam * (1 - _m)) ** 2 + 5 * (1 - _r + _lam * _m) ** 2
+        + 10 * (-_r + _lam * _m) ** 2) / 400
+       + _lam ** 2 * (12 * (1 - _m) ** 2 + 28 * _m ** 2) / 1600)
+check("ppi_cluster: lam and variance by the paper's equations",
+      close(_est["lam"], _lam, 1e-9) and close(_est["var"], 60 / 59 * _ss + 0.005, 1e-9),
+      (_est["lam"], _lam, _est["var"]))
+_est = ppi.ppi_cluster([([(k % 2, 1 - k % 2, k) for k in range(20)],
+                         [(k % 2, 50 + k) for k in range(20)])])
+check("ppi_cluster: a tool that is wrong more often than right gets no weight", _est["lam"] == 0)
+# a rate past 1 is kept at 1: judged 19 of 20 (the tool 18), all others found
+_est = ppi.ppi_cluster([([(int(c > 0), int(c > 1), c) for c in range(20)],
+                         [(1, 100 + c) for c in range(400)])])
+check("ppi_cluster: a rate above 1 is set to 1, raw_rate keeps it",
+      _est["rate"] == 1 and _est["raw_rate"] > 1 and _est["clamped"] and _est["ci_high"] == 1, _est)
+# effective number: 10 journals with 1 judged paper, one of them with 30
+# more papers: (31 + 9)^2 / (31^2 + 9) = 1.65 of all; and one journal with
+# 11 of 20 judged papers and 200 journals not judged: 400 / (121 + 9) = 3.1
+_one_big = [(k % 2, k % 2, k) for k in range(10)]
+_est = ppi.ppi_cluster([(_one_big, [(0, 0)] * 30)])
+_est2 = ppi.ppi_cluster([([(k % 2, k % 2, max(0, k - 10)) for k in range(20)],
+                          [(k % 2, 100 + k) for k in range(200)])])
+check("ppi_cluster: one large journal, or judged papers from few: few effective clusters",
+      close(_est["effective"], 1600 / 970) and close(_est2["effective"], 400 / 130)
+      and _est2["clusters"] == 210, (_est["effective"], _est2["effective"]))
+check("ppi_cluster: fewer than 10 effective clusters: no interval",
+      _est["ci_low"] is None and _est["ci_high"] is None and _est["var"] is None)
+check("ppi_cluster: fewer than 10 judged papers: nothing",
+      ppi.ppi_cluster([(_one_big[:9], [(0, k) for k in range(50)])]) is None
+      and ppi.ppi_cluster([(_one_big, []), (_one_big[:9], [(0, 1)])]) is None
+      and ppi.ppi_cluster([]) is None)
+# strata: every paper judged, so the strata change nothing: the years' own
+# rates (0.9 and 0.2) must come back into the journals' sums
+_y1 = [(int(k > 1), 1, k) for k in range(20)]
+_y2 = [(int(k < 8), 0, k) for k in range(40)]
+_a, _b = ppi.ppi_cluster([(_y1, []), (_y2, [])]), ppi.ppi_cluster([(_y1 + _y2, [])])
+check("ppi_cluster: strata judged in full = no strata",
+      all(close(_a[k], _b[k], 1e-9) for k in ("rate", "ci_low", "ci_high", "var"))
+      and close(_a["effective"], _b["effective"], 1e-9), (_a, _b))
+# a stratum judged in full (10 papers, all with the item) and one of 40
+# papers with 10 judged, none with it: 10 / 50
+_est = ppi.ppi_cluster([([(1, 1, k) for k in range(10)], []),
+                        ([(0, 0, k) for k in range(10)], [(0, k) for k in range(30)])])
+check("ppi_cluster: strata weighted by their papers", close(_est["rate"], 0.2, 1e-9), _est["rate"])
+# 10 judged of 10 papers and 10 of 90, each its own journal: the judged
+# papers stand for 1 and 9 papers: 100^2 / (10 x 1 + 10 x 81) = 12.2
+_est = ppi.ppi_cluster([([(k % 2, k % 2, k) for k in range(10)], []),
+                        ([(k % 2, k % 2, 10 + k) for k in range(10)],
+                         [(k % 2, 20 + k) for k in range(80)])])
+check("ppi_cluster: strata: judged papers count by the papers they stand for",
+      close(_est["effective"], 10000 / 820), _est["effective"])
+# with strata too, the rate is that of ppi_stratified for the same lam
+_s = [([(int(c < 6), int(c < 4), c) for c in range(10)], [(int(c % 2), c) for c in range(20)]),
+      ([(int(c < 3), int(c < 3), c) for c in range(10)], [(int(c % 5 == 0), 40 + c) for c in range(70)])]
+_est = ppi.ppi_cluster(_s)
+_parts = [ppi.ppi_counts([x[:2] for x in lab], sum(f for f, _ in unl), len(unl), _est["lam"])["raw_rate"]
+          for lab, unl in _s]
+check("ppi_cluster: strata: each corrected by its own judged papers",
+      0 < _est["lam"] < 1 and close(_est["rate"], (30 * _parts[0] + 80 * _parts[1]) / 110, 1e-9),
+      (_est["rate"], _parts))
+# differences: the same journals in both groups, doing the same in both:
+# nothing is left but the two small-sample terms (2 x 2 / 400); other
+# journals: the variances add
+_g = ppi.ppi_cluster([(_alike, [])])
+_other = ppi.ppi_cluster([([(y, f, c + 50) for y, f, c in _alike], [])])
+_same, _apart = ppi.ppi_cluster_difference(_g, _g), ppi.ppi_cluster_difference(_g, _other)
+check("ppi_cluster_difference: what a journal does in both groups cancels",
+      _same[0] == 0 and close(_same[2], 2.2622 * 0.01 ** 0.5)
+      and close(_same[1], -_same[2], 1e-9), _same)
+check("ppi_cluster_difference: other journals: the variances add",
+      close(_apart[2], 2.2622 * (20 / 19 * 20 * 0.0025 + 0.01) ** 0.5), _apart)
+check("ppi_cluster_difference: no interval when one group has few clusters",
+      ppi.ppi_cluster_difference(_g, ppi.ppi_cluster([(_one_big, [(0, 0)] * 30)]))[1:]
+      == (None, None))
+# 100 journals of 8 papers with rates of their own (ICC 0.5): the share of
+# intervals that hold the rate of all journals (0.5). The variance between
+# journals, 0.25 x 0.5 / 100, is more than that PPI++ counts (about 0.0008),
+# so PPI++ should hold it in about 78%
+_rng, _hit, _hit_plain = random.Random(11), 0, 0
+for _ in range(300):
+    _papers = []
+    for _c in range(100):
+        _p = _rng.betavariate(0.5, 0.5)
+        for _k in range(8):
+            _y = int(_rng.random() < _p)
+            _papers.append((_y, _y if _rng.random() < 0.95 else 1 - _y, _c))
+    _rng.shuffle(_papers)
+    _lab, _unl = _papers[:200], [x[1:] for x in _papers[200:]]
+    _est = ppi.ppi_cluster([(_lab, _unl)])
+    _plain = ppi_mean([x[:2] for x in _lab], [f for f, _ in _unl])
+    _hit += _est["ci_low"] <= 0.5 <= _est["ci_high"]
+    _hit_plain += _plain["ci_low"] <= 0.5 <= _plain["ci_high"]
+check("ppi_cluster: covers the rate of all journals where PPI++ does not",
+      _hit / 300 > 0.91 and _hit_plain / 300 < 0.85, (_hit / 300, _hit_plain / 300))
+
+# --cluster: 60 papers of 2 years in 30 journals of 2 (one paper of each
+# year), one paper without a journal; 40 judged
+with tempfile.TemporaryDirectory() as _d:
+    _d = Path(_d)
+    _ids = [f"P{k:02d}" for k in range(60)]
+    (_d / "t.csv").write_text("paper_id,item\n" + "".join(
+        f"{p},{int(k // 2 % 3 == 0)}\n" for k, p in enumerate(_ids)))
+    (_d / "ref.csv").write_text("paper_id,item\n" + "".join(
+        f"{p},{int(k // 2 % 3 == 0)}\n" for k, p in enumerate(_ids[:40])))
+    (_d / "p.csv").write_text("paper_id,year,journal,big,part\n" + "".join(
+        f"{p},{2020 + k % 2},{'' if k == 59 else f'J{k // 2}'},{'A' if k < 50 else 'B'},{k < 10}\n"
+        for k, p in enumerate(_ids)))
+
+    def _cluster_map(**kw):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            make_map(_d / "t.csv", _d / "out", papers_path=_d / "p.csv", items_path=None, **kw)
+        return err.getvalue()
+
+    def _read(name):
+        with open(_d / "out" / name, encoding="utf-8-sig") as f:
+            return list(csv.DictReader(f))
+    _err = _cluster_map(reference_path=_d / "ref.csv", by=["year"], cluster_column="journal")
+    _all, _2020, _2021 = _read("rates_ppi.csv")
+    # 29 journals of 2 and two papers alone: 31 clusters; judged: 20 of 2
+    check("--cluster: rates_ppi.csv: clusters, and a paper without a journal alone",
+          _all["clusters"] == "31" and _all["clusters_effective"] == "20.0"
+          and _2021["clusters"] == "30" and "31 clusters, 1 of them papers without a value" in _err,
+          (_all, _err))
+    check("--cluster: the cluster-robust rate and its wider interval beside the others",
+          _all["cluster_rate"] != "" and _all["cluster_lambda"] != ""
+          and float(_all["cluster_ci_high"]) - float(_all["cluster_ci_low"])
+          > float(_all["ppi_ci_high"]) - float(_all["ppi_ci_low"]), _all)
+    check("--cluster: few clusters are named in the note",
+          "20 effective clusters, fewer than 50" in _all["note"]
+          and "probably too narrow" in _all["note"], _all["note"])
+    _diff = _read("differences_ppi.csv")[0]
+    # the journals' two papers are alike, so the years do not differ
+    check("--cluster: differences_ppi.csv has the cluster-robust difference",
+          close(float(_diff["cluster_difference"]), 0, 0.03)
+          and float(_diff["cluster_ci_high"]) - float(_diff["cluster_ci_low"])
+          < float(_diff["ci_high"]) - float(_diff["ci_low"])
+          and "20 effective clusters" in _diff["note"], _diff)
+    _cluster_map(reference_path=_d / "ref.csv", by=["year"], cluster_column="big")
+    _all, _diff = _read("rates_ppi.csv")[0], _read("differences_ppi.csv")[0]
+    check("--cluster: too few clusters: no interval, and the note says so",
+          _all["cluster_rate"] != "" and _all["cluster_ci_low"] == _all["cluster_ci_high"] == ""
+          and "no cluster_ interval: 1 effective clusters, fewer than 10" in _all["note"]
+          and _diff["cluster_ci_low"] == "" and _diff["cluster_difference"] != ""
+          and "no cluster_ interval" in _diff["note"] and _all["ppi_ci_low"] != "", (_all, _diff))
+    _cluster_map(reference_path=_d / "ref.csv", cluster_column="journal", strata_column="part")
+    _all = _read("rates_ppi.csv")[0]
+    # the first 10 papers all judged (4 with the item), of the other 50
+    # judged 30 (10 with it), 20 not (6)
+    check("--cluster with --strata: both used",
+          _all["strata"] == "2" and _all["clusters"] == "31" and _all["cluster_ci_low"] != ""
+          and close(float(_all["cluster_rate"]),
+                    (4 + 50 * (1 / 3 - float(_all["cluster_lambda"]) / 30)) / 60, 2e-4), _all)
+    _cluster_map(reference_path=_d / "ref.csv", by=["year"])
+    check("without --cluster the cluster_ columns are empty",
+          all(v == "" for r in _read("rates_ppi.csv") + _read("differences_ppi.csv")
+              for k, v in r.items() if k.startswith("cluster")))
+    for _kw, _text in ((dict(cluster_column="journal"), "--cluster is used with --reference"),
+                       (dict(cluster_column="none", reference_path=_d / "ref.csv"),
+                        "--cluster none: not a column")):
+        try:
+            _cluster_map(**_kw)
+            check(f"refused: {_text}", False)
+        except MethodTraceError as _e:
+            check(f"refused: {_text}", _text in str(_e), str(_e))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

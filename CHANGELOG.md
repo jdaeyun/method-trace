@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- `methodtrace map --reference ... --cluster COLUMN` (December 2026):
+  rates and group differences by Cluster-Robust PPI++ (Broska and Howes
+  2026) beside those by PPI++, for papers that resemble each other within
+  a journal. New columns in rates_ppi.csv (`clusters`,
+  `clusters_effective`, `cluster_rate`, `cluster_ci_low`,
+  `cluster_ci_high`, `cluster_lambda`) and in differences_ppi.csv
+  (`cluster_difference`, `cluster_ci_low`, `cluster_ci_high`), empty
+  without the option. The PPI++ columns are unchanged.
 - PDF tables, each change tried on its own against the XML of the same
   papers (December 2026):
   - the rest of a caption ("... of the study", "(continued)") is a note,

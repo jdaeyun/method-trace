@@ -31,7 +31,7 @@ The classical correction, **Rogan-Gladen**, measures sensitivity ($`Se`$) and sp
 ### Superpopulation estimand
 Every interval in MethodTrace is for the **superpopulation** behind the set of papers, the broader literature from which they were drawn, rather than for the exact files on disk. The corrected rates (Rogan-Gladen, combined, PPI++) estimate the reporting probability $`\pi`$ in it. A raw rate estimates something else: the probability $`p = Se\,\pi + (1 - Sp)(1 - \pi)`$ that the *tool* finds the item, and its interval does not cover the tool's error. No finite-population correction is applied. When the judged sample is a large fraction of the mapped papers, empirical coverage against the mapped set's own proportion runs above 95% (see [ppi_coverage.md](ppi_coverage.md)).
 
-The intervals treat papers as independent. Papers of one journal or publisher resemble each other (a journal may require a statement of every author), so when a few journals make up much of the corpus the intervals for the broader literature are too narrow. A rate for the mapped papers themselves (PPI++ with a random sample of them) is not affected in this way.
+The intervals treat papers as independent. Papers of one journal or publisher resemble each other (a journal may require a statement of every author), so the intervals for the broader literature are too narrow, the more so the more papers a journal has in the corpus. A rate for the mapped papers themselves (PPI++ with a random sample of them) is not affected in this way. For the broader literature, `--cluster journal` gives PPI++ rates and differences that allow for it ([Cluster-Robust PPI++](#cluster-robust-ppi-ppi_cluster---cluster)).
 
 ### Unread papers
 Papers that the batch could not read (damaged PDF, scanned PDF without a text layer, unreadable XML) have empty cells in `paper_item_table.csv`. Every estimator — raw rates, Rogan-Gladen and combined rates, co-occurrence, PPI++ and DSL input — excludes unread papers, so all outputs share the same target population: **papers the tool can read**. If unreadable papers differ systematically in their reporting (for example, older scanned PDFs), estimates apply only to readable papers and that limitation should be stated alongside the results.
@@ -185,6 +185,67 @@ With `--reference` and `--by`, each group $`g \ge 1`$ is compared with the first
 - Each $`\widehat{V}`$ has its own small-sample term. A group with fewer than `MIN_LABELLED` judged papers gives no difference; the note names it.
 - Nothing is assumed about the tool's error being the same in the groups, unlike `differences.csv` (Section 4): if the tool misses more in older papers, each group's own judged papers correct for it. The price is width: every group needs enough judged papers of its own.
 - In a simulation over 120 settings (10 to 150 judged and 100 or 1,500 unjudged papers per group; rates 0.03 to 0.97; the tool's error equal or different in the two groups; 1,500 samples each) the 95% interval held the true difference in 99% of the samples on average and in no setting in less than 94.8% (with few judged papers it is wider than it needs to be).
+
+### Cluster-Robust PPI++ (`ppi_cluster`, `--cluster`)
+Papers of one journal resemble each other: a journal may ask every author for a statement, or its layout may hide one from the tool. With `--cluster COLUMN` (e.g. the journal), `rates_ppi.csv` and `differences_ppi.csv` get a second estimate in the `cluster_` columns, by Cluster-Robust PPI++ (Broska & Howes, 2026).
+
+**When to use it.** It depends on what the rate is about:
+
+| Statement about | Columns |
+|---|---|
+| the papers in the table (a random sample of them judged) | `ppi_` |
+| the broader literature, of which the table's journals are some | `cluster_` |
+
+In the first case the random draw of the judged papers makes the plain interval right, however alike the papers of a journal are. In the second, other journals could have been in the table, and more papers from the same journals tell little about them.
+
+**Method.** The estimator is that of PPI++. With clusters $`g = 1, \dots, G`$, its error is written as a sum over the clusters, which may hold judged papers ($`L_g`$), unjudged ones ($`U_g`$) or both:
+
+```math
+\varepsilon_g = \frac{1}{n}\sum_{i \in L_g}(y_i - \hat{\theta}), \qquad
+Z_g = \frac{1}{n}\sum_{i \in L_g}(f_i - \bar{f}_{L \cup U}) - \frac{1}{N}\sum_{j \in U_g}(f_j - \bar{f}_{L \cup U}),
+```
+
+```math
+\hat{\lambda} = \mathrm{clip}_{[0, 1]}\!\left(\frac{\sum_g \varepsilon_g Z_g}{\sum_g Z_g^2}\right), \qquad
+\widehat{V}_0 = \sum_{g=1}^G (\varepsilon_g - \hat{\lambda} Z_g)^2.
+```
+
+These are equations 6, 7, 9 and 12 of the paper (there without the factor $`1/n`$); $`\hat{\lambda}`$ is computed with $`\hat{\theta}`$ at $`\lambda = 1`$, as it recommends. Within a cluster the papers may depend on each other in any way; only the clusters are taken as independent. The best weight differs from that of plain PPI++, so `cluster_rate` can differ a little from `ppi_rate`.
+
+*Check against the authors' package* (`ppi_py`, github.com/Michael-Howes/ppi_py, November 2026; made-up data, without the adjustments below): the package takes $`y_i`$ and $`f_i`$ from the means of the judged and of the unjudged papers, not from $`\hat{\theta}`$ and $`\bar{f}_{L \cup U}`$ as the paper's equations and MethodTrace do. With its centring, the equations as we compute them give the same rate and interval as the package. With the paper's, they differ a little in small samples: by up to 0.015 in the rate and 7% in the width with 100 to 200 judged papers (mostly far less), and by less than 0.0002 and 0.1% with 3,000.
+
+**MethodTrace adjustments, not in the paper** (which names the missing small-sample correction as a limit):
+
+```math
+\widehat{V} = \frac{G}{G - 1}\,\widehat{V}_0 + \frac{2}{n^2}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta} \pm t_{0.975,\,G_{\text{eff}} - 1}\sqrt{\widehat{V}}\bigr).
+```
+
+- *Effective number of clusters*: $`G_{\text{eff}} = (\sum_g m_g)^2 / \sum_g m_g^2`$ for clusters of $`m_g`$ papers: $`G`$ when all are equal, near 1 when one journal has most papers. It is computed for all papers and for the judged ones, and the smaller is used (`clusters_effective`; `clusters` is $`G`$).
+- *Few clusters*: with $`G_{\text{eff}} < 10`$ (`MIN_CLUSTERS`) no interval is given; below 50 (`FEW_CLUSTERS`) the note warns that it is probably too narrow.
+- *Weight*: $`\hat{\lambda}`$ is kept within 0 and 1, and the small-sample term is that of plain PPI++.
+- *Strata* (`--strata`): in $`\varepsilon_g`$ and $`Z_g`$ each paper is compared with its stratum's rate and mean and has the weight $`W_h/n_h`$ or $`W_h/N_h`$; every paper also adds $`(\hat{\theta}_h - \hat{\theta}) / \sum_h (n_h + N_h)`$ to $`\varepsilon_g`$, since other journals would fill the strata in other shares. The small-sample term is that of `ppi_stratified`. A judged paper counts in $`G_{\text{eff}}`$ with its weight.
+- *Differences*: a journal can have papers in both groups (two years). Its error in the difference is its sum in the one group minus that in the other, so what the journal does the same way in both cancels; the squares of these differences are added up. The smaller $`G_{\text{eff}}`$ of the two groups is used.
+- *Papers without a value* in the column are each a cluster of their own.
+
+**How well it works.** Simulations with made-up journals: each has its own reporting rate (intraclass correlation 0.05 to 0.4) and its own tool error; the target is the rate over all possible journals. In 960 settings (20 to 1,000 journals of 3 or 10 papers on average, equal or very unequal; rates 0.05 to 0.9; a good and a poor tool; 100 or 200 judged papers drawn at random; 1,000 samples each), coverage of the 95% interval:
+
+| Effective clusters | Settings | Plain PPI++, lowest (median) | Cluster-robust, lowest (median) | Mean width, cluster-robust / plain (median; highest) |
+|---|---|---|---|---|
+| under 10 | 96 | 0.52 (0.89) | 0.81 (0.95) | 1.37; 2.66 |
+| 10 to 20 | 122 | 0.60 (0.91) | 0.80 (0.95) | 1.22; 2.41 |
+| 20 to 30 | 70 | 0.50 (0.87) | 0.83 (0.93) | 1.30; 2.76 |
+| 30 to 50 | 192 | 0.54 (0.91) | 0.86 (0.95) | 1.20; 2.50 |
+| 50 to 80 | 199 | 0.68 (0.94) | 0.92 (0.96) | 1.10; 1.98 |
+| 80 to 120 | 137 | 0.79 (0.96) | 0.92 (0.96) | 1.03; 1.60 |
+| 120 or more | 144 | 0.82 (0.95) | 0.93 (0.96) | 1.05; 1.45 |
+
+The limits 10 and 50 were chosen from these simulations, so they are not an independent check. In 15 more settings (intraclass correlation 0.3; 200 to 500 samples each), with four years as strata the coverage was 0.94 to 0.97 (plain 0.74 to 0.93), for the difference of two periods 0.95 to 0.98 (plain about the same: the journals are in both), and with the journals themselves as strata 0.89 to 0.94 (plain 0.44 to 0.48).
+
+**Limits.**
+- One level of clusters: publishers above journals are not allowed for. A publisher column can be given instead, but has fewer effective clusters.
+- When whole journals were judged, not papers at random, only the `cluster_` columns are meant for it; the number of judged journals then counts, and the interval is too narrow with few of them.
+- The same journal must be written in the same way in every row (an ISSN is safer than a name).
+- The co-occurrence files do not use the clusters.
 
 ### Co-occurrence with PPI++ (`ppi_pair`, `cooccurrence_ppi.csv`)
 **Principle.** The method rests on three steps.
@@ -409,6 +470,7 @@ Two exact stratified permutation checks are computed by **convolving four indepe
 - Agresti, A., & Min, Y. (2005). Simple improved confidence intervals for comparing matched proportions. *Statistics in Medicine*, 24(5), 729–740.
 - Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I., & Zrnic, T. (2023). Prediction-powered inference. *Science*, 382(6671), 669–674.
 - Angelopoulos, A. N., Duchi, J. C., & Zrnic, T. (2023/2024). PPI++: Efficient prediction-powered inference. *arXiv:2311.01453*.
+- Broska, D., & Howes, M. (2026). Cluster-robust prediction-powered inference. *arXiv:2610.09601*.
 - Egami, N., Hinck, M., Stewart, B. M., & Wei, H. (2023). Using imperfect surrogates for downstream inference: Design-based supervised learning for social science applications of large language models. *Advances in Neural Information Processing Systems (NeurIPS)*, 36.
 - Newcombe, R. G. (1998). Interval estimation for the difference between independent proportions: comparison of eleven methods. *Statistics in Medicine*, 17(8), 873–890.
 - Rogan, W. J., & Gladen, B. (1978). Estimating prevalence from the results of a screening test. *American Journal of Epidemiology*, 107(1), 71–76.

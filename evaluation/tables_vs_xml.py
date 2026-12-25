@@ -18,12 +18,20 @@ because the comparison leaves out signs: of the XML body cells found
 that have a minus before a number (or a plus-minus sign, or a "less
 than", "at most" or "at least" sign), those whose PDF cell has none
 (signs lost: a font that does not say which sign it is).
+
+And, table by table, whether its grid is right whatever is a heading
+(a publisher may tag a header row as body): the share of the XML's pairs
+of neighbouring cells (side by side in a row, or one above the other in
+a column) that are neighbours in the PDF too. A table of MIN_CELLS body
+cells with less than WRONG of them is wrong, with RIGHT or more it is
+right; the last lines say how many of each have a table_check in the
+PDF run (the marks of table_grid.table_doubts).
 """
 import argparse
 import csv
 import re
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 NUMBER = re.compile(r"\b(?:table|tab\.?)\s*([a-z]?\d+|[ivx]{1,5}\b)", re.I)
 
@@ -37,6 +45,9 @@ def signs(text):
     """The kinds of sign (SIGNS) in a cell."""
     text = DASHES.sub("-", unicodedata.normalize("NFKC", text or ""))
     return {name for name, pattern in SIGNS.items() if pattern.search(text)}
+
+
+MIN_CELLS, WRONG, RIGHT = 4, 0.6, 0.9
 
 
 def norm(text):
@@ -58,6 +69,28 @@ def load(path):
     return tables
 
 
+def neighbours(cells):
+    """The pairs of neighbouring cells of a table (notes and empty cells
+    left out), counted; the parts of a table on several pages apart."""
+    lines = defaultdict(list)
+    for c in cells:
+        if c["role"] != "note" and norm(c["text"]):
+            page, row, col = c.get("page"), int(c.get("row") or 0), int(c.get("col") or 0)
+            lines["row", page, row].append((col, norm(c["text"])))
+            lines["col", page, col].append((row, norm(c["text"])))
+    pairs = Counter()
+    for (kind, _, _), line in lines.items():
+        texts = [text for _, text in sorted(line, key=lambda x: x[0])]
+        pairs.update((kind, a, b) for a, b in zip(texts, texts[1:]))
+    return pairs
+
+
+def same_grid(xml_cells, pdf_cells):
+    """Share of the XML's neighbouring cells that are neighbours in the PDF."""
+    want = neighbours(xml_cells)
+    return sum((want & neighbours(pdf_cells)).values()) / max(1, sum(want.values()))
+
+
 def compare(xml_tables, pdf_tables):
     details, totals = [], defaultdict(int)
     for key in sorted(xml_tables):
@@ -70,6 +103,7 @@ def compare(xml_tables, pdf_tables):
             totals["cells_in_missing_tables"] += len(xml_cells)
             details.append(dict(paper_id=key[0], table=key[1], xml_cells=len(xml_cells),
                                 pdf_cells=0, found=0, placed=0, inside=0, extra=0,
+                                same_grid="", marked="",
                                 note="table not found in the PDF"))
             continue
         totals["pdf_tables"] += 1
@@ -98,7 +132,14 @@ def compare(xml_tables, pdf_tables):
                             ("placed", placed), ("inside", inside),
                             ("pdf_cells", len(pdf_cells)), ("extra", extra)):
             totals[name] += value
+        grid = same_grid(xml_tables[key], pdf_tables[key])
+        marked = any(c.get("table_check") for c in pdf_tables[key])
+        if sum(c["role"] == "body" for c in xml_tables[key]) >= MIN_CELLS:
+            kind = "wrong" if grid < WRONG else "right" if grid >= RIGHT else "between"
+            totals[f"{kind} tables"] += 1
+            totals[f"{kind} marked"] += marked
         details.append(dict(paper_id=key[0], table=key[1], xml_cells=len(xml_cells),
+                            same_grid=f"{grid:.2f}", marked="yes" if marked else "",
                             pdf_cells=len(pdf_cells), found=found, placed=placed,
                             inside=inside, extra=extra, note=""))
     return totals, details
@@ -124,6 +165,8 @@ def main(argv=None):
     print(f"PDF body cells {totals['pdf_cells']}, not an XML cell {totals['extra']}")
     print("Signs lost in the cells found: " + ", ".join(
         f"{name} {totals[f'lost {name}']} of {totals[f'signs {name}']}" for name in SIGNS))
+    print("Tables by their grid, with a table_check: " + ", ".join(
+        f"{kind} {totals[f'{kind} marked']} of {totals[f'{kind} tables']}" for kind in ("wrong", "between", "right")))
     if args.out:
         with open(args.out, "w", encoding="utf-8-sig", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(details[0]) if details else ["paper_id"])

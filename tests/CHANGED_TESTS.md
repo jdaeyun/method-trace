@@ -52,3 +52,7 @@ A reason says one of these, and what it rests on:
   docs/architecture/tables-and-values.md, CHANGELOG.md). That the first row is
   the header when nothing else tells is still checked by "no rule: the first
   row is the header".
+- `tables_vs_xml.py: compare`: more is measured, nothing else counts
+  differently: whether the grid of each table is right whatever is a heading
+  (`same_grid`), and how many tables of each kind have a `table_check`. The
+  counts of cells are the same as before on the same runs.

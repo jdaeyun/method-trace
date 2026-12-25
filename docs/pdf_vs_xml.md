@@ -94,12 +94,12 @@ disagreement is about where a part starts and ends:
 | measure | count | share |
 |---|---|---|
 | XML tables found in the PDF (by caption number) | 1651 of 1662 | 99% |
-| XML body cells with the same text in a PDF cell of that table | 99920 of 109232 | 91% |
-| ... with the same column heading and row label too | 80012 | 73% |
-| XML cells inside a larger PDF cell (cells or rows joined) | 4166 | 4% |
-| PDF body cells that are no XML cell of that table | 7435 of 114804 | 6% |
-| Minus before a number, lost in the PDF cell with the same text | 34 of 4071 | 1% |
-| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3908 | 0% |
+| XML body cells with the same text in a PDF cell of that table | 100233 of 109232 | 92% |
+| ... with the same column heading and row label too | 80297 | 74% |
+| XML cells inside a larger PDF cell (cells or rows joined) | 3869 | 4% |
+| PDF body cells that are no XML cell of that table | 7335 of 115109 | 6% |
+| Minus before a number, lost in the PDF cell with the same text | 34 of 4072 | 1% |
+| Plus-minus sign, lost in the PDF cell with the same text | 1 of 3921 | 0% |
 
 The comparison of texts leaves out signs, so lost signs are counted on
 their own. Most signs that have no Unicode value in a PDF are read from
@@ -116,6 +116,23 @@ second row of a header ("n | %" under "Men | Women") as body, the cells
 count as different although the PDF was read right. Values that depend
 on the column heading (`values` in a profile) are therefore less
 reliable from PDFs than from XML.
+
+Leaving headings aside: a table's grid was counted as wrong when less
+than 60% of the XML's neighbouring cells (side by side, or one above the
+other) are neighbours in the PDF, and as right when 90% or more are
+(tables with four body cells or more). `table_check` in tables.csv marks
+the tables that look wrong from the PDF alone:
+
+| grid | tables | marked |
+|---|---|---|
+| wrong (< 60%) | 207 | 89 (43%) |
+| between | 249 | 34 (14%) |
+| right (>= 90%) | 1179 | 45 (4%) |
+
+So about half of the marked tables are wrong, and more than half of the
+wrong ones have no mark: a table without a mark is not sure to be right.
+The limits of the marks were set on these papers; on other papers they
+may do a little better or worse.
 
 ## Transparency items
 

@@ -1336,15 +1336,16 @@ def tidy_float(text, vocab):
 def table_rows(floats, vocab):
     """The tables found by layout with their cells (pdf_layout,
     table_grid): dicts with table (the caption's first line), page,
-    caption and cells; line-end hyphens resolved as in the text. A later
+    caption, cells and check (table_grid.table_doubts: why to look at the
+    table by hand, or ""); line-end hyphens resolved as in the text. A later
     part of a table ("Table 2 (continued)") without its own header gets
     the header of the first part (table_grid.continue_table)."""
     def tidy(text):
         return tidy_float(text, vocab)
     try:
-        from .table_grid import continue_table
+        from .table_grid import continue_table, table_doubts
     except ImportError:
-        from table_grid import continue_table
+        from table_grid import continue_table, table_doubts
     out = []
     first_parts = {}  # table number -> cells of its first part
     for fl in floats:
@@ -1361,7 +1362,8 @@ def table_rows(floats, vocab):
         elif key:
             first_parts[key] = cells
         out.append(dict(table=tidy(fl["label"]), page=fl["page"],
-                        caption=tidy(fl["caption"]), cells=cells))
+                        caption=tidy(fl["caption"]), cells=cells,
+                        check="; ".join(table_doubts(cells))))
     return out
 
 

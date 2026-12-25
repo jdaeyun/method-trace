@@ -117,13 +117,13 @@ def read_paper(path, tables=None, table_text="rows", pdf_reading=None, quality=N
 
 TABLE_COLUMNS = ["paper_id", "table", "page", "row", "col", "row_span", "col_span",
                  "role", "header", "row_label", "text", "caption", "file_sha256",
-                 "tool_version"]
+                 "tool_version", "table_check"]
 
 
 def table_csv_rows(tables, paper_id, sha256=""):
     """One row per cell (TABLE_COLUMNS), for tables.csv."""
     return [dict(paper_id=paper_id, table=t["table"], page=t["page"], caption=t["caption"],
-                 file_sha256=sha256, tool_version=__version__,
+                 file_sha256=sha256, tool_version=__version__, table_check=t.get("check", ""),
                  **{k: c[k] for k in ("row", "col", "row_span", "col_span", "role",
                                       "header", "row_label", "text")})
             for t in tables for c in t["cells"]]

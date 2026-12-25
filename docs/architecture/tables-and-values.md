@@ -139,10 +139,18 @@ of the text and tables.
     when a line of other headings lies between (`_under_rule`).
     Tried and left out: ending the header at its first line with values,
     and a single heading over all the columns up to the next heading.
+    `open_columns`: a few group headings, or headings over some of the
+    columns, can close a gap. The gaps are looked for again without the
+    lines of one piece, and a gap found so divides its column when 10% of
+    the lines in the column (`BOTH_SIDES`), and at least two, have a
+    piece on each side of it (a chance gap in wrapped text has not; a
+    bullet or a list number, `LIST_MARK`, does not count).
     `split_columns`: a few long labels can close the gap between the
     labels and the first values ("Acute care | 113" read as one cell).
     A column in which most lines with two pieces have the same gap, with
-    values after it, is cut there (`TWO_COLUMNS`, `TWO_LINES`); a long
+    values after it (or texts that start with a number: "0 (ref.)"), is
+    cut there (`TWO_COLUMNS`, `TWO_LINES`), again and again until no
+    column is cut; a long
     label then lies over both. Not when the second piece starts with a
     bracket or "±" (the rest of a value).
     `wrapped_labels`: a label over several lines whose lines became rows
@@ -164,7 +172,7 @@ of the text and tables.
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 131 of 131 tables; XML body cells
-    with the same text 85%, also same heading and row label 70%,
+    with the same text 85%, also same heading and row label 72%,
     inside a larger PDF cell 7%. The development PDFs (2023 sample)
     and their XML are measured the same way for each change.
   - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in

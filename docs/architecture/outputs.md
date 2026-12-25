@@ -114,12 +114,25 @@ the corpus scripts write store such text as text, not as a formula.
   (`MIN_LOST_SIGNS`) are a reason ("signs not read"), under the same
   condition as "tables not rebuilt": only when table cells or values
   are used. A sign read as another character is not seen.
+  qc_tables_doubtful counts the tables with a `table_check` in
+  tables.csv and values.csv (`table_grid.table_doubts`; for each part of
+  a table; empty for XML): no grid (fewer than two rows or columns);
+  a space one letter height wide inside a cell (`CELL_GAP`) in 2% of the
+  body cells; three or more rows with one cell that are half of the
+  rows; a row label of six lines (`LABEL_LINES`) in 2% of the body
+  cells; two or more header rows that are half of the rows. Half of a
+  paper's tables, two or more, are a reason ("doubtful tables"), under
+  the same condition as "tables not rebuilt". Each sign was tried on its
+  own: tables with it were wrong (against the XML) several times as
+  often as others. Tried and left out: columns without a heading or with
+  the same heading, rows without a label, long headings, two numbers in
+  one cell (right too often).
   `--tables` (for later profiles
   that read values from tables, e.g. I² in a meta-analysis or the
   protocol table of a target trial emulation) writes tables.csv: one
   row per cell (run.TABLE_COLUMNS: table label, page, row, col, spans,
   role header / body / note, column heading, row label, text, caption,
-  file_sha256, tool_version). Nothing is judged or counted; matching
+  file_sha256, tool_version, table_check). Nothing is judged or counted; matching
   and hits are unchanged (checked: every hits file identical on the
   818 check-set papers). `run.py --tables FILE` for one paper.
   batch writes tables.csv and values.csv paper by paper (flushed after

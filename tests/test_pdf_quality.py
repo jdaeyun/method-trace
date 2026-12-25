@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from batch import PAPER_COLUMNS, batch  # noqa: E402
-from make_pdf import _write, make_pdf  # noqa: E402
+from make_pdf import _write, make_layout_pdf, make_pdf  # noqa: E402
 from pdf_quality import (QC_COLUMNS, _lost_signs, _odd, qc_reasons, qc_row,  # noqa: E402
                          table_quality, text_quality)
 
@@ -114,6 +114,10 @@ with tempfile.TemporaryDirectory() as tmp:
     row = qc_row(tmp / "good.pdf")
     check("text PDF: ok", row["qc"] == "ok" and row["qc_reasons"] == "", row)
     check("the row has every QC column", list(row) == QC_COLUMNS, list(row))
+    make_layout_pdf(tmp / "tagged.pdf", [[("text", 72, 740 - 12 * k, 10, line) for k, line in enumerate(lines)]],
+                    tagged=True)
+    check("a PDF that says it is tagged, which is no reason to check it",
+          [(r["qc_tagged"], r["qc"]) for r in (row, qc_row(tmp / "tagged.pdf"))] == [("no", "ok"), ("yes", "ok")])
     q = text_quality(tmp / "scan.pdf")
     check("picture pages are counted", q["image_pages"] == 1.0 and q["chars"] == 0, q)
     make_scanned_pdf(tmp / "strips.pdf", strips=6)

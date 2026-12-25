@@ -34,6 +34,9 @@ were set on made-up PDFs and on the spread of the check sets.
   text was read.
 - tables / tables_failed: tables found by layout, and those whose grid
   could not be rebuilt (no cells, or fewer than two rows or columns).
+- tagged: whether the PDF says that it is tagged (its structure, such as
+  the cells of a table, is marked in the file). It is no reason to look
+  at a paper; it says something of the PDFs of a sample.
 """
 import ctypes
 import re
@@ -65,7 +68,7 @@ MIN_CHARS_PER_PAGE = 300
 MIN_TABLES, TABLES_FAILED_SHARE = 2, 0.5
 QC_COLUMNS = ["qc", "qc_reasons", "qc_odd_chars", "qc_unmapped_chars", "qc_image_pages",
               "qc_chars_per_page", "qc_english_words", "qc_shifted_words", "qc_lost_signs", "qc_tables",
-              "qc_tables_failed", "qc_tables_doubtful"]
+              "qc_tables_failed", "qc_tables_doubtful", "qc_tagged"]
 # BREAK (U+FFFE, a line-end hyphen in pdfium's text) and 0x02 (the same in
 # its character list) are not odd
 NOT_ODD = {"\ufffe", "\x02"}
@@ -110,7 +113,7 @@ def text_quality(path):
                 words += 1
                 common += w in COMMON_WORDS
                 shifted += w in SHIFTED_WORDS
-        return dict(pages=pages, chars=chars, words=words,
+        return dict(pages=pages, chars=chars, words=words, tagged=doc.tagged,
                     english_words=common / words if words else 0.0,
                     shifted_words=shifted / common if common else float(shifted > 0),
                     odd_chars=odd / chars if chars else 0.0,
@@ -234,4 +237,5 @@ def qc_row(path, tables=(), use_tables=False, text=None):
                 qc_english_words=f"{text.get('english_words', 0.0):.3f}",
                 qc_shifted_words=f"{text.get('shifted_words', 0.0):.3f}",
                 qc_lost_signs=text.get("lost_signs", 0),
-                qc_tables=n, qc_tables_failed=failed, qc_tables_doubtful=doubtful)
+                qc_tables=n, qc_tables_failed=failed, qc_tables_doubtful=doubtful,
+                qc_tagged="yes" if text.get("tagged") else "no")

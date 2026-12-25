@@ -517,6 +517,13 @@ check("numbered titles without sec-type", (_nr["Care homes were visited."], _nr[
       _nr["Visits were short."], _nr["We visited homes."], _nr["Homes in one town."], _nr["Visits help."])
       == ("introduction", "results", "discussion", "methods", "methods", "discussion"), _nr)
 
+# letters of a font style read as from a PDF
+import xml.etree.ElementTree as _ET  # noqa: E402
+from xml_text import text_of  # noqa: E402
+check("XML: joined and mathematical letters, and a sharp s for a beta, as plain text",
+      text_of(_ET.fromstring("<p>The \ufb01rst <i>\U0001d6d8</i> of TGF-\u00df1 in Hafenstra\u00dfe</p>"))
+      == "The first \u03c7 of TGF-\u03b21 in Hafenstra\u00dfe")
+
 # a formula in TeX is read as plain text; text before the first section is the introduction
 from xml_text import tex_text  # noqa: E402
 check("TeX: spaces after a sign are kept, not those that only end a command's name",

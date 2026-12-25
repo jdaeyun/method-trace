@@ -109,3 +109,14 @@ Later, make the workbook for the evaluation set from the same split
 
 The workbooks have the thematic synthesis items (`items_ts`); give
 `--items` with another bundled name or YAML file for another profile.
+
+## Compare PDF and XML reading on new papers
+
+To compare PDF reading with the XML on new papers, draw open access
+papers with both files year by year (`corpus/draw_years.py --help`),
+read both, and make the report:
+
+    python corpus/draw_years.py corpus_data/sample --years 2016-2025 --seed 1 --quota research-article=100
+    methodtrace batch transparency corpus_data/sample/xml --sentences --tables --out XML_RUN
+    methodtrace batch transparency corpus_data/sample/pdf --sentences --tables --out PDF_RUN
+    python evaluation/pdf_xml_report.py corpus_data/sample/sample.csv XML_RUN PDF_RUN --out REPORT

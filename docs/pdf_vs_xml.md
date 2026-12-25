@@ -14,7 +14,13 @@ agree less with the XML on new papers. The XML is not a perfect answer
 either: some publishers tag a part in an unusual way (a case report
 tagged as methods, for example), and those disagreements count against
 the PDF here. The numbers say how the two readers agree, not how
-correct either is. They hold for this version of the tool only.
+correct either is.
+
+They were made with a development version of 0.3.0, before its last
+changes to PDF headings and tables (see the CHANGELOG), so release 0.3.0
+itself gives slightly other numbers. `corpus/draw_years.py` and
+`evaluation/pdf_xml_report.py` are there to repeat the comparison on
+papers that no rule was written with.
 
 ## Data and method
 
@@ -25,7 +31,8 @@ correct either is. They hold for this version of the tool only.
   article's declared language (`xml:lang`), the papers counted below.
   Publishers: Elsevier 168, Wiley 146, SAGE 93, Lippincott Williams &
   Wilkins 68, Frontiers 53, Springer Nature 34, Medknow 28, others 321.
-- Tool: MethodTrace 0.3.0.dev0 (transparency profile 0.3.0.dev0),
+- Tool: MethodTrace 0.3.0.dev0 (transparency profile 0.3.0.dev0;
+  a version between 0.2.1 and 0.3.0),
   pypdfium2 5.14.0 and pypdf 6.17.0, default options, December 2026. Both formats read
   with
 

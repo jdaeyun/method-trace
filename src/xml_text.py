@@ -14,11 +14,13 @@ import xml.etree.ElementTree as ET
 from xml.parsers import expat
 
 if __package__:
-    from .pdf_text import mark_unheaded_introduction, normalise_hyphens, split_sentences
+    from .pdf_text import (mark_unheaded_introduction, normalise_hyphens, plain_letters,
+                           split_sentences)
     from .section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
     from .table_grid import cell_units, label_cells
 else:
-    from pdf_text import mark_unheaded_introduction, normalise_hyphens, split_sentences
+    from pdf_text import (mark_unheaded_introduction, normalise_hyphens, plain_letters,
+                           split_sentences)
     from section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
     from table_grid import cell_units, label_cells
 
@@ -202,7 +204,7 @@ def text_of(el, skip=FLOATS, cites=None):
                 parts.append(child.tail)
 
     walk(el)
-    text = join_citations(re.sub(r"\s+", " ", "".join(parts)).strip())
+    text = plain_letters(join_citations(re.sub(r"\s+", " ", "".join(parts)).strip()))
     if not found:
         return text
     # take the marks out; a space on both sides of a mark becomes one

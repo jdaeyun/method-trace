@@ -86,6 +86,12 @@ into sentences with page numbers.
 - Ligatures (`LIGATURES`): the fonts of Royal Society of Chemistry PDFs
   give fi, fl, ft and fh as private characters ("signi\ue103cant");
   beside a letter they are spelled out.
+- Letters of a font style (`plain_letters`, XML text too): the joined
+  letters U+FB00 to U+FB06 ("ﬁ") and the mathematical letters and digits
+  U+1D400 to U+1D7FF ("𝛘", "𝟏") become plain ones (NFKC). A sharp s in
+  place of a beta ("TGF-ß1", "Aß42", "ß-cells", "(ß)") becomes "β"; not
+  inside a word, after its small letters or after a line-end hyphen
+  ("Straße", "Weiß", "au-ßerdem").
 - Letter-spaced statement headings with spaces inside the words ("DATA
   AVA I L A B I L I T Y", Wiley) get their name back
   (section_names `mend_spacing`, a closed list of names).
@@ -474,7 +480,14 @@ unknown before the first heading that sets a part (see `section_part`):
   next one, is a heading when the paper has others like it. Longer run-in
   headings are split also right under a heading, and up to 15% of the
   letters may be in another font (`HEAD_SHARE`: joined letters, raised
-  numbers).
+  numbers). One that is too long for `is_heading` (over 60 characters or
+  8 words) is a heading in the body of the paper when two other run-in
+  headings are set like it.
+- A heading may start with a small letter in a name such as "mTOR" or
+  "dsDNA" (`small_start`), if the line has three words of three letters
+  or more (not a formula or a unit).
+- "Abstract:" after page 1 is the abstract's heading when no part has
+  started (a title page stands before it).
 - Acknowledgements and other back matter in small print and one font
   after the discussion ("Acknowledgements: We thank ...") start the back
   matter; "Abbreviations: ..." does not, it may be a note on the page.

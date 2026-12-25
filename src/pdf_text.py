@@ -7,6 +7,7 @@ on short lines that look like headings.
 import functools
 import hashlib
 import re
+import unicodedata
 from collections import Counter
 
 if __package__:                 # installed: methodtrace.pdf_text
@@ -189,15 +190,32 @@ def spell_ligatures(text):
     return LIGATURE.sub(lambda m: LIGATURES[m.group()], text)
 
 
+# Characters of a font style: joined letters ("\ufb01") and mathematical
+# letters and digits ("\U0001d6d8", "\U0001d7cf"), as their plain letters
+STYLED = re.compile("[\ufb00-\ufb06\u210e\U0001d400-\U0001d7ff]")
+# A sharp s in place of a beta: "TGF-\u00df1", "IL-1\u00df", "A\u00df42", "\u00df-cell", not
+# "Stra\u00dfe" or a word broken at a hyphen ("au-\u00dferdem")
+SHARP_S = re.compile(r"(?<![^\W\d_])(?<![a-z]-)\u00df|(?<=[a-z]-)\u00df(?![a-z])|(?<=[A-Z])\u00df(?![^\W\d_])")
+
+
+def plain_letters(text):
+    """The text with STYLED characters as plain letters and digits, and
+    a beta for each SHARP_S (used for PDF and XML text)."""
+    if text.isascii():
+        return text
+    text = STYLED.sub(lambda m: unicodedata.normalize("NFKC", m.group()), text)
+    return SHARP_S.sub("\u03b2", text)
+
+
 def _tidy(ln):
-    """A line as pdfium gives it, before lines are joined: zero-width
-    spaces (U+200B) and soft hyphens (U+00AD) left out, a soft hyphen at
-    the end a line-end break (BREAK, so the word is joined), and the
-    hyphens of HYPHENS made "-" (so a word broken at a hyphen U+2010 is
-    joined as one broken at "-")."""
+    """A line as pdfium gives it, before lines are joined: plain_letters
+    and spell_ligatures, zero-width spaces (U+200B) and soft hyphens
+    (U+00AD) left out, a soft hyphen at the end a line-end break (BREAK,
+    so the word is joined), and the hyphens of HYPHENS made "-" (so a
+    word broken at a hyphen U+2010 is joined as one broken at "-")."""
     if ln.isascii():        # most lines: nothing to do
         return ln
-    ln = spell_ligatures(ln.replace("\u200b", ""))
+    ln = spell_ligatures(plain_letters(ln.replace("\u200b", "")))
     if ln.endswith("\u00ad"):
         ln = ln[:-1] + BREAK
     return ln.replace("\u00ad", "").translate(HYPHENS)
@@ -247,7 +265,7 @@ class Vocabulary:
     is part of the word."""
 
     def __init__(self, pages):
-        text = spell_ligatures("\n".join(pages))
+        text = spell_ligatures(plain_letters("\n".join(pages)))
         clean = re.sub(r"\S*" + BREAK + r"\S*", " ", text)  # drop broken words
         clean = re.sub(r"\S*-\s*[\r\n]+\S*", " ", clean)     # and words broken by a plain hyphen
         self.hyphenated = set()
@@ -305,6 +323,18 @@ def resolve_breaks(line, vocab):
 # an award or trial number ("NIH R01HL000001"), or thanks to a funder over two
 # lines: not a heading (is_heading)
 AWARD = re.compile(r"\b[A-Z][A-Z\d]{0,4}\d{5,}\b|\b\d{7,}\b|\backnowledges?\b")
+
+
+# A first word that is written so everywhere ("mTOR", "dsDNA"), in a line
+# of three words or more (not a formula or a unit)
+NAME_START = re.compile(r"[a-z]{1,3}[A-Z][\w-]*\s")
+
+
+def small_start(line):
+    """Whether a line starts with a small letter that no heading starts
+    with ("mTOR inhibition reduces ..." may be one)."""
+    return line[:1].islower() and not (
+        NAME_START.match(line) and len(re.findall(r"[^\W\d_]{3,}", line)) >= 3)
 
 
 def is_heading(line, next_line):
@@ -810,8 +840,9 @@ def in_small_print(style):
 def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
     """The part after a heading that does not start the reference list
     and is not a numbered list item."""
-    if page == 1 and ABSTRACT_TITLE.match(unspace_heading(title)):
-        # also when pdfium gives the column with the introduction first
+    if (page == 1 or part == "unknown") and ABSTRACT_TITLE.match(unspace_heading(title)):
+        # also when pdfium gives the column with the introduction first;
+        # after page 1 where a title page stands before it
         return "abstract"
     named = common_part(title)
     if (not (new_top and numbered) and named in BODY_PARTS
@@ -1169,7 +1200,7 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                                                   i >= last_refs or part in ENDED_PARTS))
             if (not heading and (flat_styles[i].get("wrapped")
                                  or in_heading_look(line, flat_styles[i], looks))
-                    and page > 1 and line[:1].isalnum() and not line[:1].islower()
+                    and page > 1 and line[:1].isalnum() and not small_start(line)
                     and sum(ch.isalpha() for ch in line) > 2 and not CAPTION.match(line)
                     and not REFERENCE_TITLES.match(unspace_heading(line))
                     and not (FINISHED.search(line) and len(line) > HEADING_LENGTH)):
@@ -1182,6 +1213,13 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                     and len(line.split()) > 1 and not CAPTION.match(line)
                     and text_follows(flat, flat_styles, i)):
                 heading = True      # a run-in heading that fills its line
+            if (not heading and page > 1 and refs_page is None and part in BODY_PARTS | {"other"}
+                    and flat_styles[i].get("run_in") and flat_styles[i]["styled"]
+                    and (not buffer or ENDS_SENTENCE.search(buffer)) and line[:1].isupper()
+                    and not CAPTION.match(line) and not AWARD.search(line)
+                    and (run_in_next(next_line) or "")[:1].isupper()
+                    and sum(same_style(flat_styles[i]["key"], k) for k in run_in_keys) >= 3):
+                heading = True      # a run-in heading too long for is_heading, set as two others
             if (not heading and page > 1 and refs_page is None
                     and (not buffer or ENDS_SENTENCE.search(buffer))
                     and stands_alone(flat, flat_styles, i)):
@@ -2139,7 +2177,7 @@ def heading_goes_on(prev, prev_st, flat, styles, k, looks):
     m = NUMBERED.match(prev)
     if (not (st["styled"] and prev_st["styled"] and same_style(st["key"], prev_st["key"]))
             or prev_st.get("run_in") or prev_st.get("rest") or st.get("rest") or prev_st.get("sideways")
-            or not prev[:1].isalnum() or prev[:1].islower()
+            or not prev[:1].isalnum() or small_start(prev)
             or NUMBERED.match(line) or LETTERED.match(line) or CAPTION.match(line) or CAPTION.match(prev)
             or common_part(m.group("title") if m else prev)
             # "II. FRAMEWORK" over "Rationale"; but "... in cells with" / "PRRSV"
@@ -2181,7 +2219,7 @@ def joinable(prev, prev_st, line, st):
     """What every join of two lines of a heading asks: no run-in heading,
     no finished sentence, no line that starts a heading of its own."""
     return not (any(s.get(n) for s in (prev_st, st) for n in ("run_in", "rest", "sideways"))
-                or prev.endswith((BREAK, "-", ":", ",")) or not prev[:1].isalnum() or prev[:1].islower() or FINISHED.search(prev)
+                or prev.endswith((BREAK, "-", ":", ",")) or not prev[:1].isalnum() or small_start(prev) or FINISHED.search(prev)
                 or CAPTION.match(prev) or CAPTION.match(line) or NUMBERED.match(line) or LETTERED.match(line)
                 or heading_part(prev) or heading_part(line) or len(prev) + len(line) >= LONG_HEADING
                 or line.endswith((",", ";")))

@@ -7,7 +7,10 @@ checked.
   fetch_aws.py (PMC AWS bucket, all files of an article), media_text.py
   (figures by OCR, supplements; for checking only; the readers are those
   of src/supplements.py), order_frame.py
-  (fixed random order per year), make_screening.py (with automatic
+  (fixed random order per year), draw_years.py (a random sample of open
+  access papers for each year, with quotas by JATS article type, their XML
+  and PDF, weights, sha256 and a log; for pdf_xml_report.py),
+  make_screening.py (with automatic
   exclusion rules that only exclude), make_fulltext_screening.py
   (full screening, or `--light`: the light full-text check of a whole
   frame, two questions; column
@@ -79,7 +82,13 @@ checked.
   the program that made each PDF with --pdf-group PDF_FOLDER
   creator|producer (not both; a PDF pdfium cannot open is grouped as
   "(unreadable)"); the summary also gives Methods, Results and back-matter
-  recall and precision pooled over words). ppi_coverage.py (on a sample where every paper has a reference value, plays out many
+  recall and precision pooled over words). pdf_xml_report.py (the
+  measures of both scripts and the items for a sample, by year,
+  publisher, article type, tagged PDF and journals the rules were written
+  with, weighted, with 95% intervals by papers and by journals; a PDF
+  that cannot be read counts as nothing found; formulas in its
+  docstring). speed.py (seconds per paper and page on one core, with the
+  computer and the versions). ppi_coverage.py (on a sample where every paper has a reference value, plays out many
   studies that judge n random papers and reports the coverage and width
   of the PPI++ interval and of the judged sample's own interval, the
   bias and the width ratio, per item and n; from a batch table and a

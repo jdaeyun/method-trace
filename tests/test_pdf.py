@@ -1328,6 +1328,17 @@ check("ligatures given as private characters",
       == "significant conflicts, software, financial"
       and spell_ligatures("12 \ue103 34") == "12 \ue103 34")
 
+from pdf_text import _tidy  # noqa: E402
+check("joined letters and mathematical letters are read as plain ones",
+      [_tidy(x) for x in ("the \ufb01rst di\ufb00erent wards, a\ufb04icted", "\U0001d6d8\u00b2 (df)", "\U0001d45d < \U0001d7ce.05",
+                          "\u210e and x\u00b2 at 5 \u00b5m")]
+      == ["the first different wards, afflicted", "\u03c7\u00b2 (df)", "p < 0.05", "h and x\u00b2 at 5 \u00b5m"])
+check("a sharp s in place of a beta",
+      [_tidy(x) for x in ("TGF-\u00df1 and IL-1\u00df", "A\u00df42/A\u00df40", "the \u00df-cells", "Amyloid-\u00df rose", "(\u00df = 0.2)")]
+      == ["TGF-\u03b21 and IL-1\u03b2", "A\u03b242/A\u03b240", "the \u03b2-cells", "Amyloid-\u03b2 rose", "(\u03b2 = 0.2)"])
+GERMAN = ["Hafenstra\u00dfe 7", "O. Wei\u00df", "Gro\u00df-Neudorf", "au-\u00dferdem", "GRO\u00dfE H\u00c4USER"]
+check("... not in German words and names", [_tidy(x) for x in GERMAN] == GERMAN, [_tidy(x) for x in GERMAN])
+
 # A page turned sideways given as one line, and a line-end hyphen after
 # which the text goes on in a table's caption elsewhere on the page
 from pdf_layout import (Line, caption_end, caption_label, is_caption,  # noqa: E402
@@ -1707,6 +1718,56 @@ check("a dash ends a heading at the start of a line, before the stop of an initi
       [(r["part"], r["sentence"]) for r in _rows if r["is_heading"]][-2:]
       == [("back_matter", "Acknowledgments\u2014"), ("back_matter", "Author contributions\u2014")],
       [(r["part"], r["sentence"]) for r in _rows if r["is_heading"]])
+
+LONG_HEAD = "Reading of the letters that children sent home from the camps:"      # 62 characters, 11 words
+
+
+def long_run_in(*others, start="Methods", head=LONG_HEAD, before=BODY):
+    """The headings of a page with run-in headings: others, then a long one."""
+    y, lines = 732, []
+    for h in others + (head,):
+        lines += [run_in(72, y, h, " The people read them to us.")] + [("text", 72, y - 14 * k, 10, t) for k, t in enumerate(before, 1)]
+        y -= 14 * (len(before) + 1)
+    rows = read(page(("Introduction", 12, "bold"), _text), page((start, 12, "bold"), (BODY[1], 10)) + lines)
+    return [r["sentence"] for r in rows if r["is_heading"]][2:]
+
+
+TWO = ("Reading rooms:", "Days and hours:")
+check("a long heading at the start of a paragraph is a heading, set as two others of the paper",
+      long_run_in(*TWO) == [*TWO, LONG_HEAD], long_run_in(*TWO))
+check("... not with one other, or in the back matter",
+      [long_run_in(TWO[0]), long_run_in("Funding:", "Data availability:", start="Acknowledgements")]
+      == [[TWO[0]], ["Funding:", "Data availability:"]],
+      [long_run_in(TWO[0]), long_run_in("Funding:", "Data availability:", start="Acknowledgements")])
+check("... or where the line before did not end its sentence",
+      long_run_in(*TWO, before=BODY[:1]) == [TWO[0]], long_run_in(*TWO, before=BODY[:1]))
+
+
+def small_heads(*heads):
+    """Which of these bold lines over a text are headings, in a paper
+    whose part headings look the same."""
+    blocks = [b for h in heads for b in ((h, 10.5, "bold"), (BODY, 10))]
+    rows = read(page(("Introduction", 10.5, "bold"), _text), page(("Results", 10.5, "bold"), (BODY, 10), *blocks))
+    return [r["sentence"] for r in rows if r["is_heading"]][2:]
+
+
+check("a heading may start with a name such as mTOR",
+      small_heads("mTOR use in the two towns", "dsDNA of the old letters") == ["mTOR use in the two towns", "dsDNA of the old letters"],
+      small_heads("mTOR use in the two towns", "dsDNA of the old letters"))
+check("... not with a formula, a unit or a small word",
+      small_heads("yE x dE + uOAR", "mL/mg of water in the town", "of the people in the town") == [],
+      small_heads("yE x dE + uOAR", "mL/mg of water in the town", "of the people in the town"))
+_abstract = [run_in(72, 732, "Methods:", " We asked the people of the town."), ("text", 72, 718, 10, "They read at home."),
+             run_in(72, 704, "Results:", " Most of them read at home.")]
+_title = page(("Reading in a made-up town", 16), ("A. Reader and B. Writer", 10))
+_rows = read(_title, page(("Abstract:", 12, "bold")) + _abstract, page(("Introduction", 12, "bold"), _text),
+             page(("Methods", 12, "bold"), _text))
+check("an abstract after a title page, with a colon in its heading",
+      [r["part"] for r in _rows if r["page"] == 2] == ["abstract"] * sum(r["page"] == 2 for r in _rows)
+      and parts(_rows)["Introduction"] == "introduction", [(r["page"], r["part"], r["sentence"][:30]) for r in _rows])
+_rows = read(page(("Introduction", 12, "bold"), _text), page(("Abstract:", 12, "bold"), _text, ("Methods", 12, "bold"), _text))
+check("... not inside the paper", "Abstract:" in parts(_rows) and not any(r["part"] == "abstract" for r in _rows),
+      [(r["page"], r["part"], r["sentence"][:30]) for r in _rows])
 
 import pdf_layout  # noqa: E402
 

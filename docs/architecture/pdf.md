@@ -503,6 +503,18 @@ unknown before the first heading that sets a part (see `section_part`):
 - Part names after a number that does not fit the count ("7.
   Discussion") or a Roman number ("IV. Discussion") are headings too
   (`COUNTED`).
+- Lines set like headings that are none (`no_heading`); each becomes a
+  row of its own, without a section. By what they say: an ORCID, web or
+  e-mail address (`ADDRESS`), and the dates of the paper (`DATE_LINE`:
+  "Received 12 December 2022"; the word needs a digit and a year or a
+  month after it). In a section of the back matter named abbreviations,
+  nomenclature or glossary: a short form with its meaning ("HSL
+  homoserine lactone"). On page 1 before any part: everything above the
+  heading of the abstract or the introduction (`title_page_end`: title,
+  authors, article kind), except names of parts and numbered headings.
+  When page 1 has neither heading, nothing is taken away. Limit: in a
+  paper whose text starts in front of its abstract, the headings in
+  between are lost (rare in the development papers).
 - The PDF's outline (bookmarks, `outline_titles`), when it has
   one: a line equal to an outline title (letters and digits), on
   that title's page if known, and not in the running-text style, is

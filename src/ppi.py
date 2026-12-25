@@ -3,8 +3,8 @@ prediction-powered inference (PPI++), and the input for design-based
 supervised learning (DSL). Used by src/make_map.py; standard library only.
 
 PPI (Angelopoulos et al. 2023, Science; PPI++, Angelopoulos, Duchi and
-Zrnic 2023): the share of papers that report an item is estimated from
-the tool's values on the papers nobody judged (U, N papers) and the
+Zrnic 2026, Annals of Applied Statistics): the share of papers that
+report an item is estimated from the tool's values on the papers nobody judged (U, N papers) and the
 reference values of a random sample of papers (L, n papers) where the
 tool's values are known too:
 

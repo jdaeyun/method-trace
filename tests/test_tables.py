@@ -528,9 +528,9 @@ with tempfile.TemporaryDirectory() as tmp:
     make_layout_pdf(pdf, [page_a, page_b])
     found = []
     extract_sentences(pdf, tables=found, pdf_reading={"captionless_tables": True})
-    heads = sorted({c["row"] for t in found for c in t["cells"] if c["role"] == "header"})
+    heads = [c["text"] for t in found for c in t["cells"] if c["role"] == "header"]
     check("captionless table: bold header rows read (the text page is passed on)",
-          heads == [1, 2], [(c["row"], c["role"], c["text"]) for t in found for c in t["cells"]])
+          heads == ["Code", "Count (n)", "Kept (yes/no)"], [(c["row"], c["role"], c["text"]) for t in found for c in t["cells"]])
 
 wild = [dict(left=0, right=5, text="a"), dict(left=1e8, right=1e8 + 5, text="b")]
 check("absurd positions: one column, no huge list",
@@ -1334,6 +1334,90 @@ check("a part heading between the rules of a table without a caption stays a hea
       [r["part"] for r in _rows if r["is_heading"] and r["sentence"] == "Discussion"] == ["discussion"]
       and [c["text"] for c in _tables[0]["cells"] if c["col"] == 1] == ["Code"] + [row[0] for row in _codes],
       ([(r["part"], r["sentence"][:40]) for r in _rows], _tables))
+
+
+# The rest of a heading, of a label or of a value in the next line
+def laid_out(*lines, xs=(50, 200, 300, 400, 500, 600), step=12, over=0, **more):
+    """Rows of texts of a table; a line = its texts from left to right (""
+    for none), step points under the one before, the first one over points
+    further up."""
+    out = [piece(text, x, 700 - step * n + over * (n == 0)) for n, line in enumerate(lines)
+           for text, x in zip(line, xs) if text]
+    cells = grid(build(out, **more))
+    return [(cells[r, 1]["role"] if (r, 1) in cells else "", *(cells[r, c]["text"] if (r, c) in cells else ""
+             for c in range(1, max(c for _, c in cells) + 1))) for r in range(1, max(r for r, _ in cells) + 1)]
+
+
+_wards = [(f"Ward {k}", f"{k}.1", f"{k}.5") for k in range(1, 6)]
+_bold = [dict(piece(text, x, y), bold=y > 685) for n, line in enumerate(
+    [("Place", "Tea", "Milk"), ("", "(n = 45)", "(n = 44)")] + _wards)
+    for text, x in zip(line, (50, 200, 300)) if text for y in [700 - 12 * n]]
+_heads = [(c["row"], c["text"]) for c in build(_bold) if c["role"] == "header"]
+check("a heading that goes on in the next line is one cell",
+      _heads == [(1, "Place"), (1, "Tea (n = 45)"), (1, "Milk (n = 44)")], _heads)
+check("... and the rows under it move up", [c["row"] for c in build(_bold) if c["text"].startswith("Ward")] == [2, 3, 4, 5, 6])
+_over = [("Tea", 200, 700), ("Kept", 400, 700), ("(all)", 200, 688), ("(some)", 300, 688), ("(n)", 400, 688)]
+_over = [dict(piece(*item), bold=True) for item in _over] + [
+    dict(piece(text, x, 676 - 12 * n), bold=False) for n, (name, a, b) in enumerate(_wards)
+    for text, x in ((name, 50), (a, 200), (b, 300), (a, 400))]
+_over[0] = dict(_over[0], right=330)
+_heads = [(c["row"], c["text"]) for c in build(_over) if c["role"] == "header"]
+check("... not under a heading over two columns", (2, "(all)") in _heads and (2, "(some)") in _heads, _heads)
+_far = [dict(p, bottom=p["bottom"] + 6, top=p["top"] + 6) if p["bottom"] == 700 else p for p in _bold]
+_heads = [(c["row"], c["text"]) for c in build(_far, rules=[(686, 1.0)]) if c["role"] == "header"]
+check("... not when it stands further below",
+      (2, "(n = 45)") in _heads, _heads)
+_names = [dict(p, text={"(n = 45)": "Mean", "(n = 44)": "Total"}.get(p["text"], p["text"])) for p in _bold]
+_heads = [(c["row"], c["text"]) for c in build(_names) if c["role"] == "header"]
+check("... nor when the lower line has names of its own",
+      (2, "Mean") in _heads and (2, "Total") in _heads, _heads)
+
+_head = ("Name", "Tea", "Milk")
+_got = laid_out(_head, ("Age, median", "41", "42"), ("(IQR)", "", ""), *_wards, rules=[(697, 1.0)])
+check("a label that is a bracket goes on with the label above it",
+      _got[1] == ("body", "Age, median (IQR)", "41", "42") and _got[2][1] == "Ward 1", _got)
+_got = laid_out(_head, ("Model 1", "", ""), ("(Constant)", "41", "42"), *_wards, rules=[(697, 1.0)])
+check("... not with the name of a group of rows",
+      _got[1][1] == "Model 1" and _got[2] == ("body", "(Constant)", "41", "42"), _got)
+_got = laid_out(_head, ("Sex (all)", "41", "42"), ("(first visit)", "", ""), *_wards, rules=[(697, 1.0)])
+check("... nor under a label that ends with a bracket", _got[1][1:] == ("Sex (all)", "41", "42"), _got)
+
+_got = laid_out(_head, *_wards[:3], ("Average Score", "20.6 \u00b1", "28.1 \u00b1 1.5"), ("Of Six Halls", "13.2", ""),
+                *_wards[3:], rules=[(697, 1.0)])
+check("a value under an open plus-minus sign goes on with it, also beside the rest of a label",
+      _got[4] == ("body", "Average Score Of Six Halls", "20.6 \u00b1 13.2", "28.1 \u00b1 1.5")
+      and _got[5][1] == "Ward 4", _got)
+_got = laid_out(_head, *_wards[:3], ("Average Score", "20.6", "28.1 \u00b1 1.5"), ("Of Six Halls", "13.2", ""),
+                *_wards[3:], rules=[(697, 1.0)])
+check("... not under a whole value", _got[4][2] == "20.6" and _got[5][2] == "13.2", _got)
+
+# Lines with fewer and fewer values: seven in the first, two in the last ones
+_groups = [("Age", "Young", "21 (4%)", "32 (6%)", "0.31", "1.4", "0.7", "2.8", "0.02"),
+           ("", "Old", "22 (5%)", "33 (7%)", "0.32", "1.5", "0.8", "", ""),
+           ("Weight", "Low", "23 (5%)", "34 (7%)", "0.33", "", "", "", ""),
+           ("", "Middle", "24 (5%)", "35 (7%)", "", "", "", "", ""),
+           ("", "High", "25 (6%)", "36 (8%)", "", "", "", "", ""),
+           ("Work", "None", "26 (6%)", "37 (8%)", "0.34", "1.6", "0.9", "2.9", "0.03"),
+           ("", "Full", "27 (6%)", "38 (8%)", "0.35", "1.7", "1.0", "3.0", "0.04")]
+_got = laid_out(("Name", "Kind", "Tea", "Milk", "P", "OR", "Low", "High", "Q"), *_groups,
+                xs=(50, 120, 190, 260, 330, 390, 450, 510, 570), over=12, rules=[(705, 1.0)])
+check("rows with fewer values than others are rows too", [row[1:] for row in _got[1:]] == _groups, _got)
+
+_list = [("Sex", ""), ("Men", "37"), ("Women", "28"), ("Age", ""), ("Median", "56.5"), ("Mean", "57.1"), ("Weight", ""), ("Median", "61")]
+_got = laid_out(("Name", "People"), *_list, over=12, rules=[(705, 1.0)])
+check("two columns: names of groups and rows of one value each are rows", [row[1:] for row in _got[1:]] == _list, _got)
+
+_got = laid_out(("Name", "Tea", "Milk"), ("Sex, female", "91 (80%)", "110 (91%)"), *_wards, rules=[(685, 1.0)])
+check("a line of values with its own label is no heading, also over the rule",
+      _got[0][1:] == ("Name", "Tea", "Milk") and _got[1] == ("body", "Sex, female", "91 (80%)", "110 (91%)"), _got)
+_got = laid_out(("", "1st year", "2nd year"), ("Score", "2019", "2020"), *_wards, rules=[(685, 1.0)])
+check("... nor when the lines above it leave its own column without a name",
+      _got[1] == ("header", "Score", "2019", "2020"), _got)
+_got = laid_out(("Rank", "Tea", "Milk"), ("1", "2019", "2020"), *_wards, rules=[(685, 1.0)])
+check("... or its label is a number", _got[1] == ("header", "1", "2019", "2020"), _got)
+_got = laid_out(("Name", "Tea", "Milk"), ("(unit)", "n = 45 (all)", "n = 44 (all)"), *_wards, rules=[(685, 1.0)])
+check("... but group sizes are", [row[0] for row in _got[:2]] == ["header", "body"]
+      and _got[0][1:] == ("Name (unit)", "Tea n = 45 (all)", "Milk n = 44 (all)"), _got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -7,6 +7,23 @@ versions.
 
 ## Unreleased
 
+- PDF reading: fewer lines are taken for headings that are none. An ORCID,
+  web or e-mail address, the dates of the paper ("Received 12 December
+  2022"), an entry of a list of abbreviations, and the title, authors and
+  article kind above the abstract on page 1 are now rows of their own
+  without a section. No item answer changed on the development papers.
+  (December 2026)
+- PDF tables: a heading that goes on in the next line ("Control" / "(n =
+  45)") is one header cell; a label that is only a bracket ("(IQR)") and a
+  value under an open "±" go on with the row above; rows with few values
+  under a row with many are no longer joined, nor are the rows of a list of
+  two columns; and a first row of data above the rule under the header is no
+  longer part of the header. (December 2026)
+- docs/statistics.md: what a tool that agrees little with the reference
+  costs (after Mani et al. 2026, with a simulation), and a Bayesian
+  estimate that was tried and left out (Kim & Steele 2026). PPI++ is
+  cited as published in The Annals of Applied Statistics. No formula
+  changed. (December 2026)
 - New page docs/pdf_tools.md: MethodTrace 0.3.0, GROBID, Docling and plain
   text on 200 of the papers of docs/pdf_vs_xml.md, with the time per
   paper and which tool suits which work. New script

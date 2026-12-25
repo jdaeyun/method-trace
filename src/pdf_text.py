@@ -1090,6 +1090,35 @@ def stands_alone(flat, styles, i):
                 and not (i and same_style(st["key"], styles[i - 1]["key"])))
 
 
+# Lines that are set like headings but never are: an address ("Jian Zhu
+# https://orcid.org/..."), the dates of the paper ("Received 12 December
+# 2022") and, by its section, an entry of a list of abbreviations
+ADDRESS = re.compile(r"\borcid\.org|https?:|\bwww\.|[\w.-]+@ ?[\w-]+\.[a-z]|^\W*e-?mail\b", re.I)
+DATE_LINE = re.compile(r"(?:received|accepted|revised|published|submitted|first published|available online|epub)\b"
+                       r"(?=.*\d).*\b(?:(?:19|20)\d\d|(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*)\b", re.I)
+SHORT_FORMS_TITLE = re.compile(r"\b(?:abbreviations?|acronyms?|nomenclature|glossary)\b", re.I)
+
+
+def title_page_end(flat):
+    """The line of page 1 with the heading of the abstract or of the
+    introduction: what stands before it is the title page (title, authors,
+    addresses, dates). 0 without one."""
+    return next((i for i, (page, line) in enumerate(flat)
+                 if page == 1 and common_part(line.rstrip(".:\u2014 ")) in ("abstract", "introduction")), 0)
+
+
+def no_heading(line, title, part, section, on_title_page):
+    """Whether a line that is set like a heading is none by what it says or
+    where it stands."""
+    known = common_part(title.rstrip(".:\u2014 "))
+    if ADDRESS.search(line) or DATE_LINE.match(line):
+        return True
+    if part == "back_matter" and SHORT_FORMS_TITLE.search(section) and not known:
+        # "HSL homoserine lactone"
+        return bool(SHORT_FORM.match(line) and re.search(r"[a-z]{3}", line.split(None, 1)[1]))
+    return on_title_page and part == "unknown" and not known
+
+
 def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline, heading_numbers):
     """The sentences and headings of the paper's lines, with their part and
     section."""
@@ -1125,6 +1154,7 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
     aside = None
     abstract_sizes = []     # the letter sizes of the lines of the abstract
     short_forms = False  # inside a list of abbreviations on page 1
+    title_page = title_page_end(flat)
     block = None  # page 1 before any part: (letter size, running-text size) of the buffer
 
     def flush():
@@ -1140,6 +1170,7 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
 
     for i, (page, line) in enumerate(flat):
         next_line = flat[i + 1][1] if i + 1 < len(flat) else None
+        alone = False       # a line set like a heading that is none: a row of its own
         if in_references:
             sideways = flat_styles[i].get("sideways")
             statement = None if sideways else back_matter_after_references(line)
@@ -1234,6 +1265,10 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                 heading = True      # a question on a line of its own, set apart from the text
             if short_forms and flat_styles[i].get("styled") is False and SHORT_FORM.match(line):
                 heading = False     # "CFD Computational fluid dynamics"
+            if heading and not is_refs and no_heading(line, numbered[1] if numbered else line, part, section,
+                                                      i < title_page and not numbered):
+                heading, alone = False, True
+                flush()
             if heading and flat_styles[i].get("run_in") and not is_refs:
                 # A run-in heading ("Data sources. We searched ...")
                 # names a subsection; it starts no part (a structured
@@ -1427,6 +1462,8 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                 buffer += " "
             marks.append((len(buffer), page))
             buffer += line
+        if alone:
+            flush()
     flush()
     return out
 

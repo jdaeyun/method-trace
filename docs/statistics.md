@@ -70,7 +70,7 @@ In `src/ppi.py`, the exact endpoints $`0`$ (when $`k = 0`$) and $`1`$ (when $`k 
 Code: `src/ppi.py` (`ppi_mean`, `ppi_stratified`, `ppi_difference`, `ppi_pair`, `dsl_rows`), `src/make_map.py` (`ppi_rates`, `ppi_differences`, `ppi_cooccurrence`, `strata_of`).
 
 ### Standard PPI++ estimator (`ppi_mean`)
-Given a random sample of $`n`$ hand-judged readable papers $`L = \{(y_i, f_i)\}_{i=1}^n`$ (reference $`y_i \in \{0,1\}`$, tool $`f_i \in \{0,1\}`$) and $`N`$ unjudged readable papers $`U = \{f_j\}_{j=1}^N`$ from the same corpus, the PPI++ estimator (Angelopoulos, Duchi & Zrnic, 2023/2024) is:
+Given a random sample of $`n`$ hand-judged readable papers $`L = \{(y_i, f_i)\}_{i=1}^n`$ (reference $`y_i \in \{0,1\}`$, tool $`f_i \in \{0,1\}`$) and $`N`$ unjudged readable papers $`U = \{f_j\}_{j=1}^N`$ from the same corpus, the PPI++ estimator (Angelopoulos, Duchi & Zrnic, 2026) is:
 
 ```math
 \hat{\theta} = \hat{\lambda}\,\bar{f}_U + \frac{1}{n}\sum_{i \in L}(y_i - \hat{\lambda} f_i)
@@ -136,6 +136,38 @@ Although $`\hat{\theta}`$ is strictly unbiased for any *fixed* $`\lambda`$, esti
 - Even when $`0 < \sum y_i < n`$, correlation between $`\hat{\lambda}`$ and $`(\bar{f}_U - \bar{f}_L)`$ produces a small negative bias for rare items ($`\pi < 0.5`$), a symmetric positive bias for near-universal items ($`\pi > 0.5`$), and near-zero bias around $`\pi \approx 0.5`$.
 
 In the coverage simulation ([ppi_coverage.md](ppi_coverage.md)), this bias is roughly $`\pm 0.015`$ at $`n = 25`$, halves each time $`n`$ doubles, and is $`\le 0.005`$ from $`n = 100`$.
+
+### A tool that agrees little with the reference
+That PPI++ is never less efficient than the judged sample alone holds for large $`n`$. With few judged papers, $`\hat{\lambda}`$ is itself uncertain, and that costs more than a weak tool gives back. For normal data and many unjudged papers, PPI++ (with $`\hat{\lambda}`$ from the same sample, as here) has the smaller variance only if the correlation $`\rho`$ of tool and reference satisfies (Mani et al., 2026, Corollary 4.1)
+
+```math
+|\rho| > \frac{1}{\sqrt{n - 2}},
+```
+
+that is 0.14 for $`n = 50`$ and 0.07 for $`n = 200`$. Their second point is that an interval which takes $`\hat{\lambda}`$ as known is always narrower than that of the sample alone, also when it should be wider.
+
+For 0/1 values the limit is only a rough guide. A simulation with `ppi_mean` (168 settings: rates 0.05 to 0.9; six tools, from $`Se = 0.95`$, $`Sp = 0.98`$ to one that is right no more often than chance; $`n`$ 25 to 200, $`N = 2000`$; 2,500 samples each) gives, against the judged sample alone:
+
+| $`\lvert\rho\rvert\sqrt{n - 2}`$ | Settings | Mean squared error, median ratio (lowest to highest) | Mean width, ratio | Lowest coverage of the 95% interval |
+|---|---|---|---|---|
+| under 0.5 | 46 | 1.01 (0.97 to 1.04) | 0.99 | 0.950 |
+| 0.5 to 1 | 26 | 1.00 (0.99 to 1.02) | 0.99 | 0.953 |
+| 1 to 2 | 14 | 0.99 (0.90 to 1.00) | 0.99 | 0.950 |
+| 2 to 4 | 24 | 0.78 (0.46 to 0.93) | 0.88 | 0.956 |
+| 4 or more | 58 | 0.48 (0.15 to 0.93) | 0.73 | 0.947 |
+
+So a tool with almost no agreement costs at most a few percent here: $`\hat{\lambda}`$ is kept at 0 or above, and the term $`2/n^2`$ makes up for the interval being too narrow. The output therefore has no warning of its own. A `lambda` near 0 and a `gain` near 1 show that the tool added nothing for this item.
+
+### Tried and left out: a Bayesian estimate from the 2 x 2 table
+Kim & Steele (2026) write the rate as $`\theta = \Pr(f = 1)\Pr(y = 1 \mid f = 1) + \Pr(f = 0)\Pr(y = 1 \mid f = 0)`$, give each of the three shares a Beta distribution and draw from them. It is simple and was tried in place of the interval above, with 1,500 draws, in 120 settings (rates 0.02 to 0.9; four tools; $`n`$ 10 to 200; 600 samples each, so a coverage is known to about $`\pm 0.02`$):
+
+| | Mean width, against `ppi_mean` | Coverage under 0.93 | Lowest coverage |
+|---|---|---|---|
+| `ppi_mean` | 1 | in 0 of 120 | 0.940 |
+| Beta(1, 1) priors | 0.93 | in 35 | 0.50 (rate 0.02, $`n = 10`$) |
+| Beta(0.5, 0.5) priors | 0.86 | in 8 | 0.84 (rate 0.02, $`n = 10`$) |
+
+The narrower intervals miss the rate of rare items when few papers are judged, since the prior pulls it towards a half; with Beta(0.5, 0.5) priors and 50 papers or more, coverage was 0.93 or higher. It also needs random draws, and strata, clusters and pairs of items would each need a model of their own. So it is not used.
 
 ### Stratified PPI (`ppi_stratified`, `--strata`)
 When judged papers were sampled independently within strata $`h = 1, \dots, H`$ (for example, equal numbers per publication year) with different sampling fractions, pooling them in `ppi_mean` would weight each stratum by its judged share rather than its corpus share. With `--strata COLUMN`:
@@ -469,9 +501,11 @@ Two exact stratified permutation checks are computed by **convolving four indepe
 
 - Agresti, A., & Min, Y. (2005). Simple improved confidence intervals for comparing matched proportions. *Statistics in Medicine*, 24(5), 729–740.
 - Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I., & Zrnic, T. (2023). Prediction-powered inference. *Science*, 382(6671), 669–674.
-- Angelopoulos, A. N., Duchi, J. C., & Zrnic, T. (2023/2024). PPI++: Efficient prediction-powered inference. *arXiv:2311.01453*.
+- Angelopoulos, A. N., Duchi, J. C., & Zrnic, T. (2026). PPI++: Efficient prediction-powered inference. *The Annals of Applied Statistics*, 20(3), 2235–2252. https://doi.org/10.1214/26-aoas2215
 - Broska, D., & Howes, M. (2026). Cluster-robust prediction-powered inference. *arXiv:2610.09601*.
 - Egami, N., Hinck, M., Stewart, B. M., & Wei, H. (2023). Using imperfect surrogates for downstream inference: Design-based supervised learning for social science applications of large language models. *Advances in Neural Information Processing Systems (NeurIPS)*, 36.
+- Kim, D., & Steele, R. J. (2026). Conjugate Bayesian chain-rule prediction-powered inference for binary prevalence estimation. *Transactions on Machine Learning Research*. https://openreview.net/forum?id=75xIeUlse6
+- Mani, P., Xu, P., Lipton, Z., & Oberst, M. (2026). No free lunch: Non-asymptotic analysis of prediction-powered inference. *Proceedings of the 43rd International Conference on Machine Learning*, PMLR 306. *arXiv:2505.20178*.
 - Newcombe, R. G. (1998). Interval estimation for the difference between independent proportions: comparison of eleven methods. *Statistics in Medicine*, 17(8), 873–890.
 - Rogan, W. J., & Gladen, B. (1978). Estimating prevalence from the results of a screening test. *American Journal of Epidemiology*, 107(1), 71–76.
 - Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association*, 22(158), 209–212.

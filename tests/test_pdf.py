@@ -286,7 +286,7 @@ check("no Methods heading anywhere: text before Results stays unknown",
       found[1].get("Two reviewers screened all records independently.") == "unknown", found[1])
 
 # v0.38: letter-spaced headings, "2 Methods", brackets with "Ltd."
-from pdf_text import common_part, numbered_heading, unspace_heading  # noqa: E402
+from pdf_text import common_part, is_heading, numbered_heading, unspace_heading  # noqa: E402
 check("letter-spaced heading joined", unspace_heading("A B S T R A C T") == "ABSTRACT"
       and common_part("R E S U L T S") == "results")
 check("'Results and findings' starts the results (stress test)",
@@ -997,6 +997,19 @@ check("nor a table column in a review whose own reference list comes later",
 for title in ("REFERENCES AND NOTES", "References:", "REFERENCES AND NOTES 1.", "REFERENCE"):
     got = parts_of([BODY_PAGE, ["Funding", "The Example Trust paid.", title, ENTRY]])
     check(f"{title}: starts the reference list", got.get("Smith J, Jones K. A ") == "references", got)
+# an award number, or thanks to a funder over two lines, is not a heading:
+# the statement stays under its own
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "awards.pdf"
+    make_pdf(path, [BODY_PAGE, ["Funding", "NIH R01HL000001", "Example Trust 12345678",
+                                "AB acknowledges the Example Trust", "Early Career Fellowship 42."]])
+    awards = [r for r in extract_sentences(path) if r["page"] == 2]
+check("award numbers and thanks to a funder are not headings",
+      [r["sentence"] for r in awards if r["is_heading"]] == ["Funding"]
+      and {(r["part"], r["section"]) for r in awards} == {("back_matter", "Funding")}, awards)
+check("a heading with a year or a gene name stays one",
+      [is_heading(s, "The next line") for s in ("Cohort of 2019", "Loss of BRCA1 in cells")]
+      == [True, True])
 got = parts_of([BODY_PAGE, ["Reference", "Number of patients in the study.", "The themes agree well."]])
 check("Reference over other text (a table column) does not",
       "references" not in got.values(), got)

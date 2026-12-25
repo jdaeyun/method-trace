@@ -100,6 +100,7 @@ A statement on competing interests, declared or denied: "none" counts
     - `\b(financial\s+)?disclosures?\s*:`
     - `\bdisclosures?\s+(statement|of\s+(potential\s+)?interests?)\b`
     - `\b(no|any)\s+(relevant\s+)?(financial\s+)?disclosures?\b`
+    - `\binstitutions?\s+of\s+(one\s+or\s+more\s+of\s+)?the\s+authors?\b[^.]{0,120}\b(has|have)\s+received\b[^.]{0,80}\b(funding|grants?|support|payments?|benefits?)\b`
 - Negation: not checked (the negation is part of the item).
 
 **Competing interests section**: the text of a section titled so ("Competing interests: None.")
@@ -141,8 +142,10 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b`
     - `\bunfunded\b`
     - `\bself-funded\b`
-    - `\bopen[\s-]+access\s+(funding|publication|fees?)\b`
-    - `\barticle\s+processing\s+charges?\b`
+    - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\bopen[\s-]+access\s+(funding|publication|fees?)\b`
+    - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\barticle\s+processing\s+charges?\b`
+    - `\bwithout\s+the\s+receipt\s+of\b`
+    - `\bsupported\s+by\s+(using|the\s+use\s+of)\b`
 - Never in a section whose title has:
   - Any of:
     - `\b(competing|conflicts?|conflicting|dualit(y|ies))\b`
@@ -154,17 +157,16 @@ The work received funding: a funder, a grant, support from the authors' institut
 **Study funded by**: the study itself as the subject: counted in every part (a funding statement printed at the end of the discussion)
 
 - Matches (case ignored):
-  - `\b(this|the\s+present|our)\s+(work|study|research|project|trial|review|analysis)\s+(was|is|has\s+been)\s+((in\s+part|partly|partially|financially|jointly)\s+)?(supported|funded|sponsored|financed)\s+((in\s+part|partly|partially)\s+)?(by|through|from|under)\b`
+  - Any of:
+    - `\b(this|the\s+present|our)\s+(work|study|research|project|trial|review|analysis)\s+(was|is|has\s+been)\s+((in\s+part|partly|partially|financially|jointly)\s+)?(supported|funded|sponsored|financed)\s+((in\s+part|partly|partially)\s+)?(by|through|from|under)\b`
+    - `\b(financial|research|funding)\s+support\s+for\s+(the|this|our)\s+[^.]{0,60}\b(was|is|were)\s+(provided|supplied|received|obtained|given)\s+(by|from)\b`
+    - `(?-i:\b[A-Z]\.\s?(-?[A-Z]\.\s?-?){1,3})\s*(was|is|were|are)\s+((in\s+part|partly|partially|financially)\s+)?(funded|supported)\s+by\b(?=(?:[^.]|\b\w\.){0,150}\b(grants?|funds?|foundation|council|ministry|agency|fellowships?|awards?|trust|scholarships?|NIH|NSF|NSFC|ERC|NIHR|commission|programm?e)\b)`
 - Not counted when the sentence has:
   - Any of:
     - `\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|financial\s+support)\b`
     - `\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared)\b`
-    - `\bopen[\s-]+access\s+(funding|publication|fees?)\b`
-- Never in a section whose title has:
-  - Any of:
-    - `\b(competing|conflicts?|conflicting|dualit(y|ies))\b`
-    - `\bdisclosures?\b`
-    - `\binterests?\b`
+    - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\bopen[\s-]+access\s+(funding|publication|fees?)\b`
+    - `\bwithout\s+the\s+receipt\s+of\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Funding acknowledged**: funding thanked for, or a funding label inside a sentence
@@ -174,16 +176,22 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\b(acknowledges?|acknowledged|acknowledging|grateful|gratitude|thanks?)\b[^.]{0,80}\b(financial\s+support|funding|financing)\s+(from|by|of|under|provided|towards|for|to)\b`
     - `\b(acknowledges?|acknowledged|thanks?|grateful\s+to)\b[^.]{0,120}\bfor\s+(providing\s+)?(the\s+)?(funding|financial\s+support)\b`
     - `\bsupported\s*,\s*in\s+part\s*,\s*by\b`
-    - `(?<!\bof\s)\b(funding|grant)(\s*/\s*support|\s+support)?\s*:\s*(?!(none|no|nil|n/?a|not|this|the\s+authors?)\b)[A-Z]`
+    - `(?<!\bof\s)\b(funding|grant)(\s*/\s*support|\s+support)?\s*:\s*(?!(none|no|nil|n/?a|not|this|the\s+authors?)\b|\S+@)[A-Z]`
     - `\bsalary\s+(is\s+|was\s+)?supported\s+by\b`
+    - `\back?nowledg(e|es|ed|ing)\s+(the\s+)?((generous|financial|funding|research|grant|partial)\s+)*support\s+(from|of|by)\b(?=(?:[^.]|\b\w\.){0,150}\b(grants?|funds?|foundation|council|ministry|agency|fellowships?|awards?|trust|scholarships?|NIH|NSF|NSFC|ERC|NIHR|commission|programm?e)\b)`
+    - `\b(acknowledges?|thanks?|grateful\s+to)\b[^.]{0,100}\bfor\s+((a|an|the|his|her|their)\s+)?(?!help|assist|advice|advis|support|comment|discuss|review|writing|manag|prepar|work)([\w-]+\s+(?<!with\s)(?<!on\s)(?<!of\s)(?<!in\s)){0,4}(grants?|fellowships?|scholarships?|studentships?)\b`
+    - `\b(acknowledges?|thanks?)\b[^.]{0,200}\bfor\s+funding\b`
+    - `\b(acknowledges?|acknowledged|thanks?|grateful\s+to)\b[^.]{0,120}\bfor\s+(providing\s+)?((the|their|its|partial|generous|kind)\s+)+(funding|financial\s+support)\b`
 - Not counted when the sentence has:
   - Any of:
     - `\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|financial\s+support)\b`
     - `\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared)\b`
     - `\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b`
     - `\bunfunded\b`
-    - `\bopen[\s-]+access\s+(funding|publication|fees?)\b`
-    - `\barticle\s+processing\s+charges?\b`
+    - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\bopen[\s-]+access\s+(funding|publication|fees?)\b`
+    - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\barticle\s+processing\s+charges?\b`
+    - `\b(?-i:APC)\s+(\w+\s+)?fund\b`
+    - `\bwithout\s+the\s+receipt\s+of\b`
 - Never in a section whose title has:
   - Any of:
     - `\b(competing|conflicts?|conflicting|dualit(y|ies))\b`
@@ -191,12 +199,14 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\binterests?\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
-**Funding section**: the text of a section titled so: the funder and award number alone
+**Funding section**: the text of a section titled so: the funder and award number alone (money to an author's institution, or an author's employer, is a competing interest, not the study's funding)
 
 - Matches (case ignored):
   - `\w`
 - Not counted when the sentence has:
   - Any of:
+    - `\binstitutions?\s+of\s+(one\s+or\s+more\s+of\s+)?the\s+authors?\b`
+    - `\bauthors?\b[^.]{0,30}\b(is|are|was|were)\s+(an?\s+)?employees?\b`
     - `\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|support|sources?)\b`
     - `\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared|receive)\b`
     - `\b(none|nil|n/?a|not\s+applicable)\.?\s*$`
@@ -204,16 +214,26 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\bunfunded\b`
     - `\bself-funded\b`
     - `\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b`
-    - `\bopen[\s-]+access\s+(funding|publication|fees?)\b`
-    - `\barticle\s+processing\s+charges?\b`
+    - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\bopen[\s-]+access\s+(funding|publication|fees?)\b`
+    - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\barticle\s+processing\s+charges?\b`
     - `\bviews\s+expressed\b`
     - `\bfunders?\s+(had|have|played)\s+no\s+role\b`
     - `^\s*https?://\S+\s*$`
     - `^\W*((research\s+)?funding(\s+(statement|information|sources?))?|financial\s+(support|disclosures?)(\s+and\s+sponsorship)?|sources?\s+of\s+(funding|support)|grant\s+(support|information))\W*$`
+    - `\bnone\s+(declared|reported|received|stated|to\s+(declare|report))\b`
+    - `^\W*(study|research|project)\s+funding\W*$`
+    - `\bwithout\s+the\s+receipt\s+of\b`
+    - `\bcreative\s*commons`
+    - `\bopen[\s-]+access\s+article\b`
+    - `\bhow\s+to\s+cite\b`
+    - `\b(redistribute|remix\w*)\b`
+    - `\bgold\s+open\s+access\b`
+    - `\bpeer\s+review\s+by\b`
 - Only in a section whose title has (not its heading line):
   - Any of:
     - `\b(funding|funders?|financial\s+(support|disclosure)|grant\s+(support|information)|sources?\s+of\s+(funding|support))\b`
     - `^\W*(grants?|sponsorship|sponsors?|support)\W*$`
+    - `^\W*financing\s+(information|statement)\W*$`
 - Never in a section whose title has:
   - Any of:
     - `\b(competing|conflicts?|conflicting|dualit(y|ies))\b`

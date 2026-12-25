@@ -101,7 +101,12 @@ decisions behind these rules are in [scope.md](scope.md).
   tool uses).
   Transparency: "Funded by" is not counted in the introduction or
   discussion (other studies' funding), while "Study funded by" ("This
-  work was supported by") counts in every part.
+  work was supported by", or an author's initials: "A.B. was funded by
+  the ... Foundation") counts in every part, and also under
+  "Disclosures". Funding of the open-access fee alone does not count; a
+  sentence that names the study's own funding beside the fee does.
+  Money to an author's institution or an author's employer is a
+  competing interest (`coi`), also under a "Funding" heading.
 - `ignore_negation: true` turns the negation check off where the
   negation is part of the item (TTE availability: "data are not
   publicly available" is a statement of availability).

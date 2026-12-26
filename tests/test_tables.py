@@ -1419,5 +1419,121 @@ _got = laid_out(("Name", "Tea", "Milk"), ("(unit)", "n = 45 (all)", "n = 44 (all
 check("... but group sizes are", [row[0] for row in _got[:2]] == ["header", "body"]
       and _got[0][1:] == ("Name (unit)", "Tea n = 45 (all)", "Milk n = 44 (all)"), _got)
 
+# Headings over several columns without a rule: by the cores of the columns.
+# Values 16 points wide at 200, 260, 320, 380 and 446: middles 208, 268, 328, 388, 454
+_at = (200, 260, 320, 380, 446)
+_quarters = [piece(f"Ward {k}", 50, 676 - 12 * k) for k in range(5)] + [
+    piece(f"{k + 1}{c}.5", x, 676 - 12 * k) for k in range(5) for c, x in enumerate(_at, 1)]
+
+
+def headings(*top, names=("Mean", "Total", "Least", "Most", "Range"), y=700, more=()):
+    """The headings of the columns with values, under a first line top: (text, middle).
+    more: pieces of a line between the two."""
+    line = [piece(text, middle - 2 * len(text), y) for text, middle in top]
+    line += [piece(text, x, 688) for text, x in zip(("Hall",) + names, (50,) + _at) if text]
+    cells = build(line + list(more) + _quarters, rules=[(686, 1.0)])
+    return [next(c["header"] for c in cells if c["text"] == f"1{k}.5") for k in range(1, 6)]
+
+
+_got = headings(("Tea", 238), ("Milk", 358))
+check("a heading in the middle between two cores stands over both columns, above their names",
+      _got == ["Tea / Mean", "Tea / Total", "Milk / Least", "Milk / Most", "Range"], _got)
+_got = headings(("Tea", 238), ("Milk", 358), y=693)
+check("... also when the lines of the header are so close that they are one row",
+      _got == ["Tea / Mean", "Tea / Total", "Milk / Least", "Milk / Most", "Range"], _got)
+_got = headings(("Tea", 268))
+check("... not one over the core of its own column", _got == ["Mean", "Tea / Total", "Least", "Most", "Range"], _got)
+_got = headings(("Tea", 240), names=("", "Total", "Least", "Most", "Range"))
+check("... nor over a column without a name", _got == ["", "Tea / Total", "Least", "Most", "Range"], _got)
+_got = headings(("Milk", 361), ("Mean", 208), ("Total", 268), ("Least", 328), ("Range", 456),
+                names=("", "", "", "Most", ""), y=693)
+check("... nor the first line of the name of one column (one cell of two lines), beside the other names",
+      _got == ["Mean", "Total", "Least", "Milk Most", "Range"], _got)
+_got = headings(("Milk", 361), names=("n",) * 5, y=712, more=[
+    piece(text, x, 700) for text, x in zip(("Mean", "Total", "Least", "Range"), (200, 260, 320, 446))])
+check("... nor one whose next line names the columns beside it but not its own",
+      _got == ["Mean / n", "Total / n", "Least / n", "Milk / n", "Range / n"], _got)
+_got = headings(("Milk", 361))
+check("the nearest middle counts", _got == ["Mean", "Milk / Total", "Milk / Least", "Milk / Most", "Milk / Range"], _got)
+_got = headings(("Tea", 238), ("Milk", 361))
+check("... but as many headings as possible get their columns",
+      _got == ["Tea / Mean", "Tea / Total", "Milk / Least", "Milk / Most", "Range"], _got)
+
+# Two columns whose gap long texts close: the values alone show it
+_few = [("Ward 4", "4.1"), ("Ward 5", "5.1"), ("Ward 6", "6.1"), ("Ward 7", "7.1"), ("Ward 10", "10.1")]
+_closed = [("Ward 8", "see the note under the table"), ("Ward 9", "see the note under the table")]
+_got = laid_out(("Name", "Tea", "Milk"), *_wards[:3], *_few, *_closed, over=12, rules=[(705, 1.0)])
+check("two columns of values are two, also when a few long texts lie over both",
+      _got[1:4] == [("body", *row) for row in _wards[:3]], _got)
+_got = laid_out(("Name", "Tea", ""), _wards[0], *_few, *_closed, over=12, rules=[(705, 1.0)])
+check("... not by the values of one line", _got[1] == ("body", "Ward 1", "1.1 1.5"), _got)
+_got = laid_out(("Name", "Tea", "Milk"), *_wards[:3], *_few, *_closed, *_closed, over=12, rules=[(705, 1.0)])
+check("... nor when more texts lie over the gap than lines have it", _got[1] == ("body", "Ward 1", "1.1 1.5"), _got)
+_shares = [(name, a, "(14.5%)") for name, a, _ in _wards[:3]]
+_got = laid_out(("Name", "Tea", ""), *_shares, *_few, *_closed, over=12, rules=[(705, 1.0)])
+check("... not a number and its share in brackets", _got[1] == ("body", "Ward 1", "1.1 (14.5%)"), _got)
+
+# Cells that go on in the next line
+_both = [(f"Ward {k}", f"{k}1 ({k}.5%)", f"{k}2 ({k}.6%)") for k in range(1, 5)]
+_got = laid_out(_head, *_both, ("Ward 5", "16", "17 (3.1%)"), ("", "(29.6%)", ""), over=12, rules=[(705, 1.0)])
+check("a share in brackets under its number is one cell with it",
+      _got[5:] == [("body", "Ward 5", "16 (29.6%)", "17 (3.1%)")], _got)
+_got = laid_out(_head, *_both, ("Ward 5", "16", "17 (3.1%)"), ("By the lake", "(29.6%)", ""), over=12, rules=[(705, 1.0)])
+check("... also beside the rest of the label", _got[5:] == [("body", "Ward 5 By the lake", "16 (29.6%)", "17 (3.1%)")], _got)
+_got = laid_out(_head, *_wards, ("Ward 6", "16", "17"), ("", "(29.6%)", ""), over=12, rules=[(705, 1.0)])
+check("... not when no cell of the column has both", _got[6][2] == "16" and _got[7][2] == "(29.6%)", _got)
+_got = laid_out(_head, *_wards, ("Ward 6", "Open on", "Daily"), ("", "weekdays only", ""), over=12, rules=[(705, 1.0)])
+check("a text that goes on with a small letter is one cell", _got[6:] == [("body", "Ward 6", "Open on weekdays only", "Daily")], _got)
+_got = laid_out(_head, *_wards, ("Ward 6", "Monday", "Daily"), ("", "Tuesday", ""), over=12, rules=[(705, 1.0)])
+check("... not one with a capital, as far below as the rows", _got[6][2] == "Monday" and _got[7][2] == "Tuesday", _got)
+_got = laid_out(_head, *_wards, ("Ward 6", "Monday", "Daily"), ("", "weekdays only", ""), step=16, over=12,
+                rules=[(705, 1.0)])
+check("... nor a line further below", _got[6][2] == "Monday" and _got[7][2] == "weekdays only", _got)
+_days = [piece(text, x, 700 + 12 * (n == 0) - 12 * n) for n, row in enumerate([_head] + _wards + [("Ward 6", "Monday", "Daily")])
+         for text, x in zip(row, (50, 200, 300))] + [piece("Tuesday", 200, 700 - 12 * 6 - 9)]
+_got = [c["text"] for c in build(_days, rules=[(705, 1.0)]) if c["col"] == 2]
+check("... but one nearer than the rows are", _got[-1] == "Monday Tuesday", _got)
+_got = laid_out(_head, *_wards, ("Ward 6", "Daily", "Daily"), ("", "mean (SD)", "mean (SD)"), over=12, rules=[(705, 1.0)])
+check("... nor the names of values", _got[6][2] == "Daily" and _got[7][2] == "mean (SD)", _got)
+_got = laid_out(_head, *_wards, ("Ward 6", "16", "Daily"), ("", "weekdays only", ""), over=12, rules=[(705, 1.0)])
+check("... nor a text under a number", _got[6][2] == "16" and _got[7][2] == "weekdays only", _got)
+
+# A list with running numbers, some of its texts over several lines
+_steps = [("1", "Open the hall"), ("2", "Set the chairs"), ("", "In two rows"), ("", "By the wall"), ("3", "Close the hall"),
+          ("4", "Count the cups"), ("", "And the plates")]
+_got = laid_out(("Step", "Task"), *_steps, step=7, over=12, rules=[(705, 1.0)])
+check("each running number in the first column starts a row",
+      [row[1:] for row in _got[1:]] == [("1", "Open the hall"), ("2", "Set the chairs In two rows By the wall"),
+                                       ("3", "Close the hall"), ("4", "Count the cups And the plates")], _got)
+_other = [(name.replace("3", "7"), text) for name, text in _steps]
+_got = laid_out(("Step", "Task"), *_other, step=7, over=12, rules=[(705, 1.0)])
+check("... not other numbers", _got[1][1] == "1 2", _got)
+
+# The name of a group with its P value, close under the values of the group before
+_groups = [("Sex", "", "", "0.31"), ("Men", "21", "32", ""), ("Women", "22", "33", ""), ("Asthma", "", "", "0.45"),
+           ("Yes", "23", "34", ""), ("No", "24", "35", ""), ("Place", "", "", ""), ("Town", "25", "36", ""),
+           ("Village", "26", "37", ""), ("Stairs", "", "", ""), ("Lift", "", "", ""), ("Garden", "", "", "")]
+_got = laid_out(("Name", "Tea", "Milk", "P"), *_groups, step=7, over=12, rules=[(705, 1.0)])
+check("the name of a group with a value of its own is a row", [row[1:] for row in _got[1:]] == _groups, _got)
+_middle = [("", "21", "32", ""), ("Men", "", "", "0.31"), ("", "22", "33", ""), ("", "23", "34", ""), ("Women", "", "", "0.45"),
+           ("", "24", "35", "")]
+_got = laid_out(("Name", "Tea", "Milk", "P"), *_middle, step=7, over=12, rules=[(705, 1.0)])
+check("... not a label with its P value half a line under values without a label",
+      _got[1] == ("body", "Men", "21", "32", "0.31"), _got)
+
+# Raised signs
+_raised = [piece("Hall", 50, 700), piece("R", 200, 700), piece("2", 204, 704, size=5.0), piece("Milk", 300, 700)] + [
+    piece(text, x, 676 - 12 * n) for n, row in enumerate(_wards) for text, x in zip(row, (50, 200, 300))]
+_got = [c["text"] for c in build(_raised, rules=[(690, 1.0)]) if c["role"] == "header"]
+check("a raised sign goes on with the word it touches", _got == ["Hall", "R2", "Milk"], _got)
+for _what, _sign in [("on the same line", dict(bottom=700, top=708)), ("under it", dict(left=202, right=205)),
+                     ("further up", dict(bottom=706, top=711))]:
+    _moved = [dict(p, **_sign) if p["text"] == "2" else p for p in _raised]
+    _got = [c["text"] for c in build(_moved, rules=[(690, 1.0)]) if c["role"] == "header"]
+    check(f"... not one {_what}", "R2" not in _got and len(_got) == 3, _got)
+_word = [dict(p, text="note", right=212) if p["text"] == "2" else p for p in _raised]
+_got = [c["text"] for c in build(_word, rules=[(690, 1.0)]) if c["role"] == "header"]
+check("... nor a word", "Rnote" not in _got and len(_got) == 3, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

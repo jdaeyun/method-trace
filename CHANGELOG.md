@@ -19,6 +19,13 @@ versions.
   under a row with many are no longer joined, nor are the rows of a list of
   two columns; and a first row of data above the rule under the header is no
   longer part of the header. (December 2026)
+- PDF tables: a heading in the middle between several columns stands over
+  all of them without a rule under it (by the places of the values below);
+  the headings of a column are read from top to bottom; two columns of
+  values are two also when a long text lies over both; the rest of a cell
+  in the next line ("16" / "(29.6)") goes on with it; each running number
+  of a list is a row; and a raised sign stays with its word ("R2", not
+  "2 R"). (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

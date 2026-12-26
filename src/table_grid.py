@@ -16,7 +16,8 @@ each column of a row), so the grid is rebuilt from positions only:
   count too, when enough lines have pieces on both sides (open_columns),
   and a column that still holds two or more is cut (split_columns); a
   piece belongs to the columns it overlaps. A piece that runs over several columns (a
-  heading over two columns, a group row) spans them.
+  heading over two columns, a group row) spans them. A long text can lie
+  over two columns whose values leave a gap (value_columns).
 - Rows: the vertical extents of all pieces are joined where they
   overlap. A gap between them is a row break when gaps are of two
   kinds (small ones between the lines of a cell, larger ones between
@@ -33,7 +34,7 @@ each column of a row), so the grid is rebuilt from positions only:
   the rows of one group, whose label is one cell over them (tall_cells).
   Rows are then joined where the lines are of two distances, nearer in
   a cell than between rows (pitched_rows), and where a line only goes on
-  with the values above it (value_under_value).
+  with the values or the cells above it (value_under_value, wrapped_cells).
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
   title line alone does not count; and with no more lines above it than
@@ -45,7 +46,8 @@ each column of a row), so the grid is rebuilt from positions only:
   ends (banded_header). A heading stands over the columns of the short
   rule under it (ruled_span), or over the columns whose headings repeat
   under it and its neighbours: "n | %" under "Men" and under "Women"
-  (repeated_span).
+  (repeated_span), or over those in whose middle it stands
+  (centred_spans).
   A header row that only goes on with the headings above it ("(n = 45)")
   is joined to them (joined_headings).
 
@@ -77,6 +79,7 @@ RULED_ROWS = 4       # a table with more rules or band edges than this may have 
 RULED_MULTI = 0.1    # ... unless more than this share of the spaces between them hold several rows
 SAME_PITCH = 0.95    # ... or their lines are as far apart as lines on both sides of a rule
 PART_RULE = 0.3      # a rule over this share of the table's width can lie between two rows
+RAISED_LETTERS = 3   # a raised or lowered sign has at most this many letters
 INDENT = 0.3         # first-column pieces this many heights apart are indented differently
 WIDER = 0.2          # a gap this many heights wider than another is wider
 # A cell with a value: no letters but a digit, or a mark for none
@@ -126,6 +129,8 @@ HEADING_GAP = 0.8    # ... at most this many heights below it
 BRACKET_LABEL = re.compile(r"\([^()]*\)?\W?")
 
 
+CORE_OFF = 0.6       # a heading at most this many heights off the middle of several columns stands over them
+WRAP_GAP = 0.8       # a cell goes on in a line at most this many heights below
 CELL_GAP = 1.0       # a space this many heights wide inside a cell: two columns read as one?
 LABEL_LINES = 6      # a row label of this many lines: several rows read as one?
 DOUBT_CELLS = 0.02   # ... in at least this share of the table's body cells
@@ -156,6 +161,26 @@ def _lines(pieces, size):
         else:
             lines.append([p])
     return lines
+
+
+def join_raised(pieces, size):
+    """The pieces, with a raised or lowered sign joined to the word it
+    touches ("R" and a "2" on a baseline of its own: "R2"); else it would
+    be read as a line of its own, before the word."""
+    out, joined = [dict(p) for p in pieces], set()
+    for p in out:
+        if len(p["text"].strip()) > RAISED_LETTERS:
+            continue
+        for q in out:
+            if (id(q) not in joined and q is not p and -INDENT * size <= p["left"] - q["right"] <= 0.15 * size
+                    and q["left"] < p["left"] and q["bottom"] < p["top"] and p["bottom"] < q["top"]
+                    and p["left"] + p["right"] >= 2 * q["right"]
+                    and 0.2 * size <= abs(p["bottom"] - q["bottom"]) <= 0.7 * size):
+                q["text"] = q["text"].rstrip() + p["text"].strip()
+                q["right"] = max(q["right"], p["right"])
+                joined.add(id(p))
+                break
+    return [p for p in out if id(p) not in joined]
 
 
 def columns(pieces, size):
@@ -253,6 +278,36 @@ def split_columns(cols, lines, size):
     return out
 
 
+def value_columns(cols, lines, size):
+    """Columns divided where the values alone leave a gap: a long label or
+    a group heading that lies over two columns closes it for the other
+    rules. A gap counts when at least three lines, and 30% of those with
+    a value in the column, have values on both sides, and no more pieces
+    lie over it. Not when most values after it start with a bracket (the
+    rest of a value: "149 | (63.1)")."""
+    values = [[p for p in line if is_value(p["text"].strip())
+               or (VALUE_FIRST.match(p["text"].strip()) and len(p["text"]) <= 30)] for line in lines]
+    out = []
+    for left, right in cols:
+        own = [[p for p in ps if p["left"] < right and p["right"] > left] for ps in values]
+        own = [ps for ps in own if ps]
+        found = columns([p for ps in own for p in ps], size)
+        for (_, a), (b, _) in zip(found, found[1:]):
+            if not left < a < b < right:
+                continue
+            both = sum(any(left <= p["left"] and p["right"] <= a for p in ps)
+                       and any(p["left"] >= b for p in ps) for ps in own)
+            over = sum(left <= p["left"] < a and b < p["right"] <= right + 1
+                       for line in lines for p in line)
+            after = [p["text"].strip() for ps in own for p in ps if p["left"] >= b]
+            if (both >= max(3, 0.3 * len(own), over)
+                    and sum(text[:1] in "([\u00b1" for text in after) <= 0.5 * len(after)):
+                out.append((left, a))
+                left = b
+        out.append((left, right))
+    return out
+
+
 def _row_groups(pieces, size, rules, cols=()):
     """Pieces grouped into rows, top to bottom."""
     bands = []  # [top, bottom, pieces]
@@ -327,7 +382,9 @@ def value_rows(lines, cols, size):
     whose values are all in brackets (an interval under its estimate).
     The other lines belong to the row above, but a line with a label
     only may be a group row, or start the label of the row below
-    (_starts_row). None if fewer than two lines start a row, or fewer
+    (_starts_row), and so may one with values that are too few to start a row,
+    right under a row of values with a label ("HF, n (%)" with its P
+    value under "Male | 774 | 544"). None if fewer than two lines start a row, or fewer
     than there are other lines with a label and cells."""
     found, goes_on = [], {}
     for line in lines:
@@ -358,7 +415,10 @@ def value_rows(lines, cols, size):
         return None
     rows = []
     for k, f in enumerate(found):
-        if not rows or starts[k] or (f["label"] and not f["rest"] and _starts_row(found, k, size)):
+        opens = f["label"] and not f["rest"]
+        if k and starts[k - 1] and found[k - 1]["label"] and f["label"] and f["own"] and 0 < f["values"] == f["rest"]:
+            opens = True
+        if not rows or starts[k] or (opens and _starts_row(found, k, size)):
             rows.append([])
         rows[-1] += f["line"]
     return rows
@@ -409,6 +469,9 @@ def _split_aligned(row, cols, size):
     if (len(lines) >= 3 and with_first >= DENSE_SHARE * len(lines)
             and with_other >= DENSE_SHARE * len(lines)):
         return lines
+    rows = numbered_lines(lines, cols)
+    if rows:
+        return rows
     if len(cols) >= 3:
         rows = value_rows(lines, cols, size)
         if rows:
@@ -442,6 +505,21 @@ def rows_of_values(row, cols, size):
     if not rows or len(rows) < 2:
         return [row]
     return [r for part in rows for r in rows_of_values(part, cols, size)]
+
+
+def numbered_lines(lines, cols):
+    """The lines cut into rows at the numbers of a list ("1", "2", "3")
+    in the first column, or None: at least three, each one more than the
+    number before, and nothing else in that column."""
+    first = [(k, p["text"].strip()) for k, line in enumerate(lines) for p in line
+             if _span(p, cols)[0] == 1]
+    if len(first) < 3 or not all(re.fullmatch(r"\d{1,3}\.?", text) for _, text in first):
+        return None
+    numbers = [int(text.rstrip(".")) for _, text in first]
+    if any(b != a + 1 for a, b in zip(numbers, numbers[1:])):
+        return None
+    cuts = [0] + [k for k, _ in first[1:]] + [len(lines)]
+    return [[p for line in lines[a:b] for p in line] for a, b in zip(cuts, cuts[1:])]
 
 
 def bold_header(rows, cols):
@@ -967,6 +1045,45 @@ def wrapped_labels(rows, cols, size):
     return out
 
 
+def wrapped_cells(rows, cols, size):
+    """The body rows, with a row that only goes on with the cells above it
+    joined to that row. Each of its cells that stands under one is a
+    bracket under a number, in a column that has both in one cell
+    elsewhere ("16" / "(29.6)"), or, in a row without a label, the rest
+    of a text: the text above is open (OPEN_LABEL), it starts with a
+    small letter or a bracket, or its row is nearer to the row above than
+    rows with a label are to each other."""
+    def cells(row):
+        found = {}
+        for p in sorted(row, key=lambda p: -p["top"]):
+            found.setdefault(_span(p, cols)[0], []).append(p["text"].strip())
+        return found
+    whole = {c for row in rows for c, texts in cells(row).items()
+             if any(re.match(r"\W*\d[\d.,]*%?\s*[(\[]", text) for text in texts)}
+    spots = [(max(p["top"] for p in row), min(p["bottom"] for p in row),
+              any(_span(p, cols)[0] == 1 for p in row) and len(row) > 1) for row in rows]
+    apart = sorted(a[1] - b[0] for a, b in zip(spots, spots[1:]) if a[2] and b[2])
+    near = CLOSER * apart[len(apart) // 2] - PITCH_STEP * size if len(apart) >= 3 else None
+    out = list(rows[:1])
+    for k in range(1, len(rows)):
+        above, here = cells(out[-1]), cells(rows[k])
+        gap = spots[k - 1][1] - spots[k][0]
+        pairs = [(c, above[c][-1], here[c][0]) for c in here if c > 1 and c in above]
+        rest = [b[:1] in "([" and c in whole and is_value(a) and "(" not in a and "[" not in a
+                for c, a, b in pairs]
+        texts = [not is_value(a) and not is_value(b) for _, a, b in pairs]
+        goes_on = [bool(OPEN_LABEL.search(a) or NEXT_WORDS.match(b) or b[:1] in "([") for _, a, b in pairs]
+        close = near is not None and gap <= near and 1 in above
+        if (pairs and gap < WRAP_GAP * size
+                and not any(SMALL_ROW.match(b) for _, _, b in pairs)
+                and (all(rest) or (1 not in here and all(
+                    r or (t and (g or close)) for r, t, g in zip(rest, texts, goes_on))))):
+            out[-1] = out[-1] + rows[k]
+        else:
+            out.append(rows[k])
+    return out
+
+
 def _over(piece, first, last, below, cols, size):
     """Whether a heading stands in the middle or at the left edge of the
     headings of the columns first to last under it."""
@@ -1038,6 +1155,63 @@ def repeated_span(piece, line, below, cols, size):
     return None
 
 
+def column_cores(rows, cols):
+    """Where the usual cell of each column stands: the median left and
+    right edge of its cells in the body, or None."""
+    def median(values):
+        values = sorted(values)
+        return (values[(len(values) - 1) // 2] + values[len(values) // 2]) / 2
+    cores = []
+    for c in range(1, len(cols) + 1):
+        own = [p for row in rows for p in row if _span(p, cols) == (c, 1)]
+        cores.append((median([p["left"] for p in own]), median([p["right"] for p in own])) if own else None)
+    return cores
+
+
+def centred_spans(line, below, cols, cores, size):
+    """{id(heading): (first column, number of columns)} for the headings
+    of a line that stand between the cores of the columns (column_cores),
+    in the middle of several, each with a heading under it. Not one that
+    stands over its own column: in the middle of its core or at one of
+    its edges. When headings could take the same column, as many as
+    possible get theirs, those nearest to the middle first. below: the
+    lines of the header under this one."""
+    under = [{k for p in low for k in range(_span(p, cols)[0], sum(_span(p, cols)))} for low in below]
+
+    def off(p, a, b):
+        """How far (in heights) p stands from the middle of columns a to b."""
+        return abs(p["left"] + p["right"] - cores[a - 1][0] - cores[b - 1][1]) / 2 / size
+    line = sorted(line, key=lambda p: p["left"])
+    best = {0: (0, 0.0, [])}    # last column taken: (headings widened, minus their distance, spans)
+    for p in line:
+        col, span = _span(p, cols)
+        last = col + span - 1
+        options = [(col, last, 0.0)]
+        if cores[col - 1] and cores[last - 1]:
+            own = min(off(p, col, last), abs(p["left"] - cores[col - 1][0]) / size,
+                      abs(p["right"] - cores[last - 1][1]) / size)
+            for a in range(2, col + 1):
+                for b in range(last, len(cols) + 1):
+                    if b - a < span or not cores[a - 1] or not cores[b - 1]:
+                        continue
+                    wide = set(range(a, b + 1))
+                    first = next((names for names in under if names & wide), set())
+                    if (wide <= set().union(*under) and set(range(col, last + 1)) <= first
+                            and off(p, a, b) <= CORE_OFF and own > max(CORE_OFF, 2 * off(p, a, b))):
+                        options.append((a, b, off(p, a, b)))
+        found = {}
+        for end, (n, near, spans) in best.items():
+            for a, b, far in options:
+                got = (n + (b - a >= span), near - far, spans + [(a, b - a + 1)])
+                if a > end and (b not in found or got[:2] > found[b][:2]):
+                    found[b] = got
+        if not found:
+            return {}
+        best = found
+    spans = max(best.values(), key=lambda found: found[:2])[2]
+    return {id(p): s for p, s in zip(line, spans) if s != _span(p, cols)}
+
+
 def build(pieces, rules=(), under=(), fills=()):
     """Cells of a table. pieces: dicts with text, left, bottom, right, top
     (PDF points, y upwards); rules: horizontal rules over the table, as
@@ -1049,6 +1223,7 @@ def build(pieces, rules=(), under=(), fills=()):
     if not pieces:
         return []
     size = _size(pieces)
+    pieces = join_raised(pieces, size)
     table_left = min(p["left"] for p in pieces)
     table_right = max(p["right"] for p in pieces)
     width = max(table_right - table_left, 1.0)
@@ -1088,6 +1263,7 @@ def build(pieces, rules=(), under=(), fills=()):
     cols, before = open_columns(cols, lines, size), 0
     while len(cols) > before:       # a column can hold more than two
         before, cols = len(cols), split_columns(cols, lines, size)
+    cols = value_columns(cols, lines, size)
     rules = [r if isinstance(r, tuple) else (r, 1.0) for r in rules]
     spanning = [(r[0], r[2], r[3]) for r in rules if len(r) > 2 and len(cols) > 2
                 and r[2] >= cols[0][1] - 1 and r[3] - r[2] > 0]
@@ -1129,13 +1305,17 @@ def build(pieces, rules=(), under=(), fills=()):
     notes = taken + notes
     body = ruled_rows([row for head, row in split if not head], cols, rules, edges, size)
     body = value_under_value(pitched_rows(body, cols, size), cols, size)
-    body = wrapped_labels(body, cols, size)
+    body = wrapped_cells(wrapped_labels(body, cols, size), cols, size)
     body, tall = tall_cells(body, cols, rules, size)
     split = [(True, row) for head, row in split if head] + [(False, row) for row in body]
-    cells = []
+    cells, cores = [], column_cores(body, cols)
     for r, (is_header, row) in enumerate(split, 1):
         by_cell = {}
         head_lines = _lines(row, size) if is_header else []
+        lower_lines = [line for head, lower in split[r:] if head for line in _lines(lower, size)]
+        centred = {}
+        for n, line in enumerate(head_lines):
+            centred.update(centred_spans(line, head_lines[n + 1:] + lower_lines, cols, cores, size))
         for p in row:
             col, span = _span(p, cols)
             for n, line in enumerate(head_lines):
@@ -1154,8 +1334,12 @@ def build(pieces, rules=(), under=(), fills=()):
                             or repeated_span(p, line, later, cols, size))
                     if wide and wide[1] > span:
                         col, span = wide
+                    else:
+                        col, span = centred.get(id(p), (col, span))
             by_cell.setdefault((col, span), []).append(p)
-        for (col, span), ps in sorted(by_cell.items()):
+        # the headings of one column from top to bottom (label_cells)
+        for (col, span), ps in sorted(by_cell.items(), key=lambda cell: (
+                cell[0][0], -max(p["top"] for p in cell[1]) if is_header else 0, cell[0][1])):
             # lines top to bottom, each left to right (a capital or a
             # superscript raises a piece's top a little)
             ps = [p for line in _lines(ps, size) for p in sorted(line, key=lambda p: p["left"])]

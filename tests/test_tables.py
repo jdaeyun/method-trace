@@ -1718,5 +1718,283 @@ check("a name of two lines in a later column, around the line of its row, is one
                ["4", "Far hall", "24", "34"], ["5", "Hall by the River", "25", "35"], ["6", "Low hall", "26", "36"]] and not _spans,
       (_got, _spans))
 
+# The table seen as a whole: how many columns and rows it has
+def placed(*items, rules=(), size=8.0):
+    """Rows of a table: [(column, columns, text) of each cell], one list a
+    row. items: (text, x, y)."""
+    rows = {}
+    for c in build([piece(text, x, y, size) for text, x, y in items], rules=list(rules)):
+        if c["role"] != "note":
+            rows.setdefault(c["row"], []).append((c["col"], c["col_span"], c["text"]))
+    return [sorted(rows[k]) for k in sorted(rows)]
+
+
+# a table of one row: each gap that nothing covers ends a column
+_got = placed(("Men", 150, 700), ("Women", 250, 700), ("Weight (kg)", 50, 685), ("80.5", 150, 685), ("60.5", 250, 685), rules=[(696, 1.0)])
+check("a table of one row: its label is a column of its own",
+      _got == [[(2, 1, "Men"), (3, 1, "Women")], [(1, 1, "Weight (kg)"), (2, 1, "80.5"), (3, 1, "60.5")]], _got)
+# 60 lines, two of them with a label: at most one piece may lie over a gap, and two do here
+_long = [("Men", 200, 700), ("Women", 300, 700)] + [(f"{k}.5", x, 700 - 12 * k) for k in range(1, 61) for x in (200, 300)]
+_got = placed(*_long, ("Hall", 50, 688), ("House", 50, 328), rules=[(696, 1.0)])
+check("a column with two labels only is a column",
+      _got[1] == [(1, 1, "Hall"), (2, 1, "1.5"), (3, 1, "1.5")] and _got[2] == [(2, 1, "2.5"), (3, 1, "2.5")], _got[:3])
+
+# the fullest lines show the columns, long texts in the others lie over them
+def full_lines(n_full, n_long, right=lambda k: "yes", x=lambda k: 300):
+    """n_full lines of four pieces; n_long lines whose label runs into the second column."""
+    items = [("Name", 50, 700), ("Kind", 170, 700), ("Read", 400, 700)]
+    for k in range(n_full):
+        items += [(f"Hall {k}", 50, 688 - 12 * k), ("wood", 170, 688 - 12 * k), (right(k), x(k), 688 - 12 * k), (f"{k}.5", 400, 688 - 12 * k)]
+    for k in range(n_full, n_full + n_long):
+        items += [(f"A hall by the river with many rooms {k}", 50, 688 - 12 * k), (f"{k}.5", 400, 688 - 12 * k)]
+    return placed(*items, rules=[(696, 1.0)])
+
+
+_got = full_lines(4, 12)
+check("the lines with the most texts show the columns that long labels hide",
+      _got[1] == [(1, 1, "Hall 0"), (2, 1, "wood"), (3, 1, "yes"), (4, 1, "0.5")], _got[:3])
+_got = full_lines(2, 12)
+check("... not two lines", _got[1] != [(1, 1, "Hall 0"), (2, 1, "wood"), (3, 1, "yes"), (4, 1, "0.5")], _got[:3])
+_stat = [("Name", 50, 700), ("Test", 200, 700)]
+for k in range(4):
+    _stat += [(f"Hall {k}", 50, 688 - 12 * k), ("t", 200, 688 - 12 * k), (f"= {k}.75", 215, 688 - 12 * k)]
+for k in range(4, 12):
+    _stat += [(f"Hall {k}", 50, 688 - 12 * k), ("not tested here", 200, 688 - 12 * k)]
+_got = placed(*_stat, rules=[(696, 1.0)])
+check("... nor pieces that go on with the text before them", [len(row) for row in _got] == [2] * 13 and _got[1][1][2] == "t = 0.75", _got[:3])
+
+from table_grid import whole_lines  # noqa: E402
+_line = lambda *xs, y=0: [piece("word", x, y) for x in xs]
+_old = [(50, 66), (100, 320)]
+check("places of a line that share a left end are columns",
+      whole_lines(_old, [_line(50, 100, 200, 304)] * 3 + [_line(50, 100)] * 9, 8) == [(50, 66), (100, 116), (200, 216), (304, 320)],
+      whole_lines(_old, [_line(50, 100, 200, 304)] * 3 + [_line(50, 100)] * 9, 8))
+_loose_lines = [_line(50, 100, x, 304) for x in (160, 200, 240)]
+check("... not places without a common end or middle", whole_lines(_old, _loose_lines + [_line(50, 100)] * 9, 8) == _old,
+      whole_lines(_old, _loose_lines + [_line(50, 100)] * 9, 8))
+_across = [[piece("word", 50, 0), piece("a long text over three places of the line", 100, 0)]] * 3
+check("... nor with as many texts over a gap as there are such lines",
+      whole_lines(_old, [_line(50, 100, 200, 304)] * 3 + _across, 8) == _old, whole_lines(_old, [_line(50, 100, 200, 304)] * 3 + _across, 8))
+
+# rows by the values: the lines of a label are as far from each other as the rows are
+from table_grid import even_lines, whole_rows, whole_values  # noqa: E402
+_cols3 = [(50, 120), (200, 230), (300, 330)]
+
+
+def by_values(*rows, cols=_cols3):
+    """rows: each [(text, x, y)]; the texts of each row after whole_rows."""
+    out = whole_rows([[piece(text, x, y) for text, x, y in row] for row in rows], cols, 8)
+    return [[p["text"] for p in row] for row in out]
+
+
+_tall = [("Hall", 50, 700), ("House", 50, 690), ("Barn", 50, 680), ("1.5", 200, 700), ("2.5", 200, 690), ("3.5", 200, 680)]
+_next = [("Mill", 50, 670), ("4.5", 200, 670)]
+check("one column with a value at even distances over the whole table: each is a row",
+      by_values(_tall, _next) == [["Hall", "1.5"], ["House", "2.5"], ["Barn", "3.5"], ["Mill", "4.5"]], by_values(_tall, _next))
+_uneven = [("1.5", 200, 700), ("2.5", 200, 690), ("3.5", 200, 664)], [("4.5", 200, 652)], [("5.5", 200, 633)]
+check("... not at uneven distances", len(by_values(*_uneven)) == 3, by_values(*_uneven))
+_wordy = [("a hall of", 50, 700 - 10 * k) for k in range(8)] + [("1.5", 200, 700), ("2.5", 200, 690)], [("3.5", 200, 620)], [("4.5", 200, 610)], [("5.5", 200, 600)]
+check("... nor when most lines have no value", len(by_values(*_wordy)) == 4, by_values(*_wordy))
+_pair = [(text, x, y) for y, a, b in ((700, "1.5", "6.5"), (690, "2.5", "7.5"), (664, "3.5", "8.5")) for text, x in ((a, 200), (b, 300))]
+_rest = [("4.5", 200, 652), ("9.5", 300, 652)]
+_got = placed(("Word", 45, 700), ("Case", 95, 700), ("Near", 202, 700), ("Read", 265, 700), ("Far", 305, 700), ("Read", 370, 700),
+              *[(text, x, 684 - 11 * k) for k, line in enumerate([
+                  ("One", "Naming", "you", "1,108", "yours", "28"), ("", "After words", "to", "571", "", ""),
+                  ("", "Object", "thee", "3,314", "him/her", "*"), ("Many", "Naming", "all", "87", "alls", "1"),
+                  ("", "Object", "them", "196", "theirs", "*"), ("Total", "", "", "5,276", "", "29")])
+                for text, x in zip(line, (45, 95, 202, 265, 305, 370)) if text], rules=[(695, 1.0)])
+check("a table with labels in some rows only, by its one column of numbers",
+      [[text for _, _, text in row] for row in _got[1:]] == [
+          ["One", "Naming", "you", "1,108", "yours", "28"], ["After words", "to", "571"], ["Object", "thee", "3,314", "him/her", "*"],
+          ["Many", "Naming", "all", "87", "alls", "1"], ["Object", "them", "196", "theirs", "*"], ["Total", "5,276", "29"]], _got)
+check("two columns with a value in the same lines divide a row at any distance",
+      by_values(_pair, _rest) == [["1.5", "6.5"], ["2.5", "7.5"], ["3.5", "8.5"], ["4.5", "9.5"]], by_values(_pair, _rest))
+_got = [whole_values([piece(a, 200, 700), piece(b, 200, 690)], _cols3) for a, b in
+        (("1.5", "2.5"), ("0.72\u2013", "0.81"), ("73.5", "\u00b15.2"), ("73.5 \u00b1", "5.2"), ("none", "2.5"))]
+check("values cut at the end of the line, and their rest, are no whole values",
+      _got == [[(2, 704.0), (2, 694.0)], [], [], [], [(2, 694.0)]], _got)
+check("even distances: also with a line left out, not with three heights in all",
+      [even_lines(ys, 8) for ys in ((50, 40, 30, 10), (50, 40, 30), (50, 41, 22, 10))] == [True, False, False],
+      [even_lines(ys, 8) for ys in ((50, 40, 30, 10), (50, 40, 30), (50, 41, 22, 10))])
+
+# Where the header ends, and what a heading stands over
+_body3 = [(text, x, 676 - 12 * k) for k in range(4) for text, x in ((f"Hall {k}", 50), (f"{k}.5", 150), (f"{k}.7", 250), (f"{k}.9", 350))]
+
+
+def under_heads(*second, first=(("Men", 200, 700),), rules=((696, 1.0),)):
+    """Number of header rows of a table with the headings first, then second."""
+    cells = build([piece(text, x, y) for text, x, y in (*first, *second, *_body3)], rules=list(rules))
+    return len({c["row"] for c in cells if c["role"] == "header"})
+
+
+_got = placed(("Men", 200, 700), ("Name", 50, 688), ("Mean", 150, 688), ("95%", 250, 692), ("CI", 250, 684), ("Range", 350, 688),
+              *[(text, x, y - 4) for text, x, y in _body3], rules=[(696, 0.5, 150, 370)])
+check("a row of headings in which one has two lines (\"95%\" over \"CI\") is a header row, under the rule of the heading over it",
+      _got[0] == [(2, 3, "Men")] and [text for _, _, text in _got[1]] == ["Name", "Mean", "95% CI", "Range"], _got[:3])
+check("\"No (n = 41)\" is a heading, not an answer",
+      under_heads(("Yes (n = 44)", 150, 688), ("No (n = 41)", 250, 688), ("All", 350, 688)) == 2,
+      under_heads(("Yes (n = 44)", 150, 688), ("No (n = 41)", 250, 688), ("All", 350, 688)))
+check("... \"No (41)\" is an answer", under_heads(("Yes (44)", 150, 688), ("No (41)", 250, 688), ("All", 350, 688)) == 1,
+      under_heads(("Yes (44)", 150, 688), ("No (41)", 250, 688), ("All", 350, 688)))
+_doses = (("Name", 50, 688), ("Dose 1", 150, 688), ("Dose 2", 250, 688), ("Dose 3", 350, 688))
+check("names with a number are headings while most columns have none", under_heads(*_doses) == 2, under_heads(*_doses))
+_named2 = (("First", 150, 700), ("Second", 250, 700))
+check("... not under a header that names most columns", under_heads(*_doses, first=_named2) == 1, under_heads(*_doses, first=_named2))
+
+_cases = [("Case", 50, 700), ("Size", 150, 700), ("Depth", 250, 700)]
+_cases += [(text, x, 688 - 12 * k) for k in range(4) for text, x in ((f"Case {k + 1}", 50), (f"{k}.5", 150), (f"{k}.7", 250))]
+_got = [(c["role"], c["text"]) for c in build([piece(*item) for item in _cases], rules=[(686, 1.0)]) if c["col"] == 1]
+check("\"Case 1\" over the rule, with \"Case 2\" under it, is a row and no heading",
+      _got == [("header", "Case")] + [("body", f"Case {k}") for k in (1, 2, 3, 4)], _got)
+
+_even_body = [(text, x, 676 - 12 * k) for k in range(4) for text, x in
+              ((f"Hall {k}", 50), (f"{k}.1", 150), (f"{k}.2", 200), (f"{k}.3", 250), (f"{k}.4", 300), (f"{k}.5", 350))]
+_got = placed(("Name", 50, 688), ("Weights of the men", 145, 688), *_even_body, rules=[(684, 1.0)])
+check("a heading over some columns also stands over those right of it without a name",
+      _got[0] == [(1, 1, "Name"), (2, 5, "Weights of the men")], _got[0])
+_got = placed(("Name", 50, 688), ("Weights of the men", 145, 688), ("Age", 350, 688), *_even_body, rules=[(684, 1.0)])
+check("... up to the next one with a name", _got[0] == [(1, 1, "Name"), (2, 4, "Weights of the men"), (6, 1, "Age")], _got[0])
+_got = placed(("Name", 50, 688), ("Men", 150, 688), ("Age", 350, 688), *_even_body, rules=[(684, 1.0)])
+check("... not a heading over one column", _got[0] == [(1, 1, "Name"), (2, 1, "Men"), (6, 1, "Age")], _got[0])
+
+_six = [(text, x, 676 - 12 * k) for k in range(4) for text, x in
+        ((f"Hall {k}", 50), (f"{k}.1", 120), (f"{k}.2", 170), (f"Mill {k}", 250), (f"{k}.4", 320), (f"{k}.5", 370))]
+_subs = [(text, x, 688) for text, x in (("Name", 50), ("Rank", 120), ("Read", 170), ("Name", 250), ("Rank", 320), ("Read", 370))]
+_got = placed(("Halls", 165, 702), ("Mills", 365, 702), *_subs, *_six,
+              rules=[(698, 0.4, 50, 190), (698, 0.4, 250, 390), (684, 1.0, 50, 390)])
+check("two short rules side by side: also the first heading stands over the columns of its rule",
+      _got[0] == [(1, 3, "Halls"), (4, 3, "Mills")], _got[0])
+
+
+# What lies outside the table on the page
+def table_page(*above, caption="Table 1. Readers of the towns", y=700, below=(), rest=(), cells=()):
+    """(floats, sentences) of a paper with a table of five rows on page
+    2. above: items before the caption's in the file, rest: after the
+    caption's, below: after the rows."""
+    rows = [("Town", "Readers", "Books")] + [(name, f"{k}1", f"{k}2") for k, name in enumerate(_towns, 1)]
+    items = [("text", 72, y, 10, caption), *rest]
+    items += [("text", x, y - 20 - 12 * k, 8, text) for k, row in enumerate(rows) for x, text in zip((72, 172, 272), row)]
+    page = [*above, *items, *cells, *below, *_prose]
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "t.pdf", [PROSE, page, PROSE])
+        found = read_pages_and_floats(Path(tmp) / "t.pdf", None)[1]
+        text = " ".join(r["sentence"] for r in extract_sentences(Path(tmp) / "t.pdf"))
+    return [f for f in found if f["kind"] == "table"], text
+
+
+def firsts(fl, role=("header", "body")):
+    return [c["text"] for c in fl["cells"] if c["col"] == 1 and c["role"] in role]
+
+
+_got, _text = table_page(rest=[("text", 72, 770, 8, "Smith and Jones 917")])
+check("a running head after the caption in the file is no row, and no sentence",
+      firsts(_got[0]) == ["Town", *_towns] and "Smith and Jones" not in _text, (_got, _text[:200]))
+_got, _text = table_page(rest=[("text", 72, 740, 10, "The hall was open to all people of the town.")])
+check("a line of the text above the caption goes back to the text",
+      firsts(_got[0]) == ["Town", *_towns] and "The hall was open to all people of the town." in _text, (_got, _text[:200]))
+_first_table = [("text", 72, 770, 10, "Table 1. Books of the halls")] + [
+    ("text", x, 752 - 12 * k, 8, text) for k in range(4) for x, text in ((72, f"Hall {k}"), (172, f"{k}5"), (272, f"{k}6"))]
+_got, _ = table_page(*_first_table, caption="Table 2. Readers of the towns", y=680,
+                     rest=[("text", 72, 704, 8, "Note. The halls were open to all.")])
+check("a note of the table above, after the caption in the file, goes to that table",
+      [firsts(f) for f in _got] == [[f"Hall {k}" for k in range(4)], ["Town", *_towns]]
+      and [[c["text"] for c in f["cells"] if c["role"] == "note"] for f in _got] == [["Note. The halls were open to all."], []], _got)
+_got, _ = table_page(caption="Table 1. Readers of the towns", rest=[("text", 214, 704, 10, "(mean).")])
+check("the end of a line of the caption, set as a line of its own, belongs to it",
+      _got[0]["caption"] == "Table 1. Readers of the towns (mean)." and firsts(_got[0]) == ["Town", *_towns], _got)
+from pdf_layout import lines_by_place  # noqa: E402
+
+
+def by_place(*extra, body=10.0):
+    """(texts of the table, its caption, texts given back) for a caption at
+    50 to 185, 690 to 700, with three rows and the extra lines (text, left, top, size)."""
+    lines = [text_line("Table 1 Readers in the town", 50, 700, 10)]
+    lines += [text_line(f"Hall {k}", 50, 690 - 12 * k, 8) for k in (1, 2, 3)] + [text_line(*x) for x in extra]
+    table = dict(at=0, end=1, table_lines=lines[1:], label=lines[0].text, caption=lines[0].text, top=700, bottom=690)
+    head = text_line("A heading at the top", 50, 760, 12)
+    taken = set(range(len(lines)))
+    lines_by_place(lines + [head], lines + [head], [table], taken, body)
+    return [ln.text for ln in table["table_lines"]], table["caption"], [lines[k].text for k in range(len(lines)) if k not in taken]
+
+
+_rows3, _name3 = ["Hall 1", "Hall 2", "Hall 3"], "Table 1 Readers in the town"
+_end = text_line(_name3, 50, 700, 10).right
+_got = by_place(("(mean)", _end + 5, 700, 10))
+check("a text right beside the caption's line ends it", _got == (_rows3, _name3 + " (mean)", []), _got)
+_got = by_place(("(mean)", _end + 60, 700, 10))
+check("... not one further to the right", _got == (_rows3 + ["(mean)"], _name3, []), _got)
+_got = by_place(("a small line of the text", 50, 740, 8))
+check("a small line above the caption, not the highest of the page, goes back to the text",
+      _got == (_rows3, _name3, ["a small line of the text"]), _got)
+_got = by_place(("a small line of the text", 50, 780, 8))
+check("... the highest one is a running head", _got == (_rows3, _name3, []), _got)
+_got = by_place(*[(f"Mill {k}", 50, 800 - 12 * k, 8) for k in range(4)])
+check("... none when more lines lie above the caption than under it: the table is above it",
+      _got == (_rows3 + [f"Mill {k}" for k in range(4)], _name3, []), _got)
+
+_got, _ = table_page(below=[("text", 72, 606, 8, "BMI, body mass index; all the people.")])
+check("a list of abbreviations under the table is a note",
+      firsts(_got[0]) == ["Town", *_towns] and firsts(_got[0], ("note",)) == ["BMI, body mass index; all the people."], _got)
+_got, _ = table_page(below=[("text", 72, 608, 8, "BMI, body mass"), ("text", 172, 608, 8, "61"), ("text", 272, 608, 8, "62")])
+check("... not a row that starts like one", firsts(_got[0]) == ["Town", *_towns, "BMI, body mass"], _got)
+_got, _ = table_page(below=[("text", 72, 608, 8, "(Continued)")])
+check("\"(Continued)\" is no row of the table", [c["text"] for c in _got[0]["cells"] if c["col"] == 1] == ["Town", *_towns], _got)
+_got, _ = table_page(below=[("text", 72, 608, 8, "Lake"), ("text", 172, 608, 8, "Continued"), ("text", 272, 608, 8, "62")])
+check("... but a cell of it", [c["text"] for c in _got[0]["cells"]][-3:] == ["Lake", "Continued", "62"], _got)
+
+from pdf_layout import table_cells  # noqa: E402
+_rows5 = [text_line(text, x, 700 - 12 * k, 8) for k in range(6) for text, x in ((f"Hall {k}", 50), (f"{k}.5", 200))]
+
+
+def noted(*extra):
+    return [ln.text for ln in split_notes(_rows5 + [text_line(text, x, y, 8) for text, x, y in extra], [])[1]]
+
+
+_note = "BMI, body mass index of all"
+_got = noted((_note, 50, 628)), noted((_note, 50, 628), ("a longer word", 200, 628)), noted((_note, 120, 628))
+check("a note by its words: alone in its line, at the left edge of the table", _got == ([_note], [], []), _got)
+_got = noted((_note, 50, 628), ("a longer word", 200, 628), ("Note. All halls were asked.", 50, 612), ("The halls were open to all.", 50, 602))
+check("... not the row above the notes that starts like one", _got == ["Note. All halls were asked.", "The halls were open to all."], _got)
+_got = noted(("a", 50, 624), (_note, 56, 621))
+check("... with its mark, set as a line of its own over it", _got == ["a", _note], _got)
+_got = [[c["text"] for c in table_cells(_rows5 + [text_line(text, x, 628, 8) for text, x in extra], []) if c["row"] > 6]
+        for extra in ((("Continued", 200),), (("Lake", 50), ("Continued", 200)))]
+check("a line \"Continued\" is left out, a cell \"Continued\" is kept", _got == [[], ["Lake", "Continued"]], _got)
+
+
+# a note tagged as a row of the table
+from pdf_layout import NOTE_START, cells_from_tags  # noqa: E402
+
+
+def tagged_rows(*texts, apart=0):
+    """Cells of a tagged table: its rows, each a list of the texts of the
+    cells; the first rows (apart) are tagged as a table of their own."""
+    lines, tables, marks = [], [[], []], 0
+    for r, row in enumerate(texts, 1):
+        for c, text in enumerate(row, 1):
+            ln = text_line(text, 50 + 100 * (c - 1), 700 - 12 * r, 8)
+            ln.chars = [(*ch[:5], marks) for ch in ln.chars]
+            lines.append(ln)
+            tables[r > apart].append(dict(row=r, col=c, row_span=1, col_span=1, head=r == 1, th=r == 1, mcids={marks}))
+            marks += 1
+    return [(c["role"], c["text"]) for c in cells_from_tags(lines, [cells for cells in tables if cells], list(range(marks)))]
+
+
+_tagged_table = (["Town", "Read"], ["North", "11"], ["South", "12"])
+_got = tagged_rows(*_tagged_table, ["CI: confidence interval of the mean."], ["All the towns were asked."])
+check("a note tagged as a row, and what follows it, are notes",
+      _got[-3:] == [("body", "12"), ("note", "CI: confidence interval of the mean."), ("note", "All the towns were asked.")], _got)
+_got = tagged_rows(*_tagged_table, ["All the towns were asked."])
+check("... not a last row of one cell that does not start like a note", _got[-1] == ("body", "All the towns were asked."), _got)
+_many = [[f"Hall by the river {k}", f"{k}1"] for k in range(12)]
+_got = tagged_rows(["Town", "Read"], ["All", "Now"], *_many, apart=2)
+check("headings tagged as a table of their own: the table with the most letters gives the cells",
+      [text for role, text in _got if role != "note"][-24:] == [text for row in _many for text in row], _got[:6])
+_notes = ("Note. All", "Abbreviations: CI", "Values are means", "* p < 0.05 for the men", "* The towns were asked", "CI, confidence interval", "BMI: body mass index",
+          "Models adjusted for age", "P values were", "Source: the town")
+_cells = ("Noted by all", "North, South", "Value", "p value", "*", "Age, years", "BMI, kg", "Model 1", "Data", "Sources", "Total")
+check("how a note starts", [bool(NOTE_START.match(text)) for text in _notes + _cells] == [True] * len(_notes) + [False] * len(_cells),
+      [text for text in _notes + _cells if NOTE_START.match(text)])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

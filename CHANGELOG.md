@@ -34,6 +34,18 @@ versions.
   more tables, but not a line that must be a row of its own; and names in
   a later column, each with its values, are rows ("Men | 21" / "Women |
   22" beside "Sex"). (December 2026)
+- PDF tables: a table is also looked at as a whole. The lines with the
+  most texts, over its whole width, show how many columns it has, and the
+  columns of values, over its whole height, show its rows. Lines that lie
+  outside a table on the page leave it (running heads, text of another
+  column, the notes of the table above), the end of a caption line set
+  apart goes back to the caption, notes are also found by their first
+  words, and a line "(Continued)" is no row. Headings such as "95%" over
+  "CI", "No (n = 41)" and "Dose 3" are not taken for values, and a heading
+  over several columns takes the columns after them that have none. In a
+  tagged PDF, notes tagged as rows are notes, and a heading row tagged as
+  a table of its own no longer takes the place of the table.
+  (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

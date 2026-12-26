@@ -17,7 +17,9 @@ each column of a row), so the grid is rebuilt from positions only:
   and a column that still holds two or more is cut (split_columns); a
   piece belongs to the columns it overlaps. A piece that runs over several columns (a
   heading over two columns, a group row) spans them. A long text can lie
-  over two columns whose values leave a gap (value_columns).
+  over two columns whose values leave a gap (value_columns). Last, the
+  fullest lines of the whole table show how many columns it has
+  (whole_lines).
 - Rows: the vertical extents of all pieces are joined where they
   overlap. A gap between them is a row break when gaps are of two
   kinds (small ones between the lines of a cell, larger ones between
@@ -38,7 +40,8 @@ each column of a row), so the grid is rebuilt from positions only:
   with the values or the cells above it (value_under_value, wrapped_cells).
   A row is cut where a column goes on after an empty line
   (rows_with_holes). A label in the middle of several rows is one cell
-  over them (centred_labels).
+  over them (centred_labels). Last, the columns of values show the rows
+  over the whole height of the table (whole_rows).
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
   title line alone does not count; and with no more lines above it than
@@ -51,7 +54,8 @@ each column of a row), so the grid is rebuilt from positions only:
   rule under it (ruled_span), or over the columns whose headings repeat
   under it and its neighbours: "n | %" under "Men" and under "Women"
   (repeated_span), or over those in whose middle it stands
-  (centred_spans).
+  (centred_spans), and over the columns after these without a heading
+  (spans_to_next).
   A header row that only goes on with the headings above it ("(n = 45)")
   is joined to them (joined_headings).
 
@@ -67,6 +71,7 @@ table_doubts names the signs in a finished table that its grid is wrong.
 Standard library only.
 """
 import re
+from collections import Counter
 
 NOTE_SHARE = 0.6     # a last line this wide (share of the table width) over 2+ columns is a note
 RIVER_SHARE = 0.02   # x positions covered by at most this share of the pieces can be a gap
@@ -91,6 +96,13 @@ VALUE = re.compile(r"[^\W\d_]*[^A-Za-z]*\d[^A-Za-z]*|ref\.?|reference|ns|n/?a|nr
 # A cell that goes on in the next line ("28.8 (24.8 to", "12 \u00b1")
 GOES_ON = re.compile(r"(?:[\u00b1/,\u2013\ufffe]|\bto)$")
 DENSE_SHARE = 0.7    # share of a row's lines with a first-column piece and another piece
+FULL_LINES = 0.05    # share of a table's lines that show how many columns it has
+CORE = 0.5           # pieces within this many heights share a left end, right end or middle
+ONE_COLUMN = 0.9     # share of a column's lines that are values: it tells the rows alone
+WITH_ANOTHER = 0.7   # ... together with another one
+WITH_VALUE = 0.7     # share of a table's lines with a value of such a column
+ONE_PITCH = 0.8      # share of the distances between lines that fit one distance
+FEW_LINES = 3        # a table of at most this many lines
 HEADER_ROWS = 5      # rows are added to a header up to this many
 TWO_COLUMNS = 0.8    # share of a column's lines of two pieces with the same gap between them
 TWO_LINES = 0.4      # ... and share of all its lines
@@ -107,7 +119,7 @@ TABLE_NUMBER = re.compile(r"(table\s+)?\d+\.?", re.I)
 # The number of a row or of a list's point in the first column: a row of data
 ROW_NUMBER = re.compile(r"\(?([ivx]+|\d+|[a-z])[.)]|\d+")
 # A value with more behind it ("5 (3-6) cm", "1 (ref)", "n=15/45"), or yes/no
-VALUE_START = re.compile(r"\W?\d[\d.,]*%?\s*\(|(yes|no)\b(?!\.)|n\s*=\s*\d+/", re.I)
+VALUE_START = re.compile(r"\W?\d[\d.,]*%?\s*\(|(yes|no)\b(?!\.|\s*\(?(?:n|no\.?)\s*=)|n\s*=\s*\d+/", re.I)
 # a value that goes on with the one above it: "(0.89-1.10)", "\u00b1 0.17", "2.4)"
 GOES_ON_START = re.compile(r"[(\[\u00b1]|[\u2212-]?\s?\d[\d.,]*\s*[)\]]")
 # ... and a value that is not at its end: "82.30 \u00b1", "1.24 (1.13,"
@@ -122,6 +134,8 @@ NEXT_WORDS = re.compile(r"(?![a-z] [A-Z])[a-z]+(?![A-Za-z\d])")
 SMALL_ROW = re.compile(r"\W*(n|%|mean|median|sd|yes|no|male|female|ref)\b", re.I)
 
 
+# a word in a text with a number ("Dose 3", "Qa4")
+NAME_WORD = re.compile(r"[A-Za-z]{2}")
 # a text that starts with a number: "0 (Referent)"
 VALUE_FIRST = re.compile(r"\W?\s?\d")
 # a bullet, or the number of a list: "4.", "(ii)", "b)"
@@ -192,10 +206,13 @@ def join_raised(pieces, size):
     return [p for p in out if id(p) not in joined]
 
 
-def columns(pieces, size):
+def columns(pieces, size, few=False):
     """Column ranges [(left, right), ...] from the gaps that (almost) no
     piece covers. The cover is counted along x from the pieces' exact
-    edges (no rounding to whole points, which narrowed close gaps)."""
+    edges (no rounding to whole points, which narrowed close gaps). A gap
+    that no piece at all covers also ends a column with a few pieces only
+    (no more than may cross a gap): two of them, or one in a table of a
+    few lines (few)."""
     if not pieces:
         return []
     left = min(p["left"] for p in pieces)
@@ -205,9 +222,16 @@ def columns(pieces, size):
                     key=lambda e: (e[0], e[1]))
     # one piece may cross a gap (a heading over two columns)
     allowed = max(1, int(RIVER_SHARE * len(pieces)))
-    cols, start, cover, low = [], left, 0, None
+    cols, start, cover, low, empty = [], left, 0, None, None
     for x, step in events:
         before, cover = cover, cover + step
+        if not before and low is None and empty is not None and x - empty >= RIVER_WIDTH * size:
+            own = sum(p["left"] >= start and p["right"] <= empty for p in pieces)
+            if own > 1 or (own and few):
+                cols.append((start, empty))
+                start = x
+        if not cover:
+            empty = x
         if before > allowed >= cover:
             low = x  # a gap starts
         elif before <= allowed < cover and low is not None:
@@ -315,6 +339,48 @@ def value_columns(cols, lines, size):
                 left = b
         out.append((left, right))
     return out
+
+
+def whole_lines(cols, lines, size):
+    """The columns that the fullest lines show, looked at over the whole
+    width of the table, when these are more than cols: the largest number
+    of pieces that enough lines have (FULL_LINES of those with two or
+    more, at least three), where the pieces of each place in the line
+    share a core (their left ends, right ends or middles lie within CORE
+    of each other) and no two places overlap. Not when the pieces of a
+    place are the rest of a cell ("(1.2)", "=4.75"), or when as
+    many pieces lie over a gap as there are such lines (but not the first
+    gap: long labels run on over the empty cells beside them)."""
+    several = [sorted(line, key=lambda p: p["left"]) for line in lines if len(line) > 1]
+    for n in sorted({len(line) for line in several if len(line) > len(cols)}, reverse=True):
+        full = [line for line in several if len(line) == n]
+        if len(full) < max(3, FULL_LINES * len(several)):
+            continue
+        places = list(zip(*full))
+        found = [(min(p["left"] for p in ps), max(p["right"] for p in ps)) for ps in places]
+        if (any(b[0] - a[1] < RIVER_WIDTH * size for a, b in zip(found, found[1:]))
+                or not all(share_core(ps, size) for ps in places[1:])
+                or any(sum(p["text"].strip()[:1] in "([\u00b1=" for p in ps) > 0.5 * len(ps)
+                       for ps in places[1:])
+                or any(sum(p["left"] < a[1] and p["right"] > b[0] for line in lines for p in line) >= len(full)
+                       for a, b in zip(found[1:], found[2:]))):
+            continue
+        # what stood outside the places in the old columns stays in the nearest
+        edges = [-float("inf")] + [(a[1] + b[0]) / 2 for a, b in zip(found, found[1:])] + [float("inf")]
+        return [(min([a] + [x for x, _ in cols if low < x < a]), max([b] + [y for _, y in cols if b < y < high]))
+                for (a, b), low, high in zip(found, edges, edges[1:])]
+    return cols
+
+
+def share_core(pieces, size):
+    """Whether the left ends, the right ends or the middles of the pieces
+    lie within CORE heights of each other (a tenth at each end left out)."""
+    for core in (lambda p: p["left"], lambda p: p["right"], lambda p: (p["left"] + p["right"]) / 2):
+        at = sorted(core(p) for p in pieces)
+        last = len(at) - 1
+        if at[int(0.9 * last)] - at[int(0.1 * last)] <= CORE * size:
+            return True
+    return False
 
 
 def _row_groups(pieces, size, rules, cols=()):
@@ -747,6 +813,79 @@ def value_under_value(rows, cols, size):
     return out
 
 
+def whole_rows(rows, cols, size):
+    """The body rows, with those divided that hold several rows by the
+    columns of values, looked at over the whole height of the table. A
+    column of values has a whole value (whole_values) in nearly each of
+    its lines. A row is divided at the lines in which
+    - one such column (ONE_COLUMN of its lines are values) has a value,
+      when most lines of the table (WITH_VALUE) have one and they lie at
+      even distances from the top to the bottom (even_lines); or
+    - two such columns (WITH_ANOTHER of their lines) both have one.
+    The other pieces go to the nearest of these lines."""
+    found = [whole_values(row, cols) for row in rows]
+
+    def columns_of_values(share):
+        own = Counter(_span(p, cols)[0] for row in rows for p in row if _span(p, cols)[1] == 1)
+        whole = Counter(c for values in found for c, _ in values)
+        return {c for c, n in own.items() if c > 1 and n >= 4 and whole[c] >= share * n}
+
+    alone = columns_of_values(ONE_COLUMN)
+    heights = {y for values in found for c, y in values if c in alone}
+    lines = _lines([p for row in rows for p in row], size)
+    heights = [y for y in (next((_middle([p]) for p in line if _middle([p]) in heights), None) for line in lines)
+               if y is not None]
+    if len(heights) < WITH_VALUE * len(lines) or not even_lines(heights, size):
+        alone = set()
+    pairs = columns_of_values(WITH_ANOTHER)
+    out = []
+    for row, values in zip(rows, found):
+        at = {}     # {height of a line: its columns with a value}
+        for c, y in values:
+            at.setdefault(next((z for z in at if abs(z - y) <= 0.5 * size), y), set()).add(c)
+        at = sorted((y for y, named in at.items() if named & alone or len(named & pairs) > 1), reverse=True)
+        if len(at) < 2:
+            out.append(row)
+            continue
+        parts = [[] for _ in at]
+        for p in row:
+            parts[min(range(len(at)), key=lambda k: abs(at[k] - _middle([p])))].append(p)
+        out += parts
+    return out
+
+
+def whole_values(row, cols):
+    """[(column, height), ...] of the values with a digit in a row that
+    are whole: no value cut at the end of its line ("0.72-", "82.30
+    \u00b1"), and not a part of one that is, or of one whose next line
+    starts as the rest of a value does ("\u00b1 5.28", "(0.89-1.10)")."""
+    columns_of = {}
+    for p in sorted(row, key=lambda p: -p["top"]):
+        c, n = _span(p, cols)
+        if n == 1:
+            columns_of.setdefault(c, []).append((p["text"].strip(), _middle([p])))
+    out = []
+    for c, own in columns_of.items():
+        # whether each piece goes on with the one above it
+        rest = [False] + [bool(OPEN_VALUE.search(above) or GOES_ON.search(above) or GOES_ON_START.match(text))
+                          for (above, _), (text, _) in zip(own, own[1:])]
+        for (text, y), before, after in zip(own, rest, rest[1:] + [False]):
+            if not before and not after and is_value(text) and any(ch.isdigit() for ch in text):
+                out.append((c, y))
+    return out
+
+
+def even_lines(heights, size):
+    """Whether lines lie at even distances: most of the distances (ONE_PITCH)
+    are the middle one, or a whole number of times it."""
+    heights = sorted(heights, reverse=True)
+    steps = sorted(a - b for a, b in zip(heights, heights[1:]) if a - b > 0.5 * size)
+    if len(steps) < 3:
+        return False
+    pitch = steps[len(steps) // 2]
+    return sum(round(s / pitch) >= 1 and abs(s / pitch - round(s / pitch)) <= 0.15 for s in steps) >= ONE_PITCH * len(steps)
+
+
 def pitched_rows(rows, cols, size):
     """The body rows joined by the distances between their lines, when
     there are two kinds: the lines of one cell a fixed distance apart,
@@ -1139,13 +1278,17 @@ def first_values(split, cols, size):
     all its columns already. Else None."""
     lines = _lines([p for is_head, row in split if is_head for p in row], size)
     named = set()
+    # rows with numbers: "1" is a label when the next one is "2" ("Case 1", "Case 2")
+    second = next((p["text"].strip().rstrip(".") for is_head, row in split if not is_head
+                   for p in row if _span(p, cols)[0] == 1), "")
     for k, line in enumerate(lines):
         at = {_span(p, cols)[0] for p in line}
         rest = [p["text"].strip() for p in line if _span(p, cols)[0] > 1]
         values = sum(is_value(v) for v in rest)
         label = [p["text"].strip() for p in line if _span(p, cols)[0] == 1]
         if (k and 1 in at and at <= named and rest and values >= 0.5 * len(rest)
-                and not is_value(label[0]) and not HEADING_GOES_ON.match(label[0])):
+                and (not is_value(label[0]) or second == re.sub(r"1\.?$", "2", label[0]) != label[0])
+                and not HEADING_GOES_ON.match(label[0])):
             return k
         for p in line:
             c, n = _span(p, cols)
@@ -1162,8 +1305,15 @@ def is_header_row(split, n, cols):
     head = [_span(p, cols) for is_head, row in split[:n] if is_head for p in row]
     row = split[n][1]
     at = {_span(p, cols)[0] for p in row}
-    others = [p["text"].strip() for p in row if _span(p, cols)[0] > 1]
-    if (len(at) < 2 or any(is_value(p["text"]) for p in row)
+    cells = {}      # a heading in two lines ("95%" over "CI") is one text
+    for p in sorted(row, key=lambda p: (-round(p["bottom"]), p["left"])):
+        cells.setdefault(_span(p, cols)[0], []).append(p["text"])
+    cells = {c: _join(texts).strip() for c, texts in cells.items()}
+    others = [text for c, text in cells.items() if c > 1]
+    # "Dose 3", "Qa4" are names while most columns have no heading yet
+    named = {k for c, n_cols in head for k in range(c, c + n_cols)} - {1}
+    bare = 2 * len(named) <= len(cols) - 1
+    if (len(at) < 2 or any(is_value(text) and not (bare and NAME_WORD.search(text)) for text in cells.values())
             or any(VALUE_START.match(text) for text in others)
             or numbered(row, cols)):
         return False
@@ -1458,7 +1608,7 @@ def build(pieces, rules=(), under=(), fills=()):
     notes = []
     body_pieces = list(pieces)
     narrow = [p for p in pieces if p["right"] - p["left"] < NOTE_SHARE * width]
-    first_cols = columns(narrow or pieces, size)
+    first_cols = columns(narrow or pieces, size, len(_lines(narrow or pieces, size)) <= FEW_LINES)
     def note_line(line):
         return (len(line) == 1 and line[0]["right"] - line[0]["left"] >= NOTE_SHARE * width
                 and _span(line[0], first_cols)[1] >= 2)
@@ -1484,15 +1634,16 @@ def build(pieces, rules=(), under=(), fills=()):
     narrow_lines = [p for line in _lines(body_pieces, size)
                     if not (len(line) == 1 and line[0]["right"] - line[0]["left"] >= SPAN_SHARE * width)
                     for p in line]
-    cols = columns(narrow_lines or body_pieces, size) or [(table_left, table_right)]
+    few = len(_lines(narrow_lines or body_pieces, size)) <= FEW_LINES
+    cols = columns(narrow_lines or body_pieces, size, few) or [(table_left, table_right)]
     lines = _lines(narrow_lines, size)
     cols, before = open_columns(cols, lines, size), 0
     while len(cols) > before:       # a column can hold more than two
         before, cols = len(cols), split_columns(cols, lines, size)
-    cols = value_columns(cols, lines, size)
+    cols = whole_lines(value_columns(cols, lines, size), lines, size)
     rules = [r if isinstance(r, tuple) else (r, 1.0) for r in rules]
     spanning = [(r[0], r[2], r[3]) for r in rules if len(r) > 2 and len(cols) > 2
-                and r[2] >= cols[0][1] - 1 and r[3] - r[2] > 0]
+                and (r[2] >= cols[0][1] - 1 or r[1] < FULL_RULE) and r[3] - r[2] > 0]
     rules = [r for r in rules if r[1] > 0]
     # a rule over all columns but the first is under a heading over them,
     # not under the header, when a full rule lies one or two lines below
@@ -1533,6 +1684,7 @@ def build(pieces, rules=(), under=(), fills=()):
     body = value_under_value(pitched_rows(body, cols, size), cols, size)
     body = wrapped_cells(wrapped_labels(body, cols, size), cols, size)
     body = rows_with_holes(centred_rows(body, cols, size), cols, size)
+    body = whole_rows(body, cols, size)
     body, tall = tall_cells(body, cols, rules, size)
     if not tall:
         body, tall = centred_labels(body, cols, size)
@@ -1578,12 +1730,29 @@ def build(pieces, rules=(), under=(), fills=()):
                               **_looks(ps, size)))
     cells = joined_headings(cells, [(max(p["top"] for p in row), min(p["bottom"] for p in row))
                                     for head, row in split if head], rules, size)
+    spans_to_next(cells, len(cols))
     last_row = max(c["row"] for c in cells)
     notes += [dict(text=t) for t in under]
     for k, p in enumerate(notes, 1):
         cells.append(dict(row=last_row + k, col=1, col_span=len(cols), row_span=1,
                           role="note", text=p["text"]))
     return label_cells(name_row(cells))
+
+
+def spans_to_next(cells, n):
+    """A heading over two or more columns also stands over the columns
+    right of it that no header row names, up to the next named one or
+    the last (n): the text of a heading does not reach over all of its
+    columns when it is set at their left. Changes the cells."""
+    heads = [c for c in cells if c["role"] == "header"]
+    for c in heads:
+        if c["col_span"] < 2 or c["col"] == 1:
+            continue
+        named = filled_columns(heads)
+        end = c["col"] + c["col_span"]
+        while end <= n and end not in named:
+            end += 1
+        c["col_span"] = end - c["col"]
 
 
 def _looks(pieces, size):

@@ -1063,6 +1063,17 @@ NOTE_SIZE = 0.94     # note lines are at most this share of the table's usual le
 NOTE_MARK = 6        # letters: a mark set apart from its note ("a", "Note:") is no cell
 
 
+# The start of a note under a table: "Note.", "Abbreviations:", "Values are
+# mean", "* P < 0.05 against", "CI, confidence interval;", "BMI: body mass index"
+NOTE_START = re.compile(
+    r"(?:notes?\s*[.:\u2014-]|abbreviations?\b|sources?\s*:|level of significance|significance (?:codes?|levels?)\b"
+    r"|statistical(?:ly)? significan\w+|adjusted for\b|models?\s(?:\S\s)?(?:was|were|is|are)?\s?adjusted\b"
+    r"|(?:values?|data|results|numbers)\s+(?:in\s\w+\s)?(?:are|is|were|was|represent|presented|expressed|shown)\b"
+    r"|p[\s-]*values?\s+(?:are|is|were|was|from|calculated|obtained)\b"
+    r"|[*\u2020\u2021\u00a7\u00b6#]+\s*[^\W\d_].{12,}"
+    r"|(?-i:(?=[\w-]*[A-Z][\w-]*[A-Z])[A-Za-z][\w%/&+-]{1,9})\s*(?:[,:=]|indicates?\b|denotes?\b)\s*[a-z][\w' -]{5,})", re.I)
+
+
 def is_note_line(line):
     """One block of text that is not a row of values ("Total 12 (3.1) 14
     (2.9)", a row whose columns are close together)."""
@@ -1077,7 +1088,9 @@ def split_notes(lines, rules):
     table (a rule over FULL_RULE of its width, with another above it and
     rows between the two; not when another closes it under the last line
     and more lines lie under this one than above it), or that are set
-    smaller than the table (NOTE_SIZE). Lines side by side are cells: then there are no notes.
+    smaller than the table (NOTE_SIZE), or that follow a line which starts
+    as a note does (NOTE_START), alone at the table's left edge. Lines
+    side by side are cells: then there are no notes.
     rules: joined_rules."""
     try:
         from .table_grid import FULL_RULE
@@ -1114,6 +1127,16 @@ def split_notes(lines, rules):
         if first >= tail and closes and all(ln.top < y + 2 for ln in order[first:]):
             cut = min(cut, first)
         break
+    # a note by its words, alone at the table's left edge
+    for k in range(max(tail, RULED_LINES), cut):
+        ln = order[k]
+        if (NOTE_START.match(ln.text) and ln.left <= left + 2 * usual
+                and not any(o is not ln and len(o.text) > NOTE_MARK
+                            and o.bottom < (ln.top + ln.bottom) / 2 < o.top for o in order)):
+            while k > RULED_LINES and len(order[k - 1].text) <= 2 and order[k - 1].bottom < ln.top:
+                k -= 1      # its mark ("a"), set as a line of its own
+            cut = k
+            break
     notes = order[cut:]
     beside = sum(
         b.top - a.bottom > 0.5 * b.size and min(len(a.text), len(b.text)) > NOTE_MARK
@@ -1148,6 +1171,11 @@ def table_cells(lines, page_rules, textpage=None, page_fills=()):
         page_rules = [turn_box(r, angle) for r in page_rules]
         page_fills = [turn_box(f[:4], angle) + (f[4],) for f in page_fills]
     page_rules = joined_rules(page_rules)
+    # "(Continued)", "(continued on next page)": no row of the table
+    goes_on = [ln for ln in lines if CONTINUES.fullmatch(ln.text.strip())
+               and not any(o is not ln and o.bottom < (ln.top + ln.bottom) / 2 < o.top for o in lines)]
+    if goes_on and len(goes_on) < len(lines):
+        lines = [ln for ln in lines if ln not in goes_on]
     lines, notes = split_notes(lines, page_rules)
     pieces = []
     for ln in lines:
@@ -1344,7 +1372,9 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
     letters = [(c, k) for k, ln in enumerate(lines) for c in ln.chars if c[0].strip() and c[5] >= 0]
     if not letters or not tables:
         return None
-    best, best_cover, best_end = None, 0.0, len(lines)
+    # of the tables that cover the lines, the one with the most letters: a
+    # heading row tagged as a table of its own covers all lines up to its end
+    best, most, best_end = None, 0, len(lines)
     for cells in tables:
         ids = set().union(*(c["mcids"] for c in cells))
         inside = [0] * len(lines)
@@ -1355,10 +1385,9 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
         end = len(lines)
         while end > 0 and inside[end - 1] < TAG_OUT * max(count[end - 1], 1):
             end -= 1    # the notes under the table have no tag of it
-        cover = sum(inside[:end]) / max(sum(count[:end]), 1)
-        if cover > best_cover:
-            best, best_cover, best_end = cells, cover, end
-    if best is None or best_cover < TAG_COVER or len({c["row"] for c in best}) < 2:
+        if sum(inside) > most and sum(inside[:end]) >= TAG_COVER * sum(count[:end]):
+            best, most, best_end = cells, sum(inside), end
+    if best is None or len({c["row"] for c in best}) < 2:
         return None
     owner = {}
     for n, c in enumerate(best):
@@ -1456,6 +1485,19 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
                         row_span=c["row_span"], role="header" if renum[c["row"]] in head else "body",
                         text=join_lines(texts.get(n, []))))
     width = max((c["col"] + c["col_span"] - 1 for c in out), default=1)
+    # the last rows, one cell each, from one that starts as a note does:
+    # notes that were tagged as rows
+    alone = {}
+    for c in out:
+        if c["text"].strip():
+            alone.setdefault(c["row"], []).append(c)
+    first = len(rows) + 1
+    while first - 1 > 2 and len(alone.get(first - 1, [])) == 1 and alone[first - 1][0]["role"] == "body":
+        first -= 1
+    first = next((r for r in range(first, len(rows) + 1) if NOTE_START.match(alone[r][0]["text"])), None)
+    if first:
+        out = [c for c in out if c["row"] < first] + [
+            dict(alone[r][0], col=1, col_span=width, row_span=1, role="note") for r in range(first, len(rows) + 1)]
     out += [dict(row=len(rows) + k, col=1, col_span=width, row_span=1, role="note", text=ln.text)
             for k, ln in enumerate((ln for ln in lines[best_end:] if ln.text), 1)]
     return tagged_header(out)
@@ -1640,6 +1682,63 @@ def release_lines(lines, tables, taken):
             fl["table_lines"] = keep
             fl["lines"] = [ln.text for ln in keep]
     return out
+
+
+def lines_by_place(lines, up, tables, taken, body):
+    """Put right the lines that the order of the file gave to a table but
+    that lie outside it on the page. A table lies under its caption when
+    at least as many of its lines do. Then:
+    - a line at the height of a line of the caption, right beside it, is
+      the rest of that line (the end of a caption cut at a sign);
+    - a line above the caption is no part of the table. A small line
+      above all others of the page is a running head. Another one (the
+      text of another column, the notes of the table above) goes to the
+      table above when it lies in it or right under it, else back to the
+      running text.
+    up: the lines turned (upright); body: the size of the running text.
+    Changes tables and taken."""
+    index = {id(ln): k for k, ln in enumerate(lines)}
+    above = []      # (table, line) of the lines above their caption
+    for fl in tables:
+        own = [index[id(ln)] for ln in fl["table_lines"]]
+        head = [up[k] for k in range(fl["at"], fl["end"])]
+        if fl.get("own_side") or any(up[k].angle != head[0].angle for k in own):
+            continue
+        top, size = max(ln.top for ln in head), max(ln.size for ln in head)
+        gone = {k for k in own if up[k].bottom >= top - OVERLAP * size}
+        if len(own) - len(gone) < max(2, len(gone)):
+            continue
+        above += [(fl, k) for k in sorted(gone)]
+        texts = []
+        for n, cap in enumerate(head):
+            texts.append(lines[fl["at"] + n].text)
+            end = cap.right
+            for k in sorted(set(own) - gone, key=lambda k: up[k].left):
+                ln = up[k]
+                if (cap.bottom < (ln.top + ln.bottom) / 2 < cap.top
+                        and -0.5 * size <= ln.left - end <= GAP * size):
+                    texts.append(lines[k].text)
+                    gone.add(k)
+                    end = max(end, ln.right)
+        if len(texts) > len(head):
+            fl["caption"] = join_lines(texts)
+        fl["table_lines"] = [ln for ln in fl["table_lines"] if index[id(ln)] not in gone]
+        fl["lines"] = [ln.text for ln in fl["table_lines"]]
+    moved = {k for _, k in above}
+    highest = max((ln.top for k, ln in enumerate(up) if k not in moved), default=0)
+    for fl, k in above:
+        ln = up[k]
+        near = [o for o in tables if o is not fl and o["table_lines"] and not o.get("own_side")
+                and o["top"] >= ln.top and ln.angle == 0
+                and min(q.left for q in o["table_lines"]) < ln.right
+                and max(q.right for q in o["table_lines"]) > ln.left
+                and min(q.bottom for q in o["table_lines"]) - ln.top <= ABOVE_GAP * ln.size]
+        if near:
+            owner = min(near, key=lambda o: o["top"])
+            owner["table_lines"].append(lines[k])
+            owner["lines"].append(lines[k].text)
+        elif ln.size >= PROSE_SIZE * body or ln.top < highest:
+            taken.discard(k)
 
 
 SMALL_SHARE = 0.9   # of the letters of a table without a rule or caption to show it
@@ -1834,7 +1933,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             taken.update(range(k, end))
             k = end
             continue
-        fl = {"kind": kind, "label": lines[k].text, "at": k,
+        fl = {"kind": kind, "label": lines[k].text, "at": k, "end": end,
               "caption": join_lines(ln.text for ln in lines[k:end]), "lines": [],
               "top": lines[k].top, "bottom": lines[end - 1].bottom,
               "left": min(ln.left for ln in lines[k:end]),
@@ -1893,6 +1992,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     if tables:
         read_tags()
         released = release_lines(lines, [f for f in tables if not f.get("own_side")], taken)
+        lines_by_place(lines, up, tables, taken, body)
         for fl in tables:
             table_lines = fl.pop("table_lines")
             grid = table_cells(table_lines, page_rules, textpage, page_fills)

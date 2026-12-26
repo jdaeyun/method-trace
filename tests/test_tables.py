@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from errors import MethodTraceError  # noqa: E402
-from table_grid import build, continue_table  # noqa: E402
+from table_grid import (build, centred_labels, centred_rows, continue_table,  # noqa: E402
+                        pitched_rows)
 
 checks = []
 
@@ -1534,6 +1535,188 @@ for _what, _sign in [("on the same line", dict(bottom=700, top=708)), ("under it
 _word = [dict(p, text="note", right=212) if p["text"] == "2" else p for p in _raised]
 _got = [c["text"] for c in build(_word, rules=[(690, 1.0)]) if c["role"] == "header"]
 check("... nor a word", "Rnote" not in _got and len(_got) == 3, _got)
+
+# Rows by their cores. Lines at heights of their own: (points under the first line, texts)
+def at_heights(*lines, xs=(50, 200, 300, 400), **more):
+    """The body rows of a table with the headings Name, Tea, Milk, Bread:
+    [text of each column], and {(row, column): rows} of cells over more than one."""
+    top = [piece(text, x, 720) for text, x in zip(("Name", "Tea", "Milk", "Bread"), xs)]
+    cells = build(top + [piece(text, x, 700 - y) for y, line in lines for text, x in zip(line, xs) if text],
+                  rules=[(712, 1.0)], **more)
+    body = [c for c in cells if c["role"] == "body"]
+    first = min(c["row"] for c in body)
+    rows = [["", "", "", ""] for _ in range(max(c["row"] for c in body) - first + 1)]
+    for c in body:
+        rows[c["row"] - first][c["col"] - 1] = c["text"]
+    return rows, {(c["row"] - first + 1, c["col"]): c["row_span"] for c in body if c["row_span"] > 1}
+
+
+# a column goes on after an empty line: another row
+_parts = [(0, ("", "open on", "old hall", "")), (10, ("", "weekdays", "by the lake", "")), (20, ("Halls", "", "with a", "yes")),
+          (30, ("", "", "garden", "")), (40, ("", "closed in", "new hall", "")), (50, ("", "winter", "", ""))]
+_got, _ = at_heights(*_parts)
+check("a column that goes on after an empty line starts a row",
+      _got == [["Halls", "open on weekdays", "old hall by the lake with a garden", "yes"],
+               ["", "closed in winter", "new hall", ""]], _got)
+_got, _ = at_heights(*[(y, (a, b if y != 40 else "", c, d)) for y, (a, b, c, d) in _parts[:5]])
+check("... a text without an empty line does not",
+      _got == [["Halls", "open on weekdays", "old hall by the lake with a garden new hall", "yes"]], _got)
+
+# lines 10 apart in a row, rows 13 apart
+_long = [("Hall of the old", "town"), ("House of the new", "school"), ("Garden by the", "long wall")]
+_two = [line for k, (a, b) in enumerate(_long) for line in ((23 * k, (a, f"{k}.1", f"{k}.2", f"{k}.3")), (23 * k + 10, (b, "", "", "")))]
+_got, _ = at_heights(*_two)
+check("the rest of a label nearer than the rows are goes on with it, in a short table too",
+      _got == [[f"{a} {b}", f"{k}.1", f"{k}.2", f"{k}.3"] for k, (a, b) in enumerate(_long)], _got)
+_got, _ = at_heights(*[(2 * y, line) for y, line in _two])
+check("... not when the nearer lines are far apart too", len(_got) == 6, _got)
+_got, _ = at_heights(*[(y, (a if a != "town" else "Town", *rest)) for y, (a, *rest) in _two[:4]],
+                     *[(46 + 23 * k, (f"Shed {k}", "1.1", "", "")) for k in (0, 2, 4)],
+                     *[(56 + 23 * k, ("Trees", "", "", "")) for k in (0, 2, 4)])
+check("... nor a label with a capital that had room in the line above", ["Shed 0", "1.1", "", ""] in _got, _got)
+_got, _ = at_heights(*[(y, (a, b, c, d) if b else (a, "", "", "0.5")) for y, (a, b, c, d) in
+                       [(y, (a, b, c, "")) for y, (a, b, c, _) in _two]])
+check("... nor a line with a column that the first line has not",
+      [row[0] for row in _got] == [part for pair in _long for part in pair], _got)
+_got, _ = at_heights(*[(y + 3 * (y % 23 == 0 and y > 0), line) for y, line in _two[:2]],
+                     *[(y, (a, *rest)) for y, (a, *rest) in _two[2:]])
+check("... also when one step is wider", _got[0][0] == "Hall of the old town", _got)
+
+# cells in the middle of their row: a label of two lines around its values
+_mid = [(0, ("Hall", "1.1", "1.2", "1.3")), (12, ("House of", "", "", "")), (18, ("", "2.1", "2.2", "2.3")), (24, ("the school", "", "", "")),
+        (36, ("Garden by", "", "", "")), (42, ("", "3.1", "3.2", "3.3")), (48, ("the wall", "", "", "")), (60, ("Shed", "4.1", "4.2", "4.3"))]
+_whole = [["Hall", "1.1", "1.2", "1.3"], ["House of the school", "2.1", "2.2", "2.3"], ["Garden by the wall", "3.1", "3.2", "3.3"],
+          ["Shed", "4.1", "4.2", "4.3"]]
+_got, _ = at_heights(*_mid)
+check("the lines of a label above and below its values are one cell", _got == _whole, _got)
+
+_words = [(y, tuple({"1": "open", "2": "closed", "3": "in repair"}.get(text[-1:], text) for text in line)) for y, line in _mid[:7]]
+_got, _ = at_heights(*[(y, (a.replace("the", "Old"), *rest)) for y, (a, *rest) in _words])
+check("... also in a table of words", _got == [["Hall", "open", "closed", "in repair"], ["House of Old school", "open", "closed", "in repair"],
+                                              ["Garden by Old wall", "open", "closed", "in repair"]], _got)
+
+# labels in the middle of several rows
+_sexes = [(0, ("", "Men", "21", "")), (6, ("Sex", "", "", "0.31")), (12, ("", "Women", "22", "")), (24, ("", "Young", "23", "")),
+          (36, ("Age", "Middle", "24", "0.45")), (48, ("", "Old", "25", "")), (60, ("", "Town", "26", "")), (66, ("Place", "", "", "0.77")),
+          (72, ("", "Village", "27", ""))]
+_got, _spans = at_heights(*_sexes)
+check("a label halfway between rows is one cell over them, and moves to the first",
+      _got == [["Sex", "Men", "21", "0.31"], ["", "Women", "22", ""], ["Age", "Young", "23", "0.45"], ["", "Middle", "24", ""],
+               ["", "Old", "25", ""], ["Place", "Town", "26", "0.77"], ["", "Village", "27", ""]], _got)
+check("... with the number of its rows", _spans == {(1, 1): 2, (1, 4): 2, (3, 1): 3, (3, 4): 3, (6, 1): 2, (6, 4): 2}, _spans)
+_top = [(12 * k, row) for k, row in enumerate([("Sex", "Men", "21", "0.31"), ("", "Women", "22", ""), ("Age", "Young", "23", "0.45"),
+                                               ("", "Middle", "24", ""), ("", "Old", "25", "")])]
+_got, _spans = at_heights(*_top)
+check("... not labels on the line of the first row", _got == [list(row) for _, row in _top] and not _spans, (_got, _spans))
+
+# The conditions of these rules, on lines that are rows of their own so far
+_cols4 = [(50, 180), (200, 280), (300, 380), (400, 480)]
+
+
+def joined(rule, *lines):
+    """The rows a rule makes of lines (points under the first line, texts), as
+    the texts of each; with a second result of the rule: the pieces' row counts."""
+    rows = [[piece(text, x, 700 - y) for text, (x, _) in zip(line, _cols4) if text] for y, line in lines]
+    names = {id(p): p["text"] for row in rows for p in row}
+    out = rule(rows, _cols4, 8.0)
+    spans = {names[k]: n for k, n in out[1].items()} if isinstance(out, tuple) else None
+    out = [[p["text"] for p in sorted(row, key=lambda p: (p["left"], -p["bottom"]))]
+           for row in (out[0] if spans is not None else out)]
+    return out if spans is None else (out, spans)
+
+
+def alone(lines):
+    return [[text for text in line if text] for _, line in lines]
+
+
+# pitched_rows: lines 10 apart in a row, rows 13 apart
+_pairs = [(0, ("Hall of the old", "1", "2", "")), (10, ("town", "", "", "")), (23, ("House", "3", "4", "")),
+          (36, ("Garden by the", "5", "6", "")), (46, ("wall", "", "", "")), (59, ("Shed", "7", "8", ""))]
+_got = joined(pitched_rows, *_pairs)
+check("two pairs of nearer lines are enough", _got == [["Hall of the old", "town", "1", "2"], ["House", "3", "4"],
+                                                      ["Garden by the", "wall", "5", "6"], ["Shed", "7", "8"]], _got)
+_got = joined(pitched_rows, *_pairs[:5])
+check("... in a table of five lines too", _got == [["Hall of the old", "town", "1", "2"], ["House", "3", "4"],
+                                                  ["Garden by the", "wall", "5", "6"]], _got)
+
+
+def _changed(change):
+    """_pairs with the second line of each pair changed."""
+    return [(y, change if n in (1, 4) else line) for n, (y, line) in enumerate(_pairs)]
+
+
+_lines4 = _changed(("Town", "", "", ""))[:5] + [(59, ("Shed with a very long name", "7", "8", ""))]
+check("... not a second line with a capital that had room in the line above",
+      joined(pitched_rows, *_lines4) == alone(_lines4), joined(pitched_rows, *_lines4))
+_lines4 = _changed(("town", "", "", ""))[:5] + [(59, ("Shed with a very long name", "7", "8", ""))]
+_got = joined(pitched_rows, *_lines4)
+check("... but one with a small letter", len(_got) == 4, _got)
+_lines4 = _changed(("Townspeople and others", "", "", ""))
+_got = joined(pitched_rows, *_lines4)
+check("... but one whose first word had none", len(_got) == 4, _got)
+_lines4 = _changed(("", "", "", "9"))
+check("... not a line with a column that the first line leaves empty",
+      joined(pitched_rows, *_lines4) == alone(_lines4), joined(pitched_rows, *_lines4))
+_lines4 = _changed(("town", "of old", "of new", ""))
+check("... nor a line with a label and most of the other cells",
+      joined(pitched_rows, *_lines4) == alone(_lines4), joined(pitched_rows, *_lines4))
+_lines4 = [(0, ("Hall", "1", "2", "")), (13, ("House", "3", "4", "")), (23, ("the towns", "", "", "")), (39, ("Garden", "5", "6", "")),
+           (52, ("Shed", "7", "8", "")), (62, ("the villages", "", "", "")), (78, ("Barn", "9", "9", "")), (91, ("Mill", "9", "8", ""))]
+check("... nor a label further from the next row than the rows are: the heading of the rows after it",
+      joined(pitched_rows, *_lines4) == alone(_lines4), joined(pitched_rows, *_lines4))
+
+# centred_rows: labels of two lines, 6 above and 6 below their values
+_around = [(0, ("Hall", "1", "2", "3")), (12, ("House of", "", "", "")), (18, ("", "4", "5", "6")), (24, ("Old Town", "", "", "")),
+           (36, ("Garden by", "", "", "")), (42, ("", "7", "8", "9")), (48, ("Long Wall", "", "", "")), (60, ("Shed", "1", "3", "5"))]
+_got = joined(centred_rows, *_around)
+check("two lines around the line of the other cells are one label",
+      _got == [["Hall", "1", "2", "3"], ["House of", "Old Town", "4", "5", "6"], ["Garden by", "Long Wall", "7", "8", "9"],
+               ["Shed", "1", "3", "5"]], _got)
+_got = joined(centred_rows, *_around[:4], (36, ("Shed", "1", "3", "5")))
+check("... not when there is only one such label", _got == alone(_around[:4]) + [["Shed", "1", "3", "5"]], _got)
+_more = _around + [(72 + 24 * k, (f"Barn {k}", "", "", "")) for k in range(6)]
+check("... nor when many lines do not fit", joined(centred_rows, *_more) == alone(_more), joined(centred_rows, *_more))
+_more = _around + [(72 + 12 * k, ("", "1", "2", "3")) for k in range(6)]
+check("... nor when many rows have no label", joined(centred_rows, *_more) == alone(_more), joined(centred_rows, *_more))
+_more = [(0, ("", "Men", "aged", "")), (6, ("Sex", "", "", "")), (12, ("", "Women", "aged", "")),
+         (24, ("", "Town", "small", "")), (30, ("Place", "", "", "")), (36, ("", "Village", "large", ""))]
+check("... nor a label in the middle of two rows", joined(centred_rows, *_more) == alone(_more), joined(centred_rows, *_more))
+
+# centred_labels: labels in the middle of two or three rows
+_groups2 = [(0, ("", "Men", "21", "")), (6, ("Sex", "", "", "")), (12, ("", "Women", "22", "")),
+            (24, ("", "Town", "23", "")), (30, ("Place", "", "", "")), (36, ("", "Village", "24", ""))]
+_got = joined(centred_labels, *_groups2)
+check("a label between two rows goes to the first and counts both",
+      _got == ([["Sex", "Men", "21"], ["Women", "22"], ["Place", "Town", "23"], ["Village", "24"]], {"Sex": 2, "Place": 2}), _got)
+_more = _groups2 + [(48 + 12 * k, ("", f"Year {k}", "25", "")) for k in range(3)]
+_got = joined(centred_labels, *_more)
+check("... not when many rows are left without a label", _got == (alone(_more), {}), _got)
+_got = joined(centred_labels, *_groups2[:3], (24, ("", "Town", "23", "")), (54, ("Place", "", "", "")), (84, ("", "Village", "24", "")))
+check("... nor rows much further from each other than the others are", _got[1].get("Place") is None, _got)
+
+# names in the second column with values beside them
+_names5 = [("Sex", "Men", "21", "0.31"), ("", "Women", "22", ""), ("Age", "Young", "23", "0.45"), ("", "Middle", "24", ""), ("", "Old", "25", "")]
+_got, _ = at_heights(*[(9 * k, line) for k, line in enumerate(_names5)])
+check("names in a later column, each with its value, are rows", _got == [list(line) for line in _names5], _got)
+_texts = [("Sex", "Men who", "21", "0.31"), ("", "live here", "", ""), ("", "for long", "", ""), ("Age", "Young", "23", "0.45"),
+          ("", "people of", "1990", ""), ("", "the town", "", "")]
+_got, _ = at_heights(*[(9 * k, line) for k, line in enumerate(_texts)])
+check("... not the lines of a text, few of them with a value",
+      [row[1] for row in _got] == ["Men who live here for long", "Young people of the town"], _got)
+
+_texts = [("Hall", "Men who", "old", "1990"), ("", "live here", "small", "1991"), ("", "for long", "", ""), ("House", "Women who", "new", "2003"),
+          ("", "work here", "large", "2004"), ("", "by day", "", "")]
+_got, _ = at_heights(*[(9 * k, line) for k, line in enumerate(_texts)])
+check("... nor lines with more words than the name", [row[1] for row in _got] == ["Men who live here for long", "Women who work here by day"], _got)
+
+_airy = [(0, ("1", "Old hall", "21", "31")), (12, ("2", "New hall", "22", "32")), (24, ("", "Hall of the", "", "")), (30, ("3", "", "23", "33")),
+         (36, ("", "Town", "", "")), (48, ("4", "Far hall", "24", "34")), (60, ("", "Hall by the", "", "")), (66, ("5", "", "25", "35")),
+         (72, ("", "River", "", "")), (84, ("6", "Low hall", "26", "36"))]
+_got, _spans = at_heights(*_airy)
+check("a name of two lines in a later column, around the line of its row, is one cell",
+      _got == [["1", "Old hall", "21", "31"], ["2", "New hall", "22", "32"], ["3", "Hall of the Town", "23", "33"],
+               ["4", "Far hall", "24", "34"], ["5", "Hall by the River", "25", "35"], ["6", "Low hall", "26", "36"]] and not _spans,
+      (_got, _spans))
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

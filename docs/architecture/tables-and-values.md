@@ -122,6 +122,21 @@ of the text and tables.
     also when it has the rest of a label. A label that is a bracket only
     ("(IQR)") goes on with the label above it, if that row has other
     cells and its label does not end with a bracket (`wrapped_labels`).
+    A label with values that are too few to start a row starts one when
+    the line above has a label and starts a row itself ("HF, n (%)" with
+    its P value under "Male | 774 | 544"). A first column that holds
+    nothing but running numbers (three or more) gives one row for each
+    number (`numbered_lines`).
+    A row that only goes on with the cells above it is joined to them
+    (`wrapped_cells`), at most `WRAP_GAP` (0.8) heights below: a bracket
+    under a number, in a column that has both in one cell elsewhere
+    ("16" / "(29.6)"), also beside the rest of a label; or, in a row
+    without a label, the rest of a text: the text above is open
+    (`OPEN_LABEL`), the lower one starts with a small letter or a
+    bracket, or it is nearer than the rows with a label are to each
+    other. Not a row such as "n (%)" (`SMALL_ROW`). Tried and left out:
+    joining rows with a label by the distance as well (it also joined
+    rows that are two).
     A row that still holds values under values is cut once more at its
     own lines of values (`rows_of_values`): beside a line with seven
     values, one with two did not count as a row. In a table of two
@@ -136,10 +151,24 @@ of the text and tables.
     A heading without a short rule under it stands over several columns
     when the headings under it repeat (`repeated_span`): "n | %" under
     "Men" and under "Women". There must be one heading over each repeat,
-    in its middle or at its left edge. Tried and left out: widening a
-    centred heading, or one at the left edge of its columns, without a
-    repeat; one heading over all columns; all header rows down to a
-    second full rule; more bold rows as header.
+    in its middle or at its left edge.
+    Without a repeat, the cores of the columns decide (`column_cores`:
+    the median left and right edge of a column's cells in the body;
+    `centred_spans`). A heading takes several columns when it stands in
+    the middle between the outer edges of their cores (at most `CORE_OFF`,
+    0.6 heights off), each of these columns has a heading under it, and
+    the next line that names any of them names its own column too. Not
+    when it stands over the core of its own column (in its middle or at
+    one of its edges): a heading over an odd number of columns stands
+    exactly there and looks the same as the name of the middle one.
+    Where two headings could take the same column, as many as possible
+    get their columns, those nearest to the middle first.
+    Tried and left out: widening a heading over the core of its own
+    column, or one at the left edge of its columns, without a repeat (as
+    many tables worse as better, or more); one heading over all columns;
+    all header rows down to a second full rule; more bold rows as header.
+    The headings of a column are read from top to bottom, whatever number
+    of columns each stands over.
     The end of the header is then put right (`header_rows`), each rule
     tried on its own against the XML:
     - `caption_lines`: the header's first lines are the rest of the
@@ -189,6 +218,16 @@ of the text and tables.
     column is cut; a long
     label then lies over both. Not when the second piece starts with a
     bracket or "±" (the rest of a value).
+    `value_columns`: a long text or a group heading over two columns can
+    close the gap between their values. A column is divided where its
+    values alone leave a gap: at least three lines, and 30% of those with
+    a value in it, have values on both sides, and no more pieces lie over
+    the gap. Not when most values after it start with a bracket or "±".
+    `join_raised`: before all this, a raised or lowered sign of at most
+    `RAISED_LETTERS` (3) letters that pdfium gives as a piece of its own
+    is joined to the word it touches ("R" and "2": "R2"); its baseline
+    is 0.2 to 0.7 heights off the word's. As a line of its own it was
+    read before the word ("2 R").
     `wrapped_labels`: a label over several lines whose lines became rows
     is joined, when one of the two rows has nothing but the label: an
     open bracket, an end such as "of", "and" or a comma (`OPEN_LABEL`),

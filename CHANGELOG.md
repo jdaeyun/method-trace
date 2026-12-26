@@ -46,6 +46,16 @@ versions.
   tagged PDF, notes tagged as rows are notes, and a heading row tagged as
   a table of its own no longer takes the place of the table.
   (December 2026)
+- PDF tables: fewer tables end too early. Rows in letters as large as the
+  running text, which were taken for text, are read down to the last of
+  the table's rules; rows of text and notes in the table's own letters
+  stay with it. Several tables on one page with their captions under them
+  each get their own rows. A table over several pages with its caption
+  under the last part has that caption on all its parts, and a part at
+  the top of a page continues the table before also when other tables
+  stand under it. A caption right under the last row of a table is found,
+  and so is a number alone in a line inside a table when it is long.
+  (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

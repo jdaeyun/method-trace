@@ -24,6 +24,9 @@ finds them and takes them out of the running text:
   RESULTS", at least 93% of the running-text size), a numbered section
   heading with a dot or "|" ("3.4. Analysis", "2.3 | Data synthesis")
   or a box ("Box 1"; a box is running text, as in the XML reader).
+  Lines that this leaves out are added when they are in the letters of
+  the table (table_letters) or cells between its rules
+  (lines_between_rules).
 - Figures: text inside the drawings and pictures of a page (path and
   image objects, joined when they touch), if the page has a figure
   caption. A drawing with three or more lines of running text inside,
@@ -41,6 +44,7 @@ import bisect
 import ctypes
 import re
 from collections import Counter
+from itertools import groupby
 
 if __package__:
     from .pdf_doc import opened
@@ -740,6 +744,24 @@ def text_resumes(lines, j, body):
             and nxt is not None and is_prose(nxt, body))
 
 
+def table_letters(table, line, body):
+    """Whether a line is in the letters of the table's lines so far, of
+    another size than the running text."""
+    if len(table) < 3 or same_size(line.size, body):
+        return False
+    return sum(same_size(ln.size, line.size) for ln in table) > len(table) / 2
+
+
+LETTERS_GAP = 1.5   # x the text height: long lines in a table's letters follow each other closer
+
+
+def apart(table, line):
+    """Whether a line stands further under the lines of a table than
+    rows of text or notes do."""
+    low = min(table, key=lambda ln: ln.bottom)
+    return low.bottom - line.top > LETTERS_GAP * min(low.size, line.size)
+
+
 def same_size(a, b):
     return abs(a - b) <= SAME_SIZE * max(a, b, 1.0)
 
@@ -786,8 +808,8 @@ def is_caption(lines, k, body):
         before = lines[k - 1]
         far = before.bottom - lines[k].top > 0.6 * max(lines[k].size, 1.0) or before.top < lines[k].bottom
         if not (SENTENCE_END.search(before.text) or before.text.endswith(":") or far
-                or not same_size(before.size, lines[k].size)):
-            return None
+                or not same_size(before.size, lines[k].size) or wide_gap(before, CAPTION_GAP)):
+            return None     # the words go on from the line before (not from the cells of a table)
     return "table" if label.lower().lstrip("e").startswith("tab") else "figure"
 
 
@@ -915,9 +937,11 @@ def caption_to_rule(lines, k, end, rules):
         ln, before = lines[i], lines[i - 1]
         aside = (ln.left > min(x.left for x in lines[k:end]) + ln.size
                  and abs(ln.left + ln.right - before.left - before.right) > 2 * ln.size)
-        if (ln.angle != before.angle or aside or wide_gap(ln, 1.0)
-                or CAPTION_START.match(ln.text)
-                or not -0.5 * ln.size <= before.bottom - ln.top <= ln.size):
+        # the rest of the line, cut by a raised or lowered letter ("R2")
+        rest = (abs(ln.bottom - before.bottom) <= 0.5 * ln.size
+                and before.left < ln.left <= before.right + 0.5 * ln.size)
+        if (ln.angle != before.angle or wide_gap(ln, 1.0) or CAPTION_START.match(ln.text)
+                or not rest and (aside or not -0.5 * ln.size <= before.bottom - ln.top <= ln.size)):
             return end
         i += 1
         if rule_between(lines, k, i, rules):
@@ -1644,8 +1668,14 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
     return out
 
 
-PAGE_NUMBER = re.compile(r"\d{1,4}")
+BARE_NUMBER = re.compile(r"\d+")
 PAGE_EDGE = 3    # a number alone on one of this many first or last lines may be the page number
+
+
+def number_cell(lines, k):
+    """Whether line k is a number alone inside the page: a cell, where a
+    repeated number at the page's edge is the page number."""
+    return bool(BARE_NUMBER.fullmatch(lines[k].text.strip())) and PAGE_EDGE <= k < len(lines) - PAGE_EDGE
 
 
 ABOVE_GAP = 3.0   # a table above its caption is at most this many text heights from it
@@ -1741,6 +1771,106 @@ def lines_by_place(lines, up, tables, taken, body):
             taken.discard(k)
 
 
+FRAME_EDGE = 3.0    # points: the rules of one table start and end within this
+FRAME_GAP = 4.0     # x the text height: an empty space between two rules ends the table
+CELLS_SHARE = 0.5   # share of the letters of a table that are in lines cut into cells
+TEXT_LINES = 6      # so many lines in a row that are not cut into cells are running text
+
+
+def lines_between_rules(lines, up, tables, taken, body, repeated, rules):
+    """Add to a table the lines between its rules that the reading of its
+    lines left out, because rows in letters as large as the running text
+    look like it (text_resumes). The rules of a table have the same left
+    and right ends (FRAME_EDGE); the first is the highest one under the
+    caption that reaches over the table's first lines. From the caption
+    down to each next such rule, the lines are the table's when no
+    caption and no line of another table is among them and they are cells
+    (are_cells); else the table ends. A few whole lines (headings of
+    groups) are the table's when cells follow. A table that the page
+    holds twice (printed_over) stays as it is.
+    rules: joined_rules. Changes tables and taken."""
+    captions = caption_lines(up, body) | {k for fl in tables for k in range(fl["at"], fl["end"])}
+    for fl in tables:
+        head = lines[fl["at"]:fl["end"]]
+        if fl.get("own_side") or any(ln.angle for ln in head):
+            continue
+        size = max(ln.size for ln in head)
+        own = [ln for ln in fl["table_lines"] if ln.top < fl["bottom"] + size]
+        if not own:
+            continue
+        left, right = min(ln.left for ln in own), max(ln.right for ln in own)
+        under = sorted((r for r in rules if r[1] < fl["bottom"] + size / 2
+                        and r[0] <= left + size and r[2] >= right - size), key=lambda r: -r[1])
+        if not under:
+            continue
+        x0, _, x1 = under[0]
+        frame = [r[1] for r in under if abs(r[0] - x0) <= FRAME_EDGE and abs(r[2] - x1) <= FRAME_EDGE]
+        others = {id(ln) for o in tables if o is not fl for ln in o["table_lines"]}
+        added, few = [], []     # few: some whole lines, the table's when more rows follow
+        for top, low in zip([fl["bottom"]] + frame, frame):
+            band = [k for k, ln in enumerate(lines) if low < (ln.top + ln.bottom) / 2 < min(top, fl["bottom"])
+                    and x0 <= (ln.left + ln.right) / 2 <= x1 and ln.angle == 0
+                    and (not repeated(ln.text) or number_cell(lines, k)) and any(ch.isalnum() for ch in ln.text)]
+            if not band:
+                if top - low > FRAME_GAP * size:
+                    break
+                continue
+            if any(k in captions or id(lines[k]) in others for k in band):
+                break
+            if are_cells([lines[k] for k in band]):
+                added += [k for k in few + band if k not in taken]
+                few = []
+            elif len(few) + len(band) < TEXT_LINES:
+                few += band
+            else:
+                break
+        if any(printed_over(lines[k], ln) for k in added for ln in fl["table_lines"]):
+            continue        # the page holds the table twice
+        if added:
+            own = {id(ln) for ln in fl["table_lines"]} | {id(lines[k]) for k in added}
+            fl["table_lines"] = [ln for ln in lines if id(ln) in own]
+            fl["lines"] = [ln.text for ln in fl["table_lines"]]
+            taken.update(added)
+
+
+def printed_over(a, b):
+    """Whether two lines stand on the same place of the page."""
+    return (min(a.top, b.top) - max(a.bottom, b.bottom) > 0.5 * min(a.top - a.bottom, b.top - b.bottom)
+            and min(a.right, b.right) - max(a.left, b.left) > 0.5 * min(a.right - a.left, b.right - b.left))
+
+
+def in_cells(lines):
+    """For each of the lines: whether it is cut into cells (is_cut), or
+    stands beside one that is or beside a short piece of text."""
+    cuts = [is_cut(ln) for ln in lines]
+    return [cut or any(o is not ln and o.bottom < (ln.top + ln.bottom) / 2 < o.top
+                       and (other or min(len(o.text), len(ln.text)) < PROSE_LENGTH)
+                       for o, other in zip(lines, cuts)) for ln, cut in zip(lines, cuts)]
+
+
+def is_cut(line):
+    """Whether a line has several cells: it is in several blocks, most of
+    its words are numbers, or a gap in it is much wider than its spaces
+    usually are."""
+    words = line.text.split()
+    if line.blocks > 1 or 2 * sum(any(ch.isdigit() for ch in w) for w in words) >= len(words) > 1:
+        return True
+    ink = [c for c in line.chars if not c[0].isspace()]
+    gaps = sorted(b[1] - a[3] for a, b in zip(ink, ink[1:]) if b[1] - a[3] > 0.15 * line.size)
+    return bool(gaps) and gaps[-1] > max(TABLE_GAP * line.size, 2 * gaps[len(gaps) // 2])
+
+
+def are_cells(lines):
+    """Whether lines are a table and not running text: at least
+    CELLS_SHARE of their letters are in lines cut into cells (in_cells),
+    and never TEXT_LINES lines in a row are not."""
+    cells = in_cells(lines)
+    whole = max((len(list(run)) for cut, run in groupby(cells) if not cut), default=0)
+    letters = [len(ln.text) for ln in lines]
+    return (whole < TEXT_LINES
+            and sum(n for n, cut in zip(letters, cells) if cut) >= CELLS_SHARE * max(sum(letters), 1))
+
+
 SMALL_SHARE = 0.9   # of the letters of a table without a rule or caption to show it
 
 
@@ -1775,12 +1905,18 @@ def small_block(lines, top, taken, body, repeated, is_heading_text, sides=None):
     return block
 
 
+def caption_lines(lines, body):
+    """The indices of the lines of all captions of a page."""
+    return {i for k in range(len(lines)) if is_caption(lines, k, body) for i in range(k, caption_end(lines, k, body))}
+
+
 def lines_above(lines, fl, taken, body, repeated, is_heading_text, gap=ABOVE_GAP):
     """The indices of the lines of a table set above its caption (as in
     Scientific Reports): from the caption (fl) up to the running text, a
     heading or another caption, in the columns of the caption."""
     left, right = fl["left"], fl["right"]
     out, low = [], fl["top"]
+    captions = caption_lines(lines, body)
     for k in sorted(range(len(lines)), key=lambda k: lines[k].bottom):
         ln = lines[k]
         if (k in taken or repeated(ln.text) or ln.bottom < fl["top"] - OVERLAP * ln.size
@@ -1788,13 +1924,21 @@ def lines_above(lines, fl, taken, body, repeated, is_heading_text, gap=ABOVE_GAP
             if k in taken and ln.bottom > fl["top"] and ln.right > left and ln.left < right:
                 break  # another table or figure
             continue
-        if (is_prose(ln, body) or is_caption(lines, k, body) or is_section_heading(ln, body)
+        if (is_prose(ln, body) or k in captions or is_section_heading(ln, body)
                 or is_heading_text(ln.text) or ln.bottom - low > gap * max(ln.size, 1.0)):
             break
         out.append(k)
         low = max(low, ln.top)
         left, right = min(left, ln.left), max(right, ln.right)
     return sorted(out)
+
+
+def caption_between(lines, fl, body):
+    """Whether another caption stands between the caption of a table (fl)
+    and one of the lines above it that follow it in the file."""
+    high = max(ln.top for ln in fl["table_lines"])
+    return any(fl["top"] < ln.bottom and ln.top < high and is_caption(lines, k, body)
+               for k, ln in enumerate(lines))
 
 
 SIDE_GAP = 4.0      # x the text height: from the caption to its table, in a paper with captions below
@@ -1812,8 +1956,11 @@ def within_rules(lines, above, fl, taken, body, repeated, rules):
     left, right = min(lines[k].left for k in above), max(lines[k].right for k in above)
     own = [r for r in rules if r[0] < right and r[2] > left and r[2] - r[0] >= RULE_OVER * (right - left)
            and fl["top"] - size <= r[1]]
+    # the caption of the next table up the page is the end
+    limit = min((lines[k].bottom for k in caption_lines(lines, body) if lines[k].bottom > fl["top"]
+                 and lines[k].right > left and lines[k].left < right), default=float("inf"))
     for r in sorted(own, key=lambda r: r[1]):    # up from the caption, over a header of a few lines
-        if r[1] - top <= SIDE_GAP * size:
+        if r[1] - top <= SIDE_GAP * size and r[1] < limit:
             top = max(top, r[1])
     left, right = min([left] + [r[0] for r in own if r[1] <= top + 1]), max(
         [right] + [r[2] for r in own if r[1] <= top + 1])
@@ -1944,13 +2091,13 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
         j = end
         if kind == "table":
             fl["table_lines"] = []
+            long_lines = False
             own_side = below_table and lines[k].angle not in SIDEWAYS
             if tagged and tag_ids is None:
                 tag_ids = tagged_ids(*read_tags(), lines)
             while j < len(lines):
                 ln = lines[j]
-                if repeated(ln.text) and not (PAGE_NUMBER.fullmatch(ln.text.strip())
-                                              and PAGE_EDGE <= j < len(lines) - PAGE_EDGE):
+                if repeated(ln.text) and not number_cell(lines, j):
                     # a running head, or the page number; a number inside
                     # the page is a cell set on a line of its own
                     j += 1
@@ -1963,22 +2110,28 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 if (is_caption(up, j, body) or heading or BOX_START.match(ln.text)
                         or (not sideways and is_section_heading(up[j], body))
                         or statement_starts(up, j)
-                        or (not sideways and text_resumes(up, j, body)
-                            and not same_tagged_table(fl["table_lines"], ln, tag_ids))):
+                        or long_lines and apart(fl["table_lines"], ln)):
                     break
+                if (not sideways and text_resumes(up, j, body)
+                        and not same_tagged_table(fl["table_lines"], ln, tag_ids)):
+                    if not table_letters(fl["table_lines"], ln, body) or apart(fl["table_lines"], ln):
+                        break
+                    long_lines = True   # in the table's letters: rows of text, or notes
                 fl["lines"].append(ln.text)
                 fl["table_lines"].append(ln)
                 taken.add(j)
                 j += 1
             under = [ln for ln in fl["table_lines"] if (ln.top + ln.bottom) / 2 < fl["bottom"]]
-            if own_side and 2 * len(under) >= len(fl["table_lines"]):
+            if own_side and (2 * len(under) >= len(fl["table_lines"])
+                             or caption_between(up, fl, body)):
                 # this paper's captions stand below their tables: these
                 # lines are another table's, when there is one above
                 held = set(range(end, j)) & taken
                 above = lines_above(lines, fl, taken - held, body, repeated, is_heading_text, SIDE_GAP)
                 above = within_rules(lines, above, fl, taken - held, body, repeated,
                                      joined_rules(page_rules))
-                if above and is_grid(table_cells([lines[i] for i in above], page_rules, textpage, page_fills)):
+                if (above and are_cells([lines[i] for i in above])
+                        and is_grid(table_cells([lines[i] for i in above], page_rules, textpage, page_fills))):
                     taken -= held
                     taken.update(above)
                     fl["table_lines"] = [lines[i] for i in above]
@@ -1993,6 +2146,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
         read_tags()
         released = release_lines(lines, [f for f in tables if not f.get("own_side")], taken)
         lines_by_place(lines, up, tables, taken, body)
+        lines_between_rules(lines, up, tables, taken, body, repeated, joined_rules(page_rules or ()))
         for fl in tables:
             table_lines = fl.pop("table_lines")
             grid = table_cells(table_lines, page_rules, textpage, page_fills)
@@ -2257,6 +2411,23 @@ def text_after(fl, kept, body, is_heading_text):
                for ln in kept)
 
 
+NO_CAPTION = "Table (no caption, page {})"
+
+
+def caption_of(found, taken, lines, repeated):
+    """The table of a page whose caption belongs to a table that the page
+    before ends with: its caption stands under its last rows (own_side),
+    or no table was found for it, and nothing stands over it on the page.
+    found, taken: from find_floats."""
+    if not found:
+        return None
+    fl = max(found, key=lambda f: f["top"])
+    if fl["kind"] != "table" or not fl["label"] or not (fl.get("own_side") or not is_grid(fl["cells"])):
+        return None
+    over = [ln for k, ln in enumerate(lines) if k not in taken and ln.bottom > fl["top"] and not repeated(ln.text)]
+    return None if over else fl
+
+
 def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_order=False,
                 superscripts=False):
     """Pages of a PDF without their tables and figures.
@@ -2285,16 +2456,18 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         font = body_font(all_lines, body) if body else None
         use_artifacts = 0 < artifact_share(all_lines) <= ARTIFACT_DOC
         texts, floats, styles = [], [], []
+        begun = []      # the parts of a table without a caption that the page before ends with
+        last = None     # the last table or figure of the page before
         below_table = bool(body and captions_below(all_lines, body, repeated, is_heading_text))
         for n, (page, lines) in enumerate(zip(pages, all_lines), 1):
             # the last float of the page before is a table "Table N": a
-            # ruled table at the top of this page may continue it
-            continuation = (bool(floats) and floats[-1]["kind"] == "table"
-                            and floats[-1]["page"] == n - 1
-                            and bool(CONTINUED_FROM.match(floats[-1]["label"] or "")))
+            # ruled table at the top of this page may continue it (not
+            # when its caption stands under it: that is where it ends)
+            continuation = (last is not None and last["kind"] == "table" and not last.get("own_side")
+                            and bool(CONTINUED_FROM.match(last["label"] or "")))
             taken, found = (find_floats(page, lines, body, repeated, is_heading_text, captionless,
                                         n, doc.chars(n - 1), doc.tagged, continuation,
-                                        continuation and not text_after(floats[-1], kept, body, is_heading_text),
+                                        continuation and not text_after(last, kept, body, is_heading_text),
                                         below_table)
                             if body else (set(), []))
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
@@ -2313,6 +2486,11 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             for before, ln, st in zip(kept, kept[1:], page_styles[1:]):
                 st["beside"] = beside(before, ln)
             styles.append(page_styles)
+            named = caption_of(found, taken, lines, repeated) if begun else None
+            if named:   # the caption stands under the last part
+                for fl in begun:
+                    fl["label"], fl["caption"] = named["label"], named["caption"]
+            tops = [fl for fl in found if fl.get("page_top")]
             for fl in found:
                 fl["page"] = n
                 own = (CONTINUED_FROM.match(fl["lines"][0]) if fl["label"] is None
@@ -2322,12 +2500,22 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                     fl.pop("page_top", None)
                     fl["label"] = fl["lines"][0]
                 elif fl["label"] is None:
-                    last = floats[-1] if floats else None
-                    m = CONTINUED_FROM.match(last["label"]) if last and last["kind"] == "table" else None
-                    if m and fl.pop("page_top") and last["page"] == n - 1:
+                    m = CONTINUED_FROM.match(last["label"]) if continuation else None
+                    # the first of the page; above the caption of a figure it may be the figure
+                    if (fl.pop("page_top") and m and fl is max(found, key=lambda o: o["top"])
+                            and all(o["kind"] == "table" for o in found)):
                         fl["label"] = f"{m.group(1)} {RULED_CONTINUED}"
                     else:
                         fl.pop("page_top", None)
-                        fl["label"] = f"Table (no caption, page {n})"
+                        fl["label"] = NO_CAPTION.format(n)
                 floats.append(fl)
+            foot = found[-1] if found else None
+            if (foot and foot["label"] == NO_CAPTION.format(n)
+                    and not text_after(foot, kept, body, is_heading_text)):
+                begun = (begun if any(fl is foot for fl in tops) else []) + [foot]
+            else:
+                begun = []
+            # the last of the page; one that continues a table stands at the top
+            last = next((fl for fl in found[::-1] if not (fl["label"] or "").endswith(RULED_CONTINUED)),
+                        found[-1] if found else None)
         return texts, floats, styles

@@ -236,7 +236,8 @@ unknown before the first heading that sets a part (see `section_part`):
   letter after a full one); and when a rule lies further down, the lines
   above it are the caption's if each is in one piece, at most a line's
   height below the one before, and at the caption's left edge or in its
-  middle. Checked line by line against the captions and cells of the
+  middle (or if it is the rest of the line before, cut at a raised
+  letter). Checked line by line against the captions and cells of the
   XML, another size or font of the line was wrong about as often as
   right in telling a heading from the caption's next line, and another
   left edge found fewer headings than the rule: these were left out.
@@ -248,7 +249,13 @@ unknown before the first heading that sets a part (see `section_part`):
   names that also stand in table notes, `TABLE_NOTE_NAMES`), a numbered
   heading with a dot or
   "|", a "Box N" line (boxes stay running text, as in XML) or the
-  next caption. When these lines are no grid of two rows and two
+  next caption. Lines that look like running text are still the table's
+  (its rows of text, its notes) when they are in the letters of most of
+  its lines and these are of another size than the running text
+  (`table_letters`), until a line stands more than `LETTERS_GAP` (1.5)
+  text heights further down (`apart`). A label right after a line cut
+  into cells starts a caption, too: a table can end with a row right over
+  the caption of the next (`is_caption`). When these lines are no grid of two rows and two
   columns, the table may stand above its caption (Scientific Reports):
   the lines from the caption up to running text, a heading, another
   caption or a gap of more than `ABOVE_GAP` (3) text heights are tried,
@@ -259,7 +266,11 @@ unknown before the first heading that sets a part (see `section_part`):
   `SIDE_GAP` (4) text heights away and with the lines between the outer
   rules of the table (`within_rules`). Taking the lines above in all such
   papers was tried: it broke more tables than it mended, because many
-  files give the rows after the caption. A file may
+  files give the rows after the caption. It is done as well when another
+  caption stands between the caption and its lines (`caption_between`:
+  several tables on a page, their captions first in the file); the search
+  ends at the lines of the next caption up the page (`caption_lines`),
+  and what it finds must be cells (`are_cells`). A file may
   give the caption of Table 2 before the rows of Table 1: rows above
   the caption that took them, nearer to the caption of another table
   without rows below it, go to that one (`release_lines`). The place on
@@ -268,7 +279,22 @@ unknown before the first heading that sets a part (see `section_part`):
   line of the caption is its end; a line above the caption goes to the
   table above when it lies in it or right under it (its notes), is left
   out when it is a running head (small, with nothing above it), and else
-  goes back to the running text. Tables are
+  goes back to the running text. Then the rules of the page show rows
+  that were left out (`lines_between_rules`): in many papers the letters
+  of a table are about as large as the running text, and a row of text
+  looks like the text that goes on. The rules of one table have the same
+  left and right ends (`FRAME_EDGE`, 3 points). From the caption down,
+  the lines above each next rule with the ends of the first one are the
+  table's when they are cells: at least half of their letters are in
+  lines that are cut into cells or stand beside such a line or a short
+  text, and never `TEXT_LINES` (6) lines in a row are not (`in_cells`,
+  `are_cells`). A few whole lines are taken when cells follow them. A
+  caption, a line of another table or an empty space of more than
+  `FRAME_GAP` (4) text heights ends the table. A page that holds the same
+  table twice, one printed over the other, stays as it is
+  (`printed_over`). Rules that differ at one end only were tried: the
+  lines at the head and foot of a page often have the left end of a
+  table, and running text came into tables. Tables are
   read before the text inside drawings, which would take their rows. In a tagged PDF a line that looks like running text
   (a long cell of quotes) stays in the table when TAG_COVER of its
   letters, and of the lines taken so far, are in the same tagged
@@ -280,7 +306,7 @@ unknown before the first heading that sets a part (see `section_part`):
   line's smallest space, or > 3 heights (justified text is one
   block). Running headers are never taken, nor is a whole number alone on
   one of the first or last 3 lines of the page (the page number); inside
-  the page such a number is a cell (`PAGE_EDGE`). Rows: part
+  the page such a number is a cell (`PAGE_EDGE`, `number_cell`). Rows: part
   tables_figures, section = caption's first line, so cited figures
   are kept as in XML.
 - Lines that turn (pdf_layout `split_turns`): on a
@@ -568,7 +594,16 @@ about as many papers better as worse).
   "Table 2 (continued)") is the label; else "Table N (continued)" at
   the top of a page after a table that was the last float of the
   page before (the header is carried over by continue_table); else
-  "Table (no caption, page N)".
+  "Table (no caption, page N)". Other tables may stand under the
+  continued part, but not a figure: what stands over the caption of a
+  figure may be the figure. A table with its caption under it ends there
+  and is not continued.
+- A table over several pages with its caption under the last part
+  (Cureus, Scientific Reports): the parts before have no caption. When a
+  page ends with such a part and the next page starts with rows and their
+  caption, or with the caption alone, the part gets that caption, and so
+  do the parts on the pages before that go from the top to the end of
+  their page (read_layout `begun`, `caption_of`).
   With the option off, `ruled_tables` still runs on a page whose page
   before ended with a table labelled "Table N" (read_layout
   `continuation`), and keeps only a table at the top of the page

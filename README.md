@@ -482,10 +482,11 @@ The output folder gets:
   lists, boxes and two columns of running text are not. A first line
   starting with "Table N" is its label; else, at the top of a page
   right after a table, it is labelled "Table N (continued)"; otherwise
-  "Table (no caption, page N)". Page 1 is never searched. Off by
-  default and in every bundled profile; without it, only the part of a
-  table continued at the top of the next page is found (between rules, or
-  in letters smaller than the running text).
+  "Table (no caption, page N)". When its caption stands under its last
+  part on a later page, it gets that caption. Page 1 is never searched.
+  With the option off, only the part of a table continued at the top of
+  the next page is found (between rules, or in letters smaller than the
+  running text).
 
 ### Supplementary files
 

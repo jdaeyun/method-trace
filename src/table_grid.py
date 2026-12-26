@@ -33,8 +33,12 @@ each column of a row), so the grid is rebuilt from positions only:
   row (ruled_rows); a rule that leaves out the first column lies between
   the rows of one group, whose label is one cell over them (tall_cells).
   Rows are then joined where the lines are of two distances, nearer in
-  a cell than between rows (pitched_rows), and where a line only goes on
+  a cell than between rows (pitched_rows), where the lines of a cell lie
+  around the line of the other cells (centred_rows), and where a line only goes on
   with the values or the cells above it (value_under_value, wrapped_cells).
+  A row is cut where a column goes on after an empty line
+  (rows_with_holes). A label in the middle of several rows is one cell
+  over them (centred_labels).
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
   title line alone does not count; and with no more lines above it than
@@ -93,8 +97,8 @@ TWO_LINES = 0.4      # ... and share of all its lines
 BOTH_SIDES = 0.1     # share of a column's lines with a piece on each side of a gap that divides it
 NEXT_LINE = 2.2      # a label goes on in a line at most this many heights below
 PITCH = 0.03         # line distances that differ by at most this many heights are the same
+CELL_PITCH = 1.6     # the lines of one cell are at most this many heights apart
 PITCH_STEP = 0.05    # rows are at least this many heights further apart than the lines of a cell
-LATER_BARE = 0.3     # share of the further lines of rows without a piece in the first column
 CLOSER = 0.95        # lines this much nearer than the rows (share of their distance) are one label
 # The rest of a caption: "(continued)", in English and German
 CONTINUED = re.compile(r"\W*(continued|cont\.|fortsetzung)\W*", re.I)
@@ -130,6 +134,11 @@ BRACKET_LABEL = re.compile(r"\([^()]*\)?\W?")
 
 
 CORE_OFF = 0.6       # a heading at most this many heights off the middle of several columns stands over them
+HOLE = 0.8           # an empty stretch of a column this many heights high lies between two rows
+NAMED = 0.8          # share of the names in a later column that have values beside them, if each is a row
+EVEN = 2             # this many cells of two (four) lines around a line of one show that cells are centred
+LEFT_OVER = 0.1      # share of the lines that may not fit cells set in the middle of their rows
+LEFT_LABELS = 0.3    # share of the rows that may not fit labels set in the middle of several rows
 WRAP_GAP = 0.8       # a cell goes on in a line at most this many heights below
 CELL_GAP = 1.0       # a space this many heights wide inside a cell: two columns read as one?
 LABEL_LINES = 6      # a row label of this many lines: several rows read as one?
@@ -384,7 +393,8 @@ def value_rows(lines, cols, size):
     only may be a group row, or start the label of the row below
     (_starts_row), and so may one with values that are too few to start a row,
     right under a row of values with a label ("HF, n (%)" with its P
-    value under "Male | 774 | 544"). None if fewer than two lines start a row, or fewer
+    value under "Male | 774 | 544"). A name in a later column with nothing
+    but values beside it starts one too (NAMED). None if fewer than two lines start a row, or fewer
     than there are other lines with a label and cells."""
     found, goes_on = [], {}
     for line in lines:
@@ -409,6 +419,19 @@ def value_rows(lines, cols, size):
     fewest = 2 if most > 1 else 1
     starts = [f["own"] and f["values"] >= max(fewest, 0.5 * most) and f["values"] >= 0.5 * f["rest"]
               and f["rest"] >= 2 for f in found]
+    # names in a later column, nearly each with nothing but values beside
+    # it ("Men | 21" and "Women | 22", next to "Sex | ... | 0.31")
+    names = {}
+    for k, line in enumerate(lines):
+        for p in line:
+            c, span = _span(p, cols)
+            if c > 1 and span == 1 and not is_value(p["text"]):
+                names.setdefault(c, []).append(k)
+    for on in names.values():
+        beside = [k for k in on if found[k]["values"] == found[k]["rest"] - 1 > 0 and found[k]["own"]]
+        if len(beside) >= max(3, NAMED * len(on)):
+            for k in beside:
+                starts[k] = True
     # rows with a label and other cells, but not of values: not a table of values
     others = sum(bool(f["label"]) and f["rest"] > 0 and not s for f, s in zip(found, starts))
     if sum(starts) < max(2, others):
@@ -727,40 +750,70 @@ def value_under_value(rows, cols, size):
 def pitched_rows(rows, cols, size):
     """The body rows joined by the distances between their lines, when
     there are two kinds: the lines of one cell a fixed distance apart,
-    the rows a little more. Not when the lines so joined hold several rows
-    of values, when most of them have a piece in the first column (group
-    headings, pairs of rows), or when the rows do not start there."""
-    if len(rows) < 2 * RULED_ROWS or len(cols) < 2:
+    the rows a little more. Not when more than a few of the rows so
+    joined are not the lines of one (_one_row)."""
+    if len(rows) < 5 or len(cols) < 2:
         return rows
     low = [min(p["bottom"] for p in row if p["bottom"] <= min(q["bottom"] for q in row) + 1) for row in rows]
     apart = [a - b for a, b in zip(low, low[1:])]
     near = min(apart)
     tight = [d <= near + PITCH * size for d in apart]
-    wide = [d for d, same in zip(apart, tight) if not same]
-    if sum(tight) < RULED_ROWS or len(wide) < RULED_ROWS or min(wide) < near + PITCH_STEP * size:
+    wide = sorted(d for d, same in zip(apart, tight) if not same)
+    if (near > CELL_PITCH * size or min(sum(tight), len(wide)) < 2
+            or wide[0] < near + PITCH_STEP * size):
         return rows
-    groups = [[rows[0]]]
-    for row, same in zip(rows[1:], tight):
+    groups = [[0]]
+    for k, same in enumerate(tight, 1):
         if same:
-            groups[-1].append(row)
+            groups[-1].append(k)
         else:
-            groups.append([row])
-
-    def columns_of(row):
-        return {_span(p, cols)[0] for p in row}
-    full = sum(several_values([line for row in g for line in _lines(row, size)], cols) for g in groups)
+            groups.append([k])
+    usual = wide[len(wide) // 2] + PITCH_STEP * size
+    widest = max((p["right"] for row in rows for p in row if _span(p, cols) == (1, 1)), default=0)
+    several = [g for g in groups if len(g) > 1]
+    wrong = [g for g in several
+             if (g[-1] < len(apart) and apart[g[-1]] > usual and _label_only(rows[g[-1]], cols))
+             or not _one_row([rows[k] for k in g], cols, near, widest, size)]
+    if len(wrong) > RULED_MULTI * len(several):
+        return rows      # among others: group headings nearer to the row above
+    out = []
     for g in groups:
-        for a, b in zip(g, g[1:]):
-            if 1 in columns_of(b) and (len(columns_of(b)) >= len(columns_of(a)) or _value_line(b, cols)):
-                full += 1
-                break
-    starts = sum(1 in columns_of(g[0]) for g in groups)
-    later = [row for g in groups for row in g[1:]]
-    if sum(1 not in columns_of(row) for row in later) < LATER_BARE * len(later):
-        return rows      # group headings, or pairs of rows, nearer to one side
-    if full > RULED_MULTI * len(groups) or starts < 0.9 * len(groups):
-        return rows
-    return [[p for row in g for p in row] for g in groups]
+        out += [rows[k] for k in g] if g in wrong else [[p for k in g for p in rows[k]]]
+    return out
+
+
+def _label_only(row, cols):
+    return all(_span(p, cols)[0] == 1 for p in row)
+
+
+def _one_row(rows, cols, near, widest, size):
+    """Whether rows near to each other can be the lines of one row. All
+    its cells start in its first line, so the later ones have no new
+    column; none has a label and most of the other cells; a label does not
+    start with a capital when its first word had room in the line above
+    (widest: the right edge of the labels); no column leaves a line out;
+    and no values stand under values."""
+    def label(row):
+        return [p for p in sorted(row, key=lambda p: p["left"]) if _span(p, cols)[0] == 1]
+    first = {_span(p, cols)[0] for p in rows[0]}
+    for above, row in zip(rows, rows[1:]):
+        here, own = {_span(p, cols)[0] for p in row}, label(row)
+        if not here <= first or (own and 1 < len(here) >= 0.75 * len(first)):
+            return False
+        before = label(above)
+        if here == {1} and before:
+            text = _join(p["text"] for p in own)
+            if text[:1].isupper():
+                word = (own[-1]["right"] - own[0]["left"]) * (len(text.split()[0]) + 1) / len(text)
+                if before[-1]["right"] + word <= widest:
+                    return False
+    lines, at = _lines([p for row in rows for p in row], size), {}
+    for line in lines:
+        for p in line:
+            at.setdefault(_span(p, cols)[0], []).append(p["bottom"])
+    if any(a - b > 1.5 * near for ys in at.values() for a, b in zip(ys, ys[1:])):
+        return False
+    return not several_values(lines, cols)
 
 
 def ruled_rows(rows, cols, rules, edges, size):
@@ -793,6 +846,179 @@ def ruled_rows(rows, cols, rules, edges, size):
     out = []
     for space, keep in zip(spaces, several):
         out += space if keep else [[p for row in space for p in row]]
+    return out
+
+
+def centred_rows(rows, cols, size):
+    """The body rows, with the lines of cells set in the middle of their
+    row joined: by the cores of the rows. The core of a row is the line of
+    a cell of one line; the lines of the other cells lie around it, so
+    that their middle is the core (a label of two lines, half a line above
+    and half a line below its values). A label of an even number of lines
+    around a core is never found where cells start at the top of the row;
+    tables without EVEN such labels are left as they are."""
+    lines = _lines([p for row in rows for p in row], size)
+    at = {}      # column: [(y, pieces)]
+    for line in lines:
+        here = {}
+        for p in line:
+            here.setdefault(_span(p, cols), []).append(p)
+        for (c, span), ps in here.items():
+            if span == 1:
+                at.setdefault(c, []).append((sum(p["bottom"] for p in ps) / len(ps), ps))
+    steps = [a - b for cells in at.values() for (a, _), (b, _) in zip(cells, cells[1:])]
+    steps = [d for d in steps if d > 0.4 * size]
+    if not steps:
+        return rows
+    pitch = min(steps)
+    # quickly: lines that stand halfway between the lines of a cell
+    between = sum(any(c not in here and c in above and abs((above[c] + below[c]) / 2 - y) <= 0.15 * pitch
+                      for c in below) for above, (y, here), below in _neighbours(at))
+    if between < EVEN:
+        return rows
+    best = None
+    for core_col, own in at.items():
+        cores = [y for y, _ in own]
+        found, even, left = {}, 0, 0
+        for c, cells in at.items():
+            if c == core_col:
+                continue
+            blocks = _centred_blocks([y for y, _ in cells], cores, pitch)
+            left += len(cells) - sum(b - a for _, a, b in blocks)
+            if any(b - a > 1 for _, a, b in blocks):    # labels, texts: seldom an empty cell
+                left += len(cores) - len(blocks)
+            for k, a, b in blocks:
+                if b - a > 1:
+                    found.setdefault(k, []).append((c, a, b))
+                    even += (b - a) % 2 == 0
+        # a label in the middle of several rows is no core: most cells of
+        # the row have one line, on the core, and no values stand under
+        # values
+        for k in list(found):
+            if any(sum(any(is_value(p["text"].strip()) for p in ps) for _, ps in at[c][a:b]) > 1
+                   for c, a, b in found[k]):
+                even -= sum((b - a) % 2 == 0 for _, a, b in found.pop(k))
+                continue
+            alone = sum(any(abs(y - cores[k]) <= 0.15 * pitch for y, _ in cells)
+                        for c, cells in at.items() if c not in {b[0] for b in found[k]})
+            if alone < len(found[k]):
+                even -= sum((b - a) % 2 == 0 for _, a, b in found.pop(k))
+        if (even >= EVEN and left <= LEFT_OVER * sum(len(cells) for cells in at.values())
+                and (best is None or left < best[0])):
+            best = (left, core_col, found)
+    if best is None:
+        return rows
+    _, core_col, found = best
+    cores = [y for y, _ in at[core_col]]
+    out = [list(row) for row in rows]
+    for k, blocks in found.items():
+        take = [p for c, a, b in blocks for _, ps in at[c][a:b] for p in ps]
+        take += [p for c, cells in at.items() if c not in {b[0] for b in blocks}
+                 for y, ps in cells if abs(y - cores[k]) <= 0.15 * pitch for p in ps]
+        ids = {id(p) for p in take}
+        out = [[p for p in row if id(p) not in ids] for row in out] + [take]
+    out = [row for row in out if row]
+    return sorted(out, key=lambda row: -(max(p["bottom"] for p in row) + min(p["bottom"] for p in row)))
+
+
+def _neighbours(at):
+    """For each line: the columns of the line above, (height, columns) of
+    the line, the columns of the line below."""
+    lines = {}
+    for c, cells in at.items():
+        for y, _ in cells:
+            lines.setdefault(round(y), {})[c] = y
+    lines = [lines[y] for y in sorted(lines, reverse=True)]
+    return [(a, (sum(b.values()) / len(b), b), c) for a, b, c in zip(lines, lines[1:], lines[2:])]
+
+
+def centred_labels(rows, cols, size):
+    """(rows, {id of a piece: number of rows}): the cells that stand in
+    the middle of several rows, without a rule that shows it ("Sex | 0.31"
+    halfway between "Male | 21" and "Female | 22"). Here the label is the
+    core, and the rows lie around it. The label moves to the first of its
+    rows. Only when nearly all rows fit such groups, and EVEN labels or
+    more stand between two rows."""
+    in_row = [{_span(p, cols)[0] for p in row if _span(p, cols)[1] == 1} for row in rows]
+    count = {c: sum(c in own for own in in_row) for c in range(1, len(cols) + 1)}
+    sub = {c for c, n in count.items() if c > 1 and n > count[1]}
+    label = [k for k, own in enumerate(in_row) if 1 in own]
+    under = [k for k, own in enumerate(in_row) if own & sub]
+    if not sub or len(label) < 2 or len(under) < 4:
+        return rows, {}
+
+    def middle(k, which):
+        ys = [p["bottom"] for p in rows[k] if (_span(p, cols)[0] in sub) == which]
+        return (max(ys) + min(ys)) / 2
+    ys = [middle(k, True) for k in under]
+    steps = [a - b for a, b in zip(ys, ys[1:]) if a - b > 0.4 * size]
+    if not steps:
+        return rows, {}
+    blocks = _centred_blocks(ys, [middle(k, False) for k in label], sorted(steps)[len(steps) // 2])
+    even = sum((b - a) % 2 == 0 for _, a, b in blocks)
+    left = len(ys) - sum(b - a for _, a, b in blocks) + len(label) - len(blocks)
+    if not even or left > LEFT_LABELS * len(under):
+        return rows, {}
+    out, tall = [list(row) for row in rows], {}
+    for k, a, b in blocks:
+        if b - a > 1:
+            move = [p for p in rows[label[k]] if _span(p, cols)[0] not in sub]
+            ids = {id(p) for p in move}
+            out[label[k]] = [p for p in out[label[k]] if id(p) not in ids]
+            out[under[a]] += move
+            tall.update((i, b - a) for i in ids)
+    return [row for row in out if row], tall
+
+
+def _centred_blocks(ys, cores, pitch):
+    """The lines ys of a column shared out to the cores of the rows:
+    [(core, first line, end)]. A core takes lines whose middle it is, so
+    that as few lines and cores as possible are left over."""
+    off = 0.15 * pitch
+    best = {0: (0.0, ())}      # lines used: (cost, blocks, the last one first)
+    for k, core in enumerate(cores):
+        above = sum(y >= core - off for y in ys)    # these lie too high for the next core
+        new = {}
+        for used, (cost, blocks) in best.items():
+            options = [(used, cost + 1.0, blocks)]
+            for a in range(used, above):
+                for b in range(a + 1, min(a + 8, len(ys)) + 1):
+                    middle = (ys[a] + ys[b - 1]) / 2
+                    if middle < core - off or (b - a > 1 and ys[b - 2] - ys[b - 1] > 1.3 * pitch):
+                        break
+                    if middle <= core + off:
+                        options.append((b, cost + (a - used) + 0.01 * (b - a - 1), ((k, a, b), blocks)))
+            for end, c, found in options:
+                if end < above:
+                    end, c = above, c + above - end
+                if end not in new or c < new[end][0]:
+                    new[end] = (c, found)
+        best = new
+    _, blocks = min(((cost + len(ys) - used, blocks) for used, (cost, blocks) in best.items()),
+                    key=lambda found: found[0])
+    out = []
+    while blocks:
+        out.append(blocks[0])
+        blocks = blocks[1]
+    return out[::-1]
+
+
+def rows_with_holes(rows, cols, size):
+    """The body rows, cut where a column goes on after an empty line
+    (HOLE): the text of a cell has none, so what follows is another row."""
+    out = []
+    for row in rows:
+        lines, start, low = _lines(row, size), 0, {}     # low: where each column ended
+        for n, line in enumerate(lines):
+            here = {}
+            for p in line:
+                here.setdefault(_span(p, cols)[0], []).append(p)
+            if any(c in low and n > low[c][0] + 1
+                   and low[c][1] - max(p["top"] for p in ps) > HOLE * size for c, ps in here.items()):
+                out.append([p for ln in lines[start:n] for p in ln])
+                start, low = n, {}
+            low.update({c: (n, min(p["bottom"] for p in ps)) for c, ps in here.items()})
+        out.append([p for ln in lines[start:] for p in ln])
     return out
 
 
@@ -1306,7 +1532,10 @@ def build(pieces, rules=(), under=(), fills=()):
     body = ruled_rows([row for head, row in split if not head], cols, rules, edges, size)
     body = value_under_value(pitched_rows(body, cols, size), cols, size)
     body = wrapped_cells(wrapped_labels(body, cols, size), cols, size)
+    body = rows_with_holes(centred_rows(body, cols, size), cols, size)
     body, tall = tall_cells(body, cols, rules, size)
+    if not tall:
+        body, tall = centred_labels(body, cols, size)
     split = [(True, row) for head, row in split if head] + [(False, row) for row in body]
     cells, cores = [], column_cores(body, cols)
     for r, (is_header, row) in enumerate(split, 1):

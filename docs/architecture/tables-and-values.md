@@ -111,11 +111,41 @@ of the text and tables.
     looked at again by column (`several_values`): a value in brackets
     under a value, or one after "±", is no second row.
     Rows of several lines without such rules: the lines of a cell are often
-    a fixed distance apart and the rows a little more (`pitched_rows`, at
-    least `PITCH_STEP` of the letter height). Not used when the joined
-    lines hold several rows of values, or when fewer than `LATER_BARE`
-    (30%) of the further lines leave the first column empty: then it is
-    the group headings that stand nearer to one side. A line without a
+    a fixed distance apart (at most `CELL_PITCH`, 1.6 heights) and the
+    rows a little more (`pitched_rows`, at least `PITCH_STEP` of the letter
+    height; two distances of each kind are enough). Nearly all such rows
+    start at the top: every cell has its first line in the first line of
+    the row. So near lines are one row only (`_one_row`) when a later line
+    has no column that the first one leaves empty, and does not have a
+    label together with most of the other cells; when no column leaves a
+    line out; when no values stand under values; and when a label with a
+    capital had no room for its first word in the line above. A label
+    alone, further from the next line than rows usually are, is the
+    heading of the rows after it. When more than `RULED_MULTI` (10%) of
+    the joined rows fail, nothing is joined: then it is the group headings
+    that stand nearer to one side.
+    Cells set in the middle of their row (`centred_rows`): the core of a
+    row is the line of its cells of one line, and the lines of the other
+    cells lie around it, with their middle on the core (a label of two
+    lines, half a line above and half a line below its values). The lines
+    of each column are shared out to the cores (`_centred_blocks`). Used
+    when `EVEN` (2) labels or more have an even number of lines, which
+    cells that start at the top never show, and when at most `LEFT_OVER`
+    (10%) of the lines do not fit.
+    Labels in the middle of several rows, without rules (`centred_labels`,
+    row_span): here the label is the core and the rows lie around it
+    ("Sex" halfway between "Male | 21" and "Female | 22"). Used when
+    `tall_cells` finds nothing and at most `LEFT_LABELS` (30%) of the rows
+    do not fit; the label moves to the first of its rows.
+    The text of a cell has no empty line. So a row is cut where a column
+    goes on after an empty stretch of `HOLE` (0.8) heights
+    (`rows_with_holes`).
+    A name in a later column with nothing but values beside it starts a
+    row in a table of values, when `NAMED` (80%) of the names in that
+    column have them.
+    Tried and left out: a new row at every label with a capital, and at
+    every cell of any column whose first word had room in the line above.
+    A line without a
     label whose values are all in brackets, or that ends values cut at
     "±", belongs to the row above (`value_under_value`).
     The same holds for a row whose values all stand under an open "±",

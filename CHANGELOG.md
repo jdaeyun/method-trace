@@ -26,6 +26,14 @@ versions.
   in the next line ("16" / "(29.6)") goes on with it; each running number
   of a list is a row; and a raised sign stays with its word ("R2", not
   "2 R"). (December 2026)
+- PDF tables: rows are found by their cores as columns are. The lines of
+  a cell that lie around the line of its row ("House of" / values / "the
+  school") are one cell; a label halfway between several rows is one cell
+  over them, also without rules; a row is cut where a column goes on after
+  an empty line; lines nearer to each other than the rows are joined in
+  more tables, but not a line that must be a row of its own; and names in
+  a later column, each with its values, are rows ("Men | 21" / "Women |
+  22" beside "Sex"). (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

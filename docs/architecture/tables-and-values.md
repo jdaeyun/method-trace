@@ -40,7 +40,12 @@ of the text and tables.
     rule under the header, when another lies under the last line and
     fewer lines lie above than below), and last lines
     in letters <= 94% of the table's (`NOTE_SIZE`); not a line whose
-    words are mostly values, and not lines side by side (cells). In a
+    words are mostly values, and not lines side by side (cells). A line
+    that starts as a note does (`NOTE_START`: "Note.", "Abbreviations",
+    "Values are mean", "* P <", "CI, confidence interval") and stands
+    alone at the left edge of the table is the first note also without a
+    rule or smaller letters. A line that is only "(Continued)" is no row
+    (`CONTINUES`). In a
     tagged PDF the last lines with < 20% of their letters in the tagged
     table (`TAG_OUT`) are notes and do not count for `TAG_COVER`.
     Columns = x runs covered by at most max(1, 2%)
@@ -48,7 +53,16 @@ of the text and tables.
     pieces' exact edges, not whole points),
     found without the lines of one piece >= 40% of the table's width
     (`SPAN_SHARE`: a few group rows or headings over two columns would
-    otherwise join them; 0.3 was tried and lost more tables).
+    otherwise join them; 0.3 was tried and lost more tables). A gap that
+    no piece covers also ends a column of two or three pieces, or of one
+    piece in a table of at most `FEW_LINES` (3) lines.
+    The table is then looked at as a whole (`whole_lines`): the largest
+    number of pieces that enough lines have (`FULL_LINES`, 5%, at least
+    three) is the number of columns, when the pieces of each place in
+    these lines share a core (left end, right end or middle within
+    `CORE`, 0.5 heights) and hardly any text lies over the gaps between
+    them. Even distances between the columns were tried as a sign and
+    left out: columns are not even.
     Rows: vertical extents joined where they overlap by > 0.3 height;
     a gap is a row break if gaps are of two kinds (> 2 x the usual and
     > usual + 0.25 height), if a rule lies in it, or always when all
@@ -56,6 +70,13 @@ of the text and tables.
     the same lines or >= 70% of its lines have a first-column piece and
     another piece, else at its lines of values (`value_rows`), else at
     each block of first-column lines when there are two or more.
+    Last, the rows are looked at over the whole height of the table
+    (`whole_rows`): a column with a whole value in 90% of its lines
+    (`ONE_COLUMN`) gives the rows alone when most lines have one and they
+    lie at even distances from top to bottom (`even_lines`); at uneven
+    distances two such columns must have a value in the line. A value cut
+    at the end of its line ("0.72–", "73.58" over "± 5.28") is not
+    whole (`whole_values`).
     `value_rows` (three or more columns): a line starts a row when it
     has values (`is_value`: digits with few letters, "ref", a dash) in
     two or more columns after the first, at least half as many as the
@@ -82,7 +103,12 @@ of the text and tables.
     heading is the only one of its line over the rule and two or more
     headings stand under it; without these two conditions as many
     tables were worse as better. (Adding up short rules at one height
-    was tried and left out.) Without such
+    was tried and left out.) A heading over several columns also stands
+    over the columns right of it without a heading of their own
+    (`spans_to_next`). "95%" over "CI", "No (n = 41)" and, while most
+    columns have no heading yet, "Dose 3" are headings and not values
+    (`is_header_row`); "Case 1" over the rule with "Case 2" under it is a
+    row (`first_values`). Without such
     a rule, the leading rows whose pieces are all bold (`bold_header`:
     the second and later with pieces in >= 2 columns, and a row that is
     not all bold after them; one such row is kept whole, so a heading
@@ -285,8 +311,10 @@ of the text and tables.
     TH / TD elements (ColSpan / RowSpan when pdfium reads them) give a
     table's cells (captioned, or found by its rules) when the tagged table holds
     `TAG_COVER` (80%) of the letters of the table's lines (by
-    marked-content id, `PageChars.mcids`); else the grid from positions is
-    used. A cell's text = its letters in the order of the lines.
+    marked-content id, `PageChars.mcids`; of several, the one with the
+    most letters: some files tag the heading row as a table of its own);
+    else the grid from positions is used. The last rows of one cell each,
+    from one that starts as a note does (`NOTE_START`), are notes. A cell's text = its letters in the order of the lines.
     Rows without text are left out. Header rows = those in THead; else
     the leading rows of TH cells only; else the leading rows whose
     texts are header cells of the grid from positions; else the first

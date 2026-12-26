@@ -262,7 +262,13 @@ unknown before the first heading that sets a part (see `section_part`):
   files give the rows after the caption. A file may
   give the caption of Table 2 before the rows of Table 1: rows above
   the caption that took them, nearer to the caption of another table
-  without rows below it, go to that one (`release_lines`). Tables are
+  without rows below it, go to that one (`release_lines`). The place on
+  the page then puts right what the order of the file gave to a table
+  that lies under its caption (`lines_by_place`): a line right beside a
+  line of the caption is its end; a line above the caption goes to the
+  table above when it lies in it or right under it (its notes), is left
+  out when it is a running head (small, with nothing above it), and else
+  goes back to the running text. Tables are
   read before the text inside drawings, which would take their rows. In a tagged PDF a line that looks like running text
   (a long cell of quotes) stays in the table when TAG_COVER of its
   letters, and of the lines taken so far, are in the same tagged

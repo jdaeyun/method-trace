@@ -1996,5 +1996,273 @@ _cells = ("Noted by all", "North, South", "Value", "p value", "*", "Age, years",
 check("how a note starts", [bool(NOTE_START.match(text)) for text in _notes + _cells] == [True] * len(_notes) + [False] * len(_cells),
       [text for text in _notes + _cells if NOTE_START.match(text)])
 
+# December 2026: where a table ends. The lines between its rules
+from pdf_layout import are_cells, lines_between_rules  # noqa: E402
+
+_wide = "The halls of the town were open to all people in the week"      # a line of running text
+
+
+def between(*rows, rules=(), own=1, step=12, others=(), taken=(), xs=(50, 200, 300), cap="Table 1 Readers in the town", number=False):
+    """Texts of the table after lines_between_rules: a caption at 690 to
+    700, rows of texts (step apart, the first at 688, at xs), of which the
+    table had the first own lines. rules: (left, y, right). others: lines
+    of another table. number: a bare number is a repeated text."""
+    lines = [text_line(cap, 50, 700, 10)]
+    count = 1
+    for k, row in enumerate(rows):
+        lines += [text_line(text, x, 688 - step * k, 10) for x, text in zip(xs, row) if text]
+        count = len(lines) if k + 1 == own else count
+    table = dict(at=0, end=1, table_lines=lines[1:count], label=cap, caption=cap, top=700, bottom=690, left=50, right=185)
+    held = set(range(count))
+    tables = [table]
+    if others:
+        tables.append(dict(at=0, end=0, own_side=True, table_lines=[lines[k] for k in others]))
+        held |= set(others)
+    lines_between_rules(lines, lines, tables, held, 10.0, lambda text: number and text.isdigit(), list(rules))
+    return [ln.text for ln in table["table_lines"]]
+
+
+def flat(*rows):
+    return [text for row in rows for text in row if text]
+
+
+_head = ("Town", "Readers", "Books")
+_rows = [(name, f"{k}1", f"{k}2") for k, name in enumerate(_towns, 1)]
+_rules = [(50, 689, 400), (50, 677, 400), (50, 616, 400)]       # over and under the heading, under the rows
+check("the rows between the rules of a table are its rows", between(_head, *_rows, rules=_rules) == flat(_head, *_rows),
+      between(_head, *_rows, rules=_rules))
+check("... to the last rule with the same ends, not to a longer one",
+      between(_head, *_rows, rules=_rules[:2] + [(50, 640, 400), (30, 616, 500)]) == flat(_head, *_rows[:3]),
+      between(_head, *_rows, rules=_rules[:2] + [(50, 640, 400), (30, 616, 500)]))
+check("... without rules nothing is added", between(_head, *_rows) == flat(_head), between(_head, *_rows))
+check("... nor with a rule that does not reach over the table's first lines",
+      between(_head, *_rows, rules=[(200, y, 400) for _, y, _ in _rules]) == flat(_head))
+_text = [(_wide,)] * 6
+check("... running text between two rules ends the table",
+      between(_head, *_rows[:2], *_text, rules=[(50, 677, 400), (50, 653, 400), (50, 580, 400)]) == flat(_head, *_rows[:2]))
+_groups3 = [(_wide,), _rows[0], _rows[1]]
+check("... a whole line between two rules is a heading of the rows under them",
+      between(_head, *_groups3, rules=[(50, 677, 400), (50, 665, 400), (50, 640, 400)]) == flat(_head, *_groups3))
+check("... but not when nothing follows", between(_head, _rows[0], (_wide,), rules=[(50, 677, 400), (50, 665, 400), (50, 653, 400)])
+      == flat(_head, _rows[0]))
+check("... another caption ends the table",
+      between(_head, _rows[0], (), ("Table 2 Books in the town",), *_rows[1:], *_rows[1:], rules=[(50, 677, 400), (50, 665, 400), (50, 550, 400)])
+      == flat(_head, _rows[0]))
+check("... and a line of another table", between(_head, *_rows, rules=_rules, others=[8]) == flat(_head),
+      between(_head, *_rows, rules=_rules, others=[8]))
+check("... and a wide empty space between two rules",
+      between(_head, _rows[0], (), (), (), (), _rows[1], rules=[(50, 677, 400), (50, 665, 400), (50, 624, 400), (50, 600, 400)])
+      == flat(_head, _rows[0]))
+check("... a narrow one does not",
+      between(_head, _rows[0], (), _rows[1], rules=[(50, 677, 400), (50, 665, 400), (50, 653, 400), (50, 638, 400)])
+      == flat(_head, _rows[0], _rows[1]))
+check("... a line of signs only is no row", between(_head, _rows[0], ("....", "...."), _rows[1], rules=_rules)
+      == flat(_head, _rows[0], _rows[1]))
+check("... nor a line beside the rules", between(_head, (*_rows[0], "Now"), _rows[1], rules=_rules, xs=(50, 200, 300, 450))
+      == flat(_head, _rows[0], _rows[1]))
+check("... a number alone is a cell, though numbers repeat at the edges of the pages",
+      between(_head, *_rows, rules=_rules[:2] + [(50, 629, 400)], number=True) == flat(_head, *_rows[:4]),
+      between(_head, *_rows, rules=_rules[:2] + [(50, 629, 400)], number=True))
+
+
+def held_twice(shift):
+    """Texts of a table whose heading the page has again, shift points to
+    the right, with a row under it that the table has not."""
+    lines = [text_line("Table 1 Readers in the town", 50, 700, 10), text_line("Town", 50, 688, 10),
+             text_line("Town", 50 + shift, 687, 10), text_line("North", 50, 676, 10), text_line("11", 200, 676, 10)]
+    table = dict(at=0, end=1, table_lines=lines[1:2], top=700, bottom=690, left=50, right=185)
+    lines_between_rules(lines, lines, [table], {0, 1}, 10.0, lambda text: False, [(50, 660, 400)])
+    return [ln.text for ln in table["table_lines"]]
+
+
+check("... a page that holds the table twice: the table stays as it is",
+      [held_twice(2), held_twice(120)] == [["Town"], ["Town", "Town", "North", "11"]], [held_twice(2), held_twice(120)])
+
+
+def cells_at(*lines):
+    """are_cells for lines of (text, left, row[, gaps])."""
+    return are_cells([text_line(text, x, 700 - 12 * row, 10, *more) for text, x, row, *more in lines])
+
+
+check("lines are cells: beside a short text, a line in pieces, numbers",
+      [cells_at((_wide, 50, 0), ("Yes", 400, 0)), cells_at((_wide, 50, 0, (3,))), cells_at(("Age 54 12 61", 50, 0))] == [True] * 3)
+check("... not running text, alone or in two columns", [
+    cells_at((_wide, 50, 0)), cells_at(*[(_wide, x, row) for row in range(3) for x in (50, 400)])] == [False, False])
+check("... two long texts side by side are, when one of them is cut",
+      cells_at((_wide, 50, 0), ("South of the river and all of the hills", 400, 0, (4,))))
+check("... six lines of text in a row are text, whatever stands with them; five may be a cell",
+      [cells_at(*[(_wide, 50, row) for row in range(n)], *[(_wide, 50, 6 + row, (3,)) for row in range(20)]) for n in (5, 6)]
+      == [True, False])
+check("... with less than half of the letters in cells", not cells_at((_wide, 50, 0), (_wide, 50, 1), (_wide, 50, 2, (3,))))
+
+from pdf_layout import is_cut, number_cell  # noqa: E402
+
+
+def one_line(*words):
+    """A Line of (text, left) pieces, top 700, size 10."""
+    return Line([ch for text, x in words for ch in text_line(text, x, 700, 10).chars])
+
+
+_got = [is_cut(one_line(("Yes", 50), ("No", 200))), is_cut(one_line(("All of the town", 50), ("read", 127))),
+        is_cut(one_line(*[(word, 50 + 32 * k) for k, word in enumerate(("Most", "read", "them", "here"))]))]
+check("a line is cut at a wide gap: far, or wider than its other gaps; not when all its gaps are as wide", _got == [True, True, False], _got)
+_got = [number_cell([text_line(text, 50, 700 - 12 * k, 10) for k, text in enumerate(["a", "b", "c", text, "d", "e", "f"][cut:])], 3 - cut)
+        for text, cut in (("61", 0), ("202012", 0), ("61 b", 0), ("61", 1))]
+check("a number alone, not among the first or last three lines of the page, is a cell", _got == [True, True, False, False], _got)
+
+# The letters of the table: long lines in them, of another size than the running text (10)
+_notes3 = ["All people of the towns were asked and most of them gave an answer to us",
+           "in the week after they had been to the hall with the books that were new",
+           "to them, and the others gave theirs when they came back in the next week."]
+
+
+def long_lines(size, rows=9.5, gap=0, count=6, after=()):
+    """Which of the long lines and the texts after them are lines of a
+    table of count rows in letters of the size rows. The long lines
+    (size) stand gap points further down than a row would; after: (points
+    further down than the next line would be, text)."""
+    items = [("text", 72, 700, 10, "Table 1. Readers of the towns")]
+    items += [("text", x, 680 - 12 * k, rows, text) for k, row in enumerate([_head, *_rows][:count]) for x, text in zip((72, 172, 272), row)]
+    low = 680 - 12 * count - gap
+    items += [("text", 72, low - 10 * k, size, text) for k, text in enumerate(_notes3)]
+    items += [("text", 72, low - 30 - up, 9.5, text) for up, text in after]
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "t.pdf", [PROSE, items + _prose, PROSE])
+        found = read_pages_and_floats(Path(tmp) / "t.pdf", None)[1]
+    return [text for text in found[0]["lines"] if text in _notes3 + [text for _, text in after]]
+
+
+check("long lines in the letters of the table are its rows or notes", long_lines(9.5) == _notes3, long_lines(9.5))
+check("... not those in the letters of the running text, nor when the table is in them too",
+      [long_lines(10), long_lines(10, rows=10), long_lines(10.6)] == [[], [], []], [long_lines(10), long_lines(10, rows=10), long_lines(10.6)])
+check("... nor further down than a text height and a half", [long_lines(9.5, gap=gap) for gap in (8, 16)] == [_notes3, []],
+      [long_lines(9.5, gap=gap) for gap in (8, 16)])
+check("... and what comes further down after them is not the table's",
+      [long_lines(9.5, after=[(up, "Map of the river")])[3:] for up in (0, 30)] == [["Map of the river"], []],
+      [long_lines(9.5, after=[(up, "Map of the river")])[3:] for up in (0, 30)])
+
+# A caption right under the last row of a table, in the letters of the rows
+from pdf_layout import is_caption  # noqa: E402
+_label = "Table 2 Books in the town"
+_got = [is_caption([text_line(text, 50, 700, 10, gaps), text_line(_label, 50, 689, 10)], 1, 10)
+        for text, gaps in (("North 11 12", (1, 2)), ("the books of the halls are listed in", ()))]
+check("a label after the cells of a table starts a caption, one after a line of text does not", _got == ["table", None], _got)
+
+
+# The rest of a caption's line, cut at a raised letter, before the rule
+def cut_caption(left, top=690):
+    """The end of a caption whose second line goes on at left, top; a rule lies at 660."""
+    lines = [text_line(text, x, y, 10) for text, x, y in (
+        ("Table 1 Readers in the town and", 50, 700), ("the values of R2", 50, 690), ("and p", left, top),
+        ("in the week", 50, 680), ("Town", 50, 655))]
+    return caption_to_rule(lines, 0, 2, [(50, 666, 400)])
+
+
+_edge = text_line("the values of R2", 50, 690, 10).right
+check("the rest of a line of the caption, cut at a raised letter, goes on with it",
+      [cut_caption(_edge + 2), cut_caption(_edge + 60), cut_caption(_edge + 2, 682)] == [4, 2, 2],
+      [cut_caption(_edge + 2), cut_caption(_edge + 60), cut_caption(_edge + 2, 682)])
+
+check("... a line under it, set in, does not", cap_end(LONG, 2, 1, xs={1: 100}) == 1, cap_end(LONG, 2, 1, xs={1: 100}))
+
+# Captions below the tables: several on a page, their rows after all captions in the file
+_g1, _c1 = under_caption(1, 760)
+_g2, _c2 = under_caption(2, 640)
+_groups2 = {f"Table {n}.": ["Town"] + [f"{name} {n}" for name in _towns] for n in (1, 2)}
+_plain1, _plaincap = under_caption(3, 760)
+_first = _plain1 + _plaincap + _prose       # a page that shows the side of the captions
+for _name, _page in (("the rows of the lower table first", _c2 + _c1 + _g2 + _g1),
+                     ("the rows of the upper table first", _c2 + _c1 + _g1 + _g2),
+                     ("those of the upper table after the lower caption", _c1 + _c2 + _g1 + _g2)):
+    _found = tables_in(PROSE, _first, _page + _prose, PROSE)
+    check(f"captions below the tables, before all rows in the file, {_name}",
+          {k: v for k, v in _found.items() if k in _groups2} == _groups2, _found)
+_lines = [("rect", 72, y, 260, 0) for y in (770, 718, 706, 692, 672, 652)]        # rules from one table to the next
+_found = tables_in(PROSE, _first, _lines + _c2 + _c1 + _g2 + _g1 + _prose, PROSE)
+check("... and rules close to each other do not lead from one table into the next",
+      {k: v for k, v in _found.items() if k in _groups2} == _groups2, _found)
+_c1long = _c1 + [("text", 72, 666, 10, "in the week")]
+_found = tables_in(PROSE, _first, [("rect", 72, y, 260, 0) for y in (675.5, 652)] + _c2 + _c1long + _g2 + _g1 + _prose, PROSE)
+check("... nor to the last line of the caption of the next", {k: v for k, v in _found.items() if k in _groups2} == _groups2, _found)
+
+# A paper with captions below: running text above a caption is no table
+_columns = [("text", x, 772 - 12 * k, 9.2, "People in the town were asked") for x in (72, 215) for k in range(8)]
+_found = tables_in(PROSE, _first, _columns + over_table(1, 660) + _prose, PROSE)
+check("... two columns of text above a caption are no table: the caption keeps the rows under it",
+      _found.get("Table 1.") == _groups2["Table 1."], _found)
+
+
+# Parts of a table on several pages
+def labels_in(*pages, **reading):
+    """[(label, page, first texts of the rows)] with the tables without a caption."""
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "t.pdf", list(pages))
+        out = []
+        extract_sentences(Path(tmp) / "t.pdf", tables=out, pdf_reading={"captionless_tables": True, **reading})
+    return [(f["table"][:26], f["page"], f["caption"][:26], [c["text"] for c in f["cells"] if c["col"] == 1]) for f in out]
+
+
+_letters = "ABCDEFGH"
+
+
+def part(n, y, count):
+    """count rows between rules, the first one at y; no caption."""
+    return ruled(y, [(f"Code {a}{n}", f"{k}{n}", "Yes") for k, a in enumerate(_letters[:count], 1)], ("Code", "Count", "Kept"))
+
+
+_top_text = [("text", 72, 780 - 14 * k, 10, text) for k, text in enumerate(line[4] for line in PROSE[1:])]
+_foot = [("text", 72, 700, 10, "Table 1. Codes of the town")]
+_title = "Table 1. Codes of the town"
+_own = [f"Code {a}" for a in _letters]
+_got = labels_in(PROSE, _top_text + part(1, 160, 8), part(2, 780, 4) + _foot + _prose)
+check("a caption under the end of a table names its first part on the page before",
+      [x[:3] for x in _got] == [(_title, 2, _title), (_title, 3, _title)], _got)
+_got = labels_in(PROSE, _top_text + part(1, 160, 8), [(*x[:2], x[2] + 80, *x[3:]) for x in _foot] + _prose)
+check("... also when only the caption stands on the next page", [x[:3] for x in _got][:1] == [(_title, 2, _title)], _got)
+_got = labels_in(PROSE, _top_text + part(1, 160, 8), part(2, 780, 8), part(3, 780, 4) + _foot + _prose)
+check("... and all parts before", [x[:3] for x in _got] == [(_title, n, _title) for n in (2, 3, 4)], _got)
+_got = labels_in(PROSE, part(1, 780, 8) + _prose, part(2, 780, 4) + _foot + _prose)
+check("... not a table with running text under it", [x[0] for x in _got] == ["Table (no caption, page 2)", _title], _got)
+_got = labels_in(PROSE, _top_text + part(1, 160, 8), [("text", 72, 760, 10, _wide + ".")] + _foot + _prose)
+check("... nor when text stands over the caption", "Table (no caption, page 2)" in [x[0] for x in _got], _got)
+
+_got = labels_in(PROSE, _top_text + part(1, 160, 8), _foot + part(2, 686, 4) + _prose)
+check("... nor a caption over its own rows", [x[0] for x in _got] == ["Table (no caption, page 2)", _title], _got)
+_got = labels_in(PROSE, _top_text + part(1, 160, 8), [("text", 72, 760, 10, _wide + ".")] + part(2, 160, 8), part(3, 780, 4) + _foot + _prose)
+check("... nor a part before a page that begins with text",
+      [x[0] for x in _got] == ["Table (no caption, page 2)", _title, _title], _got)
+
+# captions over the tables: a part at the top of the next page
+def titled(n, y, count):
+    return [("text", 72, y, 10, f"Table {n}. Codes of town {n}")] + part(n, y - 14, count)
+
+
+_got = labels_in(PROSE, _top_text + titled(1, 300, 8), part(1, 780, 6) + titled(2, 500, 8), part(2, 780, 6) + _prose)
+check("a part at the top of a page continues the table before, though other tables stand under it",
+      [x[:2] for x in sorted(_got, key=lambda x: (x[1], x[0]))] == [
+          ("Table 1. Codes of town 1", 2), ("Table 1 (continued)", 3), ("Table 2. Codes of town 2", 3), ("Table 2 (continued)", 4)], _got)
+_got = labels_in(PROSE, _top_text + titled(1, 300, 8), part(1, 780, 6) + part(3, 600, 5) + titled(2, 400, 8))
+check("... only the first part of the page", sorted(x[0] for x in _got if x[1] == 3)
+      == ["Table (no caption, page 3)", "Table 1 (continued)", "Table 2. Codes of town 2"], _got)
+_got = labels_in(PROSE, _top_text + titled(1, 300, 8), part(1, 780, 6) + [("text", 72, 660, 10, "Figure 1. Codes of the town")] + _prose)
+check("... not over the caption of a figure: it may be the figure", [x[0] for x in _got if x[1] == 3] == ["Table (no caption, page 3)"], _got)
+_got = labels_in(PROSE, _top_text + titled(1, 300, 8), [("text", 72, 760, 10, "Figure 1. Codes of the town")] + _prose, part(1, 780, 6) + _prose)
+check("... nor two pages later", [x[0] for x in _got if x[1] == 4] == ["Table (no caption, page 4)"], _got)
+_under = [("text", 72, 40, 10, "Table 1. Codes of the town")]
+_got = labels_in(PROSE, _top_text + part(1, 160, 8) + _under, part(2, 780, 6),
+                 part(2, 780, 6) + [("text", 72, 680, 10, "Table 2. Books of the town")] + _prose)
+check("captions below: what follows a table with its caption is the next table",
+      [x[0] for x in _got] == ["Table 1. Codes of the town"] + ["Table 2. Books of the town"] * 2, _got)
+
+# Rows in the letters of the running text, the first column before the others in the file
+_answers = ["The hall is open to all people", "The hall is warm in the winter", "The books are easy to find", "The readers are asked first"]
+_items = [("text", 72, 700, 10, "Table 1. Answers of the towns"), ("text", 72, 680, 10, "Question"), ("text", 332, 680, 10, "Yes")]
+_items += [("text", 72, 664 - 13 * k, 10, text) for k, text in enumerate(_answers)]
+_items += [("text", 332, 664 - 13 * k, 10, f"{k + 1}7") for k in range(4)]
+_found = [tables_in(PROSE, _items + rules + _prose, PROSE).get("Table 1.") for rules in
+          ([("rect", 72, y, 300, 0) for y in (694, 676, 618)], [])]
+check("rows that look like running text are read between the rules of the table", _found[0] == ["Question", *_answers], _found)
+check("... and end a table without rules", _found[1] != ["Question", *_answers], _found)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

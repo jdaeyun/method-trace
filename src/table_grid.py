@@ -693,14 +693,14 @@ def rows_of_values(row, cols, size):
 def numbered_lines(lines, cols):
     """The lines cut into rows at the numbers of a list ("1", "2", "3")
     in the first column, or None: at least three, each one more than the
-    number before, and nothing else in that column."""
+    number before and on a line of its own, and nothing else in that column."""
     first = [(k, p["text"].strip()) for k, line in enumerate(lines) for p in line
              if _span(p, cols)[0] == 1]
     if len(first) < 3 or not all(re.fullmatch(r"\d{1,3}\.?", text) for _, text in first):
         return None
     numbers = [int(text.rstrip(".")) for _, text in first]
-    if any(b != a + 1 for a, b in zip(numbers, numbers[1:])):
-        return None
+    if any(b != a + 1 for a, b in zip(numbers, numbers[1:])) or len({k for k, _ in first}) < len(first):
+        return None  # two numbers on one line would give a row without cells
     cuts = [0] + [k for k, _ in first[1:]] + [len(lines)]
     return [[p for line in lines[a:b] for p in line] for a, b in zip(cuts, cuts[1:])]
 

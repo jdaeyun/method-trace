@@ -272,8 +272,8 @@ of the text and tables.
     A label with values that are too few to start a row starts one when
     the line above has a label and starts a row itself ("HF, n (%)" with
     its P value under "Male | 774 | 544"). A first column that holds
-    nothing but running numbers (three or more) gives one row for each
-    number (`numbered_lines`).
+    nothing but running numbers (three or more, each on a line of its
+    own) gives one row for each number (`numbered_lines`).
     A row that only goes on with the cells above it is joined to them
     (`wrapped_cells`), at most `WRAP_GAP` (0.8) heights below: a bracket
     under a number, in a column that has both in one cell elsewhere

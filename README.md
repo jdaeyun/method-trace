@@ -61,13 +61,12 @@ changing the code.
   (headings by font, run-in headings, tables, figures, margin notes) were
   written by comparing the two on the same papers
   (`evaluation/structure_vs_xml.py`). On 2000 other research articles,
-  drawn at random and read with release 0.3.0, 99% of the running text
-  was found, 95% of the words were in the same part, and 93% of the table
-  cells had the same text, but only 69% also the same column heading and
+  drawn at random and read with release 0.4.0, 99% of the running text
+  was found, 95.5% of the words were in the same part, and 96% of the table
+  cells had the same text, but only 81% also the same column heading and
   row label
   ([docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)).
-  Release 0.4.0 changed how headings and tables are read; it has not been
-  measured on these papers. Use the XML when there is one.
+  Use the XML when there is one.
 - **An imperfect stand-in for a person's judgement.** The tool makes
   errors, and a raw rate counts them. MethodTrace therefore combines its
   output on the whole corpus with a person's judgements on a random
@@ -440,14 +439,14 @@ The output folder gets:
   rules (below) are found. The column `table_check` (also in
   values.csv) says why a PDF table should be looked at by hand, such as
   wide spaces inside its cells (columns not separated?); it is empty for
-  the others. It is a hint, not a guarantee: two thirds of the
+  the others. It is a hint, not a guarantee: three quarters of the
   wrongly read tables have no mark (docs/pdf_vs_xml.md).
   `run.py --tables CELLS.csv` does the same for one paper.
 
   How well PDF tables are rebuilt was compared with the XML of the same
   papers, on 2000 research articles that no rule was written with
   (docs/pdf_vs_xml.md): 99% of the tables were found; of the XML body
-  cells in them, 93% have a PDF cell with the same text and 69% also have
+  cells in them, 96% have a PDF cell with the same text and 81% also have
   the same column heading and row label. A few papers lose signs (minus,
   plus-minus, less than) in their table cells; check values taken from a
   PDF against the PDF. Tables whose text is a picture are not read.

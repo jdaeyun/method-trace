@@ -202,6 +202,16 @@ of the text and tables.
     stands `OFF_LINE` (0.25) heights or more off the line of the other
     cells in its row. Both rows must have other cells. Not in a column
     where a fifth of the texts start with a small letter.
+    After all these steps, the further lines of a cell that stands for
+    several rows are taken out of the rows beside them (`labels_over_rows`:
+    "Age of respondents" beside "18-24", "(years)" beside "25-34"). This
+    is done in a table of three columns or more, in each column but the
+    last in which at least `GROUP_ROWS` (30%) of the rows have no cell
+    while later columns do, and few cells are values. A cell goes to the one above it when it is at most
+    `CELL_PITCH` (1.6) heights below and goes on with it (`_goes_on`: an
+    open bracket, `OPEN_LABEL`, `NEXT_WORDS`, or a bracket alone).
+    Tried and left out: the distance alone as the sign (lines nearer than
+    the rows are to each other): as many tables worse as better.
     The text of a cell has no empty line. So a row is cut where a column
     goes on after an empty stretch of `HOLE` (0.8) heights
     (`rows_with_holes`).
@@ -278,6 +288,30 @@ of the text and tables.
     left edge of the same number of columns. The columns must all be named
     in one line, and not when that line leaves out only the columns the
     headings stand over: these are then names themselves.
+    A rule between a line of headings and the next says more: a heading
+    that goes on in the next line has none there. So the headings over
+    one rule stand over all columns under it that have a heading
+    (`headings_on_rule`): all in the middle of their columns (`SHARE_OFF`),
+    or all with their left edge at that of the first one (`LEFT_OFF`, 1.5
+    heights); a heading alone over the rule takes them all. A rule that
+    reaches the first column also lies over columns whose heading fills
+    both lines, so there only a heading alone over it counts, in the
+    middle of the other columns. In the middle of the whole table it
+    stands over all columns (`over_table`: the only heading of its line,
+    at most `CORE` heights off the middle).
+    A piece at most a space (`WORD_SPACE`) right of a heading over several
+    columns, and within them, is the rest of that heading
+    (`rest_of_heading`: "servings", a raised letter, "/week)").
+    A heading "95% CI" or "confidence interval" also stands over the next
+    column when both hold values, no heading of its row or below names the
+    next one, and the headings above stand over both or neither
+    (`interval_columns`).
+    Tried and left out: a heading in the middle of columns without any
+    heading; every heading over the next column of values without one; a
+    heading alone in the first column over a full rule (the XML has it
+    over one column as often as over all); two headings or more over a
+    rule that reaches the first column; and leaving out lines of the
+    header less than 0.8 heights below a heading.
     Tried and left out: a single heading at the left edge of all columns
     (more tables worse than better); widening a heading over the core of its own
     column, or one at the left edge of its columns, without a repeat (as

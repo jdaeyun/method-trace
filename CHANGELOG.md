@@ -83,6 +83,17 @@ versions.
 - PDF tables: when the rows below the header are looked at for columns whose
   gap a heading closes, the lowest line of headings counts with them.
   (December 2026)
+- PDF tables (December 2026), each change tried on its own against the XML
+  of the development papers:
+    - headings over one rule stand over all named columns under it, all in
+      the middle of their columns or all at the left; a heading alone over
+      a rule over the table, in its middle, stands over the whole table;
+    - the rest of a heading over several columns behind a raised letter
+      ("servings", "/week)") is no longer a heading of its own;
+    - "95% CI" over two columns of values, the second without a heading,
+      stands over both limits;
+    - a cell that stands for several rows keeps its further lines ("Age of
+      respondents" / "(years)"), which were labels of the next rows.
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

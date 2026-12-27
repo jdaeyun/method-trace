@@ -2264,5 +2264,21 @@ _found = [tables_in(PROSE, _items + rules + _prose, PROSE).get("Table 1.") for r
 check("rows that look like running text are read between the rules of the table", _found[0] == ["Question", *_answers], _found)
 check("... and end a table without rules", _found[1] != ["Question", *_answers], _found)
 
+# A column that holds two, seen by the lines with a piece in each
+from table_grid import split_columns  # noqa: E402
+
+
+def _piece(text, left, right):
+    return {"text": text, "left": left, "right": right, "bottom": 0.0, "top": 10.0}
+
+
+_pairs = [[_piece("Age", 0, 40), _piece("61", 60, 70), _piece("58", 120, 160)] for _ in range(4)]
+_over = [[_piece("A long text over both columns", 0, 160)] for _ in range(8)]
+check("a column with the same gap in its lines is two; lines over several columns do not count in it",
+      split_columns([(0, 100), (120, 160)], _pairs + _over, 10.0) == [(0, 40), (60, 100), (120, 160)])
+_alone = [[_piece("A long name of a town", 0, 90)] for _ in range(8)]
+check("... but lines with one piece in it do",
+      split_columns([(0, 100), (120, 160)], _pairs + _alone, 10.0) == [(0, 100), (120, 160)])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

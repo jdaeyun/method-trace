@@ -203,7 +203,7 @@ def page_lines(read, artifacts=False, signs=None):
     marks (PdfDoc does so for a tagged PDF): Line.artifact is the share
     of a line's letters marked so. signs: {index in pdfium's list: sign},
     the signs pdfium could not read (pdf_signs.page_signs), put in place
-    of its characters; those with the codes 2 and 3 are not in its page
+    of its characters ("": nothing to put); those with the codes 2 and 3 are not in its page
     text at all and are put back at their place in the list."""
     import pypdfium2.raw as raw
     textpage, text, n, codes = read.textpage, read.text, read.n, read.codes
@@ -232,7 +232,7 @@ def page_lines(read, artifacts=False, signs=None):
             bottom, top = top, bottom
         return left, bottom, right, top, k
 
-    signs = signs or {}
+    signs = {k: sign for k, sign in (signs or {}).items() if sign}
 
     def left_out(start, end):
         """The signs from index start to end that the page text left out."""
@@ -253,12 +253,16 @@ def page_lines(read, artifacts=False, signs=None):
                 lines.append(current)
                 current = []
             continue
-        if ci < n and codes[ci] == ord(ch):     # the usual case: the next in the list
-            box = box_at(ci)
-            if box:
-                current.append((signs.get(ci, ch),) + box)
-                ci += 1
-                continue
+        if ci < n and codes[ci] == ord(ch) and get_box(page, ci, to_rect):
+            # the usual case, the next in the list: box_at without a call
+            left, bottom, right, top = rect.left, rect.bottom, rect.right, rect.top
+            if left > right:
+                left, right = right, left
+            if bottom > top:
+                bottom, top = top, bottom
+            current.append((signs.get(ci, ch) if signs else ch, left, bottom, right, top, ci))
+            ci += 1
+            continue
         box = None
         k = ci
         while k < min(n, ci + MATCH_AHEAD):
@@ -315,6 +319,7 @@ def run_in_lines(textpage, chars, before, artifacts=()):
 
 
 # Line numbers in the margin (preprints, accepted manuscripts)
+DIGITS = frozenset("0123456789")
 NUMBER_EDGE = 3.0       # points: how far the numbers' common edge may vary
 NUMBER_RUN = 10         # numbers that go up one by one on a page (or half as many by fives)
 
@@ -325,7 +330,7 @@ def number_tokens(line):
     out, k, chars = [], 0, line.chars
     while k < len(chars):
         end = k
-        while end < len(chars) and chars[end][0] in "0123456789":
+        while end < len(chars) and chars[end][0] in DIGITS:
             end += 1
         if end > k and end - k <= 4 and (k == 0 or chars[k - 1][0].isspace()) and (
                 end == len(chars) or chars[end][0].isspace()):
@@ -339,7 +344,8 @@ def number_edge(lines):
     their left or right edge in number_tokens; None: the page has none.
     They start most lines of the page, share an edge and go up by one
     (or by five) from line to line."""
-    first = sorted(((-ln.top, t) for ln in lines for t in number_tokens(ln)[:1] if t[0] == 0))
+    first = sorted(((-ln.top, t) for ln in lines if ln.chars[0][0] in DIGITS
+                    for t in number_tokens(ln)[:1] if t[0] == 0))
     rows = len({round(ln.bottom / 4) for ln in lines})
     for side in (4, 3):
         for x in dict.fromkeys(round(t[side]) for _, t in first):
@@ -663,10 +669,12 @@ def beside(before, line):
     if not ink or not start or not same_size(before.size, line.size):
         return None
     size = max(line.size, 1.0)
+    gap = start[1] - max([c[3] for c in ink])
+    if not -0.3 * size <= gap <= 0.6 * size:    # most lines: a new line of the text
+        return None
     base = sorted(c[2] for c in ink)[len(ink) // 2]
     own = sorted(c[2] for c in line.chars if not c[0].isspace())
-    gap = start[1] - max(c[3] for c in ink)
-    if abs(base - own[len(own) // 2]) > 0.15 * size or not -0.3 * size <= gap <= 0.6 * size:
+    if abs(base - own[len(own) // 2]) > 0.15 * size:
         return None
     return int(gap > BESIDE_GAP * size)
 

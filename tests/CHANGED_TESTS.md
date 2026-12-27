@@ -19,6 +19,14 @@ A reason says one of these, and what it rests on:
 
 ## Unreleased
 
+- `test_pdf.py: a running head is one, with the page number on either side`: same
+  meaning: `repeated_test` was a second copy of the code that reads papers and
+  only this test called it. It is now the function that `read_pages_and_floats`
+  uses, which takes the result of `repeated_lines`.
+- `test_pdf_signs.py: sign_pdf`: same meaning: the made-up PDF can have a second
+  page (`later`), for the new checks; without it the file is as before.
+- `test_pdf_signs.py: read`: same meaning: takes the page to read; page 1 as
+  before without it.
 - `test_tables.py: captionless table: bold header rows read (the text page is passed on)`:
   behaviour: "Count" / "(n)" is one header cell now (CHANGELOG.md, "PDF
   tables"), as the XML of the development papers has such headings. The

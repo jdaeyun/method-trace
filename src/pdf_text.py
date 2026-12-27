@@ -170,11 +170,12 @@ def repeated_lines(split):
             and not BARE_LABEL.fullmatch(n)}
 
 
-def repeated_test(split):
-    """A function: line -> True if it is a running header or footer (or
-    a page number)."""
-    repeated = repeated_lines([[ln.strip() for ln in lines] for lines in split])
-    return lambda ln: bool(re.fullmatch(r"\d{1,4}", ln.strip())) or _norm(ln) in repeated
+def repeated_test(repeated):
+    """A function: line -> True if it is a running header or footer
+    (repeated: from repeated_lines) or a page number. The answers are kept:
+    pdf_layout.find_floats asks for the same lines again and again."""
+    return functools.lru_cache(maxsize=None)(
+        lambda ln: bool(re.fullmatch(r"\d{1,4}", ln)) or _norm(ln) in repeated)
 
 
 # Ligatures in the fonts of Royal Society of Chemistry PDFs: private
@@ -1969,9 +1970,7 @@ def read_pages_and_floats(path, pdf_reading=None):
 
     def repeated_of(split):
         found["set"] = repeated_lines(split)
-        # kept for each line: find_floats asks for the same lines again and again
-        return functools.lru_cache(maxsize=None)(
-            lambda ln: bool(re.fullmatch(r"\d{1,4}", ln)) or _norm(ln) in found["set"])
+        return repeated_test(found["set"])
 
     def heading_text(text):
         m = NUMBERED.match(text)

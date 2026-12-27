@@ -49,8 +49,23 @@ without a table only the mu is found, by its shape: 20% or more of the
 "m" is below the line (`MU_BELOW`; of the 2023 sample's fonts, the mus
 have 29% or more and every other m 10% or less). The same test for "l" was
 left out: the l of an italic "fl" goes below the line too. The fonts are
-looked up from the page's text objects (`greek_letters`), which takes
-little time beside asking for the font of each character.
+looked up once for a page, from its text objects (`page_fonts`), which
+takes little time beside asking for the font of each character; the
+glyph names are looked at only on a page with a font of `SIGNS` or
+`MISREAD`.
+Some fonts have no Unicode values at all: pdfium then gives the number
+of each glyph instead of a letter ("WKH" and other characters for a
+word). In many fonts these numbers follow one standard order
+(`glyph_char`: 3 to 97 are the ASCII characters, 98 to 223 the upper half
+of Mac Roman). Whether a font does is seen from its running text
+(`glyph_text`): read in this order, at least 40 characters are words with
+spaces between them. A page of tables or references never shows it, so a
+font is also read when a font of its family (the first letters of the
+name: Times-Roman, Times-Bold2) has shown the order on any page
+(`glyph_families`, `PdfDoc.signs`) and at least half of its codes are in
+it (`GLYPH_KNOWN`). The other pages are looked at for this only when a
+page has such a font. A space that pdfium has already put between two
+words is not put in again.
 
 `src/section_names.py`: the common heading names and the part each
 starts (`PARTS`, `common_part`), methods-like headings

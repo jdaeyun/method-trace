@@ -245,14 +245,18 @@ def columns(pieces, size, few=False):
 
 def _span(piece, cols):
     """(first column, number of columns) a piece overlaps, from 1."""
-    hit = [k for k, (a, b) in enumerate(cols, 1)
-           if min(b, piece["right"]) - max(a, piece["left"]) > 0]
-    if not hit:  # in a gap: the nearest column by centre
-        centre = (piece["left"] + piece["right"]) / 2
+    left, right = piece["left"], piece["right"]
+    first = last = 0
+    for k, (a, b) in enumerate(cols, 1):
+        if a < right and left < b and a < b and left < right:
+            last = k
+            first = first or k
+    if not first:  # in a gap: the nearest column by centre
+        centre = (left + right) / 2
         k = min(range(len(cols)), key=lambda k: min(abs(cols[k][0] - centre),
                                                      abs(cols[k][1] - centre)))
         return k + 1, 1
-    return hit[0], hit[-1] - hit[0] + 1
+    return first, last - first + 1
 
 
 def open_columns(cols, lines, size):
@@ -289,10 +293,16 @@ def split_columns(cols, lines, size):
     it, the column ends there. Not where the second piece is the rest of
     a value ("61 | (52-68)")."""
     out = []
-    for c, (left, right) in enumerate(cols, 1):
-        found = [sorted((p for p in line if _span(p, cols) == (c, 1)), key=lambda p: p["left"])
-                 for line in lines]
-        found = [ps for ps in found if ps]
+    held = [[] for _ in cols]       # for each column: the pieces in it alone, line by line
+    for line in lines:
+        own = {}
+        for p in sorted(line, key=lambda p: p["left"]):
+            c, n = _span(p, cols)
+            if n == 1:
+                own.setdefault(c, []).append(p)
+        for c, ps in own.items():
+            held[c - 1].append(ps)
+    for (left, right), found in zip(cols, held):
         two = [ps for ps in found if len(ps) >= 2]
         gaps = [(a["right"], b["left"]) for ps in two for a, b in zip(ps, ps[1:])
                 if b["left"] - a["right"] >= RIVER_WIDTH * size]

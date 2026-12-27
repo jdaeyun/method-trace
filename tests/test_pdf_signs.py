@@ -31,16 +31,19 @@ def check(name, ok, detail=""):
     print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
 
 
-def sign_pdf(path, lines, fonts, program=BOXES, first="", form=False):
-    """A one-page PDF. lines: lists of (font, text); the font "F1" is
+def sign_pdf(path, lines, fonts, program=BOXES, first="", form=False, later=()):
+    """A PDF of one page, or of two (later: the lines of the second). lines: lists of (font, text); the font "F1" is
     Helvetica, the others are fonts: {name: (BaseFont, Differences)}.
     first: page content before the lines; form: all of it in a form."""
-    body = [first]
-    for n, line in enumerate(lines):
-        body.append(f"BT 72 {770 - 20 * n} Td")
-        body += [f"/{font} 10 Tf <{text.encode('latin-1').hex()}> Tj" for font, text in line]
-        body.append("ET")
-    stream = "\n".join(body)
+    def content(lines):
+        body = []
+        for n, line in enumerate(lines):
+            body.append(f"BT 72 {770 - 20 * n} Td")
+            body += [f"/{font} 10 Tf <{text.encode('latin-1').hex()}> Tj" for font, text in line]
+            body.append("ET")
+        return "\n".join(body)
+
+    stream = first + "\n" + content(lines)
     objects = ["<< /Type /Catalog /Pages 2 0 R >>", None,
                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
                f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream"]
@@ -64,14 +67,21 @@ def sign_pdf(path, lines, fonts, program=BOXES, first="", form=False):
                        f"/Resources << /XObject << /X1 4 0 R >> >> /Contents {len(objects)} 0 R >>")
         _write(path, objects, [f"{len(objects)} 0 R"])
         return
-    objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
-                   f"/Resources << /Font << {refs} >> >> /Contents 4 0 R >>")
-    _write(path, objects, [f"{len(objects)} 0 R"])
+    page = ("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
+            f"/Resources << /Font << {refs} >> >> /Contents %d 0 R >>")
+    objects.append(page % 4)
+    pages = [f"{len(objects)} 0 R"]
+    if later:
+        stream = content(later)
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+        objects.append(page % len(objects))
+        pages.append(f"{len(objects)} 0 R")
+    _write(path, objects, pages)
 
 
-def read(path):
+def read(path, page=0):
     with PdfDoc(path) as doc:
-        return [line.text for line in doc.lines(0)]
+        return [line.text for line in doc.lines(page)]
 
 
 check("Differences: a code counts up over the names after it",
@@ -156,6 +166,82 @@ check("glyph numbers in the standard order are read as letters",
 check("... with the signs of the upper half", glyph_text(_codes + [3, 149, 3])[-2:] == ["\u2265", " "])
 check("codes without spaces among them, or few of them, are left",
       glyph_text([c for c in _codes if c != 3]) is None and glyph_text(_codes[:30]) is None)
+
+# A font whose codes are glyph numbers in the standard order, without
+# Unicode values: the names (g3, g4 ...) say nothing to pdfium
+NUMBERS = " ".join(f"{k} /g{k}" for k in range(3, 256))
+
+
+def numbered(text):
+    """The text as such a font has it: each letter's glyph number."""
+    return "".join(chr(ord(c) - 29) for c in text)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "glyphs.pdf"
+    running = [[("F2", numbered(_words))]]
+    table = [[("F1", "Age "), ("F3", numbered("61.5")), ("F1", " and "), ("F3", numbered("(48-72)"))]]
+    want = ["Age 61.5 and (48-72)"]
+
+    def second(regular, bold, numbers=table):
+        """The second page: numbers in the font bold, after a page of
+        running text in the font regular."""
+        sign_pdf(pdf, running, {"F2": (regular, NUMBERS), "F3": (bold, NUMBERS)}, later=numbers)
+        return read(pdf, 1)
+
+    got = second("ABCDEF+Times-Roman", "GHIJKL+Times-Bold2")
+    check("glyph numbers: the running text shows the order, a font of its family is read on another page too",
+          (read(pdf), got) == ([_words], want), (read(pdf), got))
+    q = text_quality(pdf)
+    check("... and the page is not counted as unread", (q["unmapped_chars"], q["lost_signs"]) == (0, 0), q)
+    got = second("ABCDEF+Times-Roman", "GHIJKL+Arial-Bold")
+    check("... a font of another family is not", "61.5" not in got[0] and "48" not in got[0], got)
+    got = second("ABCDEF+123", "GHIJKL+456")
+    check("... nor one whose name does not start with letters", "61.5" not in got[0], got)
+    # three of its seven codes have a letter in the order, four have none
+    odd = [[("F1", "Age "), ("F3", numbered("61.") + "\xf0\xf1\xf2\xf3")]]
+    got = second("ABCDEF+Times-Roman", "GHIJKL+Times-Bold2", odd)
+    check("... nor a font of the family with most codes outside the order", "61." not in got[0], got)
+    odd[0][1] = ("F3", numbered("61.5") + "\xf0\xf1\xf2")
+    got = second("ABCDEF+Times-Roman", "GHIJKL+Times-Bold2", odd)
+    check("... but with few of them", got[0].startswith("Age 61.5"), got)
+    sign_pdf(pdf, table, {"F3": ("GHIJKL+Times-Bold2", NUMBERS)})
+    check("... and without running text nothing is guessed", "61.5" not in read(pdf)[0], read(pdf))
+
+    from pdf_layout import page_lines  # noqa: E402
+    sign_pdf(pdf, [[("F1", "a b c")]], {})
+    with PdfDoc(pdf) as doc:
+        got = [line.text for line in page_lines(doc.chars(0), signs={2: "", 4: "d"})]
+    check("a sign with nothing to put in leaves the text as it is", got == ["a b d"], got)
+
+
+class Chars:
+    """What pdf_signs asks of a page: codes, and which have no Unicode value."""
+
+    def __init__(self, codes, unmapped):
+        self.codes, self.unmapped = codes, unmapped
+
+    def object_at(self, k):
+        return 1
+
+
+from pdf_signs import glyph_numbers  # noqa: E402
+_fonts = {1: (1, "Times-Roman")}
+# "a b": pdfium has put a space of its own beside the font's; then "c d" without one
+_page = Chars([68, 32, 3, 69, 70, 3, 71], {0, 2, 3, 4, 5, 6})
+got = glyph_numbers(_page, _fonts, lambda: {"Times"})
+check("a space that pdfium has put there already is read, but not put in twice",
+      got == {0: "a", 2: "", 3: "b", 4: "c", 5: " ", 6: "d"}, got)
+
+
+def _not_asked():
+    raise AssertionError("the other pages were read")
+
+
+_page = Chars(_codes, set(range(len(_codes))))
+check("the other pages are read only when a page does not show the order itself",
+      "".join(glyph_numbers(_page, _fonts, _not_asked).values()) == _words
+      and glyph_numbers(Chars([65, 66], set()), _fonts, _not_asked) == {})
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

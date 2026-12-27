@@ -15,10 +15,11 @@ of the text and tables.
     columns, none of them a value, and most columns after the first hold
     mostly values under it (`first_rows_as_header`); under a heading over
     several columns the next row too, by the same signs. So a list of
-    texts keeps its first row as body. `join_indent` (XML and PDF): many
+    texts keeps its first row as body. `join_indent` (XML and PDF, also tagged): many
     XML tables write the indent of a label as an empty first column, with
     "Sex" over both columns and "Male" in the second. The two become one,
-    unless a row has a text in each, a label stands beside several rows,
+    unless a row has a text in each (also in the second row of a label
+    over two), a label stands beside several rows,
     the second column has a heading of its own or mostly values, or no
     column follows. `label_cells` adds the
     column heading (header cells over the column, top to bottom,
@@ -82,7 +83,8 @@ of the text and tables.
     (`cut_at_wide_spaces`): at least `WIDE_SPACE` (0.35) heights and
     `WIDER_SPACE` (1.5) x the table's usual space between words (at most
     `WORD_SPACE`, 0.3 heights), but not after a bullet or the number of a
-    list, nor inside a value ("41 ( 8.2%)", "= 0.05"). Whatever the
+    list, nor inside a value ("41 ( 8.2%)", "= 0.05"). Notes under the
+    table are not cut. Whatever the
     space, a piece is also cut where the form of the numbers says that a
     cell ends (`number_ends`): after a whole value (a number with its
     interval, share or deviation: "0.41** [0.22, 0.60]", "48.2 ± 11.5")
@@ -230,8 +232,9 @@ of the text and tables.
     `CELL_PITCH` (1.6) heights below and goes on with it (`_goes_on`: an
     open bracket, `OPEN_LABEL`, `NEXT_WORDS`, or a bracket alone).
     A number that a line break cuts in two goes back to the row it begins
-    in (`open_numbers`: "61.50 (52.10," / "70.90)", "12.3 ±" / "4.5"), in
-    each column by itself: only its form is needed.
+    in (`open_numbers`: "61.50 (52.10," / "70.90)", "12.3 ±" / "4.5*"), in
+    each column by itself: only its form is needed, and a distance of at
+    most `CELL_PITCH` from baseline to baseline.
     An estimate and its interval in the next line or the next cell are not
     joined because the one lies within the other: the XML has them in two
     cells about as often as in one, and side by side nearly always. Nor is

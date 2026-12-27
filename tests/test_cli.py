@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import types
 from pathlib import Path
 
@@ -81,6 +82,14 @@ if have_openpyxl:
         except Exception as e:  # noqa: BLE001
             failed.append(f"{m}: {e}")
     check("annotation scripts import as a package", not failed, failed)
+
+# imports inside functions are not run by importing the module: a function
+# that needs its own modules, called in the package
+from make_pdf import make_pdf  # noqa: E402
+with tempfile.TemporaryDirectory() as folder:
+    make_pdf(Path(folder) / "supplement.pdf", [["The halls were counted twice."]])
+    _got = sys.modules["methodtrace.supplements"].pdf_paragraphs(Path(folder) / "supplement.pdf")
+check("a PDF supplement is read in the package", [p.strip() for p in _got] == ["The halls were counted twice."], _got)
 run_mod = sys.modules.get("methodtrace.run")
 check("bundled profile found by name in package mode",
       run_mod is not None

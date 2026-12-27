@@ -181,7 +181,7 @@ DECIMAL_LAST = re.compile(rf"(?:^|\s){_DECIMAL}{_MARKS}$")
 DECIMAL_FIRST = re.compile(rf"(?!\u2013){_DECIMAL}{_MARKS}(?:\s|$)")
 OPEN_NUMBER = re.compile(rf"(?:^|\s){_NUMBER}{_MARKS}\s?(?:\u00b1|[(\[]\s?(?:95\s?%\s?CI[:,]?\s?)?(?:{_NUMBER}(?:{_TO})?)?)$")
 REST_OF_NUMBER = re.compile(rf"(?:[-\u2013]\s?)?(?:{_NUMBER}{_TO})?{_NUMBER}\s?[)\]]{_MARKS}")
-ONE_NUMBER = re.compile(_NUMBER)
+ONE_NUMBER = re.compile(_NUMBER + _MARKS)
 # a bullet, or the number of a list: "4.", "(ii)", "b)"
 LIST_MARK = re.compile(r"\W*|\(?(?:\d{1,2}|[a-z]|[ivx]+)[.)]")
 # the rest of a heading in the next line: "(n = 45)", "ratio", not "p"
@@ -2104,7 +2104,7 @@ def open_numbers(rows, cols, size):
             text, more = _text(first, size), _text(rest, size)
             if (OPEN_NUMBER.search(text)
                     and (ONE_NUMBER if text.endswith("\u00b1") else REST_OF_NUMBER).fullmatch(more)
-                    and min(p["bottom"] for p in first) - max(p["top"] for p in rest) <= CELL_PITCH * size):
+                    and min(p["bottom"] for p in first) - max(p["bottom"] for p in rest) <= CELL_PITCH * size):
                 below[:] = [p for p in below if not any(p is q for q in rest)]
                 above += rest
     return [row for row in rows if row]
@@ -2171,17 +2171,16 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
     pieces = [p for p in pieces if p["text"].strip()]
     if not pieces:
         return []
+    rules = [r if isinstance(r, tuple) else (r, 1.0) for r in rules]
     given = pieces, rules, under, fills
     size = _size(pieces)
     body_pieces, notes, found = body_and_columns(pieces, size)
-    cut, found = cut_at_wide_spaces(pieces, found, size)
-    if len(cut) > len(pieces):
-        pieces, (body_pieces, notes, _) = cut, body_and_columns(cut, size)
+    # not the notes: a note in two pieces would be a row of cells
+    body_pieces, found = cut_at_wide_spaces(body_pieces, found, size)
     known, cols = cols, cols or found
     table_left = min(p["left"] for p in pieces)
     table_right = max(p["right"] for p in pieces)
     width = max(table_right - table_left, 1.0)
-    rules = [r if isinstance(r, tuple) else (r, 1.0) for r in rules]
     drawn = [(r[0], (r[3] - r[2]) / width if len(r) > 3 else r[1]) for r in rules]
     spanning = [(r[0], r[2], r[3]) for r in rules if len(r) > 2 and len(cols) > 2
                 and (r[2] >= cols[0][1] - 1 or r[1] < FULL_RULE) and r[3] - r[2] > 0]
@@ -2282,7 +2281,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
             # lines top to bottom, each left to right (a capital or a
             # superscript raises a piece's top a little)
             ps = [p for line in _lines(ps, size) for p in sorted(line, key=lambda p: p["left"])]
-            cells.append(dict(row=r, col=col, col_span=span, row_span=tall.get(id(ps[0]), 1),
+            cells.append(dict(row=r, col=col, col_span=span, row_span=max(tall.get(id(p), 1) for p in ps),
                               role="header" if is_header else "body",
                               text=_join(p["text"] for p in ps),
                               **_looks(ps, size)))
@@ -2397,7 +2396,7 @@ def join_indent(cells):
         first, second = ([c for c in cells if c["col"] == k] for k in (1, 2))
         beside = {r for c in first if c["col_span"] == 1 for r in range(c["row"], c["row"] + c["row_span"])}
         if (not first or not second or any(c["role"] == "header" for c in second)
-                or any(c["row"] in beside for c in second)
+                or any(r in beside for c in second for r in range(c["row"], c["row"] + c["row_span"]))
                 or 2 * sum(is_value(c["text"]) for c in second) > len(second)
                 or not any(c["col"] > 2 for c in cells)):
             return cells
@@ -2476,7 +2475,7 @@ def tagged_header(cells):
             break
         for c in row:
             c["role"] = "header"
-    return label_cells(name_row(cells))
+    return label_cells(join_indent(name_row(cells)))
 
 
 def continue_table(first, cells):

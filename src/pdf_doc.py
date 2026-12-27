@@ -13,6 +13,24 @@ import ctypes
 import itertools
 
 
+ALL_FORMS = 15      # levels of forms in forms: as deep as pypdfium2 looks
+
+
+def page_objects(page, depth):
+    """(object, kind) of the objects of a page as they are drawn, with
+    those of its forms, down to depth levels (1: the page's own)."""
+    import pypdfium2.raw as raw
+
+    def walk(count, get, holder, level):
+        for k in range(count(holder)):
+            obj = get(holder, k)
+            kind = raw.FPDFPageObj_GetType(obj)
+            yield obj, kind
+            if kind == raw.FPDF_PAGEOBJ_FORM and level < depth:
+                yield from walk(raw.FPDFFormObj_CountObjects, raw.FPDFFormObj_GetObject, obj, level + 1)
+    return walk(raw.FPDFPage_CountObjects, raw.FPDFPage_GetObject, page.raw, 1)
+
+
 class PageChars:
     """The characters of a text page, read from pdfium once: a call to
     pdfium for every character is what reading a PDF spends most time on.

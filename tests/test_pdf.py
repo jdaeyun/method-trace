@@ -1092,6 +1092,19 @@ check("a running head marked /Artifact in a tagged PDF is left out",
 check("a marked line inside the running text is kept", "Conflict of interest" in atext, atext)
 check("an untagged PDF's marks are not read", "Author manuscript" in utext, utext)
 
+# only the mark with this very name
+from pdf_doc import PdfDoc  # noqa: E402
+def marked_lines(*names):
+    """Line.artifact of a line for each name of a mark."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "marks.pdf"
+        make_layout_pdf(path, [[("raw", f"/{name} BMC BT /F1 10 Tf 1 0 0 1 72 {780 - 14 * k} Tm (Line {k}) Tj ET EMC")
+                                for k, name in enumerate(names)]], tagged=True)
+        with PdfDoc(path) as doc:
+            return [line.artifact for line in doc.lines(0)]
+_got = marked_lines("Artifact", "Span", "Artefact", "Artifacts", "Artifact")
+check("other marks than /Artifact, also as long or longer, are none", _got == [1, 0, 0, 0, 1], _got)
+
 # lines are tidied before they are joined: a soft hyphen or a hyphen
 # U+2010 at a line end joins the word, zero-width spaces go
 from pdf_text import page_lines as text_lines  # noqa: E402
@@ -2107,12 +2120,38 @@ _got = lines_of("1 1 1 rg 70 695 200 14 re f", shown(72, 700, WHITE, "0123456789
 check("... or a white one", _got == ["The next line"], _got)
 _got = lines_of("0.1 0.2 0.6 rg 70 395 200 14 re f", shown(72, 700, WHITE, "0123456789"), shown(72, 660, "The next line"))
 check("... or with the coloured box elsewhere", _got == ["The next line"], _got)
+_line = "0.1 0.2 0.6 RG 0.5 w "
+_got = lines_of(_line + shown(72, 700, "2 Tr", WHITE, "Open access"), shown(72, 660, "0 Tr", "The next line"))
+check("white letters with a coloured outline are read", _got == ["Open access", "The next line"], _got)
+_got = lines_of("1 1 1 RG 0.5 w " + shown(72, 700, "2 Tr", WHITE, "0123456789"), shown(72, 660, "0 Tr", "The next line"))
+check("... not with a white one", _got == ["The next line"], _got)
+_got = lines_of(_line + shown(72, 700, WHITE, "0123456789"), shown(72, 660, "The next line"))
+check("... nor when no outline is drawn", _got == ["The next line"], _got)
 _got = lines_of("0.1 0.2 0.6 rg 90 695 20 14 re f", shown(72, 700, WHITE, "0123456789"), shown(72, 660, "The next line"))
 check("... or when the box is under a part of them only", _got == ["The next line"], _got)
 _got = lines_of("q 2 0 0 2 70 692 cm /Panel Do Q", shown(172, 700, WHITE, "Open access"), shown(72, 660, "The next line"))
 check("a box drawn by a form counts at its place on the page", _got == ["Open access", "The next line"], _got)
 _got = lines_of("q 2 0 0 2 70 392 cm /Panel Do Q", shown(72, 700, WHITE, "0123456789"), shown(72, 660, "The next line"))
 check("... and only there", _got == ["The next line"], _got)
+
+# the objects of a page and of the forms on it, in the order they are drawn
+import pypdfium2.raw as pdfium_raw  # noqa: E402
+from pdf_doc import page_objects  # noqa: E402
+
+
+def kinds_of(depth, *operators):
+    names = {pdfium_raw.FPDF_PAGEOBJ_TEXT: "text", pdfium_raw.FPDF_PAGEOBJ_PATH: "path", pdfium_raw.FPDF_PAGEOBJ_FORM: "form"}
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "objects.pdf"
+        coloured_page(path, *operators)
+        with PdfDoc(path) as doc:
+            return [names[kind] for _, kind in page_objects(doc.page(0), depth)]
+
+
+_drawn = shown(72, 700, "One"), "/Panel Do", "70 395 200 14 re f"
+_got = [kinds_of(depth, *_drawn) for depth in (1, 2)]
+check("the objects of a page, without and with those of its forms",
+      _got == [["text", "form", "path"], ["text", "form", "path", "path"]], _got)
 _got = lines_of("q", shown(72, 700, "/Clear gs", "0123456789"), "Q", shown(72, 660, "The next line"))
 check("letters without any colour are not read", _got == ["The next line"], _got)
 _got = lines_of(shown(72, 700, "3 Tr", "A scanned page"), "0.9 g", shown(72, 660, "Light grey"), "0.9 g BT /F1 10 Tf 72 640 Td (Light grey too) Tj ET")

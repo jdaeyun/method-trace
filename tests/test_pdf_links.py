@@ -185,5 +185,28 @@ check("numbered list, names off by two: the entries at the points",
       sorted(got) == ["bib_cr3", "bib_cr4", "bib_cr5"]
       and got["bib_cr3"][0] == "entry" and got["bib_cr3"][1].startswith("1. Author1"), got)
 
+# the text in a link's box: the characters whose middle is in it
+from types import SimpleNamespace  # noqa: E402
+from pdf_layout import Line  # noqa: E402
+from pdf_links import _text_in  # noqa: E402
+
+
+def in_box(left, bottom, right, top):
+    """(before, text, after) in the box, on two lines of letters 5 wide and
+    10 high from x = 50: "as shown in [12]" at y 700 and "and in [3] too" at y 680."""
+    lines = [Line([(ch, 50 + 5 * k, y, 55 + 5 * k, y + 10, k) for k, ch in enumerate(text)])
+             for y, text in ((700, "as shown in [12]"), (680, "and in [3] too"))]
+    got = _text_in(lines, SimpleNamespace(left=left, bottom=bottom, right=right, top=top))
+    return got and (got["before"], got["text"], got["after"])
+
+
+_got = in_box(109, 699, 131, 711)
+check("the text in a link's box, also when the box is a little larger than the line",
+      _got == ("as shown in ", "[12]", " and in [3] too"), _got)
+_got = in_box(84, 691, 101, 679)
+check("... on the second line, in a box stored upside down", _got == ("as shown in [12] and in ", "[3]", " too"), _got)
+_got = [in_box(200, 699, 220, 711), in_box(10, 699, 40, 711), in_box(84, 692, 101, 698)]
+check("... none beside or between the lines", _got == [None] * 3, _got)
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

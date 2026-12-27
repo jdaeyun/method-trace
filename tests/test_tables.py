@@ -1608,6 +1608,10 @@ check("a label halfway between rows is one cell over them, and moves to the firs
       _got == [["Sex", "Men", "21", "0.31"], ["", "Women", "22", ""], ["Age", "Young", "23", "0.45"], ["", "Middle", "24", ""],
                ["", "Old", "25", ""], ["Place", "Town", "26", "0.77"], ["", "Village", "27", ""]], _got)
 check("... with the number of its rows", _spans == {(1, 1): 2, (1, 4): 2, (3, 1): 3, (3, 4): 3, (6, 1): 2, (6, 4): 2}, _spans)
+_got, _spans = at_heights(*[(y, (a, b, c, {"Young": "ref", "Town": "", "Village": ""}.get(b, "" if a == "Place" else d)))
+                            for y, (a, b, c, d) in _sexes])
+check("... also when the first of its rows has a text of its own there", _got[2] == ["Age", "Young", "23", "ref 0.45"]
+      and _spans == {(1, 1): 2, (1, 4): 2, (3, 1): 3, (3, 4): 3, (6, 1): 2}, (_got, _spans))
 _top = [(12 * k, row) for k, row in enumerate([("Sex", "Men", "21", "0.31"), ("", "Women", "22", ""), ("Age", "Young", "23", "0.45"),
                                                ("", "Middle", "24", ""), ("", "Old", "25", "")])]
 _got, _spans = at_heights(*_top)
@@ -2682,6 +2686,11 @@ def _ruled(tops, rules, below=(_five,), now=None):
 _two = [piece("Alpha", 150, 700), piece("Beta", 330, 700)]
 _got = _ruled(_two, [(696, 0.8, 148, 410)])
 check("two headings over one rule stand over all columns under it", _got == [(2, 3), (5, 2)], _got)
+_ruled_page = _two + _five + [piece("Item", 50, 684)] + [
+    piece(text, x, 664 - 14 * k) for k in range(3) for text, x in (
+        (f"Label {k}", 50), (f"1{k}", 150), (f"2{k}", 210), (f"3{k}", 270), (f"4{k}", 330), (f"5{k}", 390))]
+_got = [c["text"] for c in build(_ruled_page, rules=[696.0]) if c["role"] == "header"]
+check("... in a table whose rules are given by their heights only", set(_got) == {"Item", "Alpha", "Beta", "Low", "High", "Sum"}, _got)
 _got = _ruled(_two, [])
 check("... not without the rule: they may go on in the next line", _got == [None, None], _got)
 _got = _ruled(_two, [(680, 0.8, 148, 410)])
@@ -2902,6 +2911,14 @@ for _k, _name in enumerate(("Age", "Height", "Weight")):      # all lines the sa
 _got = body_texts(build(_broken, rules=[(697, 1.0)]))
 check("... in a table whose lines are all the same distance apart",
       _got == [[a, f"{k}1.50 (52.10, 70.90)", f"0.0{k}"] for k, a in enumerate(("Age", "Height", "Weight"))], _got)
+for _above, _below in (("12.3 \u00b1", "4.5*"), ("12.3 \u00b1", "4.5\u2020")):
+    _got = _opened(_above, _below)
+    check(f"... with the mark of a note ({_below})", _got == [["Age", _above, _below], ["Weight", "0.02"]], _got)
+# 8 points high: the lines of one cell are at most 12.8 points apart, from baseline to baseline
+_got = _opened("61.50 (52.10,", "70.90)", gap=12.7)
+check("... as far apart as the lines of a cell are", _got == [["Age", "61.50 (52.10,", "70.90)"], ["Weight", "0.02"]], _got)
+_got = _opened("61.50 (52.10,", "70.90)", gap=13)
+check("... not farther", _got == [["Age", "61.50 (52.10,"], ["Weight", "70.90)", "0.02"]], _got)
 _got = _opened("61.50 (52.10,", "70.90)", gap=40)
 check("... nor from far below", _got == [["Age", "61.50 (52.10,"], ["Weight", "70.90)", "0.02"]], _got)
 
@@ -2937,11 +2954,34 @@ check("the indent of the labels is no column", _got == [("Item", 1, 1), ("Group 
                                                        ("Male", 1, 1), ("31", 2, 1), ("42", 3, 1)], _got)
 _got = join_indent(_grid(*_indented) + [dict(row=4, col=1, col_span=4, row_span=1, role="note", text="A note.")])
 check("... a note under the table is no label", next(c["col"] for c in _got if c["text"] == "Male") == 1, _got)
+_over = _grid(*_indented[:2], _indented[2][:1], [(1, "Age"), (3, "32"), (4, "43")])
+next(c for c in _over if c["text"] == "Male")["row_span"] = 2
+_got = [(c["text"], c["col"]) for c in join_indent(_over)]
+check("... not when a label of two rows stands beside another in its second row",
+      ("Male", 2) in _got and ("Age", 1) in _got and ("43", 4) in _got, _got)
+_got = [(c["text"], c["col"]) for c in tagged_header(_grid(*_indented))]
+check("... in a tagged table too", _got == [("Item", 1), ("Group A", 2), ("Group B", 3), ("Sex", 1), ("Male", 1), ("31", 2), ("42", 3)], _got)
 _lines = [piece("Item", 50, 700), piece("Group A", 150, 700), piece("Group B", 230, 700)]
 for _k, (_name, _x) in enumerate((("Sex", 50), ("Male", 72), ("Female", 72), ("Age", 50), ("Young", 72), ("Old", 72))):
     _lines += [piece(_name, _x, 684 - 12 * _k)] + ([piece(f"3{_k}", 150, 684 - 12 * _k), piece(f"4{_k}", 230, 684 - 12 * _k)] if _x > 50 else [])
 _got = [(c["col"], c["header"], c["row_label"]) for c in build(_lines, rules=[(697, 1.0)]) if c["text"] in ("Old", "45")]
 check("... in a table on a page", _got == [(1, "Item", "Old"), (3, "Group B", "Old")], _got)
+
+# a note with numbers side by side, or with wide spaces, is one text
+def _with_words(text, x, y, gap=2.0):
+    """A piece with the places of its words, gap points apart."""
+    words, at = [], x
+    for word in text.split():
+        words.append((word, at, at + 4.0 * len(word)))
+        at += 4.0 * len(word) + gap
+    return dict(piece(text, x, y), right=words[-1][2], words=words)
+
+
+_body = [_with_words(text, x, 700) for text, x in (("Item", 50), ("Group A", 150), ("Group B", 230))]
+_body += [_with_words(text, x, 684 - 12 * k) for k in range(5) for text, x in ((f"Label {k}", 50), (f"3{k}", 150), (f"4{k}", 230))]
+for _text_of_note, _gap in (("Note: limits of 0.05 0.01 were used for the tests", 2.0), ("Note: each of the halls was seen by two of us", 7.0)):
+    _got = [(c["role"], c["text"]) for c in build(_body + [_with_words(_text_of_note, 50, 616, _gap)], rules=[(697, 1.0)]) if c["row"] > 6]
+    check(f"a note is one text ({_gap:g} points between its words)", _got == [("note", _text_of_note)], _got)
 
 # a label in the second column, under a group in the first
 from table_grid import label_cells  # noqa: E402

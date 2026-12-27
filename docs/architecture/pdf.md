@@ -462,7 +462,8 @@ unknown before the first heading that sets a part (see `section_part`):
   picture or a shading, also inside a form (with the form's place on the
   page). A box counts whatever its shape or order, so white letters are
   kept when in doubt; but a text set in one go is left out when any of
-  its letters stands on nothing. The invisible text layer of a scanned
+  its letters stands on nothing. White letters with an outline in a colour
+  (`OUTLINED`) are kept. The invisible text layer of a scanned
   page is kept. The letters of a page without white text are not looked
   at, which keeps this fast.
 

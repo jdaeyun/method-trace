@@ -450,6 +450,21 @@ unknown before the first heading that sets a part (see `section_part`):
   of the XML headings than the reader's own rules. Development PDFs
   (2023 sample): no cell changed; running text added by the PDF lower
   in some papers and higher in none.
+- Letters that nobody sees (pdf_layout `hidden_chars`): white ones
+  (`FILL_WHITE`), or ones with no colour (alpha 0), with nothing drawn
+  under them. Some publishers line up the numbers of a table with white
+  digits, and the text layer then has "4 (69.3)" for "4 (9.3)": a wrong
+  number that looks right. Others leave notes of their software
+  ("Vol.:(0123456789)"), or details of the article on the first page. The
+  letters are left out of the lines (`without_hidden`). Something is
+  drawn under a letter when its middle lies in the box of a filled path
+  that is not white, a line of `HIDDEN_STROKE` (5) points or more, a
+  picture or a shading, also inside a form (with the form's place on the
+  page). A box counts whatever its shape or order, so white letters are
+  kept when in doubt; but a text set in one go is left out when any of
+  its letters stands on nothing. The invisible text layer of a scanned
+  page is kept. The letters of a page without white text are not looked
+  at, which keeps this fast.
 
 ## Headings by font and the outline
 

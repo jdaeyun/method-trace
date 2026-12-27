@@ -94,6 +94,17 @@ versions.
       stands over both limits;
     - a cell that stands for several rows keeps its further lines ("Age of
       respondents" / "(years)"), which were labels of the next rows.
+- PDF reading: white letters with nothing drawn under them, and letters
+  without any colour, are not read. Some publishers line up the numbers of
+  their tables with white digits ("4 (9.3)" was read as "4 (69.3)"), others
+  leave notes of their software on the page ("Vol.:(0123456789)"). White
+  letters on a coloured box or a picture are read as before. (December 2026)
+- PDF tables: the form of the numbers shows where a cell ends. A number
+  after a whole value ("0.41 [0.22, 0.60]", "48.2 ± 11.5") and a decimal
+  after a decimal are the next cell; numbers side by side in four lines or
+  more are two columns, also when a heading or a text in the middle lies
+  over both; and the rest of a number after a line break ("61.50 (52.10," /
+  "70.90)") goes back to it. (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

@@ -69,7 +69,13 @@ of the text and tables.
     (`cut_at_wide_spaces`): at least `WIDE_SPACE` (0.35) heights and
     `WIDER_SPACE` (1.5) x the table's usual space between words (at most
     `WORD_SPACE`, 0.3 heights), but not after a bullet or the number of a
-    list, nor inside a value ("41 ( 8.2%)", "= 0.05"). The columns are
+    list, nor inside a value ("41 ( 8.2%)", "= 0.05"). Whatever the
+    space, a piece is also cut where the form of the numbers says that a
+    cell ends (`number_ends`): after a whole value (a number with its
+    interval, share or deviation: "0.41** [0.22, 0.60]", "48.2 ± 11.5")
+    when a number follows, and between two decimals ("3.46 0.52"). A
+    number before a whole value was tried as a sign too and added nothing
+    ("21 350 (44%)" is one number with its share). The columns are
     looked for again in these parts, with gaps from `NARROW_RIVER` (0.4)
     heights. More columns count when each two of them that stand beside
     each other have cells in the same lines (`all_beside`): three lines
@@ -210,6 +216,14 @@ of the text and tables.
     while later columns do, and few cells are values. A cell goes to the one above it when it is at most
     `CELL_PITCH` (1.6) heights below and goes on with it (`_goes_on`: an
     open bracket, `OPEN_LABEL`, `NEXT_WORDS`, or a bracket alone).
+    A number that a line break cuts in two goes back to the row it begins
+    in (`open_numbers`: "61.50 (52.10," / "70.90)", "12.3 ±" / "4.5"), in
+    each column by itself: only its form is needed.
+    An estimate and its interval in the next line or the next cell are not
+    joined because the one lies within the other: the XML has them in two
+    cells about as often as in one, and side by side nearly always. Nor is
+    an estimate outside its interval taken as a sign of a reading error:
+    in the development papers it was printed so nearly every time.
     Tried and left out: the distance alone as the sign (lines nearer than
     the rows are to each other): as many tables worse as better.
     The text of a cell has no empty line. So a row is cut where a column
@@ -376,6 +390,14 @@ of the text and tables.
     values alone leave a gap: at least three lines, and 30% of those with
     a value in it, have values on both sides, and no more pieces lie over
     the gap. Not when most values after it start with a bracket or "±".
+    `beside_values`: two numbers side by side are never one cell, unless
+    the second is the rest of the first (it starts with a bracket or "±",
+    or the first ends in an open bracket). So a column is divided where
+    `VALUE_LINES` (4) lines or more have two numbers with the same gap of
+    `VALUE_GAP` (0.2) heights or more between them, when no line with
+    several pieces has one over the gap. A piece alone in its line may lie
+    over it: a heading, or ".210 / .450" in the middle of two columns.
+    With three lines, the small second part of a table was divided wrongly.
     `join_raised`: before all this, a raised or lowered sign of at most
     `RAISED_LETTERS` (3) letters that pdfium gives as a piece of its own
     is joined to the word it touches ("R" and "2": "R2"); its baseline

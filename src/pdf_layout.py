@@ -194,7 +194,92 @@ def artifact_chars(chars):
     return out
 
 
-def page_lines(read, artifacts=False, signs=None):
+HIDDEN_STROKE = 5.0  # points: a line drawn this thick can lie under white letters
+
+
+def hidden_chars(page, chars):
+    """The indices of the characters that nobody sees: white (FILL_WHITE),
+    or without any colour (alpha 0), with nothing drawn under them. Such
+    letters line up numbers in tables ("4 (9.3)" with a white "6" before
+    the "9" is else read as "4 (69.3)") or are notes of the publisher's software
+    ("Vol.:(0123456789)"). Drawn: a filled path that is not white, a line
+    as thick as HIDDEN_STROKE, a picture, a shading; its whole box counts,
+    so white letters are kept when in doubt. The text layer of a scanned
+    page (render mode "invisible") has a colour and is kept too.
+    chars: the page's pdf_doc.PageChars."""
+    import pypdfium2.raw as raw
+    colour = [ctypes.c_uint() for _ in range(4)]
+
+    def unseen(ok):
+        return ok and (not colour[3].value or min(c.value for c in colour[:3]) >= FILL_WHITE)
+
+    drawn, found = [], False
+    mode, stroke, width = ctypes.c_int(), ctypes.c_int(), ctypes.c_float()
+    left, bottom, right, top = box = [ctypes.c_float() for _ in range(4)]
+    forms = [(raw.FPDFPage_CountObjects(page.raw), raw.FPDFPage_GetObject, page.raw, ())]
+    while forms:
+        count, get, holder, matrices = forms.pop()
+        for k in range(count):
+            obj = get(holder, k)
+            kind = raw.FPDFPageObj_GetType(obj)
+            if kind == raw.FPDF_PAGEOBJ_FORM:
+                m = raw.FS_MATRIX()
+                raw.FPDFPageObj_GetMatrix(obj, m)
+                forms.append((raw.FPDFFormObj_CountObjects(obj), raw.FPDFFormObj_GetObject, obj, (m,) + matrices))
+                continue
+            if kind == raw.FPDF_PAGEOBJ_TEXT:
+                found = found or unseen(raw.FPDFPageObj_GetFillColor(obj, *colour))
+                continue
+            if kind == raw.FPDF_PAGEOBJ_PATH:
+                raw.FPDFPath_GetDrawMode(obj, mode, stroke)
+                if mode.value:
+                    if unseen(raw.FPDFPageObj_GetFillColor(obj, *colour)):
+                        continue
+                elif not (stroke.value and raw.FPDFPageObj_GetStrokeWidth(obj, width)
+                          and width.value >= HIDDEN_STROKE):
+                    continue
+            raw.FPDFPageObj_GetBounds(obj, left, bottom, right, top)
+            corners = [(x.value, y.value) for x in (left, right) for y in (bottom, top)]
+            for m in matrices:      # from the form's own measure to the page's
+                corners = [(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f) for x, y in corners]
+            xs, ys = zip(*corners)
+            drawn.append((min(xs), min(ys), max(xs), max(ys)))
+    if not found:
+        return set()
+    white, out, textpage, rect = [], set(), chars.textpage.raw, raw.FS_RECTF()
+    for k, code in enumerate(chars.codes):
+        if code <= 32 or not unseen(raw.FPDFText_GetFillColor(textpage, k, *colour)):
+            continue
+        white.append(k)
+        if raw.FPDFText_GetLooseCharBox(textpage, k, rect):
+            x, y = (rect.left + rect.right) / 2, (rect.bottom + rect.top) / 2
+            if not any(a <= x <= c and b <= y <= d for a, b, c, d in drawn):
+                out.add(k)
+    # a text set in one go that sticks out of what is drawn is not meant to be seen
+    texts = {chars.object_at(k) for k in out} - {0}
+    return out | {k for k in white if chars.object_at(k) in texts} if out else out
+
+
+def without_hidden(chars, hidden):
+    """The characters of a line without the hidden ones, and with one space
+    where these stood between two, none at the ends of the line."""
+    if not any(ch[5] in hidden for ch in chars):
+        return chars
+    out, left_out = [], False
+    for ch in chars:
+        if ch[5] in hidden:
+            left_out = True
+        elif not ch[0].isspace():
+            out.append(ch)
+            left_out = False
+        elif not (left_out and (not out or out[-1][0].isspace())):
+            out.append(ch)
+    while left_out and out and out[-1][0].isspace():
+        out.pop()
+    return out
+
+
+def page_lines(read, artifacts=False, signs=None, hidden=()):
     """The lines of a page (read: its pdf_doc.PageChars) as Line objects. The text is pdfium's own page
     text (as pdf_text reads it); each of its characters is matched to
     pdfium's character list for its box (the list also has some control
@@ -204,7 +289,8 @@ def page_lines(read, artifacts=False, signs=None):
     of a line's letters marked so. signs: {index in pdfium's list: sign},
     the signs pdfium could not read (pdf_signs.page_signs), put in place
     of its characters ("": nothing to put); those with the codes 2 and 3 are not in its page
-    text at all and are put back at their place in the list."""
+    text at all and are put back at their place in the list. hidden: the
+    indices to leave out (hidden_chars)."""
     import pypdfium2.raw as raw
     textpage, text, n, codes = read.textpage, read.text, read.n, read.codes
     rect = raw.FS_RECTF()
@@ -282,6 +368,8 @@ def page_lines(read, artifacts=False, signs=None):
     current += left_out(ci, n)
     if current:
         lines.append(current)
+    if hidden:
+        lines = [chars for chars in (without_hidden(line, hidden) for line in lines) if chars]
     out = []
     # with artifacts (a tagged PDF): each line's share of letters marked
     # /Artifact (Line.artifact), for drop_artifacts

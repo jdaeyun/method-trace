@@ -2055,5 +2055,78 @@ check("... a heading like one elsewhere in the back matter is",
       [r["sentence"] for r in _rows if r["is_heading"] and r["page"] == 2] == ["Funding", "DNA samples of the halls"],
       [(r["sentence"], r["is_heading"]) for r in _rows][-6:])
 
+# White letters that nobody sees: digits that line up the numbers of a
+# table, notes of the publisher's software
+from make_pdf import _write  # noqa: E402
+from pdf_doc import PdfDoc  # noqa: E402
+from pdf_layout import without_hidden  # noqa: E402
+
+WHITE, BLACK = "1 1 1 rg", "0 g"
+
+
+def coloured_page(path, *operators):
+    """A page with the given operators; /Clear sets text without colour
+    (alpha 0), /Panel draws a blue box of 100 x 10 at its own (0, 0)."""
+    stream = "\n".join(operators)
+    panel = "0.1 0.2 0.6 rg 0 0 100 10 re f"
+    _write(path, [
+        "<< /Type /Catalog /Pages 2 0 R >>", None,
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream",
+        f"<< /Type /XObject /Subtype /Form /BBox [0 0 100 10] /Length {len(panel)} >>\nstream\n{panel}\nendstream",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Contents 4 0 R /Resources << /Font << /F1 3 0 R >> "
+        "/ExtGState << /Clear << /ca 0 >> >> /XObject << /Panel 5 0 R >> >> >>"], ["6 0 R"])
+
+
+def shown(x, y, *parts):
+    """One line of text at x, y: strings, and operators between them."""
+    return " ".join([f"BT /F1 10 Tf 1 0 0 1 {x} {y} Tm"]
+                    + [p if p in (WHITE, BLACK) or p.startswith("/") or p.endswith("Tr") else
+                       "(" + p.replace("(", "\\(").replace(")", "\\)") + ") Tj" for p in parts] + ["ET", BLACK])
+
+
+def lines_of(*operators):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "white.pdf"
+        coloured_page(path, *operators)
+        with PdfDoc(path) as doc:
+            return [line.text.strip() for line in doc.lines(0)]
+
+
+_got = lines_of(shown(72, 700, "Low intake 4 (", WHITE, "6", BLACK, "9.3)"), shown(72, 680, "High intake 11 (14.7)"))
+check("a white digit that lines up the numbers is not read", _got == ["Low intake 4 (9.3)", "High intake 11 (14.7)"], _got)
+_got = lines_of(shown(72, 700, "The first line"), shown(72, 680, WHITE, "Vol.:(0123456789)"), shown(72, 660, "The next line"))
+check("... nor is a whole line of white letters", _got == ["The first line", "The next line"], _got)
+_got = lines_of("0.1 0.2 0.6 rg 70 695 200 14 re f", shown(72, 700, WHITE, "Open access"), shown(72, 660, "The next line"))
+check("white letters on a coloured box are read", _got == ["Open access", "The next line"], _got)
+_got = lines_of("0.1 0.2 0.6 RG 14 w 70 702 m 270 702 l S", shown(72, 700, WHITE, "Open access"), shown(72, 660, "The next line"))
+check("... and on a line as thick as the letters", _got == ["Open access", "The next line"], _got)
+_got = lines_of("0.5 w 70 695 200 14 re S", shown(72, 700, WHITE, "0123456789"), shown(72, 660, "The next line"))
+check("... but not in a box that is only an outline", _got == ["The next line"], _got)
+_got = lines_of("1 1 1 rg 70 695 200 14 re f", shown(72, 700, WHITE, "0123456789"), shown(72, 660, "The next line"))
+check("... or a white one", _got == ["The next line"], _got)
+_got = lines_of("0.1 0.2 0.6 rg 70 395 200 14 re f", shown(72, 700, WHITE, "0123456789"), shown(72, 660, "The next line"))
+check("... or with the coloured box elsewhere", _got == ["The next line"], _got)
+_got = lines_of("0.1 0.2 0.6 rg 90 695 20 14 re f", shown(72, 700, WHITE, "0123456789"), shown(72, 660, "The next line"))
+check("... or when the box is under a part of them only", _got == ["The next line"], _got)
+_got = lines_of("q 2 0 0 2 70 692 cm /Panel Do Q", shown(172, 700, WHITE, "Open access"), shown(72, 660, "The next line"))
+check("a box drawn by a form counts at its place on the page", _got == ["Open access", "The next line"], _got)
+_got = lines_of("q 2 0 0 2 70 392 cm /Panel Do Q", shown(72, 700, WHITE, "0123456789"), shown(72, 660, "The next line"))
+check("... and only there", _got == ["The next line"], _got)
+_got = lines_of("q", shown(72, 700, "/Clear gs", "0123456789"), "Q", shown(72, 660, "The next line"))
+check("letters without any colour are not read", _got == ["The next line"], _got)
+_got = lines_of(shown(72, 700, "3 Tr", "A scanned page"), "0.9 g", shown(72, 660, "Light grey"), "0.9 g BT /F1 10 Tf 72 640 Td (Light grey too) Tj ET")
+check("the text layer of a scan and light grey letters are", _got == ["A scanned page", "Light grey", "Light grey too"], _got)
+
+
+def left_of(text, hidden):
+    """The text of a line without the characters at the places hidden."""
+    return "".join(c[0] for c in without_hidden(boxes(text, 0, 0), set(hidden)))
+
+
+check("one space stays where hidden letters stood between two", left_of("one xy two", (4, 5)) == "one two", left_of("one xy two", (4, 5)))
+check("... none at the ends of the line", left_of("xy one xy", (0, 1, 7, 8)) == "one", repr(left_of("xy one xy", (0, 1, 7, 8))))
+check("... and the spaces of a line without any stay as they are", left_of(" one  two ", ()) == " one  two ", repr(left_of(" one  two ", ())))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

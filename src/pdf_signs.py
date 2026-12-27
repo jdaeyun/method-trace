@@ -71,12 +71,6 @@ _MISREAD_CODES = {ord(c) for table in MISREAD.values() for c in table}
 SUBSET = re.compile(r"^[A-Z]{6}\+")
 
 
-def _font_name(textpage, k, raw):
-    """The name of character k's font, without a subset prefix."""
-    obj = raw.FPDFText_GetTextObject(textpage.raw, k)
-    return _base_name(raw.FPDFTextObj_GetFont(obj), raw) if obj else ""
-
-
 def _base_name(font, raw):
     name = ctypes.create_string_buffer(128)
     raw.FPDFFont_GetBaseFontName(font, name, len(name))
@@ -97,6 +91,22 @@ def _text_objects(page, raw):
                 todo.append((raw.FPDFFormObj_CountObjects, raw.FPDFFormObj_GetObject, obj))
 
 
+def page_fonts(chars):
+    """{address of a text object (PageChars.objects): (address of its
+    font, name of the font without a subset prefix)} of a page
+    (pdf_doc.PageChars). A page has far fewer text objects than characters."""
+    import pypdfium2.raw as raw
+    fonts, names = {}, {}
+    for obj in _text_objects(chars.textpage.page, raw):
+        font = raw.FPDFTextObj_GetFont(obj)
+        if font:
+            address = ctypes.addressof(font.contents)
+            if address not in names:
+                names[address] = _base_name(font, raw)
+            fonts[ctypes.addressof(obj.contents)] = address, names[address]
+    return fonts
+
+
 def _below(textpage, k, raw):
     """The share of character k's height that is below the line it stands
     on; None if it is turned or has no height."""
@@ -108,30 +118,26 @@ def _below(textpage, k, raw):
     return (y.value - bottom.value) / (top.value - bottom.value)
 
 
-def greek_letters(chars):
-    """{index: Greek letter} for the letters of a page that its fonts give
-    as Latin ones (GREEK, MU_BELOW). The fonts are looked up from the
-    page's text objects, which are far fewer than its characters."""
+def greek_letters(chars, fonts):
+    """{index: Greek letter} for the letters of a page that its fonts
+    (page_fonts) give as Latin ones (GREEK, MU_BELOW)."""
     import pypdfium2.raw as raw
-    font_of, tables = {}, {}    # text object -> font; font -> its table
-    for obj in _text_objects(chars.textpage.page, raw):
-        font = raw.FPDFTextObj_GetFont(obj)
-        if font:
-            address = font_of[ctypes.addressof(obj.contents)] = ctypes.addressof(font.contents)
-            if address not in tables:
-                tables[address] = GREEK.get(_base_name(font, raw))
-    for k, code in enumerate(chars.codes):
-        if code == ord("m"):
-            font = font_of.get(chars.object_at(k))
-            if font and tables[font] is None:     # the first upright m of the font tells
-                below = _below(chars.textpage, k, raw)
-                if below is not None:
-                    tables[font] = {"m": "\u03bc"} if below >= MU_BELOW else {}
+    tables = {font: GREEK.get(name) for font, name in fonts.values()}
+    unknown = {font for font, table in tables.items() if table is None}
+    for k in [k for k, code in enumerate(chars.codes) if code == 109]:      # an "m"
+        if not unknown:
+            break
+        font, _ = fonts.get(chars.object_at(k), (0, ""))
+        if font in unknown:     # the first upright m of the font tells
+            below = _below(chars.textpage, k, raw)
+            if below is not None:
+                tables[font] = {"m": "\u03bc"} if below >= MU_BELOW else {}
+                unknown.remove(font)
     found = {}
     if any(tables.values()):
         for k, code in enumerate(chars.codes):
             if 65 <= code <= 122:
-                letter = (tables.get(font_of.get(chars.object_at(k))) or {}).get(chr(code))
+                letter = (tables.get(fonts.get(chars.object_at(k), (0, ""))[0]) or {}).get(chr(code))
                 if letter:
                     found[k] = letter
     return found
@@ -175,6 +181,7 @@ def font_tables(page):
 GLYPH_CHARS = 40            # unread characters of a font that show its order
 GLYPH_SPACES = (0.08, 0.3)  # share of glyph 3 in running text
 GLYPH_LETTERS = 0.6         # share of small letters and spaces once read
+GLYPH_KNOWN = 0.5           # share of codes in the order, in a family that has shown it
 
 
 def glyph_char(code):
@@ -197,47 +204,62 @@ def glyph_text(codes):
     return read if small >= GLYPH_LETTERS * len(codes) else None
 
 
-def glyph_numbers(chars):
-    """{index: character} for the fonts of the page (pdf_doc.PageChars)
-    whose unread codes are glyph numbers (glyph_text)."""
-    import pypdfium2.raw as raw
-    if len(chars.unmapped) < GLYPH_CHARS:
-        return {}
-    fonts, of_object = {}, {}
-    for k in sorted(chars.unmapped):
-        obj = chars.object_at(k)
-        if not obj:
-            continue
-        if obj not in of_object:    # one text object has one font
-            font = raw.FPDFTextObj_GetFont(raw.FPDFText_GetTextObject(chars.textpage.raw, k))
-            of_object[obj] = ctypes.addressof(font.contents) if font else 0
-        fonts.setdefault(of_object[obj], []).append(k)
+def unread_fonts(chars, fonts):
+    """[(family, [index])] for the unread characters of a page, font by
+    font (page_fonts). Family: the first letters of the font's name
+    ("Times" of Times-Roman, Times-Bold2)."""
     found = {}
-    for ks in fonts.values():
-        for k, c in zip(ks, glyph_text([chars.codes[k] for k in ks]) or ()):
-            # pdfium has put spaces of its own in the wider gaps
-            if c and not (c == " " and 32 in chars.codes[max(0, k - 1):k + 2]):
-                found[k] = c
+    for k in sorted(chars.unmapped):
+        font = fonts.get(chars.object_at(k))
+        if font:
+            found.setdefault(font, []).append(k)
+    return [(re.match(r"[A-Za-z]*", name).group(), ks) for (_, name), ks in found.items()]
+
+
+def glyph_families(chars):
+    """The families of the page's fonts that show the standard order (glyph_text)."""
+    if len(chars.unmapped) < GLYPH_CHARS:
+        return set()
+    return {family for family, ks in unread_fonts(chars, page_fonts(chars))
+            if glyph_text([chars.codes[k] for k in ks])}
+
+
+def glyph_numbers(chars, fonts, families=lambda: ()):
+    """{index: character} for the fonts of the page (page_fonts) whose
+    unread codes are glyph numbers: they show it themselves (glyph_text),
+    or a font of their family does on another page. A table of numbers or
+    a list of references never does. families() gives the glyph_families
+    of all pages; it is called only when it is needed. "": a space that
+    pdfium's list has already."""
+    found = {}
+    for family, ks in unread_fonts(chars, fonts):
+        read = glyph_text([chars.codes[k] for k in ks])
+        if read is None and family and family in families():
+            read = [glyph_char(chars.codes[k]) for k in ks]
+            if sum(c is not None for c in read) < GLYPH_KNOWN * len(read):
+                continue
+        for k, c in zip(ks, read or ()):
+            if c:   # pdfium has put spaces of its own in the wider gaps
+                found[k] = "" if c == " " and 32 in chars.codes[max(0, k - 1):k + 2] else c
     return found
 
 
-def page_signs(chars, tables_of):
+def page_signs(chars, tables_of, families=lambda: ()):
     """{index in pdfium's list: sign} for the characters of a text page
     (pdf_doc.PageChars) that pdfium could not read and whose glyph name says what they are,
     and for those it read as another character (MISREAD, GREEK). tables_of()
     gives font_tables of the page; it is called only when the page has
-    an unreadable character of a SIGNS font."""
-    import pypdfium2.raw as raw
-    signs, tables, fonts = {**greek_letters(chars), **glyph_numbers(chars)}, None, {}
-    unmapped = chars.unmapped
+    an unreadable character of a SIGNS font. families(): see glyph_numbers."""
+    fonts, unmapped = page_fonts(chars), chars.unmapped
+    signs = {**greek_letters(chars, fonts), **glyph_numbers(chars, fonts, families)}
+    if not any(name in SIGNS or name in MISREAD for _, name in fonts.values()):
+        return signs
+    tables = None
     for k in [k for k, code in enumerate(chars.codes) if code in _MISREAD_CODES or k in unmapped]:
         if k in signs:
             continue
         code, unread = chars.codes[k], k in unmapped
-        obj = chars.object_at(k)
-        if obj not in fonts:    # one text object has one font
-            fonts[obj] = _font_name(chars.textpage, k, raw)
-        font = fonts[obj]
+        _, font = fonts.get(chars.object_at(k), (0, ""))
         if unread and font in SIGNS:
             if tables is None:
                 tables = tables_of()

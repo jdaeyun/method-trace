@@ -77,7 +77,10 @@ when a paper looks wrong.
   only in the two fonts of `MISREAD` there, and is not counted. A Greek
   letter that its font gives as a Latin one ("a" for "α") is corrected
   only in the fonts of `GREEK` there, the mu ("5 mm" for "5 μm") in other
-  fonts too; nothing in papers.csv says where one was missed.
+  fonts too; nothing in papers.csv says where one was missed. A font
+  without any Unicode values is read when its glyph numbers follow the
+  standard order and running text in it, or in a font of its family,
+  shows this; other such fonts stay unreadable (qc_unmapped_chars).
 - PDF tables: values in brackets on a line of their own under other
   values are read as part of the cell above ("0.99" / "(0.89-1.10)"). A
   few papers mean a row of its own, and the XML has it so.

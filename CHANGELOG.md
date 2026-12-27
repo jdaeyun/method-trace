@@ -56,6 +56,16 @@ versions.
   stand under it. A caption right under the last row of a table is found,
   and so is a number alone in a line inside a table when it is long.
   (December 2026)
+- PDF reading: garbled letters are read on more pages. A font without
+  Unicode values whose glyph numbers follow the standard order was read
+  only on pages where it has running text; now tables, references and
+  headings in it, and in the other fonts of its family, are read too.
+  (December 2026)
+- PDF reading takes less time, with the same output: fonts are looked up
+  once for a page, and the boxes of characters, line numbers in the
+  margin and the columns of a table's pieces are found with less work.
+  Each step of the tables was taken out in turn and put in another order:
+  the order stays as it was. (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

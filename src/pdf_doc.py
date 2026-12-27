@@ -73,6 +73,7 @@ class PdfDoc:
         self.pdf = pdfium.PdfDocument(path)
         self._pages, self._textpages, self._lines, self._signs = {}, {}, {}, {}
         self._chars = {}
+        self._families = None  # pdf_signs.glyph_families of all pages, when a page needs them
         self._reader = None    # pypdf's view of the file, opened when a page needs it
         # a tagged PDF (its catalog says so) may mark page furniture as
         # /Artifact; an untagged one is not searched for the marks
@@ -108,8 +109,18 @@ class PdfDoc:
                 from pdf_signs import page_signs
             if self.tagged:     # the marks need the objects of every character
                 self.chars(n).objects
-            self._signs[n] = page_signs(self.chars(n), lambda: self._font_tables(n))
+            self._signs[n] = page_signs(self.chars(n), lambda: self._font_tables(n),
+                                        self._glyph_families)
         return self._signs[n]
+
+    def _glyph_families(self):
+        if self._families is None:
+            try:
+                from .pdf_signs import glyph_families
+            except ImportError:
+                from pdf_signs import glyph_families
+            self._families = set().union(*(glyph_families(self.chars(k)) for k in range(len(self))))
+        return self._families
 
     def _font_tables(self, n):
         import pypdf

@@ -1596,7 +1596,7 @@ from pdf_text import repeated_test  # noqa: E402
 _split = [[f"{n} Journal of Small Homes" if n % 2 else f"Journal of Small Homes {n}", "Text.", "More text."]
           for n in range(1, 8)]
 check("a running head is one, with the page number on either side",
-      all(repeated_test(_split)(p[0]) for p in _split))
+      all(repeated_test(repeated_lines(_split))(p[0]) for p in _split))
 check("rows of numbers are not", repeated_lines([[f"{n} > 0.{n} {n + 1} {n}", "a"] for n in range(8)])
       == {"# > #.# # #", "a"}, repeated_lines([[f"{n} > 0.{n} {n + 1} {n}", "a"] for n in range(8)]))
 
@@ -1905,6 +1905,23 @@ check("the square before a heading is dropped when the lines are read",
 _line = ("Different amounts of Na2", "O was studied in the town.", 2)
 check("a plain line whose text goes on beside it is no heading",
       starts_section(*_line, {"styled": None}, None, "", None, 4, {}, goes_on=True)[0] is False)
+
+# A line that goes on at the end of the line before (pdfium starts a new
+# line after a raised or lowered character)
+from pdf_layout import Line, beside  # noqa: E402
+
+
+def _set(text, left, bottom=100.0, size=10.0):
+    """A line of letters 5 points wide."""
+    return Line([(c, left + 5 * k, bottom, left + 5 * k + 5, bottom + size, k) for k, c in enumerate(text)])
+
+
+_first = _set("mRNA m6", 50)     # ends at 85
+check("a line goes on with the one before: right after it, or after a space",
+      [beside(_first, _set("A writer", 85)), beside(_first, _set("writer", 88))] == [0, 1])
+check("... not across a wide gap, back on the left, on another baseline or in another size",
+      [beside(_first, _set("writer", 95)), beside(_first, _set("writer", 50)),
+       beside(_first, _set("writer", 88, bottom=88.0)), beside(_first, _set("writer", 88, size=14.0))] == [None] * 4)
 
 _two = (["The people of a made-up town were asked about its library in two rounds.",
          "Most of them went there once a week, and many of them with their children.",

@@ -2655,5 +2655,150 @@ check("... not when each column has a heading", " ".join(_got) == "Town All Nort
 _got = _header(["Alpha", "(n = 45)"], first=("Town", "All"), row=("Alpha", "41"))
 check("... nor in a table of two columns", " ".join(_got) == "Town All", _got)
 
+
+# Headings over a rule: together over all named columns under it
+from table_grid import headings_on_rule, interval_columns, labels_over_rows, over_table, rest_of_heading  # noqa: E402
+
+_five = [piece(text, x, 684) for text, x in (("Low", 150), ("High", 210), ("Sum", 270), ("Low", 330), ("High", 390))]
+
+
+def _ruled(tops, rules, below=(_five,), now=None):
+    """The columns of the headings tops over the rules."""
+    now = now or [(next(k for k, (_, b) in enumerate(_places, 1) if p["left"] < b), 1) for p in tops]
+    got = headings_on_rule(tops, list(below), _places, {id(p): s for p, s in zip(tops, now)}, rules, 8.0)
+    return [got.get(id(p)) for p in tops]
+
+
+_two = [piece("Alpha", 150, 700), piece("Beta", 330, 700)]
+_got = _ruled(_two, [(696, 0.8, 148, 410)])
+check("two headings over one rule stand over all columns under it", _got == [(2, 3), (5, 2)], _got)
+_got = _ruled(_two, [])
+check("... not without the rule: they may go on in the next line", _got == [None, None], _got)
+_got = _ruled(_two, [(680, 0.8, 148, 410)])
+check("... nor with a rule under the next line", _got == [None, None], _got)
+_got = _ruled(_two, [(696, 0.3, 148, 240), (696, 0.5, 241, 410)])
+check("... also when the rule is drawn in parts that touch", _got == [(2, 3), (5, 2)], _got)
+_got = _ruled([piece("Alpha", 150, 700), piece("Beta", 390, 700)], [(696, 0.2, 148, 230), (696, 0.4, 265, 410)], now=[(2, 1), (6, 1)])
+check("... parts with a space between are the rules of a heading each", _got == [(2, 2), (4, 3)], _got)
+_got = _ruled([piece("Alpha", 212, 700), piece("Beta", 362, 700)], [(696, 0.8, 148, 410)], now=[(3, 1), (5, 1)])
+check("... and in the middle of their columns", _got == [(2, 3), (5, 2)], _got)
+_got = _ruled([piece("Alpha", 180, 700), piece("Beta", 390, 700)], [(696, 0.8, 148, 410)], now=[(2, 1), (6, 1)])
+check("... not when one is neither in the middle nor at the left of them", _got == [None, None], _got)
+_got = _ruled([piece("Alpha", 150, 700), piece("Beta", 362, 700)], [(696, 0.8, 148, 410)])
+check("... nor when one is at the left and one in the middle", _got == [None, None], _got)
+_got = _ruled(_two, [(696, 0.8, 148, 410)], below=[_five[:2] + _five[3:]])
+check("... nor when a column between has no heading", _got == [None, None], _got)
+_got = _ruled([piece("Alpha", 340, 700)], [(696, 0.6, 208, 410)], below=[_five[3:], _five[:3]], now=[(5, 1)])
+check("one heading over a rule takes its columns, with names in two lines", _got == [(3, 4)], _got)
+_got = _ruled([piece("Alpha", 270, 700)], [(696, 1.0, 48, 410)], now=[(4, 1)])
+check("a heading over a rule over the table stands in the middle of the other columns", _got == [(2, 5)], _got)
+_got = _ruled([piece("Alpha", 150, 700)], [(696, 1.0, 48, 410)], now=[(2, 1)])
+check("... at the left it is the heading of one column", _got == [None], _got)
+_got = _ruled([piece("Alpha", 212, 700), piece("Beta", 362, 700)], [(696, 1.0, 48, 410)], now=[(3, 1), (5, 1)])
+check("... and two headings over such a rule are left alone", _got == [None, None], _got)
+
+_long = [piece("Intake (cups", 150, 700), piece("/week)", 198, 700), piece("Beta", 330, 700)]
+_got = rest_of_heading(_long, {id(p): s for p, s in zip(_long, [(2, 3), (3, 1), (5, 1)])}, 8.0)
+check("the rest of a heading over several columns stands over the same", _got == {id(_long[1]): (2, 3)}, _got)
+_got = rest_of_heading(_long, {id(p): s for p, s in zip(_long, [(2, 1), (3, 1), (5, 1)])}, 8.0)
+check("... beside a heading of one column it is the next heading", _got == {}, _got)
+_got = rest_of_heading(_long, {id(p): s for p, s in zip(_long, [(2, 1), (2, 2), (5, 1)])}, 8.0)
+check("... which keeps its columns when it is the wider one", _got == {}, _got)
+_long[1]["left"] += 4
+_got = rest_of_heading(_long, {id(p): s for p, s in zip(_long, [(2, 3), (3, 1), (5, 1)])}, 8.0)
+check("... and so is one behind a wider gap", _got == {}, _got)
+
+
+def _title(x, rules, more=()):
+    return over_table([piece("Alpha", x, 700), *more], _five, 50, 410, rules, 8.0)
+
+
+check("a heading in the middle of the table, over a rule, stands over all of it", _title(220, [(696, 1.0)]))
+check("... not without the rule", not _title(220, []))
+check("... not over a rule over a part of the table", not _title(220, [(696, 0.4)]))
+check("... not off the middle", not _title(230, [(696, 1.0)]))
+check("... not beside another heading", not _title(220, [(696, 1.0)], [piece("Beta", 330, 700)]))
+
+
+def _whole(rows, rules):
+    """The columns of the headings of a table."""
+    return [(c["text"], c["col"], c["col_span"]) for c in build(rows, rules=rules) if c["role"] == "header"]
+
+
+_table = [piece(text, x, 684) for text, x in (("Town", 50), ("Low", 150), ("High", 210), ("Sum", 270), ("Low", 330),
+                                              ("High", 394))]
+_table += [piece(f"{k + 1}.{k}" if x > 50 else f"Place{k}", x, 670 - 12 * k) for k in range(5) for x in (50, 150, 210, 270, 330, 394)]
+_got = _whole(_two + _table, [(696, 0.8, 148, 410), (681, 1.0, 48, 410)])
+check("... in a table: headings over a rule", ("Alpha", 2, 3) in _got and ("Beta", 5, 2) in _got, _got)
+_got = _whole([piece("Survey", 218, 700)] + _table, [(696, 1.0, 48, 410), (681, 1.0, 48, 410)])
+check("... a heading over the whole table", ("Survey", 1, 6) in _got, _got)
+_got = _whole([piece("Intake of nuts (cups", 150, 700), piece("/day)", 230, 700), _two[1]] + _table,
+              [(681, 1.0, 48, 410)])
+check("... and the rest of a heading", ("Intake of nuts (cups /day)", 2, 2) in _got, _got)
+
+
+# The two limits of an interval under one heading
+def _limits(name, upper=(), right="1.9", heads=()):
+    cells = [dict(row=2, col=k, col_span=1, role="header", text=text)
+             for k, text in ((1, "Town"), (2, "Rate"), (3, name), *heads)]
+    cells += [dict(row=1, col=a, col_span=n, role="header", text="Year") for a, n in upper]
+    cells += [dict(row=r, col=k, col_span=1, role="body", text=text)
+              for r in (3, 4) for k, text in ((1, "Kiln"), (2, "1.2"), (3, "0.8"), (4, right))]
+    interval_columns(cells, 4)
+    return next(c["col_span"] for c in cells if c["text"] == name)
+
+
+check("95% CI stands over the lower and the upper limit", _limits("95% CI") == 2)
+check("... another heading does not", _limits("Lower") == 1)
+check("... nor when the next column has a heading", _limits("95% CI", heads=[(4, "p")]) == 1)
+check("... nor over a column of words", _limits("95% CI", right="red") == 1)
+check("... under a heading over both columns it does", _limits("95% CI", upper=[(2, 3)]) == 2)
+check("... not when the heading above ends between them", _limits("95% CI", upper=[(2, 2)]) == 1)
+
+
+# Labels of several lines beside the rows they stand for
+def _groups(labels, others=("18", "25", "35", "45", "55", "65"), pitch=12.0, more=()):
+    """The texts of the first column, row by row."""
+    rows = [[piece(text, x, 600 - pitch * k) for text, x in ((label, 50), (other, 150), (other and "1.5", 210)) if text]
+            for k, (label, other) in enumerate(zip(labels, others))]
+    return [[p["text"] for p in row if p["left"] == 50] for row in labels_over_rows(rows, _places[:3], 8.0)]
+
+
+_got = _groups(["Age of guests", "(years)", "", "", "Colour", ""])
+check("a bracket in the row under a label belongs to it", _got == [["Age of guests", "(years)"], [], [], [], ["Colour"], []], _got)
+_got = _groups(["Reason to choose", "at the shop", "today", "", "Colour", ""])
+check("... and so do lines in small letters", _got == [["Reason to choose", "at the shop", "today"], [], [], [], ["Colour"], []], _got)
+_got = _groups(["Age of guests", "Colour", "", "", "Town", ""])
+check("... not another label", _got == [["Age of guests"], ["Colour"], [], [], ["Town"], []], _got)
+_got = _groups(["Age of guests", "(years)", "", "", "Colour", ""], pitch=16.0)
+check("... nor one further off than the lines of a cell", _got == [["Age of guests"], ["(years)"], [], [], ["Colour"], []], _got)
+_got = _groups(["Age of guests", "(years)", "Colour", "Town", "Reason", ""])
+check("... nor where nearly every row has a label", _got == [["Age of guests"], ["(years)"], ["Colour"], ["Town"], ["Reason"], []], _got)
+_got = _groups(["Reason", "at the shop", "", "", "", "today"])
+check("... nor in small letters when other labels are too", _got == [["Reason"], ["at the shop"], [], [], [], ["today"]], _got)
+_got = _groups(["Age of guests", "(years)", "", "", "Colour", ""], others=("", "25", "35", "45", "55", "65"))
+check("... nor under a label alone in its row", _got == [["Age of guests"], ["(years)"], [], [], ["Colour"], []], _got)
+_got = _groups(["12.5", "(3.1)", "", "", "14.5", ""])
+check("... nor in a column of values", _got == [["12.5"], ["(3.1)"], [], [], ["14.5"], []], _got)
+_got = [[p["text"] for p in row] for row in labels_over_rows(
+    [[piece(text, x, 600 - 12 * k) for text, x in ((label, 50), (f"Text{k}", 150)) if text]
+     for k, label in enumerate(["Age of guests", "(years)", "", "", "Colour", ""])], _places[:2], 8.0)]
+check("... nor in two columns, which may be columns of text", _got[:3] == [["Age of guests", "Text0"], ["(years)", "Text1"], ["Text2"]], _got)
+_got = _groups(["Mode", "of travel to", "Wien", "", "Colour", ""])
+check("... each line goes on with all lines above it", _got == [["Mode", "of travel to", "Wien"], [], [], [], ["Colour"], []], _got)
+_second = [[piece(text, x, 600 - 12 * k) for text, x in ((f"Place{k}", 50), (word, 150), ("1.5", 210)) if text]
+           for k, word in enumerate(["Mode of", "travel", "", "Colour", "", ""])]
+_got = [[p["text"] for p in row if p["left"] == 150] for row in labels_over_rows(_second, _places[:3], 8.0)]
+check("... in a later column of names too", _got == [["Mode of", "travel"], [], [], ["Colour"], [], []], _got)
+_table = [piece(text, x, 700) for text, x in (("Group", 50), ("Class", 150), ("Rate", 250), ("95% CI", 310))]
+_table += [piece(text, x, 684 - 12 * k) for k, (label, name) in enumerate([
+    ("Age of guests", "18-24"), ("(years)", "25-34"), ("", "35-44"), ("", "45-54"), ("Colour", "Red"), ("", "Blue")])
+    for text, x in ((label, 50), (name, 150), (f"1.{k}", 250), (f"0.{k}", 310), (f"2.{k}", 360)) if text]
+_got = build(_table, rules=[(697, 1.0)])
+check("... in a table: all rows of the group have the whole label",
+      [c["row_label"] for c in _got if c["col"] == 3 and c["role"] == "body"] == ["Age of guests (years)"] * 4 + ["Colour"] * 2, _got)
+check("... and both limits of the interval have their heading",
+      {c["header"] for c in _got if c["col"] in (4, 5) and c["role"] == "body"} == {"95% CI"}, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

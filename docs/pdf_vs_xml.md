@@ -239,6 +239,18 @@ Many of these groups are small; the intervals say how much.
 | BMJ | 35 | 99.3 (99.1 to 99.4)* | 86.7 (81.9 to 90.4)* | 96.4 (95.0 to 97.3)* | 97.7 (95.8 to 98.8)* | 87.5 (80.1 to 92.5)* |
 | SAGE Publishing | 32 | 99.0 (98.5 to 99.4) | 96.9 (94.6 to 98.2) | 95.7 (91.9 to 97.7) | 97.1 | 83.7 |
 
+Part of the low headings_found comes from headings that only the XML has.
+On development papers most Nature Portfolio PDFs print no "Introduction",
+the PDFs of PLOS say "Data Availability Statement" where the XML says "Data
+Availability", and "Supplementary Material" is a heading that the XML adds
+for ACS and BMJ. In the papers of the table the PDF lacks these in 128 of 164
+(Nature Portfolio), 125 of 126 (PLOS), 36 of 41 (ACS) and 21 of 35 (BMJ).
+Without eight headings of this kind, and with all headings of a publisher
+counted together, headings_found goes from 86.5 to 92.2 (Nature Portfolio),
+89.7 to 94.9 (PLOS), 79.8 to 84.5 (ACS) and 88.7 to 92.4 (BMJ). What is left
+are mostly real errors, such as a heading of two lines that is cut after the
+first.
+
 ## Journals seen before and others
 
 "yes": other papers of the journal had been used to develop
@@ -309,7 +321,9 @@ two releases on the same papers, in points:
 0.4.0 also reads some tables of the XML differently (CHANGELOG.md). With the
 XML read by 0.4.0 and the PDF by 0.3.0, cells_placed is 71.3: about 2 of the
 12 points come from the XML. Tables got better at every publisher of the
-table above but Springer Nature (cells_placed 83.5 before, 36 papers).
+table above but Springer Nature (cells_placed 83.5 before). There the fall
+comes from one of the 18 papers with tables, in which all cells are found
+but none is placed any more; the other 17 are as before or better.
 
 ## Do the same with your own papers
 

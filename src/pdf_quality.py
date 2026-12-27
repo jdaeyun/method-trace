@@ -2,9 +2,10 @@
 
 In a batch of thousands of papers a person cannot open every PDF. These
 checks give each PDF a few numbers from its text layer and its tables,
-and the reasons to look at it by hand when a number passes its limit
-(such papers are read as usual and
-marked; batch.py lists them in qc_review.csv). The limits are tuning
+and a reason when a number passes its limit (such papers are read as
+usual and marked; batch.py lists them in qc_review.csv). They find files
+without usable text (scans, unreadable fonts, another language), not
+errors of layout. The limits are tuning
 numbers: the open-access check sets have almost no bad PDFs, so they
 were set on made-up PDFs and on the spread of the check sets.
 
@@ -185,7 +186,7 @@ def table_quality(tables):
 
 
 def qc_reasons(text, tables=0, failed=0, use_tables=False, doubtful=0):
-    """Reasons to check a PDF by hand (a list; empty if none). Tables that
+    """Reasons to doubt the reading of a PDF (a list; empty if none). Tables that
     were not rebuilt, and signs lost before numbers, are a reason only
     when the profile reads table cells or values are asked for
     (use_tables): on the check sets 23 of 194 PDFs have such tables

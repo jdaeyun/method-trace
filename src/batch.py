@@ -21,10 +21,10 @@ is refused. The output folder gets:
   a page, tables and tables without a grid). With --supplements: the
   supplement files read, their sentences, and the files not read with
   the reason.
-- qc_review.csv: the papers to check by hand: PDFs whose quality
-  checks found a reason, and papers that could not be read. They are
-  read and counted as usual; this is the queue
-  for a person.
+- qc_review.csv: a record of what went wrong in reading: papers that
+  could not be read (no results), and PDFs whose quality checks found a
+  reason (read and counted as usual). It is no list of papers to correct
+  by hand: that would break the correction with a random judged sample.
 - paper_items.csv: one row per paper, item and mode, with found (yes / no),
   the number of hit rows and the evidence (each hit sentence with its
   part and section), so a person can check every judgement. With
@@ -485,8 +485,8 @@ def read_supplements(profile, root, pid, path, stop_on_error=False):
 
 def quality(path, is_pdf, error, tables, use_tables, checks=None):
     """The QC columns of papers.csv (pdf_quality.qc_row): for a PDF that
-    was read, its checks; a paper that could not be read is always to
-    be checked; XML has no checks (qc empty). checks: the text checks
+    was read, its checks; a paper that could not be read always has
+    qc = check; XML has no checks (qc empty). checks: the text checks
     made while reading ({"text": ...} or {"error": ...}), if any."""
     checks = checks or {}
     empty = {k: "" for k in QC_COLUMNS}
@@ -576,7 +576,7 @@ def main(argv=None):
                              supplements=args.supplements, jobs=args.jobs)
     errors = sum(bool(r["error"]) for r in paper_rows)
     no_methods = sum(r["methods_found"] == "no" and not r["error"] for r in paper_rows)
-    to_check = sum(r["qc"] == "check" and not r["error"] for r in paper_rows)
+    noted = sum(r["qc"] == "check" and not r["error"] for r in paper_rows)
     # a profile that reads the Methods (and not the rest of the paper)
     # gets its hits only from the text before the first heading when no
     # Methods heading is found; for one that reads the whole paper the
@@ -586,7 +586,7 @@ def main(argv=None):
     print(f"{len(paper_rows)} papers, {errors} not read, {no_methods} without a Methods "
           + ("part (check these: their hits come only from the part before the first "
              "heading), " if methods_only else "heading, ")
-          + f"{to_check} PDFs to check by hand (qc_review.csv). "
+          + f"{noted} PDFs with a note on their reading (qc_review.csv). "
           + (f"{sum(r['supplement_not_read'] != 'no supplement folder' for r in paper_rows)} "
              f"papers with a supplement folder. " if args.supplements else "")
           + f"Output in {args.out}.")

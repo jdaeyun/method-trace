@@ -87,7 +87,9 @@ the corpus scripts write store such text as text, not as a formula.
   src/pdf_quality.py (`qc` ok / check, `qc_reasons` and the numbers)
   for each PDF, empty for XML (the text checks are made on the PDF
   already open for the sentences, pdf_doc.py); qc_review.csv lists the papers with
-  `qc` = check (and files that could not be read). The tables of each
+  `qc` = check (and files that could not be read). It is a record, not a
+  list of papers to correct: values corrected for these papers alone
+  would break the correction with a random judged sample (statistics.md). The tables of each
   PDF are always collected for the check (it costs almost nothing);
   "tables not rebuilt" is a reason only when the profile reads table
   cells (`table_text: cells`) or values are asked for, because on the

@@ -378,13 +378,22 @@ The output folder gets:
   before numbers that could not be read, tables
   found, tables whose grid could not be rebuilt, and doubtful tables:
   see `table_check` below);
-- `qc_review.csv`: the papers to check by hand: PDFs whose QC numbers
-  pass a limit (no text layer, scanned pages, little text, garbled
-  text; tables not rebuilt or doubtful, and signs not read, such as a
-  minus before a number, only for profiles that read table cells) and
-  files that could not be read. These papers are still read and are in
-  the other files as usual. The limits are tuning numbers, not measured
-  error rates;
+- `qc_review.csv`: a record of what went wrong in reading: files that
+  could not be read, and PDFs whose QC numbers pass a limit (no text
+  layer, scanned pages, little text, garbled text, not in English;
+  tables not rebuilt or doubtful, and signs not read, such as a minus
+  before a number, only for profiles that read table cells).
+  - Files that could not be read have no results. Say how many there
+    are: the rates hold for the papers that were read.
+  - The other papers are read and counted as usual. For rates there is
+    no need to check them by hand: their errors are part of what the
+    judged sample corrects (see [the map](#the-map-rates-corrections-and-co-occurrence)).
+    Do not correct the results of these papers alone, and leave papers
+    out only by a rule that does not depend on the results, such as the
+    language.
+  - A PDF that is not in this list can still be read badly. The checks
+    find files without usable text, not errors of layout. The limits
+    are tuning numbers, not measured error rates;
 - `paper_items.csv`: one row per paper, item and mode, with `found`
   (yes / no) and the evidence sentences (with part and section), so a
   person can check each result. With `--supplements`, also

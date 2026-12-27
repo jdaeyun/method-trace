@@ -34,6 +34,14 @@ versions.
   middle of three or five rows, the number of a reference under the authors,
   rows that only go on with the texts of the row above, and indented labels
   that are mostly ages.
+- PDFs: lines that a journal draws in short strokes, one for each cell, are
+  seen as the lines they make, so more tables have the right columns and
+  header. In tables with vertical lines, these lines show the columns, a
+  heading takes all the columns of its box, and a text that runs over a line
+  is two cells. A row of headings over the row that names every column, and
+  classes such as "10-19" as the names of columns, belong to the header.
+- PDFs: a note in small letters under the last rule of a table stays with the
+  table also when the rows were found by the table's rules.
 - Tagged PDFs: headings, their columns and row labels that the tags leave out
   are taken from the positions on the page.
 - `qc_review.csv` is described as a record of the reading and no longer as a

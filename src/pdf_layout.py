@@ -1170,6 +1170,10 @@ def drawings(page):
 OUTLINED = (1, 2, 5, 6)     # the text render modes that draw the outlines of the letters
 FILL_WHITE = 250     # a colour of these values (0 to 255) or more is white
 FILL_BLACK = 40      # a colour under these values is black
+STROKE = 4.0         # points: a line shorter than this is no part of a rule
+SIDE = 8.0           # points: strokes that make a line this long are kept (the side of a cell)
+STROKE_GAP = 1.0     # points: strokes this near to each other are one line
+EDGE = 15.0          # points: the box around a table is at most this far from its text
 RULE_HEIGHT = 2.0    # points: a thinner, wide path is a horizontal rule
 # "Table 2", "TABLE A1" at the start of a table's label (for continuations)
 CONTINUED_FROM = re.compile(r"^((?:e?Table|TABLE)\s*(?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))")
@@ -1182,7 +1186,7 @@ def rules_and_fills(page):
     in the order they are drawn: filled paths that are not white, not
     (almost) black and not lines."""
     import pypdfium2.raw as raw
-    lines, boxes = [], []
+    lines, boxes, short = [], [], []
     mode, stroke = ctypes.c_int(), ctypes.c_int()
     red, green, blue, alpha = (ctypes.c_uint() for _ in range(4))
     box = [ctypes.c_float() for _ in range(4)]
@@ -1191,8 +1195,13 @@ def rules_and_fills(page):
             continue
         left, bottom, right, top = (v.value for v in box)
         if min(right - left, top - bottom) <= RULE_HEIGHT:
-            if max(right - left, top - bottom) >= MIN_DRAWING:
+            length = max(right - left, top - bottom)
+            if length >= MIN_DRAWING:
                 lines.append((left, bottom, right, top))
+            elif length >= STROKE and raw.FPDFPath_GetDrawMode(obj, mode, stroke):
+                (raw.FPDFPageObj_GetFillColor if mode.value else raw.FPDFPageObj_GetStrokeColor)(
+                    obj, red, green, blue, alpha)
+                short.append(((left, bottom, right, top), (red.value, green.value, blue.value)))
             continue
         if not raw.FPDFPath_GetDrawMode(obj, mode, stroke) or not mode.value:
             continue
@@ -1200,7 +1209,43 @@ def rules_and_fills(page):
         colour = (red.value, green.value, blue.value)
         if alpha.value and min(colour) < FILL_WHITE and max(colour) >= FILL_BLACK:
             boxes.append((left, bottom, right, top, colour))
-    return lines, boxes
+    # a sliver of a coloured band is no line
+    short = [x for x, colour in short
+             if not any(b[4] == colour and x[0] < b[2] + STROKE and b[0] < x[2] + STROKE
+                        and x[1] < b[3] + STROKE and b[1] < x[3] + STROKE for b in boxes)]
+    return lines + joined_strokes(short, lines), boxes
+
+
+def joined_strokes(short, lines):
+    """The lines that short strokes make together, end to end on one line
+    (the rules of a table may be drawn for each of its cells), and those that
+    they fill up between the lines. short, lines: boxes (left, bottom, right,
+    top)."""
+    found = []
+    for across in (True, False):        # horizontal, vertical
+        a, b = (0, 1) if across else (1, 0)
+        flat = [x for x in short if (x[2] - x[0] > x[3] - x[1]) == across]
+        if not flat:
+            continue
+        rows = {}
+        for x in flat:
+            rows.setdefault(round((x[b] + x[b + 2]) / 2), []).append(x)
+        for x in lines:
+            if (x[2] - x[0] > x[3] - x[1]) == across:
+                y = round((x[b] + x[b + 2]) / 2)
+                if y in rows:
+                    rows[y].append(x)
+        for row in rows.values():
+            row.sort(key=lambda x: x[a])
+            run = list(row[0])
+            for x in row[1:] + [None]:
+                if x and x[a] <= run[a + 2] + STROKE_GAP:
+                    run = [min(run[0], x[0]), min(run[1], x[1]), max(run[2], x[2]), max(run[3], x[3])]
+                    continue
+                if run[a + 2] - run[a] >= SIDE:
+                    found.append(tuple(run))
+                run = list(x) if x else None
+    return found
 
 
 def turn_box(box, angle):
@@ -1353,6 +1398,7 @@ def table_cells(lines, page_rules, textpage=None, page_fills=(), close=True):
         lines = turned
         page_rules = [turn_box(r, angle) for r in page_rules]
         page_fills = [turn_box(f[:4], angle) + (f[4],) for f in page_fills]
+    sides = [((a + c) / 2, b, t) for a, b, c, t in page_rules if t - b > c - a]
     page_rules = joined_rules(page_rules)
     # "(Continued)", "(continued on next page)": no row of the table
     goes_on = [ln for ln in lines if CONTINUES.fullmatch(ln.text.strip())
@@ -1385,7 +1431,8 @@ def table_cells(lines, page_rules, textpage=None, page_fills=(), close=True):
     # shorter ones too: a rule under a heading over some columns
     ys += [(y, 0.0, a, b) for a, y, b in page_rules
            if bottom - 2 <= y <= top + 2 and 0 < min(b, right) - max(a, left) < 0.3 * width]
-    return build(pieces, ys, [ln.text for ln in notes], page_fills)
+    sides = [s for s in sides if left - EDGE <= s[0] <= right + EDGE and s[1] < top and s[2] > bottom]
+    return build(pieces, ys, [ln.text for ln in notes], page_fills, sides=sides)
 
 
 # Tables from the structure tree of a tagged PDF (Table > TR > TH / TD):
@@ -2008,7 +2055,8 @@ def lines_between_rules(lines, up, tables, taken, body, repeated, rules):
     down to each next such rule, the lines are the table's when no
     caption and no line of another table is among them and they are cells
     (are_cells); else the table ends. A few whole lines (headings of
-    groups) are the table's when cells follow. A table that the page
+    groups) are the table's when cells follow, or when they are the last
+    ones and in small letters (notes). A table that the page
     holds twice (printed_over) stays as it is.
     rules: joined_rules. Changes tables and taken."""
     captions = caption_lines(up, body) | {k for fl in tables for k in range(fl["at"], fl["end"])}
@@ -2046,6 +2094,8 @@ def lines_between_rules(lines, up, tables, taken, body, repeated, rules):
                 few += band
             else:
                 break
+        if added and all(lines[k].size < PROSE_SIZE * body for k in few):
+            added += [k for k in few if k not in taken]     # notes under the last rows
         if any(printed_over(lines[k], ln) for k in added for ln in fl["table_lines"]):
             continue        # the page holds the table twice
         if added:

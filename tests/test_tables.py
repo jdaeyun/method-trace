@@ -3315,5 +3315,143 @@ _got, _ = tagged_cells(_unlabelled[1:], _columns)
 _got = {c["text"]: c["col"] for c in _got or [] if c["text"] in ("Ward 2", "2.1", "2.2", "2.4")}
 check("in a tagged table, a text left of the columns is a label of its own column", _got == {"Ward 2": 1, "2.1": 2, "2.2": 2, "2.4": 4}, _got)
 
+# ---- lines in short strokes, vertical lines, header rows ----
+from table_grid import boxed_spans, cut_at_sides  # noqa: E402
+
+
+def drawn_lines(operators):
+    """The lines of a page with these drawing operators, rounded."""
+    import pypdfium2
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf = Path(tmp) / "a.pdf"
+        make_layout_pdf(pdf, [[("raw", operators)]])
+        doc = pypdfium2.PdfDocument(pdf)
+        lines, _ = pdf_layout.rules_and_fills(doc[0])
+        doc.close()
+    return sorted({tuple(round(v) for v in line) for line in lines})
+
+
+def strokes(*ends):
+    """Black lines, half a point wide, from (a, b) to (c, d)."""
+    return "0 0 0 rg " + " ".join(f"{a} {b} {c - a or 0.5} {d - b or 0.5} re f" for a, b, c, d in ends)
+
+
+_got = drawn_lines(strokes((50, 700, 70, 700), (70, 700, 95, 700), (95, 700, 115, 700)))
+check("strokes that are each too short for a rule are one rule when they touch", [(a, c) for a, _, c, _ in _got] == [(50, 115)], _got)
+_got = drawn_lines(strokes((50, 700, 70, 700), (80, 700, 100, 700)))
+check("... and two when there is a gap between them", [(a, c) for a, _, c, _ in _got] == [(50, 70), (80, 100)], _got)
+_got = drawn_lines(strokes((60, 600, 60, 612), (60, 612, 60, 624), (60, 624, 60, 636)))
+check("... also strokes one above the other", [(b, d) for _, b, _, d in _got] == [(600, 636)], _got)
+_got = drawn_lines(strokes((50, 700, 55, 700)))
+check("one stroke of five points is no line", _got == [], _got)
+_got = drawn_lines(strokes((50, 700, 130, 700), (130, 700, 150, 700)))
+check("a short stroke makes the long one beside it longer", (50, 150) in [(a, c) for a, _, c, _ in _got], _got)
+_band = "q 0.5 0.6 0.7 rg 50 650 200 20 re f 50 670 25 1 re f Q"
+_got = drawn_lines(_band)
+check("the edge of a coloured band, in its colour, is no line", _got == [], _got)
+_got = drawn_lines(_band + " q 0.5 0.6 0.7 rg 50 600 25 1 re f Q")
+check("... but one in this colour away from the band is", len(_got) == 1 and _got[0][1] in (599, 600), _got)
+
+# a table in boxes: vertical lines at 45, 95, 145, 195, 245, 295; the one at
+# 145 and the one at 245 start under the first line of headings
+_sides = [(x, 640, 718) for x in (45, 95, 195, 295)] + [(x, 640, 704) for x in (145, 245)]
+_boxes = [piece("Spring", 164, 707), piece("Autumn", 264, 707),
+          piece("Oak", 98, 693), piece("Elm", 148, 693), piece("Fir", 198, 693), piece("Ash", 248, 693)]
+for _k in range(4):
+    _boxes += [piece(text, x, 680 - 11 * _k) for text, x in
+               ((f"Plot {_k + 1}", 50), (f"1{_k}", 98), (f"2{_k}", 148), (f"3{_k}", 198), (f"4{_k}", 248))]
+_g = grid(build(_boxes, rules=[(690, 1.0)], sides=_sides))
+_got = [(_g[1, c]["text"], c, _g[1, c]["col_span"]) for c in range(1, 6) if (1, c) in _g]
+check("a heading at the right of its box stands over all columns of the box",
+      _got == [("Spring", 2, 2), ("Autumn", 4, 2)], _got)
+_got = {c["text"]: c["header"] for c in build(_boxes, rules=[(690, 1.0)], sides=_sides) if c["text"] in ("10", "43")}
+check("... so each value has both of its headings", _got == {"10": "Spring / Oak", "43": "Autumn / Ash"}, _got)
+_got = pdf_layout.table_cells([text_line(p["text"], p["left"], p["top"], 8) for p in _boxes],
+                              [(45, 690, 295, 690.5)] + [(x, low, x + 0.5, high) for x, low, high in _sides])
+_got = {c["text"]: c["header"] for c in _got if c["text"] in ("10", "43")}
+check("... also from the lines drawn on the page", _got == {"10": "Spring / Oak", "43": "Autumn / Ash"}, _got)
+_five = [(50, 70), (98, 110), (148, 160), (198, 210), (248, 260)]      # the columns
+_got = [boxed_spans(_boxes[:1], _five, sides, 8.0) for sides in (_sides, [(x, 640, 718) for x in (45, 295)])]
+check("... which the box around the whole table does not tell", [list(g.values()) for g in _got] == [[(2, 2)], []], _got)
+
+# long texts beside each other leave no gap of white: the line shows the columns
+_long = []
+for _k in range(5):
+    _long += [piece("abcdefghi" if _k % 2 else "abc", 50, 680 - 11 * _k), piece("abcdefghi" if _k % 2 else "abcdefg", 87 if _k % 2 else 82, 680 - 11 * _k),
+              piece("xy", 150, 680 - 11 * _k)]
+_lines = [(84.5, 630, 690), (140, 630, 690)]
+_got = sorted({c["col"] for c in build([dict(p, right=min(p["right"], 84)) if p["left"] == 50 else dict(p, left=max(p["left"], 85)) for p in _long], sides=_lines)})
+check("vertical lines show the columns", _got == [1, 2, 3], _got)
+_worded = dict(piece("one two", 98, 700), right=126, words=[("one", 98, 112), ("two", 114, 126)])
+_got = [[(p["text"], p["left"], p["right"]) for p in cut_at_sides([_worded], [line])]
+        for line in ((113, 670, 712), (105, 670, 712), (113, 670, 690))]
+check("a text over a vertical line is two cells", _got[0] == [("one", 98, 112), ("two", 114, 126)], _got[0])
+check("... but no word is cut", _got[1] == [("one two", 98, 126)], _got[1])
+check("... nor by a line that ends below it", _got[2] == [("one two", 98, 126)], _got[2])
+_got = {c["text"] for c in build([piece("Oak", 50, 700 - 11 * k) for k in range(3)] + [dict(
+    _worded, bottom=700 - 11 * k, top=708 - 11 * k) for k in range(3)], sides=[(80, 670, 712), (113, 670, 712)])}
+check("... in a table", _got == {"Oak", "one", "two"}, _got)
+
+# a row that stands over the row with all the names
+_names = [piece("Views of the visitors", 50, 720), piece("1.", 38, 720, char=3),
+          piece("Item", 100, 700), piece("Age", 300, 700),
+          piece("No.", 38, 688), piece("Answer", 100, 688), piece("North", 150, 688), piece("South", 200, 688),
+          piece("p", 250, 688), piece("Median", 300, 688)]
+for _k in range(4):
+    _names += [piece(text, x, 674 - 11 * _k) for text, x in
+               ((f"1.{_k + 1}", 38), ("Often", 100), (f"1{_k}", 150), (f"2{_k}", 200), (f"0.{_k}", 250), (f"3{_k}", 300))]
+_got = {c["text"]: c["role"] for c in build(_names, rules=[(716, 1.0), (697, 1.0), (684, 1.0)])}
+check("a row of headings over the row that names every column is in the header",
+      [_got[t] for t in ("Item", "Age", "No.", "Median")] == ["header"] * 4 and _got["Often"] == "body", _got)
+
+# classes of values as the names of columns
+def classes(first):
+    """Roles of a table with a heading over the columns ("Depth"), and one
+    over the first column or not."""
+    rows = [piece(first, 50, 706)] if first else []
+    rows += [piece("Depth", 150, 706), piece("Test", 250, 706), piece("Site", 50, 690), piece("0\u201310", 150, 690), piece("10\u201320", 200, 690), piece("p-value", 250, 690)]
+    for k in range(4):
+        rows += [piece(text, x, 676 - 11 * k) for text, x in
+                 ((f"Field {'ABCD'[k]}", 50), (f"3{k}.1", 150), (f"2{k}.4", 200), (f"0.{k}2", 250))]
+    return {c["text"]: c["role"] for c in build(rows, rules=[(702, 1.0), (686, 1.0)])}
+
+
+_got = classes("")
+check("classes of values under a heading are names of columns", _got["0\u201310"] == _got["Site"] == "header" and _got["31.1"] == "body", _got)
+_got = classes("Place")
+check("... not when the first column has its heading already", _got["0\u201310"] == "body", _got)
+
+# three lines of headings under a rule over all columns but the first; the last of them has one heading
+_steps = [piece("Trees", 57, 686), piece("Seen in the wood", 200, 686),
+          piece("All", 200, 675), piece("Few", 292, 675), piece("Many", 400, 675), piece("p", 510, 675),
+          piece("Weighed", 200, 663), piece("Weighed share", 292, 663), piece("Weighed share", 400, 663), piece("share", 200, 653),
+          piece("Kinds", 57, 641), piece("0.02", 510, 641)]
+for _k in range(6):
+    _steps += [piece(text, x, 630 - 11 * _k) for text, x in ((f"Kind {_k + 1}", 57), (f"1{_k} (4.1)", 200), (f"2{_k} (5.2)", 292), (f"3{_k} (6.3)", 400))]
+_rules = [(697, 1.0, 57, 539), (686, 0.7, 199, 539), (674, 0.65, 199, 510), (652, 1.0, 57, 539)]
+_got = [c["text"] for c in build(_steps, rules=_rules) if c["role"] == "body"]
+check("a shorter rule on the way: three lines of headings lie between the two rules",
+      _got[:3] == ["Kinds", "0.02", "Kind 1"], _got)
+
+# small letters under the last rule of a table are its notes
+_lines = [text_line("Table 9. Trees", 50, 690, 9)] + [text_line(t, x, 670 - 14 * k, 10)
+          for k in range(4) for t, x in ((f"Oak {k}", 50), (f"4{k}", 250))]
+
+
+def with_note(size):
+    """The texts that a table takes when a line in this size lies under its
+    last rule, over the rule at the foot of the page."""
+    lines = _lines + [text_line("a counted twice", 50, 600, size)]
+    fl = {"kind": "table", "at": 0, "end": 1, "label": "Table 9", "table_lines": [lines[1]], "lines": [lines[1].text],
+          "top": lines[0].top, "bottom": lines[0].bottom, "left": 50, "right": 300}
+    lines_between_rules(lines, lines, [fl], {0, 1}, 10.0, lambda text: False, [(48, 685, 300), (48, 620, 300), (48, 590, 300)])
+    return [ln.text for ln in fl["table_lines"]]
+
+
+_got = with_note(7)
+check("a line in small letters under the last rows is a note of the table", _got[-1] == "a counted twice" and "Oak 3" in _got, _got)
+_got = with_note(10)
+check("... not one in letters as large as the text", "a counted twice" not in _got and "Oak 3" in _got, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

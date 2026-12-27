@@ -307,7 +307,8 @@ unknown before the first heading that sets a part (see `section_part`):
   table's when they are cells: at least half of their letters are in
   lines that are cut into cells or stand beside such a line or a short
   text, and never `TEXT_LINES` (6) lines in a row are not (`in_cells`,
-  `are_cells`). A few whole lines are taken when cells follow them. A
+  `are_cells`). A few whole lines are taken when cells follow them, or
+  when they are the last ones and in small letters (notes). A
   caption, a line of another table or an empty space of more than
   `FRAME_GAP` (4) text heights ends the table. A page that holds the same
   table twice, one printed over the other, stays as it is

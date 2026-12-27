@@ -47,7 +47,12 @@ of the text and tables.
     of long cells). A table whose lines are turned (landscape page;
     `Line.angle` from pdfium, clockwise) is turned first, with its
     rules; lines turned another way (a page footer) are dropped. Rules =
-    thin long paths, segments at one height joined. Notes = last lines
+    thin long paths, segments at one height joined. Many journals draw a
+    rule in short strokes, one for each cell: strokes of `STROKE` (4) to
+    `MIN_DRAWING` (30) points that touch each other or a longer line
+    (`STROKE_GAP`) are one line (`joined_strokes`), kept from `SIDE` (8)
+    points on, the side of a cell. A stroke in the colour of the coloured
+    box that it touches is the edge of this box and no line. Notes = last lines
     across >= 60% of the table and >= 2 columns; a short last line of
     one piece that starts where such a line above it starts ends that
     note ("deviation."). Before that, `split_notes` takes away the last
@@ -108,7 +113,13 @@ of the text and tables.
     (`ruled_tables`, `block_grid`), the pieces come without their words
     (`close`): a list in a box and a reference list have close "columns",
     too.
-    Tried and left out: vertical rules and the left and right edges of
+    Vertical lines (`sides`): a piece is cut where one runs between two of
+    its words (`cut_at_sides`). Those that run over `BOXED` (60%) of the
+    table's height, in parts or whole, with text on both sides, make the
+    columns when there are two or more (`boxed_columns`): the texts between
+    two of them are one column, unless a line of the table has pieces in two
+    of the columns found there from the gaps.
+    Tried and left out: the left and right edges of
     coloured boxes as column edges (one table changed for the better);
     cells drawn on all sides, taken from the rules alone and joined where
     no rule lies between them (two tables better, many worse: few papers
@@ -150,8 +161,9 @@ of the text and tables.
     lines lie above it than below it and more than `HEADER_LINES` (3):
     then it is the rule under the table, and the header has none. A rule
     over all columns but the first is under a heading over them, not
-    under the header, when a full rule lies one or two lines further
-    down. A short rule gives the columns of the heading over it
+    under the header, when a full rule lies one or two lines
+    (`HEADER_STEP`) further down, or up to four when a shorter rule lies
+    between the two. A short rule gives the columns of the heading over it
     (`ruled_span`: "Grade", centred, over the columns 1 to 4) when the
     heading is the only one of its line over the rule and two or more
     headings stand under it; without these two conditions as many
@@ -168,8 +180,9 @@ of the text and tables.
     of two lines is not split into a header and a body row; a piece is
     bold when >= 80% of its letters are, from pdfium's font weight or
     the font name, `pdf_layout.char_bold`); else the first row.
-    Vertical rules as column bounds were tried and left out (they are
-    rare in the development PDFs).
+    A heading alone in a box takes all the columns of the box
+    (`boxed_spans`: between the vertical lines left and right of it), when a
+    line between these columns starts lower down.
     Coloured boxes behind the table (`pdf_layout.rules_and_fills`; not
     white, not black) are used twice. `banded_header`: when the first
     line lies on a colour and later lines do not, the header ends where
@@ -387,7 +400,13 @@ of the text and tables.
       when they look like values ("χ2 | df | χ2 | df"). "Yes (n (%))" is
       no value. Asked again when the rows of the body are complete
       (`more_header_rows`): only then is "Control group" over "(n = 24)"
-      one row with the headings beside it.
+      one row with the headings beside it. Then a row without values over
+      a row that has a name in every column is in the header, when that
+      row is a header row too (`stands_over`: "Item | Age" over "No. |
+      Answer | North | South | p | Median").
+      Classes ("0–10", `CLASS`) are names, not values, when the header has
+      nothing over the first column and the row has a text in it and in
+      all other columns, or all but one.
     - `rest_of_headings`: the first row under the header is the last line
       of its headings when it has no label, the next row has one, and each
       of its cells starts with a small letter or is a bracket alone ("the

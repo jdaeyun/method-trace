@@ -23,6 +23,8 @@ each column of a row), so the grid is rebuilt from positions only:
   are cut at their wide spaces (cut_at_wide_spaces), and columns whose gap
   a heading closes in the rows below the header, with the lowest line of
   headings (columns_of_body).
+  Vertical lines drawn between the columns show them (boxed_columns), and
+  the columns over which a heading stands (boxed_spans).
 - Rows: the vertical extents of all pieces are joined where they
   overlap. A gap between them is a row break when gaps are of two
   kinds (small ones between the lines of a cell, larger ones between
@@ -86,6 +88,8 @@ import re
 from collections import Counter
 
 NOTE_SHARE = 0.6     # a last line this wide (share of the table width) over 2+ columns is a note
+BOXED = 0.6          # a vertical line over this share of the table's height stands between two columns
+SAME_SIDE = 2.0      # points: vertical lines this near to each other are one
 RIVER_SHARE = 0.02   # x positions covered by at most this share of the pieces can be a gap
 RIVER_WIDTH = 0.5    # a gap between columns is at least this many text heights wide
 WIDE_SPACE = 0.35    # a space this many text heights wide inside a piece may lie between two cells
@@ -103,6 +107,7 @@ SAME_LINE = 0.35     # baselines within this many heights are one line
 OVERLAP = 0.3        # pieces overlapping by more than this many heights are one band
 FULL_RULE = 0.7      # a rule over this share of the table's width can end the header
 SPAN_SHARE = 0.4     # a line of one piece this wide (share of the table width) does not set columns
+HEADER_STEP = 2      # lines of headings between two rules of the header
 HEADER_LINES = 3     # a header of more lines than this has at least as many lines below it
 CENTRED = 0.15       # a heading this near (share of the width) to the middle of its columns is centred
 BAND_SHARE = 0.7     # a coloured band over this share of the table's width lies behind its rows
@@ -162,6 +167,8 @@ SMALL_ROW = re.compile(r"\W*(n|%|mean|median|sd|yes|no|male|female|ref)\b", re.I
 # a word in a text with a number ("Dose 3", "Qa4")
 NAME_WORD = re.compile(r"[A-Za-z]{2}")
 LETTER_FIRST = re.compile(r"\W*[^\W\d_]")
+# a class of values, which can be a heading: "10-19"
+CLASS = re.compile(r"\d[\d.]*\s?[-\u2013]\s?\d[\d.]*")
 # the size of a group: "(n = 45)"
 ONLY_N = re.compile(r"\W*n\s*=\s*[\d,. ]+\W*", re.I)
 # a text that starts with a number: "0 (Referent)"
@@ -1462,8 +1469,14 @@ def is_header_row(split, n, cols):
     named = {k for c, n_cols in head for k in range(c, c + n_cols)} - {1}
     bare = 2 * len(named) <= len(cols) - 1
 
+    # classes ("10-19 | 20-29 | p") are names when the header has none for the
+    # first column and this row has one for (almost) every column
+    classes = (1 not in {c for c, _ in head} and 1 in at and len(at) >= len(cols) - 1 > 2
+               and any(LETTER_FIRST.match(text) and not is_value(text) for text in others))
+
     def named_so(text):
-        return (bare and NAME_WORD.search(text)
+        return (classes and CLASS.fullmatch(text)
+                or bare and NAME_WORD.search(text)
                 or len(cols) > 2 and (bare and LETTER_FIRST.match(text) or ONLY_N.fullmatch(text)))
     names = [text for c, text in sorted(cells.items()) if c > 1]
     k = len(names) // 2
@@ -1530,12 +1543,26 @@ def rest_of_headings(row, after, cols):
 
 def more_header_rows(split, cols):
     """split with the rows under the header that belong to it
-    (is_header_row) made header rows."""
+    (is_header_row) made header rows; also one that stands over the row
+    that names all columns ("Items | Place | Age" over "No. | Answer |
+    Town | Country | p | Median | p")."""
     n = sum(is_head for is_head, _ in split)
-    while 0 < n < min(HEADER_ROWS, len(split) - 1) and is_header_row(split, n, cols):
-        split = split[:n] + [(True, split[n][1])] + split[n + 1:]
-        n += 1
+    while 0 < n < min(HEADER_ROWS, len(split) - 1):
+        added = split[:n] + [(True, split[n][1])] + split[n + 1:]
+        if not is_header_row(split, n, cols) and not (
+                n + 2 < len(split) and stands_over(split[n][1], split[n + 1][1], cols)
+                and is_header_row(added, n + 1, cols)):
+            break
+        split, n = added, n + 1
     return split
+
+
+def stands_over(row, names, cols):
+    """Whether a row without values has fewer cells than the next one,
+    which has one in each column."""
+    at = {_span(p, cols)[0] for p in row}
+    return (2 <= len(at) < len(cols) and {_span(p, cols)[0] for p in names} == set(range(1, len(cols) + 1))
+            and not any(is_value(p["text"]) for p in row))
 
 
 def _text(cell, size):
@@ -2037,6 +2064,60 @@ def columns_of_body(split, cols, size, width):
     return found if len(found) == len(cols) + 1 and all_beside(found, _lines(narrow, size)) else None
 
 
+def cut_at_sides(pieces, sides):
+    """The pieces cut where a vertical line runs between two of their words:
+    text in two boxes is two cells."""
+    out = []
+    for p in pieces:
+        y, words = (p["bottom"] + p["top"]) / 2, p.get("words") or []
+        cuts = [x for x, low, high in sides if low <= y <= high and p["left"] < x < p["right"]] if words else []
+        out += cut_piece(p, sorted({k for x in cuts for k in range(1, len(words))
+                                    if words[k - 1][2] <= x + 1 and x - 1 <= words[k][1]}))
+    return out
+
+
+def long_sides(pieces, sides):
+    """The x positions of the vertical lines with pieces on both sides that
+    run over BOXED of the table's height (in parts, one for each cell)."""
+    low, high = min(p["bottom"] for p in pieces), max(p["top"] for p in pieces)
+    middle = [(p["left"] + p["right"]) / 2 for p in pieces]
+    drawn = []      # [x, [(bottom, top) of its parts]]
+    for x, a, b in sorted(sides):
+        if not drawn or x - drawn[-1][0] > SAME_SIDE:
+            drawn.append([x, []])
+        drawn[-1][1].append((max(a, low), min(b, high)))
+    found = []
+    for x, parts in drawn:
+        height, end = 0.0, low
+        for a, b in sorted(parts):
+            height += max(0.0, b - max(a, end))
+            end = max(end, b)
+        if height >= BOXED * (high - low) and min(middle) < x < max(middle):
+            found.append(x)
+    return found
+
+
+def boxed_columns(cols, pieces, sides, size):
+    """The columns of a table with vertical lines between them (long_sides):
+    each box between two lines is one column, or the columns found in it
+    (cols) when a line of the table has pieces in two of them."""
+    at = long_sides(pieces, sides)
+    if len(at) < 2:
+        return cols
+    out = []
+    for a, b in zip([float("-inf")] + at, at + [float("inf")]):
+        held = [p for p in pieces if a - 1 <= p["left"] and p["right"] <= b + 1]
+        if not held:
+            continue
+        left, right = min(p["left"] for p in held), max(p["right"] for p in held)
+        inside = [(max(c, left), min(d, right)) for c, d in cols
+                  if any(c < p["right"] and p["left"] < d for p in held)]
+        beside = any(len({k for p in line for k, (c, d) in enumerate(inside) if c < p["right"] and p["left"] < d}) > 1
+                     for line in _lines(held, size) if len(line) > 1)
+        out += inside if beside else [(left, right)]
+    return out
+
+
 def headings_on_rule(line, below, cols, now, rules, size):
     """{id(heading): (first column, number of columns)} for the headings
     of a line with a rule under it and other headings under the rule. A
@@ -2238,23 +2319,51 @@ def interval_columns(cells, n):
             c["col_span"] = 2
 
 
-def build(pieces, rules=(), under=(), fills=(), cols=None):
+def boxed_spans(line, cols, sides, size):
+    """{id(heading): (first column, number of columns)} for the headings
+    of a line in a box: the columns between the vertical lines left and
+    right of it, wherever it stands in the box. A box over several columns
+    has a line between two of them that starts lower down. sides: (x,
+    bottom, top) of the vertical lines."""
+    found = {}
+    for p in line:
+        y, middle = (p["bottom"] + p["top"]) / 2, (p["left"] + p["right"]) / 2
+        beside = [x for x, low, high in sides if low <= y <= high]
+        a = max((x for x in beside if x <= middle), default=None)
+        b = min((x for x in beside if x > middle), default=None)
+        if a is None or b is None or a > p["left"] + CORE * size or b < p["right"] - CORE * size:
+            continue
+        inside = [k for k, (left, right) in enumerate(cols, 1) if a < (left + right) / 2 < b]
+        alone = all(q["left"] > b or q["right"] < a or _span(q, cols)[0] == _span(p, cols)[0] for q in line)
+        if (alone and 1 < len(inside) < len(cols)
+                and any(a + size < x < b - size and high <= y for x, _, high in sides)):
+            found[id(p)] = inside[0], len(inside)
+    return found
+
+
+def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
     """Cells of a table. pieces: dicts with text, left, bottom, right, top
     (PDF points, y upwards); rules: horizontal rules over the table, as
     y positions, (y, share of the table's width they cover) or (y, share,
     left, right): with the ends, a heading takes the columns of the short
     rule under it (ruled_span); fills: coloured boxes behind the table, as
     (left, bottom, right, top, colour); cols: the columns, when they are
-    known (columns_of_body). Returns a list of cell dicts (see the module docstring)."""
+    known (columns_of_body); sides: vertical lines, as (x, bottom, top).
+    Returns a list of cell dicts (see the module docstring)."""
     pieces = [p for p in pieces if p["text"].strip()]
     if not pieces:
         return []
     rules = [r if isinstance(r, tuple) else (r, 1.0) for r in rules]
+    if sides:
+        pieces = cut_at_sides(pieces, sides)
     given = pieces, rules, under, fills
     size = _size(pieces)
     body_pieces, notes, found = body_and_columns(pieces, size)
     # not the notes: a note in two pieces would be a row of cells
     body_pieces, found = cut_at_wide_spaces(body_pieces, found, size)
+    if sides and not cols:
+        boxed = boxed_columns(found, body_pieces, sides, size)
+        cols = boxed if boxed != found else None
     known, cols = cols, cols or found
     table_left = min(p["left"] for p in pieces)
     table_right = max(p["right"] for p in pieces)
@@ -2265,11 +2374,18 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
     rules = [r for r in rules if r[1] > 0]
     # a rule over all columns but the first is under a heading over them,
     # not under the header, when a full rule lies one or two lines below
+    # (HEADER_STEP), or twice as many with a shorter rule on the way (stepped)
     full = [r[0] for r in rules if r[1] >= FULL_RULE and (len(r) < 3 or r[2] < cols[0][1] - 1)]
     lines_at = [line[0]["bottom"] for line in _lines(body_pieces, size)]
+
+    def stepped(r, f):
+        return (sum(y > r[0] for y in lines_at) <= HEADER_STEP
+                and any(f < q[0] < r[0] - size and len(q) > 2 and r[2] <= q[2] and q[3] <= r[3]
+                        and q[3] - q[2] < r[3] - r[2] - size for q in rules))
     rules = [(r[0], 0.0) if len(r) > 2 and r[1] >= FULL_RULE and len(cols) > 2
              and r[2] >= cols[0][1] - 1
-             and any(f < r[0] and 1 <= sum(f < y < r[0] for y in lines_at) <= 2 for f in full)
+             and any(f < r[0] and 1 <= sum(f < y < r[0] for y in lines_at)
+                     <= (2 * HEADER_STEP if stepped(r, f) else HEADER_STEP) for f in full)
              else r for r in rules]
     body_lines = _lines(body_pieces, size)
     fills = [f for f in fills if min(f[2], table_right) > max(f[0], table_left)
@@ -2299,7 +2415,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
     split, taken = header_rows(split, cols, rules, size)
     more = None if known else columns_of_body(split, cols, size, width)
     if more:
-        return build(*given, cols=more)
+        return build(*given, cols=more, sides=sides)
     notes = taken + notes
     body = ruled_rows([row for head, row in split if not head], cols, rules, edges, size)
     body = value_under_value(pitched_rows(body, cols, size), cols, size)
@@ -2354,6 +2470,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
             if over_table(line, under_it[:1] and under_it[0], table_left, table_right, drawn, size,
                           first=r == 1 and n == 0):
                 spans[id(line[0])] = 1, len(cols)
+            spans.update(boxed_spans(line, cols, sides, size))
         by_cell = {}
         for p in row:
             by_cell.setdefault(spans[id(p)], []).append(p)

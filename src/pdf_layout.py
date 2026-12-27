@@ -215,7 +215,10 @@ def hidden_chars(page, chars):
     def unseen(ok):
         return ok and (not colour[3].value or min(c.value for c in colour[:3]) >= FILL_WHITE)
 
-    drawn, found = [], False
+    if not any(unseen(raw.FPDFPageObj_GetFillColor(obj, *colour))
+               for obj in chars.texts):
+        return set()        # most pages: what is drawn need not be known
+    drawn = []
     mode, stroke, width = ctypes.c_int(), ctypes.c_int(), ctypes.c_float()
     left, bottom, right, top = box = [ctypes.c_float() for _ in range(4)]
     forms = [(raw.FPDFPage_CountObjects(page.raw), raw.FPDFPage_GetObject, page.raw, ())]
@@ -230,7 +233,6 @@ def hidden_chars(page, chars):
                 forms.append((raw.FPDFFormObj_CountObjects(obj), raw.FPDFFormObj_GetObject, obj, (m,) + matrices))
                 continue
             if kind == raw.FPDF_PAGEOBJ_TEXT:
-                found = found or unseen(raw.FPDFPageObj_GetFillColor(obj, *colour))
                 continue
             if kind == raw.FPDF_PAGEOBJ_PATH:
                 raw.FPDFPath_GetDrawMode(obj, mode, stroke)
@@ -246,8 +248,6 @@ def hidden_chars(page, chars):
                 corners = [(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f) for x, y in corners]
             xs, ys = zip(*corners)
             drawn.append((min(xs), min(ys), max(xs), max(ys)))
-    if not found:
-        return set()
     white, out, textpage, rect = [], set(), chars.textpage.raw, raw.FS_RECTF()
     for k, code in enumerate(chars.codes):
         if code <= 32 or not unseen(raw.FPDFText_GetFillColor(textpage, k, *colour)):
@@ -307,10 +307,7 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
     of its characters ("": nothing to put); those with the codes 2 and 3 are not in its page
     text at all and are put back at their place in the list. hidden: the
     indices to leave out (hidden_chars)."""
-    import pypdfium2.raw as raw
-    textpage, text, n, codes = read.textpage, read.text, read.n, read.codes
-    rect = raw.FS_RECTF()
-    get_box, page, to_rect = raw.FPDFText_GetLooseCharBox, textpage.raw, ctypes.byref(rect)
+    textpage, text, n, codes, boxes = read.textpage, read.text, read.n, read.codes, read.boxes
 
     def unit(k):
         """(code point, units used) at index k: pdfium stores a character
@@ -323,16 +320,8 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
         return u, 1
 
     def box_at(k):
-        """The box of index k with k, left <= right and bottom <= top
-        whatever the PDF says; None if it has no box."""
-        if not get_box(page, k, to_rect):
-            return None
-        left, bottom, right, top = rect.left, rect.bottom, rect.right, rect.top
-        if left > right:
-            left, right = right, left
-        if bottom > top:
-            bottom, top = top, bottom
-        return left, bottom, right, top, k
+        """The box of index k with k, or None if it has no box."""
+        return boxes[k] and (*boxes[k], k)
 
     signs = {k: sign for k, sign in (signs or {}).items() if sign}
 
@@ -355,14 +344,8 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
                 lines.append(current)
                 current = []
             continue
-        if ci < n and codes[ci] == ord(ch) and get_box(page, ci, to_rect):
-            # the usual case, the next in the list: box_at without a call
-            left, bottom, right, top = rect.left, rect.bottom, rect.right, rect.top
-            if left > right:
-                left, right = right, left
-            if bottom > top:
-                bottom, top = top, bottom
-            current.append((signs.get(ci, ch) if signs else ch, left, bottom, right, top, ci))
+        if ci < n and codes[ci] == ord(ch) and boxes[ci]:     # the usual case, the next in the list
+            current.append((signs.get(ci, ch) if signs else ch, *boxes[ci], ci))
             ci += 1
             continue
         box = None

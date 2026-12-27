@@ -26,6 +26,7 @@ UNKNOWN = 0xFFFD        # the character that a font gives for all it has no valu
 # digit alone, a comma or stop not after a word, or another sign
 PLACE = re.compile(r"\b[^\W_]\b|[^\w\s.,;:()\-\x00-\x1f\ud800-\udfff]|(?<!\w)[.,;:]")
 SAMPLE = 31              # each such letter of a page is asked for its font, to tell the fonts of text early
+NEAR = 60               # so many characters on each side of a character are asked, too
 NEGATIVE = bytes(range(255, -1, -1))
 # Characters that look like a sign and are none of it, or are the same sign in another form
 ALIKE = {"\u2212": "_\u00ad\u00af\u30fc\u4e00\u2500", "=": "\u2550", "+": "\u271a", "\u00d7": "xX\u0445\u0425\u03c7\u03a7\u2715\u2716\u2a2f",
@@ -321,10 +322,10 @@ class SignShapes:
             self.few[name] = len(self.letters(name)) <= FEW_LETTERS
         return self.few[name]
 
-    def note_letters(self, chars, fonts):
-        """Marks fonts of text (few) by some of the letters of a page. The
-        others are not told by it: few_letters looks at all letters."""
-        for k in range(0, len(chars.codes), SAMPLE):
+    def note_letters(self, chars, fonts, places):
+        """Marks fonts of text (few) by the letters at these indices of a
+        page. The others are not told by it: few_letters looks at all letters."""
+        for k in places:
             if chr(chars.codes[k]).isalpha() and k not in chars.unmapped:
                 name = fonts.get(chars.object_at(k), (0, ""))[1]
                 letters = self.sample.setdefault(name, set())
@@ -344,12 +345,16 @@ class SignShapes:
         signs. fonts: the page_fonts of the page."""
         chars = self.doc.chars(n)
         pen = Pen(self.doc.page(n), chars)
-        self.note_letters(chars, fonts)
+        self.note_letters(chars, fonts, range(0, len(chars.codes), SAMPLE))
         places = [m.start() for m in PLACE.finditer("".join(map(chr, chars.codes)))]
         groups = {}
+        looked = set()      # fonts whose letters near a character were asked for: that is faster than to draw it
         for k in sorted(chars.unmapped) + [k for k in places if k not in chars.unmapped]:
             if k not in signs or k in chars.unmapped and "\u0370" <= signs[k] <= "\u03ff":     # a letter by GREEK
                 font = fonts.get(chars.object_at(k))
+                if font and font[1] not in self.few and font[1] not in looked:
+                    looked.add(font[1])
+                    self.note_letters(chars, fonts, range(max(k - NEAR, 0), min(k + NEAR, len(chars.codes))))
                 if font and (k in chars.unmapped or self.few.get(font[1], True)):
                     groups.setdefault((*font, chars.codes[k], k in chars.unmapped), []).append(k)
         found = dropped_equals(pen, signs)

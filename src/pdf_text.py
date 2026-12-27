@@ -207,7 +207,7 @@ def plain_letters(text):
     if text.isascii():
         return text
     text = STYLED.sub(lambda m: unicodedata.normalize("NFKC", m.group()), text)
-    return SHARP_S.sub("\u03b2", text)
+    return SHARP_S.sub("\u03b2", text) if "\u00df" in text else text
 
 
 def _tidy(ln):

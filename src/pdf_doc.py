@@ -10,7 +10,9 @@ the links, and the text checks come from the same text pages.
 """
 import contextlib
 import ctypes
+import functools
 import itertools
+import struct
 
 
 ALL_FORMS = 15      # levels of forms in forms: as deep as pypdfium2 looks
@@ -31,6 +33,33 @@ def page_objects(page, depth):
     return walk(raw.FPDFPage_CountObjects, raw.FPDFPage_GetObject, page.raw, 1)
 
 
+NUMBERS = ctypes.sizeof(ctypes.c_void_p) > 4      # not on Windows with 32 bits, which calls pdfium in another way
+_ADDRESS, _INT = ctypes.c_void_p, ctypes.c_int
+CALLS = {       # result and arguments of the functions of pdfium that are asked about every character
+    "FPDFText_GetUnicode": (ctypes.c_uint, _ADDRESS, _INT),
+    "FPDFText_HasUnicodeMapError": (_INT, _ADDRESS, _INT),
+    "FPDFText_GetLooseCharBox": (_INT, _ADDRESS, _INT, _ADDRESS),
+    "FPDFText_GetTextObject": (_ADDRESS, _ADDRESS, _INT)}
+
+
+@functools.lru_cache(maxsize=None)
+def direct(name):
+    """A function of CALLS that takes and gives addresses as plain numbers.
+    A page has thousands of characters, and this takes ctypes a third less
+    time for each than to check and make its pointers."""
+    import pypdfium2.raw as raw
+    if not NUMBERS:
+        return getattr(raw, name)
+    return ctypes.PYFUNCTYPE(*CALLS[name])(ctypes.cast(getattr(raw, name), ctypes.c_void_p).value)
+
+
+def address(pointer):
+    """The address that a pointer of pdfium holds (0: none)."""
+    if isinstance(pointer, int):
+        return pointer
+    return ctypes.addressof(pointer.contents) if pointer else 0
+
+
 class PageChars:
     """The characters of a text page, read from pdfium once: a call to
     pdfium for every character is what reading a PDF spends most time on.
@@ -40,23 +69,24 @@ class PageChars:
     list; unmapped: the indices without a usable Unicode value."""
 
     def __init__(self, textpage):
-        import pypdfium2.raw as raw
         self.textpage = textpage
         self.n = n = textpage.count_chars()
         self.text = textpage.get_text_range()
-        page, code, error = textpage.raw, raw.FPDFText_GetUnicode, raw.FPDFText_HasUnicodeMapError
+        self._page = page = address(textpage.raw) if NUMBERS else textpage.raw
+        self._object_of = direct("FPDFText_GetTextObject")
+        code, error = direct("FPDFText_GetUnicode"), direct("FPDFText_HasUnicodeMapError")
         self.codes = list(map(code, itertools.repeat(page, n), range(n)))
         self.unmapped = {k for k, e in enumerate(map(error, itertools.repeat(page, n), range(n))) if e}
         self._objects = None
         self._mcids = None
+        self._boxes = None
+        self._texts = None
 
     def object_at(self, k):
         """objects[k], without asking for the whole page."""
         if self._objects is not None:
             return self._objects[k]
-        import pypdfium2.raw as raw
-        obj = raw.FPDFText_GetTextObject(self.textpage.raw, k)
-        return ctypes.addressof(obj.contents) if obj else 0
+        return address(self._object_of(self._page, k) or 0)
 
     @property
     def objects(self):
@@ -64,11 +94,36 @@ class PageChars:
         same number for characters set together, which share font and
         marks."""
         if self._objects is None:
-            import pypdfium2.raw as raw
-            page, get, address = self.textpage.raw, raw.FPDFText_GetTextObject, ctypes.addressof
-            found = (get(page, k) for k in range(self.n))
-            self._objects = [address(obj.contents) if obj else 0 for obj in found]
+            self._objects = [address(obj or 0) for obj in map(
+                self._object_of, itertools.repeat(self._page, self.n), range(self.n))]
         return self._objects
+
+    @property
+    def texts(self):
+        """The text objects of the page, with those of its forms. A page has
+        far fewer text objects than characters."""
+        if self._texts is None:
+            import pypdfium2.raw as raw
+            self._texts = [obj for obj, kind in page_objects(self.textpage.page, ALL_FORMS)
+                           if kind == raw.FPDF_PAGEOBJ_TEXT]
+        return self._texts
+
+    @property
+    def boxes(self):
+        """The box of each index as (left, bottom, right, top), with left <=
+        right and bottom <= top whatever the PDF says; None: no box."""
+        if self._boxes is None:
+            import pypdfium2.raw as raw
+            rects, size = (raw.FS_RECTF * self.n)(), ctypes.sizeof(raw.FS_RECTF)
+            start = ctypes.addressof(rects)
+            into = range(start, start + size * self.n, size) if NUMBERS else rects
+            known = list(map(direct("FPDFText_GetLooseCharBox"), itertools.repeat(self._page, self.n),
+                             range(self.n), into))
+            self._boxes = [
+                (left, bottom, right, top) if ok and left <= right and bottom <= top
+                else (min(left, right), min(bottom, top), max(left, right), max(bottom, top)) if ok else None
+                for ok, (left, top, right, bottom) in zip(known, struct.iter_unpack("4f", rects))]
+        return self._boxes
 
     @property
     def mcids(self):

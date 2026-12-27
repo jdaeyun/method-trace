@@ -109,27 +109,13 @@ def _base_name(font, raw):
     return SUBSET.sub("", name.value.decode("utf-8", "replace"))
 
 
-def _text_objects(page, raw):
-    """The text objects of a page, with those of the forms on it."""
-    todo = [(raw.FPDFPage_CountObjects, raw.FPDFPage_GetObject, page.raw)]
-    while todo:
-        count, get, holder = todo.pop()
-        for k in range(count(holder)):
-            obj = get(holder, k)
-            kind = raw.FPDFPageObj_GetType(obj)
-            if kind == raw.FPDF_PAGEOBJ_TEXT:
-                yield obj
-            elif kind == raw.FPDF_PAGEOBJ_FORM:
-                todo.append((raw.FPDFFormObj_CountObjects, raw.FPDFFormObj_GetObject, obj))
-
-
 def page_fonts(chars):
     """{address of a text object (PageChars.objects): (address of its
     font, name of the font without a subset prefix)} of a page
-    (pdf_doc.PageChars). A page has far fewer text objects than characters."""
+    (pdf_doc.PageChars)."""
     import pypdfium2.raw as raw
     fonts, names = {}, {}
-    for obj in _text_objects(chars.textpage.page, raw):
+    for obj in chars.texts:
         font = raw.FPDFTextObj_GetFont(obj)
         if font:
             address = ctypes.addressof(font.contents)

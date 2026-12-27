@@ -790,7 +790,7 @@ def entry_applies(paper, i, item, sec, heading, profile, listed):
                         item.get("case_sensitive", False)).search(sent)):
         return False
     # unless / unless_list: the sentence gives no row for the item
-    if excluded(item, sent) or not in_scope(paper, i, item, sec):
+    if not in_scope(paper, i, item, sec) or excluded(item, sent):
         return False
     return near_ok(item, paper.texts, i, profile, paper.blocks, paper.headings, sec or heading)
 

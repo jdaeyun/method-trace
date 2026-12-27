@@ -10,7 +10,9 @@ the links, and the text checks come from the same text pages.
 """
 import contextlib
 import ctypes
+import functools
 import itertools
+import struct
 
 
 ALL_FORMS = 15      # levels of forms in forms: as deep as pypdfium2 looks
@@ -31,6 +33,33 @@ def page_objects(page, depth):
     return walk(raw.FPDFPage_CountObjects, raw.FPDFPage_GetObject, page.raw, 1)
 
 
+NUMBERS = ctypes.sizeof(ctypes.c_void_p) > 4      # not on Windows with 32 bits, which calls pdfium in another way
+_ADDRESS, _INT = ctypes.c_void_p, ctypes.c_int
+CALLS = {       # result and arguments of the functions of pdfium that are asked about every character
+    "FPDFText_GetUnicode": (ctypes.c_uint, _ADDRESS, _INT),
+    "FPDFText_HasUnicodeMapError": (_INT, _ADDRESS, _INT),
+    "FPDFText_GetLooseCharBox": (_INT, _ADDRESS, _INT, _ADDRESS),
+    "FPDFText_GetTextObject": (_ADDRESS, _ADDRESS, _INT)}
+
+
+@functools.lru_cache(maxsize=None)
+def direct(name):
+    """A function of CALLS that takes and gives addresses as plain numbers.
+    A page has thousands of characters, and this takes ctypes a third less
+    time for each than to check and make its pointers."""
+    import pypdfium2.raw as raw
+    if not NUMBERS:
+        return getattr(raw, name)
+    return ctypes.PYFUNCTYPE(*CALLS[name])(ctypes.cast(getattr(raw, name), ctypes.c_void_p).value)
+
+
+def address(pointer):
+    """The address that a pointer of pdfium holds (0: none)."""
+    if isinstance(pointer, int):
+        return pointer
+    return ctypes.addressof(pointer.contents) if pointer else 0
+
+
 class PageChars:
     """The characters of a text page, read from pdfium once: a call to
     pdfium for every character is what reading a PDF spends most time on.
@@ -40,23 +69,24 @@ class PageChars:
     list; unmapped: the indices without a usable Unicode value."""
 
     def __init__(self, textpage):
-        import pypdfium2.raw as raw
         self.textpage = textpage
         self.n = n = textpage.count_chars()
         self.text = textpage.get_text_range()
-        page, code, error = textpage.raw, raw.FPDFText_GetUnicode, raw.FPDFText_HasUnicodeMapError
+        self._page = page = address(textpage.raw) if NUMBERS else textpage.raw
+        self._object_of = direct("FPDFText_GetTextObject")
+        code, error = direct("FPDFText_GetUnicode"), direct("FPDFText_HasUnicodeMapError")
         self.codes = list(map(code, itertools.repeat(page, n), range(n)))
         self.unmapped = {k for k, e in enumerate(map(error, itertools.repeat(page, n), range(n))) if e}
         self._objects = None
         self._mcids = None
+        self._boxes = None
+        self._texts = None
 
     def object_at(self, k):
         """objects[k], without asking for the whole page."""
         if self._objects is not None:
             return self._objects[k]
-        import pypdfium2.raw as raw
-        obj = raw.FPDFText_GetTextObject(self.textpage.raw, k)
-        return ctypes.addressof(obj.contents) if obj else 0
+        return address(self._object_of(self._page, k) or 0)
 
     @property
     def objects(self):
@@ -64,11 +94,36 @@ class PageChars:
         same number for characters set together, which share font and
         marks."""
         if self._objects is None:
-            import pypdfium2.raw as raw
-            page, get, address = self.textpage.raw, raw.FPDFText_GetTextObject, ctypes.addressof
-            found = (get(page, k) for k in range(self.n))
-            self._objects = [address(obj.contents) if obj else 0 for obj in found]
+            self._objects = [address(obj or 0) for obj in map(
+                self._object_of, itertools.repeat(self._page, self.n), range(self.n))]
         return self._objects
+
+    @property
+    def texts(self):
+        """The text objects of the page, with those of its forms. A page has
+        far fewer text objects than characters."""
+        if self._texts is None:
+            import pypdfium2.raw as raw
+            self._texts = [obj for obj, kind in page_objects(self.textpage.page, ALL_FORMS)
+                           if kind == raw.FPDF_PAGEOBJ_TEXT]
+        return self._texts
+
+    @property
+    def boxes(self):
+        """The box of each index as (left, bottom, right, top), with left <=
+        right and bottom <= top whatever the PDF says; None: no box."""
+        if self._boxes is None:
+            import pypdfium2.raw as raw
+            rects, size = (raw.FS_RECTF * self.n)(), ctypes.sizeof(raw.FS_RECTF)
+            start = ctypes.addressof(rects)
+            into = range(start, start + size * self.n, size) if NUMBERS else rects
+            known = list(map(direct("FPDFText_GetLooseCharBox"), itertools.repeat(self._page, self.n),
+                             range(self.n), into))
+            self._boxes = [
+                (left, bottom, right, top) if ok and left <= right and bottom <= top
+                else (min(left, right), min(bottom, top), max(left, right), max(bottom, top)) if ok else None
+                for ok, (left, top, right, bottom) in zip(known, struct.iter_unpack("4f", rects))]
+        return self._boxes
 
     @property
     def mcids(self):
@@ -93,6 +148,7 @@ class PdfDoc:
         self._chars = {}
         self._shapes = None    # pdf_shapes.SignShapes
         self._families = None  # pdf_signs.glyph_families of all pages, when a page needs them
+        self._joined = None    # whether the PDF gives joined letters as one (_has_joined)
         self._reader = None    # pypdf's view of the file, opened when a page needs it
         # a tagged PDF (its catalog says so) may mark page furniture as
         # /Artifact; an untagged one is not searched for the marks
@@ -126,10 +182,10 @@ class PdfDoc:
         if n not in self._signs:
             try:
                 from .pdf_shapes import SignShapes
-                from .pdf_signs import page_fonts, page_signs
+                from .pdf_signs import joined_letters, page_fonts, page_signs
             except ImportError:
                 from pdf_shapes import SignShapes
-                from pdf_signs import page_fonts, page_signs
+                from pdf_signs import joined_letters, page_fonts, page_signs
             if self.tagged:     # the marks need the objects of every character
                 self.chars(n).objects
             if self._shapes is None:
@@ -137,6 +193,8 @@ class PdfDoc:
             chars = self.chars(n)
             fonts = page_fonts(chars)
             signs = page_signs(chars, fonts, lambda: self._font_tables(n), self._glyph_families)
+            if self._has_joined(chars, signs):
+                signs.update(joined_letters(chars, fonts, self._font_tables(n, joined=True)))
             self._signs[n] = {**signs, **self._shapes.on_page(n, fonts, signs)}
         return self._signs[n]
 
@@ -149,16 +207,30 @@ class PdfDoc:
             self._families = set().union(*(glyph_families(self.chars(k)) for k in range(len(self))))
         return self._families
 
-    def _font_tables(self, n):
+    def _has_joined(self, chars, signs):
+        """Whether a page may have joined letters (fi, Th) that pdfium read as
+        one letter or not at all: the PDF is asked for its glyphs only then."""
+        try:
+            from .pdf_signs import lost_joined
+        except ImportError:
+            from pdf_signs import lost_joined
+        if self._joined is None:
+            self._joined = any(lost_joined(self.chars(k).text) for k in range(len(self)))
+        codes = chars.codes
+        unread = chars.unmapped | ({k for k, code in enumerate(codes) if code == 0} if 0 in codes else set())
+        return self._joined or any(97 <= code <= 122 for k in unread if k not in signs
+                                   for code in codes[max(k - 1, 0):k + 2:2])
+
+    def _font_tables(self, n, joined=False):
         import pypdf
         try:
-            from .pdf_signs import font_tables
+            from .pdf_signs import font_tables, joined_tables
         except ImportError:
-            from pdf_signs import font_tables
+            from pdf_signs import font_tables, joined_tables
         try:
             if self._reader is None:
                 self._reader = pypdf.PdfReader(self.path)
-            return font_tables(self._reader.pages[n])
+            return (joined_tables if joined else font_tables)(self._reader.pages[n])
         except Exception:  # a damaged or locked file: the signs stay unread
             return {}
 

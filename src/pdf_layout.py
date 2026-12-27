@@ -215,7 +215,10 @@ def hidden_chars(page, chars):
     def unseen(ok):
         return ok and (not colour[3].value or min(c.value for c in colour[:3]) >= FILL_WHITE)
 
-    drawn, found = [], False
+    if not any(unseen(raw.FPDFPageObj_GetFillColor(obj, *colour))
+               for obj in chars.texts):
+        return set()        # most pages: what is drawn need not be known
+    drawn = []
     mode, stroke, width = ctypes.c_int(), ctypes.c_int(), ctypes.c_float()
     left, bottom, right, top = box = [ctypes.c_float() for _ in range(4)]
     forms = [(raw.FPDFPage_CountObjects(page.raw), raw.FPDFPage_GetObject, page.raw, ())]
@@ -230,7 +233,6 @@ def hidden_chars(page, chars):
                 forms.append((raw.FPDFFormObj_CountObjects(obj), raw.FPDFFormObj_GetObject, obj, (m,) + matrices))
                 continue
             if kind == raw.FPDF_PAGEOBJ_TEXT:
-                found = found or unseen(raw.FPDFPageObj_GetFillColor(obj, *colour))
                 continue
             if kind == raw.FPDF_PAGEOBJ_PATH:
                 raw.FPDFPath_GetDrawMode(obj, mode, stroke)
@@ -246,8 +248,6 @@ def hidden_chars(page, chars):
                 corners = [(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f) for x, y in corners]
             xs, ys = zip(*corners)
             drawn.append((min(xs), min(ys), max(xs), max(ys)))
-    if not found:
-        return set()
     white, out, textpage, rect = [], set(), chars.textpage.raw, raw.FS_RECTF()
     for k, code in enumerate(chars.codes):
         if code <= 32 or not unseen(raw.FPDFText_GetFillColor(textpage, k, *colour)):
@@ -287,6 +287,14 @@ def without_hidden(chars, hidden):
     return out
 
 
+def one_by_one(char):
+    """Joined letters ("fi" in one box) as characters of their own, each
+    with its share of the box."""
+    text, left, bottom, right, top, k = char
+    step = (right - left) / len(text)
+    return [(c, left + i * step, bottom, left + (i + 1) * step, top, k) for i, c in enumerate(text)]
+
+
 def page_lines(read, artifacts=False, signs=None, hidden=()):
     """The lines of a page (read: its pdf_doc.PageChars) as Line objects. The text is pdfium's own page
     text (as pdf_text reads it); each of its characters is matched to
@@ -299,10 +307,7 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
     of its characters ("": nothing to put); those with the codes 2 and 3 are not in its page
     text at all and are put back at their place in the list. hidden: the
     indices to leave out (hidden_chars)."""
-    import pypdfium2.raw as raw
-    textpage, text, n, codes = read.textpage, read.text, read.n, read.codes
-    rect = raw.FS_RECTF()
-    get_box, page, to_rect = raw.FPDFText_GetLooseCharBox, textpage.raw, ctypes.byref(rect)
+    textpage, text, n, codes, boxes = read.textpage, read.text, read.n, read.codes, read.boxes
 
     def unit(k):
         """(code point, units used) at index k: pdfium stores a character
@@ -315,16 +320,8 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
         return u, 1
 
     def box_at(k):
-        """The box of index k with k, left <= right and bottom <= top
-        whatever the PDF says; None if it has no box."""
-        if not get_box(page, k, to_rect):
-            return None
-        left, bottom, right, top = rect.left, rect.bottom, rect.right, rect.top
-        if left > right:
-            left, right = right, left
-        if bottom > top:
-            bottom, top = top, bottom
-        return left, bottom, right, top, k
+        """The box of index k with k, or None if it has no box."""
+        return boxes[k] and (*boxes[k], k)
 
     signs = {k: sign for k, sign in (signs or {}).items() if sign}
 
@@ -347,14 +344,8 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
                 lines.append(current)
                 current = []
             continue
-        if ci < n and codes[ci] == ord(ch) and get_box(page, ci, to_rect):
-            # the usual case, the next in the list: box_at without a call
-            left, bottom, right, top = rect.left, rect.bottom, rect.right, rect.top
-            if left > right:
-                left, right = right, left
-            if bottom > top:
-                bottom, top = top, bottom
-            current.append((signs.get(ci, ch) if signs else ch, left, bottom, right, top, ci))
+        if ci < n and codes[ci] == ord(ch) and boxes[ci]:     # the usual case, the next in the list
+            current.append((signs.get(ci, ch) if signs else ch, *boxes[ci], ci))
             ci += 1
             continue
         box = None
@@ -376,6 +367,8 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
     current += left_out(ci, n)
     if current:
         lines.append(current)
+    if any(len(sign) > 1 for sign in signs.values()):
+        lines = [[c for char in line for c in one_by_one(char)] for line in lines]
     if hidden:
         lines = [chars for chars in (without_hidden(line, hidden) for line in lines) if chars]
     out = []
@@ -1166,12 +1159,16 @@ def rule_between(lines, k, i, rules):
 
 
 def goes_on(before, ln, right):
-    """Whether line ln goes on with the sentence of the line before: it
-    starts with a small letter, and its first word had no room left before
-    the point right."""
+    """Whether line ln goes on with the text of the line before: its first
+    word had no room left before the point right, and it starts with a
+    small letter or, at the same left edge and in one piece, is itself
+    full or ends like a sentence."""
     first = re.match(r"\S+", ln.text)
-    return bool(first) and ln.text[0].islower() and (
-        before.right + (ln.right - ln.left) * (len(first[0]) + 1) / len(ln.text) > right)
+    if not first or before.right + (ln.right - ln.left) * (len(first[0]) + 1) / len(ln.text) <= right:
+        return False
+    return ln.text[0].islower() or (
+        abs(ln.left - before.left) <= 0.5 * ln.size and ln.blocks == 1 and not wide_gap(ln, 1.0)
+        and (ln.right >= right - 3 * ln.size or ln.text.rstrip()[-1:] in ".;"))
 
 
 def caption_to_rule(lines, k, end, rules):
@@ -1237,7 +1234,9 @@ def title_end(lines, k, body):
             continue
         # the boxes of tight lines may overlap a little (tall letters)
         close = -OVERLAP * first.size <= prev.bottom - ln.top <= 0.8 * max(first.size, 1.0)
-        if (not (close and same_size(ln.size, first.size)) or ln.blocks > 1
+        aside = (not figure and ln.left > max(x.right for x in lines[k:j]) + ln.size
+                 and ln.top < prev.bottom + OVERLAP * ln.size)
+        if (not (close and same_size(ln.size, first.size)) or ln.blocks > 1 or aside
                 # a gap of a table between words: a header row of the
                 # table, set in the caption's size
                 or wide_gap(ln, CAPTION_GAP)
@@ -1840,7 +1839,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
         out.append(dict(row=renum[c["row"]], col=col, col_span=span,
                         row_span=c["row_span"], role="header" if renum[c["row"]] in head else "body",
                         text=join_lines(texts.get(n, []))))
-    single = {id(o) for o, (_, c) in zip(out, cells) if c["col_span"] == 1}
+    single = {id(o) for o, (_, c) in zip(out, cells) if 1 in (c["col_span"], o["col_span"])}
     width = max((c["col"] + c["col_span"] - 1 for c in out), default=1)
     # the last rows, one cell each, from one that starts as a note does:
     # notes that were tagged as rows
@@ -1861,6 +1860,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
         return None     # the grid from the positions is the better one
     if grid:
         spans_from_grid(out, grid, single)
+        places_from_grid(out, grid)
     return tagged_header(out)
 
 
@@ -1907,6 +1907,42 @@ def spans_from_grid(cells, grid, single):
         if len(wide) == 1 and not any(o["text"].strip() and columns(o) & columns(wide[0]) for o in beside):
             c["col"], c["col_span"] = wide[0]["col"], wide[0]["col_span"]
             cells[:] = [o for o in cells if o["text"].strip() or o["row"] != c["row"] or not columns(o) & columns(c)]
+
+
+def places_from_grid(cells, grid):
+    """Rows of headings that the tags put in the wrong columns: a heading
+    lies over another one of its row, or one over several columns starts
+    at the first column, where the grid rebuilt from positions has it
+    further right. The headings of such a row take their columns from the
+    grid, where each has one place, when they do not lie over each other
+    there. Not when a heading over several columns has only one in the
+    grid (it was not seen there), and only when both have as many
+    columns. Changes the cells."""
+    def norm(text):
+        return re.sub(r"\W+", "", text).lower()
+
+    def columns(place):
+        return set(range(place[0], place[0] + place[1]))
+    if max(c["col"] + c["col_span"] for c in cells) != max(g["col"] + g["col_span"] for g in grid):
+        return
+    known, rows = {}, {}
+    for g in grid:
+        if g["role"] == "header":
+            known.setdefault(norm(g["text"]), set()).add((g["col"], g["col_span"]))
+    for c in cells:
+        if c["role"] == "header" and norm(c["text"]):
+            rows.setdefault(c["row"], []).append(c)
+    for row in rows.values():
+        old = [(c["col"], c["col_span"]) for c in row]
+        new = [min(at) if len(at) == 1 else None for at in (known.get(norm(c["text"]), ()) for c in row)]
+        wrong = [k for k, (a, b) in enumerate(zip(old, new))
+                 if any(columns(a) & columns(o) for j, o in enumerate(old) if j != k)
+                 or a[0] == 1 < a[1] and b and b[0] > 1]
+        places = [b or a for a, b in zip(old, new)]
+        if (wrong and all(new[k] and (new[k][1] > 1 or 1 in old[k]) for k in wrong)
+                and sum(p[1] for p in places) == len(set().union(*map(columns, places)))):
+            for c, (col, span) in zip(row, places):
+                c["col"], c["col_span"] = col, span
 
 
 def inside(line, box):
@@ -2057,6 +2093,16 @@ def number_cell(lines, k):
     """Whether line k is a number alone inside the page: a cell, where a
     repeated number at the page's edge is the page number."""
     return bool(BARE_NUMBER.fullmatch(lines[k].text.strip())) and PAGE_EDGE <= k < len(lines) - PAGE_EDGE
+
+
+def headings_again(lines, k, end, repeated):
+    """Whether the repeated line k is the first line of a table and not a
+    running head or foot: it comes right after the caption (which ends at
+    end), in several pieces, and another line follows close below."""
+    if k != end or lines[k].blocks < 2 or k + 1 >= len(lines) or repeated(lines[k + 1].text):
+        return False
+    return all(-OVERLAP * low.size <= up.bottom - low.top <= 2 * low.size
+               for up, low in zip(lines[k - 1:], lines[k:k + 2]))
 
 
 ABOVE_GAP = 3.0   # a table above its caption is at most this many text heights from it
@@ -2487,9 +2533,10 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 tag_ids = tagged_ids(*read_tags(), lines)
             while j < len(lines):
                 ln = lines[j]
-                if repeated(ln.text) and not number_cell(lines, j):
+                if repeated(ln.text) and not number_cell(lines, j) and not headings_again(lines, j, end, repeated):
                     # a running head, or the page number; a number inside
-                    # the page is a cell set on a line of its own
+                    # the page is a cell set on a line of its own, and the
+                    # same column headings may stand in table after table
                     j += 1
                     continue
                 # running text is not set up or down the page

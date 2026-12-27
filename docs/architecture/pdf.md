@@ -16,7 +16,11 @@ character, which have no Unicode value, and the text object of each) and
 lines (`pdf_layout.page_lines`) are read once and shared: a call to
 pdfium for each character is what reading a PDF spends most time on
 (the text object of a character is asked for only where it is needed,
-in an untagged PDF: `object_at`); asked with `quality={}`, it also returns the text checks,
+in an untagged PDF: `object_at`). These calls go to pdfium with plain
+numbers as addresses (`direct`), a third faster than with the pointers of
+ctypes; on Windows with 32 bits they go through pypdfium2's own functions,
+with the same result. The boxes of a page are asked for in one go (`boxes`),
+and its text objects once (`texts`: far fewer than the characters). Asked with `quality={}`, it also returns the text checks,
 which batch puts in papers.csv instead of opening the PDF again. The
 shared Line objects are not changed after `page_lines`, so sharing
 them does not change the output. The readers open the PDF with
@@ -71,6 +75,20 @@ it (`GLYPH_KNOWN`). The other pages are looked at for this only when a
 page has such a font. A space that pdfium has already put between two
 words is not put in again.
 
+Letters joined in one glyph (fi, fl, ff, ffi, Th) can also lose their
+text. Some programs that make PDFs smaller give only the first letter as
+the Unicode value ("signifcant", "Tese"), and some fonts give none. A PDF
+is searched for this only when a page has 20 or more f (`JOINED_F`) but
+hardly any ff, fi or fl (`lost_joined`; under 5% of the f, where English
+has about 25%), or an unread character beside a small letter
+(`PdfDoc._has_joined`). The names of the glyphs (`f_i`, `T_h`) and their
+widths come from the fonts of the page (`joined_tables`). A character
+without a value is told by its code; one given as its first letter by the
+right edge of its box, which is the width of a glyph that ends in i or l;
+an f at the end hangs over, so there the widest glyph that fits is taken
+(`joined_letters`). In text turned by a right angle, as in tables printed
+sideways, the edge that the text runs to counts. The letters then share the box (`one_by_one`).
+
 `src/pdf_shapes.py`: signs by their shape, for what the tables of
 `pdf_signs.py` do not say (`SignShapes`, after them in `PdfDoc.signs`). A
 character is drawn by pdfium, 48 pixels to the letter size, and the runs of
@@ -90,7 +108,9 @@ Two kinds of characters are judged so:
 A character that looks like the sign stays what it is (`ALIKE`: a letter x, a
 bullet "▸", an en dash, a raised "⁺"). To save time, a character with a value
 is only drawn where a sign can stand (`PLACE`), and not in a font whose
-letters have shown that it is one of text (`note_letters`). Turned
+letters have shown that it is one of text (`note_letters`: some letters
+of each page, and the `NEAR`, 60, characters on each side of one that would
+be drawn). Turned
 characters are not judged.
 
 "=" has the glyph number 32 in the fonts that give glyph numbers. After a
@@ -287,8 +307,10 @@ unknown before the first heading that sets a part (see `section_part`):
   column headings are often set in the caption's size and lie right
   under it: a line under a rule over half of the caption's width
   (`CAPTION_RULE`) is the table's first line (not the title under a bare
-  "Table 2", nor the rest of a sentence: a line that starts with a small
-  letter after a full one); and when a rule lies further down, the lines
+  "Table 2", nor the rest of the text, `goes_on`: a line after a full one that
+  starts with a small letter, or one in one piece at the same left edge
+  that is full too or ends like a sentence, since some journals draw a rule
+  under every line of a caption); and when a rule lies further down, the lines
   above it are the caption's if each is in one piece, at most a line's
   height below the one before, and at the caption's left edge or in its
   middle (or if it is the rest of the line before, cut at a raised
@@ -367,7 +389,12 @@ unknown before the first heading that sets a part (see `section_part`):
   line's smallest space, or > 3 heights (justified text is one
   block). Running headers are never taken, nor is a whole number alone on
   one of the first or last 3 lines of the page (the page number); inside
-  the page such a number is a cell (`PAGE_EDGE`, `number_cell`). Rows: part
+  the page such a number is a cell (`PAGE_EDGE`, `number_cell`). A repeated
+  line of several pieces right after a caption, with another line close
+  below, is no running head either: the same column headings stand in
+  table after table (`headings_again`). A line that starts to the right of
+  all lines of a table's caption, and lower, is a heading of the table and
+  not the caption's next line (`title_end`). Rows: part
   tables_figures, section = caption's first line, so cited figures
   are kept as in XML.
 - Lines that turn (pdf_layout `split_turns`): on a

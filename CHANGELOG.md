@@ -86,7 +86,10 @@ versions.
 - PDFs: signs that the font does not name are read by their shape: − = + ± ×
   < > ≤ ≥ without a Unicode value, or given as another character ("9" for
   "×", "]" for "=") in a font of signs. The signs of known fonts are read as
-  before. Reading takes about 5% longer.
+  before.
+- PDFs are read as fast as in 0.4.0 (about 0.4 seconds per paper) in spite of
+  the new steps: pdfium is asked about the characters of a page in fewer and
+  shorter calls. This changes nothing in the results.
 - The checks of PDFs have other names, because they are a record of the
   reading and not a list of papers to check by hand (README.md): with a random
   judged sample the errors in these papers are corrected with all others.
@@ -120,6 +123,28 @@ versions.
 - A PDF without a line of 30 characters could stop with a division by zero.
 - A PDF was not read ("min() iterable argument is empty") when two numbers
   of a numbered list stood on one line of a table's first column.
+- PDFs: in some files the letters fi, fl, ff, ffi or Th that are set as one
+  sign were read as their first letter only ("signifcant", "confict of
+  interest", "Tese") or as an unreadable character. They are read in full
+  now, also in tables printed sideways, so that rules that look for such
+  words find them.
+- PDFs: column headings of tables that were lost are kept: the same headings
+  in table after table were taken for a running head, a line of headings
+  under a rule for the rest of the caption, and headings to the right of a
+  short caption for its next lines.
+- PDFs: the lines of a caption with a rule under every line stay together,
+  and the first row of values under a heading alone is no longer a part of
+  the header. Headings set off the middle of their columns, and two lines in
+  the middle of the table, stand over the right columns.
+- PDFs: headings of two lines beside an empty first column ("Median" over "%
+  (n)") belong to the header, and "n (%)" stays with the heading that it ends
+  when that is wider than its column.
+- PDFs: two rows of a table that were read as one are two: a short label with
+  another one under it ("Gender" over "Male"), and lines that have a text in
+  every column.
+- Tagged PDFs: headings that the tags set over each other, or over the row
+  labels, take the columns that they have on the page, and a header row under
+  an empty first column is no longer read as the first row of values.
 
 ### Documentation
 

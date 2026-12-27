@@ -27,6 +27,13 @@ and "\u03c7\u00b2" as "c\u00b2". GREEK has the letters of such fonts, checked ag
 of the same papers. The fonts do not agree ("c" is a chi in most and a
 gamma in some), so a letter not in the table of its font stays as it is. In a font not in GREEK, an "m" that goes down below the
 line as a mu does (MU_BELOW) is one.
+
+Letters joined in one glyph (fi, ff, ffi, Th) can lose all but the first:
+some programs that make PDFs smaller give "f" as the Unicode value of
+"fi" ("signifcant", "confict of interest", "Tese"), and some fonts give
+none ("e\x00ect"). The names of the glyphs (f_i, f_f, T_h) and their widths
+are still in the PDF (joined_tables), and give the letters back
+(joined_letters).
 """
 import ctypes
 import re
@@ -102,27 +109,13 @@ def _base_name(font, raw):
     return SUBSET.sub("", name.value.decode("utf-8", "replace"))
 
 
-def _text_objects(page, raw):
-    """The text objects of a page, with those of the forms on it."""
-    todo = [(raw.FPDFPage_CountObjects, raw.FPDFPage_GetObject, page.raw)]
-    while todo:
-        count, get, holder = todo.pop()
-        for k in range(count(holder)):
-            obj = get(holder, k)
-            kind = raw.FPDFPageObj_GetType(obj)
-            if kind == raw.FPDF_PAGEOBJ_TEXT:
-                yield obj
-            elif kind == raw.FPDF_PAGEOBJ_FORM:
-                todo.append((raw.FPDFFormObj_CountObjects, raw.FPDFFormObj_GetObject, obj))
-
-
 def page_fonts(chars):
     """{address of a text object (PageChars.objects): (address of its
     font, name of the font without a subset prefix)} of a page
-    (pdf_doc.PageChars). A page has far fewer text objects than characters."""
+    (pdf_doc.PageChars)."""
     import pypdfium2.raw as raw
     fonts, names = {}, {}
-    for obj in _text_objects(chars.textpage.page, raw):
+    for obj in chars.texts:
         font = raw.FPDFTextObj_GetFont(obj)
         if font:
             address = ctypes.addressof(font.contents)
@@ -197,6 +190,116 @@ def font_tables(page):
         if name in SIGNS:
             tables.setdefault(name, []).append(code_names(_value(font.get("/Encoding"))))
     return tables
+
+
+# Glyph names of joined letters: "f_i", "T_h", "f_f.alt", and the old names
+JOINED = re.compile(r"[A-Za-z](_[A-Za-z])+|ff|fi|fl|ffi|ffl")
+JOINED_F = 20       # letters f of a page that show whether ff, fi and fl are ever read on it
+JOINED_SHARE = 0.05     # of the f: a page of English has 25%
+JOINED_WIDTH = 0.0015   # letter sizes: a box this close to a glyph's width has it
+
+
+def lost_joined(text):
+    """Whether a page's text has many f but hardly ever ff, fi or fl."""
+    n = text.count("f")
+    return n >= JOINED_F and sum(text.count(x) for x in (
+        "ff", "fi", "fl", "\ufb00", "\ufb01", "\ufb02", "\ufb03", "\ufb04")) < JOINED_SHARE * n
+
+
+def given_chars(table):
+    """{code: character} of a font's /ToUnicode table (single characters)."""
+    given = {}
+    data = table.get_data().decode("latin-1") if table is not None else ""
+    for kind, block in re.findall(r"beginbf(char|range)(.*?)endbf", data, re.S):
+        if kind == "char":
+            found = [(code, code, char) for code, char in
+                     re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]{4})>", block)]
+        else:
+            found = re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]{4})>", block)
+        for first, last, char in found:
+            first, last = int(first, 16), int(last, 16)
+            given.update((code, chr(int(char, 16) + code - first)) for code in range(first, min(last, first + 255) + 1))
+    return given
+
+
+def joined_tables(page):
+    """{font name: [(code, letters, character given, width)]} of a pypdf
+    page, for the fonts that have a glyph of joined letters (JOINED) whose
+    character is only its first letter, or that has none: these glyphs and
+    those of the single letters given for them. width: in letter sizes."""
+    resources = _value(page.get("/Resources")) or {}
+    tables = {}
+    for font in (_value(resources.get("/Font")) or {}).values():
+        font = _value(font)
+        names = code_names(_value(font.get("/Encoding")))
+        names = {code: name.split(".")[0] for code, name in names.items()}
+        joined = {code: name.replace("_", "") for code, name in names.items() if JOINED.fullmatch(name)}
+        if not joined:
+            continue
+        given = given_chars(_value(font.get("/ToUnicode")))
+        widths, first = _value(font.get("/Widths")) or [], int(_value(font.get("/FirstChar")) or 0)
+        letters = {given.get(code) for code, text in joined.items() if given.get(code) == text[0]}
+        found = [(code, text, given.get(code), float(_value(widths[code - first])) / 1000)
+                 for code, text in {**names, **joined}.items()
+                 if (code in joined and given.get(code) in (None, text[0]) or given.get(code) == text in letters)
+                 and 0 <= code - first < len(widths)]
+        if found:
+            tables.setdefault(SUBSET.sub("", str(font.get("/BaseFont", "")).lstrip("/")), []).extend(found)
+    return tables
+
+
+def _right_edge(textpage, k, raw):
+    """The right edge of character k's box from its place on the line, in
+    letter sizes: the width of its glyph, or more when the letter hangs over
+    it (an f); for text turned by a right angle, the edge it runs to."""
+    x, y, box, matrix = ctypes.c_double(), ctypes.c_double(), raw.FS_RECTF(), raw.FS_MATRIX()
+    if not (raw.FPDFText_GetCharOrigin(textpage.raw, k, x, y) and raw.FPDFText_GetLooseCharBox(textpage.raw, k, box)
+            and raw.FPDFText_GetMatrix(textpage.raw, k, matrix)):
+        return None
+    size = raw.FPDFText_GetFontSize(textpage.raw, k)
+    if matrix.a > 0 and abs(matrix.b) < 0.001 * matrix.a:
+        size, edge = size * matrix.a, box.right - x.value
+    elif abs(matrix.a) < 0.001 * abs(matrix.b):
+        size, edge = size * abs(matrix.b), box.top - y.value if matrix.b > 0 else y.value - box.bottom
+    else:
+        return None
+    return edge / size if size > 0 else None
+
+
+def joined_letters(chars, fonts, tables):
+    """{index: letters} for the characters of a page (pdf_doc.PageChars) that
+    are glyphs of joined letters (tables: joined_tables of the page). One
+    without a Unicode value is told by its code. One given as its first
+    letter is told by its width: that of a glyph ending in "i" or "l" is the
+    right edge of its box; an "f" at the end hangs over, so the widest of
+    those glyphs that is not wider than the box is meant."""
+    import pypdfium2.raw as raw
+    firsts = {ord(given) for table in tables.values() for _, text, given, _ in table if given and len(text) > 1}
+    found = {}
+    for k, code in enumerate(chars.codes):
+        unread = k in chars.unmapped or code == 0
+        if code not in firsts and not unread:
+            continue
+        table = tables.get(fonts.get(chars.object_at(k), (0, ""))[1])
+        if not table:
+            continue
+        if unread:
+            texts = {text for c, text, given, _ in table if c == code and given is None}
+            if len(texts) == 1:
+                found[k] = texts.pop()
+            continue
+        glyphs = {(width, text) for _, text, given, width in table if given == chr(code)}
+        edge = _right_edge(chars.textpage, k, raw)
+        if edge is None or not glyphs:
+            continue
+        near = min(abs(width - edge) for width, _ in glyphs)
+        texts = {text for width, text in glyphs if abs(width - edge) == near <= JOINED_WIDTH}
+        if not texts:
+            narrower = [(width, text) for width, text in glyphs if width < edge and text[-1] == "f"]
+            texts = {max(narrower)[1]} if narrower else set()
+        if len(texts) == 1 and len(max(texts)) > 1:
+            found[k] = texts.pop()
+    return found
 
 
 # A TrueType font without Unicode values gives the numbers of its glyphs.

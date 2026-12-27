@@ -188,6 +188,15 @@ of the text and tables.
     ("Sex" halfway between "Male | 21" and "Female | 22"). Used when
     `tall_cells` finds nothing and at most `LEFT_LABELS` (30%) of the rows
     do not fit; the label moves to the first of its rows.
+    Where neither finds a table of such labels, single ones are looked at
+    (`off_line_cells`): the lines of a tall label beside rows of values
+    ("Nutritional qual-" / "ity" / "indicators") come into the rows they
+    are nearest to. They go back to the row the label begins in when the
+    text above ends in a hyphen at a line break, or when the text goes on
+    (an open bracket, `OPEN_LABEL`, `NEXT_WORDS`, a bracket alone) and
+    stands `OFF_LINE` (0.25) heights or more off the line of the other
+    cells in its row. Both rows must have other cells. Not in a column
+    where a fifth of the texts start with a small letter.
     The text of a cell has no empty line. So a row is cut where a column
     goes on after an empty stretch of `HOLE` (0.8) heights
     (`rows_with_holes`).
@@ -256,7 +265,16 @@ of the text and tables.
     exactly there and looks the same as the name of the middle one.
     Where two headings could take the same column, as many as possible
     get their columns, those nearest to the middle first.
-    Tried and left out: widening a heading over the core of its own
+    A line of headings also shares out the columns under it
+    (`shared_spans`): when some of the named columns under it have no
+    heading over them yet, each heading takes two or more of them so that
+    none is left, either in the middle of its columns (`SHARE_OFF`, 20% of
+    their width off, but not over its own column alone), or all at the
+    left edge of the same number of columns. The columns must all be named
+    in one line, and not when that line leaves out only the columns the
+    headings stand over: these are then names themselves.
+    Tried and left out: a single heading at the left edge of all columns
+    (more tables worse than better); widening a heading over the core of its own
     column, or one at the left edge of its columns, without a repeat (as
     many tables worse as better, or more); one heading over all columns;
     all header rows down to a second full rule; more bold rows as header.
@@ -286,6 +304,9 @@ of the text and tables.
     - `is_header_row`: the row under the header is a header row too when
       it has no values but values under it in more than half of its
       columns ("n | %" under "Men | Women", with a full rule between).
+      Sizes of groups ("(n = 45)") are no values here, nor, in a table of
+      three columns or more and while half of the columns have no heading yet,
+      texts that start with a letter ("L1", "χ2").
       Not when it holds the start of a value ("1 (ref)", "n=15/45",
       "yes") or a number alone in its first column, when the header names every column already, or when a row
       of other words in the same columns stands under rows of values
@@ -323,7 +344,8 @@ of the text and tables.
     read before the word ("2 R").
     `wrapped_labels`: a label over several lines whose lines became rows
     is joined, when one of the two rows has nothing but the label: an
-    open bracket, an end such as "of", "and" or a comma (`OPEN_LABEL`),
+    open bracket, an end such as "of", "and" or a comma (`OPEN_LABEL`; not
+    the "+" of "100+"),
     or a next line in small letters (not in a table whose labels begin
     so; not "n (%)", "mean", "yes" and the like, `SMALL_ROW`; not a footnote, "a Studies are ..."); or an
     indented line nearer to the one above than the rows are to each

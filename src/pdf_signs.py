@@ -13,11 +13,12 @@ that has such a character. Nothing is guessed: a font not in SIGNS, a
 name not in its table, or two fonts of one name on a page that disagree
 leave the character as it was (pdf_quality counts it as a lost sign).
 
-The same fonts also give some signs the glyph names of other characters:
-"=" is named onequarter and the prime zero, so pdfium reads "P = 0.02" as
-"P \u00bc 0.02" and "the 5\u2032 end" as "the 50 end". MISREAD has these,
-for the characters of these fonts only (the thorn of an Icelandic name is
-in the font of the text).
+These and other fonts of signs also give some of them as other
+characters: "=" is named onequarter and the prime zero, so pdfium reads
+"P = 0.02" as "P \u00bc 0.02" and "the 5\u2032 end" as "the 50 end"; the dash
+of "0.8\u20131.2" is an "e" in one font, and "=" is U+FFFD, "unknown", in
+another. MISREAD has these, for the characters of these fonts only (the
+thorn of an Icelandic name is in the font of the text).
 
 Greek letters can have the same fault: a font of Greek letters says that
 they are the Latin letters at their places, so "5 \u03bcm" is read as "5 mm"
@@ -31,43 +32,63 @@ import re
 
 # Font name without its subset prefix -> glyph name -> sign. C0, C1 ... are
 # the positions of TeX's symbol font (cmsy).
-SIGNS = {
-    "AdvP4C4E74": {
-        "C0": "\u2212", "C1": "\u00b7", "C2": "\u00d7", "C3": "*", "C4": "\u00f7",
-        "C6": "\u00b1", "C7": "\u2213", "C14": "\u00b0", "C15": "\u2022", "C17": "\u2261",
-        "C20": "\u2264", "C21": "\u2265", "C24": "~", "C25": "\u2248",
-        "C28": "\u226a", "C29": "\u226b", "C33": "\u2192"},
-}
-# Font name -> character pdfium gives -> the sign printed. Most are the
-# place of the sign in TeX's symbol font (zero is place 48, the prime).
+_NAMES = {
+    "C0": "\u2212", "C1": "\u00b7", "C2": "\u00d7", "C3": "*", "C4": "\u00f7",
+    "C6": "\u00b1", "C7": "\u2213", "C14": "\u00b0", "C15": "\u2022", "C17": "\u2261",
+    "C20": "\u2264", "C21": "\u2265", "C24": "~", "C25": "\u2248",
+    "C28": "\u226a", "C29": "\u226b", "C33": "\u2192", "C138": "]"}
+SIGNS = {"AdvP4C4E74": _NAMES, "AdvMacMthSyN": _NAMES}
+# Font name -> character pdfium gives -> the sign printed. In the fonts of
+# _BOTH and _SETS it is the place of the sign in TeX's symbol font (zero is
+# place 48, the prime), in those of _PI its place in the font Mathematical
+# Pi One; the others have an order of their own. Each font was compared
+# with the XML of the same papers.
 _BOTH = {"\u00bc": "=", "\u00fe": "+", "\u00f0": "(", "\u00de": ")", "\u00bd": "[",
          "0": "\u2032", "!": "\u2192", "j": "|", "p": "\u221a", "y": "\u2020"}
+_SETS = {"2": "\u2208", "f": "{", "g": "}", "h": "\u27e8", "i": "\u27e9", '"': "\u2191", "#": "\u2193"}
+_PI = {"1": "+", "2": "\u2212", "3": "\u00d7", "5": "=", "6": "\u00b1", ",": "<", ".": ">",
+       "#": "\u2264", "$": "\u2265"}
 MISREAD = {
     "AdvP4C4E74": dict(_BOTH, **{
         "4": "\u25b3", "k": "\u2016", "x": "\u00a7", "z": "\u2021", "{": "\u00b6",
         "\u00c6": "\u00b1"}),
-    "TeX_CM_Maths_Symbols": dict(_BOTH, **{
-        "\x00": "\u2212", "2": "\u2208", "f": "{", "g": "}", "h": "\u27e8", "i": "\u27e9"}),
+    "AdvP4C4E3A": {"\u00a1": "\u2212"},
+    "AdvMacMthSyN": dict(_BOTH, **_SETS),
+    "TeX_CM_Maths_Symbols": dict(_BOTH, **_SETS, **{"\x00": "\u2212"}),
+    "TeX_CM_Bold_Maths_Symbols": dict(_BOTH, **_SETS, **{"\u00a1": "\u2212"}),
+    "MT2SYS": {"!": "\u2192"},
+    "MinionMathSymbols": {"\ufffd": "="},
+    "MathematicalPi-One": _PI, "Universal-GreekwithMathPi": _PI, "AdvP586B": _PI, "AdvPS586B": _PI,
+    "AdvP7DED": _PI, "AdvPS7DED": _PI, "AdvPS7DA6": _PI, "AdvPS3D56D5": _PI, "AdvP80675": _PI,
+    "AdvOT8817665d": _PI, "MathematicalPi-Four": {"3": "\u00d7"},
+    # "0.8e1.2" is a range, "(n [ 21)" and "(n U 200)" are sizes of groups
+    "AdvPS44A44B": {"e": "\u2013", "d": "\u2014", "$": "\u00b7", "D": "+"},
+    "AdvPS3FDD77": {"Z": "=", "[": "=", ".": "\u2026", "w": "\u223c"},
+    "AdvP7CA8": {"U": "=", "R": "+"},
+    "AdvPSMP4": {"\\": "<", "[": ">"}, "AdvEls-ent4": {"o": "<"}, "AdvPS4731B1": {"R": "\u2265"},
+    "AdvP4C9543": {"\u00bb": "\u223c", "\u00a7": "\u00b1"}, "AdvPS40C6FB": {"/": "\u2192"},
+    "AdvEls-ent2": {"w": "\u2020", "y": "\u00a7"}, "AdvEls-ent3": {"=": "\u2021"},
+    "AdvPSMPi6": {"d": "\u2022"}, "AdvPSSym": {"\u00aa": "\u00a9"}, "AdvUNVNC": {"U": "\u2713"},
 }
 # Font name -> letter pdfium gives -> the Greek letter printed. Most fonts
 # have the places of Adobe's Symbol font, some an alphabet of their own.
 _SYMBOL = {"a": "\u03b1", "b": "\u03b2", "c": "\u03c7", "d": "\u03b4", "e": "\u03b5", "g": "\u03b3", "h": "\u03b7",
            "k": "\u03ba", "l": "\u03bb", "m": "\u03bc", "p": "\u03c0", "q": "\u03b8", "r": "\u03c1", "D": "\u0394"}
-_ALPHABET = {"a": "\u03b1", "c": "\u03b3", "d": "\u03b4", "e": "\u03b5", "l": "\u03bc", "r": "\u03c3", "v": "\u03c7", "D": "\u0394"}
+_ALPHABET = {"a": "\u03b1", "b": "\u03b2", "c": "\u03b3", "d": "\u03b4", "e": "\u03b5", "l": "\u03bc", "r": "\u03c3", "v": "\u03c7",
+             "D": "\u0394"}
 GREEK = {
     "SymbolMT": _SYMBOL, "AdvOT3f84ef53": _SYMBOL, "AdvOT94be8fa4.B": _SYMBOL,
     "AdvOT2f02755f.I": _SYMBOL, "AdvP3F4C13": _SYMBOL, "AdvPS3F4C13": dict(_SYMBOL, U="\u03a9"),
-    "AdvP4721B4": _SYMBOL, "AdvPS4721B4": _SYMBOL,
+    "AdvP4721B4": _SYMBOL, "AdvPS4721B4": dict(_SYMBOL, s="\u03c3", z="\u03b6"),
     "AdvP7DA6": {"a": "\u03b1", "m": "\u03bc", "x": "\u03c7", "D": "\u0394"},
     "AdvPS7DA6": {"a": "\u03b1", "m": "\u03bc", "x": "\u03c7", "D": "\u0394"},
     "AdvPi1": {"e": "\u03b5", "m": "\u03bc", "w": "\u03c7"}, "AdvMathPi1": {"a": "\u03b1", "h": "\u03b7"},
     "AdvP4A5FDB": {"a": "\u03b1", "b": "\u03b2"}, "AdvP10145F": {"x": "\u03c7"}, "AdvPS7DED": {"D": "\u0394"},
-    "AdvPS4BD310": {"c": "\u03c7"}, "AdvPS3D56D5": {"k": "\u03ba"}, "PI_chars_1": {"m": "\u03bc"},
+    "AdvPS4BD310": {"b": "\u03b2", "c": "\u03c7"}, "AdvPS3D56D5": {"k": "\u03ba"}, "PI_chars_1": {"m": "\u03bc"},
     "AdvPSMP10": _ALPHABET, "AdvPSMP13": _ALPHABET, "MathPackTen": _ALPHABET, "MathPackThirteen": _ALPHABET,
     "MinionGreek-Italic": {"c": "\u03b3"},
 }
 MU_BELOW = 0.2      # share of an "m" below the line: a mu has 0.29 or more, an m 0.1 at most
-_MISREAD_CODES = {ord(c) for table in MISREAD.values() for c in table}
 SUBSET = re.compile(r"^[A-Z]{6}\+")
 
 
@@ -252,10 +273,12 @@ def page_signs(chars, tables_of, families=lambda: ()):
     an unreadable character of a SIGNS font. families(): see glyph_numbers."""
     fonts, unmapped = page_fonts(chars), chars.unmapped
     signs = {**greek_letters(chars, fonts), **glyph_numbers(chars, fonts, families)}
-    if not any(name in SIGNS or name in MISREAD for _, name in fonts.values()):
+    names = {name for _, name in fonts.values()}
+    if names.isdisjoint(SIGNS) and names.isdisjoint(MISREAD):
         return signs
+    codes = {ord(c) for name in names for c in MISREAD.get(name, ())}
     tables = None
-    for k in [k for k, code in enumerate(chars.codes) if code in _MISREAD_CODES or k in unmapped]:
+    for k in [k for k, code in enumerate(chars.codes) if code in codes or k in unmapped]:
         if k in signs:
             continue
         code, unread = chars.codes[k], k in unmapped
@@ -263,8 +286,8 @@ def page_signs(chars, tables_of, families=lambda: ()):
         if unread and font in SIGNS:
             if tables is None:
                 tables = tables_of()
-            names = {table.get(code) for table in tables.get(font, [])}
-            sign = SIGNS[font].get(names.pop()) if len(names) == 1 else None
+            glyphs = {table.get(code) for table in tables.get(font, [])}
+            sign = SIGNS[font].get(glyphs.pop()) if len(glyphs) == 1 else None
         else:
             sign = MISREAD.get(font, {}).get(chr(code))
         if sign:

@@ -19,6 +19,12 @@ A reason says one of these, and what it rests on:
 
 ## Unreleased
 
+- `test_tables.py: other headings under them: nothing repeats, nothing is widened`:
+  behaviour: with "n | % | n | mean" under "Men" and "Women", each of the two
+  headings now takes its two named columns (CHANGELOG.md, "headings over
+  several columns take all the columns that are named under them";
+  `shared_spans`). That input has a check of its own with the new result; this
+  check now leaves the last column without a name.
 - `test_pdf.py: a running head is one, with the page number on either side`: same
   meaning: `repeated_test` was a second copy of the code that reads papers and
   only this test called it. It is now the function that `read_pages_and_floats`

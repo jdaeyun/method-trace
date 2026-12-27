@@ -371,15 +371,16 @@ The output folder gets:
 - `papers.csv`: one row per paper: input type, number of sentences,
   whether a Methods part was found, words in the Methods part, number of
   hits, versions, the items file used (`items_file`), and the error if the file could not be read (the batch
-  goes on). For PDFs it also has QC columns: `qc` (ok / check),
-  `qc_reasons`, and the numbers behind them (share of private-use or
-  control characters, share of characters without a Unicode map, share
+  goes on). For PDFs it also has columns on the reading: `reading`
+  (ok / note), `reading_notes` (what was noted), and the numbers behind
+  them (share of private-use or control characters, share of
+  characters without a Unicode map, share
   of pages that are pictures without text, characters per page, signs
   before numbers that could not be read, tables
   found, tables whose grid could not be rebuilt, and doubtful tables:
   see `table_check` below);
-- `qc_review.csv`: a record of what went wrong in reading: files that
-  could not be read, and PDFs whose QC numbers pass a limit (no text
+- `reading_notes.csv`: a record of what went wrong in reading: files that
+  could not be read, and PDFs with a number over its limit (no text
   layer, scanned pages, little text, garbled text, not in English;
   tables not rebuilt or doubtful, and signs not read, such as a minus
   before a number, only for profiles that read table cells).

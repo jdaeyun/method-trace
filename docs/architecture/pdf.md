@@ -8,7 +8,7 @@
 
 `src/pdf_doc.py`: one open PDF for the readers of a paper. The layout
 (`pdf_layout.read_layout`), the outline (`pdf_text.outline_titles`),
-the links (`pdf_links.read_links`) and the QC text checks
+the links (`pdf_links.read_links`) and the text checks
 (`pdf_quality.text_quality`) each take a path or a `PdfDoc`.
 `extract_sentences` opens one `PdfDoc` for the paper, so each page's
 text page, characters (`PageChars`: pdfium's text, the code of each

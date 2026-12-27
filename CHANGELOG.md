@@ -44,10 +44,14 @@ versions.
   table also when the rows were found by the table's rules.
 - Tagged PDFs: headings, their columns and row labels that the tags leave out
   are taken from the positions on the page.
-- `qc_review.csv` is described as a record of the reading and no longer as a
-  list of papers to check by hand (README.md). With a random judged sample
-  the errors in these papers are corrected with all others. The file, its
-  columns and the limits are the same.
+- The checks of PDFs have other names, because they are a record of the
+  reading and not a list of papers to check by hand (README.md): with a random
+  judged sample the errors in these papers are corrected with all others.
+  `qc_review.csv` is now `reading_notes.csv`. In papers.csv, `qc` (ok / check)
+  is `reading` (ok / note), `qc_reasons` is `reading_notes`, and the other
+  `qc_` columns start with `reading_`. What is checked and the limits are the
+  same. A script that reads the old names must be changed;
+  `evaluation/pdf_xml_report.py` reads the results of older versions, too.
 
 ### Fixed
 

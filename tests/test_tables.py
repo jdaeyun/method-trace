@@ -1215,7 +1215,7 @@ with tempfile.TemporaryDirectory() as tmp:
               tables_too=True, log=None)
     read = lambda name: list(csv.DictReader(open(Path(tmp) / "out" / name, encoding="utf-8-sig")))  # noqa: E731
     marks = {r["paper_id"]: r["table_check"] for r in read("tables.csv")}
-    counts = {r["paper_id"]: (r["qc_tables"], r["qc_tables_doubtful"]) for r in read("papers.csv")}
+    counts = {r["paper_id"]: (r["reading_tables"], r["reading_tables_doubtful"]) for r in read("papers.csv")}
 check("doubts: tables.csv says why, papers.csv counts the tables",
       marks == {"lone": "no grid (fewer than two rows or columns)", "sound": ""}
       and counts == {"lone": ("1", "1"), "sound": ("1", "0")}, (marks, counts))

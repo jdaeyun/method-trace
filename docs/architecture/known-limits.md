@@ -72,7 +72,7 @@ when a paper looks wrong.
 - In some PDFs a minus, plus-minus or comparison sign has no usable
   Unicode value. It is read from its glyph name where the font is known
   (`src/pdf_signs.py`); in other fonts the number is read without it
-  ("0.67" for "-0.67"), and papers.csv counts it (qc_lost_signs). A sign
+  ("0.67" for "-0.67"), and papers.csv counts it (reading_lost_signs). A sign
   read as another character ("$" for a minus, "¼" for "=") is corrected
   only in the fonts of `MISREAD` there, and is not counted. A Greek
   letter that its font gives as a Latin one ("a" for "α") is corrected
@@ -80,7 +80,7 @@ when a paper looks wrong.
   fonts too; nothing in papers.csv says where one was missed. A font
   without any Unicode values is read when its glyph numbers follow the
   standard order and running text in it, or in a font of its family,
-  shows this; other such fonts stay unreadable (qc_unmapped_chars).
+  shows this; other such fonts stay unreadable (reading_unmapped_chars).
 - PDF tables: values in brackets on a line of their own under other
   values are read as part of the cell above ("0.99" / "(0.89-1.10)"). A
   few papers mean a row of its own, and the XML has it so.

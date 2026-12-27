@@ -19,6 +19,83 @@ A reason says one of these, and what it rests on:
 
 ## Unreleased
 
+- `test_pdf_quality.py: a normal PDF has no reason`:
+  behaviour: the columns, the file and the functions of the checks of PDFs
+  have other names (`qc` ok / check is `reading` ok / note, `qc_reasons` is
+  `reading_notes`, `qc_review.csv` is `reading_notes.csv`; CHANGELOG.md,
+  README.md). Inputs and expected results are the same but for these names.
+- `test_pdf_quality.py: no text at all: one reason`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: private-use and control characters: garbled`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: characters without a Unicode map`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: few common English words: not in English?`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: shifted common words: garbled`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: a short text is not checked for its language`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: half the pages are pictures: scanned pages`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: little text a page`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: tables not rebuilt count only when the profile reads tables`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: doubtful tables: half of them, only when the profile reads tables`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: ... tables without a grid are named as such`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: lost signs count only when the profile reads tables`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: one failed table is not enough`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: text PDF: ok`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: the row has every QC column`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: a PDF that says it is tagged, which is no reason to check it`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: shifted text: garbled reason`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: scanned PDF: check`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: PDF with little text: check`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: papers.csv has the QC columns`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: papers.csv: QC for each PDF`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: qc_review.csv lists the PDFs to check`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_pdf_quality.py: papers to check are still in the paper x item table`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
+- `test_tables.py: doubts: tables.csv says why, papers.csv counts the tables`:
+  behaviour: only the names, as in the entry above on "a normal PDF has no
+  reason".
 - `compare_tests.py: changed`: wrong test: of two checks with the same text, a
   changed one could take the pair of an unchanged one that stands elsewhere, and
   the list then named two statements that belong to neither. Now the unchanged

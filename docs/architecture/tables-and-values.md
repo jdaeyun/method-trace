@@ -75,7 +75,8 @@ of the text and tables.
     each other have cells in the same lines (`all_beside`): three lines
     or more, and `TWO_CELLS` (15%) of the lines with a cell in either.
     Parts in one column are one cell again when the rows are built.
-    Then the rows below the header are looked at by themselves
+    Then the rows below the header are looked at by themselves, with the
+    lowest line of headings, which names single columns
     (`columns_of_body`), since a heading over two columns can close the
     gap between them: when they show exactly one column more, all of them
     `all_beside`, the grid is built again with these columns. With two or
@@ -85,7 +86,11 @@ of the text and tables.
     (`close`): a list in a box and a reference list have close "columns",
     too.
     Tried and left out: vertical rules and the left and right edges of
-    coloured boxes as column edges (one table changed for the better),
+    coloured boxes as column edges (one table changed for the better);
+    cells drawn on all sides, taken from the rules alone and joined where
+    no rule lies between them (two tables better, many worse: few papers
+    draw them, and then often not around each row); all columns from the
+    rows and the lowest headings, whatever their number;
     more gaps allowed to be crossed in long tables (5% of the lines), and
     cutting only where a space lies at the edge of a column.
     Rows: vertical extents joined where they overlap by > 0.3 height;

@@ -2285,7 +2285,7 @@ check("... but lines with one piece in it do",
       split_columns([(0, 100), (120, 160)], _pairs + _alone, 10.0) == [(0, 100), (120, 160)])
 
 # Columns set close to each other: one piece with a wide space (half a text height) in each line
-from table_grid import cut_at_wide_spaces, half_lines, rows_between_rules  # noqa: E402
+from table_grid import columns_of_body, cut_at_wide_spaces, half_lines, rows_between_rules  # noqa: E402
 
 
 def worded(x, y, *words, size=8.0, char=4.0):
@@ -2374,6 +2374,27 @@ _pairs = [p for p in _under_heading(4) if p["left"] < 300]
 _pairs += [dict(p, left=p["left"] + 120, right=p["right"] + 120, words=[(w, a + 120, b + 120) for w, a, b in p["words"]]) for p in _pairs if p["left"] > 100]
 _got = body_texts(build(_pairs, rules=[(688, 1.0)]))
 check("... but not two such headings: rows of text have chance gaps too", _got == [[f"Town{k}"] + [f"{k}1.5 {k}2.5"] * 2 for k in range(4)], _got)
+
+
+def _lowest(*heads):
+    """The columns under these lines of headings. Two values stand close to each other in each of five
+    rows; the texts of the last column have a wide space at one place, but not in the first two rows."""
+    rows = [[worded(50, y, (0, "Town")), worded(190, y, (0, "1.5")), worded(206, y, (0, "2.5"))]
+            + ([worded(320, y, (0, "red")), worded(336, y, (0, "box"))] if y < 660 else [worded(320, y, (0, "redbrown"))])
+            for y in (676, 664, 652, 640, 628)]
+    split = [(True, [p for line in heads for p in line])] + [(False, row) for row in rows]
+    found = columns_of_body(split, [(50, 66), (190, 218), (320, 352)], 8.0, 302.0)
+    return found and [round(left) for left, _ in found]
+
+
+_names = [worded(190, 688, (0, "Sum")), worded(206, 688, (0, "Part")), worded(320, 688, (0, "Colours"))]
+_got = _lowest(_names)
+check("the lowest line of headings shows which gaps lie inside a column", _got == [50, 190, 206, 320], _got)
+_got = _lowest(_names[:2])
+check("... without a heading over the gap there are two columns more: none is taken", _got is None, _got)
+_got = _lowest([worded(180, 712, (0, "Cost"), (1.8, "and"), (1.8, "share"))], [worded(180, 700, (0, "in"), (1.8, "one"), (1.8, "year"))],
+               _names)
+check("... the lines above it do not count: their headings stand over several columns", _got == [50, 190, 206, 320], _got)
 _got = body_texts(build(_under_heading(2), rules=[(688, 1.0)]))
 check("... not two rows", _got == [[f"Town{k}", f"{k}1.5 {k}2.5", f"{k}7"] for k in range(2)], _got)
 _got = body_texts(build(_under_heading(4, words=False), rules=[(688, 1.0)]))

@@ -19,7 +19,9 @@ each column of a row), so the grid is rebuilt from positions only:
   heading over two columns, a group row) spans them. A long text can lie
   over two columns whose values leave a gap (value_columns). Last, the
   fullest lines of the whole table show how many columns it has
-  (whole_lines).
+  (whole_lines). Columns set close to each other are found when the pieces
+  are cut at their wide spaces (cut_at_wide_spaces), and columns whose gap
+  a heading closes in the rows below the header (columns_of_body).
 - Rows: the vertical extents of all pieces are joined where they
   overlap. A gap between them is a row break when gaps are of two
   kinds (small ones between the lines of a cell, larger ones between
@@ -40,8 +42,10 @@ each column of a row), so the grid is rebuilt from positions only:
   with the values or the cells above it (value_under_value, wrapped_cells).
   A row is cut where a column goes on after an empty line
   (rows_with_holes). A label in the middle of several rows is one cell
-  over them (centred_labels). Last, the columns of values show the rows
-  over the whole height of the table (whole_rows).
+  over them (centred_labels). The columns of values show the rows over the
+  whole height of the table (whole_rows). Last, a rule between lines with
+  cells in several columns ends a row (rows_between_rules), and lines half
+  a line apart in other columns are one (half_lines).
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
   title line alone does not count; and with no more lines above it than
@@ -76,6 +80,14 @@ from collections import Counter
 NOTE_SHARE = 0.6     # a last line this wide (share of the table width) over 2+ columns is a note
 RIVER_SHARE = 0.02   # x positions covered by at most this share of the pieces can be a gap
 RIVER_WIDTH = 0.5    # a gap between columns is at least this many text heights wide
+WIDE_SPACE = 0.35    # a space this many text heights wide inside a piece may lie between two cells
+WIDER_SPACE = 1.5    # ... if it is this many times the table's usual space between words
+WORD_SPACE = 0.3     # ... which is at most this many text heights
+NARROW_RIVER = 0.4   # ... and a gap between columns this many text heights wide is one then
+TWO_CELLS = 0.15     # ... if this share of the lines at it, and at least three, have a piece on both sides
+OPEN_CELL = re.compile(r"[(\[=<>\u00b1,/\u2264\u2265\u2013\u00d7]$")      # the end of a text that goes on
+REST_OF_CELL = re.compile(r"[\])(\[=<>\u00b1,;/\u00d7%]|\W*$")     # the start of the rest of one
+HALF_LINE = 0.6      # lines this near (in text heights) are the lines of cells centred beside each other
 ROW_GAP = 2.0        # a row break is at least this many times the usual gap between lines
 SAME_LINE = 0.35     # baselines within this many heights are one line
 OVERLAP = 0.3        # pieces overlapping by more than this many heights are one band
@@ -206,7 +218,7 @@ def join_raised(pieces, size):
     return [p for p in out if id(p) not in joined]
 
 
-def columns(pieces, size, few=False):
+def columns(pieces, size, few=False, river=RIVER_WIDTH):
     """Column ranges [(left, right), ...] from the gaps that (almost) no
     piece covers. The cover is counted along x from the pieces' exact
     edges (no rounding to whole points, which narrowed close gaps). A gap
@@ -225,7 +237,7 @@ def columns(pieces, size, few=False):
     cols, start, cover, low, empty = [], left, 0, None, None
     for x, step in events:
         before, cover = cover, cover + step
-        if not before and low is None and empty is not None and x - empty >= RIVER_WIDTH * size:
+        if not before and low is None and empty is not None and x - empty >= river * size:
             own = sum(p["left"] >= start and p["right"] <= empty for p in pieces)
             if own > 1 or (own and few):
                 cols.append((start, empty))
@@ -235,7 +247,7 @@ def columns(pieces, size, few=False):
         if before > allowed >= cover:
             low = x  # a gap starts
         elif before <= allowed < cover and low is not None:
-            if x - low >= RIVER_WIDTH * size and low > start and x < right:
+            if x - low >= river * size and low > start and x < right:
                 cols.append((start, low))
                 start = x
             low = None
@@ -259,7 +271,7 @@ def _span(piece, cols):
     return first, last - first + 1
 
 
-def open_columns(cols, lines, size):
+def open_columns(cols, lines, size, river=RIVER_WIDTH):
     """Columns divided at the gaps that only lines of one piece cross (a
     group heading, a heading over some columns, a note between the rows):
     the gaps are looked for again without these lines. A gap counts when
@@ -269,7 +281,7 @@ def open_columns(cols, lines, size):
     several = [line for line in lines if len(line) > 1]
     if len(several) < 3:
         return cols
-    found = columns([p for line in several for p in line], size)
+    found = columns([p for line in several for p in line], size, river=river)
     out = []
     for left, right in cols:
         held = [[p for p in line if p["left"] < right and p["right"] > left] for line in lines]
@@ -286,7 +298,7 @@ def open_columns(cols, lines, size):
     return out
 
 
-def split_columns(cols, lines, size):
+def split_columns(cols, lines, size, river=RIVER_WIDTH):
     """Columns that hold two: a few long labels close the gap between the
     labels and the first values. Where the lines with two pieces in one
     column have the same gap between them (TWO_COLUMNS), and values after
@@ -305,12 +317,12 @@ def split_columns(cols, lines, size):
     for (left, right), found in zip(cols, held):
         two = [ps for ps in found if len(ps) >= 2]
         gaps = [(a["right"], b["left"]) for ps in two for a, b in zip(ps, ps[1:])
-                if b["left"] - a["right"] >= RIVER_WIDTH * size]
+                if b["left"] - a["right"] >= river * size]
         fewest = max(3, TWO_COLUMNS * len(two), TWO_LINES * len(found))
         best = None
         for x in sorted({b for _, b in gaps}):
             ends = [a for a, b in gaps if a < x <= b]
-            if len(ends) < fewest or x - max(ends) < RIVER_WIDTH * size:
+            if len(ends) < fewest or x - max(ends) < river * size:
                 continue
             after = [p["text"].strip() for ps in two for p in ps if x <= p["left"] < x + 6 * size]
             if (sum(is_value(text) or bool(VALUE_FIRST.match(text)) for text in after) >= 0.6 * len(ends)
@@ -321,7 +333,7 @@ def split_columns(cols, lines, size):
     return out
 
 
-def value_columns(cols, lines, size):
+def value_columns(cols, lines, size, river=RIVER_WIDTH):
     """Columns divided where the values alone leave a gap: a long label or
     a group heading that lies over two columns closes it for the other
     rules. A gap counts when at least three lines, and 30% of those with
@@ -334,7 +346,7 @@ def value_columns(cols, lines, size):
     for left, right in cols:
         own = [[p for p in ps if p["left"] < right and p["right"] > left] for ps in values]
         own = [ps for ps in own if ps]
-        found = columns([p for ps in own for p in ps], size)
+        found = columns([p for ps in own for p in ps], size, river=river)
         for (_, a), (b, _) in zip(found, found[1:]):
             if not left < a < b < right:
                 continue
@@ -351,7 +363,7 @@ def value_columns(cols, lines, size):
     return out
 
 
-def whole_lines(cols, lines, size):
+def whole_lines(cols, lines, size, river=RIVER_WIDTH):
     """The columns that the fullest lines show, looked at over the whole
     width of the table, when these are more than cols: the largest number
     of pieces that enough lines have (FULL_LINES of those with two or
@@ -368,7 +380,7 @@ def whole_lines(cols, lines, size):
             continue
         places = list(zip(*full))
         found = [(min(p["left"] for p in ps), max(p["right"] for p in ps)) for ps in places]
-        if (any(b[0] - a[1] < RIVER_WIDTH * size for a, b in zip(found, found[1:]))
+        if (any(b[0] - a[1] < river * size for a, b in zip(found, found[1:]))
                 or not all(share_core(ps, size) for ps in places[1:])
                 or any(sum(p["text"].strip()[:1] in "([\u00b1=" for p in ps) > 0.5 * len(ps)
                        for ps in places[1:])
@@ -1171,6 +1183,55 @@ def rows_with_holes(rows, cols, size):
     return out
 
 
+def rows_between_rules(rows, cols, rules, size):
+    """Rows cut at the rules that lie between their lines (PART_RULE of
+    the width), when both parts have cells in two or more columns: a rule
+    under one column alone is no end of a row."""
+    out = []
+    for row in rows:
+        parts = [[]]
+        for line in _lines(row, size):
+            if parts[-1]:
+                above, below = min(p["bottom"] for p in parts[-1]), max(p["bottom"] for p in line)
+                if any(share >= PART_RULE and below + 0.5 * size < y < above + 0.3 * size for y, share in rules):
+                    parts.append([])
+            parts[-1] += line
+        kept = [parts[0]]
+        for part in parts[1:]:
+            if all(len({_span(p, cols)[0] for p in ps}) > 1 for ps in (kept[-1], part)):
+                kept.append(part)
+            else:
+                kept[-1] = kept[-1] + part
+        out += kept
+    return out
+
+
+def half_lines(rows, cols, size):
+    """The body rows, with those joined that lie half a line apart: a cell
+    of two lines, set beside cells of one or three lines and centred on
+    them, has its lines between theirs. Three or more such rows in a
+    chain (HALF_LINE), none with a cell in a column of the one before,
+    are one row, unless values stand under values in them."""
+    chains = []
+    for row in rows:
+        if chains:
+            above = _lines(chains[-1][-1], size)[-1]
+            apart = min(p["bottom"] for p in above) - max(p["bottom"] for p in row)
+            if (apart <= HALF_LINE * size
+                    and not {_span(p, cols)[0] for p in above} & {_span(p, cols)[0] for p in row}):
+                chains[-1].append(row)
+                continue
+        chains.append([row])
+    out = []
+    for chain in chains:
+        joined = [p for row in chain for p in row]
+        if len(chain) > 2 and not several_values(_lines(joined, size), cols):
+            out.append(joined)
+        else:
+            out += chain
+    return out
+
+
 def tall_cells(rows, cols, rules, size):
     """(rows, {id of a piece: number of rows}) where the rules between the
     rows leave out some columns. Between two rules that reach the first
@@ -1598,17 +1659,26 @@ def centred_spans(line, below, cols, cores, size):
     return {id(p): s for p, s in zip(line, spans) if s != _span(p, cols)}
 
 
-def build(pieces, rules=(), under=(), fills=()):
-    """Cells of a table. pieces: dicts with text, left, bottom, right, top
-    (PDF points, y upwards); rules: horizontal rules over the table, as
-    y positions, (y, share of the table's width they cover) or (y, share,
-    left, right): with the ends, a heading takes the columns of the short
-    rule under it (ruled_span); fills: coloured boxes behind the table, as
-    (left, bottom, right, top, colour). Returns a list of cell dicts (see the module docstring)."""
-    pieces = [p for p in pieces if p["text"].strip()]
-    if not pieces:
-        return []
-    size = _size(pieces)
+def find_columns(pieces, size, river=RIVER_WIDTH):
+    """The columns of a table from the pieces of its lines: the gaps that
+    (almost) none covers, then the rules for columns that hold several."""
+    lines = _lines(pieces, size)
+    cols = columns(pieces, size, len(lines) <= FEW_LINES, river)
+    cols, before = open_columns(cols, lines, size, river), 0
+    while len(cols) > before:       # a column can hold more than two
+        before, cols = len(cols), split_columns(cols, lines, size, river)
+    return whole_lines(value_columns(cols, lines, size, river), lines, size, river)
+
+
+def narrow_pieces(lines, width):
+    """The pieces of the lines that are not one wide piece."""
+    return [p for line in lines
+            if not (len(line) == 1 and line[0]["right"] - line[0]["left"] >= SPAN_SHARE * width) for p in line]
+
+
+def body_and_columns(pieces, size, river=RIVER_WIDTH):
+    """(pieces of the rows, notes, columns): the last lines that run over
+    most of the table are notes; the others show the columns."""
     pieces = join_raised(pieces, size)
     table_left = min(p["left"] for p in pieces)
     table_right = max(p["right"] for p in pieces)
@@ -1641,17 +1711,95 @@ def build(pieces, rules=(), under=(), fills=()):
     # columns from the pieces without the lines of one wide piece (a group
     # row or a heading over several columns closes the gap between two
     # columns when there are a few of them)
-    narrow_lines = [p for line in _lines(body_pieces, size)
-                    if not (len(line) == 1 and line[0]["right"] - line[0]["left"] >= SPAN_SHARE * width)
-                    for p in line]
-    few = len(_lines(narrow_lines or body_pieces, size)) <= FEW_LINES
-    cols = columns(narrow_lines or body_pieces, size, few) or [(table_left, table_right)]
-    lines = _lines(narrow_lines, size)
-    cols, before = open_columns(cols, lines, size), 0
-    while len(cols) > before:       # a column can hold more than two
-        before, cols = len(cols), split_columns(cols, lines, size)
-    cols = whole_lines(value_columns(cols, lines, size), lines, size)
+    narrow_lines = narrow_pieces(_lines(body_pieces, size), width)
+    return body_pieces, notes, find_columns(narrow_lines or body_pieces, size, river) or [(table_left, table_right)]
+
+
+def wide_spaces(piece, size, usual):
+    """[k, ...]: a piece may hold two cells, the second from word k on: the
+    space before it is wide (WIDE_SPACE) and wider than the table's usual
+    one (WIDER_SPACE). Not after a bullet or the number of a list, nor
+    inside a value ("41 ( 8.2%)", "= 0.05", "0.72 \u2020")."""
+    words, out = piece.get("words") or [], []
+    for k in range(1, len(words)):
+        if words[k][1] - words[k - 1][2] >= max(WIDE_SPACE * size, WIDER_SPACE * usual):
+            before, after = (" ".join(w[0] for w in part) for part in (words[:k], words[k:]))
+            if not (LIST_MARK.fullmatch(before) or OPEN_CELL.search(before) or REST_OF_CELL.match(after)):
+                out.append(k)
+    return out
+
+
+def cut_piece(piece, at):
+    """A piece cut before the words with these numbers."""
+    words = piece.get("words") or []
+    if not at:
+        return [piece]
+    return [dict(piece, text=" ".join(w[0] for w in words[a:b]), left=words[a][1], right=words[b - 1][2],
+                 words=words[a:b]) for a, b in zip([0] + at, at + [len(words)])]
+
+
+def cut_at_wide_spaces(pieces, cols, size):
+    """(pieces, columns), the pieces cut at their wide spaces (wide_spaces):
+    columns set close to each other come as one piece ("0.050 0.567").
+    Two parts in one column are one cell again when the rows are built. When
+    the parts show more columns, and enough lines have something on both
+    sides of each gap between them (TWO_CELLS), the table has these."""
+    spaces = sorted(b[1] - a[2] for p in pieces for a, b in zip(p.get("words") or (), (p.get("words") or ())[1:]))
+    # where most spaces lie between cells, the usual one is none between words
+    usual = min(spaces[len(spaces) // 2], WORD_SPACE * size) if spaces else 0.0
+    at = [wide_spaces(p, size, usual) for p in pieces]
+    if not any(at):
+        return pieces, cols
+    loose = [part for p, ks in zip(pieces, at) for part in cut_piece(p, ks)]
+    more = body_and_columns(loose, size, NARROW_RIVER)[2]
+    return loose, more if len(more) > len(cols) and all_beside(more, _lines(loose, size)) else cols
+
+
+def all_beside(cols, lines):
+    """Whether each two columns beside each other have cells in the same
+    lines: at least three, and TWO_CELLS of those with a cell in either."""
+    held = [{_span(p, cols)[0] for p in line} for line in lines]
+    return all(sum({c, c + 1} <= here for here in held) >= max(3, TWO_CELLS * sum(bool({c, c + 1} & here) for here in held))
+               for c in range(1, len(cols)))
+
+
+def columns_of_body(split, cols, size, width):
+    """The columns that the rows below the header show by themselves, when
+    they are one more than those of the whole table and all_beside: a
+    heading over two columns can close the gap between them. None if not.
+    split: [(is a header row, its pieces)]; pieces without their words
+    (pdf_layout.table_cells, close) are not looked at so closely."""
+    if not (any(head for head, _ in split) and any(p.get("words") for _, row in split for p in row)):
+        return None
+    lines = _lines([p for head, row in split if not head for p in row], size)
+    narrow = narrow_pieces(lines, width)
+    found = find_columns(narrow, size, NARROW_RIVER) if narrow else []
+    return found if len(found) == len(cols) + 1 and all_beside(found, _lines(narrow, size)) else None
+
+
+def build(pieces, rules=(), under=(), fills=(), cols=None):
+    """Cells of a table. pieces: dicts with text, left, bottom, right, top
+    (PDF points, y upwards); rules: horizontal rules over the table, as
+    y positions, (y, share of the table's width they cover) or (y, share,
+    left, right): with the ends, a heading takes the columns of the short
+    rule under it (ruled_span); fills: coloured boxes behind the table, as
+    (left, bottom, right, top, colour); cols: the columns, when they are
+    known (columns_of_body). Returns a list of cell dicts (see the module docstring)."""
+    pieces = [p for p in pieces if p["text"].strip()]
+    if not pieces:
+        return []
+    given = pieces, rules, under, fills
+    size = _size(pieces)
+    body_pieces, notes, found = body_and_columns(pieces, size)
+    cut, found = cut_at_wide_spaces(pieces, found, size)
+    if len(cut) > len(pieces):
+        pieces, (body_pieces, notes, _) = cut, body_and_columns(cut, size)
+    known, cols = cols, cols or found
+    table_left = min(p["left"] for p in pieces)
+    table_right = max(p["right"] for p in pieces)
+    width = max(table_right - table_left, 1.0)
     rules = [r if isinstance(r, tuple) else (r, 1.0) for r in rules]
+    drawn = [(r[0], (r[3] - r[2]) / width if len(r) > 3 else r[1]) for r in rules]
     spanning = [(r[0], r[2], r[3]) for r in rules if len(r) > 2 and len(cols) > 2
                 and (r[2] >= cols[0][1] - 1 or r[1] < FULL_RULE) and r[3] - r[2] > 0]
     rules = [r for r in rules if r[1] > 0]
@@ -1689,12 +1837,16 @@ def build(pieces, rules=(), under=(), fills=()):
     if len(split) < 2:
         split = [(False, part) for _, part in split]  # one row: no header
     split, taken = header_rows(split, cols, rules, size)
+    more = None if known else columns_of_body(split, cols, size, width)
+    if more:
+        return build(*given, cols=more)
     notes = taken + notes
     body = ruled_rows([row for head, row in split if not head], cols, rules, edges, size)
     body = value_under_value(pitched_rows(body, cols, size), cols, size)
     body = wrapped_cells(wrapped_labels(body, cols, size), cols, size)
     body = rows_with_holes(centred_rows(body, cols, size), cols, size)
     body = whole_rows(body, cols, size)
+    body = half_lines(rows_between_rules(body, cols, drawn, size), cols, size)
     body, tall = tall_cells(body, cols, rules, size)
     if not tall:
         body, tall = centred_labels(body, cols, size)

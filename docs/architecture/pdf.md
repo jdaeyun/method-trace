@@ -341,13 +341,17 @@ unknown before the first heading that sets a part (see `section_part`):
   top of the page. Such a line is cut after the hyphen when the text
   goes on higher up, or more than `JUMP` (2) heights further down. On a
   page turned sideways pdfium can give a whole table as one line: it is
-  cut wherever the next character is on another line.
+  cut wherever the next character is on another line, without a margin:
+  a margin of 0.1 to 0.5 heights was tried and joined lines of tables.
 - Sideways text (`Line.angle` 90 or 270, `upright`): the size of a line
   is its height along the text, and the rules for captions and running
   text look at the lines in that frame. A sideways table is not ended by
   a line that looks like running text or a numbered heading, and no
   sideways line is a heading or starts the back matter (a PRISMA
-  checklist has a row "Funding").
+  checklist has a row "Funding"). Tried and left out for sideways tables:
+  taking the lines between their rules (`lines_between_rules`), tables
+  without a caption (`ruled_tables`), and headings turned another way
+  than the table: none put a cell more in its place.
 - Run-in headings (pdf_layout `split_run_in`): a line
   that starts with a capital, has "." or ":" within 60 characters
   and after at most 6 words, with the letters before it in one font
@@ -632,8 +636,9 @@ about as many papers better as worse).
   text, caption, heading or statement, by position and not by the order
   of the file. It counts when 90% of its letters are smaller than the
   running text (`SMALL_SHARE`), it has at least 3 lines, less than 30%
-  of them reference-like, and its cells make a grid (`is_grid`). Used
-  twice:
+  of them reference-like, and its cells make a grid (`block_grid`,
+  `is_grid`; not by close columns alone, since the numbers of a reference
+  list stand close before its text). Used twice:
   - at the top of the page after a table "Table N" that is the last
     thing on its page (`text_after`: no running text or heading below it
     or in a column to its right): the block is "Table N (continued)", with or

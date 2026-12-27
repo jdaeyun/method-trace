@@ -23,7 +23,8 @@ of the text and tables.
     the grid is rebuilt from positions. Pieces = blocks of each table
     line (`Line.fragments(TABLE_GAP, table=True)`: a gap > 0.6 height
     splits, without the justified-text test, and a jump back to the left
-    starts a new piece; characters over `TALL` (1.3) x its usual height
+    starts a new piece, but the gap right after a bullet does not split;
+    characters over `TALL` (1.3) x its usual height
     do not count for its bottom and top, since the box of a symbol from
     another font can be almost twice as tall as the letters'; medians
     over all characters were tried and changed the row gaps of tables
@@ -63,6 +64,30 @@ of the text and tables.
     `CORE`, 0.5 heights) and hardly any text lies over the gaps between
     them. Even distances between the columns were tried as a sign and
     left out: columns are not even.
+    Columns set closer than 0.6 height come as one piece ("0.050 0.567").
+    So each piece knows its words, and is cut at its wide spaces
+    (`cut_at_wide_spaces`): at least `WIDE_SPACE` (0.35) heights and
+    `WIDER_SPACE` (1.5) x the table's usual space between words (at most
+    `WORD_SPACE`, 0.3 heights), but not after a bullet or the number of a
+    list, nor inside a value ("41 ( 8.2%)", "= 0.05"). The columns are
+    looked for again in these parts, with gaps from `NARROW_RIVER` (0.4)
+    heights. More columns count when each two of them that stand beside
+    each other have cells in the same lines (`all_beside`): three lines
+    or more, and `TWO_CELLS` (15%) of the lines with a cell in either.
+    Parts in one column are one cell again when the rows are built.
+    Then the rows below the header are looked at by themselves
+    (`columns_of_body`), since a heading over two columns can close the
+    gap between them: when they show exactly one column more, all of them
+    `all_beside`, the grid is built again with these columns. With two or
+    more columns more it was mostly worse: rows of text have chance gaps.
+    To tell whether lines without a caption are a table at all
+    (`ruled_tables`, `block_grid`), the pieces come without their words
+    (`close`): a list in a box and a reference list have close "columns",
+    too.
+    Tried and left out: vertical rules and the left and right edges of
+    coloured boxes as column edges (one table changed for the better),
+    more gaps allowed to be crossed in long tables (5% of the lines), and
+    cutting only where a space lies at the edge of a column.
     Rows: vertical extents joined where they overlap by > 0.3 height;
     a gap is a row break if gaps are of two kinds (> 2 x the usual and
     > usual + 0.25 height), if a rule lies in it, or always when all
@@ -166,11 +191,23 @@ of the text and tables.
     The text of a cell has no empty line. So a row is cut where a column
     goes on after an empty stretch of `HOLE` (0.8) heights
     (`rows_with_holes`).
+    Last, a rule over `PART_RULE` (30%) of the width or more ends a row
+    where the lines on both sides of it have cells in two or more columns
+    (`rows_between_rules`; a rule under one column alone does not). And
+    three or more rows that lie at most `HALF_LINE` (0.6) heights apart,
+    none with a cell in a column of the one before, are one row
+    (`half_lines`): cells of two lines beside cells of one line, all
+    centred. Not when values stand under values in them, nor for two
+    rows: a label halfway between two rows of values looks the same.
     A name in a later column with nothing but values beside it starts a
     row in a table of values, when `NAMED` (80%) of the names in that
     column have them.
     Tried and left out: a new row at every label with a capital, and at
-    every cell of any column whose first word had room in the line above.
+    every cell of any column whose first word had room in the line above;
+    joining a line to the row above when the text of all its columns was
+    full there (the values of short cells are "full" too), when its cells
+    lie in the columns that are filled in each row, or by a sum of all
+    these signs.
     A line without a
     label whose values are all in brackets, or that ends values cut at
     "±", belongs to the row above (`value_under_value`).

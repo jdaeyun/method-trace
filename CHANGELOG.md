@@ -7,6 +7,18 @@ versions.
 
 ## Unreleased
 
+### Fixed
+
+- A PDF was not read ("min() iterable argument is empty") when two numbers
+  of a numbered list stood on one line of a table's first column.
+
+### Documentation
+
+- docs/pdf_vs_xml.md and docs/pdf_tools.md give the results of release
+  0.4.0 on the same papers, with what changed since 0.3.0. The advice on
+  which tool suits which work follows the new results: Docling is no longer
+  named as the choice when tables matter most.
+
 ## 0.4.0 - 2026-12-27
 
 The largest changes since 0.3.0, with what to change in your own work:

@@ -1513,6 +1513,14 @@ check("each running number in the first column starts a row",
 _other = [(name.replace("3", "7"), text) for name, text in _steps]
 _got = laid_out(("Step", "Task"), *_other, step=7, over=12, rules=[(705, 1.0)])
 check("... not other numbers", _got[1][1] == "1 2", _got)
+# two numbers of the list side by side: a row for each block of lines with a label, as in other tables
+_got = grid(build([piece(text, x, y) for text, x, y in (
+    ("Step", 50, 712), ("Task", 200, 712), ("1", 50, 700), ("2", 70, 700), ("Open the hall", 200, 700),
+    ("Set the chairs", 200, 693), ("3", 50, 686), ("Close the hall", 200, 686))], rules=[(705, 1.0)]))
+check("... nor two of them on one line",
+      {at: c["text"] for at, c in _got.items()} == {
+          (1, 1): "Step", (1, 2): "Task", (2, 1): "1 2", (2, 2): "Open the hall Set the chairs",
+          (3, 1): "3", (3, 2): "Close the hall"}, _got)
 
 # The name of a group with its P value, close under the values of the group before
 _groups = [("Sex", "", "", "0.31"), ("Men", "21", "32", ""), ("Women", "22", "33", ""), ("Asthma", "", "", "0.45"),

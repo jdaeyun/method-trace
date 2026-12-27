@@ -7,6 +7,32 @@ versions.
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-28
+
+The largest changes since 0.4.0, with what to change in your own work:
+
+- New: `methodtrace parse` gives the text of papers by part and section, with
+  tables, as JSON or Markdown for other programs.
+- New: `methodtrace map` corrects the answers of any tool, also scores from 0
+  to 1 such as an LLM's probability of "yes".
+- Renamed: `qc_review.csv` is now `reading_notes.csv`, and in papers.csv the
+  columns `qc`, `qc_reasons` and `qc_...` are `reading`, `reading_notes` and
+  `reading_...`. Change scripts that read the old names.
+- `methodtrace map` now stops with a message at values that it left out
+  without one before.
+- Text and tables of PDFs are read by more rules, and boxes of XML files are
+  read in full. Sections, parts, column headings, row labels and the rows of
+  `tables.csv` can differ from 0.4.0. Read the papers of one study with one
+  version.
+- The rules of the profiles are the same. Reading a PDF takes about as long
+  as with 0.4.0.
+
+How this release reads PDFs next to 0.4.0 is in
+[docs/pdf_vs_xml.md](docs/pdf_vs_xml.md). Accuracy of the judgements on new
+papers has not been measured yet.
+
+All changes:
+
 ### Added
 
 - `methodtrace parse`: the text of papers (PDF or JATS XML) by part and
@@ -148,8 +174,8 @@ versions.
 
 ### Documentation
 
-- docs/pdf_vs_xml.md and docs/pdf_tools.md give the results of release
-  0.4.0 on the same papers, with what changed since 0.3.0. The advice on
+- docs/pdf_vs_xml.md and docs/pdf_tools.md give the results of this release
+  on the same papers, with those of 0.3.0 and 0.4.0 beside them. The advice on
   which tool suits which work follows the new results: Docling is no longer
   named as the choice when tables matter most.
 

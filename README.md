@@ -14,7 +14,7 @@ The design, the validation strategy and all final decisions are the
 author's. The code was written with Claude Code; Antigravity was used as
 an aid for code review.
 
-> **Status (release 0.4.0): experimental. Accuracy on new papers has not
+> **Status (release 0.5.0): experimental. Accuracy on new papers has not
 > been measured yet.** Check the result for a single paper against its
 > evidence sentences; "no hit" does not mean "not reported". For rates
 > over many papers, judge a random sample of them and use
@@ -50,9 +50,9 @@ What is particular to it:
   0.4 seconds per PDF (300 papers of 11 pages on average, one core of a
   2.1 GHz server). No text leaves the computer.
 - **PDF reading measured against XML.** On 2000 research articles, drawn at
-  random and read with release 0.4.0, 99% of the running text was found,
-  95.5% of the words were in the same part as in the XML of the same
-  paper, and 96% of the table cells had the same text, but only 81% also
+  random and read with release 0.5.0, 99% of the running text was found,
+  95.7% of the words were in the same part as in the XML of the same
+  paper, and 96% of the table cells had the same text, but only 84% also
   the same column heading and row label
   ([docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)).
   Use the XML when there is one.
@@ -480,7 +480,7 @@ The output folder gets:
   How well PDF tables are rebuilt was compared with the XML of the same
   papers, on 2000 research articles that no rule was written with
   (docs/pdf_vs_xml.md): 99% of the tables were found; of the XML body
-  cells in them, 96% have a PDF cell with the same text and 81% also have
+  cells in them, 96% have a PDF cell with the same text and 84% also have
   the same column heading and row label. A few papers lose signs (minus,
   plus-minus, less than) in their table cells; check values taken from a
   PDF against the PDF. Tables whose text is a picture are not read.

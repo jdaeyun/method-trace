@@ -105,6 +105,8 @@ only, as does the month of a change. A new module goes in the module table of
   on PyPI cannot be replaced, so try a manual run of the workflow
   (TestPyPI) first when the packaging has changed: it needs a
   development version, so run it before setting the release version.
+  Right after the release, set `src/version.py` to the development
+  version of the next one.
 
 ## Tests
 - Run all with `python tests/run_all.py` (Python 3.9-3.13). GitHub

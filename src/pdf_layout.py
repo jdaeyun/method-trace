@@ -1839,7 +1839,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
         out.append(dict(row=renum[c["row"]], col=col, col_span=span,
                         row_span=c["row_span"], role="header" if renum[c["row"]] in head else "body",
                         text=join_lines(texts.get(n, []))))
-    single = {id(o) for o, (_, c) in zip(out, cells) if c["col_span"] == 1}
+    single = {id(o) for o, (_, c) in zip(out, cells) if 1 in (c["col_span"], o["col_span"])}
     width = max((c["col"] + c["col_span"] - 1 for c in out), default=1)
     # the last rows, one cell each, from one that starts as a note does:
     # notes that were tagged as rows
@@ -1860,6 +1860,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
         return None     # the grid from the positions is the better one
     if grid:
         spans_from_grid(out, grid, single)
+        places_from_grid(out, grid)
     return tagged_header(out)
 
 
@@ -1906,6 +1907,42 @@ def spans_from_grid(cells, grid, single):
         if len(wide) == 1 and not any(o["text"].strip() and columns(o) & columns(wide[0]) for o in beside):
             c["col"], c["col_span"] = wide[0]["col"], wide[0]["col_span"]
             cells[:] = [o for o in cells if o["text"].strip() or o["row"] != c["row"] or not columns(o) & columns(c)]
+
+
+def places_from_grid(cells, grid):
+    """Rows of headings that the tags put in the wrong columns: a heading
+    lies over another one of its row, or one over several columns starts
+    at the first column, where the grid rebuilt from positions has it
+    further right. The headings of such a row take their columns from the
+    grid, where each has one place, when they do not lie over each other
+    there. Not when a heading over several columns has only one in the
+    grid (it was not seen there), and only when both have as many
+    columns. Changes the cells."""
+    def norm(text):
+        return re.sub(r"\W+", "", text).lower()
+
+    def columns(place):
+        return set(range(place[0], place[0] + place[1]))
+    if max(c["col"] + c["col_span"] for c in cells) != max(g["col"] + g["col_span"] for g in grid):
+        return
+    known, rows = {}, {}
+    for g in grid:
+        if g["role"] == "header":
+            known.setdefault(norm(g["text"]), set()).add((g["col"], g["col_span"]))
+    for c in cells:
+        if c["role"] == "header" and norm(c["text"]):
+            rows.setdefault(c["row"], []).append(c)
+    for row in rows.values():
+        old = [(c["col"], c["col_span"]) for c in row]
+        new = [min(at) if len(at) == 1 else None for at in (known.get(norm(c["text"]), ()) for c in row)]
+        wrong = [k for k, (a, b) in enumerate(zip(old, new))
+                 if any(columns(a) & columns(o) for j, o in enumerate(old) if j != k)
+                 or a[0] == 1 < a[1] and b and b[0] > 1]
+        places = [b or a for a, b in zip(old, new)]
+        if (wrong and all(new[k] and (new[k][1] > 1 or 1 in old[k]) for k in wrong)
+                and sum(p[1] for p in places) == len(set().union(*map(columns, places)))):
+            for c, (col, span) in zip(row, places):
+                c["col"], c["col_span"] = col, span
 
 
 def inside(line, box):

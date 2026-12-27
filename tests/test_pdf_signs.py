@@ -233,6 +233,48 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a sign with nothing to put in leaves the text as it is", got == ["a b d"], got)
 
 
+# what is asked of pdfium in one go is what it says about each character
+import ctypes  # noqa: E402
+
+import pdf_doc  # noqa: E402
+import pypdfium2.raw as raw  # noqa: E402
+
+
+def read_chars(path):
+    """(boxes, codes, unmapped characters, whether each character has an object, text objects) of the first page."""
+    with PdfDoc(path) as doc:
+        chars = doc.chars(0)
+        return chars.boxes, chars.codes, chars.unmapped, [bool(a) for a in chars.objects], len(chars.texts)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "boxes.pdf"
+    sign_pdf(pdf, [[("F1", "a b")], [("F1", "Oak")]], {})
+    boxes, codes, unmapped, objects, texts = read_chars(pdf)
+    with PdfDoc(pdf) as doc:
+        page, rect, want = doc.chars(0).textpage.raw, raw.FS_RECTF(), []
+        for k in range(len(codes)):
+            ok = raw.FPDFText_GetLooseCharBox(page, k, ctypes.byref(rect))
+            want.append((rect.left, rect.bottom, rect.right, rect.top) if ok else None)
+        objects_want = [bool(raw.FPDFText_GetTextObject(page, k)) for k in range(len(codes))]
+        codes_want = [raw.FPDFText_GetUnicode(page, k) for k in range(len(codes))]
+    check("the boxes, codes and objects of all characters are those that pdfium gives for each",
+          boxes == want and codes == codes_want and objects == objects_want and unmapped == set() and "O" in map(chr, codes), (boxes, want))
+    check("a page has a text object for each piece of text", texts == 2, texts)
+    from make_pdf import make_layout_pdf  # noqa: E402
+    make_layout_pdf(Path(tmp) / "rule.pdf", [[("text", 72, 700, 9, "Oak"), ("rect", 72, 690, 100, 0), ("text", 72, 680, 9, "Elm")]])
+    got = read_chars(Path(tmp) / "rule.pdf")[-1]
+    check("... and a rule on it is none", got == 2, got)
+    pdf_doc.direct.cache_clear()
+    pdf_doc.NUMBERS = False
+    try:
+        got = read_chars(pdf)
+    finally:
+        pdf_doc.NUMBERS = True
+        pdf_doc.direct.cache_clear()
+    check("... also through pypdfium2's own functions (Windows with 32 bits)", got == (boxes, codes, unmapped, objects, texts), got)
+
+
 class Chars:
     """What pdf_signs asks of a page: codes, and which have no Unicode value."""
 
@@ -443,11 +485,12 @@ check("... not without a sign there, where it was read, or at a single space", g
 JOINED_FONT = BOXES.replace(b"C0C6C20C21C97C98C99".hex(), b"f1f2f_if_fT_hf_lf_k".hex())
 
 
-def joined_pdf(path, text, given, names="1 /f_i /f_f /T_h /f_l", widths=(700, 500, 1071, 690), kind="char"):
+def joined_pdf(path, text, given, names="1 /f_i /f_f /T_h /f_l", widths=(700, 500, 1071, 690), kind="char", turn="1 0 0 1 72 770"):
     """A PDF of one line; a character of text with a code below 5 is in a
     font with joined letters, the others in Helvetica. given: {code: the
-    character of the font's /ToUnicode table}; kind: how the table gives it."""
-    runs, body = [], ["BT 72 770 Td"]
+    character of the font's /ToUnicode table}; kind: how the table gives it;
+    turn: the matrix of the text."""
+    runs, body = [], [f"BT {turn} Tm"]
     for ch in text:
         font = "F2" if ord(ch) < 5 else "F1"
         if runs and runs[-1][0] == font:
@@ -501,6 +544,12 @@ with tempfile.TemporaryDirectory() as tmp:
               read(pdf)[0].strip() == JOINED_WANT.strip(), read(pdf))
     joined_pdf(pdf, JOINED_TEXT, FIRST_ONLY, names="1 /fi /ff /T_h /fl")
     check("... also when the glyphs have the old names fi, ff and fl", read(pdf)[0].strip() == JOINED_WANT.strip(), read(pdf))
+    for name, turn in (("up", "0 1 -1 0 300 72"), ("down", "0 -1 1 0 300 770"), ("up, twice as large", "0 2 -2 0 300 20")):
+        joined_pdf(pdf, "\x03e signi\x01cant sta\x02 con\x04ict", FIRST_ONLY, turn=turn)
+        with PdfDoc(pdf) as doc:
+            doc._joined = True      # a page this short does not show it
+            got = [letters for _, letters in sorted(doc.signs(0).items())]
+        check(f"... in text turned by a right angle ({name})", got == ["Th", "fi", "ff", "fl"], got)
     joined_pdf(pdf, "The sta\x00 of e\x00ect", {}, names="0 /f_f", widths=(500,))
     check("joined letters without a character come from their code", read(pdf) == ["The staff of effect"], read(pdf))
     joined_pdf(pdf, "The sta\x00 of e\x00ect", {}, names="0 /f_x", widths=(500,))

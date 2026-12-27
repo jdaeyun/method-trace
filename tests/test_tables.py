@@ -3567,5 +3567,171 @@ with tempfile.TemporaryDirectory() as tmp:
 _got = [[c["text"] for c in f["cells"] if c["role"] == "header"] for f in _floats if f["kind"] == "table"]
 check("... and all the tables keep them", _got == [["Question", "Share", "Number"]] * 4, _got)
 
+
+# headings that the tags put in the wrong columns
+from pdf_layout import places_from_grid  # noqa: E402
+
+
+def moved(tagged, places, width=6):
+    """[(column, columns, text)] of the header row tagged after
+    places_from_grid; tagged and places: (column, columns, text)."""
+    cells = [cell(1, c, text, "header", n) for c, n, text in tagged] + [cell(2, width, "7")]
+    places_from_grid(cells, [cell(1, c, text, "header", n) for c, n, text in places] + [cell(2, 6, "7")])
+    return [(c["col"], c["col_span"], c["text"]) for c in cells if c["row"] == 1]
+
+
+_right = [(1, 1, "Hall"), (2, 2, "Tea"), (4, 3, "Milk")]
+for _name, _tagged_row, _places, _expected in (
+        ("headings that lie over each other", [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")], _right, _right),
+        ("a wide one that starts over the labels", [(1, 2, "Tea"), (3, 3, "Milk")], _right[1:], _right[1:]),
+        ("not headings side by side", [(1, 1, "Hall"), (2, 1, "Tea"), (3, 3, "Milk")], _right, [(1, 1, "Hall"), (2, 1, "Tea"), (3, 3, "Milk")]),
+        ("not when the page does not show one of them", [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")], _right[:2],
+         [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")]),
+        ("not when the page shows a wide one over a single column", [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")], [*_right[:2], (4, 1, "Milk")],
+         [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")]),
+        ("not to two places", [(2, 2, "Tea"), (3, 3, "Tea")], [(2, 2, "Tea"), (4, 3, "Tea")], [(2, 2, "Tea"), (3, 3, "Tea")]),
+        ("nor when one could go to two places", [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")], [*_right, (5, 1, "Milk")], [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")]),
+        ("not when they would still lie over each other", [(2, 2, "Tea"), (3, 3, "Milk")], [(2, 3, "Tea"), (4, 3, "Milk")], [(2, 2, "Tea"), (3, 3, "Milk")])):
+    _got = moved(_tagged_row, _places)
+    check(f"places from the page: {_name}", _got == _expected, _got)
+_got = moved([(2, 2, "Tea"), (3, 3, "Milk")], [(2, 2, "Tea"), (4, 3, "Milk")], 7)
+check("... not from a grid with more columns or fewer", _got == [(2, 2, "Tea"), (3, 3, "Milk")], _got)
+_under_pairs = [[(50, "Hall"), (200, "Tea"), (300, "Milk"), (400, "Plum"), (500, "Pear")]] + [
+    [(50, f"Ward {k}"), (200, f"{k}.1"), (300, f"{k}.5"), (400, f"{k}.7"), (500, f"{k}.9")] for k in range(1, 6)]
+_pair_tags = [[(2, 3, True), (4, 2, True)], [(c, 1, True) for c in range(1, 6)]] + [[(c, 1, False) for c in range(1, 6)]] * 5
+for _left, _drinks in ((238, "Drinks"), (207, "Hot drinks of the old town")):
+    _got = [(c["col"], c["col_span"], c["text"])
+            for c in tagged_cells([[(_left, _drinks), (438, "Cakes")], *_under_pairs], _pair_tags)[0] if c["row"] == 1]
+    check(f"... in a tagged table: {_drinks}", _got == [(2, 2, _drinks), (4, 2, "Cakes")], _got)
+
+# the first column has no heading yet: the header of a tagged table goes on
+_NAMED, _COUNTED = ["Town", "No. of wards", "Mean", "Median"], [["Alpha", "12", "3.5", "3"], ["Beta", "14", "4.5", "4"]]
+_got = heads([[None, "Visits", "Meals", None], [None, "a week", "a day", None], ["Town", "n", "n", "Trend"]] + _COUNTED)[0]
+check("tagged table: a row without a label under headings without one is a header row", _got[:2] == [1, 2], _got)
+_got = [heads([["Town", "Visits", "Meals", "Trend"], [None, "a week", "a day", "a year"]] + _COUNTED)[0],
+        heads([[None, "Visits", "Meals", "Trend"], [None, "3", "4", "5"]] + _COUNTED)[0]]
+check("... not when the first column has its heading, nor a row of values", _got == [[1], [1]], _got)
+_got = [heads([[None, "Visits", None, "Meals"], _NAMED] + _COUNTED, {(1, 2): 2})[0],
+        heads([[None, "Visits", None, "Meals"], ["Towns by the sea", None, None, None]] + _COUNTED, {(1, 2): 2})[0]]
+check("... and a row with a text in every column under a wide heading, not a group row", _got == [[1, 2], [1]], _got)
+
+
+# rows of the body with several lines
+from table_grid import cut_at_wide_spaces, full_lines, short_labels  # noqa: E402
+
+_three = [(50, 130), (200, 280), (300, 380)]
+
+
+def in_lines(rule, *lines, cols=_three, size=8.0):
+    """The rows that a rule makes of the first of two rows; the second has
+    long texts. lines: the texts of a line, column after column (None: none)."""
+    row = [piece(text, left, 700 - 10 * n) for n, line in enumerate(lines) for (left, _), text in zip(cols, line) if text]
+    rows = [row, [piece("m" * 20, left, 600) for left, _ in cols]]
+    return [[p["text"] for p in sorted(got, key=lambda p: (-p["bottom"], p["left"]))] for got in rule(rows, cols, size)][:-1]
+
+
+_got = in_lines(full_lines, ("Oak", "12", "high"), ("Elm", "15", "low"), ("Ash", "18", "low"))
+check("lines with a text in every column are rows", _got == [["Oak", "12", "high"], ["Elm", "15", "low"], ["Ash", "18", "low"]], _got)
+_got = in_lines(full_lines, ("Oak", "12", "high"), ("(old)", None, None), ("Elm", "15", "low"))
+check("... a line with fewer stays with the row above", _got == [["Oak", "12", "high", "(old)"], ["Elm", "15", "low"]], _got)
+for _name, _lines_of_it in (
+        ("texts that go on in small letters", (("Oak", "Seen", "Much"), ("trees", "often", "liked"))),
+        ("texts after an open word", (("Oaks and", "Seen by", "Much"), ("Elms", "Guests", "Liked"))),
+        ("values that go on", (("Oak", "5.07 \u00b1", "6.01 \u00b1"), ("Old", "0.06", "0.08"))),
+        ("texts without room on the line above", (("Oaks beside the ha", "Seen often by them", "Much liked by them"), ("Trees", "Guests", "Often")))):
+    _got = in_lines(full_lines, *_lines_of_it)
+    check(f"... not {_name}", len(_got) == 1, _got)
+_got = in_lines(full_lines, ("Oak", "12"), ("Elm", "15"), cols=_three[:2])
+check("... nor in a table of two columns", len(_got) == 1, _got)
+_got = in_lines(full_lines, ("Oak", "5.07 \u00b1", "12"), ("Elm", "6.02 \u00b1", "15"))
+check("... one open text alone does not keep the lines together", len(_got) == 2, _got)
+_four = [*_three, (400, 480), (500, 580)]
+_talk = [("Talk", "Seen", "Much"), ("Trust", "Heard", "Some"), ("Long ago", None, "Often"), (None, None, "By guests")]
+_got = in_lines(full_lines, *_talk)
+check("... in a table of few columns not when less than two thirds of the lines are full: the cells hold several lines", len(_got) == 1, _got)
+_got = in_lines(full_lines, *_talk[:3])
+check("... with two thirds they are rows", _got == [["Talk", "Seen", "Much"], ["Trust", "Heard", "Some", "Long ago", "Often"]], _got)
+_got = in_lines(full_lines, ("Talk", "12", "Much"), ("Trust", "15", "Some"), *_talk[2:])
+check("... and with a value in two full lines", len(_got) == 2, _got)
+_got = in_lines(full_lines, ("Talk", "12", "Much"), *_talk[1:])
+check("... not with a value in one of them", len(_got) == 1, _got)
+_got = [len(in_lines(full_lines, *(line + line[1:1 + n] for line in _talk), cols=_four[:3 + n])) for n in (1, 2)]
+check("... four columns are few, five are not", _got == [1, 2], _got)
+
+
+def label_rows(*lines, longest="Trees of the old wood"):
+    """The rows that short_labels makes of the first of two rows; the second has the longest label."""
+    rows = [[piece(text, left, 700 - 10 * n) for n, line in enumerate(lines) for (left, _), text in zip(_three, line) if text],
+            [piece(longest, 50, 600), piece("3", 200, 600)]]
+    return [[p["text"] for p in sorted(got, key=lambda p: (-p["bottom"], p["left"]))] for got in short_labels(rows, _three, 8.0)][:-1]
+
+
+_got = label_rows(("Kind", None, None), ("Oak", "12", "30%"))
+check("two short labels in one row: the values go to the label at their height", _got == [["Kind"], ["Oak", "12", "30%"]], _got)
+for _name, _lines_of_it in (
+        ("a label that goes on in small letters", (("Kind", None, None), ("of tree", "12", "30%"))),
+        ("a label that goes on with an abbreviation", (("Kind", None, None), ("UK only", "12", "30%"))),
+        ("a label after an open word", (("Kinds of", None, None), ("Oak", "12", "30%"))),
+        ("a label that was full", (("Trees of the wood", None, None), ("Lancaster", "12", "30%"))),
+        ("a label beside nothing", (("Kind", None, None), ("Oak", None, None))),
+        ("a text of another column on both lines", (("Kind", "Seen in", None), ("Oak", "Spring", None))),
+        ("a value that goes on in a bracket", (("Kind", "16", None), ("Oak", "(29.6%)", None)))):
+    _got = label_rows(*_lines_of_it)
+    check(f"... not {_name}", len(_got) == 1, _got)
+_got = label_rows(("Kind", "16", None), ("Oak", "29", None))
+check("... but a value on each line is one of each label", _got == [["Kind", "16"], ["Oak", "29"]], _got)
+
+def rows_built(lines, xs, rules):
+    """[(whether it is a heading, [text, ...]), ...] of the rows of a table; lines: (y, text of each column)."""
+    rows = {}
+    for c in build([piece(text.strip(), x + 8 * (text[0] == " "), y) for y, *texts in lines for text, x in zip(texts, xs) if text], rules=rules):
+        rows.setdefault((c["row"], c["role"] == "header"), []).append(c["text"])
+    return [(head, texts) for (_, head), texts in sorted(rows.items())]
+
+
+_ratios = [("Tree", "Ratio", "Range"), ("Total",), ("Kind",), (" Oak", "Reference"), (" Elm", "1.50", "0.12-1.34"), ("Place",), (" North", "Reference"),
+           (" South", "2.50", "0.42-3.34"), ("Trees of the old wood", "2.10", "0.32-3.34")]
+_got = rows_built([(700 - 10 * k - 6 * (k > 0), *row) for k, row in enumerate(_ratios)], (50, 200, 300), [(696, 1.0, 50, 340)])
+check("... in a table: Kind and Place are not a part of the label under them",
+      [texts for _, texts in _got[2:4] + _got[5:7]] == [["Kind"], ["Oak", "Reference"], ["Place"], ["North", "Reference"]], _got)
+_habits = [(700, "Tree", "Habit of the tree", "Place"), (678, "Ash", "Grows in the shade", "Left of the old hall"), (667, "", "of other old trees", ""),
+           (645, "Yew", "Stands by the river", "Right of the old hall"), (634, "", "", "and by the new mill"), (612, "Oak", "Seldom cut", "Left of the mill"),
+           (601, "Elm", "Grows in the shade", "Right of the mill"), (590, "", "of the town walls", ""), (568, "Fir", "Stands on the hills", "Left of the new hall"),
+           (557, "", "behind the river", "")]
+_got = rows_built(_habits, (50, 150, 300), [(696, 1.0, 50, 390)])
+check("... and full lines in one with wider gaps between other rows",
+      [texts for _, texts in _got[3:5]] == [["Oak", "Seldom cut", "Left of the mill"], ["Elm", "Grows in the shade of the town walls", "Right of the mill"]], _got)
+
+# headings alone over a rule, the first column has none
+_lone = [(712, "", "Middle height"), (700, "", "% (n)"), (688, "Trees", "")] + [(676 - 12 * k, f"Kind {'ABCDE'[k]}", f"4{k}.5") for k in range(5)]
+_rule = [(698, 1.0, 50, 270)]
+_got = rows_built(_lone, (50, 200), _rule)[:3]
+check("two headings over a rule, the first column has none: both are headings", _got == [(True, ["Middle height"]), (True, ["% (n)"]), (False, ["Trees"])], _got)
+_got = rows_built(_lone, (50, 200), _rule + [(686, 1.0, 50, 270), (674, 1.0, 50, 270)])[:3]
+check("... also when each row has a rule under it", _got == [(True, ["Middle height"]), (True, ["% (n)"]), (False, ["Trees"])], _got)
+_depth = [(712, "", "", "Depth of soil", ""), (698, "Kind of", "", "", ""), (693, "", "low", "middle", "high"), (688, "tree", "", "", "")] + [
+    (670 - 12 * k, f"Kind {'ABCDE'[k]}", f"1.{k}", f"2.{k}", f"3.{k}") for k in range(5)]
+_got = rows_built(_depth, (50, 200, 260, 330), [(709, 1.0, 50, 350), (685, 1.0, 50, 350)])
+check("... not alone when the row under the rule names the columns", {text for head, texts in _got if head for text in texts} == {
+    "Depth of soil", "Kind of tree", "low", "middle", "high"}, _got)
+_trial = [[("Trees of the old wood", 210, 712)], [("Year", 50, 700), ("10", 200, 700), ("20", 260, 700), ("30", 320, 700)]] + [
+    [(text, x, 684 - 12 * k) for text, x in zip((f"Kind {'ABCDE'[k]}", f"1.{k}", f"2.{k}", f"3.{k}"), (50, 200, 260, 320))] for k in range(5)]
+_got = {text for text, _, _ in heads_of(_trial, [(709, 1.0, 50, 332), (697, 1.0, 50, 332)])}
+check("... nor is a title over several columns the whole header, when the next row has a rule under it too", {"Year", "10", "20", "30"} <= _got, _got)
+
+# a wide space inside a heading that has no column under its second part
+def spaced(*words, x=50.0, y=700.0):
+    """A piece of (text, left) words, four points a letter."""
+    words = [(text, left, left + 4.0 * len(text)) for text, left in words]
+    return dict(text=" ".join(w[0] for w in words), left=words[0][1], right=words[-1][2], bottom=y, top=y + 8, words=words)
+
+
+_columns = [(50, 110), (200, 230), (320, 350)]
+_heading = spaced(("Old", 200), ("trees", 214), ("n", 239), ("(%)", 245))
+_got = cut_at_wide_spaces([_heading], _columns, 8.0)
+check("a wide space with no column behind it does not cut a heading", [p["text"] for p in _got[0]] == ["Old trees n (%)"] and _got[1] == _columns, _got)
+_got = cut_at_wide_spaces([spaced(("Old", 200), ("oak", 214), ("elm", 228), ("n", 322), ("(%)", 328))], _columns, 8.0)
+check("... with a column there it does", [p["text"] for p in _got[0]] == ["Old oak elm", "n (%)"], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

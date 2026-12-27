@@ -26,7 +26,7 @@ UNKNOWN = 0xFFFD        # the character that a font gives for all it has no valu
 # digit alone, a comma or stop not after a word, or another sign
 PLACE = re.compile(r"\b[^\W_]\b|[^\w\s.,;:()\-\x00-\x1f\ud800-\udfff]|(?<!\w)[.,;:]")
 SAMPLE = 31              # each such letter of a page is asked for its font, to tell the fonts of text early
-NEAR = 60               # so many characters on each side of a character are asked, too
+NEAR = 60                # so many characters on each side of a character are asked, too
 NEGATIVE = bytes(range(255, -1, -1))
 # Characters that look like a sign and are none of it, or are the same sign in another form
 ALIKE = {"\u2212": "_\u00ad\u00af\u30fc\u4e00\u2500", "=": "\u2550", "+": "\u271a", "\u00d7": "xX\u0445\u0425\u03c7\u03a7\u2715\u2716\u2a2f",

@@ -251,13 +251,19 @@ def joined_tables(page):
 def _right_edge(textpage, k, raw):
     """The right edge of character k's box from its place on the line, in
     letter sizes: the width of its glyph, or more when the letter hangs over
-    it (an f). None if it is turned."""
+    it (an f); for text turned by a right angle, the edge it runs to."""
     x, y, box, matrix = ctypes.c_double(), ctypes.c_double(), raw.FS_RECTF(), raw.FS_MATRIX()
     if not (raw.FPDFText_GetCharOrigin(textpage.raw, k, x, y) and raw.FPDFText_GetLooseCharBox(textpage.raw, k, box)
             and raw.FPDFText_GetMatrix(textpage.raw, k, matrix)):
         return None
-    size = raw.FPDFText_GetFontSize(textpage.raw, k) * matrix.a
-    return (box.right - x.value) / size if size > 0 and not matrix.b else None
+    size = raw.FPDFText_GetFontSize(textpage.raw, k)
+    if matrix.a > 0 and abs(matrix.b) < 0.001 * matrix.a:
+        size, edge = size * matrix.a, box.right - x.value
+    elif abs(matrix.a) < 0.001 * abs(matrix.b):
+        size, edge = size * abs(matrix.b), box.top - y.value if matrix.b > 0 else y.value - box.bottom
+    else:
+        return None
+    return edge / size if size > 0 else None
 
 
 def joined_letters(chars, fonts, tables):

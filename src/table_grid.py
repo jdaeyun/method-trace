@@ -161,6 +161,10 @@ OPEN_LABEL = re.compile(r"(?:[,/&\ufffe(\u2013-]|(?<!\d)\+|\b(?:of|the|and|by|fo
                         r"per|than|during|after|before|between|as|via|vs\.?))$", re.I)
 # ... in small letters; not a footnote ("a Studies are ...")
 NEXT_WORDS = re.compile(r"(?![a-z] [A-Z])[a-z]+(?![A-Za-z\d])")
+# A word with a capital, not an abbreviation: a new label
+CAPITAL = re.compile(r"[A-Z](?![A-Z])")
+FEW_COLUMNS = 4      # columns of a table whose rows may hold several full lines of text
+LABEL_ROOM = 0.5     # letter heights that are left beside a word that had room on a line
 # A row of its own in small letters under a group row
 SMALL_ROW = re.compile(r"\W*(n|%|mean|median|sd|yes|no|male|female|ref)\b", re.I)
 
@@ -523,7 +527,9 @@ def _row_groups(pieces, size, rules, cols=()):
     # the header ends at the first rule across most of the table
     # (FULL_RULE) with pieces in two or more columns above it (not a
     # title line alone; a short rule under a heading over some columns
-    # does not end the header)
+    # does not end the header), or in one when a row of values follows
+    # (only_values; not a title over several columns with a rule under
+    # that row too: "Trial A" over "Dose | 10 | 20")
     first_rule = None
     for k, share in ruled:
         above = [p for band in bands[:k + 1] for p in band[2]]
@@ -535,10 +541,20 @@ def _row_groups(pieces, size, rules, cols=()):
         if n_above > max(HEADER_LINES,
                          len(_lines([p for band in bands[k + 1:] for p in band[2]], size))):
             break
-        if len({_span(p, cols)[0] for p in above}) >= min(2, len(cols)):
+        at = {_span(p, cols) for p in above}
+        alone = (only_values(bands[k + 1][2], cols)
+                 and (all(n == 1 for _, n in at) or dict(ruled).get(k + 1, 0) < FULL_RULE))
+        if len({c for c, _ in at}) >= min(2, len(cols)) or alone:
             first_rule = bands[k][1]
             break
     return rows, first_rule
+
+
+def only_values(row, cols):
+    """Whether a row has a label and nothing but values beside it, or the
+    label alone."""
+    return (any(_span(p, cols)[0] == 1 for p in row)
+            and all(is_value(p["text"]) for p in row if _span(p, cols)[0] > 1))
 
 
 def is_value(text):
@@ -2064,7 +2080,8 @@ def cut_at_wide_spaces(pieces, cols, size):
     columns set close to each other come as one piece ("0.050 0.567").
     Two parts in one column are one cell again when the rows are built. When
     the parts show more columns, and enough lines have something on both
-    sides of each gap between them (TWO_CELLS), the table has these."""
+    sides of each gap between them (TWO_CELLS), the table has these. A
+    part with no column under it stays with the words before it."""
     spaces = sorted(b[1] - a[2] for p in pieces for a, b in zip(p.get("words") or (), (p.get("words") or ())[1:]))
     # where most spaces lie between cells, the usual one is none between words
     usual = min(spaces[len(spaces) // 2], WORD_SPACE * size) if spaces else 0.0
@@ -2073,7 +2090,13 @@ def cut_at_wide_spaces(pieces, cols, size):
         return pieces, cols
     loose = [part for p, ks in zip(pieces, at) for part in cut_piece(p, ks)]
     more = body_and_columns(loose, size, NARROW_RIVER)[2]
-    return loose, more if len(more) > len(cols) and all_beside(more, _lines(loose, size)) else cols
+    if len(more) > len(cols) and all_beside(more, _lines(loose, size)):
+        cols = more
+    kept = []       # "Town of Arles" | "n (%)": no column under the second part
+    for p, ks in zip(pieces, at):
+        kept += cut_piece(p, [k for k, part in zip(ks, cut_piece(p, ks)[1:])
+                              if any(min(part["right"], right) > max(part["left"], left) for left, right in cols)])
+    return kept, cols
 
 
 def all_beside(cols, lines):
@@ -2250,6 +2273,88 @@ def labels_over_rows(rows, cols, size):
             else:
                 begin = k
     return [row for row in rows if row]
+
+
+def short_labels(rows, cols, size):
+    """Two labels in one row of the body ("Gender", under it "Male"): the
+    next line starts with a capital (not an abbreviation) and its first
+    word had room on the line above, so the line was not broken for the
+    width of the column. The other cells go to the label at their height.
+    Not a row where that would cut a text of another column in two."""
+    names = [p for row in rows for p in row if _span(p, cols) == (1, 1)]
+    right, out = max((p["right"] for p in names), default=0), []
+    for row in rows:
+        parts, above = [], None
+        for line in _lines([p for p in row if _span(p, cols) == (1, 1)], size):
+            text = _text(line, size)
+            if above:
+                before, end = _text(above, size), max(p["right"] for p in above)
+                width = max(p["right"] for p in line) - min(p["left"] for p in line)
+                word = width * (len(text.split()[0]) + 1) / len(text)
+            if not above or (CAPITAL.match(text) and end + word + LABEL_ROOM * size <= right
+                             and re.search(r"\w", before) and not OPEN_LABEL.search(before)):
+                parts.append([])
+            parts[-1] += line
+            above = line
+        rest = [p for p in row if _span(p, cols) != (1, 1)]
+        if len(parts) < 2 or not rest:
+            out.append(row)
+            continue
+        heights = [(min(p["bottom"] for p in part), max(p["bottom"] for p in part)) for part in parts]
+        seen, cut = {}, False
+        for p in rest:
+            k = min(range(len(parts)), key=lambda k: max(heights[k][0] - p["bottom"], p["bottom"] - heights[k][1]))
+            parts[k].append(p)
+            seen.setdefault(_span(p, cols)[0], {}).setdefault(k, []).append(p["text"])
+        for by_part in seen.values():
+            cut = cut or any(not is_value(text) or GOES_ON_START.match(text)
+                             for k in sorted(by_part)[1:] for text in by_part[k])
+        out += [row] if cut else parts
+    return out
+
+
+def full_lines(rows, cols, size):
+    """A row with a text in every column (three or more) on two or more of
+    its lines is several rows: each full line starts one. Not a line
+    whose texts go on from the line above in two or more columns (that
+    one ends in a word or a sign that wants another, or the text starts
+    small or with a sign that cannot start a cell), and only where a text
+    could have stood on the line above: its first word had the room
+    there, so the line was not broken for the width of the column. In a
+    table of few columns (`FEW_COLUMNS`) the cells of one row often have
+    several lines each: there, two thirds of the lines are full, or two
+    full lines have a value."""
+    if len(cols) < 3:
+        return rows
+    widest, out = {}, []
+    for p in (p for row in rows for p in row):
+        c, n = _span(p, cols)
+        if n == 1:
+            widest[c] = max(widest.get(c, p["right"]), p["right"])
+    for row in rows:
+        lines = _lines(row, size)
+        full = [len({_span(p, cols)[0] for p in line if _span(p, cols)[1] == 1}) == len(cols) for line in lines]
+        values = sum(any(is_value(p["text"]) for p in line) for line, whole in zip(lines, full) if whole)
+        if sum(full) < 2 or (len(cols) <= FEW_COLUMNS and 3 * sum(full) < 2 * len(lines) and values < 2):
+            out.append(row)
+            continue
+        above, parts = {}, []
+        for line, whole in zip(lines, full):
+            goes_on = room = 0
+            for p in line:
+                c, text = _span(p, cols)[0], p["text"].strip()
+                if c in above:
+                    before, right = above[c]
+                    goes_on += bool(OPEN_LABEL.search(before) or OPEN_VALUE.search(before) or GOES_ON_START.match(text)
+                                    or text[:1].islower() and before[-1:] not in ".;")
+                    word = (p["right"] - p["left"]) * len(text.split()[0]) / len(text)
+                    room += right + word <= widest.get(c, 0)
+                above[c] = text, p["right"]
+            if not parts or whole and goes_on < 2 and room:
+                parts.append([])
+            parts[-1] += line
+        out += parts
+    return out
 
 
 def open_numbers(rows, cols, size):
@@ -2473,6 +2578,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
     if not tall:
         body = off_line_cells(body, cols, size)
     body = open_numbers(labels_over_rows(body, cols, size), cols, size)
+    body = short_labels(full_lines(body, cols, size), cols, size)
     # again, now that the lines of a row are together
     split = more_header_rows([(True, row) for head, row in split if head] + [(False, row) for row in body], cols)
     body = [row for head, row in split if not head]
@@ -2706,7 +2812,9 @@ def tagged_header(cells):
     headings put right: heading cells of a row do not lie over each other,
     and the row under a heading over several columns is a header row too,
     when it holds no values and its first column is empty (or under the
-    heading as well)."""
+    heading as well). So is it when the first column has no heading yet:
+    a row whose first column is empty too, or one with a text in each
+    column under a heading over several columns."""
     grid = [c for c in cells if c["role"] != "note"]
     width = max((c["col"] + c["col_span"] - 1 for c in grid), default=0)
     head = [c for c in grid if c["role"] == "header"]
@@ -2723,9 +2831,13 @@ def tagged_header(cells):
         wide = [c for c in grid if c["role"] == "header" and c["row"] == last
                 and 2 <= c["col_span"] < width]
         row = [c for c in grid if c["row"] == (last or 0) + 1 and c["text"].strip()]
-        if (not wide or len(row) < 2 or max(c["row"] for c in grid) <= last + 1
-                or (any(c["col"] == 1 for c in row) and all(c["col"] > 1 for c in wide))
+        if (len(row) < 2 or max(c["row"] for c in grid) <= last + 1
                 or 3 * sum(is_value(c["text"]) for c in row) > len(row)):
+            break
+        label = any(c["col"] == 1 for c in row)
+        named = any(c["col"] == 1 and c["text"].strip() for c in grid if c["role"] == "header")
+        if not (wide and (not label or any(c["col"] == 1 for c in wide))
+                or not named and (not label or wide and len(row) == width)):
             break
         for c in row:
             c["role"] = "header"

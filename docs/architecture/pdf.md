@@ -16,7 +16,11 @@ character, which have no Unicode value, and the text object of each) and
 lines (`pdf_layout.page_lines`) are read once and shared: a call to
 pdfium for each character is what reading a PDF spends most time on
 (the text object of a character is asked for only where it is needed,
-in an untagged PDF: `object_at`); asked with `quality={}`, it also returns the text checks,
+in an untagged PDF: `object_at`). These calls go to pdfium with plain
+numbers as addresses (`direct`), a third faster than with the pointers of
+ctypes; on Windows with 32 bits they go through pypdfium2's own functions,
+with the same result. The boxes of a page are asked for in one go (`boxes`),
+and its text objects once (`texts`: far fewer than the characters). Asked with `quality={}`, it also returns the text checks,
 which batch puts in papers.csv instead of opening the PDF again. The
 shared Line objects are not changed after `page_lines`, so sharing
 them does not change the output. The readers open the PDF with
@@ -82,7 +86,8 @@ widths come from the fonts of the page (`joined_tables`). A character
 without a value is told by its code; one given as its first letter by the
 right edge of its box, which is the width of a glyph that ends in i or l;
 an f at the end hangs over, so there the widest glyph that fits is taken
-(`joined_letters`). The letters then share the box (`one_by_one`).
+(`joined_letters`). In text turned by a right angle, as in tables printed
+sideways, the edge that the text runs to counts. The letters then share the box (`one_by_one`).
 
 `src/pdf_shapes.py`: signs by their shape, for what the tables of
 `pdf_signs.py` do not say (`SignShapes`, after them in `PdfDoc.signs`). A
@@ -103,7 +108,9 @@ Two kinds of characters are judged so:
 A character that looks like the sign stays what it is (`ALIKE`: a letter x, a
 bullet "▸", an en dash, a raised "⁺"). To save time, a character with a value
 is only drawn where a sign can stand (`PLACE`), and not in a font whose
-letters have shown that it is one of text (`note_letters`). Turned
+letters have shown that it is one of text (`note_letters`: some letters
+of each page, and the `NEAR`, 60, characters on each side of one that would
+be drawn). Turned
 characters are not judged.
 
 "=" has the glyph number 32 in the fonts that give glyph numbers. After a

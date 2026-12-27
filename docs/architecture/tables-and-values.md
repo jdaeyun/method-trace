@@ -90,7 +90,9 @@ of the text and tables.
     (`cut_at_wide_spaces`): at least `WIDE_SPACE` (0.35) heights and
     `WIDER_SPACE` (1.5) x the table's usual space between words (at most
     `WORD_SPACE`, 0.3 heights), but not after a bullet or the number of a
-    list, nor inside a value ("41 ( 8.2%)", "= 0.05"). Notes under the
+    list, nor inside a value ("41 ( 8.2%)", "= 0.05"). A part with no
+    column under it stays with the words before it ("North wood" and
+    "n (%)", wider than its column). Notes under the
     table are not cut. Whatever the
     space, a piece is also cut where the form of the numbers says that a
     cell ends (`number_ends`): after a whole value (a number with its
@@ -159,7 +161,11 @@ of the text and tables.
     XML does not have). Header = rows above the first rule across >= 70%
     of the table with pieces in >= 2 columns above it, unless more
     lines lie above it than below it and more than `HEADER_LINES` (3):
-    then it is the rule under the table, and the header has none. A rule
+    then it is the rule under the table, and the header has none. Pieces in
+    one column are enough when a label with nothing but values beside it, or
+    alone, follows the rule (`only_values`: "Middle height" / "% (n)" over
+    "Trees"); not a title over several columns with a full rule under the
+    next row too. A rule
     over all columns but the first is under a heading over them, not
     under the header, when a full rule lies one or two lines
     (`HEADER_STEP`) further down, or up to four when a shorter rule lies
@@ -256,6 +262,21 @@ of the text and tables.
     cells about as often as in one, and side by side nearly always. Nor is
     an estimate outside its interval taken as a sign of a reading error:
     in the development papers it was printed so nearly every time.
+    Two steps then cut rows that hold two or more. `full_lines`, with three
+    columns or more: each line with a text in every column starts a row, but
+    not when two or more of its texts go on from the line above, nor when no
+    first word had room on the line above. In a table of up to four
+    columns (`FEW_COLUMNS`) the cells of one row often hold several lines, so
+    two thirds of the lines must be full, or two full lines have a value. `short_labels`: in the first
+    column, a line that starts with a capital (not with an abbreviation) and
+    whose first word had room on the line above is a label of its own
+    ("Kind" over "Oak | 12"); the other cells go to the label at their
+    height. Not after an open word ("Kinds of"), nor when it would cut a
+    text of another column or a value from its bracket.
+    Tried and left out: the same for labels that start with a digit or a
+    sign, only on one baseline, or after a colon; joining a label that the
+    width of the column cut in two (14 forms: no gain, or more tables
+    worse); and joining a first column that is nearly empty with the second.
     Tried and left out: the distance alone as the sign (lines nearer than
     the rows are to each other): as many tables worse as better.
     The text of a cell has no empty line. So a row is cut where a column
@@ -364,8 +385,11 @@ of the text and tables.
     column when both hold values, no heading of its row or below names the
     next one, and the headings above stand over both or neither
     (`interval_columns`).
-    Tried and left out: a heading in the middle of columns without any
-    heading; every heading over the next column of values without one; a
+    Tried and left out: a heading over the middle one of three or five
+    columns as the heading of all (as often it belongs to that column alone);
+    a heading over two columns with no headings under it, by the
+    middle of their values (one table better, one worse); a heading in the
+    middle of columns without any heading; every heading over the next column of values without one; a
     heading alone in the first column over a full rule in any line but the
     first (the XML has it over one column as often as over all); two headings or more over a
     rule that reaches the first column; and leaving out lines of the
@@ -528,10 +552,16 @@ of the text and tables.
     the first column (`two_labels`). And a heading that has one column in
     the tags and more in the grid takes those of the grid, when the tags
     have nothing else there (`spans_from_grid`; not over the labels and
-    only a part of the columns, and only when both have as many columns). A span in the tags is kept. Then
+    only a part of the columns, and only when both have as many columns). A
+    span in the tags is kept, unless the headings of the row lie over each
+    other, or a heading over several columns starts over the labels: such a
+    row takes the columns of the grid (`places_from_grid`), when each heading
+    has one place there and none lies over another. Then
     `table_grid.tagged_header`: headings of one row that lie over each
     other are set side by side, and the row under a heading over several
-    columns is a header row too when it holds no values. Development
+    columns is a header row too when it holds no values. While the first
+    column has no heading, so is a row that has no label either, or one with a
+    text in every column under a heading over several. Development
     PDFs: cells and their headings much closer to the XML for tagged
     PDFs; untagged PDFs unchanged. The tags also keep in a captioned
     table the lines that look like running text (pdf.md).

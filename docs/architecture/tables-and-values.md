@@ -21,7 +21,9 @@ of the text and tables.
     unless a row has a text in each (also in the second row of a label
     over two), a label stands beside several rows,
     the second column has a heading of its own or mostly values, or no
-    column follows. `label_cells` adds the
+    column follows. Ages ("18-44") look like values: with two names or
+    more among them and cells right of nearly all of them they are labels
+    (`labels_with_ages`). `label_cells` adds the
     column heading (header cells over the column, top to bottom,
     " / ") and the row label (first column), for XML and PDF alike. A
     row with cells in two or more other columns but none in the first
@@ -213,7 +215,8 @@ of the text and tables.
     row_span): here the label is the core and the rows lie around it
     ("Sex" halfway between "Male | 21" and "Female | 22"). Used when
     `tall_cells` finds nothing and at most `LEFT_LABELS` (30%) of the rows
-    do not fit; the label moves to the first of its rows.
+    do not fit, and a label lies between two rows, or every label has
+    three rows or five; the label moves to the first of its rows.
     Where neither finds a table of such labels, single ones are looked at
     (`off_line_cells`): the lines of a tall label beside rows of values
     ("Nutritional qual-" / "ity" / "indicators") come into the rows they
@@ -328,18 +331,25 @@ of the text and tables.
     both lines, so there only a heading alone over it counts, in the
     middle of the other columns. In the middle of the whole table it
     stands over all columns (`over_table`: the only heading of its line,
-    at most `CORE` heights off the middle).
+    at most `CORE` heights off the middle). So does the only heading of the
+    table's first line at the left edge, when a full rule separates it
+    from the headings of the columns.
     A piece at most a space (`WORD_SPACE`) right of a heading over several
     columns, and within them, is the rest of that heading
     (`rest_of_heading`: "servings", a raised letter, "/week)").
+    Where a line of the header names only columns that the line after it
+    does not ("Variable" and "p", set in the middle of the header, between
+    "Age group" and "0-5 | 6-11 | 12-17"), a heading of the line before
+    stands over all the columns of the line after, up to these, when it is
+    in their middle (`over_the_rest`), also over an odd number of them.
     A heading "95% CI" or "confidence interval" also stands over the next
     column when both hold values, no heading of its row or below names the
     next one, and the headings above stand over both or neither
     (`interval_columns`).
     Tried and left out: a heading in the middle of columns without any
     heading; every heading over the next column of values without one; a
-    heading alone in the first column over a full rule (the XML has it
-    over one column as often as over all); two headings or more over a
+    heading alone in the first column over a full rule in any line but the
+    first (the XML has it over one column as often as over all); two headings or more over a
     rule that reaches the first column; and leaving out lines of the
     header less than 0.8 heights below a heading.
     Tried and left out: a single heading at the left edge of all columns
@@ -372,7 +382,16 @@ of the text and tables.
       the rule under the header).
     - `is_header_row`: the row under the header is a header row too when
       it has no values but values under it in more than half of its
-      columns ("n | %" under "Men | Women", with a full rule between).
+      columns ("n | %" under "Men | Women", with a full rule between). A
+      row without a label that names the same things twice is one too, also
+      when they look like values ("χ2 | df | χ2 | df"). "Yes (n (%))" is
+      no value. Asked again when the rows of the body are complete
+      (`more_header_rows`): only then is "Control group" over "(n = 24)"
+      one row with the headings beside it.
+    - `rest_of_headings`: the first row under the header is the last line
+      of its headings when it has no label, the next row has one, and each
+      of its cells starts with a small letter or is a bracket alone ("the
+      visit" under "Reason for").
       Sizes of groups ("(n = 45)") are no values here, nor, in a table of
       three columns or more and while half of the columns have no heading yet,
       texts that start with a letter ("L1", "χ2").
@@ -428,8 +447,15 @@ of the text and tables.
     or a next line in small letters (not in a table whose labels begin
     so; not "n (%)", "mean", "yes" and the like, `SMALL_ROW`; not a footnote, "a Studies are ..."); or an
     indented line nearer to the one above than the rows are to each
-    other, with no indented row after it. Joining by the distance alone
+    other, with no indented row after it. Two rows with cells beside both
+    labels are joined when the second label is the number of a reference
+    ("[12]" under "Smith et al.") and its row has fewer cells. A bracket
+    alone also goes on with a label half a line above the values that it
+    stands beside. Joining by the distance alone
     was tried and left out (it joined group rows to their first row).
+    `wrapped_cells`: a row with a label goes on with the row above when it
+    has fewer cells and all its texts but the label go on with those above
+    them ("alba | maceration" under "Salix | Decoction or").
     The pieces of
     a cell are joined line by line, each line left to right (a capital
     or a superscript raises a piece's top a little). Also tried and
@@ -462,7 +488,17 @@ of the text and tables.
     nearest when it lies between two), unless the ranges overlap each
     other (then the tags' order is kept). This mends rows tagged
     without their empty cells or without the span of a heading over
-    several columns, which would shift cells to the left. Then
+    several columns, which would shift cells to the left. A text left of
+    all these columns is a label: the rows with the most cells have none.
+    The grid from positions helps where the tags fall short. It is used
+    in place of the tags when all its headings (two or more) stand above
+    the first tagged line (`untagged_head`; not for a table that may go on
+    from the page before, since repeated headings often have no tag and
+    come from the first part), or when the tags put two cells of a row in
+    the first column (`two_labels`). And a heading that has one column in
+    the tags and more in the grid takes those of the grid, when the tags
+    have nothing else there (`spans_from_grid`; not over the labels and
+    only a part of the columns). A span in the tags is kept. Then
     `table_grid.tagged_header`: headings of one row that lie over each
     other are set side by side, and the row under a heading over several
     columns is a header row too when it holds no values. Development

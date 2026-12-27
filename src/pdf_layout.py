@@ -1544,12 +1544,18 @@ def same_tagged_table(taken, line, tag_ids):
     return share(taken, best) >= TAG_COVER and share([line], best) >= TAG_COVER
 
 
-def cells_from_tags(lines, tables, mcid_of, grid=None):
+def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
     """Cells of a table from a tagged table (tagged_tables) that holds
     TAG_COVER of the letters of its lines, or None. Each cell's text: its
     characters in the order of the lines, lines joined with a space. A
     row is a header row when it is in THead, or (no THead) when it is
-    the first row and all its cells are TH."""
+    the first row and all its cells are TH. grid: the cells rebuilt from
+    positions. They are the better ones (None is returned) when the tags
+    put two cells of a row in the first column or leave out the headings
+    (untagged_head; not asked when the table may be a later part of one
+    (later): repeated headings are often not tagged and come from the
+    first part). They also show which headings stand over several columns
+    when the tags do not (spans_from_grid)."""
     try:
         from .table_grid import tagged_header
     except ImportError:
@@ -1559,7 +1565,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
         return None
     # of the tables that cover the lines, the one with the most letters: a
     # heading row tagged as a table of its own covers all lines up to its end
-    best, most, best_end = None, 0, len(lines)
+    best, most, best_end, inside_best = None, 0, len(lines), []
     for cells in tables:
         ids = set().union(*(c["mcids"] for c in cells))
         inside = [0] * len(lines)
@@ -1571,7 +1577,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
         while end > 0 and inside[end - 1] < TAG_OUT * max(count[end - 1], 1):
             end -= 1    # the notes under the table have no tag of it
         if sum(inside) > most and sum(inside[:end]) >= TAG_COVER * sum(count[:end]):
-            best, most, best_end = cells, sum(inside), end
+            best, most, best_end, inside_best = cells, sum(inside), end, inside
     if best is None or len({c["row"] for c in best}) < 2:
         return None
     owner = {}
@@ -1661,6 +1667,9 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
                     hit = keys[s:s + c["col_span"]]
             if hit:
                 place[n] = (hit[0], hit[-1] - hit[0] + 1)
+            elif b < spans[0][1][0] and spans[0][0] > 1:
+                # left of all: a label, when the rows with the most cells have none
+                place[n] = (spans[0][0] - 1, 1)
             else:  # between columns: the nearest
                 place[n] = (min(spans, key=lambda s: max(s[1][0] - b, a - s[1][1]))[0], 1)
     out = []
@@ -1669,6 +1678,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
         out.append(dict(row=renum[c["row"]], col=col, col_span=span,
                         row_span=c["row_span"], role="header" if renum[c["row"]] in head else "body",
                         text=join_lines(texts.get(n, []))))
+    single = {id(o) for o, (_, c) in zip(out, cells) if c["col_span"] == 1}
     width = max((c["col"] + c["col_span"] - 1 for c in out), default=1)
     # the last rows, one cell each, from one that starts as a note does:
     # notes that were tagged as rows
@@ -1685,7 +1695,53 @@ def cells_from_tags(lines, tables, mcid_of, grid=None):
             dict(alone[r][0], col=1, col_span=width, row_span=1, role="note") for r in range(first, len(rows) + 1)]
     out += [dict(row=len(rows) + k, col=1, col_span=width, row_span=1, role="note", text=ln.text)
             for k, ln in enumerate((ln for ln in lines[best_end:] if ln.text), 1)]
+    if grid and (not later and untagged_head(lines, inside_best, grid) or two_labels(out)):
+        return None     # the grid from the positions is the better one
+    if grid:
+        spans_from_grid(out, grid, single)
     return tagged_header(out)
+
+
+def two_labels(cells):
+    """Whether a body row has two cells in the first column."""
+    at = Counter(c["row"] for c in cells if c["col"] == 1 and c["role"] == "body" and c["text"].strip())
+    return any(n > 1 for n in at.values())
+
+
+def untagged_head(lines, inside, grid):
+    """Whether the tags leave out the headings: the first lines of the
+    table have no letter in them, and all headings of the grid rebuilt
+    from positions (two or more) are in these lines. inside: the number
+    of tagged letters of each line."""
+    def norm(text):
+        return re.sub(r"\W+", "", text).lower()
+    first = next((k for k, n in enumerate(inside) if n), len(lines))
+    above = norm("".join(ln.text for ln in lines[:first]))
+    heads = [norm(c["text"]) for c in grid if c["role"] == "header" and norm(c["text"])]
+    return len(heads) >= 2 and all(head in above for head in heads)
+
+
+def spans_from_grid(cells, grid, single):
+    """Headings over several columns that the tags give one column
+    (single: the id of each such cell). A heading that stands over
+    several columns of values, its own among them, in the grid rebuilt
+    from positions does here too, when the tags have nothing else there
+    in its row. So does a heading over the whole grid. Changes the
+    cells."""
+    def norm(text):
+        return re.sub(r"\W+", "", text).lower()
+
+    def columns(c):
+        return set(range(c["col"], c["col"] + c["col_span"]))
+    width = max(sum((g["col"], g["col_span"])) for g in grid) - 1
+    heads = [g for g in grid if g["role"] == "header" and (g["col"] > 1 or g["col_span"] == width)]
+    for c in [c for c in cells if id(c) in single and c["role"] == "header" and c["text"].strip()]:
+        wide = [g for g in heads if g["col_span"] > c["col_span"] and c["col"] in columns(g)
+                and norm(g["text"]) == norm(c["text"])]
+        beside = [o for o in cells if o is not c and o["row"] == c["row"]]
+        if len(wide) == 1 and not any(o["text"].strip() and columns(o) & columns(wide[0]) for o in beside):
+            c["col"], c["col_span"] = wide[0]["col"], wide[0]["col_span"]
+            cells[:] = [o for o in cells if o["text"].strip() or o["row"] != c["row"] or not columns(o) & columns(c)]
 
 
 def inside(line, box):
@@ -2358,11 +2414,14 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             fl["lines"].extend(lines[k].text for k in within)
             taken.update(within)
     if (captionless or continuation) and body and page_number > 1:
-        ruled = ruled_tables(page, lines, body, taken, repeated, textpage, page_rules, page_fills)
-        if ruled and tagged:
-            read_tags()
-            ruled = [(ks, (cells_from_tags([lines[k] for k in ks], tags, mcid_of, cells)
-                           if tags else None) or cells) for ks, cells in ruled]
+        def with_tags(ks, cells):
+            """The cells of a table that may go on from the page before:
+            from its tags when they hold it, else as they are."""
+            if tagged:
+                read_tags()
+            return (cells_from_tags([lines[k] for k in ks], tags, mcid_of, cells, True) if tags else None) or cells
+        ruled = [(ks, with_tags(ks, cells)) for ks, cells in
+                 ruled_tables(page, lines, body, taken, repeated, textpage, page_rules, page_fills)]
         bare = [fl for fl in tables if not is_grid(fl["cells"])]
         if len(bare) == 1 and len(ruled) == 1:
             # one caption without a table and one table without a caption
@@ -2391,10 +2450,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             ks = small_block(lines, float("inf"), taken, body, repeated, is_heading_text)
             cells = block_grid([lines[k] for k in ks], page_rules, textpage, page_fills)
             if is_grid(cells):
-                if tagged:
-                    read_tags()
-                    cells = (cells_from_tags([lines[k] for k in ks], tags, mcid_of, cells)
-                             if tags else None) or cells
+                cells = with_tags(ks, cells)
                 floats.insert(0, {"kind": "table", "label": None, "caption": "",
                                   "lines": [lines[k].text for k in ks], "cells": cells,
                                   "top": max(lines[k].top for k in ks),

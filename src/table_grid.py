@@ -143,7 +143,8 @@ ROW_NUMBER = re.compile(r"\(?([ivx]+|\d+|[a-z])[.)]|\d+")
 # A heading over the two limits of an interval
 INTERVAL = re.compile(r"\bCIs?\b|\bconfidence interval", re.I)
 # A value with more behind it ("5 (3-6) cm", "1 (ref)", "n=15/45"), or yes/no
-VALUE_START = re.compile(r"\W?\d[\d.,]*%?\s*\(|(yes|no)\b(?!\.|\s*\(?(?:n|no\.?)\s*=)|n\s*=\s*\d+/", re.I)
+# (not the heading "Yes (n (%))")
+VALUE_START = re.compile(r"\W?\d[\d.,]*%?\s*\(|(yes|no)\b(?!\.|\s*\(?(?:n|no\.?)\s*=|\s*\(n\b)|n\s*=\s*\d+/", re.I)
 # a value that goes on with the one above it: "(0.89-1.10)", "\u00b1 0.17", "2.4)"
 GOES_ON_START = re.compile(r"[(\[\u00b1]|[\u2212-]?\s?\d[\d.,]*\s*[)\]]")
 # ... and a value that is not at its end: "82.30 \u00b1", "1.24 (1.13,"
@@ -187,8 +188,10 @@ LIST_MARK = re.compile(r"\W*|\(?(?:\d{1,2}|[a-z]|[ivx]+)[.)]")
 # the rest of a heading in the next line: "(n = 45)", "ratio", not "p"
 HEADING_GOES_ON = re.compile(r"[(\[]|[Nn]\s*=|(?!p\b)[a-z]{2,}")
 HEADING_GAP = 0.8    # ... at most this many heights below it
-# a row label that is a bracket only: "(IQR)" under "Age (years)" goes on with it
-BRACKET_LABEL = re.compile(r"\([^()]*\)?\W?")
+# a row label that is a bracket only: "(IQR)" under "Age (years)" goes on with it,
+# and so does the number of a reference, "[12]" under "Smith et al."
+CITED = r"\[[\d,; \u2013-]+\]\W?"
+BRACKET_LABEL = re.compile(r"\([^()]*\)?\W?|" + CITED)
 
 
 CORE_OFF = 0.6       # a heading at most this many heights off the middle of several columns stands over them
@@ -1170,8 +1173,9 @@ def centred_labels(rows, cols, size):
     the middle of several rows, without a rule that shows it ("Sex | 0.31"
     halfway between "Male | 21" and "Female | 22"). Here the label is the
     core, and the rows lie around it. The label moves to the first of its
-    rows. Only when nearly all rows fit such groups, and EVEN labels or
-    more stand between two rows."""
+    rows. Only when nearly all rows fit such groups, and a label stands
+    between two rows, or every label has three rows or five and stands
+    beside the middle one."""
     in_row = [{_span(p, cols)[0] for p in row if _span(p, cols)[1] == 1} for row in rows]
     count = {c: sum(c in own for own in in_row) for c in range(1, len(cols) + 1)}
     sub = {c for c, n in count.items() if c > 1 and n > count[1]}
@@ -1190,7 +1194,8 @@ def centred_labels(rows, cols, size):
     blocks = _centred_blocks(ys, [middle(k, False) for k in label], sorted(steps)[len(steps) // 2])
     even = sum((b - a) % 2 == 0 for _, a, b in blocks)
     left = len(ys) - sum(b - a for _, a, b in blocks) + len(label) - len(blocks)
-    if not even or left > LEFT_LABELS * len(under):
+    odd = all(b - a > 1 for _, a, b in blocks)
+    if not (even or odd) or left > LEFT_LABELS * len(under):
         return rows, {}
     out, tall = [list(row) for row in rows], {}
     for k, a, b in blocks:
@@ -1460,6 +1465,11 @@ def is_header_row(split, n, cols):
     def named_so(text):
         return (bare and NAME_WORD.search(text)
                 or len(cols) > 2 and (bare and LETTER_FIRST.match(text) or ONLY_N.fullmatch(text)))
+    names = [text for c, text in sorted(cells.items()) if c > 1]
+    k = len(names) // 2
+    if (1 not in at and k >= 2 and names == 2 * names[:k]
+            and all(LETTER_FIRST.match(text) for text in names)):
+        return True     # "\u03c72 | df | \u03c72 | df": names, though they look like values
     if (len(at) < 2 or any(is_value(text) and not named_so(text) for text in cells.values())
             or any(VALUE_START.match(text) for text in others)
             or numbered(row, cols)):
@@ -1501,10 +1511,31 @@ def header_rows(split, cols, rules, size):
         split = ([(True, [p for line in lines[:k] for p in line])] + [(False, line) for line in lines[k:]]
                  + [s for s in split if not s[0]])
     n = sum(is_head for is_head, _ in split)
+    if 0 < n < len(split) - 1 and rest_of_headings(split[n][1], split[n + 1][1], cols):
+        split = split[:n] + [(True, split[n][1])] + split[n + 1:]
+    return more_header_rows(split, cols), taken
+
+
+def rest_of_headings(row, after, cols):
+    """Whether the first row under the header is the last line of its
+    headings ("or n (%)" under "Median (IQR)"): no label, and each cell
+    starts with a small letter or is a bracket alone. The row after it
+    has a label."""
+    texts = [p["text"].strip() for p in row]
+    return (all(_span(p, cols)[0] > 1 for p in row) and any(_span(p, cols)[0] == 1 for p in after)
+            and all(not is_value(text) and (BRACKET_LABEL.fullmatch(text)
+                                            or text[:1] not in "([" and HEADING_GOES_ON.match(text))
+                    for text in texts))
+
+
+def more_header_rows(split, cols):
+    """split with the rows under the header that belong to it
+    (is_header_row) made header rows."""
+    n = sum(is_head for is_head, _ in split)
     while 0 < n < min(HEADER_ROWS, len(split) - 1) and is_header_row(split, n, cols):
         split = split[:n] + [(True, split[n][1])] + split[n + 1:]
         n += 1
-    return split, taken
+    return split
 
 
 def _text(cell, size):
@@ -1526,7 +1557,8 @@ def _goes_on(a, b, small, cell=False):
 
 def wrapped_labels(rows, cols, size):
     """The body rows, with a label over several lines joined. Of two rows
-    one of which has nothing but a label, the second goes on the first
+    one of which has nothing but a label (or the second is a number of a
+    reference beside further lines of the first), the second goes on the first
     when a bracket is open, the first ends in a comma, a hyphen or a word
     such as "of" (OPEN_LABEL), or the second starts with a small letter
     (not in a table whose labels do so); or when it is indented, nearer
@@ -1537,6 +1569,9 @@ def wrapped_labels(rows, cols, size):
 
     def edge(label):
         return min(p["left"] for p in label)
+
+    def columns(row):
+        return {_span(p, cols)[0] for p in row}
     found = []
     for row in rows:
         label = [p for p in row if _span(p, cols)[0] == 1]
@@ -1562,9 +1597,11 @@ def wrapped_labels(rows, cols, size):
     out, rest = [list(rows[0])], found[0]["rest"]      # rest: the row so far has other cells
     for k in range(1, len(rows)):
         a, b = found[k - 1], found[k]
-        if (a["label"] and b["label"] and not (rest and b["rest"])
+        apart_from = rest and b["rest"] and not (re.fullmatch(CITED, b["text"]) and columns(rows[k]) < columns(out[-1]))
+        if (a["label"] and b["label"] and not apart_from
                 and a["low"] - b["top"] <= NEXT_LINE * size
-                and (_goes_on(a["text"], b["text"], small, rest) or (rest and under(k)))):
+                and (_goes_on(a["text"], b["text"], small, rest or a["low"] - b["top"] <= HALF_LINE * size)
+                     or (rest and under(k)))):
             out[-1] += rows[k]
             rest = rest or b["rest"]
         else:
@@ -1580,7 +1617,9 @@ def wrapped_cells(rows, cols, size):
     elsewhere ("16" / "(29.6)"), or, in a row without a label, the rest
     of a text: the text above is open (OPEN_LABEL), it starts with a
     small letter or a bracket, or its row is nearer to the row above than
-    rows with a label are to each other."""
+    rows with a label are to each other. A row with a label goes on too
+    when it has fewer cells and all of them, the label aside, are texts
+    that go on ("maceration" under "Decoction or")."""
     def cells(row):
         found = {}
         for p in sorted(row, key=lambda p: -p["top"]):
@@ -1602,6 +1641,10 @@ def wrapped_cells(rows, cols, size):
         texts = [not is_value(a) and not is_value(b) for _, a, b in pairs]
         goes_on = [bool(OPEN_LABEL.search(a) or NEXT_WORDS.match(b) or b[:1] in "([") for _, a, b in pairs]
         close = near is not None and gap <= near and 1 in above
+        if (pairs and len(pairs) == len(here) - 1 and len(here) < len(above)
+                and gap < WRAP_GAP * size and all(texts) and all(goes_on)):
+            out[-1] = out[-1] + rows[k]
+            continue
         if (pairs and gap < WRAP_GAP * size
                 and not any(SMALL_ROW.match(b) for _, _, b in pairs)
                 and (all(rest) or (1 not in here and all(
@@ -2124,15 +2167,50 @@ def rest_of_heading(line, spans, size):
     return found
 
 
-def over_table(line, below, left, right, rules, size):
+def over_the_rest(line, below, cols, now, size):
+    """{id(heading): (first column, number of columns)} for the headings
+    of a line, when the next line of the header names only columns that
+    neither this line nor the one after names ("Variable" and "p", set in
+    the middle of the header, between "Age group" and "0-5 | 6-11 |
+    12-17"). A heading of the upper line then stands over the columns of
+    the lower one, up to these, when it is in their middle. below: the
+    lines of the header under this one; now: {id(heading): (first column,
+    number of columns)} so far."""
+    if len(below) < 2:
+        return {}
+
+    def columns(row):
+        return {k for p in row for k in range(_span(p, cols)[0], sum(_span(p, cols)))}
+    named = columns(below[1])
+    if columns(below[0]) & named:
+        return {}
+    _, left, right = _names(below[1:2], cols)
+    found = {}
+    for p in line:
+        a = b = _span(p, cols)[0]
+        if a not in named:
+            continue
+        while a - 1 in named and a > 2:
+            a -= 1
+        while b + 1 in named:
+            b += 1
+        if (b > a and sum(a <= now[id(q)][0] <= b for q in line) == 1
+                and abs(p["left"] + p["right"] - left(a) - right(b)) / 2 <= max(size, 0.1 * (right(b) - left(a)))):
+            found[id(p)] = a, b - a + 1
+    return found
+
+
+def over_table(line, below, left, right, rules, size, first=False):
     """Whether the one heading of a line stands over the whole table: in
-    the middle between its edges left and right, with a rule over the
-    table under it and other headings under the rule. below: the next
-    line of the header; rules: (y, share of the table's width)."""
+    the middle between its edges left and right, or at the left edge in
+    the first line of the table (first), with a rule over the table under
+    it and other headings under the rule. below: the next line of the
+    header; rules: (y, share of the table's width)."""
     if len(line) != 1 or not below:
         return False
     p, floor = line[0], max(q["top"] for q in below)
-    return (abs(p["left"] + p["right"] - left - right) / 2 <= CORE * size
+    return ((abs(p["left"] + p["right"] - left - right) / 2 <= CORE * size
+             or first and abs(p["left"] - left) <= CORE * size)
             and any(r[1] >= FULL_RULE and floor - OVERLAP * size <= r[0] <= p["bottom"] + OVERLAP * size
                     for r in rules))
 
@@ -2235,7 +2313,9 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
     if not tall:
         body = off_line_cells(body, cols, size)
     body = open_numbers(labels_over_rows(body, cols, size), cols, size)
-    split = [(True, row) for head, row in split if head] + [(False, row) for row in body]
+    # again, now that the lines of a row are together
+    split = more_header_rows([(True, row) for head, row in split if head] + [(False, row) for row in body], cols)
+    body = [row for head, row in split if not head]
     cells, cores = [], column_cores(body, cols)
     for r, (is_header, row) in enumerate(split, 1):
         spans = {}
@@ -2269,8 +2349,10 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
             under_it = head_lines[n + 1:] + lower_lines
             spans.update(headings_on_rule(line, under_it, cols, spans, given[1], size))
             spans.update(shared_spans(line, under_it, cols, spans, size))
+            spans.update(over_the_rest(line, under_it, cols, spans, size))
             spans.update(rest_of_heading(line, spans, size))
-            if over_table(line, under_it[:1] and under_it[0], table_left, table_right, drawn, size):
+            if over_table(line, under_it[:1] and under_it[0], table_left, table_right, drawn, size,
+                          first=r == 1 and n == 0):
                 spans[id(line[0])] = 1, len(cols)
         by_cell = {}
         for p in row:
@@ -2390,18 +2472,28 @@ def join_indent(cells):
     in the second under an empty first one, as many XML tables write it.
     The page shows one column of labels. Not when a row has a text in each
     of the two, a cell of the first column stands beside several rows, the
-    second has a heading of its own or mostly values, or no column follows.
+    second has a heading of its own or mostly values (ages, "18-44", do if
+    names stand among them and cells right of nearly all), or no column follows.
     Again for a deeper indent."""
     while True:
         first, second = ([c for c in cells if c["col"] == k] for k in (1, 2))
         beside = {r for c in first if c["col_span"] == 1 for r in range(c["row"], c["row"] + c["row_span"])}
         if (not first or not second or any(c["role"] == "header" for c in second)
                 or any(r in beside for c in second for r in range(c["row"], c["row"] + c["row_span"]))
-                or 2 * sum(is_value(c["text"]) for c in second) > len(second)
+                or 2 * sum(is_value(c["text"]) for c in second) > len(second) and not labels_with_ages(second, cells)
                 or not any(c["col"] > 2 for c in cells)):
             return cells
         cells = [dict(c, col=c["col"] - 1) if c["col"] > 1 else dict(c, col_span=max(1, c["col_span"] - 1))
                  for c in cells]
+
+
+def labels_with_ages(second, cells):
+    """Whether the cells of the second column are labels though most look
+    like values: two or more are names, and nearly all have a cell right
+    of them."""
+    more = {c["row"] for c in cells if c["col"] > 2}
+    return (sum(not is_value(c["text"]) for c in second) >= 2
+            and sum(c["row"] in more for c in second) >= 0.8 * len(second))
 
 
 def label_cells(cells):

@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from errors import MethodTraceError  # noqa: E402
 from table_grid import (build, centred_labels, centred_rows, continue_table,  # noqa: E402
-                        pitched_rows)
+                        is_value, pitched_rows)
 
 checks = []
 
@@ -3006,6 +3006,314 @@ _values = [_rows[0], [(1, "Sex")], [(2, "21"), (3, "31")]]
 check("... but not a value", _labels(_values, 3) == [""], _labels(_values, 3))
 _groups = [_rows[0], [(1, "Sex"), (2, "Male"), (3, "31")], [(2, "Female"), (3, "33")]]
 check("... nor under a label with cells of its own beside it", _labels(_groups, 3) == ["Sex", "Sex"], _labels(_groups, 3))
+
+# Column headings and row labels (December 2026). In these tables every text is made up
+def placed(cells, *texts):
+    """{text: (row, column, heading, row label)} of the body cells with these texts."""
+    return {c["text"]: (c["row"], c["col"], c["header"], c["row_label"]) for c in cells if c["role"] == "body" and c["text"] in texts}
+
+
+def heading_rows(cells):
+    """The texts of each header row, from the left."""
+    rows = {}
+    for c in sorted((c for c in cells if c["role"] == "header"), key=lambda c: (c["row"], c["col"])):
+        rows.setdefault(c["row"], []).append(c["text"])
+    return [rows[r] for r in sorted(rows)]
+
+
+# ... a line of headings of the other columns between the two others
+def halfway(between=694, over=(("Age of the guest", 208),), lower=(("5-8", 200), ("9-12", 260), ("13-16", 320)), side=(("Hall", 50), ("Trend", 380))):
+    """Headings of the four columns of values: a line at 700, the lower one at 688, and one between."""
+    line = [piece(text, x, 700) for text, x in over] + [piece(text, x, between) for text, x in side] + [piece(text, x, 688) for text, x in lower]
+    line += [piece(text, x, 676 - 12 * k) for k in range(5) for text, x in ((f"Ward {k}", 50), *((f"{k + 1}{c}.5", 140 + 60 * c) for c in range(1, 5)))]
+    cells = build(line, rules=[(686, 1.0)])
+    return [next(c["header"] for c in cells if c["text"] == f"1{k}.5") for k in range(1, 5)]
+
+
+_got = halfway(over=(("Age of the guest", 236),))
+check("a heading stands over all the headings of the lower line, when a line between them names the other columns",
+      _got == ["Age of the guest / 5-8", "Age of the guest / 9-12", "Age of the guest / 13-16", "Trend"], _got)
+_got = halfway(over=(("Age", 264),), lower=(("5-8", 200), ("9-12", 260), ("13-16", 320)))
+check("... also a short one over the middle one of three", _got == ["Age / 5-8", "Age / 9-12", "Age / 13-16", "Trend"], _got)
+_got = halfway(over=(("Age", 264),), side=(("Hall", 50), ("Trend", 380), ("only", 264)))
+check("... not when the line between names one of them", _got == ["5-8", "Age only / 9-12", "13-16", "Trend"], _got)
+_got = halfway(over=(("Age", 264),), between=700)
+check("... not when they stand in the line of the heading", _got == ["5-8", "Age / 9-12", "13-16", "Trend"], _got)
+_got = halfway(over=(("Age", 324),))
+check("... nor one over the last of them", _got == ["5-8", "9-12", "Age / 13-16", "Trend"], _got)
+
+# ... the one heading of the first line at the left edge, over a rule across the table
+def first_line(text, x=50, y=700, rules=((697, 1.0), (680, 1.0)), above=()):
+    line = [*above, piece(text, x, y)] + [piece(name, at, 684) for name, at in (("Hall", 50), ("Tea", 150), ("Milk", 250))]
+    line += [piece(value, at, 668 - 12 * k) for k in range(5) for value, at in ((f"Ward {k}", 50), (f"1{k}.5", 150), (f"2{k}.5", 250))]
+    return next(c["header"] for c in build(line, rules=rules) if c["text"] == "20.5")
+
+
+_got = first_line("Guests of the year")
+check("one heading at the left edge over a rule across the table is the heading of all columns", _got == "Guests of the year / Milk", _got)
+_got = first_line("Guests of the year", rules=((680, 1.0),))
+check("... not without the rule", _got == "Milk", _got)
+_got = first_line("Hall", y=700, above=[piece("Drinks", 188, 712)], rules=((697, 1.0), (680, 1.0)))
+check("... nor in a later line", _got == "Drinks / Milk", _got)
+
+# ... the second header row over two lines, the first of which names one column
+_lines = [(712, ((190, "Women"), (396, "Men"))), (700, ((260, "Other group"),)),
+          (691, ((50, "Hall"), (150, "First group n = 14"), (260, "n = 24"), (350, "First group n = 21"), (460, "Other group n = 23")))]
+_lines += [(679 - 12 * k, ((50, f"Ward {k}"), (150, f"1{k}.5 (3, 4)"), (260, f"2{k}.5 (3, 4)"), (350, f"3{k}.5 (3, 4)"), (460, f"4{k}.5 (3, 4)"))) for k in range(5)]
+_got = placed(build([piece(text, x, y, size=6.5, char=3.5) for y, line in _lines for x, text in line], rules=[(y, 1.0) for y in (722, 710, 688, 676, 664, 652, 640, 628)]),
+              "22.5 (3, 4)", "42.5 (3, 4)")
+check("a header row whose lines are joined with the rows of the body is one too",
+      [v[2].split(" / ")[-1] for v in _got.values()] == ["Other group n = 24", "Other group n = 23"], _got)
+
+# ... names that look like values, once for each half of the table
+_halves = [("", "Men of the whole town, all ages", "", "Women of the whole town, all", ""), ("", "z2", "df", "z2", "df")] + [(f"Ward {k}", f"{k}.1", f"{k}2", f"{k}.3", f"{k}4") for k in range(1, 6)]
+_wide_names = [text for text in _halves[0] if text]
+_symbols = [tuple("\u03c72" if text == "z2" else text for text in row) for row in _halves]
+
+
+def built(rows, step=12, xs=(50, 200, 300, 400, 500, 600), rules=((697, 1.0),), **more):
+    return build([piece(text, x, 700 - step * n) for n, row in enumerate(rows) for text, x in zip(row, xs) if text], rules=rules, **more)
+
+
+_got = heading_rows(built(_symbols))
+check("a line that names the same things twice, without a label, is a header row", _got == [_wide_names, ["\u03c72", "df", "\u03c72", "df"]], _got)
+_got = heading_rows(built([_symbols[0], ("", "\u03c72", "df", "\u03c73", "df")] + _symbols[2:]))
+check("... not when the halves differ", _got == [_wide_names], _got)
+_got = heading_rows(built([_symbols[0], ("", "31", "42", "31", "42")] + _symbols[2:]))
+check("... nor numbers", _got == [_wide_names], _got)
+
+_asked = [("Hall", "Asked", ""), ("", "No (n (%))", "Yes (n (%))")] + [(f"Ward {k}", f"{k}1 (2{k})", f"{k}2 (3{k})") for k in range(1, 6)]
+_got = heading_rows(built(_asked))
+check("\"Yes (n (%))\" is a heading", _got == [["Hall", "Asked"], ["No (n (%))", "Yes (n (%))"]], _got)
+_got = heading_rows(built([_asked[0], ("", "No (12)", "Yes (13)")] + _asked[2:]))
+check("... \"Yes (13)\" is a value", _got == [["Hall", "Asked"]], _got)
+
+# ... the last line of the headings, under the rule, in a table of words
+def last_line(*row, after="Ward 1"):
+    rows = [("Hall", "Reason for", "Remark"), row, (after, "To read", "None")] + [(f"Ward {k}", "To meet others", "Asked twice") for k in range(2, 6)]
+    cells = grid(built(rows))
+    last = max(r for r, _ in cells)
+    return [cells[last, c]["header"] for c in (1, 2, 3)]
+
+
+_got = last_line("", "the visit", "")
+check("a line without a label that goes on with a heading belongs to the headings", _got == ["Hall", "Reason for / the visit", "Remark"], _got)
+_got = last_line("", "the visit", "(all)")
+check("... also with a bracket alone beside it", _got == ["Hall", "Reason for / the visit", "Remark / (all)"], _got)
+for _name, _row in (("one that starts with a capital", ("", "The visit", "")), ("one with words behind a bracket", ("", "the visit", "(all) halls")),
+                    ("one with a label", ("All", "the visit", ""))):
+    _got = last_line(*_row)
+    check(f"... not {_name}", _got == ["Hall", "Reason for", "Remark"], _got)
+_got = last_line("men", "the visit", "")
+check("... nor one with a label in small letters", _got == ["Hall", "Reason for", "Remark"], _got)
+_got = last_line("", "(12)", "(13)")
+check("... nor values in brackets", _got == ["Hall", "Reason for", "Remark"], _got)
+_got = last_line("", "the visit", "", after="")
+check("... nor one with another line without a label under it", _got == ["Hall", "Reason for", "Remark"], _got)
+
+# ... labels in the middle of three or five rows
+def in_the_middle(*sizes, label=lambda k: f"Hall {k}"):
+    """[(heading, row label) of the last column] of a table whose first column names blocks of these numbers of rows."""
+    rows = [("Hall", "Drink", "Cups")]
+    for k, size in enumerate(sizes, 1):
+        rows += [(label(k) if r == size // 2 else "", f"Drink {k}{r}", f"{k}{r}.5") for r in range(size)]
+    cells = built(rows)
+    return {c["text"]: c["row"] for c in cells if c["col"] == 1 and c["role"] == "body"}, {c["text"]: c["row_span"] for c in cells if c["col"] == 1 and c["role"] == "body"}
+
+
+_got = in_the_middle(3, 5, 3)
+check("labels beside the middle one of three or five rows stand for all of them",
+      _got == ({"Hall 1": 2, "Hall 2": 5, "Hall 3": 10}, {"Hall 1": 3, "Hall 2": 5, "Hall 3": 3}), _got)
+_got = in_the_middle(1, 3, 3)
+check("... not when the first row has a label of its own", _got[0].get("Hall 1") == 2 and _got[1]["Hall 2"] == 1, _got)
+
+_got = in_the_middle(3, 1, 3)
+check("... nor when a label has one row", _got[1] == {"Hall 1": 1, "Hall 2": 1, "Hall 3": 1}, _got)
+_got = in_the_middle(3, 3, 3, 2)
+check("... nor when a row is left over", _got[1] == {"Hall 1": 1, "Hall 2": 1, "Hall 3": 1, "Hall 4": 1}, _got)
+
+_got = in_the_middle(3, 3, 3, 1, label=lambda k: f"Hall {k}" if k < 4 else "")
+check("... nor when a row without a label follows", _got[1] == {"Hall 1": 1, "Hall 2": 1, "Hall 3": 1}, _got)
+
+# ... the number of a reference under a label, and a bracket half a line under one
+_cited = [("Study", "Year", "Note")] + [row for k in range(1, 6) for row in (
+    (f"Author {k} et al.", f"200{k}", f"All of hall {k} came."), (f"[{k}]", "", f"They came in week {k}."))]
+_got = [[text for _, text in sorted((c["col"], c["text"]) for c in built(_cited) if c["row"] == r)] for r in (2, 3)]
+check("the number of a reference goes on with the label above it, beside further lines of a cell",
+      _got == [[f"Author {k} et al. [{k}]", f"200{k}", f"All of hall {k} came. They came in week {k}."] for k in (1, 2)], _got)
+_numbers = [("Study", "Year", "Note")] + [(f"[{k}]", f"200{k}", f"Hall {k}") for k in range(1, 6)]
+_got = [c["row"] for c in built(_numbers, step=10) if c["col"] == 1 and c["role"] == "body"]
+check("... not a number with cells of its own in all columns", _got == [2, 3, 4, 5, 6], _got)
+_numbers = [_numbers[0]] + [row for k in range(1, 5) for row in ((f"Author {k}", f"200{k}", f"Hall {k}"), (f"[{k}]", f"201{k}", f"Ward {k}"))]
+_got = [c["row"] for c in built(_numbers, step=10) if c["col"] == 1 and c["role"] == "body"]
+check("... also under a name", _got == [2, 3, 4, 5, 6, 7, 8, 9], _got)
+from table_grid import wrapped_labels  # noqa: E402
+
+
+def label_rows(*rows):
+    """The texts of the rows after wrapped_labels: rows of (distance to the row above, texts), 8 points high."""
+    out, y = [], 700
+    for down, texts in rows:
+        y -= down
+        out.append([piece(text, x, y) for text, x in zip(texts, (50, 150, 250)) if text])
+    return [[p["text"] for p in row] for row in wrapped_labels(out, [(50, 140), (150, 240), (250, 340)], 8.0)]
+
+
+_after = [(16, ("Ward 1", "11", "12")), (16, ("Ward 2", "21", "22"))]
+_got = label_rows((0, ("Smith et al.", "2001", "Hall")), (10, ("[1]", "2002", "Ward")), *_after)
+check("... a number in the label's column is not joined with a full row above it", _got[1] == ["[1]", "2002", "Ward"], _got)
+_got = label_rows((0, ("Weight",)), (4.7, ("(all)", "61.5", "62.5")), *_after)
+check("a bracket beside values, half a line under a label, goes on with the label", _got[0] == ["Weight", "(all)", "61.5", "62.5"], _got)
+_got = label_rows((0, ("Weight",)), (10, ("(all)", "61.5", "62.5")), *_after)
+check("... not a full line under it", _got[:2] == [["Weight"], ["(all)", "61.5", "62.5"]], _got)
+
+# ... a row whose label and texts all go on
+_names = [("Plant", "Use", "Part")] + [row for k, (a, b) in enumerate((("Rosa", "canina"), ("Salix", "alba"), ("Malus", "domestica"), ("Tilia", "cordata"))) for row in (
+    (a, "Decoction or", f"Leaf {k}"), (b, "maceration", ""))]
+_got = [[text for _, text in sorted((c["col"], c["text"]) for c in built(_names) if c["row"] == r)] for r in (2, 3)]
+check("a row with a label goes on with the one above when all its texts do",
+      _got == [["Rosa canina", "Decoction or maceration", "Leaf 0"], ["Salix alba", "Decoction or maceration", "Leaf 1"]], _got)
+_own = [tuple({"maceration": "Maceration", "Decoction or": "Decoction"}.get(text, text) for text in row) for row in _names]
+_got = len({c["row"] for c in built(_own) if c["role"] == "body"})
+check("... not when one starts with a capital, and nothing above it asks for more", _got == 8, _got)
+_full = [row if row[2] else (*row[:2], "root") for row in _names]
+_got = len({c["row"] for c in built(_full) if c["role"] == "body"})
+check("... nor when all columns are filled again", _got == 8, _got)
+_new = [(*_names[0], "Season", "Yield")] + [(*row, *(("Summer", "") if row[2] else ("", "low"))) for row in _names[1:]]
+_got = len({c["row"] for c in built(_new) if c["role"] == "body"})
+check("... nor with a text under none", _got == 8, _got)
+_got = len({c["row"] for c in built(_names, step=20) if c["role"] == "body"})
+check("... nor from further below", _got == 8, _got)
+
+# ... an indent whose labels are mostly ages
+_ages = [[(1, "Item", 2), (3, "Group A"), (4, "Group B")], [(1, "Sex")], [(2, "Male"), (3, "31"), (4, "42")], [(2, "Female"), (3, "33"), (4, "44")], [(1, "Age")],
+         *([(2, f"{k}0-{k}9"), (3, f"5{k}"), (4, f"6{k}")] for k in range(2, 7))]
+_got = [c["col"] for c in join_indent(_grid(*_ages)) if c["text"] in ("Male", "20-29", "52")]
+check("an indent is no column though most labels in it are ages", _got == [1, 1, 2], _got)
+_got = [c["col"] for c in join_indent(_grid(*_ages[:2], *_ages[4:])) if c["text"] in ("20-29", "52")]
+check("... not when there are no names among them", _got == [2, 3], _got)
+_got = [c["col"] for c in join_indent(_grid(*_ages[:5], *([row[0]] for row in _ages[5:]))) if c["text"] in ("Male", "20-29")]
+check("... nor when most have no cell to the right", _got == [2, 2], _got)
+
+
+# ... tagged tables: what the tags leave out is taken from the positions
+def tagged_cells(rows, tags, cut=0, later=False, rules=((677, 1.0),)):
+    """cells_from_tags for rows of (x, text): tags gives (column, column
+    span, header) for each text; the first cut rows are not tagged. The
+    table rebuilt from positions is given too."""
+    lines, cells, pieces, mark = [], [], [], 0
+    for r, (row, tag) in enumerate(zip(rows, tags), 1):
+        for (x, text), (col, span, head) in zip(row, tag):
+            ln = text_line(text, x, 712 - 12 * r, 8)
+            number = -1 if r <= cut else mark
+            ln.chars = [(*ch[:5], mark) for ch in ln.chars]
+            lines.append(ln)
+            pieces.append(piece(text, x, 704 - 12 * r))
+            if r > cut:
+                cells.append(dict(row=r - cut, col=col, row_span=1, col_span=span, head=head, th=head, mcids={number}))
+            mark += 1
+    from_places = build(pieces, rules=rules)
+    return cells_from_tags(lines, [cells], list(range(mark)), from_places, later), from_places
+
+
+_over_two = [[(50, "Hall"), (238, "Drinks")], [(200, "Tea"), (300, "Milk")]] + [[(50, f"Ward {k}"), (200, f"{k}.1"), (300, f"{k}.5")] for k in range(1, 6)]
+_plain = [[(1, 1, True), (2, 1, True)], [(2, 1, True), (3, 1, True)]] + [[(1, 1, False), (2, 1, False), (3, 1, False)]] * 5
+_got = placed(tagged_cells(_over_two, _plain)[0], "3.1", "3.5")
+check("a heading whose tag has no span stands over the columns that it has on the page",
+      [v[2] for v in _got.values()] == ["Drinks / Tea", "Drinks / Milk"], _got)
+_wide_rows = [[(296, "Drinks")], [(50, "Hall"), (500, "Trend")], [(200, "Tea"), (300, "Milk"), (400, "Soup")]] + [
+    [(50, f"Ward {k}"), (200, f"{k}.1"), (300, f"{k}.5"), (400, f"{k}.7"), (500, f"{k}.9")] for k in range(1, 6)]
+for _span_of_tag, _columns_of_it in ((1, 3), (2, 2)):
+    _tags = [[(2, _span_of_tag, True)], [(1, 1, True), (5, 1, True)], [(c, 1, True) for c in (2, 3, 4)]] + [[(c, 1, False) for c in (1, 2, 3, 4, 5)]] * 5
+    _got = placed(tagged_cells(_wide_rows, _tags, rules=((665, 1.0),))[0], "3.1", "3.5", "3.7", "3.9")
+    check(f"... {'also over three' if _span_of_tag == 1 else 'but a span in the tag is kept'}",
+          sum("Drinks" in v[2] for v in _got.values()) == _columns_of_it, _got)
+_title = [[(50, "Guests of the year")], [(50, "Hall"), (200, "Tea"), (300, "Milk")]] + _over_two[2:]
+_title_tags = [[(1, 1, True)], [(1, 1, True), (2, 1, True), (3, 1, True)]] + _plain[2:]
+_got = placed(tagged_cells(_title, _title_tags, rules=((701 - 12, 1.0), (701 - 24, 1.0)))[0], "3.1", "3.5")
+check("... and one over the whole table", [v[2] for v in _got.values()] == ["Guests of the year / Tea", "Guests of the year / Milk"], _got)
+
+_simple = [[(50, "Hall"), (200, "Tea"), (300, "Milk")]] + [[(50, f"Ward {k}"), (200, f"{k}.1"), (300, f"{k}.5")] for k in range(1, 7)]
+_body_tags = [[(1, 1, True), (2, 1, True), (3, 1, True)]] + [[(1, 1, False), (2, 1, False), (3, 1, False)]] * 6
+_got, _places = tagged_cells(_simple, _body_tags, cut=1)
+check("a tagged table without its headings: the table from the positions is used (None)", _got is None and _places, _got)
+_got, _ = tagged_cells(_simple, _body_tags, cut=1, later=True)
+check("... not for a later part of a table", _got is not None and len({c["row"] for c in _got}) == 6, _got)
+_got, _ = tagged_cells(_simple, _body_tags)
+check("... nor when the headings are tagged", _got is not None and heading_rows(_got) == [["Hall", "Tea", "Milk"]], _got)
+
+_shifted = [[(1, 1, True), (2, 1, True)], *[[(1, 1, False), (1, 1, False)]] * 6]
+_got, _places = tagged_cells([row[:2] for row in _simple], _shifted)
+check("tags that put two cells of a row in the first column are not used", _got is None and _places, _got)
+
+# ... by hand: which spans are taken over
+from pdf_layout import spans_from_grid, untagged_head  # noqa: E402
+
+
+def spanned(tagged, places):
+    """[(column, columns, text)] of the header row tagged, each a (column, text) of one column, with the spans of places."""
+    cells = [cell(1, c, text, role="header") for c, text in tagged]
+    spans_from_grid(cells, [cell(1, c, text, role="header", span=n) for c, n, text in places] + [cell(2, 6, "7")], {id(c) for c in cells})
+    return [(c["col"], c["col_span"], c["text"]) for c in cells]
+
+
+for _name, _tagged_row, _places, _expected in (
+        ("a heading with a free column beside it takes both, the empty cell goes", [(1, "Hall"), (2, "Tea"), (3, "")], [(2, 2, "Tea")], [(1, 1, "Hall"), (2, 2, "Tea")]),
+        ("not when a heading stands there", [(1, "Hall"), (2, "Tea"), (3, "Milk")], [(2, 2, "Tea")], [(1, 1, "Hall"), (2, 1, "Tea"), (3, 1, "Milk")]),
+        ("not from another heading", [(1, "Hall"), (2, "Tea"), (3, "")], [(2, 2, "Milk")], [(1, 1, "Hall"), (2, 1, "Tea"), (3, 1, "")]),
+        ("not over the labels and a part of the columns", [(1, ""), (2, "Tea")], [(1, 2, "Tea")], [(1, 1, ""), (2, 1, "Tea")]),
+        ("over the labels and all columns", [(1, "Tea")], [(1, 6, "Tea")], [(1, 6, "Tea")])):
+    _got = spanned(_tagged_row, _places)
+    check(f"spans from the page: {_name}", _got == _expected, _got)
+_top = [text_line(text, 50, 700 - 12 * k, 8) for k, text in enumerate(("Hall Tea", "Ward 11"))]
+_got = [untagged_head(_top, inside, [cell(1, c, text, role="header") for c, text in enumerate(names, 1)])
+        for inside, names in (([0, 6], ("Hall", "Tea")), ([7, 6], ("Hall", "Tea")), ([0, 6], ("Hall", "Milk")), ([0, 6], ("Hall",)), ([0, 6], ()))]
+check("headings without a tag: two or more, all of them above the first line with a tag", _got == [True, False, False, False, False], _got)
+
+# ... a table that goes on on the next page, where the headings are printed again without a tag
+def on_two_pages(caption):
+    """The tables of a tagged PDF: a table on page 1, its next part on page 2."""
+    pages, trees = [], {}
+    for n in (0, 1):
+        page = [("text", 72, 740, 10, "We found many halls in the town. Table 1 lists them all.")] if n == 0 else []
+        page += [("text", 72, 712, 9, "Table 1. Made-up halls")] if n == 0 else [("text", 72, 712, 9, caption)] if caption else []
+        page += [("rect", 72, 704, 300, 0), ("rect", 72, 688, 300, 0)]
+        page += [marked(k, x, 692, text) if n == 0 else ("text", x, 692, 8, text) for k, (x, text) in enumerate(((72, "Hall"), (172, "Cups"), (272, "Guests")))]
+        tree = [[("TH", 0), ("TH", 1), ("TH", 2)]] if n == 0 else []
+        for k in range(1, 7):
+            m = 3 * k
+            page += [marked(m, 72, 688 - 12 * k, f"Ward {n}{k}"), marked(m + 1, 172, 688 - 12 * k, f"{k}{n}"), marked(m + 2, 272, 688 - 12 * k, f"{k}{n}5")]
+            tree.append([("TD", m), ("TD", m + 1), ("TD", m + 2)])
+        page += [("rect", 72, 610, 300, 0), ("text", 72, 560, 10, "The halls were small and the guests were many in this town."),
+                 ("text", 72, 546, 10, "We tell of each of them in turn in the sections below here.")]
+        pages.append(page)
+        trees[n] = [tree]
+    calls = []
+    keep = pdf_layout.cells_from_tags
+    pdf_layout.cells_from_tags = lambda *args: calls.append(keep(*args)) or calls[-1]
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf, found = Path(tmp) / "a.pdf", []
+            make_layout_pdf(pdf, pages, tables=trees)
+            extract_sentences(pdf, tables=found)
+    finally:
+        pdf_layout.cells_from_tags = keep
+    return found, [c is not None for c in calls]
+
+
+import pdf_layout  # noqa: E402
+_found, _used = on_two_pages("")
+_got = placed(_found[1]["cells"], "315") if len(_found) > 1 else _found
+check("the next part of a tagged table keeps its tags, with the headings of the first part",
+      _used == [True, True] and _got == {"315": (3, 3, "Guests", "Ward 13")}, (_used, _got))
+
+# ... the rows with the most cells have no label: a text left of them is the label
+_unlabelled = [[(50, "Hall"), (150, "Tea"), (250, "Milk"), (350, "Soup")]] + [
+    row for k in range(1, 5) for row in ([(50, f"Ward {k}"), (150, f"{k}.1")], [(150, f"{k}.2"), (250, f"{k}.3"), (350, f"{k}.4")])]
+_columns = [[(1, 1, False), (2, 1, False)], [(2, 1, False), (3, 1, False), (4, 1, False)]] * 4
+_got, _ = tagged_cells(_unlabelled[1:], _columns)
+_got = {c["text"]: c["col"] for c in _got or [] if c["text"] in ("Ward 2", "2.1", "2.2", "2.4")}
+check("in a tagged table, a text left of the columns is a label of its own column", _got == {"Ward 2": 1, "2.1": 2, "2.2": 2, "2.4": 4}, _got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -178,3 +178,5 @@ A reason says one of these, and what it rests on:
   a header row alone, so it had fewer columns than the grid. It now has a row
   of values with as many columns as the grid (or with another number, in the
   new check). The expected values are the same.
+- `test_cli.py: all modules import as a package`: behaviour: there is a new
+  module, `pdf_shapes`, and the check lists every module.

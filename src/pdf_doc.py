@@ -91,6 +91,7 @@ class PdfDoc:
         self.pdf = pdfium.PdfDocument(path)
         self._pages, self._textpages, self._lines, self._signs = {}, {}, {}, {}
         self._chars = {}
+        self._shapes = None    # pdf_shapes.SignShapes
         self._families = None  # pdf_signs.glyph_families of all pages, when a page needs them
         self._reader = None    # pypdf's view of the file, opened when a page needs it
         # a tagged PDF (its catalog says so) may mark page furniture as
@@ -118,17 +119,25 @@ class PdfDoc:
         return self._chars[n]
 
     def signs(self, n):
-        """pdf_signs.page_signs of page n: the signs pdfium could not read
-        but the PDF names. Empty if pypdf cannot read the file."""
+        """The signs of page n that pdfium could not read, or read as others:
+        those the PDF names (pdf_signs.page_signs; without them if pypdf
+        cannot read the file), then the rest by their shape
+        (pdf_shapes.SignShapes)."""
         if n not in self._signs:
             try:
-                from .pdf_signs import page_signs
+                from .pdf_shapes import SignShapes
+                from .pdf_signs import page_fonts, page_signs
             except ImportError:
-                from pdf_signs import page_signs
+                from pdf_shapes import SignShapes
+                from pdf_signs import page_fonts, page_signs
             if self.tagged:     # the marks need the objects of every character
                 self.chars(n).objects
-            self._signs[n] = page_signs(self.chars(n), lambda: self._font_tables(n),
-                                        self._glyph_families)
+            if self._shapes is None:
+                self._shapes = SignShapes(self, page_fonts)
+            chars = self.chars(n)
+            fonts = page_fonts(chars)
+            signs = page_signs(chars, fonts, lambda: self._font_tables(n), self._glyph_families)
+            self._signs[n] = {**signs, **self._shapes.on_page(n, fonts, signs)}
         return self._signs[n]
 
     def _glyph_families(self):

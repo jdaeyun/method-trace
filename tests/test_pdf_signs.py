@@ -176,7 +176,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the same characters of another font stay",
           "\u2032" not in "".join(read(pdf)) and "=" not in "".join(read(pdf)), read(pdf))
 
-from pdf_signs import glyph_text  # noqa: E402
+from pdf_signs import glyph_text, page_fonts  # noqa: E402
 _words = "the people of the town were asked twice, and 60% of them came"
 _codes = [ord(c) - 29 for c in _words]
 check("glyph numbers in the standard order are read as letters",
@@ -244,6 +244,9 @@ class Chars:
 
 
 from pdf_signs import glyph_numbers  # noqa: E402
+_equal = Chars([81, 3, 32, 3, 21], {0, 1, 2, 3, 4})
+got = glyph_numbers(_equal, {1: (1, "Times-Roman")}, lambda: {"Times"})
+check("glyph number 32 is an equals sign, and the spaces beside it stay", got == dict(enumerate("n = 2")), got)
 _fonts = {1: (1, "Times-Roman")}
 # "a b": pdfium has put a space of its own beside the font's; then "c d" without one
 _page = Chars([68, 32, 3, 69, 70, 3, 71], {0, 2, 3, 4, 5, 6})
@@ -260,6 +263,181 @@ _page = Chars(_codes, set(range(len(_codes))))
 check("the other pages are read only when a page does not show the order itself",
       "".join(glyph_numbers(_page, _fonts, _not_asked).values()) == _words
       and glyph_numbers(Chars([65, 66], set()), _fonts, _not_asked) == {})
+
+
+# ---- signs by their shape (src/pdf_shapes.py) ----
+from pdf_shapes import Pen, SignShapes, dropped_equals, runs, same_sign, shape  # noqa: E402
+
+# A font made for this test (CFF, as hex) with drawn signs. s1 to s12 have no
+# Unicode value: minus, =, +, plus-minus, times, <, >, "at most" with a slanted
+# line, "at least", a filled triangle, a hyphen and an em dash. Others are given as
+# another character: nine and x are drawn as times, X as "at least", plus as
+# plus-minus. greater and endash are what they say; a to i are boxes.
+SIGN_FONT = (
+    "0100040200010101065369676e7300010101118b86fa7cf90a05e30f8bf9e712f70811000d0101030507090b0d0f111316191c2373317332733373"
+    "3473357336733773387339733130733131733132756e694646464400000101870b001a00003900005900000c00001f00006f00019300004208001d"
+    "02000100040010002600460070009d00b800d300fe0122012f013b01460173019701c401ee0209021502350241024d025902650271027d02890295"
+    "02a1f8ec0ef8ecb3f77a15bdf89c59070ef8ecb3f72a15bdf89c5907fc9cf73415bdf89c59070ef8ecb3f77a15bdf89c5907fbb1bd15f77fbdfb7f"
+    "0759fbb115f77fbdfb7f070ef8ecb3f7ca15bdf89c5907fbb1bd15f75cbdfb5c0759fb8e15f75cbdfb5c07fbb1fb0215bdf89c59070ef8ecc7ae15"
+    "f761f76bfb61f76baeaef761fb6bf761f76bae68fb61fb6bf761fb6b6868fb61f76bfb61fb6b050ef8ecf8c416fc88f77f8ba9f888f77f8b54fc38"
+    "fb57f838fb57050ef8ecb3c215f838f757fc38f7578bc2f888fb7f8b6dfc88fb7f050ef8ecf8c4f71615fc88f77f8ba9f888f77f8b54fc38fb57f8"
+    "38fb5705fb4d04fc88f77f8bc2f888fb7f050ef8ecb3f74315f838f757fc38f7578bc2f888fb7f8b6dfc88fb7f05fb0c04bdf89c59070ef8ecdb16"
+    "f88807f860fb8e050ef8ecb3f75c15c7f7c04f070efa7cf77a04bdfa7c59070ef8ecc7ae15f761f76bfb61f76baeaef761fb6bf761f76bae68fb61"
+    "fb6bf761fb6b6868fb61f76bfb61fb6b050ef8ecb3f74315f838f757fc38f7578bc2f888fb7f8b6dfc88fb7f05fb0c04bdf89c59070ef8ecc7ae15"
+    "f761f76bfb61f76baeaef761fb6bf761f76bae68fb61fb6bf761fb6b6868fb61f76bfb61fb6b050ef8ecb3f7ca15bdf89c5907fbb1bd15f75cbdfb"
+    "5c0759fb8e15f75cbdfb5c07fbb1fb0215bdf89c59070ef8ecb3c215f838f757fc38f7578bc2f888fb7f8b6dfc88fb7f050ef8ecb3f77a15bdf89c"
+    "59070ef8ecb3f77a15bdf89c5907fbb1bd15f77fbdfb7f0759fbb115f77fbdfb7f070ef8ecbd16f888f888fc88070ef8ecbd16f888f888fc88070e"
+    "f8ecbd16f888f888fc88070ef8ecbd16f888f888fc88070ef8ecbd16f888f888fc88070ef8ecbd16f888f888fc88070ef8ecbd16f888f888fc8807"
+    "0ef8ecbd16f888f888fc88070ef8ecbd16f888f888fc88070e")
+SIGN_CODES = "1 " + " ".join(f"/s{k}" for k in range(1, 10)) + (" 14 /s10 /s11 /s12"
+    " 43 /plus 57 /nine 62 /greater 88 /X 97 /a /b /c /d /e /f /g /h /i 120 /x 150 /endash")
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "shapes.pdf"
+
+    def drawn(*lines, base="ABCDEF+NewSigns", codes=SIGN_CODES, **more):
+        """The lines of a page as read; a str is text in Helvetica, a bytes in the font of signs."""
+        sign_pdf(pdf, [[("F2", p.decode("latin-1")) if isinstance(p, bytes) else ("F1", p) for p in line] for line in lines],
+                 {"F2": (base, codes)}, SIGN_FONT, **more)
+        return read(pdf)
+
+    for _code, _want in enumerate("\u2212=+\u00b1\u00d7<>\u2264\u2265", 1):
+        got = drawn(["is ", bytes([_code]), " 5 here"])
+        check(f"a sign without a Unicode value by its shape: {_want}", got == [f"is {_want} 5 here"], got)
+    q = text_quality(pdf)
+    check("... it is not counted as lost", (q["lost_signs"], q["unmapped_chars"]) == (0, 0), q)
+    got = drawn(["is ", bytes([14]), " 5 here"])
+    check("a filled triangle is no sign", got == ["is \x0e 5 here"] and text_quality(pdf)["lost_signs"] == 1, got)
+    got = drawn(["well", bytes([15]), "known and so", bytes([16])], ["or not"])
+    check("a short line is a hyphen and a long one a dash, no minus", got == ["well-known and so\u2014", "or not"], got)
+    got = drawn(["is ", b"9", " 5, ", b"X", " 6, ", b"+", " 7, ", b">", " 8 and 9 X +"])
+    check("signs that a font of signs gives as other characters; those of the text stay",
+          got == ["is \u00d7 5, \u2265 6, \u00b1 7, > 8 and 9 X +"], got)
+    got = drawn(["is ", b"x", " 5"], ["1", bytes([150]), "2"])
+    check("a letter x stays, and a dash stays the dash it is", got == ["is x 5", "1\u20132"], got)
+    text = ["one ", b"abcdefghi", " two"]
+    got = drawn(["is ", b"9", " 5"], ["one ", b"abcdefgh", " two"])
+    check("a font with eight letters is one of signs", got[0] == "is \u00d7 5", got)
+    got = drawn(["is ", b"9", " 5"], text)
+    check("... with nine it is a font of text, and its characters stay", got[0] == "is 9 5", got)
+    got = drawn(["is ", b"9", " 5"], later=[[("F2", "abcdefghi")]])
+    check("... also when the letters are on another page", got[0] == "is 9 5", got)
+    got = drawn(["is ", bytes([1]), " 5"], text)
+    check("... but a character without a value is read by its shape there too", got[0] == "is \u2212 5", got)
+    got = drawn(["is ", bytes([1]), " 5"], base="ABCDEF+AdvP4C4E74")
+    check("a font known by its glyph names is read by its shapes where a name says nothing", got == ["is \u2212 5"], got)
+    got = drawn(["is ", b"9", " 5"], base="ABCDEF+MathematicalPi-One"), drawn(["is ", b"+", " 5"], base="ABCDEF+AdvP7CA8")
+    check("... also where its table does not have a character", got == (["is \u00d7 5"], ["is \u00b1 5"]), got)
+    got = drawn(["is ", b"X", " 5"], base="ABCDEF+AdvP7DA6"), drawn(["is ", b"x", " 5"], base="ABCDEF+AdvP7DA6")
+    check("... and the table goes first", got == (["is \u2265 5"], ["is \u03c7 5"]), got)
+    got = drawn(["is ", b"9", " 5 ", bytes(range(97, 106))], codes="57 /nine 97 " + " ".join(f"/s{k}" for k in range(1, 10)))
+    check("letters that stand for characters without a value make no font of text", got[0].startswith("is \u00d7 5"), got)
+    got = drawn(["is 5"], first="BT /F2 10 Tf 0 1 -1 0 40 300 Tm <03> Tj ET")
+    check("a turned character is not judged", "+" not in "".join(got) and "is 5" in got, got)
+    got = drawn(["is ", b"9", " 5 ", b"9", " 6"])
+    for _corner in (b"/MediaBox [9 9 621 851]", b"/CropBox [9 9 600 800] /MediaBox [0 0 612 842]"):
+        pdf.write_bytes(pdf.read_bytes().replace(b"/MediaBox [0 0 612 842]", _corner))
+        check(f"a page that does not start at 0, 0: {_corner.decode()}", read(pdf) == got == ["is \u00d7 5 \u00d7 6"], (read(pdf), got))
+        got = drawn(["is ", b"9", " 5 ", b"9", " 6"])
+
+    def judged(line, votes, signs=()):
+        """What SignShapes finds for the characters of line in the font of signs, where their shapes are votes."""
+        drawn(["is ", line, " 5"])
+        votes = iter(votes)
+        with PdfDoc(pdf) as doc:
+            shapes = SignShapes(doc, page_fonts)
+            shapes.sign_of = lambda pen, k, name, unread: next(votes) if name == "NewSigns" else None
+            found = shapes.on_page(0, page_fonts(doc.chars(0)), dict(signs))
+            return [found.get(k) for k in range(3, 3 + len(line))]
+
+    got = [judged(bytes([1]) * 3, "=="), judged(bytes([1]) * 3, ["=", None]), judged(bytes([1]) * 3, "=+")]
+    check("a character without a value is judged by two of its places, which must agree", got == [["="] * 3, [None] * 3, [None] * 3], got)
+    got = [judged(b"+++", [None, "=", None, "=", "\u00b1"]), judged(b"+++", [None, None])]
+    check("one with a value is looked at in each place when one of the two is a sign", got == [[None, "=", "\u00b1"], [None] * 3], got)
+    got = [judged(b"9", [], {3: "\u00a7"}), judged(bytes([1]), [], {3: "+"}), judged(bytes([1]), ["\u2264"], {3: "\u03b4"})]
+    check("one that a table has read is not drawn, but for a Greek letter in place of a character without a value",
+          got == [[None], [None], ["\u2264"]], got)
+    got = drawn(["is ", bytes([20]), " 5 ", bytes([20]), " 6 ", bytes([20]), " 7"], codes="20 /uniFFFD")
+    check("the character that a font gives for all it has no value for (U+FFFD) is read by its shape", got == ["is + 5 + 6 + 7"], got)
+    with PdfDoc(pdf) as doc:
+        shapes, votes = SignShapes(doc, page_fonts), iter([None, None, None, None, "+"])
+        shapes.sign_of = lambda pen, k, name, unread: next(votes) if name == "NewSigns" else None
+        got = list(shapes.on_page(0, page_fonts(doc.chars(0)), {}).values())
+    check("... in each place, since it may be another sign there", got == ["+"], got)
+
+
+def picture(*lines, size=(48, 48)):
+    """A picture (width, height, pixels) of lines given as (x, y, x, y) in it, three pixels wide."""
+    w, h = size
+    pixels = bytearray(w * h)
+    for a, b, c, d in lines:
+        for i in range(4 * max(w, h) + 1):
+            x, y = a + (c - a) * i / (4 * max(w, h)), b + (d - b) * i / (4 * max(w, h))
+            for p in range(max(0, round(x) - 1), min(w, round(x) + 2)):
+                for q in range(max(0, round(y) - 1), min(h, round(y) + 2)):
+                    pixels[q * w + p] = 255
+    return w, h, bytes(pixels)
+
+
+for _what, _lines, _want in (
+        ("a plus", [(24, 4, 24, 44), (4, 24, 44, 24)], "+"), ("a T", [(24, 4, 24, 44), (4, 5, 44, 5)], None),
+        ("a cross with a long lower arm", [(24, 4, 24, 44), (8, 14, 40, 14)], None),
+        ("two bars", [(4, 16, 44, 16), (4, 30, 44, 30)], "="), ("three bars", [(4, 12, 44, 12), (4, 23, 44, 23), (4, 34, 44, 34)], None),
+        ("an angle", [(44, 6, 4, 24), (4, 24, 44, 42)], "<"), ("a letter V", [(6, 4, 24, 44), (24, 44, 42, 4)], None),
+        ("a letter K", [(5, 4, 5, 44), (42, 4, 6, 24), (6, 24, 42, 44)], None),
+        ("crossed lines", [(6, 6, 42, 42), (6, 42, 42, 6)], "\u00d7"), ("a letter N", [(6, 4, 6, 44), (6, 4, 42, 44), (42, 4, 42, 44)], None),
+        ("an angle over a bar", [(44, 4, 4, 18), (4, 18, 44, 32), (4, 42, 44, 42)], "\u2264"),
+        ("an angle over a slanted line", [(44, 4, 4, 17), (4, 17, 44, 31), (4, 28, 44, 43)], "\u2264"),
+        ("the same the other way round", [(4, 4, 44, 17), (44, 17, 4, 31), (44, 28, 4, 43)], "\u2265"),
+        ("a box", [(4, 4, 44, 4), (4, 44, 44, 44), (4, 4, 4, 44), (44, 4, 44, 44)], None),
+        ("nothing", [], None)):
+    _got = shape(*picture(*_lines), [0.0, 0.9, 0.0, 0.3])
+    check(f"the shape of {_what}: {_want}", _got == _want, _got)
+_bar = picture((4, 6, 34, 6), size=(38, 12))
+_got = [shape(*_bar, [0.0, 0.65, at, at + 0.07]) for at in (0.25, 0.6, -0.1)]
+check("a line is a minus in the middle of the letters, not over them or under them", _got == ["\u2212", None, None], _got)
+_got = shape(*_bar, [0.0, 0.65, 0.0, 0.7])
+check("a line in the place of a much higher character is not that character", _got is None, _got)
+check("the runs of ink in a row", runs([0, 9, 9, 0, 9], 5) == [(1, 3), (4, 5)] and runs([0, 0], 5) == [])
+_got = [same_sign(c, s) for c, s in (("\u2013", "\u2212"), ("\u207a", "+"), ("\uff1c", "<"), ("\u0445", "\u00d7"), ("\u25b8", ">"), ("X", "\u2265"), ("9", "\u00d7"))]
+check("a character that is the sign in another form, or only looks like it", _got == [True] * 5 + [False] * 2, _got)
+
+
+# "=" is 32 in a font of glyph numbers: after a space of its own pdfium drops it as a second one
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "equals.pdf"
+    sign_pdf(pdf, [[("F1", "n = 45 + 6 a 7")], [("F1", "bbbb")]], {},
+             first="BT /F1 10 Tf 40 300 Td (n = ) Tj 40 0 Td (5) Tj ET")
+    with PdfDoc(pdf) as doc:
+        pen = Pen(doc.page(0), doc.chars(0))
+        codes = "".join(map(chr, doc.chars(0).codes))
+        line, below = codes.index("n = 45 +"), codes.index("bbbb")
+        at = [k for k in range(line, below) if codes[k] == " "]
+        got = [pen.between(a, b) for a, b in zip(at, at[1:])]
+        check("the sign between two spaces", got == ["=", None, "+", None, None], got)
+        got = pen.between(at[0], below + 3)
+        check("... not in two lines", got is None, got)
+        got = pen.between(codes.index(" "), codes.index("5"))
+        check("... nor when they are far apart", got is None, got)
+
+
+class Spaces:
+    """A pen that sees this sign between any two characters."""
+
+    def __init__(self, codes, sign="="):
+        self.chars, self.sign = Chars(codes, set()), sign
+
+    def between(self, a, b):
+        return self.sign
+
+
+_codes = [81, 3, 32, 3, 32, 23]     # n, space, pdfium's space, space, pdfium's space, 4
+_read = {0: "n", 1: "", 3: "", 5: "4"}
+got = dropped_equals(Spaces(_codes), _read)
+check("an equals sign that pdfium has dropped stands at the second space", got == {3: "="}, got)
+got = [dropped_equals(Spaces(_codes, None), _read), dropped_equals(Spaces(_codes, "+"), _read),
+       dropped_equals(Spaces(_codes), {**_read, 2: "="}), dropped_equals(Spaces(_codes), {0: "n", 1: "", 5: "4"}),
+       dropped_equals(Spaces([81, 32, 3, 23]), {0: "n", 2: "", 3: "4"})]
+check("... not without a sign there, where it was read, or at a single space", got == [{}] * 5, got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

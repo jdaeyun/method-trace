@@ -112,7 +112,8 @@ the corpus scripts write store such text as text, not as a formula.
   characters without a usable Unicode value right before a number: a
   minus, plus-minus or "at least" sign from a font that does not say
   which sign it is, so that "-0.67" is read as "0.67" (signs read from
-  their glyph names, `src/pdf_signs.py`, do not count). Five or more
+  their glyph names or by their shape, `src/pdf_signs.py` and
+  `src/pdf_shapes.py`, do not count). Five or more
   (`MIN_LOST_SIGNS`) are a reason ("signs not read"), under the same
   condition as "tables not rebuilt": only when table cells or values
   are used. A sign read as another character is not seen.

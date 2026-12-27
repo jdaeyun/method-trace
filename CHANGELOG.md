@@ -51,6 +51,10 @@ versions.
   table also when the rows were found by the table's rules.
 - Tagged PDFs: headings, their columns and row labels that the tags leave out
   are taken from the positions on the page.
+- PDFs: signs that the font does not name are read by their shape: − = + ± ×
+  < > ≤ ≥ without a Unicode value, or given as another character ("9" for
+  "×", "]" for "=") in a font of signs. The signs of known fonts are read as
+  before. Reading takes about 5% longer.
 - The checks of PDFs have other names, because they are a record of the
   reading and not a list of papers to check by hand (README.md): with a random
   judged sample the errors in these papers are corrected with all others.
@@ -62,6 +66,8 @@ versions.
 
 ### Fixed
 
+- PDFs: in fonts without Unicode values, "n = 45" could be read as "n  45" or
+  "n=45". The sign and the spaces beside it now stay.
 - XML files: boxes among the floats at the end of the file (`floats-group`)
   were not read. Their text now has the part "other", because their place in
   the paper is not known. The title of a box was not read either; it is now

@@ -11,7 +11,8 @@ of SIGNS a glyph name always means the same sign.
 pdfium does not give /Differences, so pypdf reads them, only for a page
 that has such a character. Nothing is guessed: a font not in SIGNS, a
 name not in its table, or two fonts of one name on a page that disagree
-leave the character as it was (pdf_quality counts it as a lost sign).
+leave the character as it was; then its shape may tell (pdf_shapes), and
+if not, pdf_quality counts it as a lost sign.
 
 These and other fonts of signs also give some of them as other
 characters: "=" is named onequarter and the prime zero, so pdfium reads
@@ -264,17 +265,18 @@ def glyph_numbers(chars, fonts, families=lambda: ()):
                 continue
         for k, c in zip(ks, read or ()):
             if c:   # pdfium has put spaces of its own in the wider gaps
-                found[k] = "" if c == " " and 32 in chars.codes[max(0, k - 1):k + 2] else c
+                found[k] = "" if c == " " and any(chars.codes[j] == 32 and j not in chars.unmapped
+                                                  for j in (k - 1, k + 1) if 0 <= j < len(chars.codes)) else c
     return found
 
 
-def page_signs(chars, tables_of, families=lambda: ()):
+def page_signs(chars, fonts, tables_of, families=lambda: ()):
     """{index in pdfium's list: sign} for the characters of a text page
     (pdf_doc.PageChars) that pdfium could not read and whose glyph name says what they are,
-    and for those it read as another character (MISREAD, GREEK). tables_of()
+    and for those it read as another character (MISREAD, GREEK). fonts: page_fonts; tables_of()
     gives font_tables of the page; it is called only when the page has
     an unreadable character of a SIGNS font. families(): see glyph_numbers."""
-    fonts, unmapped = page_fonts(chars), chars.unmapped
+    unmapped = chars.unmapped
     signs = {**greek_letters(chars, fonts), **glyph_numbers(chars, fonts, families)}
     names = {name for _, name in fonts.values()}
     if names.isdisjoint(SIGNS) and names.isdisjoint(MISREAD):

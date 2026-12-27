@@ -71,6 +71,34 @@ it (`GLYPH_KNOWN`). The other pages are looked at for this only when a
 page has such a font. A space that pdfium has already put between two
 words is not put in again.
 
+`src/pdf_shapes.py`: signs by their shape, for what the tables of
+`pdf_signs.py` do not say (`SignShapes`, after them in `PdfDoc.signs`). A
+character is drawn by pdfium, 48 pixels to the letter size, and the runs of
+ink in its rows are compared with those of − = + ± × < > ≤ ≥ (`shape`): a
+row filled from side to side is a bar; "<" is one run in each row that goes
+straight to the left edge and back. A shape that is not clearly one of them
+gives nothing, and the character stays as it was. A line shorter than 0.4
+letter sizes is a hyphen, and one longer than 0.8 an em dash (`DASHES`).
+Two kinds of characters are judged so:
+- those without a Unicode value, in any font: two of their places in the
+  paper are drawn, and both must show the same sign;
+- those of a font of signs, one with eight different letters or fewer in the
+  paper (`FEW_LETTERS`), given as another character ("9" for "×", "]" for
+  "="). When one place shows a sign, each place is drawn, since a font can
+  give several signs as one character ("+" for "+" and "±"; U+FFFD for all
+  that it has no value for).
+A character that looks like the sign stays what it is (`ALIKE`: a letter x, a
+bullet "▸", an en dash, a raised "⁺"). To save time, a character with a value
+is only drawn where a sign can stand (`PLACE`), and not in a font whose
+letters have shown that it is one of text (`note_letters`). Turned
+characters are not judged.
+
+"=" has the glyph number 32 in the fonts that give glyph numbers. After a
+space that pdfium has put in itself, it takes the 32 for a second space and
+drops it ("n = 45" was read as "n  45"). Where the font's spaces before and
+after pdfium's own are 0.7 letter sizes or more apart (`ROOM`), the place
+between them is drawn, and an "=" there is put back (`dropped_equals`).
+
 `src/section_names.py`: the common heading names and the part each
 starts (`PARTS`, `common_part`), methods-like headings
 (`METHODS_LIKE`, `top_level_part`) and letter-spaced headings

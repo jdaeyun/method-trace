@@ -66,6 +66,20 @@ versions.
   were not read. Their text now has the part "other", because their place in
   the paper is not known. The title of a box was not read either; it is now
   the section of the text in the box.
+- XML files: paragraphs in the caption of a box (`<boxed-text>`) were not
+  read.
+- PDFs: in a tagged table with another number of columns than the page
+  shows, a heading could be set over columns that the table does not have.
+- PDFs: a row of a table such as "Yes | No | Yes | No" or "Ref | NS | Ref |
+  NS" under an empty label is no longer read as a header row, and a heading
+  over the labels no longer stands over the columns of values as well.
+- PDFs: the first line of a column was taken for a part of the caption at the
+  end of the column before when both have letters of one size.
+- PDFs: a numbered heading with a full stop is also found when its first
+  subheading follows ("2.3. Water." over "2.3.1. Rain.").
+- PDFs: short strokes that make a rule are joined also when they differ by a
+  hair in height.
+- A PDF without a line of 30 characters could stop with a division by zero.
 - A PDF was not read ("min() iterable argument is empty") when two numbers
   of a numbered list stood on one line of a table's first column.
 

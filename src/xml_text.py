@@ -578,6 +578,8 @@ class XmlReader:
         if name:
             self.add(name, state["part"], name, heading=True)
         inner = dict(state, section=name or state["section"], top=False)
+        if caption is not None:     # its paragraphs; the title is read
+            self.block(caption, inner, fixed_part)
         self.block(box, inner, fixed_part)
 
     def footnote(self, fn, state, fixed_part=True):

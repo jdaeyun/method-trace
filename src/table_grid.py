@@ -1478,12 +1478,12 @@ def is_header_row(split, n, cols):
         return (classes and CLASS.fullmatch(text)
                 or bare and NAME_WORD.search(text)
                 or len(cols) > 2 and (bare and LETTER_FIRST.match(text) or ONLY_N.fullmatch(text)))
+    # "\u03c72 | df | \u03c72 | df": names, though they look like values; not "ref | ns | ref | ns"
     names = [text for c, text in sorted(cells.items()) if c > 1]
     k = len(names) // 2
-    if (1 not in at and k >= 2 and names == 2 * names[:k]
-            and all(LETTER_FIRST.match(text) for text in names)):
-        return True     # "\u03c72 | df | \u03c72 | df": names, though they look like values
-    if (len(at) < 2 or any(is_value(text) and not named_so(text) for text in cells.values())
+    twice = (1 not in at and k >= 2 and names == 2 * names[:k]
+             and all(LETTER_FIRST.match(text) and (not is_value(text) or re.search(r"\d", text)) for text in names))
+    if (len(at) < 2 or any(is_value(text) and not named_so(text) for text in cells.values()) and not twice
             or any(VALUE_START.match(text) for text in others)
             or numbered(row, cols)):
         return False
@@ -2115,7 +2115,7 @@ def boxed_columns(cols, pieces, sides, size):
         beside = any(len({k for p in line for k, (c, d) in enumerate(inside) if c < p["right"] and p["left"] < d}) > 1
                      for line in _lines(held, size) if len(line) > 1)
         out += inside if beside else [(left, right)]
-    return out
+    return out or cols      # every piece lies across a line
 
 
 def headings_on_rule(line, below, cols, now, rules, size):
@@ -2269,7 +2269,7 @@ def over_the_rest(line, below, cols, now, size):
     found = {}
     for p in line:
         a = b = _span(p, cols)[0]
-        if a not in named:
+        if a == 1 or a not in named:        # the labels have a heading of their own
             continue
         while a - 1 in named and a > 2:
             a -= 1

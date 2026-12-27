@@ -32,7 +32,7 @@ scripts in [development.md](development.md)).
   The article title is part "title".
 - A box (`<boxed-text>`, `box`) is running text of the part that it stands
   in, as in the PDF reader. Its label and title are a heading, and the
-  section until the box ends. The text of a box in the `<floats-group>` at
+  section until the box ends. Paragraphs in its `<caption>` are read too. The text of a box in the `<floats-group>` at
   the end of the file has the part "other": the file does not say where in
   the paper it stands.
 - Europe PMC puts the back matter in the body with sec-type (ack,

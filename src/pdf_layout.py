@@ -420,8 +420,10 @@ def run_in_lines(textpage, chars, before, artifacts=(), body=None):
         if ln.angle in SIDEWAYS:
             ln.size = upright(ln).size
         above = out[-1] if out else before      # a caption goes on in its size, line under line
-        ln.of_caption = bool(FLOAT_NAME.match(ln.text) or above and above.of_caption and same_size(above.size, ln.size)
-                             and (space_above(above, ln) or 0) <= NEXT_LINE * ln.size)
+        ln.of_caption = bool(FLOAT_NAME.match(ln.text))
+        if not ln.of_caption and above and above.of_caption and same_size(above.size, ln.size):
+            down = space_above(above, ln)
+            ln.of_caption = down is not None and down <= NEXT_LINE * ln.size
         letters = [c for c in ln.chars if c[0].strip()]
         ln.artifact = (sum(c[5] in artifacts for c in letters) / len(letters)
                        if letters and artifacts else 0.0)
@@ -1256,6 +1258,7 @@ FILL_BLACK = 40      # a colour under these values is black
 STROKE = 4.0         # points: a line shorter than this is no part of a rule
 SIDE = 8.0           # points: strokes that make a line this long are kept (the side of a cell)
 STROKE_GAP = 1.0     # points: strokes this near to each other are one line
+SAME_LEVEL = 1.0     # points: strokes no further apart than this are on one line
 EDGE = 15.0          # points: the box around a table is at most this far from its text
 RULE_HEIGHT = 2.0    # points: a thinner, wide path is a horizontal rule
 # "Table 2", "TABLE A1" at the start of a table's label (for continuations)
@@ -1310,15 +1313,15 @@ def joined_strokes(short, lines):
         flat = [x for x in short if (x[2] - x[0] > x[3] - x[1]) == across]
         if not flat:
             continue
-        rows = {}
-        for x in flat:
-            rows.setdefault(round((x[b] + x[b + 2]) / 2), []).append(x)
-        for x in lines:
-            if (x[2] - x[0] > x[3] - x[1]) == across:
-                y = round((x[b] + x[b + 2]) / 2)
-                if y in rows:
-                    rows[y].append(x)
-        for row in rows.values():
+        level = [(x, False) for x in lines if (x[2] - x[0] > x[3] - x[1]) == across]
+        level = sorted(((x[b] + x[b + 2]) / 2, is_short, x) for x, is_short in level + [(x, True) for x in flat])
+        rows = []       # [height of the first, whether it holds a short one, boxes]
+        for y, is_short, x in level:
+            if not rows or y - rows[-1][0] > SAME_LEVEL:
+                rows.append([y, False, []])
+            rows[-1][1] |= is_short
+            rows[-1][2].append(x)
+        for row in [row for _, has_short, row in rows if has_short]:
             row.sort(key=lambda x: x[a])
             run = list(row[0])
             for x in row[1:] + [None]:
@@ -1856,14 +1859,17 @@ def spans_from_grid(cells, grid, single):
     (single: the id of each such cell). A heading that stands over
     several columns of values, its own among them, in the grid rebuilt
     from positions does here too, when the tags have nothing else there
-    in its row. So does a heading over the whole grid. Changes the
-    cells."""
+    in its row. So does a heading over the whole grid. Only when both
+    have as many columns: else a column of one is another in the other.
+    Changes the cells."""
     def norm(text):
         return re.sub(r"\W+", "", text).lower()
 
     def columns(c):
         return set(range(c["col"], c["col"] + c["col_span"]))
-    width = max(sum((g["col"], g["col_span"])) for g in grid) - 1
+    width = max(g["col"] + g["col_span"] - 1 for g in grid)
+    if max(c["col"] + c["col_span"] - 1 for c in cells) != width:
+        return
     heads = [g for g in grid if g["role"] == "header" and (g["col"] > 1 or g["col_span"] == width)]
     for c in [c for c in cells if id(c) in single and c["role"] == "header" and c["text"].strip()]:
         wide = [g for g in heads if g["col_span"] > c["col_span"] and c["col"] in columns(g)

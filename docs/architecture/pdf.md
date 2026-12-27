@@ -417,7 +417,8 @@ unknown before the first heading that sets a part (see `section_part`):
   seedlings in the**" / "**second year.** We saw ..."): its last line is
   split where the font of the line before ends. The line before has 30
   characters or more, stands right above, is no caption or one of its lines
-  (`Line.of_caption`), does not end a sentence, and is not in the font in
+  (`Line.of_caption`: right below the one before, so not the first line of
+  the next column), does not end a sentence, and is not in the font in
   which most lines of the page start (`first_font`; without this, the titles
   in a reference list were split from their journals in italics). The heading
   ends in a stop, a colon, a question mark or a dash, or is bold.
@@ -565,7 +566,8 @@ unknown before the first heading that sets a part (see `section_part`):
   line would have fitted and starts like a heading of its own, or when the
   whole line would have fitted (`starts_anew`). On page 1 only with a
   number. Not where the edge of the column does not show: lines set in the
-  middle of the page may be two headings.
+  middle of the page may be two headings. Nor in a paper without a line of
+  30 characters, where the size of the running text is not known.
 - A heading of one line by the space over it (`spaced_line`): at least
   `HEADING_SPACE` = 1.6 letter heights below the line before, or the first of
   its column, in a look of its own and not smaller than the running text,
@@ -657,7 +659,8 @@ unknown before the first heading that sets a part (see `section_part`):
   section and never the part: a box is text of the part around it.
 - A numbered subheading that ends in a full stop or a question mark
   (`numbered_with_stop`: "2.3. Sample collection."), in letters of its own
-  and with running text after it.
+  and with running text or its own first subheading ("2.3.1. Water.") after
+  it.
 - The PDF's outline (bookmarks, `outline_titles`), when it has
   one: a line equal to an outline title (letters and digits), on
   that title's page if known, and not in the running-text style, is

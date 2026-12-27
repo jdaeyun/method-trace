@@ -2313,6 +2313,13 @@ for _head, _font, _want in (("2.3. Visits to the hall.", "Lato-Bold", True), ("3
                             ("2.3. visits to the hall.", "Lato-Bold", False)):
     _got = numbered_with_stop(*styled_lines(_before, (_head, _font, 90), _end_text), 1)
     check(f"a numbered subheading with a stop in letters of its own: {_head} {_font}", _got is _want, _got)
+for _next, _want in (("2.3.1. Reading there", True), ("2.3.2. Reading there", False), ("2.4. Reading there", False), ("2.3.10. Reading there", False),
+                     ("Reading there", False)):
+    _got = numbered_with_stop(*styled_lines(_before, ("2.3. Visits to the hall.", "Lato-Bold", 90), (_next, "Lato-Italic", 90)), 1)
+    check(f"... over its first subheading, not over another heading: {_next}", _got is _want, _got)
+_flat, _styles = styled_lines(_before, ("2.3. Visits to the hall.", "Lato-Bold", 90), ("2.3.1. Reading there", "Lato-Italic", 90))
+_got = numbered_with_stop([*_flat[:2], (3, _flat[2][1])], _styles, 1)
+check("... nor on the page after it", _got is False, _got)
 _got = headings_of(("2.3. Visits to the reading room of the hall.", 10, "bold"))
 check("... in a paper", _got == ["2.3. Visits to the reading room of the hall."], _got)
 
@@ -2463,6 +2470,8 @@ _got = spaced_heading(*spaced(("Reading and writing in", "Lato-Bold", 5, 24, 10.
 check("... nor under a line without room for it", _got == 2, _got)
 _got = spaced_heading(*spaced(*_two, *_roman, firm=False), 0)
 check("two lines are no heading where the edge of a column does not show", _got == 0, _got)
+_got = [spaced_heading(*spaced(*_two, *_roman, body=0.0), 0), spaced_heading(*spaced(*_two, *_small, body=0.0), 0)]
+check("... nor in a paper without a line long enough to show the size of the text", _got == [0, 0], _got)
 
 _line = ("Visits to the hall", "Lato-Italic", 90, 20, 10.0)
 _last = ("The town has a library.", "Roman", 90, 12, 10.0)
@@ -2504,6 +2513,16 @@ check("inside a sentence, a line after one that is not filled, a bold one or a l
 _got = [is_spaced(before=_full, ended=False), is_spaced((_line[0], "Lato-Bold", 90, 20, 9.0), _full, ended=False),
         is_spaced(after=_small, ended=False)]
 check("... not another one after a filled line, nor one over the small text of a box", _got == [False] * 3, _got)
+_got = is_spaced(before=(*_last[:2], None, 12, 10.0), ended=False)
+check("... also after a line whose room is not known", _got is False, _got)
+_got = []
+for _over in (_full, _last):
+    _flat, _styles = spaced(_over, (_line[0], None, *_line[2:]), *_roman)
+    _styles[1]["styled"] = True
+    _got.append(spaced_line(_flat, _styles, 1, False))
+check("a line in several fonts counts as one that is not bold: a heading only after a line that is not filled", _got == [False, True], _got)
+_flat, _styles = spaced(_last, (*_line[:4], 11.0), *_small, body=0.0)
+check("a line over small text where the size of the text is not known is no heading", spaced_line(_flat, _styles, 1, True) is False)
 
 _got = [no_heading(line, line, "methods", "Abbreviations and Acronyms", False, plain)
         for line, plain in (("HTL Hilltown library", False), ("reading room", True), ("Study design", False), ("Results", True))]
@@ -2621,6 +2640,8 @@ for _what, _args in (
 
 _got = last_line_cut(_head, [("Figure 2. Growth of the reading of the people in the", "Italic", 0), (_first, "Italic", 40)])
 check("... but one further below a caption", _got == "second winter.", _got)
+_got = last_line_cut(_head, [("Figure 2. Growth of the reading of the people in the", "Italic", 0), (_first, "Italic", -400)])
+check("... and one at the top of the next column", _got == "second winter.", _got)
 
 _got = cut_of([("2.1. Mite sampling. Varroa", "Italic"), (" was seen twice.", "Roman")])
 check("after a number, the text may start in the letters of the heading", _got == "2.1. Mite sampling.", _got)

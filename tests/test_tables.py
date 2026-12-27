@@ -3039,6 +3039,19 @@ _got = halfway(over=(("Age", 264),), side=(("Hall", 50), ("Trend", 380), ("only"
 check("... not when the line between names one of them", _got == ["5-8", "Age only / 9-12", "13-16", "Trend"], _got)
 _got = halfway(over=(("Age", 264),), between=700)
 check("... not when they stand in the line of the heading", _got == ["5-8", "Age / 9-12", "13-16", "Trend"], _got)
+
+
+def over_labels(x):
+    """The headings of the labels (a wide column) and of the values: "Hall" at x in the line at 700, all columns but the last named at 688."""
+    line = [piece("Hall", x, 700), piece("p", 420, 694)] + [piece(text, at, 688) for text, at in (("Ward of the town", 50), ("5-8", 300), ("9-12", 360))]
+    line += [piece(text, at, 676 - 12 * k) for k in range(5)
+             for text, at in ((f"The rooms on the way to the old library, number {k}", 50), (f"{k + 1}1.5", 300), (f"{k + 1}2.5", 360), (f"{k + 1}3.5", 415))]
+    return heading_rows(build(line, rules=[(686, 1.0)])), [c["header"] for c in build(line, rules=[(686, 1.0)]) if c["text"] in ("11.5", "12.5")]
+
+
+_got = over_labels(204)
+check("... nor one in the middle of the table over the column of labels",
+      _got == ([["Hall"], ["p"], ["Ward of the town", "5-8", "9-12"]], ["5-8", "9-12"]), _got)
 _got = halfway(over=(("Age", 324),))
 check("... nor one over the last of them", _got == ["5-8", "9-12", "Age / 13-16", "Trend"], _got)
 
@@ -3077,6 +3090,11 @@ def built(rows, step=12, xs=(50, 200, 300, 400, 500, 600), rules=((697, 1.0),), 
 
 _got = heading_rows(built(_symbols))
 check("a line that names the same things twice, without a label, is a header row", _got == [_wide_names, ["\u03c72", "df", "\u03c72", "df"]], _got)
+for _pair in (("Yes", "No"), ("Ref", "NS")):
+    _got = heading_rows(built([_symbols[0], ("", *_pair, *_pair)] + _symbols[2:]))
+    check(f"... not when they are values: {_pair}", _got == [_wide_names], _got)
+_got = heading_rows(built([_symbols[0], ("", "Tea", "Milk", "Tea", "Milk")] + [(f"Ward {k}", "often", "seldom", "often", "never") for k in range(1, 6)]))
+check("... nor when no values stand under them", _got == [_wide_names], _got)
 _got = heading_rows(built([_symbols[0], ("", "\u03c72", "df", "\u03c73", "df")] + _symbols[2:]))
 check("... not when the halves differ", _got == [_wide_names], _got)
 _got = heading_rows(built([_symbols[0], ("", "31", "42", "31", "42")] + _symbols[2:]))
@@ -3250,11 +3268,12 @@ check("tags that put two cells of a row in the first column are not used", _got 
 from pdf_layout import spans_from_grid, untagged_head  # noqa: E402
 
 
-def spanned(tagged, places):
-    """[(column, columns, text)] of the header row tagged, each a (column, text) of one column, with the spans of places."""
-    cells = [cell(1, c, text, role="header") for c, text in tagged]
+def spanned(tagged, places, width=6):
+    """[(column, columns, text)] of the header row tagged, each a (column, text) of one column, with the spans of places.
+    width: the columns of the tagged table; the grid has six."""
+    cells = [cell(1, c, text, role="header") for c, text in tagged] + [cell(2, width, "7")]
     spans_from_grid(cells, [cell(1, c, text, role="header", span=n) for c, n, text in places] + [cell(2, 6, "7")], {id(c) for c in cells})
-    return [(c["col"], c["col_span"], c["text"]) for c in cells]
+    return [(c["col"], c["col_span"], c["text"]) for c in cells if c["row"] == 1]
 
 
 for _name, _tagged_row, _places, _expected in (
@@ -3265,6 +3284,8 @@ for _name, _tagged_row, _places, _expected in (
         ("over the labels and all columns", [(1, "Tea")], [(1, 6, "Tea")], [(1, 6, "Tea")])):
     _got = spanned(_tagged_row, _places)
     check(f"spans from the page: {_name}", _got == _expected, _got)
+_got = [spanned([(1, "Hall"), (2, "Tea"), (3, "")], [(2, 4, "Tea")], 3), spanned([(1, "Hall"), (2, "Tea"), (3, "")], [(2, 2, "Tea")], 7)]
+check("... not from a grid with more columns or fewer", _got == [[(1, 1, "Hall"), (2, 1, "Tea"), (3, 1, "")]] * 2, _got)
 _top = [text_line(text, 50, 700 - 12 * k, 8) for k, text in enumerate(("Hall Tea", "Ward 11"))]
 _got = [untagged_head(_top, inside, [cell(1, c, text, role="header") for c, text in enumerate(names, 1)])
         for inside, names in (([0, 6], ("Hall", "Tea")), ([7, 6], ("Hall", "Tea")), ([0, 6], ("Hall", "Milk")), ([0, 6], ("Hall",)), ([0, 6], ()))]
@@ -3316,7 +3337,7 @@ _got = {c["text"]: c["col"] for c in _got or [] if c["text"] in ("Ward 2", "2.1"
 check("in a tagged table, a text left of the columns is a label of its own column", _got == {"Ward 2": 1, "2.1": 2, "2.2": 2, "2.4": 4}, _got)
 
 # ---- lines in short strokes, vertical lines, header rows ----
-from table_grid import boxed_spans, cut_at_sides  # noqa: E402
+from table_grid import boxed_columns, boxed_spans, cut_at_sides  # noqa: E402
 
 
 def drawn_lines(operators):
@@ -3344,6 +3365,15 @@ _got = drawn_lines(strokes((60, 600, 60, 612), (60, 612, 60, 624), (60, 624, 60,
 check("... also strokes one above the other", [(b, d) for _, b, _, d in _got] == [(600, 636)], _got)
 _got = drawn_lines(strokes((50, 700, 55, 700)))
 check("one stroke of five points is no line", _got == [], _got)
+_got = drawn_lines(strokes((50, 700.2, 70, 700.2), (70, 700.3, 95, 700.3)))
+check("strokes that are level but for a tenth of a point are one line, wherever they stand", [(a, c) for a, _, c, _ in _got] == [(50, 95)], _got)
+_got = drawn_lines(strokes((50, 700, 70, 700), (70, 701.5, 95, 701.5)))
+check("... not when one is 1.5 points higher", [(a, c) for a, _, c, _ in _got] == [(50, 70), (70, 95)], _got)
+_got = drawn_lines(strokes((50, 700, 130, 700), (130, 700, 200, 700), (50, 600, 70, 600)))
+check("two long lines are not joined here", [(a, c) for a, b, c, _ in _got if b == 700] == [(50, 130), (130, 200)], _got)
+_wide = [piece("x" * 70, 30, 700 - 12 * k) for k in range(3)] + [piece("y" * 62, 72, 664 - 12 * k) for k in range(3)]
+_got = boxed_columns([(20, 150), (160, 330)], _wide, [(175, 600, 710), (190, 600, 710)], 8)
+check("where every piece lies across a vertical line, the columns stay as they are", _got == [(20, 150), (160, 330)], _got)
 _got = drawn_lines(strokes((50, 700, 130, 700), (130, 700, 150, 700)))
 check("a short stroke makes the long one beside it longer", (50, 150) in [(a, c) for a, _, c, _ in _got], _got)
 _band = "q 0.5 0.6 0.7 rg 50 650 200 20 re f 50 670 25 1 re f Q"

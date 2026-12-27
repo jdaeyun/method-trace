@@ -50,7 +50,7 @@ of the text and tables.
     thin long paths, segments at one height joined. Many journals draw a
     rule in short strokes, one for each cell: strokes of `STROKE` (4) to
     `MIN_DRAWING` (30) points that touch each other or a longer line
-    (`STROKE_GAP`) are one line (`joined_strokes`), kept from `SIDE` (8)
+    (`STROKE_GAP`) at one height (`SAME_LEVEL`) are one line (`joined_strokes`), kept from `SIDE` (8)
     points on, the side of a cell. A stroke in the colour of the coloured
     box that it touches is the edge of this box and no line. Notes = last lines
     across >= 60% of the table and >= 2 columns; a short last line of
@@ -354,7 +354,8 @@ of the text and tables.
     does not ("Variable" and "p", set in the middle of the header, between
     "Age group" and "0-5 | 6-11 | 12-17"), a heading of the line before
     stands over all the columns of the line after, up to these, when it is
-    in their middle (`over_the_rest`), also over an odd number of them.
+    in their middle (`over_the_rest`), also over an odd number of them. Not
+    a heading over the first column, that of the labels.
     A heading "95% CI" or "confidence interval" also stands over the next
     column when both hold values, no heading of its row or below names the
     next one, and the headings above stand over both or neither
@@ -396,8 +397,9 @@ of the text and tables.
     - `is_header_row`: the row under the header is a header row too when
       it has no values but values under it in more than half of its
       columns ("n | %" under "Men | Women", with a full rule between). A
-      row without a label that names the same things twice is one too, also
-      when they look like values ("χ2 | df | χ2 | df"). "Yes (n (%))" is
+      row without a label that names the same things twice may be one also
+      when they look like values ("χ2 | df | χ2 | df"), but not "ref | ns |
+      ref | ns" or "yes | no | yes | no". "Yes (n (%))" is
       no value. Asked again when the rows of the body are complete
       (`more_header_rows`): only then is "Control group" over "(n = 24)"
       one row with the headings beside it. Then a row without values over
@@ -517,7 +519,7 @@ of the text and tables.
     the first column (`two_labels`). And a heading that has one column in
     the tags and more in the grid takes those of the grid, when the tags
     have nothing else there (`spans_from_grid`; not over the labels and
-    only a part of the columns). A span in the tags is kept. Then
+    only a part of the columns, and only when both have as many columns). A span in the tags is kept. Then
     `table_grid.tagged_header`: headings of one row that lie over each
     other are set side by side, and the row under a heading over several
     columns is a header row too when it holds no values. Development

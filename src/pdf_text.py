@@ -1140,8 +1140,8 @@ def spaced_line(flat, styles, i, ended):
     size, over = st["size"] or 1, st.get("above")
     if over is not None and over < HEADING_SPACE * size or (after.get("above") or 0) < 0.9 * size:
         return False
-    stands_out = size > 1.03 * st["body"] or BOLD.search(st["key"][0]) and size >= 0.97 * st["body"]
-    if not ended and over is not None and not stands_out and styles[i - 1]["room"] < st["lead"]:
+    stands_out = size > 1.03 * st["body"] or st["key"] and BOLD.search(st["key"][0]) and size >= 0.97 * st["body"]
+    if not ended and over is not None and not stands_out and (styles[i - 1]["room"] or 0) < (st["lead"] or 0):
         return False
     if not (line[:1].isupper() or line[:1].isdigit() or re.match(r"[a-z]{1,3}[A-Z]", line)):    # "sgRNA synthesis"
         return False
@@ -1157,13 +1157,16 @@ def spaced_line(flat, styles, i, ended):
 def numbered_with_stop(flat, styles, i):
     """Whether line i is a numbered subheading that ends in a full stop or
     a question mark ("2.3. Sample collection.", "3.2. How do nurses
-    learn?"): in a font of its own, and the running text starts after it."""
+    learn?"): in a font of its own, and after it the running text starts or
+    its own first subheading stands ("2.3.1. Water.")."""
     line, st = flat[i][1], styles[i]
     m = NUMBERED.match(line)
     return bool(m and i and "." in m.group("num").strip(".") and line[-1:] in (".", "?")
                 and len(line) <= LONG_HEADING and not CAPTION.match(line)
                 and st["styled"] and not st.get("rest") and not st.get("sideways")
-                and not same_style(st["key"], styles[i - 1]["key"]) and text_follows(flat, styles, i))
+                and not same_style(st["key"], styles[i - 1]["key"])
+                and (text_follows(flat, styles, i) or i + 1 < len(flat) and flat[i + 1][0] == flat[i][0]
+                     and re.match(re.escape(m.group("num").strip(".")) + r"\.1\b", flat[i + 1][1])))
 
 
 def title_page_end(flat):
@@ -2541,7 +2544,7 @@ def prose_follows(flat, styles, k):
     """Whether at least two lines like running text follow line k, but in
     another font or a little smaller than the most of the paper: a long
     line that starts with a capital letter, and one more in its look."""
-    if k + 2 >= len(flat) or flat[k + 1][0] != flat[k][0]:
+    if k + 2 >= len(flat) or flat[k + 1][0] != flat[k][0] or not styles[k + 1]["body"]:
         return False
     line, after = flat[k + 1][1], styles[k + 1]
     return bool(len(line) >= PROSE_LENGTH and line[:1].isupper()

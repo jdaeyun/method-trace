@@ -74,7 +74,7 @@ when a paper looks wrong.
   (`src/pdf_signs.py`); in other fonts the number is read without it
   ("0.67" for "-0.67"), and papers.csv counts it (qc_lost_signs). A sign
   read as another character ("$" for a minus, "¼" for "=") is corrected
-  only in the two fonts of `MISREAD` there, and is not counted. A Greek
+  only in the fonts of `MISREAD` there, and is not counted. A Greek
   letter that its font gives as a Latin one ("a" for "α") is corrected
   only in the fonts of `GREEK` there, the mu ("5 mm" for "5 μm") in other
   fonts too; nothing in papers.csv says where one was missed. A font

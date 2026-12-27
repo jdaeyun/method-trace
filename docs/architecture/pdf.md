@@ -24,7 +24,7 @@ them does not change the output. The readers open the PDF with
 
 `src/pdf_signs.py`: signs that pdfium cannot read. Some publishers set
 the minus, plus-minus and "at least" signs in a symbol font
-(AdvP4C4E74) whose codes are given anew in each PDF and have no Unicode
+(AdvP4C4E74, AdvMacMthSyN) whose codes are given anew in each PDF and have no Unicode
 value. The font's `/Differences` still names the glyph of each code
 (C0, C6, C21: the positions of TeX's symbol font), and `SIGNS` gives
 the sign of each name. pdfium does not give `/Differences`, so pypdf
@@ -34,12 +34,16 @@ the codes 2 and 3 are missing from pdfium's page text, and their signs
 are put back at their place in its character list. Nothing is guessed:
 another font, an unknown name, or two fonts of one name that disagree
 leave the text as it was. A file pypdf cannot read is read without
-these signs. In the same font and in TeX_CM_Maths_Symbols, other signs
+these signs. In these and other fonts of signs, some signs
 have the glyph names of other characters, which pdfium takes at their
 word: "=" is onequarter ("¼"), "+" thorn, brackets eth and Thorn, the
-prime zero ("the 50 end" for "the 5′ end"). `MISREAD` gives the printed
-sign for each, by font and character; the frequent ones were checked
-against the XML of the same papers.
+prime zero ("the 50 end" for "the 5′ end"). Other fonts have other
+orders: that of Mathematical Pi One ("2" is a minus, `_PI`), or one of
+their own ("0.8e1.2" for "0.8–1.2"; "=" given as unknown, U+FFFD).
+`MISREAD` gives the printed sign for each, by font and character, for
+characters whose sign is the same in the XML of the same papers. A
+character that stands for several signs is left as it is (U+FFFD in
+TeX_CM_Maths_Symbols: a degree sign, a star, a circle).
 Fonts of Greek letters have the same fault: "5 μm" is read as "5 mm" and
 "χ²" as "c²". `GREEK` gives the Greek letter by font and letter. There are
 two orders and some exceptions ("m" is a mu in most of these fonts, "l" in

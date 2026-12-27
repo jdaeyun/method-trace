@@ -778,9 +778,13 @@ check("n and % repeat under Men and Women: each heading is over two columns",
       _g[(1, 2)]["col_span"] == 2 and _g[(1, 4)]["col_span"] == 2, heads(_cells))
 check("... and heads the cells of both", ["Women" in _g[(3, k)]["header"] for k in (2, 3, 4, 5)]
       == [False, False, True, True], [_g[(3, k)]["header"] for k in (2, 3, 4, 5)])
-_other = [dict(p, text="mean") if p["text"] == "%" and p["left"] == 300 else p for p in _rows]
+_other = [p for p in _rows if not (p["text"] == "%" and p["left"] == 300)]
 check("other headings under them: nothing repeats, nothing is widened",
       grid(build(_other, rules=[(696, 1.0)]))[(1, 2)]["col_span"] == 1)
+_other = [dict(p, text="mean") if p["text"] == "%" and p["left"] == 300 else p for p in _rows]
+_g = grid(build(_other, rules=[(696, 1.0)]))
+check("... unless the headings share out columns that all have a name (shared_spans)",
+      (_g[(1, 2)]["col_span"], _g[(1, 4)]["col_span"]) == (2, 2), _g)
 
 # a rule for each row: the lines between two rules are one row
 _rows = [piece("Study", 50, 700), piece("Findings", 150, 700)]
@@ -2487,6 +2491,148 @@ _got = _next_page(20)
 check("small lines in columns at the top of the next page are a table", _got == [2, 3], _got)
 _got = _next_page(4)
 check("... not by close columns alone: a list with numbers", _got == [2], _got)
+
+# The lines of a tall label beside rows of values
+from table_grid import off_line_cells  # noqa: E402
+
+_cols = [(50, 120), (150, 200), (250, 300)]
+
+
+def _beside(*labels, step=12, texts=("one", "two", "six", "ten"), others=("Kiln", "Fire", "Pots", "Pans", "Bowls", "Spoons")):
+    """The labels of four rows with values, 12 points apart, for the lines of a label: (text, points below
+    the row's line). others: the labels of more rows."""
+    rows = [[piece(text, 150, 700 - step * k), piece(f"{k}.5", 250, 700 - step * k)] for k, text in enumerate(texts)]
+    for k, label in enumerate(labels):
+        if label:
+            rows[k].insert(0, piece(label[0], 50, 700 - step * k - label[1]))
+    more = [[piece(name, 50, 600 - step * k), piece("one", 150, 600 - step * k)] for k, name in enumerate(others)]
+    return [[p["text"] for p in row if p["left"] == 50] for row in off_line_cells(rows + more, _cols, 8.0)][:4]
+
+
+_got = _beside(("Nutri\ufffe", 0), ("tional\ufffe", 0), ("quality", 0))
+check("a label cut at a hyphen goes back to the row it begins in", _got == [["Nutri\ufffe", "tional\ufffe", "quality"], [], [], []], _got)
+_got = _beside(("Stove used", 0), ("for all meals", 3))
+check("the rest of a label off the line of its row goes back too", _got == [["Stove used", "for all meals"], [], [], []], _got)
+_got = _beside(("Stove used", 0), ("(in months)", 3))
+check("... a bracket", _got == [["Stove used", "(in months)"], [], [], []], _got)
+_got = _beside(("Stove and", 0), ("Oven", 3))
+check("... after an open end", _got == [["Stove and", "Oven"], [], [], []], _got)
+_got = _beside(("Stove (gas", 0), ("Oven)", 3))
+check("... and the end of a bracket", _got == [["Stove (gas", "Oven)"], [], [], []], _got)
+_got = _beside(("Stove used", 0), ("mean", 3))
+check("... not \"mean\" and the like, rows of their own", _got == [["Stove used"], ["mean"], [], []], _got)
+_got = _beside(("Stove used", 0), ("for all meals", 0))
+check("... not on the line of its row", _got == [["Stove used"], ["for all meals"], [], []], _got)
+_got = _beside(("Stove used", 0), ("Oven", 3))
+check("... nor a label that does not go on", _got == [["Stove used"], ["Oven"], [], []], _got)
+_got = _beside(("Stove used", 0), ("for all meals", 3), ("(in months)", 6))
+check("... from row to row", _got == [["Stove used", "for all meals", "(in months)"], [], [], []], _got)
+_got = _beside(("Stove", 0), ("yes", 3), ("Oven", 0), ("yes", 3))
+check("... nor a row name in small letters", _got == [["Stove"], ["yes"], ["Oven"], ["yes"]], _got)
+_got = _beside(("stove", 0), ("grill", 3), ("oven", 0), ("fire", 3), others=())
+check("... nor in a table whose labels all have small letters", _got == [["stove"], ["grill"], ["oven"], ["fire"]], _got)
+_got = [[p["text"] for p in row] for row in off_line_cells(
+    [[piece("Stove used", 50, 700), piece("1.5", 250, 700)], [piece("for all meals", 50, 685)]], _cols, 8.0)]
+check("... and a row of a label alone is left to wrapped_labels", _got == [["Stove used", "1.5"], ["for all meals"]], _got)
+_got = [[p["text"] for p in row] for row in off_line_cells(
+    [[piece("0.5\ufffe", 250, 700), piece("one", 150, 700)], [piece("0.7", 250, 688), piece("two", 150, 688)]], _cols, 8.0)]
+check("a value stays in its row", _got == [["0.5\ufffe", "one"], ["0.7", "two"]], _got)
+
+_rows = [piece("Town", 50, 700), piece("Kind", 150, 700), piece("Mean", 250, 700)]
+for _k, _text in enumerate(("one", "two", "six", "ten", "all", "few")):
+    _rows += [piece(_text, 150, 686 - 12 * _k), piece(f"{_k}.5", 250, 686 - 12 * _k)]
+_rows += [piece("Nutri\ufffe", 50, 686), piece("tional", 50, 674), piece("Kiln", 50, 650), piece("Pots", 50, 638), piece("Pans", 50, 626)]
+_got = [(c["row"], c["text"]) for c in build(_rows, rules=[(697, 1.0)]) if c["col"] == 1 and c["role"] == "body"]
+check("... in a whole table (the reader takes the hyphen out later)", _got == [(2, "Nutri\ufffetional"), (5, "Kiln"), (6, "Pots"), (7, "Pans")], _got)
+
+
+# Headings that share out the columns under them
+def _shared(tops, names, width=60):
+    """{column: headings over it} of a table with a column of names and columns of values at 150, 210, ..."""
+    out = [piece("Town", 50, 688)] + [piece(text, x, 700) for text, x in tops]
+    out += [piece(text, 150 + width * k, 688) for k, text in enumerate(names) if text]
+    for r in range(4):
+        out += [piece(f"Name{r}", 50, 670 - 12 * r)]
+        out += [piece(f"{r}{k}.5", 150 + width * k, 670 - 12 * r) for k in range(len(names))]
+    return [c["header"].replace(" / ", " ") for c in build(out, rules=[(684, 1.0)])
+            if c["role"] == "body" and c["row_label"] == "Name1" and c["col"] > 1]
+
+
+_names = ["Low", "Mid", "High", "Sum", "Gap", "Rate"]
+_two_groups = ["Alpha Low", "Alpha Mid", "Alpha High", "Beta Sum", "Beta Gap", "Beta Rate"]
+_got = _shared([("Alpha", 150), ("Beta", 330)], _names)
+check("headings at the left edge of equal groups of columns stand over all of them", _got == _two_groups, _got)
+_got = _shared([("Alpha", 150), ("Beta", 390)], _names)
+check("... not when the groups are not equal",
+      _got == ["Alpha Low", "Mid", "High", "Sum", "Beta Gap", "Rate"], _got)
+_got = _shared([("Alpha", 150), ("Beta", 270)], _names[:5])
+check("... nor when a column would be left", _got == ["Alpha Low", "Mid", "Beta High", "Sum", "Gap"], _got)
+_got = _shared([("Alpha", 158), ("Beta", 330)], _names)
+check("... nor away from the left edge", _got == ["Alpha Low", "Mid", "High", "Beta Sum", "Gap", "Rate"], _got)
+_got = _shared([("Alpha", 150)], _names)
+check("... nor one heading alone", _got == ["Alpha Low", "Mid", "High", "Sum", "Gap", "Rate"], _got)
+_got = _shared([("Alpha", 190), ("Beta", 380)], _names)
+check("headings near the middle of their columns share out all columns", _got == _two_groups, _got)
+_got = _shared([("Alpha", 190), ("Beta", 358)], _names[:5] + [""])
+check("... up to the last one with a name; the one after it goes with them (spans_to_next)",
+      _got == _two_groups[:5] + ["Beta"], _got)
+
+
+# "100+" is a whole label, "Beta +" is not
+def _under(label):
+    out = [piece("Town", 50, 700), piece("Homes", 150, 700)]
+    for k, (a, b) in enumerate([("Kiln", "41"), (label, "52"), ("Country", ""), ("Iran", "63"), ("Peru", "74")]):
+        out += [piece(text, x, 684 - 12 * k) for text, x in ((a, 50), (b, 150)) if text]
+    return [c["text"] for c in build(out, rules=[(697, 1.0)]) if c["col"] == 1 and c["role"] == "body"]
+
+
+_got = _under("Beta +")
+check("a label that ends in a plus goes on", _got == ["Kiln", "Beta + Country", "Iran", "Peru"], _got)
+_got = _under("100+")
+check("... not one that ends in a number and a plus", _got == ["Kiln", "100+", "Country", "Iran", "Peru"], _got)
+
+from table_grid import shared_spans  # noqa: E402
+
+_places = [(50, 100)] + [(150 + 60 * k, 170 + 60 * k) for k in range(6)]
+_tops = [piece("Alpha", 150, 700), piece("Beta", 270, 700)]
+_low = [piece(text, 150 + 60 * k, 688) for k, text in enumerate(["Low", "Mid", "High", "Sum"])]
+
+
+def _spans(below, now, tops=_tops):
+    got = shared_spans(tops, below, _places, {id(p): s for p, s in zip(tops, now)}, 8.0)
+    return [got.get(id(p)) for p in tops]
+
+
+_got = _spans([_low], [(2, 1), (4, 1)])
+check("two headings over four names take two columns each", _got == [(2, 2), (4, 2)], _got)
+_got = _spans([_low[:2], _low[2:]], [(2, 1), (4, 1)])
+check("... not when the names are in two lines", _got == [None, None], _got)
+_middle = [piece("Alpha", 176, 700), piece("Beta", 298, 700)]
+_got = _spans([_low], [(2, 1), (5, 1)], _middle)
+check("... also in the middle of their columns", _got == [(2, 2), (4, 2)], _got)
+_got = _spans([_low, [piece("Rate", 450, 676)]], [(2, 3), (5, 1)], _middle)
+check("... nor when every one of the names has a heading already", _got == [None, None], _got)
+
+
+# Rows under the header with the sizes of the groups, and with short names
+def _header(second, first=("Town", "All", "North", "South"), row=("Alpha", "41", "52", "63")):
+    out = [piece(text, 50 + 80 * k, 700) for k, text in enumerate(first) if text]
+    out += [piece(text, 50 + 80 * k, 686) for k, text in enumerate(second) if text]
+    for r in range(4):
+        out += [piece(text if k else f"{text}{r}", 50 + 80 * k, 672 - 12 * r) for k, text in enumerate(row)]
+    return [c["text"] for c in build(out, rules=[(697, 1.0)]) if c["role"] == "header"]
+
+
+_got = _header(["", "(n = 45)", "(n = 20)", "(n = 25)"])
+check("a row of group sizes under the rule belongs to the header", "(n = 25)" in " ".join(_got), _got)
+_got = _header(["", "45", "20", "25"])
+check("... not a row of numbers", " ".join(_got) == "Town All North South", _got)
+_got = _header(["", "L1", "L2", "L3"], first=("", "All", "", ""))
+check("... and short names with a digit under a heading over them", " ".join(_got) == "All L1 L2 L3", _got)
+_got = _header(["", "L1", "L2", "L3"])
+check("... not when each column has a heading", " ".join(_got) == "Town All North South", _got)
+_got = _header(["Alpha", "(n = 45)"], first=("Town", "All"), row=("Alpha", "41"))
+check("... nor in a table of two columns", " ".join(_got) == "Town All", _got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

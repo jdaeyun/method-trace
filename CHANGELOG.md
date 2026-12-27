@@ -72,6 +72,14 @@ versions.
   bullet no longer swallows the cell after it. A rule between two lines
   with cells in several columns ends a row, and cells of two lines beside
   cells of one line, all centred, are one row. (December 2026)
+- PDF reading: signs are read in more fonts that give them as other
+  characters or as unknown: "=" ("n = 17"), the dash of a range ("0.8–1.2",
+  read as "0.8e1.2"), minus, plus, "±", "≤", "≥", arrows and others, checked
+  against the XML of the development papers. (December 2026)
+- PDF tables: headings over several columns take all the columns that are
+  named under them, a row with the sizes of the groups ("(n = 45)") under the
+  rule belongs to the header, and the lines of a tall label beside rows of
+  values are one cell. (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

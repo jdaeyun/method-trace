@@ -42,10 +42,12 @@ each column of a row), so the grid is rebuilt from positions only:
   with the values or the cells above it (value_under_value, wrapped_cells).
   A row is cut where a column goes on after an empty line
   (rows_with_holes). A label in the middle of several rows is one cell
-  over them (centred_labels). The columns of values show the rows over the
-  whole height of the table (whole_rows). Last, a rule between lines with
-  cells in several columns ends a row (rows_between_rules), and lines half
-  a line apart in other columns are one (half_lines).
+  over them (centred_labels). The lines of a tall label that came into the
+  rows beside it go back to its first row (off_line_cells). The columns of
+  values show the rows over the whole height of the table (whole_rows).
+  Last, a rule between lines with cells in several columns ends a row
+  (rows_between_rules), and lines half a line apart in other columns are
+  one (half_lines).
 - Header: the rows above the first rule inside the table that runs
   across most of it (with pieces in two or more columns above it: a
   title line alone does not count; and with no more lines above it than
@@ -59,7 +61,8 @@ each column of a row), so the grid is rebuilt from positions only:
   under it and its neighbours: "n | %" under "Men" and under "Women"
   (repeated_span), or over those in whose middle it stands
   (centred_spans), and over the columns after these without a heading
-  (spans_to_next).
+  (spans_to_next). The headings of a line share out the named columns
+  under them (shared_spans).
   A header row that only goes on with the headings above it ("(n = 45)")
   is joined to them (joined_headings).
 
@@ -138,8 +141,8 @@ GOES_ON_START = re.compile(r"[(\[\u00b1]|[\u2212-]?\s?\d[\d.,]*\s*[)\]]")
 OPEN_VALUE = re.compile(r"\S\s*[\u00b1(\[,\u2013-]$")
 PLUS_MINUS = re.compile(r"\u00b1$|^\W?\s?[\d.]+$")
 # A label that goes on in the next line
-OPEN_LABEL = re.compile(r"(?:[,/&+\ufffe(\u2013-]|\b(?:of|the|and|by|for|in|to|with|or|on|at|from|per|"
-                        r"than|during|after|before|between|as|via|vs\.?))$", re.I)
+OPEN_LABEL = re.compile(r"(?:[,/&\ufffe(\u2013-]|(?<!\d)\+|\b(?:of|the|and|by|for|in|to|with|or|on|at|from|"
+                        r"per|than|during|after|before|between|as|via|vs\.?))$", re.I)
 # ... in small letters; not a footnote ("a Studies are ...")
 NEXT_WORDS = re.compile(r"(?![a-z] [A-Z])[a-z]+(?![A-Za-z\d])")
 # A row of its own in small letters under a group row
@@ -148,6 +151,9 @@ SMALL_ROW = re.compile(r"\W*(n|%|mean|median|sd|yes|no|male|female|ref)\b", re.I
 
 # a word in a text with a number ("Dose 3", "Qa4")
 NAME_WORD = re.compile(r"[A-Za-z]{2}")
+LETTER_FIRST = re.compile(r"\W*[^\W\d_]")
+# the size of a group: "(n = 45)"
+ONLY_N = re.compile(r"\W*n\s*=\s*[\d,. ]+\W*", re.I)
 # a text that starts with a number: "0 (Referent)"
 VALUE_FIRST = re.compile(r"\W?\s?\d")
 # a bullet, or the number of a list: "4.", "(ii)", "b)"
@@ -163,6 +169,8 @@ CORE_OFF = 0.6       # a heading at most this many heights off the middle of sev
 HOLE = 0.8           # an empty stretch of a column this many heights high lies between two rows
 NAMED = 0.8          # share of the names in a later column that have values beside them, if each is a row
 EVEN = 2             # this many cells of two (four) lines around a line of one show that cells are centred
+SHARE_OFF = 0.2      # headings that share out the columns under them stand this near (share of the width) to the middle
+OFF_LINE = 0.25      # the rest of a cell this many heights off the line of its row belongs to the row above
 LEFT_OVER = 0.1      # share of the lines that may not fit cells set in the middle of their rows
 LEFT_LABELS = 0.3    # share of the rows that may not fit labels set in the middle of several rows
 WRAP_GAP = 0.8       # a cell goes on in a line at most this many heights below
@@ -1381,10 +1389,14 @@ def is_header_row(split, n, cols):
         cells.setdefault(_span(p, cols)[0], []).append(p["text"])
     cells = {c: _join(texts).strip() for c, texts in cells.items()}
     others = [text for c, text in cells.items() if c > 1]
-    # "Dose 3", "Qa4" are names while most columns have no heading yet
+    # "Dose 3", "\u03c72" are names while most columns have no heading yet, "(n = 45)" always
     named = {k for c, n_cols in head for k in range(c, c + n_cols)} - {1}
     bare = 2 * len(named) <= len(cols) - 1
-    if (len(at) < 2 or any(is_value(text) and not (bare and NAME_WORD.search(text)) for text in cells.values())
+
+    def named_so(text):
+        return (bare and NAME_WORD.search(text)
+                or len(cols) > 2 and (bare and LETTER_FIRST.match(text) or ONLY_N.fullmatch(text)))
+    if (len(at) < 2 or any(is_value(text) and not named_so(text) for text in cells.values())
             or any(VALUE_START.match(text) for text in others)
             or numbered(row, cols)):
         return False
@@ -1531,6 +1543,52 @@ def wrapped_cells(rows, cols, size):
     return out
 
 
+def off_line_cells(rows, cols, size):
+    """The body rows, with the rest of a cell over several lines taken
+    out of the rows beside it. The lines of a tall label next to rows of
+    values ("Nutritional qual-" / "ity" / "indicators") come into the
+    rows they are nearest to. They go back to the row the cell begins in,
+    from row to row, when the text so far ends in a hyphen, or when it
+    goes on with them (an open bracket, OPEN_LABEL, NEXT_WORDS,
+    BRACKET_LABEL) and they stand off the line of the other cells of
+    their row (OFF_LINE)."""
+    def middle(p):
+        return (p["top"] + p["bottom"]) / 2
+    by_col = [{} for _ in rows]
+    for row, cells in zip(rows, by_col):
+        for p in row:
+            cells.setdefault(_span(p, cols)[0], []).append(p)
+    out = [list(row) for row in rows]
+    for c in range(1, len(cols) + 1):
+        texts = [(cells[c][0]["text"] if len(cells[c]) == 1 else
+                  _join(p["text"] for line in _lines(cells[c], size)
+                        for p in sorted(line, key=lambda p: p["left"]))).strip() if c in cells else ""
+                 for cells in by_col]
+        names = [text for text in texts if text]
+        small = sum(text[0].islower() for text in names) >= 0.2 * len(names)
+        first = 0       # the row in which the cell so far begins
+        for k in range(1, len(rows)):
+            above, text = texts[k - 1], texts[k]
+            if not (above and text and len(by_col[k - 1]) > 1 and len(by_col[k]) > 1
+                    and not is_value(above) and not is_value(text)):
+                first = k
+                continue
+            if not above.endswith("\ufffe"):
+                top = max(by_col[k][c], key=middle)
+                apart = min(abs(middle(p) - middle(top)) for col, ps in by_col[k].items() if col != c for p in ps)
+                if apart < OFF_LINE * size or not (
+                        above.count("(") > above.count(")") and text.count(")") > text.count("(")
+                        or len(above) > 3 and OPEN_LABEL.search(above)
+                        or NEXT_WORDS.match(text) and not small and not SMALL_ROW.match(text)
+                        or BRACKET_LABEL.fullmatch(text) and not above.endswith(")")):
+                    first = k
+                    continue
+            moved = {id(p) for p in by_col[k][c]}
+            out[k] = [p for p in out[k] if id(p) not in moved]
+            out[first] += by_col[k][c]
+    return [row for row in out if row]
+
+
 def _over(piece, first, last, below, cols, size):
     """Whether a heading stands in the middle or at the left edge of the
     headings of the columns first to last under it."""
@@ -1657,6 +1715,74 @@ def centred_spans(line, below, cols, cores, size):
         best = found
     spans = max(best.values(), key=lambda found: found[:2])[2]
     return {id(p): s for p, s in zip(line, spans) if s != _span(p, cols)}
+
+
+def shared_spans(line, below, cols, now, size):
+    """{id(heading): (first column, number of columns)} for the headings
+    of a line that share out the columns under them. Of columns next to
+    each other that all have a heading in one line under this one, some
+    have none over them yet: each heading of the line then takes two or
+    more of them, so that none is left. Either each stands near the
+    middle of its columns (SHARE_OFF) and not over the first or last of
+    them alone, or all start at the left edge of their first column and
+    take the same number. below: the lines of the header under this one;
+    now: {id(heading): (first column, number of columns)} so far."""
+    names, lines = {}, []     # the headings of each column; the columns with one, line by line
+    for low in below:
+        spans = [(p, *_span(p, cols)) for p in low]
+        lines.append({k for _, col, span in spans for k in range(col, col + span)})
+        for p, col, span in spans:
+            if span == 1:
+                names.setdefault(col, []).append(p)
+    named = set().union(*lines) - {1}
+    line = sorted(line, key=lambda p: p["left"])
+    taken = {k for p in line for k in range(now[id(p)][0], sum(now[id(p)]))}
+    if named <= taken:
+        return {}
+
+    def left(k):
+        return min(p["left"] for p in names[k]) if k in names else cols[k - 1][0]
+
+    def right(k):
+        return max(p["right"] for p in names[k]) if k in names else cols[k - 1][1]
+
+    def off(p, a, b):
+        return abs(p["left"] + p["right"] - left(a) - right(b)) / 2
+    found, start = {}, None
+    for k in range(2, len(cols) + 2):
+        if k in named:
+            start = start or k
+            continue
+        run, start = range(start or k, k), None
+        heads = [p for p in line if now[id(p)][0] in run and sum(now[id(p)]) - 1 in run]
+        if not heads or not any(set(run) <= of_line for of_line in lines):
+            continue
+        # the next line names the columns beside a heading but not its own: it is the name of that one
+        without = set(run) - next(of_line for of_line in lines if of_line & set(run))
+        if without and without <= {k for p in heads for k in range(now[id(p)][0], sum(now[id(p)]))}:
+            continue
+        best = {run[0] - 1: (0.0, [])}      # last column taken: (distances from the middle, spans)
+        for p in heads:
+            col, span = now[id(p)]
+            last = col + span - 1
+            own = min(off(p, col, last), abs(p["left"] - left(col)), abs(p["right"] - right(last)))
+            longer = {}
+            for end, (far, spans) in best.items():
+                for b in range(max(last, end + 2), run[-1] + 1) if end < col else ():
+                    a, near = end + 1, off(p, end + 1, b)
+                    if (near <= max(CORE_OFF * size, SHARE_OFF * (right(b) - left(a)))
+                            and (own > CORE_OFF * size or (a, b) == (col, last))
+                            and (b not in longer or far + near < longer[b][0])):
+                        longer[b] = far + near, spans + [(a, b - a + 1)]
+            best = longer
+        each = len(run) // len(heads)
+        if run[-1] in best:
+            found.update((id(p), s) for p, s in zip(heads, best[run[-1]][1]))
+        elif (len(heads) > 1 and each > 1 and len(run) == each * len(heads)
+              and all(now[id(p)][0] == a and now[id(p)][1] <= each and abs(p["left"] - left(a)) <= CORE * size
+                      for p, a in zip(heads, run[::each]))):
+            found.update((id(p), (a, each)) for p, a in zip(heads, run[::each]))
+    return found
 
 
 def find_columns(pieces, size, river=RIVER_WIDTH):
@@ -1850,10 +1976,12 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
     body, tall = tall_cells(body, cols, rules, size)
     if not tall:
         body, tall = centred_labels(body, cols, size)
+    if not tall:
+        body = off_line_cells(body, cols, size)
     split = [(True, row) for head, row in split if head] + [(False, row) for row in body]
     cells, cores = [], column_cores(body, cols)
     for r, (is_header, row) in enumerate(split, 1):
-        by_cell = {}
+        spans = {}
         head_lines = _lines(row, size) if is_header else []
         lower_lines = [line for head, lower in split[r:] if head for line in _lines(lower, size)]
         centred = {}
@@ -1879,7 +2007,12 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
                         col, span = wide
                     else:
                         col, span = centred.get(id(p), (col, span))
-            by_cell.setdefault((col, span), []).append(p)
+            spans[id(p)] = col, span
+        for n, line in enumerate(head_lines):
+            spans.update(shared_spans(line, head_lines[n + 1:] + lower_lines, cols, spans, size))
+        by_cell = {}
+        for p in row:
+            by_cell.setdefault(spans[id(p)], []).append(p)
         # the headings of one column from top to bottom (label_cells)
         for (col, span), ps in sorted(by_cell.items(), key=lambda cell: (
                 cell[0][0], -max(p["top"] for p in cell[1]) if is_header else 0, cell[0][1])):

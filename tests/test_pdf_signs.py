@@ -130,6 +130,24 @@ with tempfile.TemporaryDirectory() as tmp:
     check("signs named as other characters are read as printed, in these fonts only",
           read(pdf) == ["P = 0.02 at the 5\u2032 end of 50 \u00fe", "CD3+ cells (n)"], read(pdf))
     sign_pdf(pdf, misread, {"F2": ("ABCDEF+OtherFont", unicode_names)})
+    # fonts of signs with an order of their own, or that of Mathematical Pi One
+    def in_font(base, *parts, names="35 /numbersign 49 /one 50 /two 91 /bracketleft 101 /e 188 /uniFFFD"):
+        sign_pdf(pdf, [list(parts)], {"F2": ("ABCDEF+" + base, names)})
+        return read(pdf)
+
+    size = [("F1", "one group [n "), ("F2", "\xbc"), ("F1", " 45]")]
+    got = in_font("MinionMathSymbols", *size)
+    check("a sign the font gives as unknown (U+FFFD)", got == ["one group [n = 45]"], got)
+    got = in_font("OtherFont", *size)
+    check("... stays unknown in another font", got == ["one group [n \ufffd 45]"], got)
+    got = in_font("AdvPS44A44B", ("F1", "ten were 0.8"), ("F2", "e"), ("F1", "1.2 here"))
+    check("a dash that its font gives as an e", got == ["ten were 0.8\u20131.2 here"], got)
+    got = in_font("AdvPS3FDD77", ("F1", "[n "), ("F2", "["), ("F1", " 45]"))
+    check("an equals sign that its font gives as a bracket", got == ["[n = 45]"], got)
+    got = in_font("AdvP586B", ("F1", "12 is "), ("F2", "2"), ("F1", "5, "), ("F2", "1"), ("F1", "3 or "), ("F2", "#"), ("F1", " 9"))
+    check("signs at the places of Mathematical Pi One", got == ["12 is \u22125, +3 or \u2264 9"], got)
+    got = in_font("AdvMacMthSyN", ("F1", "K "), ("F2", "["), ("F1", "Na"), ("F2", "\x02"), ("F1", " up"), names="2 /C138 91 /onehalf")
+    check("a closing bracket by its glyph name", got == ["K [Na] up"], got)
     # Greek letters that their font gives as Latin ones; Helvetica's own stay
     greek = [[("F1", "5 m and 5 "), ("F2", "m"), ("F1", "m, "), ("F2", "c"), ("F1", "2 = 3, a "),
               ("F2", "a"), ("F1", " of "), ("F2", "z")]]

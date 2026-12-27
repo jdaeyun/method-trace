@@ -82,12 +82,12 @@ the corpus scripts write store such text as text, not as a formula.
   and adds OCR. On the PMC check papers every item a person had found
   only in a supplement was flagged, but most flags were checklist
   wording, tables of the included studies or search strategies.
-  QC flags (doubtful PDFs are read
-  as usual and marked, not left out): papers.csv gets the QC columns of
-  src/pdf_quality.py (`qc` ok / check, `qc_reasons` and the numbers)
+  Notes on the reading (doubtful PDFs are read
+  as usual and marked, not left out): papers.csv gets the columns of
+  src/pdf_quality.py (`reading` ok / note, `reading_notes` and the numbers)
   for each PDF, empty for XML (the text checks are made on the PDF
-  already open for the sentences, pdf_doc.py); qc_review.csv lists the papers with
-  `qc` = check (and files that could not be read). It is a record, not a
+  already open for the sentences, pdf_doc.py); reading_notes.csv lists the papers with
+  `reading` = note (and files that could not be read). It is a record, not a
   list of papers to correct: values corrected for these papers alone
   would break the correction with a random judged sample (statistics.md). The tables of each
   PDF are always collected for the check (it costs almost nothing);
@@ -95,20 +95,20 @@ the corpus scripts write store such text as text, not as a formula.
   cells (`table_text: cells`) or values are asked for, because on the
   check sets 23 of 194 PDFs have such tables (mostly "continued"
   parts) that do not matter to the thematic-synthesis profile. On the
-  194 check-set PDFs no PDF is flagged (largest odd share 0.9%,
+  194 check-set PDFs no PDF has a note (largest odd share 0.9%,
   unmapped 0.3%, picture pages 4%, fewest characters a page 2139);
   the limits (2%, 2%, half the pages, 300 a page) were set above that
   spread and on made-up PDFs. A picture page is one with almost no
   text whose pictures cover over half of it together (a scan stored
   as strips counts). Two reasons from the words (PDFs of 500 words
-  or more; columns qc_english_words, qc_shifted_words):
+  or more; columns reading_english_words, reading_shifted_words):
   "not in English?" when under 5% of the words are common English
   words (the, of, and, ...; an English paper has about a fifth), and
   "garbled text (letters shifted)" when the words that are a common
   word with each letter moved 3 on ("wkh", "ri") are 10% or more of
   the common words (a font whose codes are off: no odd character, no
   Unicode error). The profiles' rules are written for English papers.
-  No check-set PDF has either reason. qc_lost_signs counts the
+  No check-set PDF has either reason. reading_lost_signs counts the
   characters without a usable Unicode value right before a number: a
   minus, plus-minus or "at least" sign from a font that does not say
   which sign it is, so that "-0.67" is read as "0.67" (signs read from
@@ -116,7 +116,7 @@ the corpus scripts write store such text as text, not as a formula.
   (`MIN_LOST_SIGNS`) are a reason ("signs not read"), under the same
   condition as "tables not rebuilt": only when table cells or values
   are used. A sign read as another character is not seen.
-  qc_tables_doubtful counts the tables with a `table_check` in
+  reading_tables_doubtful counts the tables with a `table_check` in
   tables.csv and values.csv (`table_grid.table_doubts`; for each part of
   a table; empty for XML): no grid (fewer than two rows or columns);
   a space one letter height wide inside a cell (`CELL_GAP`) in 2% of the
@@ -124,7 +124,7 @@ the corpus scripts write store such text as text, not as a formula.
   rows; a row label of six lines (`LABEL_LINES`) in 2% of the body
   cells; more than half of the columns without a heading, in a table of
   four columns or more with a header (`DOUBT_COLUMNS`); two or more
-  header rows that are half of the rows. qc_tagged
+  header rows that are half of the rows. reading_tagged
   (yes / no) says whether the PDF calls itself tagged; it is no reason.
   Half of a
   paper's tables, two or more, are a reason ("doubtful tables"), under

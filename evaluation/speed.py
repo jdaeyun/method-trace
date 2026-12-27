@@ -4,7 +4,7 @@
 
 Reads the papers one after another in one process on one core, as `batch
 --tables --jobs 1` does without writing files (the text, the tables, the
-rules, the QC), and measures the time of each. The first paper is read once
+rules, the text checks), and measures the time of each. The first paper is read once
 before, so that loading the program is not counted. SPEED.csv has paper_id,
 pages, seconds and error of each paper; the summary with the computer
 and the versions is printed as Markdown. Run it with nothing else running.

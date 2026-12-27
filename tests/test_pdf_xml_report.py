@@ -5,6 +5,7 @@ import csv
 import io
 import json
 import math
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -114,6 +115,15 @@ with tempfile.TemporaryDirectory() as tmp:
            ["P5", 2021, "review-article", "Press B", "J3", "no", 1]])
     papers, left_out = report.read_papers(report.read_csv(tmp / "sample.csv"), tmp / "xml", tmp / "pdf")
     by_id = {p["paper_id"]: p for p in papers}
+    # the columns of papers.csv as they are now, and as they were called up to release 0.4.0 (above)
+    shutil.copytree(tmp / "pdf", tmp / "now")
+    write(tmp / "now/papers.csv", ["paper_id", "error", "reading", "reading_notes", "reading_lost_signs", "reading_tagged"],
+          [["P1", "", "ok", "", "0", "yes"], ["P2", "", "ok", "", "2", "no"], ["P3", "not readable as PDF", "note", "not read", "", ""],
+           ["P4", "", "ok", "", "0", "no"], ["P5", "", "ok", "", "0", "no"]])
+    now, _ = report.read_papers(report.read_csv(tmp / "sample.csv"), tmp / "xml", tmp / "now")
+    got = [[(p["paper_id"], p["noted"], p["reasons"], p["signs_lost"], p["tagged"]) for p in ps] for ps in (papers, now)]
+    check("the notes on the reading, by their old and new names", got == 2 * [[
+        ("P1", "no", "", "no", "yes"), ("P2", "no", "", "yes", "no"), ("P3", "yes", "not read", "no", ""), ("P5", "no", "", "no", "no")]], got)
     check("a paper whose XML cannot be read is left out and named",
           list(by_id) == ["P1", "P2", "P3", "P5"] and left_out == ["P4"], (list(by_id), left_out))
     m = by_id["P3"]["measures"]

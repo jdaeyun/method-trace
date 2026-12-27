@@ -15,7 +15,7 @@ each paper, and whether the two runs agree on each item. FOLDER gets
 - papers.csv: the measures of each paper;
 - summary.csv: each measure for each group of papers, with its intervals;
 - report.md: the same as tables, with what the PDFs of each year are like
-  (tagged, flagged by the QC, signs lost, publishers).
+  (tagged, with a note on the reading, signs lost, publishers).
 
 Groups: papers of article type MAIN by year, publisher (MIN_GROUP papers
 or more), seen_journal and tagged PDF; and all papers by article type
@@ -70,7 +70,7 @@ TABLES = {"tables_found": ("pdf_tables", "xml_tables"), "cells_found": ("found",
           "cells_placed": ("placed", "cells_compared"), "grid_right": ("right tables", "grids"),
           "minus_lost": ("lost minus", "signs minus")}
 SAMPLE_COLUMNS = ["year", "article_type", "publisher", "journal", "seen_journal"]
-PROPERTIES = ["tagged", "flagged", "signs_lost"]
+PROPERTIES = ["tagged", "noted", "signs_lost"]
 
 
 # --- one paper -----------------------------------------------------------------
@@ -131,6 +131,16 @@ def by_paper(tables_csv):
     return out
 
 
+def reading_of(row):
+    """What a row of papers.csv says of the reading of its PDF. Up to
+    release 0.4.0 the columns were called qc (ok / check), qc_reasons, ..."""
+    old = "qc" in row
+    name = "qc" if old else "reading"
+    return dict(noted="yes" if row[name] == ("check" if old else "note") else "no",
+                notes=row["qc_reasons" if old else "reading_notes"],
+                tagged=row[f"{name}_tagged"], lost_signs=row[f"{name}_lost_signs"])
+
+
 def read_papers(sample, xml_run, pdf_run, jobs=1):
     """([paper], [ids left out]). A paper: the columns of the sample, its
     weight, the PROPERTIES of its PDF and measures {name: (y, x)}."""
@@ -153,14 +163,14 @@ def read_papers(sample, xml_run, pdf_run, jobs=1):
     papers = []
     for row, measures in zip(read, found):
         pid = row["paper_id"]
-        qc = pdf_papers[pid]
+        reading = reading_of(pdf_papers[pid])
         measures.update(tables(xml_tables.get(pid, {}), pdf_tables.get(pid, {})))
         measures.update(items(xml_items[pid], pdf_items.get(pid)))
         papers.append(dict(
             {c: row.get(c) or "" for c in SAMPLE_COLUMNS}, paper_id=pid,
-            weight=float(row.get("weight") or 1), tagged=qc["qc_tagged"],
-            flagged="yes" if qc["qc"] == "check" else "no", reasons=qc["qc_reasons"],
-            signs_lost="yes" if int(qc["qc_lost_signs"] or 0) else "no", measures=measures))
+            weight=float(row.get("weight") or 1), tagged=reading["tagged"],
+            noted=reading["noted"], reasons=reading["notes"],
+            signs_lost="yes" if int(reading["lost_signs"] or 0) else "no", measures=measures))
     return papers, out
 
 
@@ -268,7 +278,7 @@ def report(papers, left_out, summary):
     text = ["# PDF reading against the XML\n",
             f"{len(papers)} papers, {len(main)} of them {MAIN}; {len(left_out)} left out (XML not read)"
             + (": " + ", ".join(left_out) if left_out else "") + ".",
-            f"Flagged by the QC: {sum(p['flagged'] == 'yes' for p in main)} of the {len(main)}"
+            f"With a note on the reading: {sum(p['noted'] == 'yes' for p in main)} of the {len(main)}"
             f" ({MAIN}); PDFs with signs lost: {sum(p['signs_lost'] == 'yes' for p in main)}.",
             "Intervals: 95%, with journals as units; * with papers as units"
             " (few journals, or one with most of the papers): these may be too narrow.\n"]
@@ -291,8 +301,8 @@ def report(papers, left_out, summary):
     years = sorted({p["year"] for p in main if p["year"]})
     if years:
         text.append("## The PDFs of each year\n")
-        text.append(table(["year", "papers", "tagged", "flagged", "signs lost"], [
-            [y, len(ps), f"{share(ps, 'tagged'):.0%}", sum(p["flagged"] == "yes" for p in ps),
+        text.append(table(["year", "papers", "tagged", "with a note", "signs lost"], [
+            [y, len(ps), f"{share(ps, 'tagged'):.0%}", sum(p["noted"] == "yes" for p in ps),
              f"{share(ps, 'signs_lost'):.0%}"] for y in years for ps in [[p for p in main if p["year"] == y]]]))
         big = [k for k, _ in Counter(p["publisher"] for p in main if p["publisher"]).most_common(8)]
         if big:

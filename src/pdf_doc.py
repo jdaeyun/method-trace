@@ -6,7 +6,7 @@ reader opens the file and closes it again; given a PdfDoc, it uses the
 document's pages, text pages and lines (pdf_layout.page_lines), which
 are read once and kept. pdf_text.extract_sentences opens one PdfDoc for
 the whole paper, so the lines of each page are read once, not again for
-the links, and the QC numbers come from the same text pages.
+the links, and the text checks come from the same text pages.
 """
 import contextlib
 import ctypes

@@ -1,4 +1,4 @@
-"""Test the QC flags for doubtful PDFs (src/pdf_quality.py) and their
+"""Test the notes on the reading of doubtful PDFs (src/pdf_quality.py) and their
 columns in a batch run (src/batch.py), with made-up PDFs."""
 import csv
 import sys
@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from batch import PAPER_COLUMNS, batch  # noqa: E402
 from make_pdf import _write, make_layout_pdf, make_pdf  # noqa: E402
-from pdf_quality import (QC_COLUMNS, _lost_signs, _odd, qc_reasons, qc_row,  # noqa: E402
+from pdf_quality import (READING_COLUMNS, _lost_signs, _odd, reading_notes, reading_row,  # noqa: E402
                          table_quality, text_quality)
 
 PROFILE = ROOT / "config/profiles/thematic_synthesis.yaml"
@@ -47,38 +47,38 @@ GOOD = dict(pages=10, chars=30000, odd_chars=0.001, unmapped_chars=0.0,
             image_pages=0.0, chars_per_page=3000.0)
 
 # --- the reasons ------------------------------------------------------------
-check("a normal PDF has no reason", qc_reasons(GOOD) == [])
+check("a normal PDF has no reason", reading_notes(GOOD) == [])
 check("no text at all: one reason",
-      qc_reasons(dict(GOOD, chars=0, chars_per_page=0.0, image_pages=1.0))
+      reading_notes(dict(GOOD, chars=0, chars_per_page=0.0, image_pages=1.0))
       == ["no text layer (a scanned PDF?)"])
-r = qc_reasons(dict(GOOD, odd_chars=0.05))
+r = reading_notes(dict(GOOD, odd_chars=0.05))
 check("private-use and control characters: garbled", r and r[0].startswith("garbled"), r)
-r = qc_reasons(dict(GOOD, unmapped_chars=0.03))
+r = reading_notes(dict(GOOD, unmapped_chars=0.03))
 check("characters without a Unicode map", r and "Unicode map" in r[0], r)
-r = qc_reasons(dict(GOOD, words=5000, english_words=0.03, shifted_words=0.0))
+r = reading_notes(dict(GOOD, words=5000, english_words=0.03, shifted_words=0.0))
 check("few common English words: not in English?", r and r[0].startswith("not in English?"), r)
-r = qc_reasons(dict(GOOD, words=5000, english_words=0.15, shifted_words=0.4))
+r = reading_notes(dict(GOOD, words=5000, english_words=0.15, shifted_words=0.4))
 check("shifted common words: garbled", r and r[0].startswith("garbled text (letters shifted"), r)
 check("a short text is not checked for its language",
-      qc_reasons(dict(GOOD, words=200, english_words=0.0, shifted_words=0.0)) == [])
-r = qc_reasons(dict(GOOD, image_pages=0.5))
+      reading_notes(dict(GOOD, words=200, english_words=0.0, shifted_words=0.0)) == [])
+r = reading_notes(dict(GOOD, image_pages=0.5))
 check("half the pages are pictures: scanned pages", r and r[0].startswith("scanned"), r)
-r = qc_reasons(dict(GOOD, chars_per_page=120.0))
+r = reading_notes(dict(GOOD, chars_per_page=120.0))
 check("little text a page", r and r[0].startswith("little text"), r)
 check("tables not rebuilt count only when the profile reads tables",
-      qc_reasons(GOOD, tables=4, failed=3) == []
-      and qc_reasons(GOOD, tables=4, failed=3, use_tables=True)
+      reading_notes(GOOD, tables=4, failed=3) == []
+      and reading_notes(GOOD, tables=4, failed=3, use_tables=True)
       == ["tables not rebuilt (3 of 4 without a grid)"])
 check("doubtful tables: half of them, only when the profile reads tables",
-      [qc_reasons(GOOD, tables=4, doubtful=n, use_tables=use) for n, use in ((2, False), (1, True), (2, True))]
+      [reading_notes(GOOD, tables=4, doubtful=n, use_tables=use) for n, use in ((2, False), (1, True), (2, True))]
       == [[], [], ["doubtful tables (2 of 4, see table_check in tables.csv)"]])
 check("... tables without a grid are named as such",
-      qc_reasons(GOOD, tables=4, failed=2, doubtful=3, use_tables=True)
+      reading_notes(GOOD, tables=4, failed=2, doubtful=3, use_tables=True)
       == ["tables not rebuilt (2 of 4 without a grid)"])
 check("lost signs count only when the profile reads tables",
-      qc_reasons(dict(GOOD, lost_signs=5)) == []
-      and qc_reasons(dict(GOOD, lost_signs=4), use_tables=True) == []
-      and qc_reasons(dict(GOOD, lost_signs=5), use_tables=True)[0].startswith("signs not read"))
+      reading_notes(dict(GOOD, lost_signs=5)) == []
+      and reading_notes(dict(GOOD, lost_signs=4), use_tables=True) == []
+      and reading_notes(dict(GOOD, lost_signs=5), use_tables=True)[0].startswith("signs not read"))
 
 
 def lost(text, bad=()):
@@ -90,7 +90,7 @@ check("lost signs: an unreadable character before a number, not a line end or a 
       and lost("x\x012 \x01 a") == 0 and lost("P \x02 0.05", bad="\x02") == 1
       and lost("non\x02 5") == 0)
 check("one failed table is not enough",
-      qc_reasons(GOOD, tables=1, failed=1, use_tables=True) == [])
+      reading_notes(GOOD, tables=1, failed=1, use_tables=True) == [])
 check("odd characters: private use, U+FFFD and control, not BREAK",
       [_odd(c) for c in "\ue001\ufffd\x07\ufffe\x02a\u00e9"]
       == [True, True, True, False, False, False, False])
@@ -111,13 +111,17 @@ with tempfile.TemporaryDirectory() as tmp:
     q = text_quality(tmp / "good.pdf")
     check("text PDF: numbers", q["pages"] == 2 and q["odd_chars"] == 0
           and q["image_pages"] == 0 and q["chars_per_page"] > 1000, q)
-    row = qc_row(tmp / "good.pdf")
-    check("text PDF: ok", row["qc"] == "ok" and row["qc_reasons"] == "", row)
-    check("the row has every QC column", list(row) == QC_COLUMNS, list(row))
+    row = reading_row(tmp / "good.pdf")
+    check("text PDF: ok", row["reading"] == "ok" and row["reading_notes"] == "", row)
+    check("the row has every column on the reading", list(row) == READING_COLUMNS, list(row))
     make_layout_pdf(tmp / "tagged.pdf", [[("text", 72, 740 - 12 * k, 10, line) for k, line in enumerate(lines)]],
                     tagged=True)
     check("a PDF that says it is tagged, which is no reason to check it",
-          [(r["qc_tagged"], r["qc"]) for r in (row, qc_row(tmp / "tagged.pdf"))] == [("no", "ok"), ("yes", "ok")])
+          [(r["reading_tagged"], r["reading"]) for r in (row, reading_row(tmp / "tagged.pdf"))] == [("no", "ok"), ("yes", "ok")])
+    names = ("reading reading_notes reading_odd_chars reading_unmapped_chars reading_image_pages reading_chars_per_page "
+             "reading_english_words reading_shifted_words reading_lost_signs reading_tables reading_tables_failed "
+             "reading_tables_doubtful reading_tagged")
+    check("the names of the columns", list(row) == names.split(), list(row))
     q = text_quality(tmp / "scan.pdf")
     check("picture pages are counted", q["image_pages"] == 1.0 and q["chars"] == 0, q)
     make_scanned_pdf(tmp / "strips.pdf", strips=6)
@@ -129,32 +133,32 @@ with tempfile.TemporaryDirectory() as tmp:
     q = text_quality(tmp / "shifted.pdf")
     check("letters shifted by three: shifted words counted", q["shifted_words"] == 1.0, q)
     check("shifted text: garbled reason",
-          qc_row(tmp / "shifted.pdf")["qc_reasons"].startswith("garbled text (letters shifted"))
+          reading_row(tmp / "shifted.pdf")["reading_notes"].startswith("garbled text (letters shifted"))
     q = text_quality(tmp / "good.pdf")
     check("English text: common words counted", q["english_words"] > 0.1 and q["shifted_words"] == 0, q)
-    row = qc_row(tmp / "scan.pdf")
-    check("scanned PDF: check", row["qc"] == "check"
-          and row["qc_reasons"] == "no text layer (a scanned PDF?)", row)
-    row = qc_row(tmp / "short.pdf")
-    check("PDF with little text: check", row["qc"] == "check"
-          and row["qc_reasons"].startswith("little text"), row)
+    row = reading_row(tmp / "scan.pdf")
+    check("scanned PDF: a note", row["reading"] == "note"
+          and row["reading_notes"] == "no text layer (a scanned PDF?)", row)
+    row = reading_row(tmp / "short.pdf")
+    check("PDF with little text: a note", row["reading"] == "note"
+          and row["reading_notes"].startswith("little text"), row)
 
-    # in a batch: papers.csv has the columns, qc_review.csv the PDFs to check
+    # in a batch: papers.csv has the columns, reading_notes.csv the PDFs with a note
     out = tmp / "out"
     papers = [tmp / "good.pdf", tmp / "scan.pdf", tmp / "short.pdf"]
     batch(PROFILE, papers, out, log=None)
     rows = {r["paper_id"]: r for r in
             csv.DictReader(open(out / "papers.csv", encoding="utf-8-sig"))}
-    check("papers.csv has the QC columns",
-          all(c in PAPER_COLUMNS for c in QC_COLUMNS)
-          and set(QC_COLUMNS) <= set(next(iter(rows.values()))), list(rows))
-    check("papers.csv: QC for each PDF",
-          [rows[p]["qc"] for p in ("good", "scan", "short")] == ["ok", "check", "check"],
+    check("papers.csv has the columns on the reading",
+          all(c in PAPER_COLUMNS for c in READING_COLUMNS)
+          and set(READING_COLUMNS) <= set(next(iter(rows.values()))), list(rows))
+    check("papers.csv: the reading of each PDF",
+          [rows[p]["reading"] for p in ("good", "scan", "short")] == ["ok", "note", "note"],
           rows)
-    review = list(csv.DictReader(open(out / "qc_review.csv", encoding="utf-8-sig")))
-    check("qc_review.csv lists the PDFs to check",
+    review = list(csv.DictReader(open(out / "reading_notes.csv", encoding="utf-8-sig")))
+    check("reading_notes.csv lists the PDFs with a note",
           sorted(r["paper_id"] for r in review) == ["scan", "short"], review)
-    check("papers to check are still in the paper x item table",
+    check("papers with a note are still in the paper x item table",
           sorted(r["paper_id"] for r in
                  csv.DictReader(open(out / "paper_item_table.csv", encoding="utf-8-sig")))
           == ["good", "scan", "short"])

@@ -1,9 +1,9 @@
-"""Quality checks for PDFs that may have been read badly (QC flags).
+"""Notes on the reading of PDFs that may have been read badly.
 
 In a batch of thousands of papers a person cannot open every PDF. These
 checks give each PDF a few numbers from its text layer and its tables,
-and a reason when a number passes its limit (such papers are read as
-usual and marked; batch.py lists them in qc_review.csv). They find files
+and a note when a number passes its limit (such papers are read as
+usual; batch.py lists them in reading_notes.csv). They find files
 without usable text (scans, unreadable fonts, another language), not
 errors of layout. The limits are tuning
 numbers: the open-access check sets have almost no bad PDFs, so they
@@ -67,9 +67,9 @@ SIGNED = re.compile(r"\s?\.?\d")
 MIN_LOST_SIGNS = 5       # this many unreadable signs before numbers: values are not reliable
 MIN_CHARS_PER_PAGE = 300
 MIN_TABLES, TABLES_FAILED_SHARE = 2, 0.5
-QC_COLUMNS = ["qc", "qc_reasons", "qc_odd_chars", "qc_unmapped_chars", "qc_image_pages",
-              "qc_chars_per_page", "qc_english_words", "qc_shifted_words", "qc_lost_signs", "qc_tables",
-              "qc_tables_failed", "qc_tables_doubtful", "qc_tagged"]
+READING_COLUMNS = ["reading", "reading_notes"] + [f"reading_{name}" for name in (
+    "odd_chars", "unmapped_chars", "image_pages", "chars_per_page", "english_words", "shifted_words",
+    "lost_signs", "tables", "tables_failed", "tables_doubtful", "tagged")]
 # BREAK (U+FFFE, a line-end hyphen in pdfium's text) and 0x02 (the same in
 # its character list) are not odd
 NOT_ODD = {"\ufffe", "\x02"}
@@ -185,7 +185,7 @@ def table_quality(tables):
     return len(tables), failed
 
 
-def qc_reasons(text, tables=0, failed=0, use_tables=False, doubtful=0):
+def reading_notes(text, tables=0, failed=0, use_tables=False, doubtful=0):
     """Reasons to doubt the reading of a PDF (a list; empty if none). Tables that
     were not rebuilt, and signs lost before numbers, are a reason only
     when the profile reads table cells or values are asked for
@@ -221,21 +221,21 @@ def qc_reasons(text, tables=0, failed=0, use_tables=False, doubtful=0):
     return reasons
 
 
-def qc_row(path, tables=(), use_tables=False, text=None):
-    """The QC columns of papers.csv for one PDF (QC_COLUMNS). text: the
+def reading_row(path, tables=(), use_tables=False, text=None):
+    """The columns of papers.csv on the reading of one PDF (READING_COLUMNS). text: the
     paper's text_quality if already known (it is read from path if not)."""
     if text is None:
         text = text_quality(path)
     n, failed = table_quality(tables)
     doubtful = sum(bool(t.get("check")) for t in tables)
-    reasons = qc_reasons(text, n, failed, use_tables, doubtful)
-    return dict(qc="check" if reasons else "ok", qc_reasons="; ".join(reasons),
-                qc_odd_chars=f"{text['odd_chars']:.4f}",
-                qc_unmapped_chars=f"{text['unmapped_chars']:.4f}",
-                qc_image_pages=f"{text['image_pages']:.2f}",
-                qc_chars_per_page=f"{text['chars_per_page']:.0f}",
-                qc_english_words=f"{text.get('english_words', 0.0):.3f}",
-                qc_shifted_words=f"{text.get('shifted_words', 0.0):.3f}",
-                qc_lost_signs=text.get("lost_signs", 0),
-                qc_tables=n, qc_tables_failed=failed, qc_tables_doubtful=doubtful,
-                qc_tagged="yes" if text.get("tagged") else "no")
+    reasons = reading_notes(text, n, failed, use_tables, doubtful)
+    return dict(reading="note" if reasons else "ok", reading_notes="; ".join(reasons),
+                reading_odd_chars=f"{text['odd_chars']:.4f}",
+                reading_unmapped_chars=f"{text['unmapped_chars']:.4f}",
+                reading_image_pages=f"{text['image_pages']:.2f}",
+                reading_chars_per_page=f"{text['chars_per_page']:.0f}",
+                reading_english_words=f"{text.get('english_words', 0.0):.3f}",
+                reading_shifted_words=f"{text.get('shifted_words', 0.0):.3f}",
+                reading_lost_signs=text.get("lost_signs", 0),
+                reading_tables=n, reading_tables_failed=failed, reading_tables_doubtful=doubtful,
+                reading_tagged="yes" if text.get("tagged") else "no")

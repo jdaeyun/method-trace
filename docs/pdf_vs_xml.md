@@ -132,10 +132,10 @@ counted on their own, in the cells found with the same text:
 
 They are in few papers, but where a font does not say which sign a
 character is, a whole table can lose them ("-0.67" is read as "0.67").
-`qc_lost_signs` in papers.csv counts characters without a Unicode value
-that stand where a sign may be. It does not catch every case: it is 0
-for 5 of these 10 papers with a lost minus, for 6 of the 8 with a lost
-plus-minus and for 5 of the 19 with a lost comparison sign. Check
+`reading_lost_signs` in papers.csv (`qc_lost_signs` up to release 0.4.0)
+counts characters without a Unicode value that stand where a sign may
+be. It does not catch every case: it is 0 for 5 of these 10 papers with a lost
+minus, for 6 of the 8 with a lost plus-minus and for 5 of the 19 with a lost comparison sign. Check
 values taken from PDF tables against the PDF.
 
 **Grid.** Leaving headings aside: a table's grid was counted as wrong
@@ -163,7 +163,7 @@ and the reader uses that where it can:
 | no | no | 1046 | 99.0 (98.1 to 99.5) | 96.8 (96.2 to 97.3) | 81.0 (78.8 to 83.1) | 83.5 (81.3 to 85.5) | 6 of 6784 |
 | no | yes | 145 | 98.0 (89.8 to 99.7) | 96.4 (93.9 to 97.9) | 81.9 (74.8 to 87.3) | 80.7 (74.4 to 85.8) | 27 of 1036 |
 
-"Signs lost" here is a paper with `qc_lost_signs` above 0. Only 11 tagged
+"Signs lost" here is a paper with `reading_lost_signs` above 0. Only 11 tagged
 PDFs with tables have lost signs, too few to say more.
 
 ## Transparency items
@@ -188,7 +188,7 @@ format as the rest.
 
 200 research articles a year:
 
-| year | body_recall | headings_found | part_agreement | cells_placed | tagged PDFs | flagged by the QC | PDFs with signs lost |
+| year | body_recall | headings_found | part_agreement | cells_placed | tagged PDFs | with a note on the reading | PDFs with signs lost |
 |---|---|---|---|---|---|---|---|
 | 2016 | 99.2 (98.4 to 99.6) | 92.8 (90.5 to 94.6) | 95.6 (93.7 to 97.0) | 84.0 (77.5 to 88.8) | 17% | 0 | 9% |
 | 2017 | 99.2 (98.6 to 99.5) | 91.1 (89.0 to 92.8) | 94.9 (92.6 to 96.6) | 84.1 (78.8 to 88.2) | 16% | 0 | 12% |

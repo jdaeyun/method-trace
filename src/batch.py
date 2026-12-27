@@ -16,12 +16,12 @@ is refused. The output folder gets:
   whether a Methods part was found, the number of words in the Methods
   part, the number of hits, the versions, and the error if the paper
   could not be read. For PDFs also the quality checks of
-  src/pdf_quality.py: qc (ok / check), the reasons, and the numbers
+  src/pdf_quality.py: reading (ok / note), the notes, and the numbers
   behind them (odd and unmapped characters, scanned pages, characters
   a page, tables and tables without a grid). With --supplements: the
   supplement files read, their sentences, and the files not read with
   the reason.
-- qc_review.csv: a record of what went wrong in reading: papers that
+- reading_notes.csv: a record of what went wrong in reading: papers that
   could not be read (no results), and PDFs whose quality checks found a
   reason (read and counted as usual). It is no list of papers to correct
   by hand: that would break the correction with a random judged sample.
@@ -91,7 +91,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
                         supplement_item, supplement_rows)
     from .accuracy import ACCURACY_COLUMNS, item_accuracy, load_accuracy
     from .matcher import load_profile, write_csv
-    from .pdf_quality import QC_COLUMNS, qc_row
+    from .pdf_quality import READING_COLUMNS, reading_row
     from .paths import items_label
     from .pdf_text import file_sha256
     from .run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,
@@ -106,7 +106,7 @@ else:                           # run as a script: python src/batch.py
                        modes, supplement_item, supplement_rows)
     from accuracy import ACCURACY_COLUMNS, item_accuracy, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
-    from pdf_quality import QC_COLUMNS, qc_row  # noqa: E402
+    from pdf_quality import READING_COLUMNS, reading_row  # noqa: E402
     from paths import items_label  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
     from run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,  # noqa: E402
@@ -121,10 +121,10 @@ SUFFIXES = XML_SUFFIXES | {".pdf"}
 PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
                  "methods_words", "hits", "error", "all_parts", "tool_version",
                  "profile_version", "items_version", "items_file", "file_sha256",
-                 "supplement_files", "supplement_sentences", "supplement_not_read"] + QC_COLUMNS
+                 "supplement_files", "supplement_sentences", "supplement_not_read"] + READING_COLUMNS
 # parts whose reading makes a profile read more than the Methods
 READ_WHOLE = {"abstract", "introduction", "results", "discussion", "back_matter"}
-QC_REVIEW_COLUMNS = ["paper_id", "file", "input_type", "error"] + QC_COLUMNS
+NOTES_COLUMNS = ["paper_id", "file", "input_type", "error"] + READING_COLUMNS
 ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "hit_rows", "evidence",
                 "in_supplement", "supplement_evidence",
                 "tool_version", "profile_version", "items_version"]
@@ -236,7 +236,7 @@ class _Reader:
         self.supplement_items = [supplement_item(i) for i in self.items]
         self.columns = [column_name(i, m) for i in self.items for m in modes(i)]
         self.values_too = bool(profile.get("values"))
-        # the profile reads table cells: tables without a grid are a QC reason
+        # the profile reads table cells: tables without a grid are noted
         self.use_tables = self.values_too or profile.get("table_text") == "cells"
         self.versions = dict(tool_version=__version__,
                              profile_version=str(profile.get("version", "")),
@@ -248,7 +248,7 @@ class _Reader:
         nothing to write; paper, line, judged: its rows of papers.csv,
         the paper x item table and paper_items.csv)."""
         is_pdf = path.suffix.lower() not in XML_SUFFIXES
-        # the tables of a PDF are always taken (the QC counts those without
+        # the tables of a PDF are always taken (the checks count those without
         # a grid); it does not change the sentences
         tables = [] if self.tables_too or is_pdf else None
         values = [] if self.values_too else None
@@ -390,8 +390,8 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
             if log and (n % 25 == 0 or n == len(papers)):
                 log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
     _write(out / "papers.csv", PAPER_COLUMNS, paper_rows)
-    _write(out / "qc_review.csv", QC_REVIEW_COLUMNS,
-           [{k: r[k] for k in QC_REVIEW_COLUMNS} for r in paper_rows if r["qc"] == "check"])
+    _write(out / "reading_notes.csv", NOTES_COLUMNS,
+           [{k: r[k] for k in NOTES_COLUMNS} for r in paper_rows if r["reading"] == "note"])
     _write(out / "paper_items.csv", ITEM_COLUMNS, item_rows)
     _write(out / "paper_item_table.csv", ["paper_id"] + columns, table)
     _write(out / "item_accuracy.csv", ACCURACY_COLUMNS,
@@ -484,22 +484,22 @@ def read_supplements(profile, root, pid, path, stop_on_error=False):
 
 
 def quality(path, is_pdf, error, tables, use_tables, checks=None):
-    """The QC columns of papers.csv (pdf_quality.qc_row): for a PDF that
+    """The columns on the reading of papers.csv (pdf_quality.reading_row): for a PDF that
     was read, its checks; a paper that could not be read always has
-    qc = check; XML has no checks (qc empty). checks: the text checks
+    reading = note; XML has no checks (reading empty). checks: the text checks
     made while reading ({"text": ...} or {"error": ...}), if any."""
     checks = checks or {}
-    empty = {k: "" for k in QC_COLUMNS}
+    empty = {k: "" for k in READING_COLUMNS}
     if error:
-        return dict(empty, qc="check", qc_reasons=f"not read: {error}")
+        return dict(empty, reading="note", reading_notes=f"not read: {error}")
     if not is_pdf:
         return empty
     try:
         if "error" in checks:
             raise checks["error"]
-        return qc_row(path, tables or [], use_tables, text=checks.get("text"))
+        return reading_row(path, tables or [], use_tables, text=checks.get("text"))
     except Exception as e:                       # noqa: BLE001
-        return dict(empty, qc="check", qc_reasons=f"quality check failed: {type(e).__name__}")
+        return dict(empty, reading="note", reading_notes=f"quality check failed: {type(e).__name__}")
 
 
 class _Stream:
@@ -576,7 +576,7 @@ def main(argv=None):
                              supplements=args.supplements, jobs=args.jobs)
     errors = sum(bool(r["error"]) for r in paper_rows)
     no_methods = sum(r["methods_found"] == "no" and not r["error"] for r in paper_rows)
-    noted = sum(r["qc"] == "check" and not r["error"] for r in paper_rows)
+    noted = sum(r["reading"] == "note" and not r["error"] for r in paper_rows)
     # a profile that reads the Methods (and not the rest of the paper)
     # gets its hits only from the text before the first heading when no
     # Methods heading is found; for one that reads the whole paper the
@@ -586,7 +586,7 @@ def main(argv=None):
     print(f"{len(paper_rows)} papers, {errors} not read, {no_methods} without a Methods "
           + ("part (check these: their hits come only from the part before the first "
              "heading), " if methods_only else "heading, ")
-          + f"{noted} PDFs with a note on their reading (qc_review.csv). "
+          + f"{noted} PDFs with a note on their reading (reading_notes.csv). "
           + (f"{sum(r['supplement_not_read'] != 'no supplement folder' for r in paper_rows)} "
              f"papers with a supplement folder. " if args.supplements else "")
           + f"Output in {args.out}.")

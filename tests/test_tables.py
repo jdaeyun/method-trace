@@ -3483,5 +3483,89 @@ check("a line in small letters under the last rows is a note of the table", _got
 _got = with_note(10)
 check("... not one in letters as large as the text", "a counted twice" not in _got and "Oak 3" in _got, _got)
 
+# where the headings of a table end and how far they reach
+def heads_of(rows, rules, **more):
+    """[(text, column, columns)] of the headings of a table; rows: lists of
+    (text, x, y)."""
+    cells = build([piece(*p) for row in rows for p in row], rules=rules, **more)
+    return [(c["text"], c["col"], c["col_span"]) for c in cells if c["role"] == "header"]
+
+
+def tree_rows(y, xs=(50, 200, 300, 400), n=5):
+    return [[(text, x, y - 12 * k) for text, x in zip((f"Kind {'ABCDE'[k]}", f"1{k}.5", f"2{k}.5", f"3{k}.5"), xs)] for k in range(n)]
+
+
+_top = [[("Trees counted in both of the two old woods", 50, 712)], [("Tree", 50, 700), ("North", 200, 700), ("South", 300, 700), ("East", 400, 700)]]
+_got = [heads_of(_top + tree_rows(684), rules) for rules in ([(697, 1.0, 50, 416), (722, 1.0, 50, 416)], [(697, 1.0, 50, 416)])]
+check("a line under the first rule of a table is a heading, not the rest of the caption",
+      [any(text.startswith("Trees counted") for text, _, _ in heads) for heads in _got] == [True, False], _got)
+
+_outcomes = [[("Outcomes", 50, 700)]] + [[(f"{what}, n (%)", 50, 684 - 12 * k), (f"{k + 4} (6.{k}%)", 250, 684 - 12 * k)]
+                                         for k, what in enumerate(("Falls", "Visits", "Calls", "Letters"))]
+_got = heads_of(_outcomes, [(y - 2.5, 1.0, 50, 290) for y in (700, 684, 672, 660, 648)])
+check("a heading alone over the labels: the first row of values is no heading", [text for text, _, _ in _got] == ["Outcomes"], _got)
+_years = [[("Visits", 50, 700)], [("Hall", 50, 684), ("2019", 200, 684), ("2020", 300, 684)]] + [
+    [(f"Hall {'ABCD'[k]}", 50, 668 - 12 * k), (f"1{k}", 200, 668 - 12 * k), (f"2{k}", 300, 668 - 12 * k)] for k in range(4)]
+_got = heads_of(_years, [(681, 1.0, 50, 316)])
+check("... but a row of years under it is one", [text for text, _, _ in _got][-2:] == ["2019", "2020"], _got)
+
+
+def off_centre(rules):
+    """Headings over pairs of columns, all as far to the right of the middle."""
+    xs = (50, 200, 260, 330, 390)
+    rows = [[("Model one", 250, 712), ("Model two", 380, 712)], [(t, x, 700) for t, x in zip(("Tree", "HR (range)", "p", "HR (range)", "p"), xs)]]
+    rows += [[(text, x, 684 - 12 * k) for text, x in zip((f"Kind {'ABCDE'[k]}", f"1.5 (1.{k})", f"0.{k}", f"2.5 (2.{k})", f"0.{k}"), xs)] for k in range(5)]
+    return [h for h in heads_of(rows, rules) if h[0].startswith("Model")]
+
+
+_full = [(697, 1.0, 50, 420), (724, 1.0, 50, 420)]
+_got = off_centre(_full + [(710, 0.7, 170, 420)])
+check("headings off the middle of their columns in the same way, over a rule", _got == [("Model one", 2, 2), ("Model two", 4, 2)], _got)
+_got = off_centre(_full)
+check("... without the rule the next line may go on with them", _got != [("Model one", 2, 2), ("Model two", 4, 2)], _got)
+
+_middle = [[("Old towns", 190, 724)], [("All halls (N = 45)", 172, 712)], [("Hall", 50, 700), ("Median", 330, 700)]] + [
+    [(f"Hall {'ABCDE'[k]}", 50, 684 - 12 * k), (f"6{k} (5\u201368)", 330, 684 - 12 * k)] for k in range(5)]
+_got = heads_of(_middle, [(697, 1.0, 50, 370), (710, 1.0, 50, 370)])
+check("two lines in the middle over a full rule: both stand over the whole table",
+      len({col + span for text, col, span in _got if text != "Hall" and text != "Median"}) == 1
+      and all(col == 1 and span > 1 for text, col, span in _got if text not in ("Hall", "Median")), _got)
+
+
+# the end of the caption
+from pdf_layout import goes_on, headings_again, title_end  # noqa: E402
+
+_full_line = "Table 4. Visits to the old halls of the town by people of all ages in the summer."
+_width = text_line(_full_line, 50, 700, 9).right
+_got = [goes_on(text_line(_full_line, 50, 700, 9), text_line(text, 50, 686, 9), _width + 2) for text in (
+    "HR = a ratio of two rates; CI = an interval of values.", "Tree North South", "and go on with it")]
+check("under a full line of the caption: a line that ends like a sentence goes on with it, bare headings do not", _got == [True, False, True], _got)
+_got = goes_on(text_line("Table 4. Visits", 50, 700, 9), text_line("HR = a ratio of two rates.", 50, 686, 9), _width)
+check("... nor does it under a short line", _got is False, _got)
+
+_beside = [text_line("Table 2. Sizes of trees", 50, 700, 9), text_line("All", 250, 688, 9), text_line("(n = 27)", 246, 678, 9)]
+_got = title_end(_beside, 0, 10.0), title_end([_beside[0], text_line("in both woods", 50, 688, 9)], 0, 10.0)
+check("a line to the right of the caption and under it is a heading of the table", _got == (1, 2), _got)
+
+_heads = "Question Share Number"
+_page = [text_line("Table 4. Practices.", 50, 700, 9), text_line(_heads, 50, 684, 9, (1, 2)), text_line("Every day 32 129", 50, 668, 9, (2, 3))]
+_got = [headings_again(_page, 1, 1, lambda text: text == _heads), headings_again(_page[:2], 1, 1, lambda text: text == _heads),
+        headings_again(_page, 1, 0, lambda text: text == _heads),
+        headings_again(_page[:2] + [text_line("Every day 32 129", 50, 600, 9, (2, 3))], 1, 1, lambda text: text == _heads),
+        headings_again(_page, 1, 1, lambda text: True)]
+check("the same column headings in table after table are no running head: right after the caption, with a row close below", _got == [True] + [False] * 4, _got)
+
+_pages = []
+for _n in range(1, 5):
+    _pages.append([("text", 72, 780, 9, f"Table {_n}. {('Reading', 'Writing', 'Walking', 'Singing')[_n - 1]} in the hall"),
+                   *[("text", x, 764, 9, t) for x, t in ((72, "Question"), (250, "Share"), (350, "Number"))], ("rect", 72, 760, 330, 0),
+                   *[("text", x, 746 - 14 * k, 9, t) for k in range(4) for x, t in ((72, ("Oak", "Elm", "Ash", "Fir", "Yew", "Box", "Bay", "Fig")[_n + k - 1]), (250, f"{_n}{k}.5"), (350, f"1{_n}{k}"))],
+                   ("rect", 72, 700, 330, 0), *[("text", 72, 660 - 14 * k, 10, "The people of the town read their letters at home in the evening.") for k in range(6)]])
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "again.pdf", _pages)
+    _floats = read_pages_and_floats(Path(tmp) / "again.pdf", None)[1]
+_got = [[c["text"] for c in f["cells"] if c["role"] == "header"] for f in _floats if f["kind"] == "table"]
+check("... and all the tables keep them", _got == [["Question", "Share", "Number"]] * 4, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

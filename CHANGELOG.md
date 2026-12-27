@@ -120,6 +120,18 @@ versions.
 - A PDF without a line of 30 characters could stop with a division by zero.
 - A PDF was not read ("min() iterable argument is empty") when two numbers
   of a numbered list stood on one line of a table's first column.
+- PDFs: in some files the letters fi, fl, ff, ffi or Th that are set as one
+  sign were read as their first letter only ("signifcant", "confict of
+  interest", "Tese") or as an unreadable character. They are read in full
+  now, so that rules that look for such words find them.
+- PDFs: column headings of tables that were lost are kept: the same headings
+  in table after table were taken for a running head, a line of headings
+  under a rule for the rest of the caption, and headings to the right of a
+  short caption for its next lines.
+- PDFs: the lines of a caption with a rule under every line stay together,
+  and the first row of values under a heading alone is no longer a part of
+  the header. Headings set off the middle of their columns, and two lines in
+  the middle of the table, stand over the right columns.
 
 ### Documentation
 

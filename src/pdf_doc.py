@@ -93,6 +93,7 @@ class PdfDoc:
         self._chars = {}
         self._shapes = None    # pdf_shapes.SignShapes
         self._families = None  # pdf_signs.glyph_families of all pages, when a page needs them
+        self._joined = None    # whether the PDF gives joined letters as one (_has_joined)
         self._reader = None    # pypdf's view of the file, opened when a page needs it
         # a tagged PDF (its catalog says so) may mark page furniture as
         # /Artifact; an untagged one is not searched for the marks
@@ -126,10 +127,10 @@ class PdfDoc:
         if n not in self._signs:
             try:
                 from .pdf_shapes import SignShapes
-                from .pdf_signs import page_fonts, page_signs
+                from .pdf_signs import joined_letters, page_fonts, page_signs
             except ImportError:
                 from pdf_shapes import SignShapes
-                from pdf_signs import page_fonts, page_signs
+                from pdf_signs import joined_letters, page_fonts, page_signs
             if self.tagged:     # the marks need the objects of every character
                 self.chars(n).objects
             if self._shapes is None:
@@ -137,6 +138,8 @@ class PdfDoc:
             chars = self.chars(n)
             fonts = page_fonts(chars)
             signs = page_signs(chars, fonts, lambda: self._font_tables(n), self._glyph_families)
+            if self._has_joined(chars, signs):
+                signs.update(joined_letters(chars, fonts, self._font_tables(n, joined=True)))
             self._signs[n] = {**signs, **self._shapes.on_page(n, fonts, signs)}
         return self._signs[n]
 
@@ -149,16 +152,30 @@ class PdfDoc:
             self._families = set().union(*(glyph_families(self.chars(k)) for k in range(len(self))))
         return self._families
 
-    def _font_tables(self, n):
+    def _has_joined(self, chars, signs):
+        """Whether a page may have joined letters (fi, Th) that pdfium read as
+        one letter or not at all: the PDF is asked for its glyphs only then."""
+        try:
+            from .pdf_signs import lost_joined
+        except ImportError:
+            from pdf_signs import lost_joined
+        if self._joined is None:
+            self._joined = any(lost_joined(self.chars(k).text) for k in range(len(self)))
+        codes = chars.codes
+        unread = chars.unmapped | ({k for k, code in enumerate(codes) if code == 0} if 0 in codes else set())
+        return self._joined or any(97 <= code <= 122 for k in unread if k not in signs
+                                   for code in codes[max(k - 1, 0):k + 2:2])
+
+    def _font_tables(self, n, joined=False):
         import pypdf
         try:
-            from .pdf_signs import font_tables
+            from .pdf_signs import font_tables, joined_tables
         except ImportError:
-            from pdf_signs import font_tables
+            from pdf_signs import font_tables, joined_tables
         try:
             if self._reader is None:
                 self._reader = pypdf.PdfReader(self.path)
-            return font_tables(self._reader.pages[n])
+            return (joined_tables if joined else font_tables)(self._reader.pages[n])
         except Exception:  # a damaged or locked file: the signs stay unread
             return {}
 

@@ -314,7 +314,10 @@ of the text and tables.
     A heading without a short rule under it stands over several columns
     when the headings under it repeat (`repeated_span`): "n | %" under
     "Men" and under "Women". There must be one heading over each repeat,
-    in its middle or at its left edge.
+    in its middle or at its left edge. With a rule between the two lines
+    (`RULED_SHARE`, 60% of the table's width) it is enough that each heading
+    stands as far from the left end of its columns as the others
+    (`one_in_each`); without a rule the next line may go on with them.
     Without a repeat, the cores of the columns decide (`column_cores`:
     the median left and right edge of a column's cells in the body;
     `centred_spans`). A heading takes several columns when it stands in
@@ -344,7 +347,8 @@ of the text and tables.
     both lines, so there only a heading alone over it counts, in the
     middle of the other columns. In the middle of the whole table it
     stands over all columns (`over_table`: the only heading of its line,
-    at most `CORE` heights off the middle). So does the only heading of the
+    at most `CORE` heights off the middle), also when a second line alone in
+    the middle lies between it and the rule. So does the only heading of the
     table's first line at the left edge, when a full rule separates it
     from the headings of the columns.
     A piece at most a space (`WORD_SPACE`) right of a heading over several
@@ -369,7 +373,9 @@ of the text and tables.
     Tried and left out: a single heading at the left edge of all columns
     (more tables worse than better); widening a heading over the core of its own
     column, or one at the left edge of its columns, without a repeat (as
-    many tables worse as better, or more); one heading over all columns;
+    many tables worse as better, or more); the only heading of the first line
+    over all columns but the first, by the edges of the table; one that
+    repeats the names of the line above it; one heading over all columns;
     all header rows down to a second full rule; more bold rows as header.
     The headings of a column are read from top to bottom, whatever number
     of columns each stands over.
@@ -379,7 +385,8 @@ of the text and tables.
       caption when each is one piece from the table's left edge over two
       or more columns, or the table's number and one piece, or
       "(continued)" ("Fortsetzung"), and also a short last line of it
-      over a full rule. They become notes. The headings must follow, not a numbered row
+      over a full rule. They become notes. A line under a full rule is not
+      the caption's: the rule ends it. The headings must follow, not a numbered row
       ("i. | Find the unit", "15 | Women valued ...").
     - `bold_lines`: the header's first lines are bold and the next one
       has no bold piece and a piece in the first column: the header ends
@@ -393,7 +400,9 @@ of the text and tables.
     - `first_values`: a line with a label of its own and values in half
       or more of its other cells, under lines that name all its columns
       already, is the first row of data ("Sex, female | 91 (80%)" over
-      the rule under the header).
+      the rule under the header). When one heading over the labels is all
+      there is above it, a line with a label and values such as "4 (6.6%)"
+      ends the header after that heading; years or classes do not.
     - `is_header_row`: the row under the header is a header row too when
       it has no values but values under it in more than half of its
       columns ("n | %" under "Men | Women", with a full rule between). A

@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from make_pdf import _write  # noqa: E402
 from pdf_doc import PdfDoc  # noqa: E402
 from pdf_quality import text_quality  # noqa: E402
-from pdf_signs import code_names  # noqa: E402
+from pdf_signs import code_names, given_chars  # noqa: E402
 
 # a font made for this test (CFF, as hex): a box for each of the names C0,
 # C6, C20, C21, C97, C98 and C99 (pdfium skips characters without ink)
@@ -438,6 +438,94 @@ got = [dropped_equals(Spaces(_codes, None), _read), dropped_equals(Spaces(_codes
        dropped_equals(Spaces(_codes), {**_read, 2: "="}), dropped_equals(Spaces(_codes), {0: "n", 1: "", 5: "4"}),
        dropped_equals(Spaces([81, 32, 3, 23]), {0: "n", 2: "", 3: "4"})]
 check("... not without a sign there, where it was read, or at a single space", got == [{}] * 5, got)
+
+# letters joined in one glyph; the PDF gives only the first of them (or nothing) as the character
+JOINED_FONT = BOXES.replace(b"C0C6C20C21C97C98C99".hex(), b"f1f2f_if_fT_hf_lf_k".hex())
+
+
+def joined_pdf(path, text, given, names="1 /f_i /f_f /T_h /f_l", widths=(700, 500, 1071, 690), kind="char"):
+    """A PDF of one line; a character of text with a code below 5 is in a
+    font with joined letters, the others in Helvetica. given: {code: the
+    character of the font's /ToUnicode table}; kind: how the table gives it."""
+    runs, body = [], ["BT 72 770 Td"]
+    for ch in text:
+        font = "F2" if ord(ch) < 5 else "F1"
+        if runs and runs[-1][0] == font:
+            runs[-1][1] += ch
+        else:
+            runs.append([font, ch])
+    body += [f"/{font} 10 Tf <{part.encode('latin-1').hex()}> Tj" for font, part in runs] + ["ET"]
+    pairs = [f"<{code:02x}> " + (f"<{code:02x}> " if kind == "range" else "") + f"<{ord(char):04x}>"
+             for code, char in given.items()]
+    table = (f"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def\n"
+             f"1 begincodespacerange <00> <ff> endcodespacerange\n{len(pairs)} beginbf{kind}\n" + "\n".join(pairs)
+             + f"\nendbf{kind}\nendcmap end end")
+
+    def stream(data, more=""):
+        return f"<< {more}/Length {len(data)} >>\nstream\n{data}\nendstream"
+    first = int(names.split()[0])
+    _write(path, [
+        "<< /Type /Catalog /Pages 2 0 R >>", None, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream("\n".join(body)), stream(JOINED_FONT + ">", "/Subtype /Type1C /Filter /ASCIIHexDecode "), stream(table),
+        "<< /Type /FontDescriptor /FontName /ABCDEF+Reader /Flags 4 /ItalicAngle 0 /Ascent 800 /Descent -200 "
+        "/CapHeight 700 /StemV 80 /FontBBox [0 -200 1000 800] /FontFile3 5 0 R >>",
+        f"<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Reader /FirstChar {first} /LastChar {first + len(widths) - 1} "
+        f"/Widths [{' '.join(map(str, widths))}] /FontDescriptor 7 0 R /ToUnicode 6 0 R "
+        f"/Encoding << /Type /Encoding /Differences [{names}] >> >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
+        "/Resources << /Font << /F1 3 0 R /F2 8 0 R >> >> /Contents 4 0 R >>"], ["9 0 R"])
+
+
+class Table:
+    """A /ToUnicode table of a font with this text."""
+
+    def __init__(self, text):
+        self.text = text
+
+    def get_data(self):
+        return self.text.encode("latin-1")
+
+
+got = given_chars(Table("1 beginbfrange\n<03> <05> <0066>\nendbfrange\n1 beginbfchar\n<09> <0054>\nendbfchar"))
+check("/ToUnicode: a range of codes counts up, a single code has its own character", got == {3: "f", 4: "g", 5: "h", 9: "T"}, got)
+
+# the f of a text that never has ff, fi or fl show that joined letters are lost
+JOINED_TEXT = "\x03e signi\x01cant sta\x02 con\x04ict " + "of for from " * 8
+JOINED_WANT = "The significant staff conflict " + "of for from " * 8
+FIRST_ONLY = {1: "f", 2: "f", 3: "T", 4: "f"}
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "joined.pdf"
+    for kind in ("char", "range"):
+        joined_pdf(pdf, JOINED_TEXT, FIRST_ONLY, kind=kind)
+        check(f"joined letters given as the first one come back from the widths of their glyphs ({kind})",
+              read(pdf)[0].strip() == JOINED_WANT.strip(), read(pdf))
+    joined_pdf(pdf, JOINED_TEXT, FIRST_ONLY, names="1 /fi /ff /T_h /fl")
+    check("... also when the glyphs have the old names fi, ff and fl", read(pdf)[0].strip() == JOINED_WANT.strip(), read(pdf))
+    joined_pdf(pdf, "The sta\x00 of e\x00ect", {}, names="0 /f_f", widths=(500,))
+    check("joined letters without a character come from their code", read(pdf) == ["The staff of effect"], read(pdf))
+    joined_pdf(pdf, "The sta\x00 of e\x00ect", {}, names="0 /f_x", widths=(500,))
+    check("... not when the glyph has another name", "ff" not in read(pdf)[0], read(pdf))
+    asked = []
+    real = PdfDoc._font_tables
+
+    def noted(self, n, joined=False):
+        asked.append(joined)
+        return real(self, n, joined)
+    PdfDoc._font_tables = noted
+    try:
+        joined_pdf(pdf, "of for from " * 8 + "staff find flour", FIRST_ONLY)
+        got = read(pdf)
+        check("a page with ff, fi and fl is not asked for its glyphs", True not in asked and "staff find flour" in got[0], (asked, got))
+        joined_pdf(pdf, JOINED_TEXT, FIRST_ONLY)
+        read(pdf)
+        check("... one without is", True in asked, asked)
+    finally:
+        PdfDoc._font_tables = real
+    with PdfDoc(pdf) as doc:
+        line = doc.lines(0)[0]
+    check("the letters of a joined glyph share its box",
+          "".join(c[0] for c in line.chars[:2]) == "Th" and abs(line.chars[0][3] - line.chars[1][1]) < 0.01
+          and line.chars[0][1] < line.chars[0][3] < line.chars[1][3], line.chars[:3])
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

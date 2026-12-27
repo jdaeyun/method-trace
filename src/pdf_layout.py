@@ -287,6 +287,14 @@ def without_hidden(chars, hidden):
     return out
 
 
+def one_by_one(char):
+    """Joined letters ("fi" in one box) as characters of their own, each
+    with its share of the box."""
+    text, left, bottom, right, top, k = char
+    step = (right - left) / len(text)
+    return [(c, left + i * step, bottom, left + (i + 1) * step, top, k) for i, c in enumerate(text)]
+
+
 def page_lines(read, artifacts=False, signs=None, hidden=()):
     """The lines of a page (read: its pdf_doc.PageChars) as Line objects. The text is pdfium's own page
     text (as pdf_text reads it); each of its characters is matched to
@@ -376,6 +384,8 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
     current += left_out(ci, n)
     if current:
         lines.append(current)
+    if any(len(sign) > 1 for sign in signs.values()):
+        lines = [[c for char in line for c in one_by_one(char)] for line in lines]
     if hidden:
         lines = [chars for chars in (without_hidden(line, hidden) for line in lines) if chars]
     out = []
@@ -1166,12 +1176,16 @@ def rule_between(lines, k, i, rules):
 
 
 def goes_on(before, ln, right):
-    """Whether line ln goes on with the sentence of the line before: it
-    starts with a small letter, and its first word had no room left before
-    the point right."""
+    """Whether line ln goes on with the text of the line before: its first
+    word had no room left before the point right, and it starts with a
+    small letter or, at the same left edge and in one piece, is itself
+    full or ends like a sentence."""
     first = re.match(r"\S+", ln.text)
-    return bool(first) and ln.text[0].islower() and (
-        before.right + (ln.right - ln.left) * (len(first[0]) + 1) / len(ln.text) > right)
+    if not first or before.right + (ln.right - ln.left) * (len(first[0]) + 1) / len(ln.text) <= right:
+        return False
+    return ln.text[0].islower() or (
+        abs(ln.left - before.left) <= 0.5 * ln.size and ln.blocks == 1 and not wide_gap(ln, 1.0)
+        and (ln.right >= right - 3 * ln.size or ln.text.rstrip()[-1:] in ".;"))
 
 
 def caption_to_rule(lines, k, end, rules):
@@ -1237,7 +1251,9 @@ def title_end(lines, k, body):
             continue
         # the boxes of tight lines may overlap a little (tall letters)
         close = -OVERLAP * first.size <= prev.bottom - ln.top <= 0.8 * max(first.size, 1.0)
-        if (not (close and same_size(ln.size, first.size)) or ln.blocks > 1
+        aside = (not figure and ln.left > max(x.right for x in lines[k:j]) + ln.size
+                 and ln.top < prev.bottom + OVERLAP * ln.size)
+        if (not (close and same_size(ln.size, first.size)) or ln.blocks > 1 or aside
                 # a gap of a table between words: a header row of the
                 # table, set in the caption's size
                 or wide_gap(ln, CAPTION_GAP)
@@ -2059,6 +2075,16 @@ def number_cell(lines, k):
     return bool(BARE_NUMBER.fullmatch(lines[k].text.strip())) and PAGE_EDGE <= k < len(lines) - PAGE_EDGE
 
 
+def headings_again(lines, k, end, repeated):
+    """Whether the repeated line k is the first line of a table and not a
+    running head or foot: it comes right after the caption (which ends at
+    end), in several pieces, and another line follows close below."""
+    if k != end or lines[k].blocks < 2 or k + 1 >= len(lines) or repeated(lines[k + 1].text):
+        return False
+    return all(-OVERLAP * low.size <= up.bottom - low.top <= 2 * low.size
+               for up, low in zip(lines[k - 1:], lines[k:k + 2]))
+
+
 ABOVE_GAP = 3.0   # a table above its caption is at most this many text heights from it
 
 
@@ -2487,9 +2513,10 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 tag_ids = tagged_ids(*read_tags(), lines)
             while j < len(lines):
                 ln = lines[j]
-                if repeated(ln.text) and not number_cell(lines, j):
+                if repeated(ln.text) and not number_cell(lines, j) and not headings_again(lines, j, end, repeated):
                     # a running head, or the page number; a number inside
-                    # the page is a cell set on a line of its own
+                    # the page is a cell set on a line of its own, and the
+                    # same column headings may stand in table after table
                     j += 1
                     continue
                 # running text is not set up or down the page

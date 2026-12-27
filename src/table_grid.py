@@ -105,6 +105,7 @@ HALF_LINE = 0.6      # lines this near (in text heights) are the lines of cells 
 ROW_GAP = 2.0        # a row break is at least this many times the usual gap between lines
 SAME_LINE = 0.35     # baselines within this many heights are one line
 OVERLAP = 0.3        # pieces overlapping by more than this many heights are one band
+RULED_SHARE = 0.6    # a rule over this share of the table's width lies between two lines of headings
 FULL_RULE = 0.7      # a rule over this share of the table's width can end the header
 SPAN_SHARE = 0.4     # a line of one piece this wide (share of the table width) does not set columns
 HEADER_STEP = 2      # lines of headings between two rules of the header
@@ -192,6 +193,7 @@ REST_OF_NUMBER = re.compile(rf"(?:[-\u2013]\s?)?(?:{_NUMBER}{_TO})?{_NUMBER}\s?[
 ONE_NUMBER = re.compile(_NUMBER + _MARKS)
 # a bullet, or the number of a list: "4.", "(ii)", "b)"
 LIST_MARK = re.compile(r"\W*|\(?(?:\d{1,2}|[a-z]|[ivx]+)[.)]")
+PART_OF_VALUE = re.compile(r"[(%.]")     # in a value, not in a year or a class ("2019")
 # the rest of a heading in the next line: "(n = 45)", "ratio", not "p"
 HEADING_GOES_ON = re.compile(r"[(\[]|[Nn]\s*=|(?!p\b)[a-z]{2,}")
 HEADING_GAP = 0.8    # ... at most this many heights below it
@@ -1386,11 +1388,14 @@ def caption_lines(split, cols, rules, size):
     from the table's left edge over two or more columns (or with the
     table's number before it, or "(continued)"), and a short last line
     of it over a full rule. The headings must follow, not a
-    numbered row. split: (whether it is the header, pieces) of each
-    row."""
+    numbered row. Not a line under a full rule: the rule ends the
+    caption. split: (whether it is the header, pieces) of each row."""
     left, right = min(p["left"] for _, row in split for p in row), cols[-1][1]
     head = _lines([p for is_head, row in split if is_head for p in row], size)
     body = [line for is_head, row in split if not is_head for line in _lines(row, size)]
+    if head and len(head[0]) == 1 and not CONTINUED.fullmatch(head[0][0]["text"]) and any(
+            r[1] >= FULL_RULE and r[0] >= head[0][0]["top"] - OVERLAP * size for r in rules):
+        return []
     k = 0
     while k < len(head):
         line = sorted(head[k], key=lambda p: p["left"])
@@ -1430,7 +1435,9 @@ def first_values(split, cols, size):
     """The number of the header's first lines, when a line of values with
     its own label follows them in what was taken as the header ("Sex,
     female | 91 (80%)" under "Variable | Treated"): the lines above it name
-    all its columns already. Else None."""
+    all its columns already, or none but the first ("Outcomes" alone over
+    "Death, n (%) | 4 (6.6%)": then only the first line is the header).
+    Else None."""
     lines = _lines([p for is_head, row in split if is_head for p in row], size)
     named = set()
     # rows with numbers: "1" is a label when the next one is "2" ("Case 1", "Case 2")
@@ -1445,6 +1452,9 @@ def first_values(split, cols, size):
                 and (not is_value(label[0]) or second == re.sub(r"1\.?$", "2", label[0]) != label[0])
                 and not HEADING_GOES_ON.match(label[0])):
             return k
+        if (k and len(lines[0]) == 1 and named == {1} and at >= {1, 2}
+                and all(is_value(v) and PART_OF_VALUE.search(v) for v in rest)):
+            return 1
         for p in line:
             c, n = _span(p, cols)
             named |= set(range(c, c + n))
@@ -1732,13 +1742,38 @@ def _over(piece, first, last, below, cols, size):
             or abs(piece["left"] - left) <= 0.5 * size)
 
 
-def repeated_span(piece, line, below, cols, size):
+def _between(y, line, below, size):
+    """Whether a rule at the height y lies between a line and the next."""
+    return bool(below) and (max(q["top"] for q in below) - OVERLAP * size <= y
+                            <= min(q["bottom"] for q in line) + OVERLAP * size)
+
+
+def one_in_each(line, cols, first, width, times, size):
+    """The headings of a line that stand in the same way over each of
+    several groups of columns, as far from the left end of each, or None.
+    The groups start at the column first and have width columns each; no
+    heading reaches a column of another group."""
+    found, off = [], []
+    for a in range(first, first + times * width, width):
+        b = a + width - 1
+        left = cols[a - 2][1] if a > 1 else float("-inf")
+        right = cols[b][0] if b < len(cols) else float("inf")
+        own = [q for q in line if q["right"] > cols[a - 1][0] and q["left"] < cols[b - 1][1]]
+        if len(own) != 1 or not left < own[0]["left"] < own[0]["right"] < right:
+            return None
+        found.append((own[0], a))
+        off.append((own[0]["left"] + own[0]["right"]) / 2 - cols[a - 1][0])
+    return found if max(off) - min(off) <= CORE_OFF * size else None
+
+
+def repeated_span(piece, line, below, cols, size, ruled=False):
     """The columns over which a heading stands when the headings under its
     line repeat: (first column, number of columns), or None. Either the
     columns are repeats of one series ("n | % | n | %") with one heading
-    of the line over each; or the headings from its column on are those
-    from the column of another heading of the line. line: the pieces of
-    the heading's line; below: the pieces of the header under it."""
+    of the line over each (one_in_each too when a rule lies between the
+    lines: ruled); or the headings from its column on are those from the
+    column of another heading of the line. line: the pieces of the
+    heading's line; below: the pieces of the header under it."""
     n = len(cols)
     at = {id(q): _span(q, cols) for q in line}
     starts = sorted({col for col, _ in at.values()} | {n + 1})
@@ -1766,6 +1801,8 @@ def repeated_span(piece, line, below, cols, size):
                 if len(own) != 1 or not _over(own[0], a, a + size_ - 1, below, cols, size):
                     break
                 heads.append((own[0], a))
+            if ruled and s > 1 and times > 1 and len(heads) < times:
+                heads = one_in_each(line, cols, s, size_, times, size) or []
             if times > 1 and len(heads) == times and (best is None or times * size_ > best[0]):
                 best = (times * size_, size_, heads)
     if best:
@@ -2281,17 +2318,24 @@ def over_the_rest(line, below, cols, now, size):
     return found
 
 
-def over_table(line, below, left, right, rules, size, first=False):
+def over_table(line, below, left, right, rules, size, first=False, after=()):
     """Whether the one heading of a line stands over the whole table: in
     the middle between its edges left and right, or at the left edge in
     the first line of the table (first), with a rule over the table under
-    it and other headings under the rule. below: the next line of the
-    header; rules: (y, share of the table's width)."""
+    it and other headings under the rule. A second line alone in the
+    middle may lie between ("All patients" over "(N = 45)"). below: the
+    next line of the header; after: the lines after that one; rules: (y,
+    share of the table's width)."""
     if len(line) != 1 or not below:
         return False
     p, floor = line[0], max(q["top"] for q in below)
-    return ((abs(p["left"] + p["right"] - left - right) / 2 <= CORE * size
-             or first and abs(p["left"] - left) <= CORE * size)
+
+    def off(q):
+        return abs(q["left"] + q["right"] - left - right) / 2
+    if after and len(below) == 1 and max(off(p), off(below[0])) <= CORE * size and over_table(
+            below, after[0], left, right, rules, size):
+        return True
+    return ((off(p) <= CORE * size or first and abs(p["left"] - left) <= CORE * size)
             and any(r[1] >= FULL_RULE and floor - OVERLAP * size <= r[0] <= p["bottom"] + OVERLAP * size
                     for r in rules))
 
@@ -2454,7 +2498,8 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
                     if wide and wide[0] <= col and wide[1] > span:
                         col, span = wide
                         continue
-                    wide = (repeated_span(p, line, below, cols, size)
+                    ruled = any(share >= RULED_SHARE and _between(y, line, below, size) for y, share in drawn)
+                    wide = (repeated_span(p, line, below, cols, size, ruled)
                             or repeated_span(p, line, later, cols, size))
                     if wide and wide[1] > span:
                         col, span = wide
@@ -2468,7 +2513,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
             spans.update(over_the_rest(line, under_it, cols, spans, size))
             spans.update(rest_of_heading(line, spans, size))
             if over_table(line, under_it[:1] and under_it[0], table_left, table_right, drawn, size,
-                          first=r == 1 and n == 0):
+                          first=r == 1 and n == 0, after=under_it[1:]):
                 spans[id(line[0])] = 1, len(cols)
             spans.update(boxed_spans(line, cols, sides, size))
         by_cell = {}

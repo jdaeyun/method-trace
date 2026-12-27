@@ -174,3 +174,7 @@ A reason says one of these, and what it rests on:
 - `test_pdf.py: cut_of`: same meaning: the helper takes one more argument,
   whether a paragraph may start on the line (True, as before, when it is not
   given), because a bold heading without a stop is only split off there.
+- `test_tables.py: spanned`: same meaning: the tagged table of these checks was
+  a header row alone, so it had fewer columns than the grid. It now has a row
+  of values with as many columns as the grid (or with another number, in the
+  new check). The expected values are the same.

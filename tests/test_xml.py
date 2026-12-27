@@ -632,6 +632,14 @@ check("a box is text of the part it stands in, and its title is the section unti
 check("a box among the floats at the end of the article is text of an unknown place",
       _rows[10:12] == [("other", "Highlights", "Highlights", True), ("other", "Highlights", "Most people read at home.", False)], _rows[10:])
 check("... and the figures there stay figures", [r[0] for r in _rows[12:]] == ["tables_figures"] * 2, _rows[12:])
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "boxed.nxml"
+    path.write_text(BOXED.replace("<title>What the readers said</title>", "<title>What the readers said</title><p>They were asked in May.</p>"), encoding="utf-8")
+    _rows = [(r["part"], r["section"], r["sentence"], r["is_heading"]) for r in extract_sentences_xml(path)][1:]
+check("a paragraph in the caption of a box is text of the box",
+      _rows[2:5] == [("methods", "Box 1 What the readers said", "Box 1 What the readers said", True),
+                     ("methods", "Box 1 What the readers said", "They were asked in May.", False),
+                     ("methods", "Box 1 What the readers said", '"I read at home."', False)], _rows[:6])
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

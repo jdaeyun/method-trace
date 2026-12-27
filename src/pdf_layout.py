@@ -95,6 +95,8 @@ class Line:
         self.artifact = 0.0    # share of its letters marked /Artifact (page_lines)
         self.run_in_head = False
         self.run_in_rest = False
+        self.of_caption = False
+        self.base = None    # where its letters stand (baseline)
         letters, lefts, bottoms, rights, tops, _ = zip(*chars)
         self.text = "".join(letters).strip()
         heights = sorted([t - b for ch, b, t in zip(letters, bottoms, tops) if not ch.isspace()])
@@ -380,16 +382,25 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
     # with artifacts (a tagged PDF): each line's share of letters marked
     # /Artifact (Line.artifact), for drop_artifacts
     artifacts = artifact_chars(read) if artifacts else set()
+    body = first_font(textpage, lines)
     for chars in lines:
         for turn in [p for t in split_turns(textpage, chars) for p in split_jumps(textpage, t)]:
-            out += run_in_lines(textpage, turn, out[-1] if out else None, artifacts)
+            out += run_in_lines(textpage, turn, out[-1] if out else None, artifacts, body)
     return out
 
 
-def run_in_lines(textpage, chars, before, artifacts=()):
+def first_font(textpage, lines):
+    """The font in which most lines of the page start, or None."""
+    first = (next((c[5] for c in chars if c[0].isalpha() and c[5] >= 0), None) for chars in lines)
+    fonts = Counter(SUBSET.sub("", char_font(textpage, k) or "") for k in first if k is not None)
+    return fonts.most_common(1)[0][0] if fonts else None
+
+
+def run_in_lines(textpage, chars, before, artifacts=(), body=None):
     """The Line of these characters, or the two of a run-in heading and
-    the text after it (split_run_in). before: the Line before them, or
-    None; artifacts: the indices marked /Artifact."""
+    the text after it (split_run_in, _last_line_cut). before: the Line
+    before them, or None; artifacts: the indices marked /Artifact; body:
+    the font in which most lines of the page start (first_font)."""
     out = []
     starts = before is None or bool(SENTENCE_END.search(before.text))
     if not starts and before.font and len(before.text) <= RUN_IN_CHARS:
@@ -397,6 +408,9 @@ def run_in_lines(textpage, chars, before, artifacts=()):
         # the line before is a heading, not the text of this line
         starts = bool(last) and SUBSET.sub("", char_font(textpage, last[5]) or "") != before.font
     pieces = split_run_in(textpage, chars, starts)
+    if len(pieces) == 1 and before and before.font not in (None, body) and not before.run_in_rest:
+        cut = _last_line_cut(textpage, chars, before)
+        pieces = [chars[:cut], chars[cut:]] if cut else pieces
     for k, piece in enumerate(pieces):
         ln = Line(piece)
         ln.run_in_head = len(pieces) > 1 and k == 0   # a run-in heading
@@ -405,6 +419,9 @@ def run_in_lines(textpage, chars, before, artifacts=()):
         ln.angle = line_angle(textpage, ln)
         if ln.angle in SIDEWAYS:
             ln.size = upright(ln).size
+        above = out[-1] if out else before      # a caption goes on in its size, line under line
+        ln.of_caption = bool(FLOAT_NAME.match(ln.text) or above and above.of_caption and same_size(above.size, ln.size)
+                             and (space_above(above, ln) or 0) <= NEXT_LINE * ln.size)
         letters = [c for c in ln.chars if c[0].strip()]
         ln.artifact = (sum(c[5] in artifacts for c in letters) / len(letters)
                        if letters and artifacts else 0.0)
@@ -464,6 +481,8 @@ def drop_line_numbers(doc, all_lines):
     for n, (lines, edge) in enumerate(zip(all_lines, edges)):
         side, x = edge or usual
         page = []
+        fonts = Counter(ln.font for ln in lines if ln.font)
+        body = fonts.most_common(1)[0][0] if fonts else None
         for ln in lines:
             cut = {k for t in number_tokens(ln) if abs(t[side] - x) <= NUMBER_EDGE for k in range(t[0], t[1])}
             if not cut:
@@ -474,7 +493,7 @@ def drop_line_numbers(doc, all_lines):
                 rest.pop(0)
             if rest:
                 artifacts = {c[5] for c in rest} if ln.artifact > 0.5 else ()
-                page += run_in_lines(doc.textpage(n), rest, page[-1] if page else None, artifacts)
+                page += run_in_lines(doc.textpage(n), rest, page[-1] if page else None, artifacts, body)
         out.append(page)
     return out
 
@@ -589,6 +608,9 @@ def split_run_in(textpage, chars, starts=False):
     return [chars[:cut], chars[cut:]] if cut else [chars]
 
 
+NEXT_LINE = 1.8         # x the letter height: a line further down is not the next one of a caption
+FLOAT_NAME = re.compile(r"\s*(Supplementa\w*\s+)?(Table|TABLE|Figure|FIGURE|Fig|FIG|Box|BOX|Panel)")
+LEVEL_NUMBER = re.compile(r"\s*\d{1,2}\.\d")       # "2.1. Sampling."
 HEAD_SHARE = 0.85       # of the letters of a run-in heading are in one font
 
 
@@ -596,7 +618,7 @@ def _stop_cut(textpage, chars, letters, head_font, text, starts):
     """Where a run-in heading ending in a full stop, colon or dash ends, or None."""
     chars_most, words_most = ((LONG_RUN_IN_CHARS, LONG_RUN_IN_WORDS) if starts
                               else (RUN_IN_CHARS, RUN_IN_WORDS))
-    if re.match(r"\s*(Supplementa\w*\s+)?(Table|TABLE|Figure|FIGURE|Fig|FIG|Box|BOX|Panel)", text):
+    if FLOAT_NAME.match(text):
         return None
     # the dash first: "Author contributions\u2014L. M. wrote ..." has a stop too
     for pattern in (r"\s*%s([^.:\u2014]{1,%d}\u2014)\s*(?=[A-Z0-9(])", r"\s*%s([^.:]{1,%d}[.:])\s+(?=[A-Z0-9(])"):
@@ -609,7 +631,16 @@ def _stop_cut(textpage, chars, letters, head_font, text, starts):
         # a raised number or a joined letter ("fl") may be in another font
         same = (sum(f == head_font for f in fonts) >= HEAD_SHARE * len(fonts)
                 and fonts[-1:] == [head_font])
-        if rest and char_font(textpage, chars[rest[0]][5]) not in set(fonts) and same:
+        if not rest or not same:
+            continue
+        after = [char_font(textpage, chars[k][5]) for k in rest]
+        # after a number, the text may start in the heading's font: "2.1.
+        # Mite sampling. Varroa destructor was ..." (a species in italics),
+        # but not "2.1. Growth, wild type vs. mutant: The ..."
+        change = next((k for k, f in zip(rest, after) if f != head_font), None)
+        if after[0] not in fonts or (
+                LEVEL_NUMBER.match(text) and set(fonts) == {head_font} and change is not None
+                and not re.search(r"[.:]\s*$", text[m.end():change])):
             return m.end()
     return None
 
@@ -671,6 +702,39 @@ def _bold_cut(textpage, chars, letters, head_font, text):
             or head.isupper() and " " not in head or NO_RUN_IN.match(head) or common_part(head.rstrip(".: "))
             or not re.match(r"[(\[\"'\u2018\u201c]*[A-Z0-9]", text[cut:])
             or any(char_font(textpage, chars[k][5]) == head_font for k in letters if k > change)):
+        return None
+    return cut
+
+
+def _last_line_cut(textpage, chars, before):
+    """Where a run-in heading that started in the line before ends, or None
+    ("Growth of the seedlings in the" / "second year. We saw ..."): the
+    line before is long, right above this one and no caption; the letters
+    before the first change of font are in its font, and none after it. The
+    heading ends in a stop, a colon, a question mark or a dash, or is bold,
+    and the text after it starts with a capital or a number."""
+    letters = [k for k, c in enumerate(chars) if c[0].isalpha() and c[5] >= 0]
+    if before.of_caption or len(before.text) < 30 or not letters or SENTENCE_END.search(before.text):
+        return None
+
+    def font(k):
+        return SUBSET.sub("", char_font(textpage, chars[k][5]) or "")
+
+    if font(letters[0]) != before.font or font(letters[-1]) == before.font:
+        return None
+    fonts = [font(k) for k in letters]
+    change = next(n for n, f in enumerate(fonts) if f != before.font)
+    if before.font in fonts[change:]:
+        return None
+    text = "".join(c[0] for c in chars)
+    if FLOAT_NAME.match(text) or not 0 < (space_above(before, Line(chars)) or 0) <= NEXT_LINE * before.size:
+        return None
+    cut = letters[change]
+    while cut and not text[cut - 1].isspace():      # a bracket or a number before the first letter
+        cut -= 1
+    if cut <= letters[change - 1] or not re.match(r"[(\[\"'\u2018\u201c]*[A-Z0-9]", text[cut:]):
+        return None
+    if text[:cut].rstrip()[-1:] not in tuple(".:?\u2014") and not bolder(textpage, chars[letters[0]][5], chars[letters[change]][5]):
         return None
     return cut
 
@@ -812,6 +876,25 @@ def beside(before, line):
     if abs(base - own[len(own) // 2]) > 0.15 * size:
         return None
     return int(gap > BESIDE_GAP * size)
+
+
+def baseline(line):
+    """The height on the page of the line that its letters stand on: the
+    middle one of their lower edges."""
+    if line.base is None:
+        low = sorted([c[2] for c in line.chars if c[0] > " "])
+        line.base = low[len(low) // 2] if low else line.bottom
+    return line.base
+
+
+def space_above(before, line):
+    """The distance from the line before down to a line of the same column
+    (baseline to baseline, in points), or None: the line is the first of
+    its column, or stands beside the line before."""
+    if before.angle or line.angle or min(before.right, line.right) <= max(before.left, line.left):
+        return None
+    down = baseline(before) - baseline(line)
+    return round(down, 1) if down > 0.3 * line.size else None
 
 
 def line_room(lines):
@@ -2756,7 +2839,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             for st, (room, lead, firm) in zip(page_styles, line_room(kept)):
                 st["room"], st["lead"], st["firm"] = room, lead, firm
             for before, ln, st in zip(kept, kept[1:], page_styles[1:]):
-                st["beside"] = beside(before, ln)
+                st["beside"], st["above"] = beside(before, ln), space_above(before, ln)
             styles.append(page_styles)
             named = caption_of(found, taken, lines, repeated) if begun else None
             if named:   # the caption stands under the last part

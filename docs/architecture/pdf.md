@@ -410,6 +410,17 @@ unknown before the first heading that sets a part (see `section_part`):
   and lines at the edge of a page ("8 | Journal | Smith et al"). Italic
   headings without a stop are not split: the first words of a sentence may
   be in italics (names of species).
+  After a number, the text may start in the heading's font ("*2.1. Mite
+  sampling. Varroa destructor* was ...", a species in italics too); not if
+  the letters in that font end in a stop or a colon themselves.
+  A run-in heading over two lines (`_last_line_cut`: "**Growth of the
+  seedlings in the**" / "**second year.** We saw ..."): its last line is
+  split where the font of the line before ends. The line before has 30
+  characters or more, stands right above, is no caption or one of its lines
+  (`Line.of_caption`), does not end a sentence, and is not in the font in
+  which most lines of the page start (`first_font`; without this, the titles
+  in a reference list were split from their journals in italics). The heading
+  ends in a stop, a colon, a question mark or a dash, or is bold.
   The back-matter titles include "data availability", "code
   availability", "data sharing" (with "statement") and "open
   access" (the BMJ licence note, which otherwise ran on in the
@@ -540,6 +551,30 @@ unknown before the first heading that sets a part (see `section_part`):
   finished sentence, a number or a part name of its own, no address, and
   the running text right after it. At least 85% of its signs are letters
   and its words have 3.5 letters or more on average (not a formula).
+- A heading of two to four lines by the space on the page
+  (`spaced_heading`). The distance of a line from the one before it
+  (pdf_layout `space_above`, from baseline to baseline) shows which lines
+  belong together: the lines of a heading stand as close as those of a
+  paragraph (at most `LINES_APART` = 1.5 letter heights), with at least
+  `SPACE_OVER` = 0.25 letter heights more over the first one, or it is the
+  first of its column. So, unlike in `heading_block`, a line need not be
+  filled and another heading may stand right above. The lines are in one
+  look that is not the running text's, or larger than it with a name in
+  italics; the text after them may be a little smaller and in another font
+  (`prose_follows`). They are two headings when the first word of the next
+  line would have fitted and starts like a heading of its own, or when the
+  whole line would have fitted (`starts_anew`). On page 1 only with a
+  number. Not where the edge of the column does not show: lines set in the
+  middle of the page may be two headings.
+- A heading of one line by the space over it (`spaced_line`): at least
+  `HEADING_SPACE` = 1.6 letter heights below the line before, or the first of
+  its column, in a look of its own and not smaller than the running text,
+  with running text after it. It may be one word, fill its line, or stand
+  inside a sentence that goes on after a figure or a box; there it must be
+  larger than the text or bold, or the line before is not filled. After page
+  1 and after the first part has started. Not names with "et al", values
+  with "%", the issue of a journal ("19(2)"), addresses, or lines without a
+  word of four letters.
 - A heading alone on its line (`stands_alone`), also one of many words
   or with a name we do not know: after page 1 and before the reference
   list, in another style than the running text and not smaller, on a line
@@ -596,9 +631,10 @@ unknown before the first heading that sets a part (see `section_part`):
   row of its own, without a section. By what they say: an ORCID, web or
   e-mail address (`ADDRESS`), and the dates of the paper (`DATE_LINE`:
   "Received 12 December 2022"; the word needs a digit and a year or a
-  month after it). In a section of the back matter named abbreviations,
-  nomenclature or glossary: a short form with its meaning ("HSL
-  homoserine lactone"). On page 1 before any part: everything above the
+  month after it). In a section named abbreviations, nomenclature or
+  glossary: a short form with its meaning ("HSL homoserine lactone"), and,
+  if the section is not in the back matter, a line in the look of the
+  running text. On page 1 before any part: everything above the
   heading of the abstract or the introduction (`title_page_end`: title,
   authors, article kind), except names of parts and numbered headings.
   When page 1 has neither heading, nothing is taken away. Limit: in a

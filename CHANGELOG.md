@@ -18,6 +18,13 @@ versions.
   heading of the paper has, numbered subheadings that end in a full stop or
   a question mark, and the titles of boxes ("Key messages"). A box stays
   text of the part that it stands in.
+- PDFs: the space between lines helps to find headings. Headings over
+  several lines are read as one, also when a line is not filled or another
+  heading stands right above. A line in letters of its own with space over it
+  is a heading, also one of a single word. Headings at the start of a
+  paragraph that go on in a second line are read as a whole.
+- PDFs: short forms and their meanings in a list on the first pages
+  ("Abbreviations and Acronyms") are no longer read as headings.
 - PDFs: the text after an abstract is found by its letters when it has no
   heading: another font of the same size, or a drop capital after a note of
   the title page.

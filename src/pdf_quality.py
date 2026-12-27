@@ -44,10 +44,10 @@ import unicodedata
 from collections import Counter
 
 if __package__:
-    from .pdf_doc import opened
+    from .pdf_doc import ALL_FORMS, opened, page_objects
     from .pdf_signs import GLYPH_CHARS
 else:
-    from pdf_doc import opened
+    from pdf_doc import ALL_FORMS, opened, page_objects
     from pdf_signs import GLYPH_CHARS
 
 MIN_PAGE_CHARS = 200     # a page with fewer visible characters has almost no text
@@ -158,11 +158,10 @@ def _has_page_picture(page, raw):
     together: an old scan may be stored as a few strips."""
     area = page.get_width() * page.get_height()
     covered = 0.0
-    for obj in page.get_objects():
-        if obj.type != raw.FPDF_PAGEOBJ_IMAGE:
+    box = [ctypes.c_float() for _ in range(4)]
+    for obj, kind in page_objects(page, ALL_FORMS):
+        if kind != raw.FPDF_PAGEOBJ_IMAGE or not raw.FPDFPageObj_GetBounds(obj, *box):
             continue
-        box = [ctypes.c_float() for _ in range(4)]
-        raw.FPDFPageObj_GetBounds(obj.raw, *(ctypes.byref(v) for v in box))
         left, bottom, right, top = (v.value for v in box)
         # abs: a flipped picture has its top below its bottom
         covered += abs((right - left) * (top - bottom))

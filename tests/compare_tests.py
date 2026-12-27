@@ -258,14 +258,19 @@ def changed(path, old, new):
     now = {}
     for text, _, key, given in inputs(new):
         now.setdefault(text, []).append((key, given))
+    rest = []
     for text, label, key, given in inputs(old):
-        same = now.get(text, [])
-        if not same:
-            continue                    # the check itself is changed
-        match = next((k for k, (other, _) in enumerate(same) if other == key), 0)
-        other, given_now = same.pop(match)
-        if other == key or any(gone[t] for t in given):
-            continue                    # the same, or in the list by the statement that is changed
+        # the unchanged ones first, so that a changed one does not take their pair
+        match = next((k for k, (other, _) in enumerate(now.get(text, [])) if other == key), None)
+        if match is None:
+            rest.append((text, label, given))
+        else:
+            now[text].pop(match)
+    for text, label, given in rest:
+        # none left: the check itself is changed; or it is in the list by the statement that is changed
+        if not now.get(text) or any(gone[t] for t in given):
+            continue
+        given_now = now[text].pop(0)[1]
         texts, added = out.setdefault(label, ([], []))
         texts += sorted(given - given_now) or [text]
         added += sorted(given_now - given) or [text + "    (its input: the same statements in another order)"]

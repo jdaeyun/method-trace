@@ -19,6 +19,12 @@ A reason says one of these, and what it rests on:
 
 ## Unreleased
 
+- `compare_tests.py: changed`: wrong test: of two checks with the same text, a
+  changed one could take the pair of an unchanged one that stands elsewhere, and
+  the list then named two statements that belong to neither. Now the unchanged
+  ones find their pairs first, as the docstring says ("statements of old that new
+  does not have"). Still every changed check is in the list; a new check in
+  `test_tests.py` has the case.
 - `test_tables.py: other headings under them: nothing repeats, nothing is widened`:
   behaviour: with "n | % | n | mean" under "Men" and "Women", each of the two
   headings now takes its two named columns (CHANGELOG.md, "headings over

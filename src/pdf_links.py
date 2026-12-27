@@ -115,6 +115,8 @@ def _text_in(lines, rect):
     left, right = sorted((rect.left, rect.right))
     bottom, top = sorted((rect.bottom, rect.top))
     for k, line in enumerate(lines):
+        if line.right < left or line.left > right or line.top < bottom or line.bottom > top:
+            continue
         idx = [j for j, c in enumerate(line.chars)
                if left <= (c[1] + c[3]) / 2 <= right
                and bottom <= (c[2] + c[4]) / 2 <= top and not c[0].isspace()]

@@ -142,6 +142,21 @@ versions.
   of the papers gets the interval with papers as units (with a star).
   The one with journals as units was too narrow there. The values are the
   same. (December 2026)
+- PDF tables: a note with numbers side by side or wide spaces is no longer
+  cut into cells. A cell of several lines keeps the number of its rows when
+  the first of them has a text of its own there, the rest of a number with
+  the mark of a note ("12.3 ±" / "4.5*") goes back to it, and the indent of
+  the labels is no column in tagged PDFs either. (December 2026)
+- PDF reading: white letters with an outline in a colour are read.
+  (December 2026)
+- Fixed: `supplements.pdf_paragraphs` failed in the installed package (not
+  in a release so far), and `table_grid.build` with rules given by their
+  heights only. (December 2026)
+- PDF reading takes about 3% less time, with the same output: the marks of
+  tagged PDFs and the drawings of a page are read with fewer calls.
+  (December 2026)
+- `tests/compare_tests.py`: of two checks with the same text it names the
+  one that was changed. (December 2026)
 
 ## 0.3.0 - 2026-12-25
 

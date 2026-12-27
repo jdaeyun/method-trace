@@ -213,5 +213,12 @@ check("... with a reason passes, and the summary shows the old and the new test"
       code == 0 and "as the manual says" in summary and "- check('small', f(size) == [1, 2])" in summary
       and "+ check('small', f(size) == [1])" in summary, (code, out))
 
+# two checks with the same text, of which one gets another input: the unchanged
+# one keeps its pair wherever it stands, and the statement named is the one that changed
+_same = 'check("same", total(rows) == 6)\n'
+_got = ct.changed("tests/test_x.py", "rows = [1]\n" + _same + "rows = [2]\n" + _same,
+                  "rows = [2]\n" + _same + "rows = [1]\nrows = [3]\n" + _same)
+check("of two checks with the same text the changed one is found", _got == {"same": (["rows = [1]"], ["rows = [3]"])}, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

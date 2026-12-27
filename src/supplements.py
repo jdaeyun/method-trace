@@ -49,11 +49,15 @@ import functools
 if __package__:
     from .matcher import COLUMNS, SUPPLEMENT_PART, rx, search
     from .paper import Paper
+    from .pdf_doc import PageChars
+    from .pdf_layout import hidden_chars
     from .pdf_text import file_sha256, split_sentences
     from .xml_text import parse_xml
 else:
     from matcher import COLUMNS, SUPPLEMENT_PART, rx, search
     from paper import Paper
+    from pdf_doc import PageChars
+    from pdf_layout import hidden_chars
     from pdf_text import file_sha256, split_sentences
     from xml_text import parse_xml
 
@@ -215,8 +219,6 @@ def pdf_paragraphs(path):
     the letters nobody sees (pdf_layout.hidden_chars); for
     corpus/media_text.py. The batch reads PDF supplements as papers."""
     import pypdfium2 as pdfium
-    from pdf_doc import PageChars
-    from pdf_layout import hidden_chars
     out = []
     pdf = pdfium.PdfDocument(str(path))
     try:

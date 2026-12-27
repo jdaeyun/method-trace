@@ -42,15 +42,16 @@ pypdfium2 is imported here, inside the functions, like in pdf_text.
 """
 import bisect
 import ctypes
+import math
 import re
 from collections import Counter
 from itertools import groupby
 
 if __package__:
-    from .pdf_doc import opened
+    from .pdf_doc import opened, page_objects
     from .section_names import common_part
 else:
-    from pdf_doc import opened
+    from pdf_doc import opened, page_objects
     from section_names import common_part
 
 CAPTION_START = re.compile(
@@ -143,14 +144,15 @@ class Line:
         spans.append((start, last_k))
         return spans
 
-    def fragments(self, gap=None, table=False):
+    def fragments(self, gap=None, table=False, spans=None):
         """The blocks of the line as (text, left, bottom, right, top).
+        spans: its block_spans, if they are known already.
         Characters over TALL x the usual height of the block do not count
         for its bottom and top: the box of a symbol from another font (a
         plus-minus or "at least" sign) can be almost twice as tall as
         the letters', and would move the block out of its line."""
         out = []
-        for a, b in self.block_spans(gap, table):
+        for a, b in spans or self.block_spans(gap, table):
             chars = [c for c in self.chars[a:b + 1]]
             ink = [c for c in chars if not c[0].isspace()] or chars
             usual = sorted(c[4] - c[2] for c in ink)[len(ink) // 2]
@@ -166,14 +168,7 @@ MATCH_AHEAD = 16  # characters of pdfium's list searched for the next text chara
 
 
 
-def _mark_name(mark):
-    import pypdfium2.raw as raw
-    size = ctypes.c_ulong(0)
-    if not raw.FPDFPageObjMark_GetName(mark, None, 0, ctypes.byref(size)) or size.value <= 2:
-        return ""
-    buf = (ctypes.c_ushort * (size.value // 2))()
-    raw.FPDFPageObjMark_GetName(mark, buf, size.value, ctypes.byref(size))
-    return "".join(chr(c) for c in buf).rstrip("\x00")
+ARTIFACT = "Artifact\0".encode("utf-16-le")      # the name of the mark as pdfium gives it
 
 
 def artifact_chars(chars):
@@ -181,17 +176,19 @@ def artifact_chars(chars):
     /Artifact (tagged PDFs mark running heads, footers and page numbers
     so; untagged PDFs have none). chars: the page's pdf_doc.PageChars."""
     import pypdfium2.raw as raw
-    out, seen = set(), {}
-    for k, key in enumerate(chars.objects):
-        if not key:
-            continue
-        if key not in seen:
-            obj = raw.FPDFText_GetTextObject(chars.textpage.raw, k)
-            seen[key] = any(_mark_name(raw.FPDFPageObj_GetMark(obj, j)) == "Artifact"
-                            for j in range(raw.FPDFPageObj_CountMarks(obj)))
-        if seen[key]:
-            out.add(k)
-    return out
+    # one buffer for all names; a longer name than /Artifact is not put in it
+    name, size, marked = ctypes.create_string_buffer(len(ARTIFACT)), ctypes.c_ulong(), {0: False}
+    as_name = ctypes.cast(name, ctypes.POINTER(raw.FPDF_WCHAR))
+
+    def is_artifact(mark):
+        return (raw.FPDFPageObjMark_GetName(mark, as_name, len(ARTIFACT), size)
+                and size.value == len(ARTIFACT) and name.raw == ARTIFACT)
+
+    for address in set(chars.objects) - {0}:
+        obj = ctypes.cast(address, raw.FPDF_PAGEOBJECT)
+        marked[address] = any(is_artifact(raw.FPDFPageObj_GetMark(obj, j))
+                              for j in range(raw.FPDFPageObj_CountMarks(obj)))
+    return {k for k, address in enumerate(chars.objects) if marked[address]}
 
 
 HIDDEN_STROKE = 5.0  # points: a line drawn this thick can lie under white letters
@@ -204,8 +201,9 @@ def hidden_chars(page, chars):
     the "9" is else read as "4 (69.3)") or are notes of the publisher's software
     ("Vol.:(0123456789)"). Drawn: a filled path that is not white, a line
     as thick as HIDDEN_STROKE, a picture, a shading; its whole box counts,
-    so white letters are kept when in doubt. The text layer of a scanned
-    page (render mode "invisible") has a colour and is kept too.
+    so white letters are kept when in doubt. White letters with an outline
+    in a colour are seen. The text layer of a scanned page (render mode
+    "invisible") has a colour and is kept too.
     chars: the page's pdf_doc.PageChars."""
     import pypdfium2.raw as raw
     colour = [ctypes.c_uint() for _ in range(4)]
@@ -257,6 +255,12 @@ def hidden_chars(page, chars):
                 out.add(k)
     # a text set in one go that sticks out of what is drawn is not meant to be seen
     texts = {chars.object_at(k) for k in out} - {0}
+    for a in list(texts):
+        obj = ctypes.cast(a, raw.FPDF_PAGEOBJECT)
+        if (raw.FPDFTextObj_GetTextRenderMode(obj) in OUTLINED
+                and not unseen(raw.FPDFPageObj_GetStrokeColor(obj, *colour))):
+            texts.discard(a)        # white letters with a coloured outline are seen
+            out = {k for k in out if chars.object_at(k) != a}
     return out | {k for k in white if chars.object_at(k) in texts} if out else out
 
 
@@ -475,10 +479,9 @@ def drop_line_numbers(doc, all_lines):
 
 def char_angle(textpage, k):
     """The turn of character k in degrees (0, 90, 180, 270)."""
-    import math
     import pypdfium2.raw as raw
     rad = raw.FPDFText_GetCharAngle(textpage.raw, k)
-    return 0 if rad < 0 else int(round(math.degrees(rad) / 90.0)) % 4 * 90
+    return 0 if rad <= 0 else int(round(math.degrees(rad) / 90.0)) % 4 * 90
 
 
 def split_turns(textpage, chars):
@@ -628,15 +631,10 @@ def line_angle(textpage, line):
     """The turn of the line's text in degrees (0, 90, 180, 270), from
     its middle character: text on a page turned sideways (a landscape
     table) runs up or down the page."""
-    import math
-    import pypdfium2.raw as raw
     marked = [c[5] for c in line.chars if c[5] >= 0 and not c[0].isspace()]
     if not marked:
         return 0
-    rad = raw.FPDFText_GetCharAngle(textpage.raw, marked[len(marked) // 2])
-    if rad < 0:
-        return 0
-    return int(round(math.degrees(rad) / 90.0)) % 4 * 90
+    return char_angle(textpage, marked[len(marked) // 2])
 
 
 # Superscripts (pdf_reading.superscripts): a digit whose box starts at
@@ -647,6 +645,7 @@ SUP_HEIGHT = 0.85
 PLAIN_LETTER = 0.8  # of a line's letter height: smaller ones are raised or lowered
 SUBSET = re.compile(r"^[A-Z]{6}\+")     # before the name of a font of which a PDF holds a part
 FONT_NAME = 128     # characters of a font's name read at once
+_FLAGS, _NAME = ctypes.c_int(), ctypes.create_string_buffer(FONT_NAME)      # what char_font reads into
 SUPERSCRIPT_DIGITS = str.maketrans("0123456789", "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
 
 
@@ -673,7 +672,7 @@ def superscript_text(line):
 def char_font(textpage, index):
     """The font name of character index, or None."""
     import pypdfium2.raw as raw
-    flags, buf = ctypes.c_int(), ctypes.create_string_buffer(FONT_NAME)
+    flags, buf = _FLAGS, _NAME
     # gives the length of the name (0: no font), and the name if it fits
     size = raw.FPDFText_GetFontInfo(textpage.raw, index, buf, FONT_NAME, ctypes.byref(flags))
     if not size:
@@ -1091,10 +1090,14 @@ def drawings(page):
     page, joined when they touch."""
     width, height = page.get_size()
     boxes = []
-    for obj in page.get_objects(max_depth=1):
-        if obj.type not in (2, 3, 5):  # path, image, form
+    import pypdfium2.raw as raw
+    box = [ctypes.c_float() for _ in range(4)]
+    for obj, kind in page_objects(page, 1):
+        if kind not in (raw.FPDF_PAGEOBJ_PATH, raw.FPDF_PAGEOBJ_IMAGE, raw.FPDF_PAGEOBJ_FORM):
             continue
-        left, bottom, right, top = obj.get_bounds()
+        if not raw.FPDFPageObj_GetBounds(obj, *box):
+            continue
+        left, bottom, right, top = (v.value for v in box)
         if right - left < 1 and top - bottom < 1:
             continue
         boxes.append([left, bottom, right, top])
@@ -1116,6 +1119,7 @@ def drawings(page):
             and (b[2] - b[0]) * (b[3] - b[1]) < PAGE_SHARE * width * height]
 
 
+OUTLINED = (1, 2, 5, 6)     # the text render modes that draw the outlines of the letters
 FILL_WHITE = 250     # a colour of these values (0 to 255) or more is white
 FILL_BLACK = 40      # a colour under these values is black
 RULE_HEIGHT = 2.0    # points: a thinner, wide path is a horizontal rule
@@ -1133,17 +1137,18 @@ def rules_and_fills(page):
     lines, boxes = [], []
     mode, stroke = ctypes.c_int(), ctypes.c_int()
     red, green, blue, alpha = (ctypes.c_uint() for _ in range(4))
-    for obj in page.get_objects(max_depth=2):
-        if obj.type != raw.FPDF_PAGEOBJ_PATH:
+    box = [ctypes.c_float() for _ in range(4)]
+    for obj, kind in page_objects(page, 2):
+        if kind != raw.FPDF_PAGEOBJ_PATH or not raw.FPDFPageObj_GetBounds(obj, *box):
             continue
-        left, bottom, right, top = obj.get_bounds()
+        left, bottom, right, top = (v.value for v in box)
         if min(right - left, top - bottom) <= RULE_HEIGHT:
             if max(right - left, top - bottom) >= MIN_DRAWING:
                 lines.append((left, bottom, right, top))
             continue
-        if not raw.FPDFPath_GetDrawMode(obj.raw, mode, stroke) or not mode.value:
+        if not raw.FPDFPath_GetDrawMode(obj, mode, stroke) or not mode.value:
             continue
-        raw.FPDFPageObj_GetFillColor(obj.raw, red, green, blue, alpha)
+        raw.FPDFPageObj_GetFillColor(obj, red, green, blue, alpha)
         colour = (red.value, green.value, blue.value)
         if alpha.value and min(colour) < FILL_WHITE and max(colour) >= FILL_BLACK:
             boxes.append((left, bottom, right, top, colour))
@@ -1310,8 +1315,8 @@ def table_cells(lines, page_rules, textpage=None, page_fills=(), close=True):
     lines, notes = split_notes(lines, page_rules)
     pieces = []
     for ln in lines:
-        frags = ln.fragments(TABLE_GAP, table=True)
-        for (t, l, b, r, tp), (a, z) in zip(frags, ln.block_spans(TABLE_GAP, True)):
+        spans = ln.block_spans(TABLE_GAP, table=True)
+        for (t, l, b, r, tp), (a, z) in zip(ln.fragments(spans=spans), spans):
             piece = dict(text=t, left=l, bottom=b, right=r, top=tp)
             if close:
                 piece["words"] = words(ln.chars[a:z + 1])

@@ -404,7 +404,9 @@ def beside_values(cols, lines, size, river=VALUE_GAP):
     are never one cell, unless the second one is the rest of the first
     (it starts with a bracket or "\u00b1", or the first is open). VALUE_LINES
     lines or more must have the same gap between them, and no line with
-    several pieces in the column one over it. A piece alone in its line may
+    several pieces in the column one over it. One line is enough where two
+    headings above all numbers have the gap too: a last column with a
+    number in a line or two. A piece alone in its line may
     lie over it (".210 / .450" in the middle of two columns)."""
     out, todo = [], list(cols)[::-1]
     while todo:
@@ -415,10 +417,14 @@ def beside_values(cols, lines, size, river=VALUE_GAP):
         gaps = [(a["right"], b["left"]) for ps in own for a, b in zip(ps, ps[1:])
                 if is_value(a["text"]) and is_value(b["text"])
                 and b["text"].strip()[0] not in "([\u00b1=%/,;:)" and not OPEN_CELL.search(a["text"].strip())]
+        first = max((p["top"] for ps in own for p in ps if is_value(p["text"])), default=0)
+        headings = [(a["right"], b["left"]) for ps in own for a, b in zip(ps, ps[1:])
+                    if min(a["bottom"], b["bottom"]) >= first]
         best = None
-        for x in sorted({b for _, b in gaps}):
+        for x in sorted({b for _, b in gaps + headings}):
             ends = [a for a, b in gaps if a < x <= b]
-            if (len(ends) >= VALUE_LINES and x - max(ends) >= river * size
+            headed = any(a < x <= b and x - max([a] + ends) >= river * size for a, b in headings)
+            if (len(ends) >= (1 if headed else VALUE_LINES) and x - max(ends) >= river * size
                     and not any(p["left"] < max(ends) and p["right"] > x for ps in own for p in ps)
                     and (best is None or len(ends) > best[0])):
                 best = len(ends), max(ends), x
@@ -2289,7 +2295,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
     for k, p in enumerate(notes, 1):
         cells.append(dict(row=last_row + k, col=1, col_span=len(cols), row_span=1,
                           role="note", text=p["text"]))
-    return label_cells(name_row(cells))
+    return label_cells(join_indent(name_row(cells)))
 
 
 def spans_to_next(cells, n):
@@ -2379,6 +2385,26 @@ def name_row(cells):
     return cells
 
 
+def join_indent(cells):
+    """The cells of a table with its first two columns made one when the first
+    is only the indent of the second: "Sex" over both, "Male" and "Female"
+    in the second under an empty first one, as many XML tables write it.
+    The page shows one column of labels. Not when a row has a text in each
+    of the two, a cell of the first column stands beside several rows, the
+    second has a heading of its own or mostly values, or no column follows.
+    Again for a deeper indent."""
+    while True:
+        first, second = ([c for c in cells if c["col"] == k] for k in (1, 2))
+        beside = {r for c in first if c["col_span"] == 1 for r in range(c["row"], c["row"] + c["row_span"])}
+        if (not first or not second or any(c["role"] == "header" for c in second)
+                or any(c["row"] in beside for c in second)
+                or 2 * sum(is_value(c["text"]) for c in second) > len(second)
+                or not any(c["col"] > 2 for c in cells)):
+            return cells
+        cells = [dict(c, col=c["col"] - 1) if c["col"] > 1 else dict(c, col_span=max(1, c["col_span"] - 1))
+                 for c in cells]
+
+
 def label_cells(cells):
     """Add the column heading and the row label to each cell (shared by
     the PDF and the XML readers). A header cell over several columns
@@ -2396,20 +2422,29 @@ def label_cells(cells):
                 labels[r] = c["text"]
     # a row with cells but none in the first column belongs to the label
     # above it (its first cell stands for several rows), unless that is
-    # a group row (a label alone)
-    filled = {}
+    # a group row (a label alone): then a text in the second column is the
+    # label of the others ("Sex", under it and further right "Male")
+    filled, second = {}, {}
     for c in cells:
         if c["role"] == "body" and c["text"]:
             filled.setdefault(c["row"], set()).add(c["col"])
+            if c["col"] == 2:
+                second[c["row"]] = c
     last = ""
     for r in sorted(filled):
         if labels.get(r):
             last = labels[r] if len(filled[r]) > 1 else ""
         elif last and len(filled[r]) >= 2:
             labels[r] = last
+        elif len(filled[r]) >= 2 and r in second and not is_value(second[r]["text"]):
+            labels[r] = second[r]["text"]
+            second[r] = None    # the label itself has none
+    of_itself = [c for c in cells if second.get(c["row"], c) is None and c["col"] == 2]
     for c in cells:
         c["header"] = "" if c["role"] == "note" else " / ".join(headings.get(c["col"], []))
         c["row_label"] = labels.get(c["row"], "") if c["role"] == "body" else ""
+    for c in of_itself:
+        c["row_label"] = ""
     return cells
 
 

@@ -211,16 +211,20 @@ def converted_paragraphs(path):
 
 
 def pdf_paragraphs(path):
-    """Paragraphs of a PDF's text layer (blank lines between them); for
+    """Paragraphs of a PDF's text layer (blank lines between them), without
+    the letters nobody sees (pdf_layout.hidden_chars); for
     corpus/media_text.py. The batch reads PDF supplements as papers."""
     import pypdfium2 as pdfium
+    from pdf_doc import PageChars
+    from pdf_layout import hidden_chars
     out = []
     pdf = pdfium.PdfDocument(str(path))
     try:
         for page in pdf:
             textpage = page.get_textpage()
             try:
-                text = textpage.get_text_range()
+                chars = PageChars(textpage)
+                text = text_without(chars, hidden_chars(page, chars))
             finally:
                 textpage.close()
                 page.close()
@@ -228,6 +232,27 @@ def pdf_paragraphs(path):
     finally:
         pdf.close()
     return out
+
+
+def text_without(chars, hidden):
+    """The page text (chars: a pdf_doc.PageChars) without the characters
+    with these indices. A line of nothing else goes as a whole: an empty
+    one would end the paragraph there."""
+    if not hidden:
+        return chars.text
+    import pypdfium2.raw as raw
+    places = {raw.FPDFText_GetTextIndexFromCharIndex(chars.textpage.raw, k) for k in hidden}
+    out, start = [], 0
+    for line in chars.text.splitlines(keepends=True):
+        # pdfium counts UTF-16 units: a letter outside the basic range is two
+        units = line.encode("utf-16-le", "surrogatepass")
+        units = [units[k:k + 2] for k in range(0, len(units), 2)]
+        kept = b"".join(u for k, u in enumerate(units, start) if k not in places)
+        start += len(units)
+        rest = kept.decode("utf-16-le", "ignore")
+        if rest == line or rest.strip():
+            out.append(rest)
+    return "".join(out)
 
 
 def text_paragraphs(path):

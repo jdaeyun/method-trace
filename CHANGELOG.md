@@ -105,6 +105,18 @@ versions.
   more are two columns, also when a heading or a text in the middle lies
   over both; and the rest of a number after a line break ("61.50 (52.10," /
   "70.90)") goes back to it. (December 2026)
+- Tables of XML files: an empty first column that is only the indent of the
+  labels ("Sex" over two columns, "Male" and "Female" in the second) is no
+  column of its own, so that "Male" is the label of its row; and in a table
+  that marks no header, the first row is the header when it names columns
+  of values. (December 2026)
+- PDF tables: the indent of the labels is no column of its own either; a
+  text in the second column under a group row is the label of its row (in
+  XML files too); and a last column with a number in one or two lines is a
+  column when it has a heading of its own. (December 2026)
+- `corpus/media_text.py` reads PDF supplements without the letters nobody
+  sees (white ones, for example), as `batch.py --supplements` does.
+  (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

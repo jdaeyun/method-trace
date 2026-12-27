@@ -17,12 +17,12 @@ if __package__:
     from .pdf_text import (mark_unheaded_introduction, normalise_hyphens, plain_letters,
                            split_sentences)
     from .section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
-    from .table_grid import cell_units, label_cells
+    from .table_grid import VALUE_START, cell_units, filled_columns, is_value, join_indent, label_cells
 else:
     from pdf_text import (mark_unheaded_introduction, normalise_hyphens, plain_letters,
                            split_sentences)
     from section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
-    from table_grid import cell_units, label_cells
+    from table_grid import VALUE_START, cell_units, filled_columns, is_value, join_indent, label_cells
 
 # sec-type values used in JATS, and the part each one starts
 SEC_TYPES = {
@@ -315,10 +315,42 @@ def outside_cells(el, tag):
             yield from outside_cells(child, tag)
 
 
+def first_rows_as_header(cells):
+    """The cells of an XML table that marks no header (no <thead>, no row
+    of <th>), with the row that names the columns made one: the first row,
+    or the one under a title over all columns. It has texts in more than
+    half of the columns, none of them a value, and most columns after the
+    first hold mostly values under it. Under a heading over several
+    columns the next row is a header row by the same signs."""
+    width = max((c["col"] + c["col_span"] - 1 for c in cells), default=0)
+    rows = {}
+    for c in cells:
+        rows.setdefault(c["row"], []).append(c)
+
+    def names(r):
+        row = rows[r]
+        below = {k: [is_value(c["text"]) for c in cells if c["row"] > r and c["col"] == k and c["col_span"] == 1]
+                 for k in filled_columns(row) - {1}}
+        of_values = [2 * sum(v) > len(v) for v in below.values() if v]
+        return (not any(is_value(c["text"]) or c["col"] > 1 and VALUE_START.match(c["text"]) for c in row)
+                and 2 * sum(of_values) > len(of_values))
+
+    order = sorted(rows)
+    at = 0
+    if order and len(rows[order[0]]) == 1 and rows[order[0]][0]["col_span"] == width > 1:
+        at = 1
+    if len(order) <= at + 1 or 2 * len(filled_columns(rows[order[at]])) <= width or not names(order[at]):
+        return cells
+    if any(1 < c["col_span"] < width for c in rows[order[at]]) and len(order) > at + 2 and names(order[at + 1]):
+        at += 1
+    return [dict(c, role="header") if c["row"] <= order[at] else c for c in cells]
+
+
 def table_cells_xml(wrap):
     """Cells of the tables in a <table-wrap>, as in table_grid: row and
     column (from 1, over the whole table), spans, role (header: rows in
-    <thead>, or rows of <th> cells only when there is no <thead>; else
+    <thead>, or rows of <th> cells only when there is no <thead>, or by
+    what they say when the table marks none (first_rows_as_header); else
     body), text, column heading and row label. A cell that spans rows or
     columns is given once, at its first row and column; it is the row
     label of every row it spans. Several <table> elements in one wrap
@@ -355,7 +387,9 @@ def table_cells_xml(wrap):
                                            row_span=rspan,
                                            role="header" if header else "body", text=text))
                 col += cspan
-        cells += label_cells(part_cells)
+        if not any(c["role"] == "header" for c in part_cells):
+            part_cells = first_rows_as_header(part_cells)
+        cells += label_cells(join_indent(part_cells))
         row_base += len(rows)
     return cells
 

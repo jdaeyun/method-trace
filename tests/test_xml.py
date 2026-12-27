@@ -532,5 +532,79 @@ check("TeX: spaces after a sign are kept, not those that only end a command's na
 check("TeX becomes plain text", tex_text(r"\documentclass[12pt]{minimal} \begin{document}$$I^2 \ge 50\%$$\end{document}")
       == "I2 \u2265 50%", tex_text(r"\documentclass[12pt]{minimal} \begin{document}$$I^2 \ge 50\%$$\end{document}"))
 
+
+
+def xml_table(*rows, head=0):
+    """The cells of an XML table: rows of texts, None for an empty cell,
+    (text, colspan) or (text, colspan, rowspan); the first `head` rows
+    stand in <thead>."""
+    def tr(row):
+        cells = [c if isinstance(c, tuple) else (c or "", 1) for c in row]
+        return "<tr>" + "".join(f'<td colspan="{c[1]}" rowspan="{(c + (1,))[2]}">{c[0]}</td>' for c in cells) + "</tr>"
+    top = "<thead>" + "".join(map(tr, rows[:head])) + "</thead>" if head else ""
+    return table_cells_xml(_ET.fromstring(
+        f"<table-wrap><table>{top}<tbody>{''.join(map(tr, rows[head:]))}</tbody></table></table-wrap>"))
+
+
+def heads(cells):
+    return [c["text"] for c in cells if c["role"] == "header"]
+
+
+def read_as(cells, text):
+    """(column, heading, row label) of the cell with this text."""
+    return next((c["col"], c["header"], c["row_label"]) for c in cells if c["text"] == text)
+
+
+# an empty first column is the indent of the labels in the second
+_head = [("Item", 2), "Group A", "Group B"]
+_body = [[("Sex", 2), None, None], [None, "Male", "31", "42"], [None, "Female", "33", "44"], [("Age", 2), "51", "62"]]
+_got = xml_table(_head, *_body, head=1)
+check("labels under an empty first column are the labels of their rows",
+      read_as(_got, "44") == (3, "Group B", "Female"), read_as(_got, "44"))
+check("... and stand in the first column", read_as(_got, "Female")[0] == 1, read_as(_got, "Female"))
+check("... as the label over both columns does", read_as(_got, "62") == (3, "Group B", "Age"), read_as(_got, "62"))
+_got = xml_table([("Item", 3), "Group A", "Group B"], [("Sex", 3), None, None], [None, ("Adults", 2), "21", "22"],
+                 [None, None, "Male", "31", "42"], head=1)
+check("... also for an indent of two columns", read_as(_got, "42") == (3, "Group B", "Male"), read_as(_got, "42"))
+_got = xml_table(_head, *_body, ["Height", "cm", "71", "82"], head=1)
+check("... but not when a row has a text in both columns", read_as(_got, "44")[0] == 4, read_as(_got, "44"))
+_got = xml_table(_head, [("Sex", 1, 2), None, "31", "42"], ["Female", "33", "44"], head=1)
+check("... or a label stands beside several rows", read_as(_got, "44") == (4, "Group B", "Sex"), read_as(_got, "44"))
+_got = xml_table([None, "Name", "Group A", "Group B"], *_body, head=1)
+check("... or the second column has a heading of its own", read_as(_got, "44")[0] == 4, read_as(_got, "44"))
+_got = xml_table([("Item", 2), "Group A"], [("Sex", 2), None], [None, "31", "low"], [None, "33", "high"], head=1)
+check("... or it holds values", read_as(_got, "33")[0] == 2, read_as(_got, "33"))
+_got = xml_table([("Sex", 2)], [None, "Male"], [None, "Female"])
+check("... or it is the last column", read_as(_got, "Male")[0] == 2, read_as(_got, "Male"))
+_got = xml_table([None, "Group A", "Group B"], ["Sex", None, None], [None, "31", "42"], ["Age", "51", "62"], head=1)
+check("... or the first column has labels of its own", read_as(_got, "42")[0] == 3, read_as(_got, "42"))
+
+# a table that marks no header: the row that names the columns
+_rows = [["Male", "31", "42"], ["Female", "33", "44"]]
+_got = xml_table(["Item", "Group A", "Group B"], *_rows)
+check("a first row of names over values is the header", (heads(_got), read_as(_got, "44")[1])
+      == (["Item", "Group A", "Group B"], "Group B"), heads(_got))
+_got = xml_table([("Guests", 3)], ["Item", "Group A", "Group B"], *_rows)
+check("... also under a title over all columns", heads(_got) == ["Guests", "Item", "Group A", "Group B"], heads(_got))
+_got = xml_table(["Item", ("Guests", 2)], [None, "Group A", "Group B"], *_rows)
+check("... and the row under a heading over several columns", read_as(_got, "44")[1] == "Guests / Group B", read_as(_got, "44"))
+_got = xml_table(["Item", ("Guests", 2)], ["Age", "51", "62"], *_rows)
+check("... unless that row has values", heads(_got) == ["Item", "Guests"], heads(_got))
+_got = xml_table(["Item", "Group A", "Group B"], ["Other", "none", "all"], *_rows)
+check("... or no heading over several columns is above it", heads(_got) == ["Item", "Group A", "Group B"], heads(_got))
+for _value in ("35", "Yes"):
+    _got = xml_table(["Item", "Group A", _value], *_rows)
+    check(f"a first row with a value is no header ({_value})", heads(_got) == [], heads(_got))
+_got = xml_table(["Sex", "Group A", None, None], *[r + ["5"] for r in _rows])
+check("... nor one with texts in half of the columns or fewer", heads(_got) == [], heads(_got))
+_got = xml_table(["Step", "Search", "Hits"], ["1", "guest", "35"], ["2", "visitor", "46"])
+check("... nor one over as many columns of words as of values", heads(_got) == [], heads(_got))
+_got = xml_table(["Item", "Group A", "Group B"])
+check("... nor the only row", heads(_got) == [], heads(_got))
+_got = xml_table([("Guests", 3)])
+check("... or the only title", heads(_got) == [], heads(_got))
+_got = xml_table(["Male", "31", "42"], ["Item", "Group A", "Group B"], ["Female", "33", "44"], head=1)
+check("a marked header stays as it is", heads(_got) == ["Male", "31", "42"], heads(_got))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

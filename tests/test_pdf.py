@@ -2650,5 +2650,136 @@ for _what, _pieces in (("without a number", [("Mite sampling. Varroa", "Italic")
     _got = cut_of(_pieces, starts=False)
     check(f"... not {_what}", _got is None, _got)
 
+# Parts of papers whose headings are set in other ways
+from pdf_text import DRAWN_RULE, mark_first_heading, text_follows  # noqa: E402
+
+_got = [text_follows(*spaced(_line, (text, "Roman", 5, 12, 10.0), _roman[1]), 0)
+        for text in ("rBooks of the town were read twice by all of the people.", "hBNW rooms were seen twice by all of the people there.",
+                     "books of the town were read twice by all of the people.")]
+check("a text may start with a name that starts with small letters, not with a word in small letters", _got == [True, True, False], _got)
+
+_large, _same = dict(styled=True, size=12.0, body=10.0), dict(styled=True, size=10.0, body=10.0)
+_got = [drop_heading_mark(line, _large) for line in ("\u25a0 READING ROOMS", "\u25a0 Reading rooms", "(2) METHODS", "(2) Methods", "(2) READING ROOMS",
+                                                      "(2) Reading rooms")]
+check("before a larger line in capitals, a square and the brackets of a number are dropped",
+      _got == ["READING ROOMS", "\u25a0 Reading rooms", "2 METHODS", "2 Methods", "2 READING ROOMS", "(2) Reading rooms"], _got)
+_got = [drop_heading_mark(line, style) for line in ("\u25a0 READING ROOMS", "(2) METHODS") for style in (_same, dict(_large, styled=False))]
+check("... not in letters as large as the text, nor in its font", _got == ["\u25a0 READING ROOMS"] * 2 + ["(2) METHODS"] * 2, _got)
+
+_got = [DRAWN_RULE.sub("", line) for line in ("Methods " + "\u2014" * 12, "_" * 30, "Name: " + "_" * 8, "a " + "\u2014" * 12 + " b")]
+check("a rule drawn with characters at the end of a line is no text", _got == ["Methods", "", "Name: " + "_" * 8, "a " + "\u2014" * 12 + " b"], _got)
+_got = parts(read(page(("A made-up title", 16), ("Introduction", 12, "bold"), _text),
+                  page(("Methods " + "_" * 14, 12, "bold"), _text)))
+check("... after a heading", _got == {"Introduction": "introduction", "Methods": "methods"}, _got)
+
+_key_lines = [("Keywords: reading, halls", "Roman", 90, 12, 10.0), ("The town by the hill", "Lato-Bold", 90, 24, 12.0), *_roman]
+
+
+def first_marked(lines, **more):
+    return [k for k, st in enumerate(mark_first_heading(*spaced(*lines, **dict(dict(page_number=1), **more)))) if st.get("first")]
+
+
+_got = first_marked(_key_lines)
+check("the first larger line with space over it after the keywords is the first heading of the text", _got == [1], _got)
+_got = first_marked([*_key_lines, ("The halls of the town", "Lato-Bold", 90, 24, 12.0), *_roman])
+check("... only the first one", _got == [1], _got)
+_got = first_marked([_key_lines[0], *[("reading, halls and rooms", "Roman", 90, 12, 10.0)] * 6, *_key_lines[1:]])
+check("... also after keywords of seven lines", _got == [7], _got)
+_flat, _styles = spaced(_key_lines[0], ("We asked them twice.", "Roman", 90, None, 10.0), *_key_lines[1:], page_number=1)
+_styles[1]["rest"] = True       # the text after a run-in heading on the same line
+_got = [k for k, st in enumerate(mark_first_heading(_flat, _styles)) if st.get("first")]
+check("... also after a line with a run-in heading, whose rest has no line over it", _got == [2], _got)
+for _what, _lines, _more in (
+        ("in letters as large as the text", [_key_lines[0], (*_key_lines[1][:4], 10.0), *_roman], {}),
+        ("without space over it", [_key_lines[0], (*_key_lines[1][:3], 13, 12.0), *_roman], {}),
+        ("at the top of a column", [_key_lines[0], (*_key_lines[1][:3], None, 12.0), *_roman], {}),
+        ("without keywords before it", [("Reading and halls", *_key_lines[0][1:]), *_key_lines[1:]], {}),
+        ("after eight lines", [_key_lines[0], *[("reading, halls and rooms", "Roman", 90, 12, 10.0)] * 7, *_key_lines[1:]], {}),
+        ("after a line in larger letters", [_key_lines[0], ("Reading in halls", "Lato-Bold", 90, 24, 16.0), *_key_lines[1:]], {}),
+        ("after the start of a column", [_key_lines[0], ("reading and halls", "Roman", 90, None, 10.0), *_key_lines[1:]], {}),
+        ("on page 2", _key_lines, dict(page_number=2))):
+    _got = first_marked(_lines, **_more)
+    check(f"... not {_what}", _got == [], _got)
+_first_page = page(("A made-up title", 16), ("Abstract", 12, "bold"), _text, ("Keywords: reading, halls, towns and the people who live in them all the year", 10))
+_low = 760 - 14 * (len(_first_page) - 1)
+_got = parts(read(_first_page + page(("The town by the hill", 12, "bold"), _text, y=_low - 28), page(("Methods", 12, "bold"), _text)))
+check("a heading with a name of its own after the keywords starts the text",
+      _got == {"Abstract": "abstract", "The town by the hill": "other", "Methods": "methods"}, _got)
+
+_labels = [(f"{name}: The people of the town were asked about reading.", 10) for name in ("Background", "Methods", "Results", "Conclusion")]
+_first_page = page(("A made-up title", 16), *_labels, ("Keywords: reading, halls, towns and the people who live in them all the year", 10))
+_low = 760 - 14 * (len(_first_page) - 1)
+_got = parts(read(_first_page + page(("The town by the hill", 12, "bold"), _text, y=_low - 28), page(("The halls", 12, "bold"), _text)))
+check("... also after an abstract that only its labels show", _got.get("The town by the hill") == "other", _got)
+
+_sub_heads = [("Rooms and halls", 11, "bold"), _text, ("Visits by day", 11, "bold"), _text, ("Books read there", 11, "bold"), _text]
+_got = parts(read(page(("A made-up title", 16), ("INTRODUCTION", 14, "bold"), _text),
+                  page(("METHODS", 14, "bold"), _text, *_sub_heads),
+                  page(("RELATED TOWNS", 14, "bold"), _text)))
+check("the headings of two parts show the look of the upper level, over subheadings in another look",
+      (_got.get("RELATED TOWNS"), _got.get("Visits by day")) == ("other", "methods"), _got)
+_got = parts(read(page(("A made-up title", 16), _text), page(("RESULTS", 14, "bold"), _text, *_sub_heads),
+                  page(("DISCUSSION", 14, "bold"), _text, ("RELATED TOWNS", 14, "bold"), _text)))
+check("... in a paper without other part headings", (_got.get("RELATED TOWNS"), _got.get("Visits by day")) == ("other", "results"), _got)
+_got = parts(read(page(("A made-up title", 16), _text), page(("RESULTS", 14, "bold"), _text, *_sub_heads),
+                  page(("RESULTS", 14, "bold"), _text, ("RELATED TOWNS", 14, "bold"), _text)))
+check("... the headings of one part do not", _got.get("RELATED TOWNS") == "results", _got)
+
+
+_st = [_row("Background: Sleep is short.", "introduction"), _row("Methods: We asked them.", "introduction"),
+       _row("Discussion/Conclusion: They slept badly.", "introduction"), _row("Nurses are many.", "introduction")]
+mark_structured_abstract(_st)
+check("a label of two names in a structured abstract", [r["part"] for r in _st[:3]] == ["abstract"] * 3, _st)
+
+# The heading of the text right under a table is no row of the table
+from pdf_layout import heading_over_text  # noqa: E402
+
+
+def under_table(*lines, body=10.0):
+    """heading_over_text for rows of a table and lines under them, the last one the text: (text, font, size, points down, left)."""
+    made, y = [], 700.0
+    for text, font, size, down, left in [("Hall 12 14", "Sans", 8.0, 12, 50)] * 3 + list(lines):
+        y -= down
+        made.append(at(text, y, size, x=left))
+        made[-1].font = font
+    return heading_over_text(made[:-1], made[-1], body)
+
+
+_note, _head, _under = ("a They were asked twice", "Sans", 8.0, 12, 50), ("Reading at home", "Bold", 10.0, 24, 50), ("We asked them twice and wrote it down in a book.", "Roman", 10.0, 14, 60)
+_got = [under_table(_head, _under), under_table(_note, _head, _under), under_table(_note, _head, ("and in winter", "Bold", 10.0, 12, 50), _under)]
+check("the last lines of a table in a font of their own, with space over them and the text under them, are its heading", _got == [1, 1, 2], _got)
+_got = [under_table(("3.2. Reading at home", *_head[1:]), _under), under_table((*_head[:3], -400, 300), (*_under[:4], 310)),
+        under_table((_head[0], "Roman", 12.0, 24, 50), _under)]
+check("... with a number, at the top of the next column, or in larger letters of the text's font", _got == [1, 1, 1], _got)
+_got = under_table(("3.2.     Reading at home", *_head[1:]), _under)
+check("... with its number set apart", _got == 1, _got)
+for _what, _lines in (
+        ("a row of two cells", [("Reading     At home", *_head[1:]), _under]),
+        ("without space over it", [(*_head[:3], 14, 50), _under]),
+        ("in the font of the text", [(_head[0], "Roman", *_head[2:]), _under]),
+        ("in the font of the rows", [(_head[0], "Sans", *_head[2:]), _under]),
+        ("in small letters", [(*_head[:2], 7.0, 24, 50), _under]),
+        ("one that starts with a small letter", [("reading at home", *_head[1:]), _under]),
+        ("a value", [("12 (4)", *_head[1:]), _under]),
+        ("a finished sentence", [("Reading at home.", *_head[1:]), _under]),
+        ("far over the text", [_head, (*_under[:3], 40, 60)]),
+        ("beside the text", [_head, (*_under[:4], 200)]),
+        ("four lines", [_head, *[("and in winter", "Bold", 10.0, 12, 50)] * 3, _under]),
+        ("two lines in two fonts", [_head, ("And in winter", "Italic", 10.0, 12, 50), _under])):
+    _got = under_table(*_lines)
+    check(f"... not {_what}", _got == 0, _got)
+
+_rows_of = [("Town", "Readers", "Books"), ("Hilltown", "12", "14"), ("Lakeside", "13", "15"), ("Oakfield", "16", "18"), ("Millbrook", "17", "19")]
+_table_page = ([("text", 72, 760, 10, "Table 1. Readers of the towns")]
+               + [("text", x, 744 - 12 * k, 8, text) for k, row in enumerate(_rows_of) for x, text in zip((72, 172, 272), row)]
+               + [("text", 72, 660, 10, "Reading at home", "bold")]
+               + page((["Most of the readers of Hilltown said that they read at home in the", "evening, and that they went to the hall only when it was cold."], 10), y=646))
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "p.pdf", [page(("Results", 12, "bold"), _text), _table_page, page(_text)])
+    _found = read_pages_and_floats(Path(tmp) / "p.pdf", None)[1]
+    _got = parts(extract_sentences(Path(tmp) / "p.pdf"))
+check("... in a paper: a heading of the text, and no row of the table",
+      _got.get("Reading at home") == "results" and [c["text"] for f in _found for c in f["cells"] if c["col"] == 1] == [row[0] for row in _rows_of], (_got, _found))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

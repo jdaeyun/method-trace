@@ -189,6 +189,14 @@ unknown before the first heading that sets a part (see `section_part`):
   without a heading (SAGE, Wiley) is "unknown" from the first full
   sentence after the list on (`end_keywords`), so it becomes the
   introduction if the paper has Methods.
+- The first heading of the text after the keywords (`mark_first_heading`):
+  the first line of page 1 larger than the running text and than all lines
+  from "Keywords" on (at most `KEYWORDS_LINES`), with space over it
+  (`spaced_line`) and not at the top of a column. It is a heading and ends
+  the keywords, also when the lines before it were not read as keywords
+  (a journal of videos sets "VIDEO TRANSCRIPT" there). It is found before
+  the parts, because the second reading (no abstract) has no line
+  "Keywords" any more.
 - "Abstract" on page 1 always starts the abstract, also when pdfium
   gives the column with the introduction before it. The part it
   interrupted goes on after page 1, unless a heading comes first.
@@ -300,7 +308,12 @@ unknown before the first heading that sets a part (see `section_part`):
   (its rows of text, its notes) when they are in the letters of most of
   its lines and these are of another size than the running text
   (`table_letters`), until a line stands more than `LETTERS_GAP` (1.5)
-  text heights further down (`apart`). A label right after a line cut
+  text heights further down (`apart`). The last one to three lines before
+  the text that starts under the table are its heading and go back to the
+  text (`heading_over_text`): in a font of their own or larger, starting
+  with a capital letter or a number, with space over the first one (or it
+  is the first of its column) and the text right under the last one. A
+  label right after a line cut
   into cells starts a caption, too: a table can end with a row right over
   the caption of the next (`is_caption`). When these lines are no grid of two rows and two
   columns, the table may stand above its caption (Scientific Reports):
@@ -609,7 +622,7 @@ unknown before the first heading that sets a part (see `section_part`):
   or with a name we do not know: after page 1 and before the reference
   list, in another style than the running text and not smaller, on a line
   that it does not fill, with running text that starts with a capital
-  letter after it. Bold letters may measure a little smaller
+  letter, or a name such as "mTOR", after it. Bold letters may measure a little smaller
   (`heading_size`: the height is that of the font's box).
 - Two more joins of a heading's lines, both only with running text after
   the last line: larger letters than the running text in both lines, one
@@ -624,12 +637,17 @@ unknown before the first heading that sets a part (see `section_part`):
   (`top_level_look`): when subheadings are set in another look (at least
   `LOWER_HEADINGS`), a heading in it with a name we do not know ("Related
   towns") starts a part of its own ("other") and does not stay in the
-  part before.
+  part before. A paper with fewer than three part headings in one style
+  shows its look with two (`LEVEL_PARTS`).
 - Part headings with a colon on lines of their own ("Results:",
   `drop_colons`), only if no part heading of the paper goes without and
   they stand on more than one page (else they are the labels of an
-  abstract). A square before a part heading is left out
+  abstract). A square before a part heading, or before a larger line in
+  capitals ("■ THEORETICAL FRAMEWORK"), is left out, and so are the
+  brackets around the number of such a heading, "(2) METHODS"
   (`drop_heading_mark`).
+- A rule drawn with characters (ten or more dashes or low lines in a row)
+  at the end of a line is no text (`DRAWN_RULE`).
 - A run-in heading that fills its line, so that the text starts on the
   next one, is a heading when the paper has others like it. Longer run-in
   headings are split also right under a heading, and up to 15% of the

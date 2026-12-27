@@ -23,6 +23,11 @@ versions.
   heading stands right above. A line in letters of its own with space over it
   is a heading, also one of a single word. Headings at the start of a
   paragraph that go on in a second line are read as a whole.
+- PDFs: a heading right under a table is a heading of the text and no longer
+  the last row of the table.
+- PDFs: the first heading after the keywords starts the text, also with a name
+  of its own ("VIDEO TRANSCRIPT"). "■ THEORETICAL FRAMEWORK" and
+  "(2) METHODS" are read as headings, and rules drawn with dashes are no text.
 - PDFs: short forms and their meanings in a list on the first pages
   ("Abbreviations and Acronyms") are no longer read as headings.
 - PDFs: the text after an abstract is found by its letters when it has no

@@ -224,9 +224,15 @@ def _tidy(ln):
     return ln.replace("\u00ad", "").translate(HYPHENS)
 
 
+# A rule drawn with characters, on a line of its own or after a heading
+# ("Methods ——————————")
+DRAWN_RULE = re.compile(r"\s*([\u2014\u2500_])\1{9,}$")
+
+
 def page_lines(pages, repeated=None, styles=None):
     """Split pages into lines. Drop page numbers and lines that repeat on
-    many pages (running headers and footers). Only the first and last
+    many pages (running headers and footers), and rules drawn with
+    characters (DRAWN_RULE). Only the first and last
     EDGE_LINES lines of each page are counted and dropped: in a short paper
     a table column or a heading word ("Methods") may repeat in the body
     text, and must stay. repeated: the set of repeated lines, if it was
@@ -235,7 +241,7 @@ def page_lines(pages, repeated=None, styles=None):
     with it, the styles of the kept lines are returned too."""
     # lines are tidied first (_tidy; _norm too, so a repeated line read
     # elsewhere still matches)
-    split = [[_tidy(ln.strip()) for ln in re.split(r"\r\n|\r|\n", p)] for p in pages]
+    split = [[DRAWN_RULE.sub("", _tidy(ln.strip())) for ln in re.split(r"\r\n|\r|\n", p)] for p in pages]
     if repeated is None:
         repeated = repeated_lines(split)
     result, result_styles = [], []
@@ -591,14 +597,27 @@ def section_part(title, part, top_level_number):
 HEADING_MARK = re.compile(r"^[\u25a0\u25aa\u25cf\u25c6\u25b6\u25ba\u25fc\u2b1b]\s*(?=[A-Z0-9])")
 
 
+# A number in brackets before a heading ("(2) METHODS")
+BRACKETED_NUMBER = re.compile(r"^\((\d{1,2})\)\s+(?=[A-Z])")
+
+
 def drop_heading_mark(line, style):
-    """A heading without the mark before it; other lines (the items of a
+    """A heading without the mark before it, or without the brackets around
+    its number: the name of a part or of the reference list, or a line in
+    capitals larger than the running text. Other lines (the items of a
     list) as they are."""
-    m = HEADING_MARK.match(line) if style.get("styled") else None
-    if not m:
+    if not style.get("styled"):
         return line
-    title = line[m.end():]
-    return title if heading_part(title) or REFERENCE_TITLES.match(unspace_heading(title)) else line
+    larger = (style.get("size") or 0) > 1.03 * (style.get("body") or 0)
+    m = HEADING_MARK.match(line)
+    if m:
+        title = line[m.end():]
+        return title if (heading_part(title) or REFERENCE_TITLES.match(unspace_heading(title))
+                         or larger and in_capitals(title)) else line
+    m = BRACKETED_NUMBER.match(line) if larger else None
+    if m and (heading_part(line[m.end():]) or in_capitals(line[m.end():])):
+        return m.group(1) + " " + line[m.end():]
+    return line
 
 
 def flat_lines(pages, repeated, styles, vocab):
@@ -928,7 +947,7 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     styled = heading_style(flat, flat_styles)
     looks = heading_looks(flat, flat_styles)
     flat, flat_styles = join_wrapped_headings(*join_heading_blocks(flat, flat_styles), looks)
-    flat, flat_styles = notes_to_title_page(flat, flat_styles)
+    flat, flat_styles = notes_to_title_page(flat, mark_first_heading(flat, flat_styles))
     paper = dict(vocab=vocab, legends=legend_pages(flat, floats), styled=styled, looks=looks,
                  n_pages=len(pages), outline=outline,
                  heading_numbers=reading_option(pdf_reading, "heading_numbers"))
@@ -1154,6 +1173,32 @@ def spaced_line(flat, styles, i, ended):
                 and (text_follows(flat, styles, i) or ended and prose_follows(flat, styles, i)))
 
 
+KEYWORDS_START = re.compile(r"key\s*words?\b", re.I)
+KEYWORDS_LINES = 7      # the keywords take at most so many lines
+
+
+def mark_first_heading(flat, styles):
+    """The styles with the line of page 1 marked ("first") that is the
+    first heading of the text after the keywords: in letters larger than
+    the running text and than all lines from "Keywords" on, with the space
+    of a heading over it (spaced_line), and not at the top of a column (the
+    title of the paper, given after the abstract)."""
+    for i, (page, _) in enumerate(flat):
+        if page > 1:
+            break
+        size = styles[i].get("size") or 0
+        if (size <= 1.03 * (styles[i].get("body") or 0) or not styles[i].get("above")
+                or not spaced_line(flat, styles, i, True)):
+            continue
+        for k in range(i - 1, max(-1, i - 1 - KEYWORDS_LINES), -1):
+            if ((styles[k].get("size") or 0) > size
+                    or styles[k].get("above") is None and not styles[k].get("rest")):
+                break
+            if KEYWORDS_START.match(flat[k][1]):
+                return styles[:i] + [dict(styles[i], first=True)] + styles[i + 1:]
+    return styles
+
+
 def numbered_with_stop(flat, styles, i):
     """Whether line i is a numbered subheading that ends in a full stop or
     a question mark ("2.3. Sample collection.", "3.2. How do nurses
@@ -1325,7 +1370,7 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
     nested = nested_looks(flat, flat_styles)
     run_in_keys = [st["key"] for st in flat_styles if st.get("run_in") and st["styled"]]
     top_look = top_level_look(flat, flat_styles, part_lines)
-    opener = None  # how the heading that started the current part is set
+    opener = None  # how the heading of the introduction is set
     last_body, last_refs = last_headings(flat)
     unheaded_refs = reference_list_start(flat, last_body)
     if unheaded_refs is not None and (
@@ -1441,6 +1486,11 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                     and (not buffer or ENDS_SENTENCE.search(buffer))
                     and (stands_alone(flat, flat_styles, i) or numbered_with_stop(flat, flat_styles, i))):
                 heading = True
+            if flat_styles[i].get("first"):
+                heading = True      # after the keywords, also when they were not known as such
+                if opener is None and not numbered:
+                    flush()
+                    part = "keywords"
             if (not heading and page > 1 and refs_page is None and part not in ("unknown", "references")
                     and spaced_line(flat, flat_styles, i, not buffer or bool(ENDS_SENTENCE.search(buffer)))):
                 heading = True
@@ -1847,7 +1897,7 @@ def end_keywords(rows):
 STRUCTURED_LABEL = re.compile(
     r"^(Background|Introduction|Objectives?|Aims?|Purpose|Context|Study Design|Design|Setting|"
     r"Methods?|Materials? and Methods|Patients and Methods|Results|Findings|Conclusions?|"
-    r"Interpretation|Discussion)\s*:(\s|$)", re.I)
+    r"Interpretation|Discussion(?:\s*/\s*Conclusions?)?)\s*:(\s|$)", re.I)
 STRUCTURED_LABELS = 3  # different labels on page 1
 
 
@@ -2230,9 +2280,9 @@ def drop_colons(flat, styles):
 PART_STYLE_PARTS = 3  # distinct parts whose headings share the part style
 
 
-def part_heading_lines(flat, styles):
+def part_heading_lines(flat, styles, least=PART_STYLE_PARTS):
     """The paper's part-heading style, checked for this paper: the style
-    (font and size) shared by headings of at least three different parts
+    (font and size) shared by headings of least or more different parts
     ("Introduction", "Methods", "Discussion") on more than one page.
     Returns, for each part, the indices of the lines that name it in
     that style; empty if the part headings do not share one style."""
@@ -2255,7 +2305,7 @@ def part_heading_lines(flat, styles):
         parts = {named for _, named in same}
         if len(parts) > len(best_parts):
             best, best_parts = key, parts
-    if len(best_parts) < PART_STYLE_PARTS:
+    if len(best_parts) < least:
         return {}
     lines = {}
     for k, key, named in candidates:
@@ -2330,15 +2380,17 @@ def nested_looks(flat, styles):
     return False
 
 
+LEVEL_PARTS = 2         # parts whose headings show the look of the upper level, with LOWER_HEADINGS
 LOWER_HEADINGS = 3      # headings in another look that show that the levels differ
 
 
 def top_level_look(flat, styles, part_lines):
-    """The look of the paper's part headings (part_heading_lines), if its
-    subheadings are set in another one: then a heading in this look with a
-    name we do not know ("Related work") is a part of its own. None if the
-    paper does not tell its levels apart, or numbers its headings."""
-    ks = sorted(k for ks in part_lines.values() for k in ks)
+    """The look of the paper's part headings (part_heading_lines; without
+    PART_STYLE_PARTS parts, of LEVEL_PARTS), if its subheadings are set in
+    another one: then a heading in this look with a name we do not know
+    ("Related work") is a part of its own. None if the paper does not tell
+    its levels apart, or numbers its headings."""
+    ks = sorted(k for ks in (part_lines or part_heading_lines(flat, styles, LEVEL_PARTS)).values() for k in ks)
     looks = [heading_look(flat[k][1], styles[k]) for k in ks]
     look = max(looks, key=lambda a: sum(same_look(a, b) for b in looks), default=None)
     if not look or any(NUMBERED.match(flat[k][1]) for k in ks):
@@ -2444,12 +2496,13 @@ def heading_goes_on(prev, prev_st, flat, styles, k, looks):
 
 
 def text_follows(flat, styles, k):
-    """Whether the running text starts after line k, on its page."""
+    """Whether the running text starts after line k, on its page: with a
+    capital letter, or a name such as "mTOR"."""
     if k + 1 >= len(flat) or flat[k + 1][0] != flat[k][0]:
         return False
     after = styles[k + 1]
     return bool(after.get("size") and close_size(after["size"], after["body"]) and after["styled"] is not True
-                and flat[k + 1][1][:1].isupper())
+                and (flat[k + 1][1][:1].isupper() or NAME_START.match(flat[k + 1][1])))
 
 
 def joinable(prev, prev_st, line, st):

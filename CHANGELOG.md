@@ -7,8 +7,31 @@ versions.
 
 ## Unreleased
 
+### Changed
+
+- PDFs: addresses, correspondence, dates and licences at the foot of page 1
+  no longer stand in the middle of the abstract or the introduction. They
+  are read as part of the title page, and the sentence that they
+  interrupted is whole again.
+- PDFs: more headings are found: bold headings at the start of a paragraph
+  without a full stop, headings of several lines in a look that no other
+  heading of the paper has, numbered subheadings that end in a full stop or
+  a question mark, and the titles of boxes ("Key messages"). A box stays
+  text of the part that it stands in.
+- PDFs: the text after an abstract is found by its letters when it has no
+  heading: another font of the same size, or a drop capital after a note of
+  the title page.
+- PDFs: "Peer review information" and "Provenance and peer review" are back
+  matter. The same holds for XML files.
+- PDFs: bold rows of tables are known in more fonts (names that end in ".B"
+  or "-Bd"), so more header rows and row labels are found.
+
 ### Fixed
 
+- XML files: boxes among the floats at the end of the file (`floats-group`)
+  were not read. Their text now has the part "other", because their place in
+  the paper is not known. The title of a box was not read either; it is now
+  the section of the text in the box.
 - A PDF was not read ("min() iterable argument is empty") when two numbers
   of a numbered list stood on one line of a table's first column.
 

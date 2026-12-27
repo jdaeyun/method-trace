@@ -398,6 +398,17 @@ unknown before the first heading that sets a part (see `section_part`):
   heading is a note, and the paper's next own heading goes back).
   Otherwise these statements would stay in the Conclusion section,
   where the transparency profile's back-matter rules do not see them.
+  Any other bold heading without a stop ("**Growth of the seedlings** The
+  first leaves ...", "**Theorem 2** Let ...") is split where bold letters
+  end (`_bold_cut`), if a paragraph may start on the line and the text
+  after it starts with a capital or a number. Bold is known by the name of
+  the font (`pdf_signs.BOLD`) or by its weight (`bolder`; at least 100
+  more). Not split (`NO_RUN_IN` and others): labels of tables, figures and
+  files, labels of an abstract ("**Results** We ...", "**Trial
+  registration** ..."), keywords, dates, a single short form in capitals,
+  and lines at the edge of a page ("8 | Journal | Smith et al"). Italic
+  headings without a stop are not split: the first words of a sentence may
+  be in italics (names of species).
   The back-matter titles include "data availability", "code
   availability", "data sharing" (with "statement") and "open
   access" (the BMJ licence note, which otherwise ran on in the
@@ -522,6 +533,12 @@ unknown before the first heading that sets a part (see `section_part`):
   and a line in small letters after one in capitals start anew. Without
   the condition on the running text, affiliations and words of figures
   became headings.
+- A heading of two to four lines in one look (`heading_block`), also in a
+  look that no other heading of the paper has: after page 1, every line
+  but the last one filled up to the edge of the column, no line with a
+  finished sentence, a number or a part name of its own, no address, and
+  the running text right after it. At least 85% of its signs are letters
+  and its words have 3.5 letters or more on average (not a formula).
 - A heading alone on its line (`stands_alone`), also one of many words
   or with a name we do not know: after page 1 and before the reference
   list, in another style than the running text and not smaller, on a line
@@ -586,6 +603,24 @@ unknown before the first heading that sets a part (see `section_part`):
   When page 1 has neither heading, nothing is taken away. Limit: in a
   paper whose text starts in front of its abstract, the headings in
   between are lost (rare in the development papers).
+- Notes of the title page inside the text of page 1
+  (`title_page_notes`, `notes_to_title_page`): addresses, correspondence,
+  dates and the licence stand at the foot of the page or beside the text,
+  so the PDF may have them in the middle of a sentence of the abstract or
+  the introduction. Lines in small print that read like such a note
+  (`ADDRESS_NOTE`, `TITLE_PAGE_NOTE`), up to three lines before them and
+  the lines after them in the same size are moved to the end of the title
+  page, and the sentence goes on. A statement in small print ("Funding:
+  ...") stays where it is with all its lines. Where the abstract itself is
+  in the same small print, a line must come after a full stop, stand before
+  another such line, or start with the word that makes it a note.
+- The title of a box or of another list with bullets (`heads_bullets`:
+  "Key messages"): a line in letters of its own right before a line with a
+  bullet, also inside a sentence, since a box may stand there. It sets the
+  section and never the part: a box is text of the part around it.
+- A numbered subheading that ends in a full stop or a question mark
+  (`numbered_with_stop`: "2.3. Sample collection."), in letters of its own
+  and with running text after it.
 - The PDF's outline (bookmarks, `outline_titles`), when it has
   one: a line equal to an outline title (letters and digits), on
   that title's page if known, and not in the running-text style, is
@@ -828,7 +863,10 @@ about as many papers better as worse).
   words, or 700 after the word "Abstract", where the back matter in the
   column beside it may end it too.
 - An abstract with a heading but nothing that ends it: it ends where the
-  letters change to the size of the running text, on page 1 or 2.
+  letters change to the size of the running text, on page 1 or 2. In the
+  same size (`text_after_abstract`) it ends where the font of all its lines
+  changes to that of the running text, or at a drop capital right after a
+  note of the title page; the next three lines must be running text too.
 - A short introduction (`INTRODUCTION_WORDS`) after the Methods, Results
   or Discussion is a label in a figure ("Background"): the text before
   the Methods is still the introduction.

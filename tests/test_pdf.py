@@ -2403,5 +2403,231 @@ for _what, _lines in (("a single line in its letters", [_end_text, *_long]), ("t
 for _name in ("Peer review information", "Provenance and peer review"):
     check(f"back matter by its name: {_name}", common_part(_name) == "back_matter")
 
+
+# Headings that the space on the page shows
+from pdf_text import no_heading, spaced_heading, spaced_line  # noqa: E402
+
+
+def spaced(*lines, page_number=2, **more):
+    """Lines and their styles: (text, font or None for several, room left in the line, points down from the line before, letter height)."""
+    flat = [(page_number, line[0]) for line in lines]
+    return flat, [dict(dict(key=(font, size) if font else None, styled=font != "Roman" if font else None, size=size, body=10.0,
+                            room=room, lead=20.0, firm=True, above=above), **more)
+                  for _, font, room, above, size in lines]
+
+
+_roman = [("We asked them twice and wrote it down in a book.", "Roman", 5, 12, 10.0), ("They went there with their children.", "Roman", 5, 12, 10.0)]
+_two = [("Visits to the hall", "Lato-Bold", 40, 24, 10.0), ("in winter", "Lato-Bold", 150, 12, 10.0)]
+_got = spaced_heading(*spaced(*_two, *_roman), 0)
+check("two lines close to each other with more space over them are one heading, filled or not", _got == 2, _got)
+_got = spaced_heading(*spaced((*_two[0][:3], None, 10.0), _two[1], *_roman), 0)
+check("... also at the top of a column", _got == 2, _got)
+_got = spaced_heading(*spaced(("Visits of", "Lato-Bold", 90, 24, 10.0), *_two, *_roman), 1)
+check("... also under a heading in the same look", _got == 3, _got)
+_got = spaced_heading(*spaced(("Mites of Varroa destructor", None, 5, 26, 12.0), ("in the hives", "Lato", 90, 14, 12.0), *_roman), 0)
+check("... also with a name in italics, in letters larger than the text", _got == 2, _got)
+_got = spaced_heading(*spaced(("Mites of Varroa destructor", None, 5, 26, 10.0), ("in the hives", "Lato", 90, 14, 10.0), *_roman), 0)
+check("... not in letters as large as the text", _got == 0, _got)
+_got = spaced_heading(*spaced(("Reading at home and", "Lato-Bold", 5, 24, 10.0), ("methods", "Lato-Bold", 90, 12, 10.0), *_roman), 0)
+check("... also with a last line that is a part name in small letters", _got == 2, _got)
+_got = spaced_heading(*spaced(("WHAT DO PEOPLE READ", "Lato-Bold", 5, 24, 10.0), ("AT HOME IN Town?", "Lato-Bold", 90, 12, 10.0), *_roman), 0)
+check("... also a question, and one in capitals but for a name", _got == 2, _got)
+_small = [(text, "Sans", room, above, 9.0) for text, _, room, above, _ in _roman]
+_got = spaced_heading(*spaced(*_two, *_small), 0)
+check("... also over a text that is a little smaller, in another font", _got == 2, _got)
+_got = [spaced_heading(*spaced((head, "Lato-Bold", 5, 24, 10.0), _two[1], *_roman, page_number=1), 0)
+        for head in ("1.2. Visits to the hall", "Visits to the hall")]
+check("... on page 1 only with a number", _got == [2, 0], _got)
+for _what, _lines in (
+        ("with no more space over them than between them", [(*_two[0][:3], 13, 10.0), _two[1], *_roman]),
+        ("two lines far from each other", [_two[0], (*_two[1][:3], 17, 10.0), *_roman]),
+        ("in the letters of the text", [(text, "Roman", *rest) for text, _, *rest in _two] + _roman),
+        ("in small letters", [(*x[:3], above, 7.0) for x, above in zip(_two, (20, 9))] + _roman),
+        ("over a text in its look", [*_two, *[(text, "Lato-Bold", 5, above, 10.0) for (text, *_), above in zip(_roman, (20, 12))]]),
+        ("without a text after them", [*_two, ("Halls", "Lato-Italic", 90, 12, 10.0)]),
+        ("over a single line of small text", [*_two, _small[0], _roman[0]]),
+        ("over five lines", [_two[0], *[("in winter and", "Lato-Bold", 5, 12, 10.0)] * 4, *_roman]),
+        ("a finished sentence", [_two[0], ("in winter.", *_two[1][1:]), *_roman]),
+        ("a formula", [("Reading = (1234567890)/(Temperature)", *_two[0][1:]), _two[1], *_roman]),
+        ("a part name over a heading", [("Results", *_two[0][1:]), _two[1], *_roman]),
+        ("two numbered headings", [_two[0], ("2.1. Hall", *_two[1][1:]), *_roman]),
+        ("one in capitals over one that is not", [("VISITS TO THE HALL", *_two[0][1:]), _two[1], *_roman]),
+        ("an address", [("Department of Reading,", *_two[0][1:]), ("University of Hilltown", *_two[1][1:]), *_roman]),
+        ("a heading and a new one with a capital", [_two[0], ("Winter evenings", *_two[1][1:]), *_roman]),
+        ("a line in which the next one would have fitted", [(_two[0][0], "Lato-Bold", 200, 24, 10.0), _two[1], *_roman])):
+    _got = spaced_heading(*spaced(*_lines), 0)
+    check(f"... not {_what}", _got == 0, _got)
+_got = spaced_heading(*spaced(("Visits to the Old Hall", *_two[0][1:]), ("Winter Evenings", *_two[1][1:]), *_roman), 0)
+check("a capital starts no new heading where all words have one", _got == 2, _got)
+_got = spaced_heading(*spaced(("Reading and writing in", "Lato-Bold", 5, 24, 10.0), ("Hilltown library", *_two[1][1:]), *_roman), 0)
+check("... nor under a line without room for it", _got == 2, _got)
+_got = spaced_heading(*spaced(*_two, *_roman, firm=False), 0)
+check("two lines are no heading where the edge of a column does not show", _got == 0, _got)
+
+_line = ("Visits to the hall", "Lato-Italic", 90, 20, 10.0)
+_last = ("The town has a library.", "Roman", 90, 12, 10.0)
+
+
+def is_spaced(line=_line, before=_last, after=_roman, ended=True):
+    return spaced_line(*spaced(before, line, *after), 1, ended)
+
+
+check("a line in a look of its own with space over it is a heading", is_spaced() is True)
+check("... at the top of a column", is_spaced((*_line[:3], None, 10.0)) is True)
+check("... of one word, or one that fills its line", is_spaced(("Visits", *_line[1:])) is True and is_spaced((*_line[:2], 2, 20, 10.0)) is True)
+check("... with a name that starts with a small letter", is_spaced(("mRNA reading", *_line[1:])) is True)
+check("... over a text that is a little smaller", is_spaced(after=_small) is True)
+for _what, _more in (
+        ("without more space over it", dict(line=(*_line[:3], 15, 10.0))),
+        ("in the letters of the text", dict(line=("Visits to the hall", "Roman", 90, 20, 10.0))),
+        ("in small letters", dict(line=(*_line[:4], 8.0))),
+        ("one that starts with a small letter", dict(line=("visits to the hall", *_line[1:]))),
+        ("one that ends in a stop", dict(line=("Visits to the hall.", *_line[1:]))),
+        ("one that ends in a word that asks for more", dict(line=("Visits to the", *_line[1:]))),
+        ("a short form", dict(line=("HAL B", *_line[1:]))),
+        ("a formula", dict(line=("Hall = 12345 / 678", *_line[1:]))),
+        ("a study", dict(line=("Smith et al", *_line[1:]))),
+        ("a value", dict(line=("Visits 20% more", *_line[1:]))),
+        ("the issue of a journal", dict(line=("Journal of Reading 19(2)", *_line[1:]))),
+        ("an address", dict(line=("Department of Reading, Hilltown", *_line[1:]))),
+        ("a caption", dict(line=("Table 2. Visits to the hall", *_line[1:]))),
+        ("over a line in its look", dict(after=[(*_line[:3], 12, 10.0), *_roman])),
+        ("the first line of a text in its look", dict(after=[(text, "Lato-Italic", *rest) for text, _, *rest in _roman])),
+        ("beside the next line", dict(after=[(*_roman[0][:3], None, 10.0), _roman[1]])),
+        ("over a single line of small text", dict(after=[_small[0], _roman[0]]))):
+    _got = is_spaced(**_more)
+    check(f"... not {_what}", _got is False, _got)
+_full = (*_last[:2], 3, 12, 10.0)
+_got = [is_spaced(before=_last, ended=False), is_spaced((_line[0], "Lato-Bold", 90, 20, 10.0), _full, ended=False),
+        is_spaced((*_line[:4], 11.0), _full, ended=False)]
+check("inside a sentence, a line after one that is not filled, a bold one or a larger one is a heading", _got == [True] * 3, _got)
+_got = [is_spaced(before=_full, ended=False), is_spaced((_line[0], "Lato-Bold", 90, 20, 9.0), _full, ended=False),
+        is_spaced(after=_small, ended=False)]
+check("... not another one after a filled line, nor one over the small text of a box", _got == [False] * 3, _got)
+
+_got = [no_heading(line, line, "methods", "Abbreviations and Acronyms", False, plain)
+        for line, plain in (("HTL Hilltown library", False), ("reading room", True), ("Study design", False), ("Results", True))]
+check("in a list of short forms on the first pages, a line in the letters of the text is no heading",
+      _got == [True, True, False, False], _got)
+_got = no_heading("Reading room", "Reading room", "back_matter", "Abbreviations", False, True)
+check("... but one in the back matter may be", _got is False, _got)
+
+
+def spaced_page(*lines, before=_text):
+    """Headings on page 2 of a made-up paper: a text, then (points down, line) ..., then two lines of text 14 points below."""
+    top = page(("Methods", 12, "bold"), before)
+    y = 760 - 14 * (len(top) - 1)
+    for down, line in lines:
+        y -= down
+        top += [line(y) if callable(line) else ("text", 72, y, 10, line, "bold")]
+    rows = read(page(("Introduction", 14, "bold"), _text), top + page(_text, y=y - 14))
+    return [r["sentence"] for r in rows if r["is_heading"] and r["page"] == 2][1:]
+
+
+_got = spaced_page((26, "Reading in the hall of the town"), (12, "and in the rooms"))
+check("a heading over two lines by the space over it, in a paper", _got == ["Reading in the hall of the town and in the rooms"], _got)
+_got = spaced_page((26, "Visits of the People to the Old Town and Its Rooms"), (12, "Hall of Reading"))
+check("... also where the next word would have fitted",
+      _got == ["Visits of the People to the Old Town and Its Rooms Hall of Reading"], _got)
+_got = spaced_page((26, "Reading"), before=(_open, 10))
+check("a heading of one word inside a sentence by the space over it, in a paper", _got == ["Reading"], _got)
+
+
+def one_word(y):
+    """A text from y on that ends inside a sentence, a bold word with space over it, and another text."""
+    top = page((_open, 10), y=y)
+    y -= 14 * len(top) + 12
+    return top + [("text", 72, y, 10, "Reading", "bold")] + page(_text, y=y - 14)
+
+
+_rows = read(page(("Introduction", 14, "bold")) + one_word(740), page(("Methods", 14, "bold"), _text))
+_got = [r["sentence"] for r in _rows if r["is_heading"]]
+check("... not on page 1", _got == ["Introduction", "Methods"], _got)
+_rows = read(page(("A made-up title", 16), _text), one_word(760), page(("Methods", 14, "bold"), _text))
+_got = [r["sentence"] for r in _rows if r["is_heading"] and r["page"] > 1]
+check("... nor before the first part", _got == ["Methods"], _got)
+_rows = read(page(("Introduction", 14, "bold"), _text, ("Abbreviations and Acronyms", 14, "bold"), ("HTL", 10), ("Hilltown library", 10), ("Score", 10)),
+             page(("Methods", 14, "bold"), _text))
+_got = [r["sentence"] for r in _rows if r["is_heading"]]
+check("a list of short forms on page 1 has no headings", _got == ["Introduction", "Abbreviations and Acronyms", "Methods"], _got)
+
+
+# A run-in heading over two lines: its last words stand before the text
+def two_line_head(first, last, rest, others=()):
+    """The headings of a page: others, then a paragraph that starts with a heading over two lines."""
+    return spaced_page(*others, (14, lambda y: ("text", 72, y, 10, first, "bold")), (12, lambda y: run_in(72, y, last, rest)))
+
+
+_first = "Growth of the reading of the people of the town in the"
+_others = [(14, lambda y, head=head: run_in(72, y, head, " They read there twice.")) for head in ("Rooms.", "Halls.")]
+_got = two_line_head(_first, "second winter.", " We asked them twice.", _others)
+check("the last words of a run-in heading over two lines belong to it, set as two others of the paper",
+      _got == ["Rooms.", "Halls.", _first + " second winter."], _got)
+_got = two_line_head("2.1. " + _first, "second winter.", " We asked them twice.")
+check("... or with a number", _got == ["2.1. " + _first + " second winter."], _got)
+_got = two_line_head(_first, "second winter", " We asked them twice.")
+check("... also without a stop, in bold letters", _got == [_first + " second winter"], _got)
+for _what, _args in (("before a small letter", (_first, "second winter.", " we asked them twice.")),
+                     ("after a short line", ("Growth of reading", "Second winter.", " We asked them twice.")),
+                     ("after a finished sentence", ("The people of the town went to read there twice.", "Second winter.", " We asked them twice.")),
+                     ("in a caption", ("Figure 2. Growth of the reading of the people of the", "second winter.", " We asked them twice."))):
+    _got = [h for h in two_line_head(*_args) if "econd winter" in h and h != "Second winter."]
+    check(f"... not {_what}", _got == [], _got)
+
+
+
+
+def last_line_cut(pieces, before, body="Roman", down=12.0):
+    """The text of the last line of a run-in heading in a line of (text, font) pieces, or None. before: (text, font) of the
+    line before, or [(text, font, points down)] of several."""
+    def letters(text, start, bottom):
+        return [(ch, 5.0 * k, bottom, 5.0 * k + 5, bottom + 10, start + k) for k, ch in enumerate(text)]
+    above = before if isinstance(before, list) else [(*before, 0)]
+    text = "".join(t for t, _ in pieces)
+    names = [font for t, font in pieces for _ in t]
+    kept = pdf_layout.char_font, pdf_layout.line_angle, pdf_layout.bolder
+    pdf_layout.char_font, pdf_layout.line_angle = lambda textpage, k: names[k], lambda textpage, line: 0
+    pdf_layout.bolder = lambda textpage, a, b: names[a] == "Bold" != names[b]
+    try:
+        y, over = 200.0, None
+        for line, font, step in above:
+            y, first = y - step, len(names)
+            names += [font] * len(line)
+            over = pdf_layout.run_in_lines(None, letters(line, first, y), over, (), body)[-1]
+        out = pdf_layout.run_in_lines(None, letters(text, 0, y - down), over, (), body)
+    finally:
+        pdf_layout.char_font, pdf_layout.line_angle, pdf_layout.bolder = kept
+    return out[0].text if len(out) > 1 else None
+
+
+_head = [("second winter.", "Italic"), (" We asked them.", "Roman")]
+check("the last line of a run-in heading in italics", last_line_cut(_head, (_first, "Italic")) == "second winter.", last_line_cut(_head, (_first, "Italic")))
+_got = last_line_cut([("second winter ", "Bold"), ("(They asked.)", "Roman")], (_first, "Bold"))
+check("... with a bracket after it", _got == "second winter", _got)
+for _what, _args in (
+        ("without a stop, if it is not bold", ([("second winter", "Italic"), (" We asked them.", "Roman")], (_first, "Italic"))),
+        ("after a line in another font", (_head, (_first, "Bold"))),
+        ("in the font of most lines of the page", (_head, (_first, "Italic"), "Italic")),
+        ("far below the line before", (_head, (_first, "Italic"), "Roman", 30.0)),
+        ("with its font again later in the line", ([*_head, (" Mites", "Italic"), (" too.", "Roman")], (_first, "Italic"))),
+        ("a caption", ([("Figure 2.", "Italic"), (" We asked them.", "Roman")], (_first, "Italic"))),
+        ("under a short line", (_head, ("Growth of the", "Italic"))),
+        ("under a finished sentence", (_head, ("The people of the town went to read there twice.", "Italic"))),
+        ("before a small letter", ([("second winter.", "Italic"), (" we asked them.", "Roman")], (_first, "Italic"))),
+        ("under the first line of a caption", (_head, ("Figure 2. Growth of the reading of the people in the", "Italic"))),
+        ("under its second line", (_head, [("Figure 2. Growth of the reading of the people in the", "Italic", 0), (_first, "Italic", 12)]))):
+    _got = last_line_cut(*_args)
+    check(f"... not {_what}", _got is None, _got)
+
+_got = last_line_cut(_head, [("Figure 2. Growth of the reading of the people in the", "Italic", 0), (_first, "Italic", 40)])
+check("... but one further below a caption", _got == "second winter.", _got)
+
+_got = cut_of([("2.1. Mite sampling. Varroa", "Italic"), (" was seen twice.", "Roman")])
+check("after a number, the text may start in the letters of the heading", _got == "2.1. Mite sampling.", _got)
+for _what, _pieces in (("without a number", [("Mite sampling. Varroa", "Italic"), (" was seen twice.", "Roman")]),
+                       ("before more of the heading", [("2.1. Growth, bees vs. Mites:", "Italic"), (" We saw them twice.", "Roman")])):
+    _got = cut_of(_pieces, starts=False)
+    check(f"... not {_what}", _got is None, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

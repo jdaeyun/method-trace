@@ -1124,6 +1124,36 @@ def heads_bullets(flat, styles, i):
 BULLETS_TITLE = 100     # characters of the title of a list with bullets
 
 
+def spaced_line(flat, styles, i, ended):
+    """Whether line i is a heading by the space over it: a line in a look of
+    its own, not smaller than the running text, at least HEADING_SPACE below
+    the line before (or the first of its column), and running text after it.
+    ended: the text before it ended a sentence. If not (a paragraph that
+    goes on after a figure, a list, a box), a line that is neither larger
+    than the running text nor bold in its size is a heading only if the
+    line before was not filled, and none is over the small text of a box."""
+    if i + 1 >= len(flat) or flat[i + 1][0] != flat[i][0]:
+        return False
+    line, st, after = flat[i][1], styles[i], styles[i + 1]
+    if not st["styled"] or any(st.get(n) for n in ("run_in", "rest", "sideways")):
+        return False
+    size, over = st["size"] or 1, st.get("above")
+    if over is not None and over < HEADING_SPACE * size or (after.get("above") or 0) < 0.9 * size:
+        return False
+    stands_out = size > 1.03 * st["body"] or BOLD.search(st["key"][0]) and size >= 0.97 * st["body"]
+    if not ended and over is not None and not stands_out and styles[i - 1]["room"] < st["lead"]:
+        return False
+    if not (line[:1].isupper() or line[:1].isdigit() or re.match(r"[a-z]{1,3}[A-Z]", line)):    # "sgRNA synthesis"
+        return False
+    return bool(len(line) <= LONG_HEADING and sum(c.isalpha() for c in line) >= 0.6 * len(line)
+                and re.search(r"[^\W\d_]{4}", line)
+                and not re.search(r"[.,;:!?-]$|\bet al\b|%|\d\(\d+\)$", line)     # "19(2)": a journal's issue
+                and not ADDRESS_NOTE.search(line) and not FINISHED.search(line) and not CAPTION.match(line)
+                and not AWARD.search(line) and line.split()[-1].lower() not in NOT_HEADING_END
+                and heading_size(st) and not same_style(st["key"], after["key"])
+                and (text_follows(flat, styles, i) or ended and prose_follows(flat, styles, i)))
+
+
 def numbered_with_stop(flat, styles, i):
     """Whether line i is a numbered subheading that ends in a full stop or
     a question mark ("2.3. Sample collection.", "3.2. How do nurses
@@ -1258,15 +1288,17 @@ def text_after_abstract(flat, styles, i, styled):
     return all(styled) or styles[i]["key"] is None and bool(styles[i].get("after_note"))
 
 
-def no_heading(line, title, part, section, on_title_page):
+def no_heading(line, title, part, section, on_title_page, plain=False):
     """Whether a line that is set like a heading is none by what it says or
-    where it stands."""
+    where it stands. plain: it is in the running text's look."""
     known = common_part(title.rstrip(".:\u2014 "))
     if ADDRESS.search(line) or DATE_LINE.match(line):
         return True
-    if part == "back_matter" and SHORT_FORMS_TITLE.search(section) and not known:
-        # "HSL homoserine lactone"
-        return bool(SHORT_FORM.match(line) and re.search(r"[a-z]{3}", line.split(None, 1)[1]))
+    if SHORT_FORMS_TITLE.search(section) and not known:
+        # "HSL homoserine lactone"; in a list on the first pages, its
+        # lines in the running text's look too
+        return bool(SHORT_FORM.match(line) and re.search(r"[a-z]{3}", line.split(None, 1)[1])
+                    or plain and part != "back_matter")
     return on_title_page and part == "unknown" and not known
 
 
@@ -1406,6 +1438,9 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                     and (not buffer or ENDS_SENTENCE.search(buffer))
                     and (stands_alone(flat, flat_styles, i) or numbered_with_stop(flat, flat_styles, i))):
                 heading = True
+            if (not heading and page > 1 and refs_page is None and part not in ("unknown", "references")
+                    and spaced_line(flat, flat_styles, i, not buffer or bool(ENDS_SENTENCE.search(buffer)))):
+                heading = True
             if not heading and refs_page is None and part != "unknown" and heads_bullets(flat, flat_styles, i):
                 # the title of a box: the box is running text of the part
                 # that it stands in, so the section changes and not the part
@@ -1425,7 +1460,8 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
             if short_forms and flat_styles[i].get("styled") is False and SHORT_FORM.match(line):
                 heading = False     # "CFD Computational fluid dynamics"
             if heading and not is_refs and no_heading(line, numbered[1] if numbered else line, part, section,
-                                                      i < title_page and not numbered):
+                                                      i < title_page and not numbered,
+                                                      flat_styles[i]["styled"] is not True):
                 heading, alone = False, True
                 flush()
             if heading and flat_styles[i].get("run_in") and not is_refs:
@@ -2483,11 +2519,101 @@ def heading_block(flat, styles, k):
     return end if filled else 0
 
 
+LINES_APART = 1.5       # x the letter height: the lines of a heading are not further apart
+SPACE_OVER = 0.25       # x the letter height: so much more space is over a heading than in it
+HEADING_SPACE = 1.6     # x the letter height: from the line before down to a heading of one line
+PROSE_LENGTH = 30       # characters of a line that is running text, not a label
+ORDINARY = re.compile(r"[A-Z][a-z]+(?:[ ,:;-]|$)")      # a word with a capital, no short form
+
+
+def in_title_case(line):
+    """Whether the words of a line start with capitals ("Use of Oral Care")."""
+    words = re.findall(r"[^\W\d_]{4,}", line)[1:]
+    return not words or sum(w[0].isupper() for w in words) > len(words) / 2
+
+
+def in_capitals(line):
+    """Whether most letters of a line are capitals ("EFFECTS OF mTOR")."""
+    return sum(c.isupper() for c in line) > 0.6 * sum(c.isalpha() for c in line)
+
+
+def prose_follows(flat, styles, k):
+    """Whether at least two lines like running text follow line k, but in
+    another font or a little smaller than the most of the paper: a long
+    line that starts with a capital letter, and one more in its look."""
+    if k + 2 >= len(flat) or flat[k + 1][0] != flat[k][0]:
+        return False
+    line, after = flat[k + 1][1], styles[k + 1]
+    return bool(len(line) >= PROSE_LENGTH and line[:1].isupper()
+                and 0.85 <= after["size"] / after["body"] <= 1.05
+                and same_style(styles[k + 2]["key"], after["key"]))
+
+
+def starts_anew(line, st, following, after):
+    """Whether the line after a line of a heading is no part of it: it had
+    room for the next line's first word, and the next line starts like a
+    heading of its own or would have fitted as a whole."""
+    room = st.get("room") or 0
+    if room < (after.get("lead") or 0):
+        return False
+    return bool(ORDINARY.match(following) and not in_title_case(line)
+                or room > (0.5 * len(following) + 2) * after["size"])
+
+
+def spaced_heading(flat, styles, k):
+    """The end of the lines from k on that the space on the page shows to
+    be one heading of two to HEADING_LINES lines, or 0: lines in one look
+    that is not the running text's (or larger than it, with a name in
+    italics), as close to each other as the lines of a paragraph, with more
+    space over the first one (or it is the first of its column), and the
+    running text after them. Unlike in heading_block, a line need not be
+    filled (the edge of the column must show, though: lines set in the
+    middle may be two headings), and another heading may stand before."""
+    (page, line), st = flat[k], styles[k]
+    size, body = st["size"] or 1, st["body"]
+    larger = size > 1.03 * body
+    if (page == 1 and not NUMBERED.match(line) or not (st["styled"] or larger and st["key"] is None)
+            or not heading_size(st) or not line[:1].isalnum() or small_start(line)):
+        return 0
+    end, apart = k + 1, 0       # apart: the widest distance between two of the lines
+    while end < len(flat) and flat[end][0] == page:
+        more, up = styles[end], styles[end].get("above")
+        if up is None or up > LINES_APART * size:
+            break
+        if not (same_style(more["key"], st["key"]) or larger and abs(more["size"] - st["size"]) <= 0.02 * size):
+            break
+        apart, end = max(apart, up), end + 1
+    lines = [x for _, x in flat[k:end]]
+    text = " ".join(lines)
+    over = st.get("above")
+    if (not 2 <= len(lines) <= HEADING_LINES or len(text) > LONG_HEADING
+            or over is not None and over < apart + SPACE_OVER * size
+            or end >= len(flat) or flat[end][0] != page
+            or not all(s.get("firm") for s in styles[k:end - 1])
+            or not (text_follows(flat, styles, end - 1)
+                    or prose_follows(flat, styles, end - 1) and not same_style(styles[end]["key"], st["key"]))
+            or re.search(r"[.,;]$", text) or ADDRESS_NOTE.search(text)
+            or any(s.get(n) for s in styles[k:end] for n in ("run_in", "rest", "sideways"))):
+        return 0
+    signs = text.replace(" ", "")
+    if (sum(c.isalpha() for c in signs) < HEADING_LETTERS * len(signs)
+            or len(signs) < HEADING_WORD * len(text.split())
+            or any(CAPTION.match(x) or FINISHED.search(x) and not x.endswith("?") for x in lines)
+            or any(heading_part(x) and not x[:1].islower() for x in lines)
+            or any(NUMBERED.match(x) or LETTERED.match(x) for x in lines[1:])
+            or any(a.isupper() and not in_capitals(b) for a, b in zip(lines, lines[1:]))
+            or any(starts_anew(a, s, b, t) for a, s, b, t in zip(lines, styles[k:], lines[1:], styles[k + 1:]))):
+        return 0
+    return end
+
+
 def join_heading_blocks(flat, styles):
-    """Each heading of several lines (heading_block) as one line."""
+    """Each heading of several lines (heading_block, spaced_heading) as one
+    line."""
     out, out_styles, k = [], [], 0
     while k < len(flat):
-        (page, line), st, end = flat[k], styles[k], heading_block(flat, styles, k) or k + 1
+        (page, line), st = flat[k], styles[k]
+        end = heading_block(flat, styles, k) or spaced_heading(flat, styles, k) or k + 1
         for _, more in flat[k + 1:end]:
             if line.endswith(BREAK):
                 line = line[:-1] + (more if more[:1].islower() else "-" + more)

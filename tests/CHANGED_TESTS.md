@@ -33,6 +33,15 @@ A reason says one of these, and what it rests on:
   page (`later`), for the new checks; without it the file is as before.
 - `test_pdf_signs.py: read`: same meaning: takes the page to read; page 1 as
   before without it.
+- `test_tables.py: ... not with the space that all words have between them`:
+  behaviour: two decimals one word space apart are two cells now, whatever the
+  space (CHANGELOG.md, "the form of the numbers"; `number_ends`). They have a
+  check of their own. This check is about the space, so its texts are words.
+- `test_tables.py: ... but not two such headings: rows of text have chance gaps too`:
+  behaviour: numbers side by side in four lines are two columns now
+  (CHANGELOG.md, "the form of the numbers"; `beside_values`), with a check of
+  their own. This check is about rows of text, as its name says; its input had
+  numbers and now has words of the same length at the same places.
 - `test_tables.py: captionless table: bold header rows read (the text page is passed on)`:
   behaviour: "Count" / "(n)" is one header cell now (CHANGELOG.md, "PDF
   tables"), as the XML of the development papers has such headings. The

@@ -45,8 +45,9 @@ each column of a row), so the grid is rebuilt from positions only:
   (rows_with_holes). A label in the middle of several rows is one cell
   over them (centred_labels). The lines of a tall label that came into the
   rows beside it go back to its first row (off_line_cells,
-  labels_over_rows). The columns of
-  values show the rows over the whole height of the table (whole_rows).
+  labels_over_rows), and so does the rest of a number (open_numbers).
+  The columns of values show the rows over the whole height of the table
+  (whole_rows).
   Last, a rule between lines with cells in several columns ends a row
   (rows_between_rules), and lines half a line apart in other columns are
   one (half_lines).
@@ -91,6 +92,8 @@ WIDE_SPACE = 0.35    # a space this many text heights wide inside a piece may li
 WIDER_SPACE = 1.5    # ... if it is this many times the table's usual space between words
 WORD_SPACE = 0.3     # ... which is at most this many text heights
 NARROW_RIVER = 0.4   # ... and a gap between columns this many text heights wide is one then
+VALUE_GAP = 0.2      # ... or this many between two numbers side by side (beside_values)
+VALUE_LINES = 4      # in at least this many lines
 TWO_CELLS = 0.15     # ... if this share of the lines at it, and at least three, have a piece on both sides
 OPEN_CELL = re.compile(r"[(\[=<>\u00b1,/\u2264\u2265\u2013\u00d7]$")      # the end of a text that goes on
 REST_OF_CELL = re.compile(r"[\])(\[=<>\u00b1,;/\u00d7%]|\W*$")     # the start of the rest of one
@@ -162,6 +165,23 @@ LETTER_FIRST = re.compile(r"\W*[^\W\d_]")
 ONLY_N = re.compile(r"\W*n\s*=\s*[\d,. ]+\W*", re.I)
 # a text that starts with a number: "0 (Referent)"
 VALUE_FIRST = re.compile(r"\W?\s?\d")
+# Numbers whose form says where a cell ends. A number with its interval,
+# share or deviation is whole ("0.41** [0.22, 0.60]", "12 (24.5)",
+# "48.2 \u00b1 11.5"): a number after it is the next cell, and so is a
+# decimal after a decimal ("3.46 0.52"). An open one goes on in the next
+# line ("61.50 (52.10," / "70.90)").
+_NUMBER = r"[<>\u2264\u2265=]?\s?[-\u2013\u2212+]?\s?(?:\d+(?:,\d{3})*(?:[.\u00b7]\d+)?|[.\u00b7]\d+)\s?%?"
+_DECIMAL = r"[<>\u2264\u2265]?[-\u2013\u2212+]?\d*[.\u00b7]\d+"
+_MARKS = r"\s?[*\u2020\u2021\u00a7#a-e]{0,4}"
+_TO = r"\s?(?:[,;:\u2013\u2212~-]|to)\s?"
+_IN_BRACKETS = rf"[(\[]\s?(?:95\s?%\s?CI[:,]?\s?)?(?:{_NUMBER}{_TO})?(?:\u00b1\s?)?{_NUMBER}\s?[)\]]"
+WHOLE_VALUE = re.compile(rf"(?:^|\s){_NUMBER}{_MARKS}\s?(?:\u00b1\s?{_NUMBER}(?:\s?{_IN_BRACKETS})?|{_IN_BRACKETS}){_MARKS}$")
+NEXT_NUMBER = re.compile(r"[<>\u2264\u2265=]?\s?[-\u2212+]?\s?[.\u00b7]?\d")
+DECIMAL_LAST = re.compile(rf"(?:^|\s){_DECIMAL}{_MARKS}$")
+DECIMAL_FIRST = re.compile(rf"(?!\u2013){_DECIMAL}{_MARKS}(?:\s|$)")
+OPEN_NUMBER = re.compile(rf"(?:^|\s){_NUMBER}{_MARKS}\s?(?:\u00b1|[(\[]\s?(?:95\s?%\s?CI[:,]?\s?)?(?:{_NUMBER}(?:{_TO})?)?)$")
+REST_OF_NUMBER = re.compile(rf"(?:[-\u2013]\s?)?(?:{_NUMBER}{_TO})?{_NUMBER}\s?[)\]]{_MARKS}")
+ONE_NUMBER = re.compile(_NUMBER)
 # a bullet, or the number of a list: "4.", "(ii)", "b)"
 LIST_MARK = re.compile(r"\W*|\(?(?:\d{1,2}|[a-z]|[ivx]+)[.)]")
 # the rest of a heading in the next line: "(n = 45)", "ratio", not "p"
@@ -376,6 +396,36 @@ def value_columns(cols, lines, size, river=RIVER_WIDTH):
                 out.append((left, a))
                 left = b
         out.append((left, right))
+    return out
+
+
+def beside_values(cols, lines, size, river=VALUE_GAP):
+    """Columns divided between two numbers that stand side by side: these
+    are never one cell, unless the second one is the rest of the first
+    (it starts with a bracket or "\u00b1", or the first is open). VALUE_LINES
+    lines or more must have the same gap between them, and no line with
+    several pieces in the column one over it. A piece alone in its line may
+    lie over it (".210 / .450" in the middle of two columns)."""
+    out, todo = [], list(cols)[::-1]
+    while todo:
+        left, right = todo.pop()
+        own = [sorted((p for p in line if p["left"] < right and p["right"] > left), key=lambda p: p["left"])
+               for line in lines]
+        own = [ps for ps in own if len(ps) > 1]
+        gaps = [(a["right"], b["left"]) for ps in own for a, b in zip(ps, ps[1:])
+                if is_value(a["text"]) and is_value(b["text"])
+                and b["text"].strip()[0] not in "([\u00b1=%/,;:)" and not OPEN_CELL.search(a["text"].strip())]
+        best = None
+        for x in sorted({b for _, b in gaps}):
+            ends = [a for a, b in gaps if a < x <= b]
+            if (len(ends) >= VALUE_LINES and x - max(ends) >= river * size
+                    and not any(p["left"] < max(ends) and p["right"] > x for ps in own for p in ps)
+                    and (best is None or len(ends) > best[0])):
+                best = len(ends), max(ends), x
+        if best:
+            todo += [(best[2], right), (left, best[1])]
+        else:
+            out.append((left, right))
     return out
 
 
@@ -1809,7 +1859,10 @@ def find_columns(pieces, size, river=RIVER_WIDTH):
     cols, before = open_columns(cols, lines, size, river), 0
     while len(cols) > before:       # a column can hold more than two
         before, cols = len(cols), split_columns(cols, lines, size, river)
-    return whole_lines(value_columns(cols, lines, size, river), lines, size, river)
+    cols = value_columns(cols, lines, size, river)
+    if any(p.get("words") for line in lines for p in line):     # (pdf_layout.table_cells, close)
+        cols = beside_values(cols, lines, size)
+    return whole_lines(cols, lines, size, river)
 
 
 def narrow_pieces(lines, width):
@@ -1857,17 +1910,30 @@ def body_and_columns(pieces, size, river=RIVER_WIDTH):
     return body_pieces, notes, find_columns(narrow_lines or body_pieces, size, river) or [(table_left, table_right)]
 
 
+def number_ends(before, after):
+    """Whether a cell ends between two parts of a text by the form of the
+    numbers: a whole value and a number, or two decimals."""
+    return bool(WHOLE_VALUE.search(before) and NEXT_NUMBER.match(after)
+                or DECIMAL_LAST.search(before) and DECIMAL_FIRST.match(after)
+                and before.count("(") <= before.count(")") and before.count("[") <= before.count("]"))
+
+
 def wide_spaces(piece, size, usual):
     """[k, ...]: a piece may hold two cells, the second from word k on: the
     space before it is wide (WIDE_SPACE) and wider than the table's usual
-    one (WIDER_SPACE). Not after a bullet or the number of a list, nor
-    inside a value ("41 ( 8.2%)", "= 0.05", "0.72 \u2020")."""
+    one (WIDER_SPACE), or a number ends there (number_ends). Not after a
+    bullet or the number of a list, nor inside a value ("41 ( 8.2%)",
+    "= 0.05", "0.72 \u2020")."""
     words, out = piece.get("words") or [], []
+    number = [any(ch.isdigit() for ch in w[0]) for w in words]
     for k in range(1, len(words)):
-        if words[k][1] - words[k - 1][2] >= max(WIDE_SPACE * size, WIDER_SPACE * usual):
-            before, after = (" ".join(w[0] for w in part) for part in (words[:k], words[k:]))
-            if not (LIST_MARK.fullmatch(before) or OPEN_CELL.search(before) or REST_OF_CELL.match(after)):
-                out.append(k)
+        wide = words[k][1] - words[k - 1][2] >= max(WIDE_SPACE * size, WIDER_SPACE * usual)
+        if not (wide or number[k - 1] and number[k]):
+            continue
+        before, after = (" ".join(w[0] for w in part) for part in (words[:k], words[k:]))
+        if (wide and not (LIST_MARK.fullmatch(before) or OPEN_CELL.search(before) or REST_OF_CELL.match(after))
+                or number[k - 1] and number[k] and number_ends(before, after)):
+            out.append(k)
     return out
 
 
@@ -2019,6 +2085,25 @@ def labels_over_rows(rows, cols, size):
     return [row for row in rows if row]
 
 
+def open_numbers(rows, cols, size):
+    """The body rows, with the rest of a number that a line break cuts in
+    two ("61.50 (52.10," / "70.90)", "12.3 \u00b1" / "4.5") in the row the
+    number begins in, whatever else the lower row has."""
+    rows = [list(row) for row in rows]
+    for above, below in zip(rows, rows[1:]):
+        for c in range(1, len(cols) + 1):
+            first, rest = ([p for p in row if _span(p, cols) == (c, 1)] for row in (above, below))
+            if not first or not rest:
+                continue
+            text, more = _text(first, size), _text(rest, size)
+            if (OPEN_NUMBER.search(text)
+                    and (ONE_NUMBER if text.endswith("\u00b1") else REST_OF_NUMBER).fullmatch(more)
+                    and min(p["bottom"] for p in first) - max(p["top"] for p in rest) <= CELL_PITCH * size):
+                below[:] = [p for p in below if not any(p is q for q in rest)]
+                above += rest
+    return [row for row in rows if row]
+
+
 def rest_of_heading(line, spans, size):
     """{id(piece): (first column, number of columns)} for the pieces of a
     header line that go on with a heading over several columns: no wider
@@ -2144,7 +2229,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None):
         body, tall = centred_labels(body, cols, size)
     if not tall:
         body = off_line_cells(body, cols, size)
-    body = labels_over_rows(body, cols, size)
+    body = open_numbers(labels_over_rows(body, cols, size), cols, size)
     split = [(True, row) for head, row in split if head] + [(False, row) for row in body]
     cells, cores = [], column_cores(body, cols)
     for r, (is_header, row) in enumerate(split, 1):

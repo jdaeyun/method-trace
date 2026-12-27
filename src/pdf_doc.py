@@ -140,10 +140,11 @@ class PdfDoc:
         readers must not change them."""
         if n not in self._lines:
             try:
-                from .pdf_layout import page_lines
+                from .pdf_layout import hidden_chars, page_lines
             except ImportError:
-                from pdf_layout import page_lines
-            self._lines[n] = page_lines(self.chars(n), self.tagged, self.signs(n))
+                from pdf_layout import hidden_chars, page_lines
+            chars = self.chars(n)
+            self._lines[n] = page_lines(chars, self.tagged, self.signs(n), hidden_chars(self.page(n), chars))
         return self._lines[n]
 
     def close(self):

@@ -2321,9 +2321,13 @@ for _k, (_a, _b) in enumerate(_values):
     _three += [worded(50, 686 - 10 * _k, (0, f"Town{_k}"), (1.8, "north")), worded(200, 686 - 10 * _k, (0, _a), (4, _b), (4, f"0.99{_k}"))]
 _got = body_texts(build(_three, rules=[(697, 1.0)]))
 check("... and three are three", _got == [[f"Town{k} north", a, b, f"0.99{k}"] for k, (a, b) in enumerate(_values)], _got)
-_got = body_texts(close_table(*_values, gap=1.8))
+_texts = [("north", "red"), ("south", "blue"), ("east", "green"), ("west", "brown")]
+_got = body_texts(close_table(*_texts, gap=1.8))
 check("... not with the space that all words have between them",
-      _got == [[f"Town{k} north", f"{a} {b}"] for k, (a, b) in enumerate(_values)], _got)
+      _got == [[f"Town{k} north", f"{a} {b}"] for k, (a, b) in enumerate(_texts)], _got)
+_got = body_texts(close_table(*_values, gap=1.8))
+check("... but two decimals are two cells with that space too",
+      _got == [[f"Town{k} north", a, b] for k, (a, b) in enumerate(_values)], _got)
 _shares = [("41", "(8.2%)"), ("52", "(9.3%)"), ("63", "(7.4%)"), ("74", "(6.5%)")]
 _got = body_texts(close_table(*_shares))
 check("... nor a number and its share in brackets",
@@ -2373,7 +2377,13 @@ check("the rows below the header show two columns under one heading", _got == [[
 _pairs = [p for p in _under_heading(4) if p["left"] < 300]
 _pairs += [dict(p, left=p["left"] + 120, right=p["right"] + 120, words=[(w, a + 120, b + 120) for w, a, b in p["words"]]) for p in _pairs if p["left"] > 100]
 _got = body_texts(build(_pairs, rules=[(688, 1.0)]))
-check("... but not two such headings: rows of text have chance gaps too", _got == [[f"Town{k}"] + [f"{k}1.5 {k}2.5"] * 2 for k in range(4)], _got)
+check("... and under two such headings, numbers side by side", _got == [[f"Town{k}"] + [f"{k}1.5", f"{k}2.5"] * 2 for k in range(4)], _got)
+for _p in _pairs:       # words as long as the numbers: "01.5" "02.5" -> "sand" "wood"
+    if "." in _p["text"]:
+        _p["text"] = "sand" if _p["text"][1] == "1" else "wood"
+        _p["words"] = [(_p["text"],) + _p["words"][0][1:]]
+_got = body_texts(build(_pairs, rules=[(688, 1.0)]))
+check("... but not two such headings: rows of text have chance gaps too", _got == [[f"Town{k}"] + ["sand wood"] * 2 for k in range(4)], _got)
 
 
 def _lowest(*heads):
@@ -2799,6 +2809,101 @@ check("... in a table: all rows of the group have the whole label",
       [c["row_label"] for c in _got if c["col"] == 3 and c["role"] == "body"] == ["Age of guests (years)"] * 4 + ["Colour"] * 2, _got)
 check("... and both limits of the interval have their heading",
       {c["header"] for c in _got if c["col"] in (4, 5) and c["role"] == "body"} == {"95% CI"}, _got)
+
+# What the form of numbers says about cells: a whole value and a number
+# after it, two decimals, two numbers side by side, an open number
+from table_grid import beside_values, number_ends, open_numbers  # noqa: E402
+
+
+def _cuts(text):
+    """The parts of a text at the places where a number ends."""
+    words, parts = text.split(), [[]]
+    for k, word in enumerate(words):
+        if k and number_ends(" ".join(words[:k]), " ".join(words[k:])):
+            parts.append([])
+        parts[-1].append(word)
+    return [" ".join(part) for part in parts]
+
+
+for _text_in, _want in (
+        ("0.41** [0.22, 0.60] 0.35 [0.19, 0.51]", ["0.41** [0.22, 0.60]", "0.35 [0.19, 0.51]"]),
+        ("48.2 \u00b1 11.5 0.034", ["48.2 \u00b1 11.5", "0.034"]),
+        ("12 (24.5) <0.001", ["12 (24.5)", "<0.001"]),
+        ("1.15 (95% CI 0.92 to 1.44) 0.21", ["1.15 (95% CI 0.92 to 1.44)", "0.21"]),
+        ("3.46 0.52 .018", ["3.46", "0.52", ".018"]),
+        ("48.2 \u00b1 11.5 (30 to 71)", ["48.2 \u00b1 11.5 (30 to 71)"]),
+        ("1.15 (0.92, 1.44)", ["1.15 (0.92, 1.44)"]), ("(0.92, 1.44)", ["(0.92, 1.44)"]),
+        ("2.50 \u20134.30", ["2.50 \u20134.30"]), ("21 350 (44%)", ["21 350 (44%)"]),
+        ("0.41 (tertiles 0.22 0.35 0.51)", ["0.41 (tertiles 0.22 0.35 0.51)"]),
+        ("12 (24.5) of them", ["12 (24.5) of them"]), ("Model 2 15", ["Model 2 15"])):
+    check(f"where the numbers of {_text_in!r} end", _cuts(_text_in) == _want, _cuts(_text_in))
+
+
+def _close_rows(n):
+    """n lines of a label, a value and its interval, and a second value a
+    word space behind it, as one piece with its words."""
+    lines = [piece("Item", 50, 700), piece("First", 150, 700), piece("Second", 216, 700)]
+    for k in range(n):
+        words = [("0.4%d" % k, 150, 166), ("[0.2,", 168, 184), ("0.6]", 186, 200), ("0.3%d" % k, 202.4, 218), ("[0.1,", 220, 236), ("0.5]", 238, 252)]
+        lines += [piece(f"Label {k}", 50, 684 - 12 * k),
+                  dict(piece(" ".join(w[0] for w in words), 150, 684 - 12 * k), right=252, words=words)]
+    return lines
+
+
+_got = build(_close_rows(5), rules=[(697, 1.0)])
+check("two whole values a word space apart are two cells",
+      [c["text"] for c in _got if c["row"] == 2] == ["Label 0", "0.40 [0.2, 0.6]", "0.30 [0.1, 0.5]"], [c["text"] for c in _got])
+
+
+def _side(rows, others=()):
+    """The columns that one column from 150 to 250 becomes; rows: [(text,
+    left), ...] of each line; others: more lines."""
+    lines = [[piece(text, x, 600 - 12 * k) for text, x in row] for k, row in enumerate(list(rows) + list(others))]
+    return [(round(a), round(b)) for a, b in beside_values([(50, 100), (150, 250)], lines, 8.0)]
+
+
+_pairs = [[("0.4%d" % k, 150), ("0.3%d" % k, 180)] for k in range(4)]
+check("numbers side by side in four lines are two columns", _side(_pairs) == [(50, 100), (150, 166), (180, 250)], _side(_pairs))
+check("... in three lines not", _side(_pairs[:3]) == [(50, 100), (150, 250)], _side(_pairs[:3]))
+_got = _side(_pairs, [[(".210 / .450", 156)]])
+check("... also with a text alone in its line over both", _got == [(50, 100), (150, 166), (180, 250)], _got)
+_got = _side(_pairs, [[("1.52 more", 156), ("7", 220)]])
+check("... but not when a line of several goes over the gap", _got == [(50, 100), (150, 250)], _got)
+_got = _side([[("4%d" % k, 150), ("(3.%d)" % k, 180)] for k in range(4)])
+check("... nor when the second is the rest of the first", _got == [(50, 100), (150, 250)], _got)
+_got = _side([[("4%d (" % k, 150), ("3.%d)" % k, 180)] for k in range(4)])
+check("... or the first is open", _got == [(50, 100), (150, 250)], _got)
+_got = _side([[("Yes", 150), ("0.3%d" % k, 180)] for k in range(4)])
+check("... nor with a word", _got == [(50, 100), (150, 250)], _got)
+_got = _side([[("0.4%d" % k, 150), ("0.3%d" % k, 167)] for k in range(4)])
+check("... nor when they nearly touch", _got == [(50, 100), (150, 250)], _got)
+_got = _side([row + [("0.2%d" % k, 220)] for k, row in enumerate(_pairs)])
+check("... three beside each other are three columns", _got == [(50, 100), (150, 166), (180, 196), (220, 250)], _got)
+
+
+def _opened(above, below, gap=12, last="0.02"):
+    """The texts of the two rows of a table in which a value goes over a line break."""
+    rows = [[piece("Age", 50, 600), piece(above, 150, 600)], [piece("Weight", 50, 600 - gap), piece(below, 150, 600 - gap), piece(last, 260, 600 - gap)]]
+    return [[p["text"] for p in row] for row in open_numbers(rows, [(50, 100), (150, 210), (260, 290)], 8.0)]
+
+
+for _above, _below in (("61.50 (52.10,", "70.90)"), ("61.50 (52.10\u2013", "70.90)"), ("61.50 (", "52.10, 70.90)"), ("61.50 \u00b1", "9.40")):
+    _got = _opened(_above, _below)
+    check(f"the rest of a number goes back to its row ({_above} / {_below})",
+          _got == [["Age", _above, _below], ["Weight", "0.02"]], _got)
+for _above, _below in (("61.50 (52.10)", "70.90)"), ("61.50 (52.10,", "70.90 (60.1, 80.2)"), ("61.50 \u00b1", "9.40 (3)"), ("61.50", "70.90")):
+    _got = _opened(_above, _below)
+    check(f"... but not after a whole one, or when more follows ({_above} / {_below})",
+          _got == [["Age", _above], ["Weight", _below, "0.02"]], _got)
+_broken = [piece("Item", 50, 700), piece("Mean (95% CI)", 150, 700), piece("P", 260, 700)]
+for _k, _name in enumerate(("Age", "Height", "Weight")):      # all lines the same distance apart
+    _broken += [piece(_name, 50, 684 - 24 * _k), piece(f"{_k}1.50 (52.10,", 150, 684 - 24 * _k), piece(f"0.0{_k}", 260, 684 - 24 * _k),
+                piece("70.90)", 150, 672 - 24 * _k)]
+_got = body_texts(build(_broken, rules=[(697, 1.0)]))
+check("... in a table whose lines are all the same distance apart",
+      _got == [[a, f"{k}1.50 (52.10, 70.90)", f"0.0{k}"] for k, a in enumerate(("Age", "Height", "Weight"))], _got)
+_got = _opened("61.50 (52.10,", "70.90)", gap=40)
+check("... nor from far below", _got == [["Age", "61.50 (52.10,"], ["Weight", "70.90)", "0.02"]], _got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

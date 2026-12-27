@@ -2905,5 +2905,59 @@ check("... in a table whose lines are all the same distance apart",
 _got = _opened("61.50 (52.10,", "70.90)", gap=40)
 check("... nor from far below", _got == [["Age", "61.50 (52.10,"], ["Weight", "70.90)", "0.02"]], _got)
 
+
+# ... a last column with a number in one line, under a heading of its own
+_one = [[("48%", 180), ("61.5", 210)], [("44%", 178)], [("45%", 176)]]
+_got = _side([[("%", 180), ("Mean", 206)]] + _one)
+check("one line of two numbers is enough under two headings", _got == [(50, 100), (150, 192), (206, 250)], _got)
+_got = _side(_one)
+check("... not without them", _got == [(50, 100), (150, 250)], _got)
+_got = _side(_one + [[("%", 180), ("Mean", 206)]])
+check("... nor when they stand under the numbers", _got == [(50, 100), (150, 250)], _got)
+_got = _side([[("Share of all guests", 160), ("Mean", 240)]] + _one)
+check("... nor when their gap is elsewhere", _got == [(50, 100), (150, 250)], _got)
+_got = _side([[("n", 170), ("%", 182)]] + _one)
+check("... nor when both stand over the first number", _got == [(50, 100), (150, 250)], _got)
+_got = _side([[("%", 180), ("7", 206)]] + _one)
+check("... nor when one of them is a number", _got == [(50, 100), (150, 250)], _got)
+
+# the indent of the labels as a column of its own
+from table_grid import join_indent  # noqa: E402
+
+
+def _grid(*rows):
+    """Cells from rows of (column, text) or (column, text, span)."""
+    return [dict(row=r, col=c[0], col_span=(c + (1,))[2], row_span=1, role="header" if r == 1 else "body", text=c[1])
+            for r, row in enumerate(rows, 1) for c in row]
+
+
+_indented = [[(1, "Item", 2), (3, "Group A"), (4, "Group B")], [(1, "Sex")], [(2, "Male"), (3, "31"), (4, "42")]]
+_got = [(c["text"], c["col"], c["col_span"]) for c in join_indent(_grid(*_indented))]
+check("the indent of the labels is no column", _got == [("Item", 1, 1), ("Group A", 2, 1), ("Group B", 3, 1), ("Sex", 1, 1),
+                                                       ("Male", 1, 1), ("31", 2, 1), ("42", 3, 1)], _got)
+_got = join_indent(_grid(*_indented) + [dict(row=4, col=1, col_span=4, row_span=1, role="note", text="A note.")])
+check("... a note under the table is no label", next(c["col"] for c in _got if c["text"] == "Male") == 1, _got)
+_lines = [piece("Item", 50, 700), piece("Group A", 150, 700), piece("Group B", 230, 700)]
+for _k, (_name, _x) in enumerate((("Sex", 50), ("Male", 72), ("Female", 72), ("Age", 50), ("Young", 72), ("Old", 72))):
+    _lines += [piece(_name, _x, 684 - 12 * _k)] + ([piece(f"3{_k}", 150, 684 - 12 * _k), piece(f"4{_k}", 230, 684 - 12 * _k)] if _x > 50 else [])
+_got = [(c["col"], c["header"], c["row_label"]) for c in build(_lines, rules=[(697, 1.0)]) if c["text"] in ("Old", "45")]
+check("... in a table on a page", _got == [(1, "Item", "Old"), (3, "Group B", "Old")], _got)
+
+# a label in the second column, under a group in the first
+from table_grid import label_cells  # noqa: E402
+_rows = [[(1, "Item"), (2, "Part"), (3, "Rate")], [(1, "Sex")], [(2, "Male"), (3, "31")], [(2, "Female"), (3, "33")]]
+
+
+def _labels(rows, column):
+    return [c["row_label"] for c in label_cells(_grid(*rows)) if c["role"] == "body" and c["col"] == column]
+
+
+check("under a group row, a text in the second column is the label", _labels(_rows, 3) == ["Male", "Female"], _labels(_rows, 3))
+check("... and has none itself", _labels(_rows, 2) == ["", ""], _labels(_rows, 2))
+_values = [_rows[0], [(1, "Sex")], [(2, "21"), (3, "31")]]
+check("... but not a value", _labels(_values, 3) == [""], _labels(_values, 3))
+_groups = [_rows[0], [(1, "Sex"), (2, "Male"), (3, "31")], [(2, "Female"), (3, "33")]]
+check("... nor under a label with cells of its own beside it", _labels(_groups, 3) == ["Sex", "Sex"], _labels(_groups, 3))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

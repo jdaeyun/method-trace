@@ -2128,5 +2128,27 @@ check("one space stays where hidden letters stood between two", left_of("one xy 
 check("... none at the ends of the line", left_of("xy one xy", (0, 1, 7, 8)) == "one", repr(left_of("xy one xy", (0, 1, 7, 8))))
 check("... and the spaces of a line without any stay as they are", left_of(" one  two ", ()) == " one  two ", repr(left_of(" one  two ", ())))
 
+
+# the PDF supplements as corpus/media_text.py reads them
+from supplements import pdf_paragraphs  # noqa: E402
+
+
+def paragraphs_of(*operators):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "supplement.pdf"
+        coloured_page(path, *operators)
+        return [[line.strip() for line in p.splitlines()] for p in pdf_paragraphs(path)]
+
+
+_got = paragraphs_of(shown(72, 700, "Low intake 4 (", WHITE, "6", BLACK, "9.3)"), shown(72, 688, "High intake 11 (14.7)"))
+check("a supplement is read without white digits", _got == [["Low intake 4 (9.3)", "High intake 11 (14.7)"]], _got)
+_got = paragraphs_of(shown(72, 700, "The first line"), shown(72, 688, WHITE, "Vol.:(0123456789)"), shown(72, 676, "goes on here"))
+check("... and a line of them does not end the paragraph", _got == [["The first line", "goes on here"]], _got)
+_got = paragraphs_of(shown(72, 712, WHITE, "0123456789"),
+                     "BT /F1 10 Tf 72 700 Td (The end. ) Tj 0 -12 Td (  ) Tj 0 -12 Td (A new one) Tj ET")
+check("... but an empty line of the page does", _got == [["The end."], ["A new one"]], _got)
+_got = paragraphs_of("0.1 0.2 0.6 rg 70 695 200 14 re f", shown(72, 700, WHITE, "Open access"), shown(72, 688, "The next line"))
+check("... white letters on a coloured box stay", _got == [["Open access", "The next line"]], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

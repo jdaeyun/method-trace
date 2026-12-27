@@ -9,15 +9,28 @@ of the text and tables.
     as in HTML; rowspan at most the rows left; a cell given once, at
     its first row and column; a row-spanning first-column cell is the
     label of every row it spans); header = rows in `<thead>`, or rows
-    of `<th>` only when there is no `<thead>`. `label_cells` adds the
+    of `<th>` only when there is no `<thead>`. A table that marks no
+    header at all: the first row (or the one under a title over all
+    columns) is the header when it has texts in more than half of the
+    columns, none of them a value, and most columns after the first hold
+    mostly values under it (`first_rows_as_header`); under a heading over
+    several columns the next row too, by the same signs. So a list of
+    texts keeps its first row as body. `join_indent` (XML and PDF): many
+    XML tables write the indent of a label as an empty first column, with
+    "Sex" over both columns and "Male" in the second. The two become one,
+    unless a row has a text in each, a label stands beside several rows,
+    the second column has a heading of its own or mostly values, or no
+    column follows. `label_cells` adds the
     column heading (header cells over the column, top to bottom,
     " / ") and the row label (first column), for XML and PDF alike. A
     row with cells in two or more other columns but none in the first
     takes the label of the row above, unless that row is a label alone
     (a group row): the first cell of a group stands for its rows, with
-    a rowspan or without (many XML tables leave the cells empty). Doing
-    this for PDFs only was tried and left out: as many tables better as
-    worse, because the XML left the label empty.
+    a rowspan or without (many XML tables leave the cells empty). Under a
+    group row, a text in the second column that is no value is the label
+    of the cells after it. Taking the label above for PDFs only was tried
+    and left out: as many tables better as worse, because the XML left
+    the label empty.
   - PDF (`pdf_layout.table_cells` -> `table_grid.build`): pdfium gives a
     table's text in its own order (often cell by cell down a row), so
     the grid is rebuilt from positions. Pieces = blocks of each table
@@ -398,6 +411,8 @@ of the text and tables.
     several pieces has one over the gap. A piece alone in its line may lie
     over it: a heading, or ".210 / .450" in the middle of two columns.
     With three lines, the small second part of a table was divided wrongly.
+    One line is enough where two headings above all numbers of the column
+    leave the same gap: a last column with a number in a line or two.
     `join_raised`: before all this, a raised or lowered sign of at most
     `RAISED_LETTERS` (3) letters that pdfium gives as a piece of its own
     is joined to the word it touches ("R" and "2": "R2"); its baseline

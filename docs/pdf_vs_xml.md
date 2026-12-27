@@ -5,7 +5,9 @@ access subset come in both formats, so the PDF reader's output can be
 compared with the XML reader's output on the same papers: the XML is
 tagged by the publisher, so it stands in for the answer. This page gives
 the results on a random sample of 2600 papers that were not used to write
-the rules, read with release 0.3.0.
+the rules, read with release 0.3.0. Release 0.4.0 reads headings and
+tables differently, in the PDF and, for some tables, in the XML
+(CHANGELOG.md); it has not been measured on these papers.
 
 In short, for research articles: the running text is almost all there
 (99%), most headings are found (93%), and 95% of the words are in the

@@ -25,6 +25,17 @@ versions.
   matter. The same holds for XML files.
 - PDFs: bold rows of tables are known in more fonts (names that end in ".B"
   or "-Bd"), so more header rows and row labels are found.
+- PDFs: more cells of tables have the right column heading. A heading over
+  three or five columns is known when the names of the other columns stand a
+  line lower, one heading in the first line over a full rule is the heading of
+  the whole table, and lines under the rule that go on with the headings
+  belong to them. "Yes (n (%))" is a heading, also in XML files.
+- PDFs: more rows of tables are whole and have the right label: labels in the
+  middle of three or five rows, the number of a reference under the authors,
+  rows that only go on with the texts of the row above, and indented labels
+  that are mostly ages.
+- Tagged PDFs: headings, their columns and row labels that the tags leave out
+  are taken from the positions on the page.
 
 ### Fixed
 

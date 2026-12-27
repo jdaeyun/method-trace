@@ -1,4 +1,5 @@
-"""Make the map of reporting from a paper x item table (src/batch.py).
+"""Make the map of reporting from a paper x item table: a CSV with
+paper_id and one column per item.
 
 Usage:
     python src/make_map.py TABLE.csv --out MAP_FOLDER
@@ -8,16 +9,25 @@ Usage:
          [--dsl [--sample-prob P | --sample-prob-column NAME]]]
         [--accuracy RESULTS.csv [--known KNOWN.csv] [--seed N] [--draws N]]
 
-TABLE.csv is paper_item_table.csv from src/batch.py (1 / 0 per paper and
-item; empty cells, papers that could not be read, are left out of that
-item's counts).
+TABLE.csv is any CSV with a column paper_id and one column per item, with
+1 (the paper reports the item) or 0 for each paper: the
+paper_item_table.csv of a batch run (`methodtrace batch`), or the answers
+of another tool, an LLM for example. Empty cells (papers without an
+answer; NA and nan count as empty) are left out of that item's counts. A
+column may also hold scores from 0 to 1, such as an LLM's probability of
+"yes" or the share of "yes" in several runs. Scores are used by --reference
+(PPI++, and DSL with --dsl) only: a mean of scores is not a share of
+papers, so the files of raw counts (rates.csv, cooccurrence.csv) and
+--accuracy have no numbers for them. A column without any number from 0 to
+1 (a title, a year) is not an item; it can still be a group (--by).
 
 Every run gives the raw rates. The rates corrected for the tool's error
 need papers judged by a person:
 
-- --reference (the usual way): reference values (1 / 0; a paper x item
-  table from annotation/compare.py --reference-table) of a random sample
-  of the papers in TABLE.csv. rates_ppi.csv gives each item's rate by
+- --reference (the usual way): a person's values (1 / 0; a CSV with
+  paper_id and the same item columns, for example from annotation/compare.py
+  --reference-table) for a random sample of the papers in TABLE.csv.
+  rates_ppi.csv gives each item's rate by
   prediction-powered inference (PPI++, src/ppi.py): the tool's values on
   the papers nobody judged, corrected by the difference between
   reference and tool on the judged papers.
@@ -129,7 +139,7 @@ co-occurrence files do not use it.
 --dsl (with --reference): dsl_input.csv, one row per paper with the
 reference value of each item (empty where nobody judged it or the
 reference is unclear / n/a), ITEM_labelled, the tool's value
-(ITEM_pred), labelled, sample_prob and the --papers columns, for the
+(ITEM_pred; 1 / 0 or a score), labelled, sample_prob and the --papers columns, for the
 papers the batch could read: the
 input for design-based supervised learning (the `dsl` R package of Egami
 et al.) to fit regressions (rate by year, journal ...) that stay valid
@@ -161,7 +171,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
     from .map_svg import heatmap_svg
     from .ppi import (FEW_CLUSTERS, MIN_CLUSTERS, MIN_LABELLED, dsl_rows, ppi_cluster,
                       ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair,
-                      ppi_stratified, split_clusters, split_pairs, split_values)
+                      ppi_stratified, split_clusters, split_pairs, split_values, tool_value)
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
@@ -173,7 +183,8 @@ else:                           # run as a script: python src/make_map.py
     from map_svg import heatmap_svg  # noqa: E402
     from ppi import (FEW_CLUSTERS, MIN_CLUSTERS, MIN_LABELLED, dsl_rows,  # noqa: E402
                      ppi_cluster, ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair,
-                     ppi_stratified, split_clusters, split_pairs, split_values)
+                     ppi_stratified, split_clusters, split_pairs, split_values,
+                     tool_value)
     from paths import DEFAULT_ITEMS as _ITEMS, items_for_output  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
@@ -237,6 +248,70 @@ PAIR_PPI_COLUMNS = (["item_a", "item_b", "judged", "tool_only", "strata"]
 KNOWN_NOTE = ("papers in --known are corrected like the others here (co-occurrence does not "
               "use the known values)")
 PERSON_NOTE = "person_decides in the items file"
+SCORES_NOTE = "scores, not 1 / 0"
+# cells without a value: empty, or as R and pandas may write a missing one
+MISSING = {"", "na", "nan"}
+# a person's record without a yes / no
+NO_JUDGEMENT = MISSING | {"n/a", "unclear"}
+
+
+def _plain(cell, scores, missing):
+    """A cell as "1", "0", a score (its text; only with scores) or ""
+    (missing); None for anything else. 1.0 and 0.0, which pandas writes
+    for a 1 / 0 column with empty cells, are 1 and 0."""
+    text = (cell or "").strip()     # None: a row with fewer cells than the header
+    if text.lower() in missing:
+        return ""
+    x = tool_value(text)
+    if x is not None and x in (0, 1):
+        return "1" if x else "0"
+    return text if scores and x is not None else None
+
+
+def plain_table(table, path, grouping=()):
+    """Bring the cells of the mapped table to "1", "0", a score or "" (in
+    place) and return (columns that are not items, item columns with
+    scores). Not items: a column without any number from 0 to 1 (a title),
+    and one named in grouping (--by ...) with any other value (a year, a
+    wave 1, 2, 3); their cells stay as they are. Any other value in an
+    item column stops, since its papers would be left out unseen."""
+    for r in table:
+        if None in r:
+            raise MethodTraceError(f"{path}: the row of paper {r['paper_id']} has more cells than "
+                                   "the header (a comma in a text without quotes?)")
+    others, scored = [], []
+    for c in [c for c in table[0] if c not in ("paper_id", None)]:
+        cells = [_plain(r[c], True, MISSING) for r in table]
+        bad = [k for k, x in enumerate(cells) if x is None]
+        if bad and (c in grouping or not any(cells)):
+            others.append(c)
+            continue
+        if bad:
+            r = table[bad[0]]
+            raise MethodTraceError(
+                f"{path}: column {c}, paper {r['paper_id']}: {r[c]!r} is not a number from 0 to "
+                f"1 ({len(bad)} such cells). Give 1, 0, a score between them, or leave the cell "
+                "empty; take the column out if it is not an item")
+        for r, x in zip(table, cells):
+            r[c] = x
+        if any(x not in ("", "0", "1") for x in cells):
+            scored.append(c)
+    return others, scored
+
+
+def plain_reference(rows, columns, path):
+    """The same for a --reference or --known file: "1", "0" or "" in the
+    item columns. A score, or any other word than unclear and n/a, stops."""
+    if not any(c in rows[0] for c in columns):
+        raise MethodTraceError(f"{path}: none of its columns is an item of the table "
+                               f"({', '.join(columns[:5])}{' ...' if len(columns) > 5 else ''})")
+    for c in [c for c in columns if c in rows[0]]:
+        for r in rows:
+            x = _plain(r[c], False, NO_JUDGEMENT)
+            if x is None:
+                raise MethodTraceError(f"{path}: column {c}, paper {r['paper_id']}: {r[c]!r}. A "
+                                       "reference value is 1, 0, or unclear, n/a or empty")
+            r[c] = x
 
 
 def compared_groups(groups):
@@ -401,22 +476,32 @@ def _sort_key(value):
 
 
 def rates(table, columns, groups, accuracy, seed=2010, draws=4000, person=frozenset(),
-          known=None):
+          known=None, scored=frozenset()):
     """rates.csv rows: the raw rate of each column in each group, and with
     accuracy the Rogan-Gladen rate (papers in known counted by their
-    known value)."""
+    known value). Both need 1 / 0 values: a column in scored has only its
+    number of papers."""
     rows_by_id = {r["paper_id"]: r for r in table}
     known = known or {}
     out = []
     for (by, value), pids in groups.items():
         for column in columns:
+            if column in scored:
+                notes = [f"{SCORES_NOTE}: no raw rate; see rates_ppi.csv (--reference)"]
+                out.append(dict({c: "" for c in RATE_COLUMNS}, column=column,
+                                item_id=base_item(column), mode=_mode(column), group_by=by,
+                                group=value,
+                                papers=sum(rows_by_id[p][column] != "" for p in pids),
+                                note="; ".join(notes + ([PERSON_NOTE] if base_item(column)
+                                                        in person else []))))
+                continue
             cells = [rows_by_id[p][column] for p in pids if rows_by_id[p][column] in ("0", "1")]
             n, found = len(cells), cells.count("1")
             raw = found / n if n else None
             low, high = wilson(found, n)
             acc = accuracy.get(column) if accuracy else None
             m = measures(acc)
-            row = dict(column=column, item_id=base_item(column), mode="strict" if column.endswith("_strict") else "lenient_or_all",
+            row = dict(column=column, item_id=base_item(column), mode=_mode(column),
                        group_by=by, group=value, papers=n, found=found, raw_rate=fmt(raw),
                        raw_ci_low=fmt(low), raw_ci_high=fmt(high), se=fmt(m["se"]), sp=fmt(m["sp"]),
                        ppv=fmt(m["ppv"]), ref_positives=m["positives"],
@@ -448,6 +533,10 @@ def rates(table, columns, groups, accuracy, seed=2010, draws=4000, person=frozen
             row["note"] = "; ".join(notes)
             out.append(row)
     return out
+
+
+def _mode(column):
+    return "strict" if column.endswith("_strict") else "lenient_or_all"
 
 
 def _probability(value):
@@ -577,7 +666,7 @@ def ppi_differences(table, columns, groups, reference, strata=None, clusters=Non
 
 
 def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None,
-              clusters=None):
+              clusters=None, scored=frozenset()):
     """rates_ppi.csv rows: PPI++ rate of each column in each group, and
     with clusters the cluster-robust one (see src/ppi.py)."""
     rows_by_id = {r["paper_id"]: r for r in table}
@@ -589,10 +678,10 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
             # counted with the unjudged papers (their value assumed missing
             # at random)
             no_value = sum(1 for p in pids if p in reference
-                           and rows_by_id[p].get(column) in ("0", "1")
+                           and tool_value(rows_by_id[p].get(column)) is not None
                            and reference[p].get(column) not in ("0", "1"))
             row = dict(column=column, item_id=base_item(column),
-                       mode="strict" if column.endswith("_strict") else "lenient_or_all",
+                       mode=_mode(column),
                        group_by=by, group=value, judged=len(labelled), tool_only=len(unlabelled),
                        judged_no_value=no_value, strata="", ppi_rate="", ppi_ci_low="", ppi_ci_high="", **{"lambda": ""},
                        sample_rate="", sample_ci_low="", sample_ci_high="", gain="",
@@ -630,6 +719,8 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
                                cluster_lambda=fmt(robust["lam"]))
                     few = cluster_note(robust["effective"])
                     notes += [few] if few else []
+            if column in scored:
+                notes.append("the tool's values are " + SCORES_NOTE)
             if base_item(column) in person:
                 notes.append(PERSON_NOTE)
             row["note"] = "; ".join(notes)
@@ -646,17 +737,25 @@ def pair_counts(table, a, b):
     return both, a_only, b_only, len(pairs) - both - a_only - b_only
 
 
-def cooccurrence(table, columns, accuracy=None, seed=2010, draws=4000, group="", known=None):
+def cooccurrence(table, columns, accuracy=None, seed=2010, draws=4000, group="", known=None,
+                 scored=frozenset()):
     """One row per pair of items: observed counts and measures; with
     accuracy, for pairs where both items can be corrected (Rogan-Gladen,
     see not_corrected), the corrected measures with 95% intervals (see corrected_pair). group
     (for cooccurrence_by) goes into the random seed, so each group has
     its own draws. known only adds a note: the co-occurrence of the
-    papers in it is corrected too."""
+    papers in it is corrected too. A pair with a column in scored has no
+    counts."""
     why = {c: not_corrected(accuracy.get(c)) for c in columns} if accuracy else {}
     out = []
     for i, a in enumerate(columns):
         for b in columns[i + 1:]:
+            if a in scored or b in scored:
+                out.append(dict({c: "" for c in PAIR_COLUMNS}, item_a=a, item_b=b,
+                                papers=sum(r[a] != "" and r[b] != "" for r in table),
+                                note=f"{SCORES_NOTE}: no counts; see cooccurrence_ppi.csv "
+                                     "(--reference)"))
+                continue
             counts = pair_counts(table, a, b)
             n = sum(counts)
             m = pair_measures(*counts)
@@ -788,7 +887,7 @@ def link_reference(ref_rows, table_ids, path):
     return out
 
 
-def read_values(path, table):
+def read_values(path, table, columns):
     """link_reference of a --reference or --known file ({} without one)."""
     if not path:
         return {}
@@ -797,6 +896,7 @@ def read_values(path, table):
         raise MethodTraceError(f"{path} has no papers")
     if "paper_id" not in rows[0]:
         raise MethodTraceError(f"{path} has no column 'paper_id'")
+    plain_reference(rows, columns, path)
     return link_reference(rows, [r["paper_id"] for r in table], path)
 
 
@@ -810,8 +910,9 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     if not table:
         raise MethodTraceError(f"{table_path} has no papers")
     if "paper_id" not in table[0]:
-        raise MethodTraceError(f"{table_path} has no column 'paper_id': give the "
-                               "paper_item_table.csv of a batch run")
+        raise MethodTraceError(f"{table_path} has no column 'paper_id': give a CSV with paper_id "
+                               "and one column per item (1 / 0, or scores from 0 to 1), such as "
+                               "the paper_item_table.csv of a batch run")
     _no_repeated_ids([r.get("paper_id") for r in table], table_path, "paper_id")
     meta = {}
     if papers_path:
@@ -827,15 +928,33 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                                    "is for hits from the parts the profile reads "
                                    "(include_parts) only")
     accuracy = load_accuracy(accuracy_path) if accuracy_path else None
-    columns = item_columns(table, strict)
+    grouping = list(by) + list(cooccurrence_by) + [strata_column, cluster_column]
+    others, scored = plain_table(table, table_path, grouping)
+    columns = [c for c in item_columns(table, strict) if c not in others]
+    if not columns:
+        raise MethodTraceError(f"{table_path} has no item: no column with 1 / 0 values or scores "
+                               "from 0 to 1")
+    unused = [c for c in others if c not in grouping]
+    if unused:
+        print(f"{table_path}: not used as items, no number from 0 to 1 in them: "
+              f"{', '.join(unused)}", file=sys.stderr)
+    scored = [c for c in columns if c in scored]
+    for c in grouping:
+        if c in scored and c not in (next(iter(meta.values())) if meta else {}):
+            raise MethodTraceError(f"{c} holds scores, not 1 / 0: it cannot be used as a group")
+    if scored:
+        print(f"Scores from 0 to 1 in {len(scored)} of {len(columns)} item columns: they are used "
+              "by --reference (PPI++, DSL); rates.csv and cooccurrence.csv have no raw counts "
+              "for them" + ("" if reference_path else ". Give --reference to get their rates"),
+              file=sys.stderr)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     person = person_items(items_path)
     if known_path and not accuracy_path:
         raise MethodTraceError("--known is used with --accuracy: papers whose value is known "
                                "are counted by it, the others corrected")
-    reference = read_values(reference_path, table)
-    known = read_values(known_path, table)
+    reference = read_values(reference_path, table, columns)
+    known = read_values(known_path, table, columns)
     if dsl and not reference:
         raise MethodTraceError("--dsl needs --reference: the reference values of a random "
                                "sample of the papers in the table")
@@ -850,7 +969,7 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
             raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: not a column "
                                    f"of {papers_path}")
         # only the papers the tool could read go into dsl_input.csv
-        bad = [r["paper_id"] for r in table if any(r.get(c) in ("0", "1") for c in columns)
+        bad = [r["paper_id"] for r in table if any(r[c] != "" for c in columns)
                and not _probability(meta.get(r["paper_id"], {}).get(sample_prob_column))]
         if dsl and bad:
             raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: no number above 0 "
@@ -866,7 +985,7 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     strata = strata_of(table, meta, strata_column)
     clusters = clusters_of(table, meta, cluster_column)
     if reference:
-        ppi_rows = ppi_rates(table, columns, groups, reference, person, strata, clusters)
+        ppi_rows = ppi_rates(table, columns, groups, reference, person, strata, clusters, scored)
         write(out / "rates_ppi.csv", ppi_rows, PPI_COLUMNS)
         empty = sum(r["ppi_rate"] == "" for r in ppi_rows)
         if empty:
@@ -897,21 +1016,25 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
             raise MethodTraceError(f"--dsl: {e}") from None
         write(out / "dsl_input.csv", rows, header)
         print(f"dsl_input.csv: {note}.", file=sys.stderr)
-    rate_rows = rates(table, columns, groups, accuracy, seed, draws, person, known)
+    rate_rows = rates(table, columns, groups, accuracy, seed, draws, person, known, scored)
     write(out / "rates.csv", rate_rows, RATE_COLUMNS)
     if accuracy and by:
         write(out / "differences.csv",
-              differences(table, columns, groups, accuracy, known, seed, draws),
+              differences(table, [c for c in columns if c not in scored], groups, accuracy,
+                          known, seed, draws),
               DIFFERENCE_COLUMNS)
     if accuracy:
         write(out / "item_accuracy.csv", item_accuracy(columns, accuracy, person),
               ACCURACY_COLUMNS)
-    pairs = cooccurrence(table, columns, accuracy, seed, draws, known=known)
+    pairs = cooccurrence(table, columns, accuracy, seed, draws, known=known, scored=scored)
     write(out / "cooccurrence.csv", pairs, PAIR_COLUMNS)
     title = f"Items reported together ({len(table)} papers)"
-    (out / "cooccurrence.svg").write_text(heatmap_svg(columns, pairs, title), encoding="utf-8")
-    (out / "cooccurrence_phi.svg").write_text(heatmap_svg(columns, pairs, title, measure="phi"),
-                                              encoding="utf-8")
+    # items with scores have no counts: they are in the PPI++ heat maps only
+    counted = [c for c in columns if c not in scored]
+    if counted:
+        (out / "cooccurrence.svg").write_text(heatmap_svg(counted, pairs, title), encoding="utf-8")
+        (out / "cooccurrence_phi.svg").write_text(
+            heatmap_svg(counted, pairs, title, measure="phi"), encoding="utf-8")
     if reference:
         ppi_pairs = ppi_cooccurrence(table, columns, reference, strata)
         write(out / "cooccurrence_ppi.csv", ppi_pairs, PAIR_PPI_COLUMNS)
@@ -919,12 +1042,12 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
             (out / name).write_text(
                 heatmap_svg(columns, with_ppi(pairs, ppi_pairs), title + ", PPI++",
                             corrected=True, measure=measure), encoding="utf-8")
-    if accuracy:
+    if accuracy and counted:
         (out / "cooccurrence_corrected.svg").write_text(
-            heatmap_svg(columns, pairs, title + ", corrected", corrected=True),
+            heatmap_svg(counted, pairs, title + ", corrected", corrected=True),
             encoding="utf-8")
         (out / "cooccurrence_phi_corrected.svg").write_text(
-            heatmap_svg(columns, pairs, title + ", corrected", corrected=True, measure="phi"),
+            heatmap_svg(counted, pairs, title + ", corrected", corrected=True, measure="phi"),
             encoding="utf-8")
     if cooccurrence_by:
         by_rows, by_ppi = [], []
@@ -934,7 +1057,8 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
             ids = set(pids)
             sub = [r for r in table if r["paper_id"] in ids]
             for row in cooccurrence(sub, columns, accuracy, seed, draws,
-                                    group=f"{column}={value}", known=known):
+                                    group=f"{column}={value}", known=known,
+                                    scored=scored):
                 by_rows.append(dict(group_by=column, group=value, **row))
             if reference:
                 by_ppi += [dict(group_by=column, group=value, **row)
@@ -948,13 +1072,19 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
 
 @reported
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Make the map of reporting from a paper x item table.")
-    ap.add_argument("table", help="paper_item_table.csv from src/batch.py")
+    ap = argparse.ArgumentParser(
+        description="Make the map of reporting from a paper x item table: any CSV with paper_id "
+                    "and one column per item, from a batch run, an LLM or another tool.")
+    ap.add_argument("table",
+                    help="CSV with a column paper_id and one column per item: 1 / 0 (the paper "
+                         "reports the item or not; empty: no answer), or scores from 0 to 1 "
+                         "(used with --reference only). For example the paper_item_table.csv "
+                         "of `methodtrace batch`, or the answers of an LLM or another tool")
     ap.add_argument("--out", required=True, help="output folder")
     ap.add_argument("--reference",
-                    help="paper x item table of reference values (annotation/compare.py "
-                         "--reference-table) for a random sample of the papers in the table: "
-                         "gives rates_ppi.csv and cooccurrence_ppi.csv, each item's rate and "
+                    help="a person's 1 / 0 values for a random sample of the papers in the table: "
+                         "a CSV with paper_id and the same item columns (e.g. from "
+                         "`methodtrace compare --reference-table`). It gives rates_ppi.csv and cooccurrence_ppi.csv, each item's rate and "
                          "each pair's co-occurrence from the tool and the judged papers "
                          "(prediction-powered inference, PPI++)")
     ap.add_argument("--strata",
@@ -968,12 +1098,12 @@ def main(argv=None):
                          "Cluster-Robust PPI++ rates and differences (the cluster_ columns), "
                          "with intervals for the broader literature; needs many clusters")
     ap.add_argument("--accuracy",
-                    help="annotation/compare.py results on an evaluation sample: rates "
+                    help="results of `methodtrace compare` on an evaluation sample: rates "
                          "corrected with the measured Se and Sp (Rogan-Gladen), for maps "
                          "without a judged random sample")
     ap.add_argument("--known",
-                    help="with --accuracy: paper x item table of known values (annotation/"
-                         "compare.py --reference-table), e.g. of the papers the tool was "
+                    help="with --accuracy: a CSV of known values, of the same form as "
+                         "--reference, e.g. of the papers the tool was "
                          "tuned on: they are counted by their value, the others corrected")
     ap.add_argument("--papers", help="CSV with paper_id and group columns (year, field ...)")
     ap.add_argument("--id-column", default="paper_id",

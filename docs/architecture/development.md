@@ -29,7 +29,7 @@ checked.
   both ways keep working (a script puts its own folder on sys.path
   before its first plain import, so `python -I src/run.py` works too);
   `tests/test_cli.py` imports every module as a package, without src/
-  on sys.path, and checks that its list names every module. `src/cli.py` is the `methodtrace` command (run, batch, map,
+  on sys.path, and checks that its list names every module. `src/cli.py` is the `methodtrace` command (run, batch, parse, map,
   export, rulebook, phrase, profiles, items; workbook, upgrade-workbook, compare need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
 - Publishing (`.github/workflows/publish.yml`): a published GitHub

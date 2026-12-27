@@ -112,9 +112,12 @@ def _cell(by_pair, a, b, key, corrected, phi, vmax):
         return EMPTY, f"{b} + {a}: no papers"
     a_only = p["b_only"] if (b, a) in by_pair else p["a_only"]
     b_only = p["a_only"] if (b, a) in by_pair else p["b_only"]
-    tip = (f"{b} + {a}: tool found both in {p['both']} of {p['papers']} papers "
-           f"({float(p['share_both']):.0%}); {a} only {a_only}, {b} only {b_only}; "
-           f"phi {p['phi'] or '-'}")
+    if p["both"] == "":         # an item with scores: no counts, only the PPI++ values
+        tip = f"{b} + {a}: {p['papers']} papers with both values (scores: no counts)"
+    else:
+        tip = (f"{b} + {a}: tool found both in {p['both']} of {p['papers']} papers "
+               f"({float(p['share_both']):.0%}); {a} only {a_only}, {b} only {b_only}; "
+               f"phi {p['phi'] or '-'}")
     if corrected and p["corrected_share_both"]:
         tip += (f". Corrected: both in {float(p['corrected_share_both']):.0%} "
                 f"(95% interval {p['corrected_share_both_ci_low'] or '-'} to "

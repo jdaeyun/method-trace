@@ -7,8 +7,35 @@ versions.
 
 ## Unreleased
 
+### Added
+
+- `methodtrace parse`: the text of papers (PDF or JATS XML) by part and
+  section, with tables, as JSON or Markdown, for other programs such as an
+  LLM. `--parts methods,tables` cuts out parts; every sentence has an id, so
+  that evidence can be checked. A paper without a Methods part is named and
+  marked. MethodTrace itself still contains no LLM
+  ([docs/parsed_papers.md](docs/parsed_papers.md), December 2026).
+- `methodtrace map` takes scores from 0 to 1 as the tool's values, for example
+  an LLM's probability of "yes" or the share of "yes" in several runs, for
+  PPI++ rates, differences and co-occurrence and for the DSL input
+  ([docs/statistics.md](docs/statistics.md#scores-in-place-of-01-values)).
+  Results with 1 / 0 values are the same as before.
+- `methodtrace compare --reference-table` also writes the items without a
+  `match`, which no rule looks for, so that a judged sample can correct the
+  answers of another tool on them.
+
 ### Changed
 
+- `methodtrace map` says in its help, messages and the README that any CSV with
+  `paper_id` and one column per item will do. 1.0 and 0.0 are read as 1 and 0,
+  NA and nan as empty. A value that is not a number from 0 to 1 in an item
+  column, a score or an unknown word in `--reference` or `--known`, a
+  reference without any item of the table, and a row with more cells than the
+  header now stop with a message (before, such cells were left out without
+  one). Columns without any number from 0 to 1 are no longer mapped as items.
+- The README starts with what MethodTrace does, what it does not do, how it
+  works with other tools and how it reads PDFs. It says who made the decisions
+  and which AI tools helped.
 - PDFs: addresses, correspondence, dates and licences at the foot of page 1
   no longer stand in the middle of the abstract or the introduction. They
   are read as part of the title page, and the sentence that they

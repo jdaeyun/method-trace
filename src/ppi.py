@@ -15,7 +15,12 @@ itself, so no Se / Sp has to hold for other papers; it only needs L to
 be a random sample of the same papers as U. lam (power tuning, kept
 within 0 and 1) makes the interval no wider than with L alone (lam = 0
 is the sample's own rate); with a tool that agrees with the reference,
-lam is near 1 and the interval is narrower. 95% interval: normal,
+lam is near 1 and the interval is narrower. The reference is 0 / 1; the
+tool's value may also be a score from 0 to 1, e.g. an LLM's probability
+of "yes" or the share of "yes" in several runs (tool_value): nothing
+above needs it to be 0 / 1 or to be a well calibrated probability. The
+upper limit of lam is then 1 / (largest - smallest score), as if the
+scores were first stretched to 0 to 1 (_limit). 95% interval: normal,
 
     var = lam^2 * var_U(tool) / N + var_L(reference - lam * tool) / n
           + 2 / n^2,
@@ -39,6 +44,7 @@ to be judged. dsl_rows gives that table (one row per paper) for the
 `dsl` R package or other tools; the tool itself fits no regression.
 """
 import math
+from collections import Counter
 
 Z = 1.959963984540054
 MIN_LABELLED = 10   # fewer judged papers in a group: no PPI rate
@@ -73,8 +79,36 @@ def _var01(ones, n):
     return ones * (n - ones) / (n * (n - 1)) if n > 1 else 0.0
 
 
-def _clip(x):
-    return min(1.0, max(0.0, x))
+def _var_tool(xs):
+    """_var of the tool's values: from their count when all are 0 or 1
+    (exact: all equal gives 0, not a rounding error)."""
+    if all(x in (0, 1) for x in xs):
+        return _var01(sum(xs), len(xs))
+    return _var(xs)
+
+
+def _limit(low, high):
+    """The largest lam for tool values from low to high: 1 for 0 / 1
+    values; 1 / (high - low) for scores, so that a score and the same
+    score stretched to 0 to 1 give the same rate; 0 when all values are
+    equal (they say nothing about the papers)."""
+    return 1.0 / (high - low) if high > low else 0.0
+
+
+def tool_value(text):
+    """The tool's value of a table cell: 0 or 1 (int), a score between
+    them (float), or None (empty, or not a number from 0 to 1)."""
+    if text in ("0", "1"):
+        return int(text)
+    try:
+        x = float(text)
+    except (TypeError, ValueError):
+        return None
+    return x if 0 <= x <= 1 else None
+
+
+def _clip(x, high=1.0):
+    return min(high, max(0.0, x))
 
 
 def wilson(k, n):
@@ -97,7 +131,7 @@ def _cov(xs, ys):
 def ppi_mean(labelled, unlabelled):
     """PPI++ estimate of the rate of a 0 / 1 value. labelled:
     [(reference, tool)] for the judged papers; unlabelled: [tool] for the
-    others. Returns dict(rate, ci_low, ci_high, clamped, lam, n, N,
+    others (tool: 0 / 1 or a score, see tool_value). Returns dict(rate, ci_low, ci_high, clamped, lam, n, N,
     sample_rate, sample_ci_low, sample_ci_high, gain, var, sample_var,
     raw_rate) or None if there are fewer than MIN_LABELLED judged papers. sample_rate is the judged papers'
     own rate (for comparison; its interval has the same small-sample
@@ -105,13 +139,25 @@ def ppi_mean(labelled, unlabelled):
     need for about the same width (1 = no gain); clamped: the estimate
     fell outside 0 and 1 and was set to the nearer end (raw_rate keeps
     the value before that)."""
-    return ppi_counts(labelled, sum(unlabelled), len(unlabelled))
+    return _estimate(labelled, unlabelled)
 
 
-def _tuning(cov, var_f, n, big_n, w):
+def _estimate(labelled, unlabelled, lam=None, weight=1.0):
+    """ppi_mean; lam and weight as in ppi_counts."""
+    if len(labelled) < MIN_LABELLED:
+        return None
+    every = [f for _, f in labelled] + list(unlabelled)
+    return _from_moments(labelled, len(unlabelled),
+                         sum(unlabelled) / len(unlabelled) if unlabelled else 0.0,
+                         _var_tool(unlabelled), _var_tool(every),
+                         _limit(min(every), max(every)), lam, weight)
+
+
+def _tuning(cov, var_f, n, big_n, w, limit=1.0):
     """lam (power tuning) for the weighted mean of strata (lists with one
     value per stratum; w = weights): the one value, for all strata, that
-    makes the variance of the weighted mean smallest, kept within 0 and 1:
+    makes the variance of the weighted mean smallest, kept within 0 and
+    limit (1 for 0 / 1 values, see _limit):
 
         sum W^2 cov(reference, tool) / n
         / sum W^2 (1 / n + 1 / N) var(tool)
@@ -121,7 +167,7 @@ def _tuning(cov, var_f, n, big_n, w):
     use = [h for h in range(len(w)) if big_n[h]]
     top = sum(w[h] ** 2 * cov[h] / n[h] for h in use)
     bottom = sum(w[h] ** 2 * (1 / n[h] + 1 / big_n[h]) * var_f[h] for h in use)
-    return _clip(top / bottom) if bottom > 0 else 0.0
+    return _clip(top / bottom, limit) if bottom > 0 else 0.0
 
 
 def ppi_counts(labelled, ones, big_n, lam=None, weight=1.0):
@@ -132,19 +178,26 @@ def ppi_counts(labelled, ones, big_n, lam=None, weight=1.0):
     n = len(labelled)
     if n < MIN_LABELLED:
         return None
+    return _from_moments(labelled, big_n, ones / big_n if big_n else 0.0, _var01(ones, big_n),
+                         _var01(sum(f for _, f in labelled) + ones, n + big_n), 1.0, lam, weight)
+
+
+def _from_moments(labelled, big_n, mean_u, var_u, var_f, limit, lam, weight):
+    """The estimate of ppi_mean from the judged papers and, of the tool's
+    values, the mean and variance on the big_n unjudged papers, the
+    variance on all papers (var_f) and the limit of lam (_limit)."""
+    n = len(labelled)
     y = [float(a) for a, _ in labelled]
     f_l = [float(b) for _, b in labelled]
-    var_u = mean_u = 0.0
     if not big_n:
         lam = 0.0
     else:
-        var_f = _var01(sum(f_l) + ones, n + big_n)
         if lam is None:
-            lam = _tuning([_cov(y, f_l)], [var_f], [n], [big_n], [1.0])
-        mean_u = ones / big_n
+            lam = _tuning([_cov(y, f_l)], [var_f], [n], [big_n], [1.0], limit)
         # one unjudged paper has no variance of its own: use that of all
         # the tool's values (as for lam)
-        var_u = _var01(ones, big_n) if big_n >= 2 else var_f
+        if big_n < 2:
+            var_u = var_f
     rect = [a - lam * b for a, b in zip(y, f_l)]
     rate = lam * mean_u + _mean(rect)
     # The variance of a mean of n values of which nearly all are equal
@@ -197,12 +250,11 @@ def ppi_stratified(strata):
     sizes = [len(lab) + len(unlab) for lab, unlab in strata]
     total = sum(sizes)
     w = [s / total for s in sizes]
-    lam = _tuning([_cov(*zip(*lab)) for lab, _ in strata],
-                  [_var01(sum(f for _, f in lab) + sum(unlab), s)
-                   for (lab, unlab), s in zip(strata, sizes)],
-                  [len(lab) for lab, _ in strata], [len(unlab) for _, unlab in strata], w)
-    ests = [ppi_counts(lab, sum(unlab), len(unlab), lam, wi)
-            for (lab, unlab), wi in zip(strata, w)]
+    tool = [[f for _, f in lab] + list(unlab) for lab, unlab in strata]
+    lam = _tuning([_cov(*zip(*lab)) for lab, _ in strata], [_var_tool(fs) for fs in tool],
+                  [len(lab) for lab, _ in strata], [len(unlab) for _, unlab in strata], w,
+                  _limit(min(map(min, tool)), max(map(max, tool))))
+    ests = [_estimate(lab, unlab, lam, wi) for (lab, unlab), wi in zip(strata, w)]
     rate = sum(wi * e["raw_rate"] for wi, e in zip(w, ests))
     var = sum(wi * wi * e["var"] for wi, e in zip(w, ests))
     sample = sum(wi * e["sample_rate"] for wi, e in zip(w, ests))
@@ -280,7 +332,7 @@ def ppi_cluster(strata):
     of the squares of the clusters' sums. Papers of one cluster may so
     depend on each other in any way.
 
-    Not in the paper: lam is kept within 0 and 1; the small-sample term
+    Not in the paper: lam is kept within 0 and 1 (_limit); the small-sample term
     (PSEUDO); G / (G - 1) and the t quantile for few clusters, with the
     effective number of clusters (_effective; the smaller of that of all
     papers and that of the judged ones); strata. With strata, each has its
@@ -321,9 +373,12 @@ def ppi_cluster(strata):
                 s[0] += between
                 s[1] -= w * (f - mean) / len(unlab)
         return rate, sums
-    _, sums = cluster_sums(1.0)
+    tool = [f for lab, unlab in strata for f in [f for _, f, _ in lab] + [f for f, _ in unlab]]
+    # e with the rate at the largest lam (1 for 0 / 1 values)
+    limit = _limit(min(tool), max(tool))
+    _, sums = cluster_sums(limit)
     square = sum(z * z for _, z in sums.values())
-    lam = _clip(sum(e * z for e, z in sums.values()) / square) if square > 0 else 0.0
+    lam = _clip(sum(e * z for e, z in sums.values()) / square, limit) if square > 0 else 0.0
     rate, sums = cluster_sums(lam)
     sums = {c: e - lam * z for c, (e, z) in sums.items()}
     small = sum(w ** 3 * PSEUDO / len(lab) ** 2 for lab, _, w, _, _, _ in parts)
@@ -373,11 +428,6 @@ def _cov_counts(cells, xs, ys):
              / (n - 1) for k in range(3)] for j in range(3)]
 
 
-# the 16 values (reference a, b, tool a, b) of a judged paper, and for
-# each the three 0 / 1 values whose means are estimated: a, b, both
-_CELLS = [(ya, yb, fa, fb) for ya in (0, 1) for yb in (0, 1) for fa in (0, 1) for fb in (0, 1)]
-_REF = [(ya, yb, ya * yb) for ya, yb, _, _ in _CELLS]
-_TOOL = [(fa, fb, fa * fb) for _, _, fa, fb in _CELLS]
 # the small-sample term of the three means as a covariance matrix (times
 # 1 / n^2): PSEUDO for each mean, and half of it between "both" and each
 # item, since a disagreement on "both" is a disagreement on an item too
@@ -387,24 +437,26 @@ _PAIR_PSEUDO = [[PSEUDO, 0, PSEUDO / 2], [0, PSEUDO, PSEUDO / 2],
 
 def _pair_moments(labelled, unlabelled):
     """What _pair_means needs of a stratum: means and covariances of (a,
-    b, both) by reference and by tool. labelled: [(reference a, reference
-    b, tool a, tool b)]; unlabelled: [(tool a, tool b)]."""
+    b, both) by reference and by tool, and the tool's values. labelled:
+    [(reference a, reference b, tool a, tool b)]; unlabelled: [(tool a,
+    tool b)]. The tool's "both" is the product of its two values, also of
+    scores: as a prediction it may be any number."""
     n, big_n = len(labelled), len(unlabelled)
-    lab, unl = [0] * 16, [0] * 16
-    for ya, yb, fa, fb in labelled:
-        lab[8 * ya + 4 * yb + 2 * fa + fb] += 1
-    for fa, fb in unlabelled:
-        unl[2 * fa + fb] += 1
-    def mean(cells, xs, j, m):
-        return sum(c * x[j] for c, x in zip(cells, xs)) / m
-    yy, yf, ff = (_cov_counts(lab, x, y) for x, y in ((_REF, _REF), (_REF, _TOOL),
-                                                      (_TOOL, _TOOL)))
-    every = _cov_counts([a + b for a, b in zip(lab, unl)], _TOOL, _TOOL)
+    # equal papers are counted once (0 / 1 values: at most 16 kinds)
+    judged, others = sorted(Counter(labelled).items()), sorted(Counter(unlabelled).items())
+    lab, unl = [c for _, c in judged], [c for _, c in others]
+    ref = [(ya, yb, ya * yb) for (ya, yb, _, _), _ in judged]
+    tool = [(fa, fb, fa * fb) for (_, _, fa, fb), _ in judged]
+    rest = [(fa, fb, fa * fb) for (fa, fb), _ in others]
+
+    def means(cells, xs, m):
+        return [sum(c * x[j] for c, x in zip(cells, xs)) / m if m else 0.0 for j in range(3)]
+    yy, yf, ff = (_cov_counts(lab, x, y) for x, y in ((ref, ref), (ref, tool), (tool, tool)))
+    every = _cov_counts(lab + unl, tool + rest, tool + rest)
     return dict(n=n, N=big_n, yy=yy, yf=yf, ff=ff, every=every,
-                uu=_cov_counts(unl, _TOOL, _TOOL) if big_n >= 2 else every,
-                mean_y=[mean(lab, _REF, j, n) for j in range(3)],
-                mean_f=[mean(lab, _TOOL, j, n) for j in range(3)],
-                mean_u=[mean(unl, _TOOL, j, big_n) if big_n else 0.0 for j in range(3)])
+                uu=_cov_counts(unl, rest, rest) if big_n >= 2 else every,
+                mean_y=means(lab, ref, n), mean_f=means(lab, tool, n),
+                mean_u=means(unl, rest, big_n), tool=tool + rest)
 
 
 def _pair_means(strata):
@@ -415,8 +467,11 @@ def _pair_means(strata):
     ms = [_pair_moments(lab, unlab) for lab, unlab in strata]
     total = sum(m["n"] + m["N"] for m in ms)
     w = [(m["n"] + m["N"]) / total for m in ms]
+    tool = [x for m in ms for x in m["tool"]]
     common = [_tuning([m["yf"][j][j] for m in ms], [m["every"][j][j] for m in ms],
-                      [m["n"] for m in ms], [m["N"] for m in ms], w) for j in range(3)]
+                      [m["n"] for m in ms], [m["N"] for m in ms], w,
+                      _limit(min(x[j] for x in tool), max(x[j] for x in tool)))
+              for j in range(3)]
     est, cov = [0.0] * 3, [[0.0] * 3 for _ in range(3)]
     for wi, m in zip(w, ms):
         n, big_n = m["n"], m["N"]
@@ -509,9 +564,9 @@ def split_pairs(pids, rows_by_id, a, b, reference):
     labelled, unlabelled = [], []
     for p in pids:
         row, ref = rows_by_id[p], reference.get(p, {})
-        if row.get(a) not in ("0", "1") or row.get(b) not in ("0", "1"):
+        tool = (tool_value(row.get(a)), tool_value(row.get(b)))
+        if None in tool:
             continue
-        tool = (int(row[a]), int(row[b]))
         if ref.get(a) in ("0", "1") and ref.get(b) in ("0", "1"):
             labelled.append((int(ref[a]), int(ref[b])) + tool)
         else:
@@ -526,14 +581,14 @@ def split_values(pids, rows_by_id, column, reference):
     tool could not read is left out (its tool value is missing)."""
     labelled, unlabelled = [], []
     for p in pids:
-        tool = rows_by_id[p].get(column)
-        if tool not in ("0", "1"):
+        tool = tool_value(rows_by_id[p].get(column))
+        if tool is None:
             continue
         ref = reference.get(p, {}).get(column)
         if ref in ("0", "1"):
-            labelled.append((int(ref), int(tool)))
+            labelled.append((int(ref), tool))
         else:
-            unlabelled.append(int(tool))
+            unlabelled.append(tool)
     return labelled, unlabelled
 
 
@@ -556,7 +611,8 @@ def dsl_rows(table, columns, reference, meta=None, sample_prob=None, prob_column
     labelled (1 / 0: the paper was judged), sample_prob, for each column
     COL the reference value (COL, empty where nobody judged the paper or
     the judgement was unclear / n/a), COL_labelled (1 when COL has a
-    reference value), COL_sample_prob and the tool's value (COL_pred),
+    reference value), COL_sample_prob and the tool's value (COL_pred; 0 / 1
+    or a score),
     then the --papers columns (but those named like one of ours).
     sample_prob: the probability a paper was chosen to be judged, from
     prob_column of meta, else the number sample_prob, else per stratum
@@ -572,7 +628,7 @@ def dsl_rows(table, columns, reference, meta=None, sample_prob=None, prob_column
     (sample_prob 0: design-based estimators divide by it). Returns
     (rows, header, note)."""
     meta = meta or {}
-    read = [r for r in table if any(r.get(c) in ("0", "1") for c in columns)]
+    read = [r for r in table if any(tool_value(r.get(c)) is not None for c in columns)]
     unread = len(table) - len(read)
     ids = [r["paper_id"] for r in read]
     judged = [p for p in ids if p in reference]
@@ -654,7 +710,7 @@ def dsl_rows(table, columns, reference, meta=None, sample_prob=None, prob_column
                 row[c + "_sample_prob"] = float(prob) * s if s else ""
             except (TypeError, ValueError):
                 row[c + "_sample_prob"] = ""
-            row[c + "_pred"] = r.get(c, "") if r.get(c) in ("0", "1") else ""
+            row[c + "_pred"] = r[c] if tool_value(r.get(c)) is not None else ""
         for c in extra:
             row[c] = m.get(c, "")
         rows.append(row)

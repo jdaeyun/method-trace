@@ -34,7 +34,7 @@ Every interval in MethodTrace is for the **superpopulation** behind the set of p
 The intervals treat papers as independent. Papers of one journal or publisher resemble each other (a journal may require a statement of every author), so the intervals for the broader literature are too narrow, the more so the more papers a journal has in the corpus. A rate for the mapped papers themselves (PPI++ with a random sample of them) is not affected in this way. For the broader literature, `--cluster journal` gives PPI++ rates and differences that allow for it ([Cluster-Robust PPI++](#cluster-robust-ppi-ppi_cluster---cluster)).
 
 ### Unread papers
-Papers that the batch could not read (damaged PDF, scanned PDF without a text layer, unreadable XML) have empty cells in `paper_item_table.csv`. Every estimator — raw rates, Rogan-Gladen and combined rates, co-occurrence, PPI++ and DSL input — excludes unread papers, so all outputs share the same target population: **papers the tool can read**. If unreadable papers differ systematically in their reporting (for example, older scanned PDFs), estimates apply only to readable papers and that limitation should be stated alongside the results.
+Papers that the batch could not read (damaged PDF, scanned PDF without a text layer, unreadable XML) have empty cells in `paper_item_table.csv`. In a table made by another tool or an LLM an empty cell (or `NA`, `nan`) means that it gave no answer, and is treated in the same way. Every estimator — raw rates, Rogan-Gladen and combined rates, co-occurrence, PPI++ and DSL input — excludes unread papers, so all outputs share the same target population: **papers the tool can read**. If unreadable papers differ systematically in their reporting (for example, older scanned PDFs), estimates apply only to readable papers and that limitation should be stated alongside the results.
 
 ### Missing reference judgements (`unclear`, `n/a`, empty)
 In a filled reference-standard workbook, a row marked `unclear`, `n/a` or left blank has no binary (`0`/`1`) reference value for that item:
@@ -70,7 +70,7 @@ In `src/ppi.py`, the exact endpoints $`0`$ (when $`k = 0`$) and $`1`$ (when $`k 
 Code: `src/ppi.py` (`ppi_mean`, `ppi_stratified`, `ppi_difference`, `ppi_pair`, `dsl_rows`), `src/make_map.py` (`ppi_rates`, `ppi_differences`, `ppi_cooccurrence`, `strata_of`).
 
 ### Standard PPI++ estimator (`ppi_mean`)
-Given a random sample of $`n`$ hand-judged readable papers $`L = \{(y_i, f_i)\}_{i=1}^n`$ (reference $`y_i \in \{0,1\}`$, tool $`f_i \in \{0,1\}`$) and $`N`$ unjudged readable papers $`U = \{f_j\}_{j=1}^N`$ from the same corpus, the PPI++ estimator (Angelopoulos, Duchi & Zrnic, 2026) is:
+Given a random sample of $`n`$ hand-judged readable papers $`L = \{(y_i, f_i)\}_{i=1}^n`$ (reference $`y_i \in \{0,1\}`$, tool $`f_i \in \{0,1\}`$, or a score from $`0`$ to $`1`$, [below](#scores-in-place-of-01-values)) and $`N`$ unjudged readable papers $`U = \{f_j\}_{j=1}^N`$ from the same corpus, the PPI++ estimator (Angelopoulos, Duchi & Zrnic, 2026) is:
 
 ```math
 \hat{\theta} = \hat{\lambda}\,\bar{f}_U + \frac{1}{n}\sum_{i \in L}(y_i - \hat{\lambda} f_i)
@@ -87,6 +87,15 @@ The paper clips $`\hat{\lambda}`$ to $`[0, 1]`$ to keep other estimation problem
 ```math
 \widehat{V}_0 = \hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_U(f)}{N} + \frac{\widehat{\mathrm{Var}}_L(y - \hat{\lambda} f)}{n}.
 ```
+
+### Scores in place of 0/1 values
+The tool's value $`f`$ may also be a score from $`0`$ to $`1`$: an LLM's probability of "yes", or the share of "yes" in several runs (`tool_value`, a column of the mapped table with such numbers). The reference $`y`$ stays $`0/1`$.
+
+- *Why it is valid*: $`\mathbb{E}[y] = \lambda\,\mathbb{E}[f] + \mathbb{E}[y - \lambda f]`$ holds for any function $`f`$ of the paper and any $`\lambda`$. Nothing in the estimator, its variance, the strata, the clusters or the co-occurrence needs $`f`$ to be $`0/1`$ or a calibrated probability. A poor score costs width, not validity.
+- *Upper limit of $`\hat{\lambda}`$*: for scores the best weight can be above 1, for example when all scores lie between $`0.45`$ and $`0.55`$. The limit is therefore $`1 / (\max f - \min f)`$ over all papers of the estimate (`_limit`), which is 1 for $`0/1`$ values. It is the same as stretching the scores to $`[0, 1]`$ first, so the rate and its interval do not depend on the scale of the scores. With all scores equal $`\hat{\lambda} = 0`$. For the clusters, $`\hat{\lambda}`$ is computed with $`\hat{\theta}`$ at this limit in place of $`\lambda = 1`$.
+- *Co-occurrence*: the tool's value for "both" is the product of the two scores.
+- *What scores are not used for*: raw rates, Wilson intervals, observed co-occurrence and Rogan-Gladen count papers in which the tool found the item. A mean of scores is not such a share, so `rates.csv`, `cooccurrence.csv` and `--accuracy` leave these columns empty.
+- *How well it works*: in a simulation over 96 settings ($`n`$ 20 to 200; $`N`$ 500 and 3,000; rates 0.05 to 0.5; exact probabilities, overconfident ones, ones squeezed into a narrow band, and the share of "yes" in 3 runs; 4,000 or 6,000 samples each) the coverage of the 95% interval was 0.947 or more. The interval was narrower than with the same scores cut at 0.5, but not by much: with 100 judged papers, 3,000 others and a rate of 0.2 the half-width was 0.073 against 0.077 for exact probabilities, and 0.071 against 0.073 for 3 runs. In five more settings (5 runs per paper; strata, 90 clusters, share of both, conditional share, $`\phi`$; 2,400 samples each) the coverage was 0.958 to 0.964, and the intervals 4% narrower.
 
 ### MethodTrace small-sample term ($`2/n^2`$)
 The interval of the PPI++ paper is $`\hat{\theta} \pm z\sqrt{\widehat{V}_0}`$, with a coverage guarantee as $`n \to \infty`$. MethodTrace uses
@@ -254,7 +263,7 @@ These are equations 6, 7, 9 and 12 of the paper (there without the factor $`1/n`
 
 - *Effective number of clusters*: $`G_{\text{eff}} = (\sum_g m_g)^2 / \sum_g m_g^2`$ for clusters of $`m_g`$ papers: $`G`$ when all are equal, near 1 when one journal has most papers. It is computed for all papers and for the judged ones, and the smaller is used (`clusters_effective`; `clusters` is $`G`$).
 - *Few clusters*: with $`G_{\text{eff}} < 10`$ (`MIN_CLUSTERS`) no interval is given; below 50 (`FEW_CLUSTERS`) the note warns that it is probably too narrow.
-- *Weight*: $`\hat{\lambda}`$ is kept within 0 and 1, and the small-sample term is that of plain PPI++.
+- *Weight*: $`\hat{\lambda}`$ is kept within 0 and 1 (for scores, their limit), and the small-sample term is that of plain PPI++.
 - *Strata* (`--strata`): in $`\varepsilon_g`$ and $`Z_g`$ each paper is compared with its stratum's rate and mean and has the weight $`W_h/n_h`$ or $`W_h/N_h`$; every paper also adds $`(\hat{\theta}_h - \hat{\theta}) / \sum_h (n_h + N_h)`$ to $`\varepsilon_g`$, since other journals would fill the strata in other shares. The small-sample term is that of `ppi_stratified`. A judged paper counts in $`G_{\text{eff}}`$ with its weight.
 - *Differences*: a journal can have papers in both groups (two years). Its error in the difference is its sum in the one group minus that in the other, so what the journal does the same way in both cancels; the squares of these differences are added up. The smaller $`G_{\text{eff}}`$ of the two groups is used.
 - *Papers without a value* in the column are each a cluster of their own.
@@ -319,7 +328,7 @@ With `--strata`, means and covariances are combined with the weights $`W_h`$ and
 ### Design-based supervised learning input (`dsl_rows`, `--dsl`)
 For regressions on predicted outcomes (such as reporting trends by year or journal) using the `dsl` R package (Egami et al., 2023), `dsl_input.csv` outputs one row per readable paper with:
 - `labelled` ($`1`$ if the paper is in `--reference`, else $`0`$) and paper-level selection probability `sample_prob` ($`\pi_i > 0`$), taken from `--sample-prob-column`, `--sample-prob`, the within-stratum judged fraction $`n_{\text{judged}, h} / (n_h + N_h)`$ under `--strata`, or the overall judged fraction among readable papers. Any stratum (or full sample) with zero judged papers is refused because design-based inverse-probability weights divide by $`\pi_i`$.
-- For each item column `COL`: reference value `COL` (`1`, `0`, or empty), indicator `COL_labelled` ($`1`$ if `COL` has a `yes`/`no` reference value), tool prediction `COL_pred`, and item-specific probability:
+- For each item column `COL`: reference value `COL` (`1`, `0`, or empty), indicator `COL_labelled` ($`1`$ if `COL` has a `yes`/`no` reference value), tool prediction `COL_pred` ($`0/1`$ or a score), and item-specific probability:
 
 ```math
 \text{COL\_sample\_prob}_i = \pi_i \times \frac{\text{judged papers (in paper } i\text{'s stratum) with a yes/no for COL}}{\text{judged papers (in paper } i\text{'s stratum)}}.

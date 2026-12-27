@@ -178,5 +178,8 @@ A reason says one of these, and what it rests on:
   a header row alone, so it had fewer columns than the grid. It now has a row
   of values with as many columns as the grid (or with another number, in the
   new check). The expected values are the same.
-- `test_cli.py: all modules import as a package`: behaviour: there is a new
-  module, `pdf_shapes`, and the check lists every module.
+- `test_cli.py: all modules import as a package`: behaviour: there are new
+  modules, `pdf_shapes` and `parse`, and the check lists every module.
+- `compare.py: pair_errors`: behaviour: `pair_errors` itself is as before. The
+  line is in `reference_table`, which also writes the items without `match`
+  (CHANGELOG.md). They have no tool value, so no count or measure uses them.

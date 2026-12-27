@@ -3,93 +3,118 @@
 [![tests](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml/badge.svg)](https://github.com/jdaeyun/method-trace/actions/workflows/tests.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25194295.svg)](https://doi.org/10.5281/zenodo.25194295)
 
-MethodTrace is a rule-based tool for meta-research on how research papers
-report their practices and methods. It searches papers (PDF or JATS XML)
-for wording that reports an item and lists the sentences it found. The
-default profile looks for transparency statements (competing interests,
-funding, registration, data and code sharing, reporting guidelines);
-draft profiles for method-specific reporting are on hold. The rules are
-patterns in YAML files, so you can read, cite and change them without
-changing the code.
+MethodTrace is a tool for meta-research on how research papers report
+their practices and methods. It reads papers (PDF or JATS XML), searches
+them with rules for wording that reports an item, shows the sentences it
+found, and estimates from many papers how often each item is reported.
+It is written for papers laid out as Introduction, Methods, Results and
+Discussion, or close to it.
 
-> **Status (release 0.4.0): experimental. Performance on new papers has
-> not been measured yet.** Until the accuracy is measured on new papers,
-> a person must check every result, the 1 / 0 judgements of `batch`
-> included, against the evidence sentences. "No hit" does not mean "not
-> reported".
-> The transparency profile (the default) has so far been tuned on a
-> development sample only, papers of 2023 from PubMed Central (mostly
-> biomedical and life sciences); how it does on papers of other fields is
-> not known. A blind sample of 2025 papers is being labelled. How the corrected rates (`methodtrace map --reference`) behave on
-> that development sample:
-> [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md)
-> (optimistic numbers). The formulas, the finite-sample adjustments and
-> the assumptions behind every rate and interval:
-> [docs/statistics.md](https://github.com/jdaeyun/method-trace/blob/main/docs/statistics.md).
-> The profiles for qualitative evidence syntheses (thematic synthesis,
-> GRADE-CERQual) are on hold: which items are worth counting, and how
-> they should be defined, needs the view of qualitative methodologists
-> first. They can still be run, but no evaluation is planned for now. The
-> target trial emulation profile is on hold too.
-> Changes are listed in [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
+The design, the validation strategy and all final decisions are the
+author's. The code was written with Claude Code; Antigravity was used as
+an aid for code review.
 
-## Design
+> **Status (release 0.4.0): experimental. Accuracy on new papers has not
+> been measured yet.** Check the result for a single paper against its
+> evidence sentences; "no hit" does not mean "not reported". For rates
+> over many papers, judge a random sample of them and use
+> `map --reference`, which corrects the tool's error.
+> The transparency profile (the default) was tuned on open access papers
+> of 2023 from PubMed Central (mostly biomedical and life sciences); a
+> blind sample of 2025 papers is being labelled. The profiles for
+> qualitative evidence syntheses and for target trial emulation are
+> drafts and on hold. Changes: [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
 
-- **What is written on the page only.** MethodTrace tracks explicit
-  traces of reporting in the text, not what authors actually did or how
-  they interpreted their data.
-- **Close reading stays with people.** Every result comes with its
-  evidence sentences and context, as a starting point for close reading
-  rather than a substitute for it. Whether an item's 1 / 0 may be used
-  for a single paper without a check depends on its recall and precision
-  on new papers and on the use; no item has been measured that way yet,
-  so for now a person checks every result.
-- **IMRaD papers as semi-structured text.** MethodTrace is written for
-  papers laid out as Introduction, Methods, Results and Discussion, or
-  close to it (the Methods after the Discussion, other names for the
-  Methods heading, numbered sections, front- and back-matter
-  statements). It parses PDFs and JATS XML into parts, sections,
-  sentences, captions and tables, so a YAML profile can search chosen
-  parts: the whole paper for transparency disclosures, the
-  Methods for thematic synthesis, the whole paper with its tables (and
-  the supplements, with `--supplements`) for GRADE-CERQual. Papers
-  without IMRaD-like sections (essays, commentaries, books, reports with
-  their own layout) are not supported; for them the parts are guessed
-  badly and the results should not be used.
-- **PDF parsing compared with JATS XML.** PubMed Central articles come
-  as both tagged XML and PDF. MethodTrace's PDF layout and section rules
-  (headings by font, run-in headings, tables, figures, margin notes) were
-  written by comparing the two on the same papers
-  (`evaluation/structure_vs_xml.py`). On 2000 other research articles,
-  drawn at random and read with release 0.4.0, 99% of the running text
-  was found, 95.5% of the words were in the same part, and 96% of the table
-  cells had the same text, but only 81% also the same column heading and
-  row label
+## What it does
+
+| | Command | What you get |
+|---|---|---|
+| **Read** | `parse` | The text of PDF and XML papers by part and section, with tables, as JSON or Markdown |
+| **Find** | `run`, `batch` | For each paper and item 1 / 0, with the evidence sentences and their context; the default items are transparency statements (competing interests, funding, registration, data and code sharing, reporting guidelines) |
+| **Look** | `export` | One HTML page to read the evidence in and to record your own checks |
+| **Estimate** | `workbook`, `compare`, `map` | A random sample to judge, and from it corrected rates, differences between groups and co-occurrence, with intervals |
+
+What is particular to it:
+
+- **Only what is written on the page.** It looks for explicit traces of
+  reporting, not for what the authors did or meant.
+- **The tool's error is part of the result.** Rules make mistakes, and a
+  raw rate counts them. Prediction-powered inference (PPI++) combines the
+  tool's output on all papers with a person's judgement of a random
+  sample of them, so a rate does not rest on the tool being accurate
+  ([docs/statistics.md](https://github.com/jdaeyun/method-trace/blob/main/docs/statistics.md)).
+  It corrects summaries over many papers, not the result of a single one.
+- **Rules that can be read and changed.** They are patterns in YAML files.
+  The same versions give the same output on every run.
+- **Light.** An ordinary computer is enough, without a GPU or an API: about
+  0.4 seconds per PDF (300 papers of 11 pages on average, one core of a
+  2.1 GHz server). No text leaves the computer.
+- **PDF reading measured against XML.** On 2000 research articles, drawn at
+  random and read with release 0.4.0, 99% of the running text was found,
+  95.5% of the words were in the same part as in the XML of the same
+  paper, and 96% of the table cells had the same text, but only 81% also
+  the same column heading and row label
   ([docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)).
   Use the XML when there is one.
-- **An imperfect stand-in for a person's judgement.** The tool makes
-  errors, and a raw rate counts them. MethodTrace therefore combines its
-  output on the whole corpus with a person's judgements on a random
-  sample of the same papers: prediction-powered inference (PPI++,
-  `map --reference`) for rates, group differences and co-occurrence, and
-  input for design-based supervised learning (DSL, `map --dsl`) for
-  regressions. Both measure the tool's error on that sample and correct
-  for it, without assuming that the accuracy found on other papers holds
-  here. Rogan-Gladen correction from a separate evaluation sample
-  (`map --accuracy`) is there for when no random sample of the mapped
-  papers can be judged. Any correction is for summaries over many papers;
-  it does not make the result of a single paper any better.
-- **Rules, not an LLM.** The rules find only wording that someone wrote
-  a pattern for; they miss unusual wording and do not understand context,
-  where an LLM may do better. MethodTrace has not been compared with LLMs
-  yet, so nothing is claimed about which is more accurate. What rules
-  give: the same output on every run for a given `tool_version` and
-  `profile_version` (and, for PDFs, the same pypdfium2 and pypdf
-  releases); patterns that can be read (in the YAML files and the rule
-  book) when a result needs explaining; and a run on an ordinary computer
-  without a GPU or an API, at about 0.4 seconds per PDF (300 papers of 11
-  pages on average, one core of a 2.1 GHz server; `--jobs` uses more
-  cores), with no text sent elsewhere.
+
+## What it does not do
+
+- **Judge quality or value.** Whether an item is reported says nothing
+  about how good a study is.
+- **Read closely in place of a person.** The evidence sentences are a
+  starting point for reading.
+- **Contain an LLM.** Rules miss unusual wording and do not understand
+  context, where an LLM may do better; the two have not been compared.
+  The answers of an LLM can be used with it (next section).
+- **Contain OCR.** Scanned PDFs, and text in pictures, are not read.
+
+It is also not made for papers without the usual sections (essays,
+commentaries, books): their parts are guessed badly.
+
+## Use it with other tools
+
+- **An LLM or another classifier, for items that rules find badly.**
+  `methodtrace parse` cuts out the Methods or the tables; the other tool
+  judges them; its answers go to `methodtrace map`, which corrects them with
+  a judged random sample just as it does for the rules. Any CSV with
+  `paper_id` and columns of 1 / 0, or of scores from 0 to 1, will do:
+  [docs/parsed_papers.md](https://github.com/jdaeyun/method-trace/blob/main/docs/parsed_papers.md).
+- **R.** `map --dsl` writes the input for regressions with the `dsl`
+  package (design-based supervised learning).
+- **Spreadsheets and your own programs.** All results are CSV files, the
+  evidence is also there as JSON (`export --out`), and the reference
+  standard is an Excel workbook.
+- **OpenAlex and PubMed Central.** Scripts draw a random sample of papers
+  and download them: [docs/corpus.md](https://github.com/jdaeyun/method-trace/blob/main/docs/corpus.md).
+
+## How it reads a PDF
+
+A PDF stores characters and their places on the page; most do not say what
+is a heading, a paragraph or a table. MethodTrace works this out in steps,
+by rules only (no machine learning):
+
+1. **Characters.** pdfium gives each character with its position, size and
+   font. Signs that some fonts store wrongly (minus, ±, ≥, μ) are found by
+   the name or the shape of the glyph.
+2. **The paper's own look.** The size and font of most of the text are
+   those of the running text of this paper. Other text is judged against
+   them, not against a template of the journal.
+3. **Headings and parts.** Lines that stand out by font, size, space or
+   number are headings. Common names ("Methods", "Patients and methods")
+   and the order of the sections give the part of each sentence.
+4. **Tables and figures.** A caption, lines drawn on the page, and gaps
+   mark off the area, which is taken out of the running text. Gaps shared
+   by many lines give the columns, and distances and drawn lines the rows.
+   What the cells hold (words, values, "95% CI") helps to tell headings
+   and row labels.
+5. **Checks.** Notes say when little text was found, letters are garbled, or
+   a table could not be rebuilt.
+
+The rules were written by comparing the PDF and the XML of the same
+papers, and measured on others. All of them, with what was tried and left
+out: [docs/architecture/pdf.md](https://github.com/jdaeyun/method-trace/blob/main/docs/architecture/pdf.md).
+How the result compares with GROBID and Docling, and when to use those:
+[docs/pdf_tools.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_tools.md).
 
 ## Install
 
@@ -117,6 +142,7 @@ it is on main. Running the scripts from the repository, and the tests:
     methodtrace run transparency paper.pdf hits.csv
     methodtrace batch transparency papers/ --out results/
     methodtrace export results/ --html review.html
+    methodtrace parse papers/ --out parsed/ --parts methods,tables --format md
     methodtrace map results/paper_item_table.csv --out map/
     methodtrace rulebook transparency --out rulebook.md
     methodtrace phrase "free cod*" --try "Free codes were made."
@@ -242,9 +268,9 @@ as phrases; rules with context, look-behinds or versions stay regular
 expressions. A rule rewritten as phrases is a change to the rules,
 checked like any other.
 
-## What it can do now
+## What the reader and the matcher do in detail
 
-What the reader and the matcher try to do; each step can go wrong, and
+What they try to do; each step can go wrong, and
 how often has not been measured on new papers. The examples of words (tools,
 stages, checking) come from the thematic synthesis profile, which uses
 most of these options.
@@ -290,9 +316,7 @@ most of these options.
   and item, whether the tool found the item (1 / 0), with the evidence
   sentences in a long table next to it
 
-Not yet: OCR in the tool (scanned PDFs, figures and table images;
-`corpus/media_text.py` reads them for checking only), reliable section
-detection. The paper x item table says what the tool found; which items
+The paper x item table says what the tool found; which items
 can be counted as "reported" without a person's check depends on each
 item's measured error, which has not been measured on new papers yet.
 
@@ -651,6 +675,23 @@ described in `src/export_json.py`; other programs can read it too. Both
 files hold sentences from the papers: share them only as the papers'
 licences allow.
 
+### The text of the papers for other programs
+
+    methodtrace parse paper.pdf --out paper.json
+    methodtrace parse papers/ --out parsed/ --parts methods,tables --format md --jobs 4
+
+`parse` writes the text of each paper by part and section, with its
+tables, as JSON or as Markdown (from version 0.5.0). It needs no profile
+and judges nothing.
+Every sentence has an id (`s41`), so that a program can check whether the
+evidence that an LLM gives is in the paper. A paper without a Methods part
+is named on the screen, and its file says so (`methods_found`), instead of
+an empty text that looks like "nothing reported". The output is the text
+of the papers: whether you may share it or send it to a service depends on
+the licence of each paper. The fields, and how to use the answers of an
+LLM or another tool:
+[docs/parsed_papers.md](https://github.com/jdaeyun/method-trace/blob/main/docs/parsed_papers.md).
+
 ### The map: rates, corrections and co-occurrence
 
 Make the map from a paper x item table: reporting rates (overall and by
@@ -660,6 +701,29 @@ items are reported together (the formulas and their assumptions:
 
     methodtrace map results/paper_item_table.csv --out map/ \
         --reference judged_sample.csv --papers papers_info.csv --by year
+
+The table does not have to come from `methodtrace batch`. Any CSV with a
+column `paper_id` and one column of 1 / 0 per item will do, so the answers
+of an LLM or another tool can go to `methodtrace map` as they are. For
+example `llm.csv` has a row for every paper, and `judged.csv` has a
+person's answers for a random sample of them:
+
+    llm.csv                        judged.csv
+
+    paper_id,two_coders            paper_id,two_coders
+    smith2021,1                    smith2021,1
+    lopez2022,0                    lopez2022,1
+    chen2020,1
+    ...                            ...
+
+    methodtrace map llm.csv --reference judged.csv --out map/
+
+An empty cell means no answer: the paper is left out for that item. In
+place of 1 / 0 a column may hold scores from 0 to 1, such as an LLM's
+probability of "yes" or the share of "yes" in five runs; `--reference` then
+often gives narrower intervals than with 1 / 0. The person's values stay
+1 / 0. More on this, and the conditions:
+[docs/parsed_papers.md](https://github.com/jdaeyun/method-trace/blob/main/docs/parsed_papers.md).
 
 Five ways to get a rate, from the least to the most input:
 
@@ -727,9 +791,9 @@ Which one to report:
 - **DSL** (`--dsl`): for regressions (a rate by year, by journal ...) on
   the same kind of judged sample; fit them in R with the `dsl` package.
 
-- `--reference`: reference values (1 / 0) of a random sample of the
-  papers in the table, from `methodtrace compare ... --reference-table
-  REFERENCE.csv`. Never give tuning papers or papers chosen by hand: the
+- `--reference`: a person's values (1 / 0) for a random sample of the
+  papers in the table: a CSV with `paper_id` and the same item columns, by
+  hand or from `methodtrace compare ... --reference-table REFERENCE.csv`. Never give tuning papers or papers chosen by hand: the
   tool agrees with tuning papers too well, and its error would be
   hidden.
 - `--accuracy`: the output of `methodtrace compare --results` on an

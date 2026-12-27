@@ -7,6 +7,34 @@ versions.
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-27
+
+The largest changes since 0.3.0, with what to change in your own work:
+
+- Tables of PDFs are read by many new rules: which lines belong to the
+  table, its columns and rows, and which columns a heading stands over. The
+  same PDF can give other rows in `tables.csv`, and other headings and row
+  labels beside a hit in a table.
+- Tables of XML files: labels that the file writes as indented, and headers
+  that it does not mark, are now found.
+- Text of PDFs: fewer lines are taken for headings, more signs and garbled
+  letters are read, and letters nobody sees (white ones, for example) are
+  left out. The words, parts and sections of a paper can differ from 0.3.0.
+- The columns of the output files, the options and the rules of the profiles
+  are the same. Read the papers of one study with one version.
+- Reading a PDF takes about as long as with 0.3.0: the new rules for tables
+  use up what was saved elsewhere.
+
+How 0.4.0 reads new papers has not been measured yet: docs/pdf_vs_xml.md
+and docs/pdf_tools.md give the results of 0.3.0. Accuracy of the judgements
+on new papers has not been measured either.
+
+The code on the main branch after 25 December 2026 still called itself
+0.3.0, although it was not the release. Output made with it cannot be told
+from that of 0.3.0 by `tool_version`; make it again with 0.4.0.
+
+All changes:
+
 - PDF reading: fewer lines are taken for headings that are none. An ORCID,
   web or e-mail address, the dates of the paper ("Received 12 December
   2022"), an entry of a list of abbreviations, and the title, authors and
@@ -149,8 +177,8 @@ versions.
   the labels is no column in tagged PDFs either. (December 2026)
 - PDF reading: white letters with an outline in a colour are read.
   (December 2026)
-- Fixed: `supplements.pdf_paragraphs` failed in the installed package (not
-  in a release so far), and `table_grid.build` with rules given by their
+- Fixed: `supplements.pdf_paragraphs` failed in the installed package (in
+  no release), and `table_grid.build` with rules given by their
   heights only. (December 2026)
 - PDF reading takes about 3% less time, with the same output: the marks of
   tagged PDFs and the drawings of a page are read with fewer calls.

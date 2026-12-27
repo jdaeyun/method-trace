@@ -141,7 +141,9 @@ faster; that was not measured.
   random before any other tool had read them
   ([papers.txt](pdf_tools/papers.txt)). No rule of MethodTrace was
   written on them.
-- MethodTrace 0.3.0 (pypdfium2 5.16.0), GROBID 0.9.1 (official image with
+- MethodTrace 0.3.0 (release 0.4.0, which changed the reading of headings
+  and tables, has not been measured here; pypdfium2 5.16.0),
+  GROBID 0.9.1 (official image with
   the CRF models, `processFulltextDocument`, no lookup of references
   online), Docling 2.159.2 (default layout and table models, OCR off, CPU),
   plain text with pypdfium2 5.16.0. All read all 200 papers without an

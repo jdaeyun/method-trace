@@ -12,7 +12,7 @@ draft profiles for method-specific reporting are on hold. The rules are
 patterns in YAML files, so you can read, cite and change them without
 changing the code.
 
-> **Status (release 0.3.0): experimental. Performance on new papers has
+> **Status (release 0.4.0): experimental. Performance on new papers has
 > not been measured yet.** Until the accuracy is measured on new papers,
 > a person must check every result, the 1 / 0 judgements of `batch`
 > included, against the evidence sentences. "No hit" does not mean "not
@@ -61,11 +61,13 @@ changing the code.
   (headings by font, run-in headings, tables, figures, margin notes) were
   written by comparing the two on the same papers
   (`evaluation/structure_vs_xml.py`). On 2000 other research articles,
-  drawn at random after release 0.3.0, 99% of the running text was found,
-  95% of the words were in the same part, and 93% of the table cells had
-  the same text, but only 69% also the same column heading and row label
+  drawn at random and read with release 0.3.0, 99% of the running text
+  was found, 95% of the words were in the same part, and 93% of the table
+  cells had the same text, but only 69% also the same column heading and
+  row label
   ([docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)).
-  Use the XML when there is one.
+  Release 0.4.0 changed how headings and tables are read; it has not been
+  measured on these papers. Use the XML when there is one.
 - **An imperfect stand-in for a person's judgement.** The tool makes
   errors, and a raw rate counts them. MethodTrace therefore combines its
   output on the whole corpus with a person's judgements on a random

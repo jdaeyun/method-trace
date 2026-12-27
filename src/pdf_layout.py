@@ -980,6 +980,35 @@ def table_letters(table, line, body):
     return sum(same_size(ln.size, line.size) for ln in table) > len(table) / 2
 
 
+HEADING_LINES = 3       # a heading over the running text has at most so many lines
+HEADING_OVER = 0.8      # x the text height: the least space over it, under the table
+
+
+def heading_over_text(table, text, body):
+    """How many of the last lines of a table are the heading of the running
+    text that starts right under them: lines in one piece (a number may
+    stand apart) and one font, neither the text's nor that of the line
+    before them, or larger than both, with space over the first one (or it
+    is the first of its column), which starts with a capital letter or a
+    number."""
+    for n in range(1, min(HEADING_LINES, len(table) - 2) + 1):
+        heading, before = table[-n:], table[-n - 1]
+        first, last = heading[0], heading[-1]
+        if last.font != first.font or not same_size(last.size, first.size):
+            return 0
+        if first.top <= before.top and before.bottom - first.top < HEADING_OVER * first.size:
+            continue
+        larger = first.size > 1.1 * max(text.size, before.size)
+        apart = (first.font and first.font not in (text.font, before.font) or larger)
+        return n if (apart and first.size >= 0.8 * body
+                     and not any(ln.blocks > 1 + bool(SECTION_NUMBER.match(ln.text)) for ln in heading)
+                     and (first.text[:1].isupper() or first.text[:1].isdigit())
+                     and re.search(r"[^\W\d_]{4}", first.text) and not re.search(r"[.,;:]$", last.text)
+                     and last.bottom - text.top <= 2 * last.size
+                     and abs(first.left - text.left) <= 3 * last.size) else 0
+    return 0
+
+
 LETTERS_GAP = 1.5   # x the text height: long lines in a table's letters follow each other closer
 
 
@@ -2476,6 +2505,10 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 if (not sideways and text_resumes(up, j, body)
                         and not same_tagged_table(fl["table_lines"], ln, tag_ids)):
                     if not table_letters(fl["table_lines"], ln, body) or apart(fl["table_lines"], ln):
+                        for _ in range(heading_over_text(fl["table_lines"], ln, body)):
+                            # the heading of the text that starts here is no row of the table
+                            fl["lines"].pop()
+                            taken.discard(lines.index(fl["table_lines"].pop(), end))
                         break
                     long_lines = True   # in the table's letters: rows of text, or notes
                 fl["lines"].append(ln.text)

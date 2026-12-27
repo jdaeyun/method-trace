@@ -134,7 +134,7 @@ class Line:
         usual = 0 if table else min(g for g, _, _ in gaps)
         breaks = [(k, before) for g, k, before in gaps
                   if (g > gap * size and g > 2.5 * usual) or g > WIDE_GAP * size]
-        if BULLET.match(self.text) and breaks:
+        if breaks and breaks[0][1] == first and BULLET.match(self.text):
             breaks = breaks[1:]  # the gap after a bullet does not split the line
         spans, start = [], first
         for k, before in breaks:
@@ -1179,10 +1179,21 @@ def split_notes(lines, rules):
     return [ln for ln in lines if id(ln) not in ids], notes
 
 
-def table_cells(lines, page_rules, textpage=None, page_fills=()):
+def words(chars):
+    """[(text, left, right)] of the words among the characters of a line."""
+    out = []
+    for blank, group in groupby(chars, key=lambda c: c[0].isspace()):
+        if not blank:
+            group = list(group)
+            out.append(("".join(c[0] for c in group), min(c[1] for c in group), max(c[3] for c in group)))
+    return out
+
+
+def table_cells(lines, page_rules, textpage=None, page_fills=(), close=True):
     """Rows and columns of a table from its lines (table_grid). A table
     whose lines run up or down the page (a landscape table) is turned
-    first, with its rules."""
+    first, with its rules. close: look for columns set close to each other
+    too (table_grid.cut_at_wide_spaces); not to tell whether lines are a table."""
     try:
         from .table_grid import build
     except ImportError:
@@ -1214,6 +1225,8 @@ def table_cells(lines, page_rules, textpage=None, page_fills=()):
         frags = ln.fragments(TABLE_GAP, table=True)
         for (t, l, b, r, tp), (a, z) in zip(frags, ln.block_spans(TABLE_GAP, True)):
             piece = dict(text=t, left=l, bottom=b, right=r, top=tp)
+            if close:
+                piece["words"] = words(ln.chars[a:z + 1])
             if textpage is not None:
                 letters = [c for c in ln.chars[a:z + 1] if c[0].isalnum() and c[5] >= 0]
                 if letters:
@@ -1659,7 +1672,7 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
                     and refs < RULED_REFERENCES * len(ks)
                     and not any(BOX_START.match(lines[k].text) or ABSTRACT_LINE.match(lines[k].text)
                                 or is_statement(lines[k].text) for k in ks)):
-                cells = table_cells([lines[k] for k in ks], page_rules, textpage, page_fills)
+                cells = table_cells([lines[k] for k in ks], page_rules, textpage, page_fills, close=False)
                 cols = sorted({c["col"] for c in cells})
                 body_rows = {c["row"] for c in cells if c["role"] == "body"}
 
@@ -1670,8 +1683,7 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
                 if len(cols) >= 2 and len(body_rows) >= 2 and not text_columns:
                     if any(part_heading_line(lines[k], body) for k in ks):
                         ks = [k for k in ks if not part_heading_line(lines[k], body)]
-                        cells = table_cells([lines[k] for k in ks], page_rules, textpage, page_fills)
-                    out.append((ks, cells))
+                    out.append((ks, table_cells([lines[k] for k in ks], page_rules, textpage, page_fills)))
         i = max(j, i + 1)
     return out
 
@@ -1693,6 +1705,12 @@ def is_grid(cells):
     """Whether cells are a table: two rows and two columns or more."""
     return (len({c["row"] for c in cells if c["role"] != "note"}) >= 2
             and len({c["col"] for c in cells}) >= 2)
+
+
+def block_grid(lines, *page):
+    """The cells of lines that may be a table (page: as in table_cells), or
+    []. Close columns alone do not make a table: a list has them, too."""
+    return table_cells(lines, *page) if is_grid(table_cells(lines, *page, close=False)) else []
 
 
 def release_lines(lines, tables, taken):
@@ -2139,7 +2157,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 above = within_rules(lines, above, fl, taken - held, body, repeated,
                                      joined_rules(page_rules))
                 if (above and are_cells([lines[i] for i in above])
-                        and is_grid(table_cells([lines[i] for i in above], page_rules, textpage, page_fills))):
+                        and block_grid([lines[i] for i in above], page_rules, textpage, page_fills)):
                     taken -= held
                     taken.update(above)
                     fl["table_lines"] = [lines[i] for i in above]
@@ -2160,14 +2178,14 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             grid = table_cells(table_lines, page_rules, textpage, page_fills)
             if not is_grid(grid):
                 below = small_block(lines, fl["bottom"], taken, body, repeated, is_heading_text)
-                cells = table_cells([lines[k] for k in below], page_rules, textpage, page_fills)
+                cells = block_grid([lines[k] for k in below], page_rules, textpage, page_fills)
                 if is_grid(cells):
                     table_lines, grid = table_lines + [lines[k] for k in below], cells
                     fl["lines"] += [lines[k].text for k in below]
                     taken.update(below)
             if not is_grid(grid):
                 above = lines_above(lines, fl, taken, body, repeated, is_heading_text)
-                cells = table_cells([lines[k] for k in above], page_rules, textpage, page_fills)
+                cells = block_grid([lines[k] for k in above], page_rules, textpage, page_fills)
                 if is_grid(cells):
                     table_lines, grid = [lines[k] for k in above], cells
                     fl["lines"] = [ln.text for ln in table_lines] + fl["lines"]
@@ -2175,7 +2193,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             if not is_grid(grid):
                 block = sideways_block(lines, up, fl["at"], taken, repeated)
                 own = [ln for ln in table_lines if not CONTINUES.fullmatch(ln.text.strip())]
-                cells = table_cells(own + [lines[k] for k in block], page_rules, textpage, page_fills)
+                cells = block_grid(own + [lines[k] for k in block], page_rules, textpage, page_fills)
                 if block and is_grid(cells):
                     table_lines, grid = own + [lines[k] for k in block], cells
                     fl["lines"] += [lines[k].text for k in block]
@@ -2231,8 +2249,8 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
             taken.update(ks)
         if to_page_end and not any(f.get("page_top") for f in floats):
             ks = small_block(lines, float("inf"), taken, body, repeated, is_heading_text)
-            cells = table_cells([lines[k] for k in ks], page_rules, textpage, page_fills)
-            if ks and is_grid(cells):
+            cells = block_grid([lines[k] for k in ks], page_rules, textpage, page_fills)
+            if is_grid(cells):
                 if tagged:
                     read_tags()
                     cells = (cells_from_tags([lines[k] for k in ks], tags, mcid_of, cells)

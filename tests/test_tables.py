@@ -2280,5 +2280,213 @@ _alone = [[_piece("A long name of a town", 0, 90)] for _ in range(8)]
 check("... but lines with one piece in it do",
       split_columns([(0, 100), (120, 160)], _pairs + _alone, 10.0) == [(0, 100), (120, 160)])
 
+# Columns set close to each other: one piece with a wide space (half a text height) in each line
+from table_grid import cut_at_wide_spaces, half_lines, rows_between_rules  # noqa: E402
+
+
+def worded(x, y, *words, size=8.0, char=4.0):
+    """A piece of (space before the word, word), about char points a letter."""
+    out, right = [], x
+    for space, word in words:
+        out.append((word, right + space, right + space + char * len(word)))
+        right = out[-1][2]
+    return dict(text=" ".join(w[0] for w in out), left=out[0][1], bottom=y, right=right, top=y + size, words=out)
+
+
+def body_texts(cells):
+    rows = {}
+    for c in cells:
+        if c["role"] == "body":
+            rows.setdefault(c["row"], []).append(c["text"])
+    return list(rows.values())
+
+
+def close_table(*pairs, gap=4.0, more=()):
+    """A name of two words, and two texts with a gap between them, in each line."""
+    out = [worded(50, 700, (0, "Name"), (1.8, "here")), worded(200, 700, (0, "First"), (gap, "Other"))]
+    for k, (a, b) in enumerate(pairs):
+        out += [worded(50, 686 - 10 * k, (0, f"Town{k}"), (1.8, "north")), worded(200, 686 - 10 * k, (0, a), (gap, b))]
+    return build(out + list(more), rules=[(697, 1.0)])
+
+
+_values = [("0.050", "0.567"), ("0.121", "0.834"), ("0.348", "0.912"), ("0.777", "0.101")]
+_got = body_texts(close_table(*_values))
+check("two columns set close to each other are two", _got == [[f"Town{k} north", a, b] for k, (a, b) in enumerate(_values)], _got)
+_three = [worded(50, 700, (0, "Town"), (1.8, "name")), worded(200, 700, (0, "First"), (4, "Other"), (4, "Third"))]
+for _k, (_a, _b) in enumerate(_values):
+    _three += [worded(50, 686 - 10 * _k, (0, f"Town{_k}"), (1.8, "north")), worded(200, 686 - 10 * _k, (0, _a), (4, _b), (4, f"0.99{_k}"))]
+_got = body_texts(build(_three, rules=[(697, 1.0)]))
+check("... and three are three", _got == [[f"Town{k} north", a, b, f"0.99{k}"] for k, (a, b) in enumerate(_values)], _got)
+_got = body_texts(close_table(*_values, gap=1.8))
+check("... not with the space that all words have between them",
+      _got == [[f"Town{k} north", f"{a} {b}"] for k, (a, b) in enumerate(_values)], _got)
+_shares = [("41", "(8.2%)"), ("52", "(9.3%)"), ("63", "(7.4%)"), ("74", "(6.5%)")]
+_got = body_texts(close_table(*_shares))
+check("... nor a number and its share in brackets",
+      _got == [[f"Town{k} north", f"{a} {b}"] for k, (a, b) in enumerate(_shares)], _got)
+_open = [("n =", "41"), ("n =", "52"), ("n =", "63"), ("n =", "74")]
+_got = body_texts(close_table(*_open))
+check("... nor a sign and its value",
+      _got == [[f"Town{k} north", f"{a} {b}"] for k, (a, b) in enumerate(_open)], _got)
+_got = body_texts(close_table(*_values[:1]))
+check("... nor from two lines", _got == [["Town0 north", "0.050 0.567"]], _got)
+_marks = [("1.", "Abstract"), ("2.", "Aims"), ("3.", "Methods"), ("4.", "Results")]
+_got = body_texts(close_table(*_marks))
+check("... nor the number of a list and its text",
+      _got == [[f"Town{k} north", f"{a} {b}"] for k, (a, b) in enumerate(_marks)], _got)
+_long = [worded(200, 686 - 10 * k, (0, "words"), (1.8, "of"), (1.8, "one"), (1.8, "text")) for k in range(4, 34)]
+_got = body_texts(close_table(*_values[:3], more=_long))
+check("... nor from few of the lines", ["0.050 0.567"] == [c for row in _got for c in row if "0.050" in c], _got)
+
+_apart = [worded(50, 700, (0, "Name")), worded(150, 700, (0, "First")), worded(190, 700, (0, "Other"))]
+for _k, (_a, _b) in enumerate(_values):
+    _apart += [worded(50, 686 - 10 * _k, (0, "Town")), worded(150, 686 - 10 * _k, (0, _a)), worded(190, 686 - 10 * _k, (0, _b))]
+_apart += [worded(50, 646, (0, "Town")), worded(150, 646, (0, "11.050"), (3.2, "11.567")),
+           worded(50, 636, (0, "Town")), worded(150, 636, (0, "both"), (1.8, "the"), (1.8, "same"), (1.8, "here"))]
+_got = body_texts(build(_apart, rules=[(697, 1.0)]))
+check("a piece that lies over two columns is cut at its wide space between them",
+      _got[4] == ["Town", "11.050", "11.567"], _got)
+check("... and stays whole without one", _got[5] == ["Town", "both the same here"], _got)
+
+_got = body_texts(build(_apart + [worded(50, 626, (0, "The"), (4, "hall")), worded(150, 626, (0, "11.050")), worded(190, 626, (0, "11.567"))],
+                        rules=[(697, 1.0)]))
+check("... and so does a wide space inside one column", _got[6] == ["The hall", "11.050", "11.567"], _got)
+
+
+# A heading over two columns closes the gap between them: the rows below show it
+def _under_heading(rows, heads=2, words=True):
+    out = [worded(50, 700 - 9 * k, (0, a), (1.8, "name")) for k, a in enumerate(["Town", "full"][:heads])]
+    out += [worded(180, 700 - 9 * k, (0, a), (1.8, "and"), (1.8, "share")) for k, a in enumerate(["Cost", "year"][:heads])]
+    out += [worded(320, 700 - 9 * k, (0, a)) for k, a in enumerate(["Total", "count"][:heads])]
+    for k in range(rows):
+        y = 676 - 12 * k
+        out += [worded(50, y, (0, f"Town{k}")), worded(190, y, (0, f"{k}1.5")), worded(209.6, y, (0, f"{k}2.5")), worded(320, y, (0, f"{k}7"))]
+    return [p if words else {k: v for k, v in p.items() if k != "words"} for p in out]
+
+
+_got = body_texts(build(_under_heading(4), rules=[(688, 1.0)]))
+check("the rows below the header show two columns under one heading", _got == [[f"Town{k}", f"{k}1.5", f"{k}2.5", f"{k}7"] for k in range(4)], _got)
+_pairs = [p for p in _under_heading(4) if p["left"] < 300]
+_pairs += [dict(p, left=p["left"] + 120, right=p["right"] + 120, words=[(w, a + 120, b + 120) for w, a, b in p["words"]]) for p in _pairs if p["left"] > 100]
+_got = body_texts(build(_pairs, rules=[(688, 1.0)]))
+check("... but not two such headings: rows of text have chance gaps too", _got == [[f"Town{k}"] + [f"{k}1.5 {k}2.5"] * 2 for k in range(4)], _got)
+_got = body_texts(build(_under_heading(2), rules=[(688, 1.0)]))
+check("... not two rows", _got == [[f"Town{k}", f"{k}1.5 {k}2.5", f"{k}7"] for k in range(2)], _got)
+_got = body_texts(build(_under_heading(4, words=False), rules=[(688, 1.0)]))
+check("... nor to tell whether lines are a table", _got == [[f"Town{k}", f"{k}1.5 {k}2.5", f"{k}7"] for k in range(4)], _got)
+
+_lines_cut = [worded(50, 700 - 10 * k, (0, "Town"), (4, "hall")) for k in range(4)] + [worded(150, 700 - 10 * k, (0, "12")) for k in range(4)]
+_got = cut_at_wide_spaces(_lines_cut, [(50, 66), (90, 110), (150, 158)], 8.0)[1]
+check("columns that were found are not lost when the cut pieces show fewer", _got == [(50, 66), (90, 110), (150, 158)], _got)
+
+# A bullet before a label: the gap after it is no gap between cells, the next one is
+from pdf_layout import Line  # noqa: E402
+
+
+def _set(*parts):
+    """A line of (left, text), 5 points a letter, 10 high."""
+    chars = [(ch, x + 5 * k, 700.0, x + 5 * k + 5, 710.0, 0) for x, text in parts for k, ch in enumerate(text)]
+    return Line(chars)
+
+
+_got = [f[0] for f in _set((50, "\u2022 "), (60, "Male"), (200, "41.3")).fragments(0.6, table=True)]
+check("a line with a bullet is cut at the gap between its cells", _got == ["\u2022 Male", "41.3"], _got)
+_got = [f[0] for f in _set((50, "\u2022 "), (70, "Male"), (200, "41.3")).fragments(0.6, table=True)]
+check("... not at the wide gap after the bullet", _got == ["\u2022 Male", "41.3"], _got)
+
+# Rows and the rules between them
+_cols = [(50, 100), (150, 200), (250, 300)]
+_two = [piece("Alpha", 50, 700), piece("one", 150, 700), piece("Beta", 50, 688), piece("two", 150, 688)]
+
+
+def _texts(rows):
+    return [[p["text"] for p in row] for row in rows]
+
+
+_got = _texts(rows_between_rules([_two], _cols, [(698, 1.0)], 8.0))
+check("a rule between two lines with cells in several columns ends a row", _got == [["Alpha", "one"], ["Beta", "two"]], _got)
+_got = _texts(rows_between_rules([_two], _cols, [(698, 0.2)], 8.0))
+check("... not a short one", _got == [["Alpha", "one", "Beta", "two"]], _got)
+_got = _texts(rows_between_rules([_two[:3]], _cols, [(698, 1.0)], 8.0))
+check("... nor one over a line with one cell", _got == [["Alpha", "one", "Beta"]], _got)
+_got = _texts(rows_between_rules([_two], _cols, [(720, 1.0), (680, 1.0)], 8.0))
+check("... nor one over or under both lines", _got == [["Alpha", "one", "Beta", "two"]], _got)
+
+_ruled = [piece("Name", 50, 716), piece("Text", 150, 716), piece("Note", 250, 716), piece("some words", 150, 700),
+          piece("other words", 250, 700), piece("and more", 150, 690), piece("and last", 250, 690)]
+_got = body_texts(build(_ruled, rules=[(712, 1.0), (698.5, 0.7)]))
+check("... also in the table: two rows by the rule", _got == [["some words", "other words"], ["and more", "and last"]], _got)
+_got = body_texts(build(_ruled, rules=[(712, 1.0)]))
+check("... and one row without it", _got == [["some words and more", "other words and last"]], _got)
+
+# Cells of two lines beside a cell of one line, all centred: lines half a line apart
+_half = [[piece("Median (1st;", 150, 700)], [piece("Total", 50, 695.4), piece("3.2", 250, 695.4)], [piece("3rd quartile)", 150, 690.8)]]
+_got = _texts(half_lines(_half, _cols, 8.0))
+check("lines half a line apart in other columns are one row", _got == [["Median (1st;", "Total", "3.2", "3rd quartile)"]], _got)
+_got = _texts(half_lines([[dict(p, bottom=p["bottom"] * 2, top=p["top"] * 2) for p in row] for row in _half], _cols, 8.0))
+check("... not a line apart", _got == [["Median (1st;"], ["Total", "3.2"], ["3rd quartile)"]], _got)
+_got = _texts(half_lines(_half[:2], _cols, 8.0))
+check("... nor two alone: a label beside the first of its rows", _got == [["Median (1st;"], ["Total", "3.2"]], _got)
+_same = [[piece("one", 150, 700)], [piece("Total", 50, 695.4), piece("two", 150, 695.4)], [piece("Rest", 50, 690.8)]]
+_got = _texts(half_lines(_same, _cols, 8.0))
+check("... nor lines over each other in a column", _got == [["one"], ["Total", "two"], ["Rest"]], _got)
+_values = [[piece("12.1", 150, 700), piece("13.1", 250, 700)], [piece("Total", 50, 695.4)], [piece("14.1", 150, 690.8), piece("15.1", 250, 690.8)]]
+_got = _texts(half_lines(_values, _cols, 8.0))
+check("... nor values over values: two rows and a label between them", _got == [["12.1", "13.1"], ["Total"], ["14.1", "15.1"]], _got)
+
+_centred = [piece(text, x, 716) for text, x in (("Name", 50), ("Kind", 150), ("Score", 250), ("Other", 350), ("Range", 450))]
+for _k in range(4):
+    _y = 700 - 18 * _k
+    _centred += [piece("Median (1st;", 150, _y), piece("3.4 (3.2;", 450, _y), piece(f"Total{_k}", 50, _y - 4.6), piece(f"3.{_k}", 250, _y - 4.6),
+                 piece(f"4.{_k}", 350, _y - 4.6), piece("3rd quartile)", 150, _y - 9.2), piece("3.7)", 450, _y - 9.2)]
+_got = body_texts(build(_centred, rules=[(712, 1.0)]))
+check("... also in the table: one row for each name", _got == [
+    [f"Total{k}", "Median (1st; 3rd quartile)", f"3.{k}", f"4.{k}", "3.4 (3.2; 3.7)"] for k in range(4)], _got)
+
+# In a PDF: a gap of 5.5 points between numbers of 25 points, letters 10 high
+def _near(top, name="Town"):
+    out = [("text", 72, top, 10, f"{name} here"), ("text", 200, top, 10, "First"), ("rect", 72, top - 4, 300, 0)]
+    for k, (a, b) in enumerate([("0.050", "0.567"), ("0.121", "0.834"), ("0.348", "0.912"), ("0.777", "0.101")]):
+        out += [("text", 72, top - 16 - 12 * k, 10, f"{name} {k} north"), ("text", 200, top - 16 - 12 * k, 10, a),
+                ("text", 230.5, top - 16 - 12 * k, 10, b)]
+    return out + [("rect", 72, top + 11, 300, 0), ("rect", 72, top - 58, 300, 0)]
+
+
+def _columns(items, **reading):
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "t.pdf", [PROSE, items + _prose])
+        out = []
+        extract_sentences(Path(tmp) / "t.pdf", tables=out, pdf_reading=reading)
+    return [[c["text"] for c in f["cells"] if c["row"] == 2] for f in out]
+
+
+_got = _columns([("text", 72, 720, 10, "Table 1. Shares of the towns")] + _near(700))
+check("close columns are found in the table of a PDF", _got == [["Town 0 north", "0.050", "0.567"]], _got)
+_alone = [item for k, a in enumerate(["0.05", "0.12", "0.34", "0.77", "0.81"])
+          for item in (("text", 72, 700 - 12 * k, 10, a), ("text", 97, 700 - 12 * k, 10, "of the town"))]
+_got = _columns(_alone + [("rect", 72, 711, 300, 0), ("rect", 72, 646, 300, 0)], captionless_tables=True)
+check("... but lines between rules are no table by close columns alone", _got == [], _got)
+
+
+def _next_page(gap):
+    """A page that ends with Table 1, and lines in small letters at the top
+    of the next: a number, gap points, and words."""
+    top = [item for k, a in enumerate(["0.05", "0.12", "0.34", "0.77", "0.81"])
+           for item in (("text", 72, 720 - 10 * k, 7, a), ("text", 72 + 14 + gap, 720 - 10 * k, 7, f"of town {k} here"))]
+    first = [("text", 72, 160, 8, "Table 1. Shares of the towns"), ("rect", 72, 152, 300, 0), ("rect", 72, 112, 300, 0)]
+    for k in range(3):
+        first += [("text", 72, 140 - 11 * k, 8, f"Town {k}"), ("text", 200, 140 - 11 * k, 8, f"{k}.5")]
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "t.pdf", [PROSE, _prose + first, top + _prose])
+        out = []
+        extract_sentences(Path(tmp) / "t.pdf", tables=out, pdf_reading={"captionless_tables": True})
+    return [f["page"] for f in out]
+
+
+_got = _next_page(20)
+check("small lines in columns at the top of the next page are a table", _got == [2, 3], _got)
+_got = _next_page(4)
+check("... not by close columns alone: a list with numbers", _got == [2], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

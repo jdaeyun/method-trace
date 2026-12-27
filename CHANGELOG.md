@@ -66,6 +66,12 @@ versions.
   margin and the columns of a table's pieces are found with less work.
   Each step of the tables was taken out in turn and put in another order:
   the order stays as it was. (December 2026)
+- PDF tables: columns set close to each other ("0.050 0.567") are read as
+  two, by the spaces that are wider than those between words, and so are
+  two columns whose gap is closed by a heading over both. A label with a
+  bullet no longer swallows the cell after it. A rule between two lines
+  with cells in several columns ends a row, and cells of two lines beside
+  cells of one line, all centred, are one row. (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is

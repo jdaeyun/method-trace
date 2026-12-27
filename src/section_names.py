@@ -59,6 +59,7 @@ PARTS = [
                     r"(availability|sharing)(\s+statements?)?|"
                     r"grant\s+(information|support)|footnotes\s+and\s+disclosures|"
                     # after the reference list (MDPI, Springer Nature)
+                    r"(provenance\s+and\s+)?peer\s+review(\s+information)?|"
                     r"(disclaimer\s*/\s*)?publisher['’]?s['’]?\s+note|disclaimer|"
                     # v0.38: Cochrane reviews
                     r"differences\s+between\s+protocol\s+and\s+review"),

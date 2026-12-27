@@ -49,9 +49,11 @@ from itertools import groupby
 
 if __package__:
     from .pdf_doc import opened, page_objects
+    from .pdf_signs import BOLD
     from .section_names import common_part
 else:
     from pdf_doc import opened, page_objects
+    from pdf_signs import BOLD
     from section_names import common_part
 
 CAPTION_START = re.compile(
@@ -572,7 +574,7 @@ def split_run_in(textpage, chars, starts=False):
     _WORDS), the letters before it are in one font and the text after it in another
     (the bold heading, then the running text); or the letters before
     the first change of font are a back-matter title without a stop
-    (_back_matter_cut). Only lines whose first and last letters differ
+    (_back_matter_cut), or bold where a paragraph may start (_bold_cut). Only lines whose first and last letters differ
     in font are looked at."""
     letters = [k for k, c in enumerate(chars) if c[0].isalpha() and c[5] >= 0]
     if len(letters) < 2 or not chars[letters[0]][0].isupper():
@@ -582,7 +584,8 @@ def split_run_in(textpage, chars, starts=False):
         return [chars]
     text = "".join(c[0] for c in chars)
     cut = (_stop_cut(textpage, chars, letters, head_font, text, starts)
-           or _back_matter_cut(textpage, chars, letters, head_font, text))
+           or _back_matter_cut(textpage, chars, letters, head_font, text)
+           or (_bold_cut(textpage, chars, letters, head_font, text) if starts else None))
     return [chars[:cut], chars[cut:]] if cut else [chars]
 
 
@@ -625,6 +628,51 @@ def _back_matter_cut(textpage, chars, letters, head_font, text):
     if not head_text or len(head_text) > RUN_IN_CHARS or common_part(head_text) != "back_matter":
         return None
     return change
+
+
+HEAVIER = 100           # of a font's weight (400: regular, 700: bold): so much more is bold beside the text
+# What is bold at the start of a line and is no heading: labels of floats
+# and files, "Trial registration" (a label of the abstract), keywords,
+# dates, addresses of the journal
+NO_RUN_IN = re.compile(
+    r"(?:(?:supplementa\w*\s+|additional\s+)?"
+    r"(?:tab(?:le)?|fig(?:ure)?|box|panel|scheme|file|video|movie|data|dataset|text)\b|S\d|"
+    r"(?:[\w-]+ ){0,3}registration\b|key\s?words|schl\u00fcsselw|article (?:history|info)|received|accepted|revised|published|available|"
+    r"cite|citation|\S+\.(?:org|com))", re.I)
+
+
+def bolder(textpage, a, b):
+    """Whether character a is set bold and character b is not, by the
+    names of their fonts, or else by the weights that the fonts give."""
+    import pypdfium2.raw as raw
+    name_a, name_b = (char_font(textpage, k) or "" for k in (a, b))
+    if BOLD.search(name_a) or BOLD.search(name_b):
+        return not BOLD.search(name_b)
+    a, b = (raw.FPDFText_GetFontWeight(textpage.raw, k) for k in (a, b))
+    return a > 0 and b > 0 and a - b >= HEAVIER
+
+
+def _bold_cut(textpage, chars, letters, head_font, text):
+    """Where a bold heading without a stop ends, or None: "Growth of the
+    seedlings The first leaves ...", "Theorem 2 Let ...". All letters up to
+    the first change of font are bold and none after it is in that font;
+    the text after it starts with a capital or a number. Not a part name
+    ("Results": a label of the abstract) and not a single word in capitals
+    (an entry of a list of abbreviations)."""
+    change = next((k for k in letters if char_font(textpage, chars[k][5]) != head_font), None)
+    if change is None or not bolder(textpage, chars[letters[0]][5], chars[change][5]):
+        return None
+    cut = change
+    while cut and not text[cut - 1].isspace():      # a bracket or a number before the first letter
+        cut -= 1
+    head = text[:cut].strip()
+    if (sum(c.isalpha() for c in head) < 4 or len(head) > LONG_RUN_IN_CHARS or head[-1] in ",;"
+            or re.search(r"[\u2022|\u00b7]|\.(?:org|com)\b", head)       # a line at the edge of the page: "8 | Journal"
+            or head.isupper() and " " not in head or NO_RUN_IN.match(head) or common_part(head.rstrip(".: "))
+            or not re.match(r"[(\[\"'\u2018\u201c]*[A-Z0-9]", text[cut:])
+            or any(char_font(textpage, chars[k][5]) == head_font for k in letters if k > change)):
+        return None
+    return cut
 
 
 def line_angle(textpage, line):
@@ -1170,7 +1218,6 @@ def turn_box(box, angle):
 
 
 BOLD_SHARE = 0.8     # a piece of a table with this share of bold letters is bold
-BOLD_NAME = re.compile(r"bold|black|heavy|semibold|demi", re.I)
 
 
 def char_bold(textpage, index):
@@ -1181,7 +1228,7 @@ def char_bold(textpage, index):
     if weight and weight > 0 and weight != 400:
         return weight >= 600
     name = char_font(textpage, index)
-    return bool(name and BOLD_NAME.search(name))
+    return bool(name and BOLD.search(name))
 
 
 NOTE_SIZE = 0.94     # note lines are at most this share of the table's usual letter size

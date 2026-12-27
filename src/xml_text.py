@@ -563,8 +563,22 @@ class XmlReader:
                 self.block(child, state, fixed_part)
             elif name == "fn":
                 self.footnote(child, state, fixed_part)
+            elif name == "boxed-text":
+                self.box(child, state, fixed_part)
             elif name in CONTAINERS:
                 self.block(child, state, fixed_part)
+
+    def box(self, box, state, fixed_part=False):
+        """A box is running text of the part that it stands in. Its own title
+        ("Box 1 Eligibility criteria", "Key messages") names the section
+        until the box ends."""
+        caption = find(box, "caption")
+        title = find(caption if caption is not None else box, "title")
+        name = " ".join(text_of(el) for el in (find(box, "label"), title) if el is not None).strip()
+        if name:
+            self.add(name, state["part"], name, heading=True)
+        inner = dict(state, section=name or state["section"], top=False)
+        self.block(box, inner, fixed_part)
 
     def footnote(self, fn, state, fixed_part=True):
         """A footnote: the authors' contributions get their own section.
@@ -686,10 +700,17 @@ class XmlReader:
                     self.add(text, "back_matter", label)
 
     def floats_groups(self):
-        """Tables and figures collected at the end of the article."""
+        """Tables, figures and boxes collected at the end of the article.
+        The text of a box has the part "other": its place in the paper is
+        not known."""
         for group in self.root.iter():
-            if local(group.tag) == "floats-group":
-                self.floats(group, "")
+            if local(group.tag) != "floats-group":
+                continue
+            for child in group:
+                if local(child.tag) == "boxed-text":
+                    self.box(child, {"part": "other", "section": ""})
+                else:
+                    self.floats(child, "")
 
 
 MAX_SPAN = 1000

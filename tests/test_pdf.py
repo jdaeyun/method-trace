@@ -1986,13 +1986,14 @@ check("a longer heading at the start of a paragraph, right under another heading
       [r["sentence"] for r in _rows if r["page"] == 2][:4])
 
 
-def cut_of(pieces):
-    """The text of a run-in heading in a line made of (text, font name) pieces, or None."""
+def cut_of(pieces, starts=True):
+    """The text of a run-in heading in a line made of (text, font name) pieces, or None.
+    starts: a paragraph may start there."""
     names = [font for text, font in pieces for _ in text]
     chars = [(ch, 5.0 * k, 0.0, 5.0 * k + 5, 10, k) for k, ch in enumerate("".join(text for text, _ in pieces))]
     kept, pdf_layout.char_font = pdf_layout.char_font, lambda textpage, k: names[k]
     try:
-        out = pdf_layout.split_run_in(None, chars, True)
+        out = pdf_layout.split_run_in(None, chars, starts)
     finally:
         pdf_layout.char_font = kept
     return "".join(c[0] for c in out[0]).strip() if len(out) > 1 else None
@@ -2188,6 +2189,219 @@ _got = paragraphs_of(shown(72, 712, WHITE, "0123456789"),
 check("... but an empty line of the page does", _got == [["The end."], ["A new one"]], _got)
 _got = paragraphs_of("0.1 0.2 0.6 rg 70 695 200 14 re f", shown(72, 700, WHITE, "Open access"), shown(72, 688, "The next line"))
 check("... white letters on a coloured box stay", _got == [["Open access", "The next line"]], _got)
+
+# Notes of the title page that the PDF has inside the text of page 1
+_halves = ["The people of the town were asked how they used the library, and most of",
+           "them said that they went there with their children in the evening."]
+_whole = " ".join(_halves)
+_title = [("A made-up title", 16), ("Mary Smith and Ann Lee", 11)]
+
+
+def with_note(*note, head="Abstract", size=7, own=10, halves=_halves):
+    """The rows of a paper whose text on page 1 is interrupted by a note."""
+    return read(page(*_title, (head, 12, "bold"), (halves[0], own), (list(note), size), (halves[1:], own), (BODY, own)),
+                page(("Methods", 12, "bold"), _text, ("Results", 12, "bold"), _text))
+
+
+def place_of(rows, start):
+    """(part, section) of the rows that start so."""
+    return [(r["part"], r["section"]) for r in rows if r["sentence"].startswith(start)]
+
+
+for _note in ("Department of Reading, University of Hilltown, Hilltown, Norway",
+              "Correspondence to: Mary Smith, Hilltown", "Received 12 March 2021; accepted 3 May 2021",
+              "This is an open access article under the CC BY license."):
+    _rows = with_note(_note)
+    check(f"a sentence goes on after a note of the title page ({_note[:14]})",
+          _whole in [r["sentence"] for r in _rows], [r["sentence"][:80] for r in _rows][:7])
+    _got = [r["part"] for r in _rows if r["sentence"].startswith(_note[:20])]
+    check("... the note is not in the abstract", _got != [] and "abstract" not in _got, _got)
+_rows = with_note("Department of Reading, University of Hilltown, Hilltown, Norway", size=10)
+check("... only a note in small print", _whole not in [r["sentence"] for r in _rows], [r["sentence"][:80] for r in _rows][:7])
+_rows = with_note("Department of Reading, University of Hilltown, Hilltown, Norway", size=10,
+                  halves=["The people of the town were asked how they used the library.", "Most of them went there with their children."])
+check("... also after a full stop", place_of(_rows, "Department of Reading") == [("abstract", "Abstract")], [(r["part"], r["sentence"][:60]) for r in _rows][:7])
+_rows = read(page(*_title, ("Abstract", 12, "bold"), _text, ("Keywords", 12, "bold"), ("library; town; reading", 10),
+                  ("Correspondence to: Mary Smith, Hilltown", 7), ("The town of Hilltown has one library.", 10), _text),
+             page(("Methods", 12, "bold"), _text, ("Results", 12, "bold"), _text))
+check("the text after a note under the keywords is none of them",
+      [r["sentence"] for r in _rows if "library; town" in r["sentence"]] == ["library; town; reading"]
+      and "The town of Hilltown has one library." in [r["sentence"] for r in _rows], [(r["part"], r["sentence"][:60]) for r in _rows][:9])
+_rows = with_note("The town has a library and a hall for all readers.")
+check("... that reads like one", _whole not in [r["sentence"] for r in _rows], [r["sentence"][:80] for r in _rows][:7])
+_rows = with_note("Funding: The study was paid for by the University of Hilltown, Norway,", "and by the town of Hilltown.",
+                  halves=["The people of the town were asked how they used the library.", "Most of them went there with their children."])
+check("a statement in small print keeps its second line",
+      "Funding: The study was paid for by the University of Hilltown, Norway, and by the town of Hilltown." in [r["sentence"] for r in _rows],
+      [(r["part"], r["sentence"]) for r in _rows][:8])
+_small = ["The people of the town were asked at home by the made-up",
+          "Department of Reading, University of Hilltown, Norway, how they read."]
+_rows = read(page(*_title, ("Abstract", 12, "bold"), (_small * 2, 7), ("Introduction", 12, "bold"), _text), page(_text))
+check("an abstract in small print is not read as a note", " ".join(_small) in [r["sentence"] for r in _rows]
+      and      {p for p, _ in place_of(_rows, "The people of the town were asked at")} == {"abstract"}, [(r["part"], r["sentence"][:60]) for r in _rows])
+
+# A box with bullets, a heading of several lines, a numbered heading with a stop
+_dot = "\\267 "         # a bullet in the test font
+
+
+_box = [("raw", f"BT 1 0 0 1 72 {y} Tm /F1 9 Tf ({_dot}{t}) Tj ET") for y, t in
+        ((690, "Reading at home was common"), (676, "Most of them read in the evening"))]
+
+
+def box_rows(title, before=BODY, font="bold", box=_box):
+    return read(page(("Introduction", 12, "bold"), _text),
+                page(("Methods", 12, "bold"), (before, 10), y=760)
+                + [("text", 72, 704, 9, title) + ((font,) if font else ())] + box + page(_text, y=648))
+
+
+_open = [BODY[0], "and most of them said that they went there with"]       # the sentence goes on after the box
+_rows = box_rows("Key points of the visits", _open)
+check("the title of a box is a heading, also inside a sentence, and its part stays",
+      [(r["part"], r["sentence"]) for r in _rows if r["is_heading"]][-1] == ("methods", "Key points of the visits")
+      and place_of(_rows, "\u2022 Reading at home")[0] == ("methods", "Key points of the visits"),
+      [(r["is_heading"], r["part"], r["section"], r["sentence"][:50]) for r in _rows])
+for _what, _args in (("in the letters of the text", dict(title="Key points of the visits", font="")),
+                     ("a line that ends in a colon", dict(title="The people of the town told us:")),
+                     ("a line over a text without bullets", dict(title="Key points of the visits", box=page((BODY, 9), y=690)))):
+    _rows = box_rows(before=_open, **_args)
+    check(f"... not {_what}", _args["title"] not in [r["sentence"] for r in _rows if r["is_heading"]],
+          [r["sentence"] for r in _rows if r["is_heading"]])
+
+from pdf_text import heading_block, heads_bullets, numbered_with_stop  # noqa: E402
+
+
+def styled_lines(*lines, page_number=2, firm=True):
+    """Lines and their styles: (text, font or None for several, room left in the line). firm: other lines show the edge of the column."""
+    return ([(page_number, text) for text, *_ in lines],
+            [dict(key=(font, 10.0) if font else None, styled=font != "Roman" if font else None, size=10.0, body=10.0, room=room, lead=20.0, firm=firm)
+             for _, font, room in lines])
+
+
+_points = [("Methods", "Lato-Bold", 90), ("Visits to the hall", "Lato-Italic", 90), ("\u2022 Reading at home", "Roman", 90)]
+_got = heads_bullets(*styled_lines(*_points), 1)
+check("the title of a list with bullets by its letters", _got is True, _got)
+_got = heads_bullets(*styled_lines(_points[0], ("Visits to the hall", "Roman", 90), ("\u2022 Reading at home", "Symbols", 90)), 1)
+check("... not in the letters of the running text", _got is False, _got)
+_end_text = ("We asked them twice and wrote it down.", "Roman", 5)
+_long = [("How the People of the Town Spoke of Reading at", "Lato-Bold", 4), ("Home and of Reading in the Library of the", "Lato-Bold", 9),
+         ("Town Hall", "Lato-Bold", 200)]
+check("a heading of several lines in one look is one block", heading_block(*styled_lines(*_long, _end_text), 0) == 3)
+for _what, _lines in (
+        ("a line that the next word would have fitted in", [_long[0], (_long[1][0], "Lato-Bold", 90), _long[2]]),
+        ("lines in the letters of the text", [(text, "Roman", room) for text, _, room in _long]),
+        ("a formula", [("Reading = (1234567890)/(Temperature)", "Lato-Bold", 4), ("Writing/(9876543210)", "Lato-Bold", 200)]),
+        ("signs of one letter", [("X of Y at A or B in C and D", "Lato-Bold", 4), ("Hall", "Lato-Bold", 200)]),
+        ("a line that ends in a colon", _long[:2] + [("Town Hall:", "Lato-Bold", 200)]),
+        ("a finished sentence", _long[:2] + [("Town Hall.", "Lato-Bold", 200)]),
+        ("one in capitals over one that is not", [("THE PEOPLE OF THE TOWN AND THEIR LIBRARY", "Lato-Bold", 4), _long[2]]),
+        ("two numbered headings", [_long[0], ("2.1. Reading in the Hall", "Lato-Bold", 200)]),
+        ("an address", [("Department of Reading and of Writing for", "Lato-Bold", 4), ("Children, University of Hilltown", "Lato-Bold", 200)])):
+    check(f"... not {_what}", heading_block(*styled_lines(*_lines, _end_text), 0) == 0, heading_block(*styled_lines(*_lines, _end_text), 0))
+_got = heading_block(*styled_lines(*[(text, "Roman", room) for text, _, room in _long], (_end_text[0], None, 5)), 0)
+check("... nor of the running text before a drop capital", _got == 0, _got)
+check("... nor in the middle of a page, where no column edge shows", heading_block(*styled_lines(*_long, _end_text, firm=False), 0) == 0)
+check("... nor on page 1", heading_block(*styled_lines(*_long, _end_text, page_number=1), 0) == 0)
+_got = headings_of(("How the People of the Town and Their Children Spoke of Reading in", 10.5, "bold"),
+                   ("Winter Evenings at Home and in the Library of the Old Hall of", 10.5, "bold"),
+                   ("Hilltown", 10.5, "bold"), first=("INTRODUCTION", 14, "bold"))
+check("... in a paper", _got == ["How the People of the Town and Their Children Spoke of Reading in "
+                                 "Winter Evenings at Home and in the Library of the Old Hall of Hilltown"], _got)
+
+_before = ("The town has a library.", "Roman", 90)
+for _head, _font, _want in (("2.3. Visits to the hall.", "Lato-Bold", True), ("3.2. How do people read?", "Lato-Italic", True),
+                            ("2.3. Visits to the hall.", "Roman", False), ("2. We asked them twice.", "Lato-Bold", False),
+                            ("2.3. visits to the hall.", "Lato-Bold", False)):
+    _got = numbered_with_stop(*styled_lines(_before, (_head, _font, 90), _end_text), 1)
+    check(f"a numbered subheading with a stop in letters of its own: {_head} {_font}", _got is _want, _got)
+_got = headings_of(("2.3. Visits to the reading room of the hall.", 10, "bold"))
+check("... in a paper", _got == ["2.3. Visits to the reading room of the hall."], _got)
+
+
+# A bold heading without a stop, at the start of a paragraph
+def bold_heading(head, rest, before=("They went there twice.", 10)):
+    rows = read(page(("Introduction", 12, "bold"), _text),
+                page(("Methods", 12, "bold"), _text, before) + [run_in(72, 676, head, rest)] + page(_text, y=662))
+    return [r["sentence"] for r in rows if r["is_heading"] and r["page"] == 2][1:]
+
+
+_got = bold_heading("Visits of the children", " We asked them twice and wrote it down.")
+check("a bold heading without a stop is split off its paragraph", _got == ["Visits of the children"], _got)
+_got = bold_heading("Theorem 2", " (The town reads.) We asked them twice.")
+check("... also before a bracket", _got == ["Theorem 2"], _got)
+for _what, _args in (
+        ("inside a sentence", ("Visits of the children", " We asked them twice.", ("They went there with", 10))),
+        ("before a small letter", ("Visits of the children", " were many in the winter of that year.")),
+        ("a caption", ("Table 2", " Visits of the children by month and year.")),
+        ("a label of the abstract", ("Systematic review registration", " Submitted to the made-up register in 2023.")),
+        ("keywords", ("Keywords", " Library; town; reading at home.")),
+        ("a part name", ("Results", " We asked them twice and wrote it down.")),
+        ("a short form", ("HTLR", " Hilltown library of the made-up town.")),
+        ("the foot of a page", ("8 \\267 Reading \\267", " Smith and Lee on the town of Hilltown.")),
+        ("an address of the journal", ("Reading Today www.example.org", " Article on the town of Hilltown."))):
+    _got = bold_heading(*_args)
+    check(f"... not {_what}", _got == [], _got)
+
+_line = [("Visits of the children", "Bold"), (" We asked them twice.", "Roman")]
+check("... in the line itself", cut_of(_line) == "Visits of the children", cut_of(_line))
+check("... only where a paragraph may start", cut_of(_line, starts=False) is None, cut_of(_line, starts=False))
+for _what, _line in (("before a small letter", [("Visits of the children", "Bold"), (" were many.", "Roman")]),
+                     ("with bold letters after it", [("Visits of", "Bold"), (" The", "Italic"), (" Children", "Bold"), (" We asked them.", "Roman")]),
+                     ("at the foot of a page", [("8 \u2022 Reading \u2022", "Bold"), (" Smith and Lee", "Roman")]),
+                     ("with the address of the journal", [("Reading Today www.example.org", "Bold"), (" Article", "Roman")])):
+    check(f"... not {_what}", cut_of(_line) is None, cut_of(_line))
+
+from pdf_layout import bolder  # noqa: E402
+import pypdfium2.raw as _raw  # noqa: E402
+
+
+def is_bolder(a, b):
+    """bolder() of two letters: (font name, weight)."""
+    letters = [a, b]
+    kept = pdf_layout.char_font, _raw.FPDFText_GetFontWeight
+    pdf_layout.char_font = lambda textpage, k: letters[k][0]
+    _raw.FPDFText_GetFontWeight = lambda textpage, k: letters[k][1]
+    try:
+        return bolder(type("Page", (), {"raw": None}), 0, 1)
+    finally:
+        pdf_layout.char_font, _raw.FPDFText_GetFontWeight = kept
+
+
+_got = [is_bolder(*x) for x in ((("Lato-Bold", 0), ("Lato", 0)), (("AdvX.B", 0), ("AdvY", 0)), (("AdvX", 700), ("AdvY", 400)))]
+check("bold is known by the name of the font or by its weight", _got == [True] * 3, _got)
+_got = [is_bolder(*x) for x in ((("Lato", 0), ("Lato-Italic", 0)), (("Lato-Bold", 700), ("Lato-Black", 400)),
+                                (("AdvX", 450), ("AdvY", 400)), (("AdvX", 700), ("AdvY", 0)))]
+check("... not between two others, two bold ones, or without a weight", _got == [False] * 4, _got)
+
+
+# The text after an abstract with letters of the same size
+def after_an_abstract(*between, abstract=(), text=None):
+    """The parts of the first sentence after an abstract without a heading of its own."""
+    first = "Reading at home is old. " if text is None else text
+    top = page(*_title, ("Abstract", 12, "bold"), (_halves + BODY, 10, *abstract), *between)
+    y = 760 - 14 * (len(top) + 1)
+    start = [("raw", f"BT 1 0 0 1 72 {y} Tm /F2 24 Tf (R) Tj /F1 10 Tf ({first[1:]}) Tj ET")] if text is None else page((first, 10), y=y)
+    rows = read(top + start + page(_text, y=y - 14), page(("Methods", 12, "bold"), _text, ("Results", 12, "bold"), _text))
+    return {r["part"] for r in rows if "at home is old" in r["sentence"]}
+
+
+_got = after_an_abstract(abstract=("bold",), text="Reading at home is old.")
+check("the text starts where the letters of the abstract end, in the same size", _got == {"introduction"}, _got)
+_licence = ("This is an open access article under the CC BY license.", 7)
+_got = after_an_abstract(_licence)
+check("... or at a drop capital after a note of the title page", _got == {"introduction"}, _got)
+_got = after_an_abstract(_licence, text="Reading at home is old.")
+check("... not after the note without the drop capital", _got == {"abstract"}, _got)
+_got = after_an_abstract()
+check("... or at a drop capital without the note", _got == {"abstract"}, _got)
+from pdf_text import text_after_abstract  # noqa: E402
+_after = [_end_text] * 4
+check("the text has started when the lines after it are running text too",
+      text_after_abstract(*styled_lines(*_after), 0, [True] * 3) is True)
+for _what, _lines in (("a single line in its letters", [_end_text, *_long]), ("the last line", [_end_text])):
+    _got = text_after_abstract(*styled_lines(*_lines), 0, [True] * 3)
+    check(f"... not {_what}", _got is False, _got)
+for _name in ("Peer review information", "Provenance and peer review"):
+    check(f"back matter by its name: {_name}", common_part(_name) == "back_matter")
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

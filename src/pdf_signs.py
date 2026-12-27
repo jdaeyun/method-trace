@@ -30,6 +30,9 @@ line as a mu does (MU_BELOW) is one.
 import ctypes
 import re
 
+# Names of bold fonts: "Helvetica-Bold", "MyriadPro-Semibold", "AdvTT12ab.B", "AdvTT12ab.BI"
+BOLD = re.compile(r"bold|black|heavy|semib|demi|[.-]BI?$|-Bd", re.I)
+
 # Font name without its subset prefix -> glyph name -> sign. C0, C1 ... are
 # the positions of TeX's symbol font (cmsy).
 _NAMES = {

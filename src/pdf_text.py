@@ -11,10 +11,12 @@ import unicodedata
 from collections import Counter
 
 if __package__:                 # installed: methodtrace.pdf_text
+    from .pdf_signs import BOLD
     from .profile_options import reading_option
     from .section_names import (METHODS_LIKE, REFERENCE_TITLES, common_part,
                                 mend_spacing, top_level_part, unspace_heading)
 else:                           # python src/pdf_text.py, or imported from src/
+    from pdf_signs import BOLD
     from profile_options import reading_option
     from section_names import (METHODS_LIKE, REFERENCE_TITLES, common_part,
                                mend_spacing, top_level_part, unspace_heading)
@@ -925,7 +927,8 @@ def _extract_sentences(path, tables, table_text, pdf_reading):
     flat = drop_colons(flat, flat_styles)
     styled = heading_style(flat, flat_styles)
     looks = heading_looks(flat, flat_styles)
-    flat, flat_styles = join_wrapped_headings(flat, flat_styles, looks)
+    flat, flat_styles = join_wrapped_headings(*join_heading_blocks(flat, flat_styles), looks)
+    flat, flat_styles = notes_to_title_page(flat, flat_styles)
     paper = dict(vocab=vocab, legends=legend_pages(flat, floats), styled=styled, looks=looks,
                  n_pages=len(pages), outline=outline,
                  heading_numbers=reading_option(pdf_reading, "heading_numbers"))
@@ -1058,9 +1061,6 @@ INTERESTS_NOTE = re.compile(
     r"one or more of the authors? ha(s|ve) (declared|disclosed) .*\bconflicts? of interest", re.I)
 
 
-BOLD = re.compile(r"bold|black|heavy|semib|demi|[.-]B$|-Bd", re.I)      # names of bold fonts
-
-
 def heading_size(style):
     """Letters not smaller than the running text. The height measured is
     that of the font's box, which differs between fonts: bold letters may
@@ -1100,12 +1100,162 @@ DATE_LINE = re.compile(r"(?:received|accepted|revised|published|submitted|first 
 SHORT_FORMS_TITLE = re.compile(r"\b(?:abbreviations?|acronyms?|nomenclature|glossary)\b", re.I)
 
 
+# A line of a list with bullets ("\u2022 Pain was ...", "\u21d2 ...", "\u2460 ...")
+BULLET = re.compile(r"^[\u2022\u21d2\u25ba\u25b6\u25a0\u25cf\u25e6\u2023\u25b8\u27a4\u2192\u2460-\u2473\u25aa]\s*\S")
+
+
+def heads_bullets(flat, styles, i):
+    """Whether line i is the title of a box ("Key messages") or of another
+    list with bullets: a line in a font of its own, and the list starts in
+    the next line. It does not matter whether the line before ended a
+    sentence, since a box stands inside a paragraph."""
+    if i + 1 >= len(flat) or flat[i + 1][0] != flat[i][0]:
+        return False
+    line, st, after = flat[i][1], styles[i], styles[i + 1]
+    before = styles[i - 1]["key"] if i and flat[i - 1][0] == flat[i][0] else None
+    return bool(BULLET.match(flat[i + 1][1]) and line[:1].isupper() and st["styled"]
+                and not any(st.get(n) for n in ("run_in", "rest", "sideways"))
+                and not same_style(st["key"], after["key"]) and not same_style(st["key"], before)
+                and 1 < len(line.split()) and len(line) <= BULLETS_TITLE
+                and not re.search(r"[.,;:!\-]$", line) and not CAPTION.match(line)
+                and line.split()[-1].lower() not in NOT_HEADING_END)
+
+
+BULLETS_TITLE = 100     # characters of the title of a list with bullets
+
+
+def numbered_with_stop(flat, styles, i):
+    """Whether line i is a numbered subheading that ends in a full stop or
+    a question mark ("2.3. Sample collection.", "3.2. How do nurses
+    learn?"): in a font of its own, and the running text starts after it."""
+    line, st = flat[i][1], styles[i]
+    m = NUMBERED.match(line)
+    return bool(m and i and "." in m.group("num").strip(".") and line[-1:] in (".", "?")
+                and len(line) <= LONG_HEADING and not CAPTION.match(line)
+                and st["styled"] and not st.get("rest") and not st.get("sideways")
+                and not same_style(st["key"], styles[i - 1]["key"]) and text_follows(flat, styles, i))
+
+
 def title_page_end(flat):
     """The line of page 1 with the heading of the abstract or of the
     introduction: what stands before it is the title page (title, authors,
     addresses, dates). 0 without one."""
     return next((i for i, (page, line) in enumerate(flat)
                  if page == 1 and common_part(line.rstrip(".:\u2014 ")) in ("abstract", "introduction")), 0)
+
+
+# The notes of the title page in small print: a line with an address (the
+# words of PLACE with a comma after them: "1 Department of Surgery, ...",
+# "Anna Smith, Institute of ..."), or one that starts or reads like the
+# other notes there (correspondence, dates, licence)
+PLACE = (r"(?:Department|Dept|Division|School|Faculty|Institut\w*|Universit\w*|Laborator\w*|Cent(?:er|re)|"
+         r"Hospital|Clinic|College|Unit|Section|Programme?|Graduate School|Research (?:Cent|Institut|Unit|Group))")
+ADDRESS_NOTE = re.compile(
+    r"^\W*(?:(?:[a-z]|\d{1,2})\b\W*)?(?:From the )?(?:[A-Z][\w'\u2019-]+ |of |the |for |and ){0,4}?"
+    + PLACE + r"\b(?! (?:(?:of|and) )?(?!(?:of|and|for|the) )[a-z]{3,}).*,|^\d{1,2}" + PLACE + r"\b|"
+    r"^(?:[A-Z][\w.'\u2019-]*,? ){1,4}[A-Z][\w.'\u2019-]*, (?:[A-Z]\w+ ){0,3}" + PLACE + r"\b")
+TITLE_PAGE_NOTE = re.compile(
+    r"^\W*(?:address(?:es)?\b.*(?:correspond|reprint)|correspond(?:ence|ing (?:authors?|address))\b|"
+    r"(?:(?:article|date) )?(?:received|accepted|revised|submitted|published(?: online)?)\b.*\d{4}|"
+    r"journal homepage|(?:\u00a9|\(c\)|copyright)|this is an open[- ]access|open access|"
+    r"(?:edited|reviewed|approved) by\b|e-?mail\b|tel\b|orcid)|"
+    r"\S@\w|orcid\.org|creative ?commons|contributed equally|wileyonlinelibrary\.com", re.I)
+
+
+def title_page_note(line):
+    return bool(ADDRESS_NOTE.search(line) or TITLE_PAGE_NOTE.search(line))
+
+
+def title_page_notes(flat, styles):
+    """The lines of page 1 that are notes of the title page (addresses,
+    correspondence, dates, licence) but come after the heading of the
+    abstract or the introduction, because they stand at the foot of the
+    page or beside the text: lines of one size, in small print, from the
+    first that reads like such a note (or the start of the lines, if that
+    is at most NOTE_LEAD lines before it) to the next heading, keywords,
+    or statement (FOOT_NOTE). Where the abstract is set in the same small
+    print, only from a line that reads like a note after a full stop,
+    before another such line, or by its first word. After a statement in
+    the same letters ("Funding: ...") only a line that starts like a note
+    after a full stop: the statement goes on until then."""
+    start = title_page_end(flat)
+    if not start:
+        return []
+    own = [st["size"] for (page, line), st in list(zip(flat, styles))[start + 1:start + 12]
+           if page == 1 and len(line) >= SIZED_LINE and st.get("size")][:5]
+    own = [size for size, _ in Counter(own).most_common(1)]     # a note may stand among these lines
+    if common_part(flat[start][1].rstrip(".:\u2014 ")) != "abstract":
+        own = []
+
+    def other(line):
+        return (common_part(line.rstrip(".:\u2014 ")) or KEYWORDS_LINE.match(line) or FOOT_NOTE.match(line)
+                or INTERESTS_NOTE.match(line) or ABSTRACT_LABEL.match(line))
+
+    def statement(line):
+        return (common_part(line.rstrip(".:\u2014 ")) == "back_matter" or FOOT_NOTE.match(line)
+                or INTERESTS_NOTE.match(line))
+
+    found, i = [], start + 1
+    stated = None       # the letter size of a statement that goes on
+    while i < len(flat) and flat[i][0] == 1:
+        line, size = flat[i][1], styles[i].get("size")
+        if stated and not (size and close_size(size, stated)):
+            stated = None
+        if not in_small_print(styles[i]) or other(line):
+            if in_small_print(styles[i]):
+                stated = size if statement(line) else None
+            i += 1
+            continue
+        end = i + 1
+        while (end < len(flat) and flat[end][0] == 1 and in_small_print(styles[end])
+               and close_size(styles[end]["size"], styles[i]["size"]) and not other(flat[end][1])):
+            end += 1
+        like_abstract = any(close_size(z, styles[i]["size"]) for z in own)
+        for k in range(i, end):
+            line = flat[k][1]
+            if stated:
+                if ((ADDRESS_NOTE.match(line) or TITLE_PAGE_NOTE.match(line))
+                        and FINISHED.search(flat[k - 1][1])):
+                    found.extend(range(k, end))
+                    break
+            elif title_page_note(line) and (
+                    not like_abstract or FINISHED.search(flat[k - 1][1]) or TITLE_PAGE_NOTE.match(line)
+                    or (k + 1 < end and title_page_note(flat[k + 1][1]))):
+                found.extend(range(i if k - i <= NOTE_LEAD and not like_abstract else k, end))
+                break
+        i = end
+    return found
+
+
+NOTE_LEAD = 3       # lines of a note before the one that shows what it is
+
+
+def notes_to_title_page(flat, styles):
+    """The lines with the notes of title_page_notes moved to the end of the
+    title page: the sentence that they interrupted goes on. The line after
+    them is marked (after_note): keywords do not go on there."""
+    notes = title_page_notes(flat, styles)
+    if not notes:
+        return flat, styles
+    start, moved = title_page_end(flat), set(notes)
+    order = (list(range(start)) + notes + [i for i in range(start, len(flat)) if i not in moved])
+    return [flat[i] for i in order], [dict(styles[i], after_note=True) if i - 1 in moved and i not in moved
+                                      else styles[i] for i in order]
+
+
+TEXT_LINES = 3      # so many lines in the running text's style show that it has started
+
+
+def text_after_abstract(flat, styles, i, styled):
+    """Whether line i, in the running text's style, starts the text after
+    an abstract with letters of the same size: all lines of the abstract
+    (styled) are in another font, or the line starts with a drop capital
+    (its letters are not in one style) right after a note of the title
+    page. The lines after it are running text too."""
+    after = list(zip(flat, styles))[i + 1:i + 1 + TEXT_LINES]
+    if len(after) < TEXT_LINES or any(page != flat[i][0] or st["styled"] is not False for (page, _), st in after):
+        return False
+    return all(styled) or styles[i]["key"] is None and bool(styles[i].get("after_note"))
 
 
 def no_heading(line, title, part, section, on_title_page):
@@ -1153,7 +1303,7 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
     # a statement in small print beside or below the running text (PLOS,
     # page 2): its letter size, and the part and section it interrupted
     aside = None
-    abstract_sizes = []     # the letter sizes of the lines of the abstract
+    abstract_sizes = []     # the lines of the abstract: (letter size, not in the running text's style)
     short_forms = False  # inside a list of abbreviations on page 1
     title_page = title_page_end(flat)
     block = None  # page 1 before any part: (letter size, running-text size) of the buffer
@@ -1254,8 +1404,16 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
                 heading = True      # a run-in heading too long for is_heading, set as two others
             if (not heading and page > 1 and refs_page is None
                     and (not buffer or ENDS_SENTENCE.search(buffer))
-                    and stands_alone(flat, flat_styles, i)):
+                    and (stands_alone(flat, flat_styles, i) or numbered_with_stop(flat, flat_styles, i))):
                 heading = True
+            if not heading and refs_page is None and part != "unknown" and heads_bullets(flat, flat_styles, i):
+                # the title of a box: the box is running text of the part
+                # that it stands in, so the section changes and not the part
+                flush()
+                section = normalise_hyphens(line)
+                out.append({"page": page, "part": part, "section": section,
+                            "sentence": section, "is_heading": True})
+                continue
             if (not heading and page > 1 and refs_page is None and line.endswith("?") and line[:1].isupper()
                     and flat_styles[i]["styled"] and not flat_styles[i].get("run_in")
                     and not flat_styles[i].get("rest") and not flat_styles[i].get("sideways")
@@ -1395,18 +1553,22 @@ def line_rows(flat, flat_styles, vocab, legends, styled, looks, n_pages, outline
             # "Acknowledgements: We thank ..." in small print, all in one font
             flush()
             part, section, part_from = "back_matter", normalise_hyphens(back_matter_after_references(line)), i
+        if part == "keywords" and flat_styles[i].get("after_note"):
+            flush()
         if part == "abstract" and page <= 2:
             size, own = flat_styles[i].get("size"), flat_styles[i].get("body")
             if len(line) >= SIZED_LINE and size:
-                if (len(abstract_sizes) >= 3 and close_size(size, own) and flat_styles[i]["styled"] is False
-                        and not any(close_size(z, own) for z in abstract_sizes) and line[:1].isupper()
-                        and FINISHED.search(buffer.rstrip() or ".")):
+                if (len(abstract_sizes) >= 3 and close_size(size, own) and not flat_styles[i]["styled"]
+                        and line[:1].isupper() and FINISHED.search(buffer.rstrip() or ".")
+                        and (flat_styles[i]["styled"] is False
+                             and not any(close_size(z, own) for z, _ in abstract_sizes)
+                             or text_after_abstract(flat, flat_styles, i, [x for _, x in abstract_sizes]))):
                     # the running text starts, without a heading: its letters
                     # are not those of the abstract
                     flush()
                     part, section, abstract_sizes = "unknown", "", []
                 else:
-                    abstract_sizes.append(size)
+                    abstract_sizes.append((size, flat_styles[i]["styled"]))
         elif part != "abstract":
             abstract_sizes = []
         keywords = (KEYWORDS_LINE.match(line) if page <= 2 and part == "back_matter"
@@ -2284,6 +2446,57 @@ def small_letter_goes_on(prev, prev_st, flat, styles, k):
                 and same_style(prev_st["key"], st["key"]) and joinable(prev, prev_st, line, st)
                 and heading_size(prev_st) and not ITALIC.search(st["key"][0])
                 and text_follows(flat, styles, k))
+
+
+HEADING_LINES = 4       # a heading has at most so many lines
+HEADING_LETTERS = 0.85  # of the signs of a heading of several lines are letters (not a formula)
+HEADING_WORD = 3.5      # letters of its words, on average
+
+
+def heading_block(flat, styles, k):
+    """The end of the lines from k on that are one heading of two to
+    HEADING_LINES lines, or 0: lines in one look that is not the running
+    text's, each but the last one filled up to the edge of the column, no
+    finished sentence, and the running text starts after them."""
+    (page, line), st = flat[k], styles[k]
+    if (page == 1 or not st["styled"] or not heading_size(st) or not line[:1].isalnum() or small_start(line)
+            or k and flat[k - 1][0] == page and same_style(styles[k - 1]["key"], st["key"])):
+        return 0
+    end = k + 1
+    while end < len(flat) and flat[end][0] == page and same_style(styles[end]["key"], st["key"]):
+        end += 1
+    lines = [x for _, x in flat[k:end]]
+    text = " ".join(lines)
+    if (not 2 <= len(lines) <= HEADING_LINES or len(text) > LONG_HEADING or not text_follows(flat, styles, end - 1)
+            or styles[end].get("rest") or re.search(r"[.,;:]$", text) or ADDRESS_NOTE.search(text)
+            or any(st.get(n) for st in styles[k:end] for n in ("run_in", "rest", "sideways"))):
+        return 0
+    signs = text.replace(" ", "")
+    if (sum(c.isalpha() for c in signs) < HEADING_LETTERS * len(signs)
+            or len(signs) < HEADING_WORD * len(text.split())
+            or any(CAPTION.match(x) or heading_part(x) or FINISHED.search(x) for x in lines)
+            or any(NUMBERED.match(x) or LETTERED.match(x) for x in lines[1:])
+            or any(a.isupper() and not b.isupper() for a, b in zip(lines, lines[1:]))):
+        return 0
+    filled = all(a.get("firm") and a.get("room") is not None and a["room"] < (b.get("lead") or 0)
+                 for a, b in zip(styles[k:end - 1], styles[k + 1:end]))
+    return end if filled else 0
+
+
+def join_heading_blocks(flat, styles):
+    """Each heading of several lines (heading_block) as one line."""
+    out, out_styles, k = [], [], 0
+    while k < len(flat):
+        (page, line), st, end = flat[k], styles[k], heading_block(flat, styles, k) or k + 1
+        for _, more in flat[k + 1:end]:
+            if line.endswith(BREAK):
+                line = line[:-1] + (more if more[:1].islower() else "-" + more)
+            else:
+                line += ("" if line.endswith("-") else " ") + more
+        out.append((page, line))
+        out_styles.append(st if end == k + 1 else dict(st, room=styles[end - 1].get("room"), wrapped=True))
+        k = end
+    return out, out_styles
 
 
 def join_wrapped_headings(flat, styles, looks):

@@ -606,5 +606,32 @@ check("... or the only title", heads(_got) == [], heads(_got))
 _got = xml_table(["Male", "31", "42"], ["Item", "Group A", "Group B"], ["Female", "33", "44"], head=1)
 check("a marked header stays as it is", heads(_got) == ["Male", "31", "42"], heads(_got))
 
+# Boxes: running text of the part that they stand in, with their title as the section
+BOXED = """<article><front><article-meta><title-group><article-title>A made-up title</article-title></title-group></article-meta></front>
+<body><sec><title>Methods</title><p>We asked the people twice.</p>
+<boxed-text><label>Box 1</label><caption><title>What the readers said</title></caption><p>"I read at home."</p>
+<sec><title>Second talk</title><p>"I read in the hall."</p></sec></boxed-text><p>They were asked again in May.</p>
+<boxed-text><p>A box without a title.</p></boxed-text>
+<boxed-text><title>Key points</title><p>The hall was full.</p></boxed-text></sec></body>
+<floats-group><boxed-text><caption><title>Highlights</title></caption><p>Most people read at home.</p></boxed-text>
+<fig><label>Figure 1</label><caption><p>The hall of the town.</p></caption></fig></floats-group></article>"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "boxed.nxml"
+    path.write_text(BOXED, encoding="utf-8")
+    _rows = [(r["part"], r["section"], r["sentence"], r["is_heading"]) for r in extract_sentences_xml(path)][1:]
+check("a box is text of the part it stands in, and its title is the section until it ends",
+      _rows[1:10] == [("methods", "Methods", "We asked the people twice.", False),
+                      ("methods", "Box 1 What the readers said", "Box 1 What the readers said", True),
+                      ("methods", "Box 1 What the readers said", '"I read at home."', False),
+                      ("methods", "Second talk", "Second talk", True),
+                      ("methods", "Second talk", '"I read in the hall."', False),
+                      ("methods", "Methods", "They were asked again in May.", False),
+                      ("methods", "Methods", "A box without a title.", False),
+                      ("methods", "Key points", "Key points", True),
+                      ("methods", "Key points", "The hall was full.", False)], _rows)
+check("a box among the floats at the end of the article is text of an unknown place",
+      _rows[10:12] == [("other", "Highlights", "Highlights", True), ("other", "Highlights", "Most people read at home.", False)], _rows[10:])
+check("... and the figures there stay figures", [r[0] for r in _rows[12:]] == ["tables_figures"] * 2, _rows[12:])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

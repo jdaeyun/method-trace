@@ -94,3 +94,6 @@ A reason says one of these, and what it rests on:
   (another font program, content before the lines, all in a form). Without
   the new arguments it writes the same PDF, and the checks that were there
   are unchanged.
+- `test_pdf.py: cut_of`: same meaning: the helper takes one more argument,
+  whether a paragraph may start on the line (True, as before, when it is not
+  given), because a bold heading without a stop is only split off there.

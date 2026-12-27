@@ -164,7 +164,42 @@ the corpus scripts write store such text as text, not as a formula.
   given accuracy file without result rows is refused (`compare.py
   --results` writes one). make_map --accuracy writes the same item_accuracy.csv,
   and Se, Sp and PPV in rates.csv.
+## The text of papers (`src/parse.py`)
+
+- `methodtrace parse`: papers -> JSON or Markdown, for other programs. The
+  fields and the use with an LLM: [docs/parsed_papers.md](../parsed_papers.md).
+  It reads with `run.read_paper` and without a profile, which is the reading
+  of `batch` with every bundled profile (none sets `pdf_reading`), and takes
+  `find_papers`, `paper_ids`, `in_parallel`, `quality` and `reading_error`
+  from batch.py. No record is judged or changed: a section
+  starts at a heading record, or where part or section changes without one
+  (`_sections`). `_floats` sorts the records of `tables_figures`: the
+  sentences of a table that are not in its label or caption are its notes, as
+  are the cells with the role `note` (PDF); a
+  caption without cells is a table when its label begins with "tab"
+  (`TABLE_LABEL`), else a figure.
+- Sentence ids count through the running text of the whole paper before
+  `--parts` is applied, so they are the same in every output of one version.
+- Nothing is left empty without a word: a paper without a Methods part has
+  `methods_found` false, a line in the Markdown and one on stderr; a paper
+  without text, or one that cannot be read, gets no file, an error in
+  papers.csv, and (one paper) exit status 1.
+- `_grid`: in Markdown a table has one header line (" / " between the header
+  rows), a merged header is repeated over its columns, a merged body cell in
+  its rows but not across its columns.
+
 ## Rates and maps
+
+- The table given to `methodtrace map` may come from any tool:
+  `make_map.plain_table` brings its cells to "1", "0", a score or "" (1.0 and
+  0.0 as pandas writes them; NA and nan are empty) and finds the
+  columns that are no items (no number from 0 to 1, or a group column with
+  other values). Any other value stops: its paper would be left out unseen.
+  `plain_reference` does the same for `--reference` and `--known` (1, 0,
+  unclear, n/a or empty; no scores). Columns with scores (`scored`) go to PPI++ and
+  the DSL input only; in rates.csv and cooccurrence.csv they have the
+  number of papers and a note, differences.csv and the observed heat maps leave
+  them out. Why, and the limit of lambda (`ppi._limit`): docs/statistics.md.
 
 - `src/make_map.py` (with `src/accuracy.py` and `src/ppi.py` for the corrections
   and `src/map_svg.py` for the heat maps): paper_item_table.csv -> rates.csv (raw + Wilson CI;
@@ -197,7 +232,7 @@ the corpus scripts write store such text as text, not as a formula.
   table's papers; `src/ppi.py`): rates_ppi.csv, PPI++ (Angelopoulos, Duchi and Zrnic 2026) per
   item and group: rate = lambda x mean of the tool over the papers not
   judged + mean of (reference - lambda x tool) over the judged ones; lambda
-  = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1
+  = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1 (`_limit`)
   (lambda 0 = the sample's own rate); normal 95% interval from
   lambda^2 var/N + var(reference - lambda tool)/n + 2/n^2 (with one
   unjudged paper, var of all the tool's values), kept within 0 and 1;

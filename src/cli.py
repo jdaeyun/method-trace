@@ -2,6 +2,8 @@
 
     methodtrace run PROFILE PAPER HITS.csv [--sentences S.csv] [--all-parts]
     methodtrace batch PROFILE INPUT [INPUT ...] --out FOLDER [...]
+    methodtrace parse PAPER --out PAPER.json   (or .md; the text of a paper, by section)
+    methodtrace parse INPUT [INPUT ...] --out FOLDER [--parts methods] [--format md] [...]
     methodtrace map TABLE.csv --out FOLDER [...]
     methodtrace export BATCH_FOLDER --out REVIEW.json [--html REVIEW.html]
     methodtrace rulebook [PROFILE] [--out RULEBOOK.md]
@@ -15,7 +17,8 @@
     methodtrace --version
 
 Each subcommand takes the same options as src/run.py, src/batch.py,
-src/make_map.py, src/export_json.py, src/rulebook.py, src/phrases.py and the annotation/ scripts (see `methodtrace COMMAND
+src/parse.py, src/make_map.py, src/export_json.py, src/rulebook.py,
+src/phrases.py and the annotation/ scripts (see `methodtrace COMMAND
 --help`). The workbook commands need openpyxl: install with
 `pipx install "methodtrace[annotation]"` or `pip install openpyxl`. PROFILE is a YAML
 file or the name of a bundled profile, e.g. transparency.
@@ -25,7 +28,7 @@ import sys
 
 if __package__:
     from .errors import reported
-    from . import batch, export_json, make_map, phrases, rulebook, run
+    from . import batch, export_json, make_map, parse, phrases, rulebook, run
     from .version import __version__
 else:                                   # python src/cli.py
     from pathlib import Path
@@ -34,12 +37,13 @@ else:                                   # python src/cli.py
     import batch
     import export_json
     import make_map
+    import parse
     import phrases
     import rulebook
     import run
     from version import __version__
 
-COMMANDS = {"run": run.main, "batch": batch.main, "map": make_map.main,
+COMMANDS = {"run": run.main, "batch": batch.main, "parse": parse.main, "map": make_map.main,
             "export": export_json.main, "rulebook": rulebook.main,
             "phrase": phrases.main}
 # annotation scripts (they need openpyxl, so they are imported only when used)
@@ -97,8 +101,8 @@ def main(argv=None):
         return
     command = COMMANDS.get(argv[0])
     if command is None:
-        sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, map, export, rulebook, phrase, workbook, "
-                 "upgrade-workbook, compare, profiles, items (methodtrace --help).")
+        sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, parse, map, export, rulebook, "
+                 "phrase, workbook, upgrade-workbook, compare, profiles, items (methodtrace --help).")
     with _program_name(f"methodtrace {argv[0]}", argv[1:]):
         command(argv[1:])
 

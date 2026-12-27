@@ -558,5 +558,17 @@ gr = [r for r in group_results(recs6, hits6, ITEMS2, years6) if r["item_id"] == 
 check("group results: difference under 0.10 not flagged", gr[1]["se_diff"] == "-0.05"
       and gr[1]["flag"] == "", gr)
 
+# reference values for items that the rules do not look for (no match):
+# another tool or an LLM may judge them
+from compare import reference_table  # noqa: E402
+_items = [dict(id="found", group="g", status="active", match=dict(dimension="d")),
+          dict(id="paused", group="g", status="on_hold", match=dict(dimension="d")),
+          dict(id="read_only", group="g")]
+_rows = reference_table({("p1", i["id"]): dict(reported=v) for i, v in zip(_items, ("yes", "yes", "no"))}
+                        | {("p2", "read_only"): dict(reported="unclear")}, _items)
+check("reference table: active items, and items without match",
+      _rows == [dict(paper_id="p1", found="1", read_only="0"),
+                dict(paper_id="p2", found="", read_only="")], _rows)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

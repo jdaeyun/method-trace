@@ -316,15 +316,19 @@ GROUP_COLUMNS = ["item_id", "mode", "group", "n", "TP", "FP", "FN", "TN", "se", 
 def reference_table(records, items):
     """Rows of a paper x item table of reference values, with the same
     columns as the tool's paper_item_table.csv (ITEM, and ITEM_strict for
-    tool items: reported with use_basis stated): 1 / 0, empty when the
+    tool items: reported with use_basis stated), and a column for each
+    item without `match`, which the rules do not look for (it may be judged by
+    another tool, docs/parsed_papers.md): 1 / 0, empty when the
     record is unclear, n/a or empty. For make_map --reference (the papers
     are a random sample of the mapped ones: PPI++) or --known (they are
     counted by their value, not corrected)."""
     papers = sorted({p for p, _ in records})
+    judged = {i["id"] for i in judged_items(items)}
+    items = [i for i in items if i["id"] in judged or not i.get("match")]
     rows = []
     for paper in papers:
         row = {"paper_id": paper}
-        for item in judged_items(items):
+        for item in items:
             for mode in modes(item):
                 rec = records.get((paper, item["id"])) or {}
                 gold = rec.get("reported")

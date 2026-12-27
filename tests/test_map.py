@@ -1061,5 +1061,163 @@ with tempfile.TemporaryDirectory() as _d:
         except MethodTraceError as _e:
             check(f"refused: {_text}", _text in str(_e), str(_e))
 
+# --- scores from 0 to 1 as the tool's values (an LLM's probability of "yes",
+# the share of "yes" in several runs); the reference stays 0 / 1
+from ppi import (ppi_cluster as _pc, ppi_pair as _pp, ppi_stratified as _ps,  # noqa: E402
+                 split_values as _split, tool_value as _tv)
+check("tool_value: 0, 1 and scores between them; nothing else",
+      [_tv(x) for x in ("0", "1", "0.25", "", None, "yes", "2", "-0.1", "nan")]
+      == [0, 1, 0.25, None, None, None, None, None, None])
+_rng = random.Random(5)
+_sc = []
+for _k in range(400):
+    _y = int(_rng.random() < 0.4)
+    _sc.append((_y, sum(_rng.random() < (0.75 if _y else 0.2) for _ in range(4)) / 4))
+_lab, _unl = _sc[:80], [f for _, f in _sc[80:]]
+_e = ppi_mean(_lab, _unl)
+_all = [f for _, f in _lab] + _unl
+_lam = (statistics.covariance([y for y, _ in _lab], [f for _, f in _lab])
+        / ((1 + 80 / 320) * statistics.variance(_all))
+        if hasattr(statistics, "covariance") else _e["lam"])
+_r = [y - _lam * f for y, f in _lab]
+check("ppi: scores: rate, lambda and variance by hand",
+      0 < _lam < 1 and abs(_e["lam"] - _lam) < 1e-12
+      and abs(_e["rate"] - (_lam * statistics.mean(_unl) + statistics.mean(_r))) < 1e-12
+      and abs(_e["var"] - (_lam ** 2 * statistics.variance(_unl) / 320
+                           + statistics.variance(_r) / 80 + 2 / 80 ** 2)) < 1e-12, (_e, _lam))
+check("ppi: scores tell more than the same scores cut at 0.5",
+      _e["gain"] > ppi_mean([(y, int(f > 0.5)) for y, f in _lab],
+                            [int(f > 0.5) for f in _unl])["gain"] > 1)
+# scores squeezed into a narrow band say the same as the scores themselves
+_sq = lambda f: 0.45 + 0.1 * f  # noqa: E731
+_same = lambda a, b: all(abs(a[k] - b[k]) < 1e-9 for k in ("rate", "ci_low", "ci_high"))  # noqa: E731
+_strata = [(_lab[:40], _unl[:100]), (_lab[40:], _unl[100:])]
+_clus = lambda f: [([(y, f(x), k % 40) for k, (y, x) in enumerate(_lab)],  # noqa: E731
+                    [(f(x), k % 40) for k, x in enumerate(_unl)])]
+_a, _b = ppi_mean(_lab, _unl), ppi_mean([(y, _sq(f)) for y, f in _lab], [_sq(f) for f in _unl])
+check("ppi: scores in a narrow band give the same rate, with a larger lambda",
+      _same(_a, _b) and abs(_b["lam"] - 10 * _a["lam"]) < 1e-9, (_a, _b))
+check("ppi: the same with strata",
+      _same(_ps(_strata), _ps([([(y, _sq(f)) for y, f in lab], [_sq(f) for f in unl])
+                               for lab, unl in _strata])) and _ps(_strata)["lam"] > 0.1)
+check("ppi: the same with clusters",
+      _same(_pc(_clus(lambda f: f)), _pc(_clus(_sq))) and _pc(_clus(_sq))["lam"] > 1,
+      (_pc(_clus(lambda f: f)), _pc(_clus(_sq))))
+# a perfect score in a band: lambda stops at 1 / its width, not beyond
+_perfect = ppi_mean([(1, 0.6), (0, 0.4)] * 20, [0.6] * 100000 + [0.4] * 100000)
+check("ppi: the limit of lambda is 1 / (largest - smallest score)",
+      abs(_perfect["lam"] - 1 / (0.6 - 0.4)) < 0.2 and _perfect["lam"] <= 1 / (0.6 - 0.4) + 1e-9,
+      _perfect)
+_beyond = ppi_mean([(1, 0.6)] * 11 + [(0, 0.4)] * 11, [0.4] * 9000 + [0.6] * 10)
+check("ppi: lambda is kept at the limit when the sample asks for more",
+      abs(_beyond["lam"] - 1 / (0.6 - 0.4)) < 1e-9, _beyond)
+_flat = [ppi_mean([(1, 0.3)] * 12 + [(0, 0.3)] * 18, [0.3] * 500),
+         _ps([([(1, 0.3)] * 6 + [(0, 0.3)] * 9, [0.3] * 250)] * 2),
+         _pc([([(int(k < 12), 0.3, k) for k in range(30)], [(0.3, k % 30) for k in range(500)])])]
+check("ppi: the same score for every paper: the sample's own rate",
+      all(x["lam"] == 0.0 and abs(x["rate"] - 0.4) < 1e-12 for x in _flat), _flat)
+# two items: "both" of the tool is the product of its scores
+_two = [(y, int(_rng.random() < 0.3 + 0.4 * y), f, _rng.choice([0, 0.25, 0.5, 1])) for y, f in _sc]
+_pair = _pp([(_two[:80], [(a, b) for _, _, a, b in _two[80:]])])
+_both = ppi_mean([(a * b, f * g) for a, b, f, g in _two[:80]], [f * g for _, _, f, g in _two[80:]])
+check("ppi_pair: scores: the share of both is ppi_mean of the products",
+      abs(_pair["share_both"] - _both["rate"]) < 1e-9
+      and abs(_pair["share_both_ci_low"] - _both["ci_low"]) < 1e-9
+      and abs(_pair["share_both_ci_high"] - _both["ci_high"]) < 1e-9, (_pair, _both))
+
+with tempfile.TemporaryDirectory() as _d:
+    _d = Path(_d)
+
+    def _table(name, rows):
+        with open(_d / name, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        return _d / name
+
+    def _make(rows, out="map", **kw):
+        """(files read back, what was said on stderr) of make_map."""
+        err = _io.StringIO()
+        with _cl.redirect_stderr(err):
+            make_map(_table("t.csv", rows), _d / out, items_path=None, **kw)
+        return ({p.name: list(csv.DictReader(open(p, encoding="utf-8-sig")))
+                 for p in (_d / out).glob("*.csv")}, err.getvalue())
+
+    def _refused(name, words, rows, **kw):
+        try:
+            _make(rows, "bad", **kw)
+            check(name, False, "not refused")
+        except MethodTraceError as e:
+            check(name, all(w in str(e) for w in words), str(e))
+    # as another tool or pandas may write it: a title, 1.0 and 0.0, empty and NA cells
+    _rows = [dict(paper_id=f"p{k}", title=f"Halls {k}", year=2020 + k % 2, score=f, plain=float(k % 3 == 0))
+             for k, (_, f) in enumerate(_sc)]
+    _rows[5]["plain"], _rows[6]["plain"], _rows[7]["score"] = "", "NA", "nan"
+    _ref = [dict(paper_id=f"p{k}", score=float(y), plain=1 if k % 3 == 0 else 0)
+            for k, (y, _) in enumerate(_sc[:80])]
+    _ref[8]["score"], _ref[9]["score"] = "unclear", "n/a"
+    _refs = _table("ref.csv", _ref)
+    _got, _said = _make(_rows, reference_path=_refs, by=["year"], dsl=True)
+    _raw = {r["column"]: r for r in _got["rates.csv"] if r["group"] == "all"}
+    check("a table of another tool: 1.0 / 0.0 counted, empty and NA left out",
+          _raw["plain"]["papers"] == "398"
+          and _raw["plain"]["found"] == str(sum(k % 3 == 0 and k != 6 for k in range(400))), _raw)
+    check("a column without a number from 0 to 1 is no item, and named; a group column is not named",
+          set(_raw) == {"score", "plain"}
+          and "not used as items, no number from 0 to 1 in them: title\n" in _said, _said)
+    check("scores: no raw rate and no counts, with the reason",
+          _raw["score"]["papers"] == "399" and _raw["score"]["found"] == _raw["score"]["raw_rate"] == ""
+          and "scores, not 1 / 0" in _raw["score"]["note"]
+          and _got["cooccurrence.csv"][0]["both"] == "" == _got["cooccurrence.csv"][0]["phi"]
+          and _got["cooccurrence.csv"][0]["papers"] == "397", (_raw, _got["cooccurrence.csv"]))
+    _ppi = next(r for r in _got["rates_ppi.csv"] if r["column"] == "score" and r["group"] == "all")
+    _want = ppi_mean([v for k, v in enumerate(_lab) if k not in (7, 8, 9)],
+                     _unl + [_lab[8][1], _lab[9][1]])
+    check("scores: PPI++ rate, with unclear and n/a judgements among the unjudged",
+          _ppi["judged"] == "77" and _ppi["judged_no_value"] == "2"
+          and close(float(_ppi["ppi_rate"]), _want["rate"], 1e-4)
+          and close(float(_ppi["ppi_ci_low"]), _want["ci_low"], 1e-4)
+          and "the tool's values are scores" in _ppi["note"], (_ppi, _want))
+    check("scores: the other PPI++ files and the DSL input have them",
+          _got["differences_ppi.csv"][0]["difference"] != ""
+          and _got["cooccurrence_ppi.csv"][0]["phi"] != ""
+          and [float(r["score_pred"] or 9) for r in _got["dsl_input.csv"]]
+          == [9 if k == 7 else f for k, (_, f) in enumerate(_sc)]
+          and len(_got["dsl_input.csv"]) == 400, _got["dsl_input.csv"][0])
+    check("scores: the observed heat map has the counted items only, the PPI++ one all",
+          ">score</text>" not in (_d / "map" / "cooccurrence.svg").read_text(encoding="utf-8")
+          and "scores: no counts" in (_d / "map" / "cooccurrence_ppi.svg").read_text(encoding="utf-8"))
+    _got, _said = _make(_rows, "raw")
+    check("scores without --reference: a message says what to give",
+          "Give --reference" in _said and _got["rates.csv"][0]["raw_rate"] == "", _said)
+    _acc = _table("acc.csv", [dict(item_id=i, mode="all", TP=40, FP=5, FN=5, TN=50) for i in ("score", "plain")])
+    _got, _ = _make(_rows, "rg", accuracy_path=_acc, by=["year"])
+    check("--accuracy corrects the 1 / 0 columns only",
+          {r["column"] for r in _got["differences.csv"]} == {"plain"}
+          and [bool(r["corrected_rate"]) for r in _got["rates.csv"]] == [False, True] * 3, _got["rates.csv"])
+    # a group column of the table with 1, 2, 3 is no item when it is named as a group
+    _wave = [dict(r, wave=1 + k % 3) for k, r in enumerate(_rows)]
+    _got, _said = _make(_wave, "wave", reference_path=_refs, by=["wave"])
+    check("a group column 1, 2, 3 of the table is a group, not an item",
+          {r["column"] for r in _got["rates.csv"]} == {"score", "plain"}
+          and [r["group"] for r in _got["rates.csv"]][2::2] == ["1", "2", "3"], _got["rates.csv"])
+    _refused("a cell that is not from 0 to 1 is refused, with column, paper and value",
+             ["column wave", "paper p1", "'2'"], _wave)
+    _refused("an answer in words among 1 and 0 is refused", ["column plain", "paper p5", "'maybe'"],
+             [dict(r, plain="maybe") if k == 5 else r for k, r in enumerate(_rows)])
+    _refused("a table without any item is refused", ["has no item"],
+             [dict(paper_id=r["paper_id"], title=r["title"]) for r in _rows])
+    _refused("scores as a group are refused", ["score holds scores"], _rows, by=["score"])
+    _refused("a score as reference value is refused", ["ref2.csv", "column score", "'0.5'"], _rows,
+             reference_path=_table("ref2.csv", [dict(r, score=0.5) for r in _ref]))
+    _refused("a reference without an item of the table is refused", ["none of its columns", "plain"],
+             _rows, reference_path=_table("ref3.csv", [dict(paper_id="p1", other=1)]))
+    (_d / "comma.csv").write_text("paper_id,a\np1,1\np2,1, because\n", encoding="utf-8")
+    try:
+        make_map(_d / "comma.csv", _d / "bad", items_path=None)
+        check("a row with more cells than the header is refused", False)
+    except MethodTraceError as _err:
+        check("a row with more cells than the header is refused", "paper p2" in str(_err), str(_err))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

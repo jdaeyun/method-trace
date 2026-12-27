@@ -46,6 +46,7 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/phrases.py` | phrases as a simpler way to write patterns | [matching.md](matching.md) |
 | `src/run.py` | one paper -> hits | [outputs.md](outputs.md) |
 | `src/batch.py` | many papers -> paper x item table | [outputs.md](outputs.md) |
+| `src/parse.py` | the text of papers as JSON or Markdown for other programs | [outputs.md](outputs.md) |
 | `src/judge.py` | hits -> found per item | [outputs.md](outputs.md) |
 | `src/accuracy.py` | Se / Sp / PPV, Rogan-Gladen rates and intervals | [outputs.md](outputs.md) |
 | `src/make_map.py` | rates, co-occurrence, differences by group | [outputs.md](outputs.md) |

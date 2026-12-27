@@ -211,14 +211,23 @@ def read_one(profile, path, all_parts, stop_on_error=False, tables=None, values=
         sentences, rows = run(profile, path, all_parts, tables=tables, values=values,
                               quality=checks)
         return sentences, rows, ""
-    except ET.ParseError as e:
-        return [], [], f"not readable as XML: {e}".replace("\n", " ")
     except Exception as e:                       # noqa: BLE001
-        if type(e).__name__ == "PdfiumError":
-            return [], [], f"not readable as PDF: {e}".replace("\n", " ")
-        if stop_on_error:
+        text, unreadable = reading_error(e)
+        if stop_on_error and not unreadable:
             raise
-        return [], [], f"error while reading: {type(e).__name__}: {e}".replace("\n", " ")
+        return [], [], text
+
+
+def reading_error(e):
+    """(what to write about an error while reading a paper, True if the
+    file is not readable: not XML, or a damaged PDF)."""
+    if isinstance(e, ET.ParseError):
+        text, unreadable = f"not readable as XML: {e}", True
+    elif type(e).__name__ == "PdfiumError":
+        text, unreadable = f"not readable as PDF: {e}", True
+    else:
+        text, unreadable = f"error while reading: {type(e).__name__}: {e}", False
+    return text.replace("\n", " "), unreadable
 
 
 class _Reader:
@@ -299,16 +308,16 @@ def _work(path, pid):
     return _reader.read(path, pid)
 
 
-def _in_parallel(jobs, start_args, papers, ids):
-    """_Reader.read of each paper, in the order of papers, by up to jobs
-    processes. Only a few papers more than the processes can read are
-    handed out at a time, so finished ones do not pile up behind a long
-    one."""
+def in_parallel(jobs, work, papers, ids, start=None, start_args=()):
+    """work(path, paper id) of each paper, in the order of papers, by up
+    to jobs processes (each calls start(*start_args) first). Only a few
+    papers more than the processes can read are handed out at a time, so
+    finished ones do not pile up behind a long one."""
     if sys.platform == "win32":
         jobs = min(jobs, 61)        # the most Windows can wait for
     # spawn on every system: a fresh process, no copy of open files
     pool = ProcessPoolExecutor(min(jobs, len(papers)), multiprocessing.get_context("spawn"),
-                               _start, start_args)
+                               start, start_args)
     waiting, left = collections.deque(), iter(papers)
     try:
         while True:
@@ -316,7 +325,7 @@ def _in_parallel(jobs, start_args, papers, ids):
                 path = next(left, None)
                 if path is None:
                     break
-                waiting.append(pool.submit(_work, path, ids[path]))
+                waiting.append(pool.submit(work, path, ids[path]))
             if not waiting:
                 return
             yield waiting.popleft().result()
@@ -328,6 +337,11 @@ def _in_parallel(jobs, start_args, papers, ids):
         pool.shutdown(wait=True, cancel_futures=True)
 
 
+def check_jobs(jobs):
+    if jobs < 1:
+        raise MethodTraceError(f"--jobs {jobs}: give 1 or more")
+
+
 def batch(profile_path, papers, out, items_path=None, all_parts=False,
           sentences_too=False, log=print, accuracy_path=None, stop_on_error=False,
           tables_too=False, supplements=None, jobs=1):
@@ -335,8 +349,7 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
     this file). Returns the rows of papers.csv, paper_items.csv and
     paper_item_table.csv. A script that calls it with jobs above 1 needs
     `if __name__ == "__main__":` around the call (multiprocessing)."""
-    if jobs < 1:
-        raise MethodTraceError(f"--jobs {jobs}: give 1 or more")
+    check_jobs(jobs)
     if all_parts and accuracy_path:
         # the accuracy was measured on hits from include_parts only
         raise MethodTraceError("--accuracy cannot be used with --all-parts: the measured error "
@@ -368,7 +381,7 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
         value_out = (streams.enter_context(_Stream(out / "values.csv", VALUE_COLUMNS))
                      if reader.values_too else None)
         if jobs > 1 and len(papers) > 1:
-            results = _in_parallel(jobs, (profile_file,) + settings, papers, ids)
+            results = in_parallel(jobs, _work, papers, ids, _start, (profile_file,) + settings)
         else:
             results = (reader.read(path, ids[path]) for path in papers)
         # closed at once when the run stops, so that no process goes on

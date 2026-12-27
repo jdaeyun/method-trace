@@ -1,0 +1,167 @@
+# The text of papers for other programs, and their answers
+
+`methodtrace parse` writes the text of papers for other programs.
+`methodtrace map` takes the answers of other programs and corrects their
+error. Between the two, an LLM or any other classifier can judge items for
+which rules work badly, such as the methods of qualitative research.
+MethodTrace itself contains no LLM and calls none.
+
+    papers -> methodtrace parse -> your LLM or tool -> llm.csv -> methodtrace map -> rates
+                                                                       ^
+    a random sample of the papers -> a person judges -> judged.csv ----+
+
+## 1. Write the text
+
+    methodtrace parse paper.pdf --out paper.json
+    methodtrace parse papers/ --out parsed/ --parts methods --format md --jobs 4
+
+The papers (PDF or JATS XML) are read as `methodtrace batch` reads them.
+For one paper `--out` is a file ending in `.json` or `.md`; for several, or a
+folder, it is a folder with one file per paper and `papers.csv`.
+
+`--parts` keeps only the parts named, with commas between them: `title`,
+`abstract`, `keywords`, `introduction`, `methods`, `results`, `discussion`,
+`back_matter`, `other`, `unknown`, `tables`, `figures`, `references`.
+Tables stand apart from the text around them: for the Methods with the
+tables of the paper give `methods,tables`. In a PDF, what stands before the
+first heading is `unknown`.
+
+**Look at the messages.** A paper without a Methods part is named on the
+screen, has `methods_found` = `no` in `papers.csv`, and its file says so. Do
+not ask for an answer from such a file: "not reported" would then mean only
+that no Methods heading was found. Give the whole paper instead, or leave
+the cell of this paper empty (step 3). A file that could not be read has an
+error in `papers.csv` and no output.
+
+**Licences.** The files hold the text of the papers. Whether you may share
+them, or send them to a service on the internet, depends on the licence of
+each paper and on the terms of the service. A model that runs on your own
+computer avoids the second question.
+
+### JSON
+
+| Field | Content |
+|---|---|
+| `format`, `schema_version` | `methodtrace-paper`, 1 |
+| `paper_id` | the file name without its ending |
+| `file_sha256`, `tool_version` | which file was read, and by which version |
+| `input_type` | `pdf` or `xml` |
+| `methods_found` | whether the paper has a Methods part (with any `--parts`) |
+| `parts` | the parts asked for, or `all` |
+| `reading` | `status`: `ok`, `note` (see `notes`) or, for XML, `not checked` |
+| `sections` | in the order of the text: `part`, `heading` (empty if there is none), `sentences` |
+| `sentences` | `id` (`s1`, `s2` ... through the whole paper), `page` (null for XML), `text` |
+| `tables` | `id` (`t1` ...), `label`, `page`, `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `cells` |
+| `cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_label`, `text` |
+| `figures` | `id` (`f1` ...), `label`, `page`, `caption` |
+| `references` | the entries of the reference list as text |
+
+The ids do not depend on `--parts` or `--format`, but they do on the version
+of the tool. Paragraphs are not marked: the readers do not keep where they
+end. How well PDFs are read is in [pdf_vs_xml.md](pdf_vs_xml.md).
+
+### Markdown
+
+The same content to read: a heading for each section with its part, each
+sentence after its id, and the tables as Markdown tables. The header rows of
+a table are one line ("Keepers / Night"), and a row label over several rows is
+repeated in each.
+
+    ## 2.1 Interviews (methods)
+
+    [s41] Two authors coded the interviews.
+    [s42] They met every week.
+
+## 2. Let the other tool judge
+
+Ask for each item: 1 or 0, and the ids of the sentences that show it. Then a
+few lines of code can find answers whose evidence is not in the paper:
+
+```python
+import json
+
+paper = json.load(open("parsed/smith2021.json", encoding="utf-8"))
+text = {x["id"]: x["text"] for s in paper["sections"] for x in s["sentences"]}
+answer = {"value": 1, "evidence": ["s41"], "quote": "Two authors coded the interviews."}
+ok = (all(i in text for i in answer["evidence"])
+      and answer["quote"] in " ".join(text[i] for i in answer["evidence"]))
+```
+
+This shows that the evidence exists, not that the answer is right: how often
+it is wrong is what the judged sample shows.
+
+Write down, for your Methods section: the name and version of the model, the
+whole prompt, the settings (temperature, number of runs), the date, and the
+version of MethodTrace. An LLM may answer differently on another day, so keep
+its answers.
+
+## 3. Bring the answers back
+
+One CSV with a row for every paper: `paper_id`, and a column for each item.
+
+    paper_id,two_coders,reflexivity
+    smith2021,1,0.8
+    lopez2022,0,0.2
+    chen2020,,0
+
+- **1 / 0**: the item is reported or not (1.0 and 0.0 are read as 1 and 0).
+- **Empty** (or `NA`, `nan`): no answer. The paper is left out for this item.
+  Never write 0 for it. Many empty cells matter: the rate is then that of the
+  papers with an answer.
+- **Scores from 0 to 1**: a guess of how likely "yes" is, such as the
+  probability that a model gives, or the share of "yes" in several runs. It
+  must rise with "yes": a model's confidence in its own answer does not (it is
+  high for a sure "no" too). It need not be well calibrated. The rates are
+  estimated with `--reference`; there is no raw rate for scores, because a mean
+  of scores is not a share of papers.
+
+Anything else ("yes", 85) stops with a message. A column without any number
+from 0 to 1, like a title, is not used as an item.
+
+## 4. Judge a random sample, and estimate
+
+    methodtrace map llm.csv --reference judged.csv --out map/
+
+`judged.csv` has the same form, with a person's 1 or 0 (or `unclear`, `n/a`)
+for some of the papers. The rates to report are in `rates_ppi.csv`. The
+conditions, whatever the tool that gave the answers:
+
+- **The judged papers are drawn at random** from the papers in the table. If
+  they were drawn within groups, such as 20 from each year, give the column
+  with `--strata`.
+- **They were not used to write the prompt.** Papers on which the prompt was
+  tried and changed agree with it too well; use other papers for that.
+- **The person judges without seeing the tool's answers.** The person's
+  values are taken as right.
+- **There are enough of them**: 100 or more as a rough guide
+  ([statistics.md](statistics.md#how-many-papers-to-judge)).
+
+Nothing has to be assumed about how good the LLM is. A good one gives a
+narrower interval than the judged papers alone; a poor one gives about the
+same interval (column `gain`: how many times more judged papers would have
+been needed without the tool). The correction is for rates over many papers;
+the answer for a single paper stays as it was.
+
+**Drawing the sample with MethodTrace.** If the same papers also went through
+`methodtrace batch` (any profile), `workbook` draws the sample and makes the
+workbook for your own items file. An item that no rule looks for needs no
+`match`:
+
+```yaml
+version: "1"
+items:
+  - id: two_coders
+    label: Two or more people coded the data
+    group: coding
+```
+
+    methodtrace batch transparency papers/ --out results/
+    methodtrace workbook judged.xlsx --from-batch results/ --sample 100 --items my_items.yaml
+    (fill in the workbook)
+    methodtrace compare judged.xlsx results/hits/*.csv --papers results/papers.csv \
+        --items my_items.yaml --reference-table judged.csv
+    methodtrace map llm.csv --reference judged.csv --out map/
+
+`workbook` and `compare` warn that the batch run used another items file: that
+is meant here. The columns of `llm.csv` must have the ids of the items as their
+names. For regressions (a trend over years, several covariates) add `--dsl`.

@@ -143,8 +143,9 @@ where the code happens to land.
   way, the numbers before and after are both measured in the new way,
   and the report says how much of the change comes from the measure.
 - Every changed test goes in `tests/CHANGED_TESTS.md` with its reason.
-  `tests/compare_tests.py BASE` lists them; the job `changed-tests`
-  fails a pull request that lacks one, and shows the old and the new
-  text in the summary of its run. It cannot tell a good reason from a
+  `tests/compare_tests.py BASE` lists them, also a check whose text is
+  the same but whose input now comes from another statement; the job
+  `changed-tests` fails a pull request that lacks one, and shows the old
+  and the new text in the summary of its run. It cannot tell a good reason from a
   bad one: that is for the person who merges, so the description of the
   pull request names the changed tests too.

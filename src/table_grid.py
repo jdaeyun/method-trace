@@ -21,7 +21,8 @@ each column of a row), so the grid is rebuilt from positions only:
   fullest lines of the whole table show how many columns it has
   (whole_lines). Columns set close to each other are found when the pieces
   are cut at their wide spaces (cut_at_wide_spaces), and columns whose gap
-  a heading closes in the rows below the header (columns_of_body).
+  a heading closes in the rows below the header, with the lowest line of
+  headings (columns_of_body).
 - Rows: the vertical extents of all pieces are joined where they
   overlap. A gap between them is a row break when gaps are of two
   kinds (small ones between the lines of a cell, larger ones between
@@ -1890,14 +1891,17 @@ def all_beside(cols, lines):
 
 
 def columns_of_body(split, cols, size, width):
-    """The columns that the rows below the header show by themselves, when
-    they are one more than those of the whole table and all_beside: a
-    heading over two columns can close the gap between them. None if not.
+    """The columns that the rows below the header show together with the
+    lowest line of headings, when they are one more than those of the
+    whole table and all_beside: a heading over two columns can close the
+    gap between them. The lowest headings name single columns, those
+    above them can stand over several. None if not.
     split: [(is a header row, its pieces)]; pieces without their words
     (pdf_layout.table_cells, close) are not looked at so closely."""
     if not (any(head for head, _ in split) and any(p.get("words") for _, row in split for p in row)):
         return None
-    lines = _lines([p for head, row in split if not head for p in row], size)
+    heads = _lines([p for head, row in split if head for p in row], size)
+    lines = heads[-1:] + _lines([p for head, row in split if not head for p in row], size)
     narrow = narrow_pieces(lines, width)
     found = find_columns(narrow, size, NARROW_RIVER) if narrow else []
     return found if len(found) == len(cols) + 1 and all_beside(found, _lines(narrow, size)) else None

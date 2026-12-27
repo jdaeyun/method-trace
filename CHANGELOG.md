@@ -80,6 +80,9 @@ versions.
   named under them, a row with the sizes of the groups ("(n = 45)") under the
   rule belongs to the header, and the lines of a tall label beside rows of
   values are one cell. (December 2026)
+- PDF tables: when the rows below the header are looked at for columns whose
+  gap a heading closes, the lowest line of headings counts with them.
+  (December 2026)
 - docs/statistics.md: what a tool that agrees little with the reference
   costs (after Mani et al. 2026, with a simulation), and a Bayesian
   estimate that was tried and left out (Kim & Steele 2026). PPI++ is
@@ -254,7 +257,9 @@ All changes:
   - `tests/compare_tests.py BASE` lists every check, input, case and
     measure that a change alters or takes out. Each needs a reason in
     `tests/CHANGED_TESTS.md`; the new job `changed-tests` fails a pull
-    request without one and shows the old and the new text.
+    request without one and shows the old and the new text. It also finds
+    a check whose text is the same but whose input comes from another
+    statement now.
   - `tests/test_tests.py`: no check accepts "A or B" or cannot fail, and
     nothing stands after a test file's exit. It found five checks of
     `test_rulebook.py` that had never run (they pass).

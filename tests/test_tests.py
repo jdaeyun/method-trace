@@ -91,6 +91,80 @@ check("a file taken out", names("") == ["a cat", "a dog", "each", "large", "smal
 check("a case of cases.yaml", names('- {s: ["One."], items: []}\n- {s: ["Two."], items: []}\n',
                                     '- {s: ["One."], items: [X]}\n- {s: ["Two."], items: []}\n',
                                     "tests/cases.yaml") == ["One."])
+
+# the same check with another input, although every old statement is still there
+SHARED = '''rows = [1, 2]
+other = rows + [3]
+check("three", total(other) == 6)
+write(path, "a b")
+check("words", count(path) == 2)
+'''
+
+
+def shared(*changes, old=SHARED):
+    new = old
+    for a, b in changes:
+        assert new.count(a) == 1, a
+        new = new.replace(a, b)
+    return ct.changed("tests/test_x.py", old, new)
+
+
+_three = 'check("three", total(other) == 6)\n'
+_text = "check('three', total(other) == 6)"
+_got = shared((_three, "other = [6]\n" + _three + "other = rows + [3]\n" + _three.replace("three", "four")))
+check("another input, the old one kept for a new check",
+      _got == {"three": (["other = rows + [3]", "rows = [1, 2]"], ["other = [6]"])}, _got)
+_got = shared((_three, "rows = [0]\n" + _three))
+check("... a value given again that the check does not see: no change", _got == {}, _got)
+_got = shared(("other = rows", "rows = [0]\nother = rows"))
+check("... found through another name", _got == {"three": (["rows = [1, 2]"], ["rows = [0]"])}, _got)
+_got = shared(("other = rows", "rows.append(4)\nother = rows"))
+check("... an input that is added to", _got == {"three": ([_text], ["rows.append(4)"])}, _got)
+_twice = SHARED.replace("other = rows", "rows.append(5)\nother = rows")
+_got = shared(("rows.append(5)", "rows.append(4)\nrows.append(5)"), old=_twice)
+check("... also when the last addition is the same", list(_got.values()) == [([_text], ["rows.append(4)"])], _got)
+_got = shared(("other = rows", "rows += [4]\nother = rows"))
+check("... with +=", _got == {"three": ([_text], ["rows += [4]"])}, _got)
+_got = shared(("other = rows", "rows[0] = 4\nother = rows"))
+check("... or changed in one place", _got == {"three": ([_text], ["rows[0] = 4"])}, _got)
+_got = shared(('write(path, "a b")\n', 'write(path, "a b")\nwrite(path, "a b c")\n'))
+check("... a file that is written again", _got == {"words": (["write(path, 'a b')"], ["write(path, 'a b c')"])}, _got)
+_new = 'write(path, "a")\ncheck("one", count(path) == 1)\n'
+_got = shared(('write(path, "a b")\n', _new + 'write(path, "a b")\n'))
+check("... not when a new check writes it before", _got == {}, _got)
+_got = shared((_three, "copy(1, other)\nother.size\n" + _three))
+check("... nor for a call that has the value after its first argument", _got == {}, _got)
+_own = 'x = 1\nrows = [1, 2]\ncheck("own", [x for x in rows] == rows and (lambda k: k)(1) == 1)\n'
+_got = shared(("rows =", "x = 2\nk = 3\nrows ="), old=_own)
+check("... nor for a name that the check gives its own value", _got == {}, _got)
+_got = shared((_three, "other = [6]\n" + _three + "other = rows + [3]\n" + _three))
+check("... nor when a new check with the same text stands before it", _got == {}, _got)
+_words = 'check("words", count(path) == 2)\n'
+_got = shared((_words, _words + _words.replace("words", "new").replace("path", "rows")))
+check("... nor for a new check after it", _got == {}, _got)
+_got = shared(("rows = [1, 2]", "rows = [1, 3]"))
+check("... a statement that is changed is named once", _got == {"three": (["rows = [1, 2]"], ["rows = [1, 3]"])}, _got)
+_got = shared(("rows = [1, 2]\nother = rows + [3]\n", "other = rows + [3]\nrows = [1, 2]\n"))
+check("... the same statements in another order", list(_got) == ["three"], _got)
+_loop = '''size = 2
+def grid(n):
+    return n * size
+for k in (1, 2):
+    check("each", grid(k) == 2 * k)
+try:
+    grid(None)
+    check("refused", False)
+except TypeError as e:
+    check("refused, and why", "None" in str(e))
+'''
+_got = shared(("for k", "size = 3\nfor k"), old=_loop)
+check("... an input that a function of the file reads",
+      _got == {k: (["size = 2"], ["size = 3"]) for k in ("each", "refused, and why")}, _got)
+_got = shared(("    grid(None)", "    e = 1\n    grid(None)"), old=_loop)
+check("... the error of a try block", list(_got) == ["refused, and why"], _got)
+_got = shared(("x = parts()", "parts = 2\ndef parts(): pass\nx = parts()"), old='x = parts()\ncheck("x", x == 1)\n')
+check("... not an old variable whose name is a function now", _got == {}, _got)
+
 check("only new lines of the list are reasons",
       ct.reasons("# T\n\n- `a`: old\n", "# T\n\n- `a`: old\n- `b`: new,\n  two lines\n") == {"b": "new, two lines"})
 check("what is no reason", [bool(ct.EMPTY.match(t)) for t in

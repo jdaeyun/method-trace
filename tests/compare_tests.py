@@ -11,7 +11,10 @@ value, an input, a condition, a whole check. The scripts that measure
 the tool (MEASURES) are read in the same way: a new definition of a
 measure moves its numbers as well as a better tool does. New tests,
 moved ones, comments, docstrings, names of imports and layout do not
-count.
+count. A check whose text stays also counts when its input is another
+one: the statements that give the names it uses their values are followed
+back ("rows = ..." above it is a new statement, or rows is changed in
+between), also when the old statement is still there for another check.
 
 Each one found needs a line in tests/CHANGED_TESTS.md, added in the same
 change, that begins with its label and gives the reason:
@@ -24,6 +27,7 @@ for the person who decides about the pull request.
 """
 import ast
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -115,6 +119,109 @@ def statements(source):
     return out[::-1]
 
 
+# methods that add to what a value holds already; others ("write_text") put something new
+ADDS = {"add", "append", "extend", "insert", "pop", "remove", "reverse", "setdefault", "sort", "update"}
+
+
+def reads(node):
+    """The names a statement uses, without those of its own comprehensions."""
+    names = [n for n in ast.walk(node) if isinstance(n, ast.Name)]
+    own = {n.id for c in ast.walk(node) if isinstance(c, ast.comprehension)
+           for n in ast.walk(c.target) if isinstance(n, ast.Name)}
+    own |= {a.arg for f in ast.walk(node) if isinstance(f, ast.Lambda) for a in ast.walk(f.args)
+            if isinstance(a, ast.arg)}
+    return {n.id for n in names if isinstance(n.ctx, ast.Load)} - own
+
+
+def base_of(node):
+    """The name whose value x.y, x[y] or x is a part of, or None."""
+    while isinstance(node, (ast.Attribute, ast.Subscript, ast.Starred)):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def inputs(source):
+    """[(text, label, key, statements)] of the statements with a check.
+    statements: those that gave the names it uses their values, directly
+    or through other names; key: the same for the same statements in the
+    same order. A function called uses the names of the file that it
+    reads; its own text is compared by statements()."""
+    out, functions = [], {}
+    nothing = ("", frozenset())
+
+    def value(text, names, now):
+        """(key, statements) of a statement that uses these names."""
+        used, todo = set(), list(names)
+        while todo:
+            name = todo.pop()
+            if name not in used:
+                used.add(name)
+                todo += functions.get(name, ())
+        parts = [now[n] for n in sorted(used) if n in now]
+        key = hashlib.sha256("\0".join([text] + [k for k, _ in parts]).encode()).hexdigest()
+        return key, frozenset([text]).union(*[s for _, s in parts])
+
+    def store(target, text, names, now):
+        for n in ast.walk(target):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+                now[n.id], first[n.id] = (value(text, names, now),) * 2
+        for part in target.elts if isinstance(target, (ast.Tuple, ast.List)) else [target]:
+            name = base_of(part)
+            if name and not isinstance(part, ast.Name):         # x[k] = ...: x and what it was
+                now[name] = value(text, names | {name}, now)
+
+    first = {}          # the values names had when they were given, before calls changed them
+
+    def walk(body, now, where):
+        for node in body:
+            if isinstance(node, ast.FunctionDef):
+                own = {a.arg for a in ast.walk(node.args) if isinstance(a, ast.arg)}
+                own |= {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+                functions[node.name] = reads(node) - own
+                now.pop(node.name, None)        # no longer a variable of this name
+                walk(node.body, {}, node.name)
+                continue
+            inner = [getattr(node, f) for f in ("body", "orelse", "finalbody") if getattr(node, f, None)]
+            handlers = getattr(node, "handlers", [])
+            if inner:
+                if isinstance(node, ast.For):
+                    store(node.target, f"for {text_of(node.target)} in {text_of(node.iter)}", reads(node.iter), now)
+                for item in getattr(node, "items", []):
+                    if item.optional_vars is not None:
+                        store(item.optional_vars, "with " + text_of(item), reads(item.context_expr), now)
+                for part in inner:
+                    walk(part, now, where)
+                for h in handlers:
+                    if h.name:          # the error of what was tried
+                        tried = [n for part in node.body for n in reads(part)]
+                        now[h.name] = first[h.name] = value(
+                            "\n".join(["except " + text_of(h.type)] + [text_of(n) for n in node.body]), tried, now)
+                    walk(h.body, now, where)
+                continue
+            text, names = text_of(node), reads(node)
+            if check_name(node):
+                out.append((text, check_name(node) or where, *value(text, names, now)))
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                    store(target, text, names, now)
+            elif isinstance(node, ast.AugAssign):
+                store(node.target, text, names | {base_of(node.target)}, now)
+            elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and not check_name(node):
+                # a call may change its object or its first argument (write_pdf(path, lines)), but
+                # not a constant; the last such call counts
+                call = node.value
+                for part in [call.func] + call.args[:1]:
+                    name = base_of(part)
+                    if name is None or name.isupper() or (part is call.func and name not in now):
+                        continue
+                    if part is call.func and getattr(part, "attr", "") in ADDS:
+                        now[name] = value(text, names, now)
+                    else:
+                        now[name] = value(text, names, dict(now, **{name: first.get(name, nothing)}))
+    walk(ast.parse(source).body, {}, None)
+    return out
+
+
 def cases(source):
     """[(text, label)] of the cases of cases.yaml."""
     data = yaml.safe_load(source) or []
@@ -144,6 +251,24 @@ def changed(path, old, new):
         if not added:        # renamed: the new statement most like it
             added = difflib.get_close_matches(texts[-1], [t for t, _ in extra], n=1, cutoff=0.5)
         out[label] = (texts, added)
+    if not new or path.endswith(".yaml"):
+        return out
+    # checks with the same text and another input
+    gone = Counter(t for texts, _ in out.values() for t in texts)
+    now = {}
+    for text, _, key, given in inputs(new):
+        now.setdefault(text, []).append((key, given))
+    for text, label, key, given in inputs(old):
+        same = now.get(text, [])
+        if not same:
+            continue                    # the check itself is changed
+        match = next((k for k, (other, _) in enumerate(same) if other == key), 0)
+        other, given_now = same.pop(match)
+        if other == key or any(gone[t] for t in given):
+            continue                    # the same, or in the list by the statement that is changed
+        texts, added = out.setdefault(label, ([], []))
+        texts += sorted(given - given_now) or [text]
+        added += sorted(given_now - given) or [text + "    (its input: the same statements in another order)"]
     return out
 
 

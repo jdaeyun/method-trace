@@ -9,9 +9,12 @@ A caption goes on over the next lines of the same size that are close
 below it (their boxes may overlap a little: OVERLAP) and are one
 block of words, without a gap between two words wider than
 CAPTION_GAP character heights (a line with cells is a table row,
-such as a first header row set in the caption's size) (when the
-caption has the size of the running text, only its first line, or
-two lines if the first is a bare label "Table 2").
+such as a first header row set in the caption's size). When the
+caption has the size of the running text: only its first line, or
+two lines if the first is a bare label "Table 2", and the lines after
+a full one (wrapped_caption).
+The legend of a figure goes on by rules of its own (legend_end), also
+on the next page (legend_rest).
 """
 import re
 
@@ -26,6 +29,7 @@ CAPTION_START = re.compile(
     r"(\s*[.:|]|\s+\(?[A-Z]|\s+\(?cont(inued)?\b|\s*$)")
 MAX_CAPTION_LINES = 12
 MAX_LEGEND_LINES = 60     # of a figure, in letters smaller than the running text
+LEGEND_GAP = 1.0          # its lines stand at most this many text heights apart
 
 # Captions CAPTION_START leaves out: a title after a dash or in quotes
 # ("Table 1 - Characteristics", "Table 2 \u2018Experience\u2019 items"), or one
@@ -207,6 +211,7 @@ def title_end(lines, k, body):
     A figure's legend in small letters may have MAX_LEGEND_LINES lines and
     go on at the top of the next column."""
     first = lines[k]
+    figure = caption_label(first, body).lower().lstrip("e").startswith("fig")
     plain = same_size(first.size, body)
     bare = re.fullmatch(r"(e?Table|TABLE|e?Figure|FIGURE|Fig\.?)\s*([A-Za-z]?\d+|[IVX]+)\.?", first.text)
     title = lines[k + 1] if bare and k + 1 < len(lines) else None
@@ -217,23 +222,16 @@ def title_end(lines, k, body):
         # A caption in the size of the running text cannot be told from
         # it by size: only its first line, or the line after a bare
         # label ("Table 2" / "Table 2.")
-        j = k + 2 if title else k + 1
-        return wrapped_caption(lines, k, j)
+        j = wrapped_caption(lines, k, k + 2 if title else k + 1)
+        return legend_end(lines, k, j, body) if figure else j
     j = k + 1
-    figure = caption_label(first, body).lower().lstrip("e").startswith("fig")
-    limit = (MAX_LEGEND_LINES if figure and first.size < PROSE_SIZE * body
-             else MAX_CAPTION_LINES)
-    while j < len(lines) and j - k < limit:
+    if figure:
+        return legend_end(lines, k, j, body)
+    while j < len(lines) and j - k < MAX_CAPTION_LINES:
         ln, prev = lines[j], lines[j - 1]
-        if (limit == MAX_LEGEND_LINES and ln.bottom > prev.top and ln.left > prev.left
-                and same_size(ln.size, first.size) and ln.blocks == 1 and len(ln.text) >= PROSE_LENGTH
-                and not CAPTION_START.match(ln.text)
-                and (ln.text[:1] in "([" or ln.text[:1].islower() and not SENTENCE_END.search(prev.text))):
-            j += 1      # the legend goes on at the top of the next column
-            continue
         # the boxes of tight lines may overlap a little (tall letters)
         close = -OVERLAP * first.size <= prev.bottom - ln.top <= 0.8 * max(first.size, 1.0)
-        aside = (not figure and ln.left > max(x.right for x in lines[k:j]) + ln.size
+        aside = (ln.left > max(x.right for x in lines[k:j]) + ln.size
                  and ln.top < prev.bottom + OVERLAP * ln.size)
         if (not (close and same_size(ln.size, first.size)) or ln.blocks > 1 or aside
                 # a gap of a table between words: a header row of the
@@ -243,3 +241,107 @@ def title_end(lines, k, body):
             break
         j += 1
     return j
+
+
+# What legends say and running text hardly does
+LEGEND_SIGNS = [re.compile(rx) for rx in (
+    r"[Ss]cale\s+bars?\b",
+    r"[Ee]rror\s+bars?\b|\b[Ww]hiskers\b",
+    r"\b(?:[Mm]eans?|[Mm]edians?)\s*(?:\u00b1|\+/-)",
+    r"\*\s?[Pp]\s?[<=\u2264]",
+    r"\b[Nn]\.?[Ss]\.?\s*[,=:]\s*(?:not|no)\b",
+    r"\b(?:lines?|dots?|bars?|boxes|arrows?|arrowheads?|colou?rs?|circles?|triangles?|squares?)\s+"
+    r"(?:\w+\s+){0,3}(?:represents?|denotes?|indicates?|shows?|marks?|depicts?)\b")]
+PANEL = re.compile(r"\(([A-Za-z])(?:\s?[-\u2013,&]\s?[A-Za-z])*\)")     # "(A)", "(B, C)"
+FIRST_PANEL = re.compile(r"\(?[Aa](?:\s?[-\u2013,&]\s?[A-Za-z])*\)|[Aa][,.:]?\s+[A-Z]")
+PANEL_START = re.compile(r"\(?[A-Za-z][),.:]")      # "(D) Cells", "d. Cells"
+TEXT_OPEN = re.compile(r"(?:[^\W\d]|[,\ufffe-])$")         # a line that ends within a sentence
+
+
+def rest_of_line(before, ln):
+    """Whether line ln is the rest of the printed line that `before` is a
+    piece of: pdfium cuts a line at a raised or lowered letter
+    ("... of CD8" / "+" / "T cells ...")."""
+    size = max(before.size, ln.size, 1.0)
+    shared = min(before.top, ln.top) - max(before.bottom, ln.bottom)
+    return (ln.angle == before.angle and before.left < ln.left
+            and shared >= OVERLAP * min(before.top - before.bottom, ln.top - ln.bottom)
+            and -0.5 * size <= ln.left - before.right <= 0.8 * size)
+
+
+def is_legend(text):
+    """Whether a text reads like the legend of a figure: it has one of the
+    LEGEND_SIGNS or the marks of two panels ("(A)", "(B)")."""
+    return len(set(PANEL.findall(text))) > 1 or any(rx.search(text) for rx in LEGEND_SIGNS)
+
+
+def legend_end(lines, k, j, body, text=""):
+    """Index after the last line of a figure's legend whose lines are known
+    up to j. The next lines are its own when they are the rest of a printed
+    line (rest_of_line), follow closely below, or go on at the top of the
+    next column (next_column). The legend under a title may have a size of
+    its own: smaller than the running text, or it starts with the first
+    panel. Lines in the size of the running text count only when the whole
+    reads like a legend (is_legend), with the text of the page before."""
+    size, low = lines[j - 1].size, lines[j - 1].bottom
+    left = min(ln.left for ln in lines[k:j])
+    end = j
+    while end < len(lines) and end - k < MAX_LEGEND_LINES:
+        before, ln = lines[end - 1], lines[end]
+        if ln.angle != before.angle or ln.blocks > 1 or CAPTION_START.match(ln.text):
+            break
+        if rest_of_line(before, ln):
+            low = min(low, ln.bottom)
+            j = end + 1 if j == end else j
+            end += 1
+            continue
+        if next_column(lines, k, end, size, body):
+            left = ln.left
+        elif not (low - ln.top <= LEGEND_GAP * max(size, ln.size, 1.0)
+                  and low - ln.bottom >= 0.3 * ln.size):
+            break
+        if not same_size(ln.size, size):
+            if abs(ln.left - left) > 1.5 * ln.size or not (
+                    ln.size < PROSE_SIZE * body or FIRST_PANEL.match(ln.text)):
+                break
+            size = ln.size
+        low = ln.bottom
+        end += 1
+        if not same_size(size, body):
+            j = end
+    return end if j < end and is_legend(" ".join([text] + [ln.text for ln in lines[k:end]])) else j
+
+
+def next_column(lines, k, end, size, body):
+    """Whether a legend in small letters goes on in line `end` at the top of
+    the next column: beside its first line, or with the rest of a sentence."""
+    first, before, ln = lines[k], lines[end - 1], lines[end]
+    return (size < PROSE_SIZE * body and same_size(ln.size, size)
+            and ln.bottom > before.top and ln.left > before.left
+            and len(ln.text) >= PROSE_LENGTH
+            and (abs(ln.top - first.top) <= 0.5 * size or ln.text[:1] in "(["
+                 or ln.text[:1].islower() and not SENTENCE_END.search(before.text)))
+
+
+def legend_open(lines, fl, repeated):
+    """Whether the legend of the figure fl may go on on the next page: it is
+    all that its page has, but for running heads (repeated)."""
+    own = [k for k, ln in enumerate(lines) if not repeated(ln.text)]
+    return bool(own) and fl["at"] <= own[0] and fl["end"] > own[-1]
+
+
+def legend_rest(before, last, text, lines, body, repeated):
+    """The lines at the top of a page that go on with the legend `before`
+    (text) whose last line, `last`, ends the page before (legend_open): in
+    its size, after a sentence that is not at its end, or with the next
+    panel of a text that reads like a legend. text: the last line of the
+    running text so far; when it stops within a sentence, that is what may
+    go on here."""
+    k = next((k for k, ln in enumerate(lines) if not repeated(ln.text)), None)
+    if k is None or CAPTION_START.match(lines[k].text) or not same_size(lines[k].size, last.size):
+        return range(0)
+    if PANEL_START.match(lines[k].text):
+        goes_on = is_legend(before) or not SENTENCE_END.search(last.text)
+    else:
+        goes_on = not SENTENCE_END.search(last.text) and not TEXT_OPEN.search(text)
+    return range(k, legend_end(lines, k, k + 1, body, before) if goes_on else k)

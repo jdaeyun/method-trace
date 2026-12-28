@@ -283,6 +283,18 @@ of the text and tables.
     ("Kind" over "Oak | 12"); the other cells go to the label at their
     height. Not after an open word ("Kinds of"), nor when it would cut a
     text of another column or a value from its bracket.
+    Last, a cell that closes a bracket goes to the row in which the bracket
+    opens, up to `BRACKET_LINES` (3) rows above (`open_brackets`: "leaves
+    (dried" over "in spring)"). The whole rows become one, unless both have
+    a label or values in the same column: then only the cell goes up.
+    Tried and left out for rows: that a column of authors, years or
+    running numbers, one in each row, shows where rows start (more tables got
+    worse). Tried and left out as signs for `table_check`: the share of
+    brackets that do not match, several values in one cell, a row like the
+    header or "(n = ...)" in the body, a "P" column with other values, and
+    a first column that ends at 1: right tables have them about as often,
+    or more. A header repeated within the body stays: it heads a further
+    part of the table.
     Tried and left out: the same for labels that start with a digit or a
     sign, only on one baseline, or after a colon; joining a label that the
     width of the column cut in two (14 forms: no gain, or more tables

@@ -62,6 +62,7 @@ BOX_START = re.compile(r"^(Box|BOX)\s*\d+\b")
 TABLE_GAP = 0.6     # inside a table, a gap wider than this many heights splits cells
 TEXT_BOX_LINES = 3  # a drawing with this many lines of running text is a text box
 MIN_DRAWING = 30    # points: smaller drawings (icons, rules) are not figures
+AROUND_DRAWING = 3  # small letters at most this many of their heights outside a drawing belong to it
 PAGE_SHARE = 0.8    # a drawing that covers this share of the page is a background
 
 
@@ -1073,8 +1074,22 @@ class FloatFinder:
                 continue
             centre = (box[1] + box[3]) / 2
             fl = min(figures, key=lambda f: min(abs(f["top"] - centre), abs(f["bottom"] - centre)))
-            fl["lines"].extend(texts)
-            self.taken.update(within)
+            around = self.letters_around(box, within)
+            fl["lines"].extend(texts + [ln.text for ln in self.pick(around)])
+            self.taken.update(within + around)
+
+    def letters_around(self, box, within):
+        """The names of axes and panels just outside a drawing: short lines
+        smaller than the running text, no common heading. Only for a drawing
+        with text inside: a drawing without any is also a picture or a logo."""
+        def near(ln):
+            room = AROUND_DRAWING * ln.size
+            return (box[0] - room <= (ln.left + ln.right) / 2 <= box[2] + room
+                    and box[1] - room <= (ln.bottom + ln.top) / 2 <= box[3] + room)
+        return [k for k, ln in enumerate(self.lines)
+                if ln.size < PROSE_SIZE * self.body and len(ln.text) < PROSE_LENGTH and near(ln)
+                and k not in self.taken and k not in within and not self.repeated(ln.text)
+                and not self.is_heading_text(ln.text)]
 
     # tables without a caption
 

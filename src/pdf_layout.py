@@ -11,16 +11,18 @@ references and footnotes are smaller).
 import re
 
 if __package__:
+    from .pdf_captions import legend_open, legend_rest
     from .pdf_doc import opened
     from .pdf_lines import (
-        beside, body_font, body_size, drop_line_numbers, is_prose, line_room, line_style, PROSE_LENGTH,
-        PROSE_SIZE, SIDEWAYS, space_above, superscript_text)
+        beside, body_font, body_size, drop_line_numbers, is_prose, join_lines, line_room, line_style,
+        PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
     from .pdf_tables import captions_below, find_floats, is_grid
 else:
+    from pdf_captions import legend_open, legend_rest
     from pdf_doc import opened
     from pdf_lines import (
-        beside, body_font, body_size, drop_line_numbers, is_prose, line_room, line_style, PROSE_LENGTH,
-        PROSE_SIZE, SIDEWAYS, space_above, superscript_text)
+        beside, body_font, body_size, drop_line_numbers, is_prose, join_lines, line_room, line_style,
+        PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
     from pdf_tables import captions_below, find_floats, is_grid
 
 
@@ -215,6 +217,24 @@ def caption_of(found, taken, lines, repeated):
     return None if over else fl
 
 
+def page_legend(legend, text, lines, taken, found, body, repeated):
+    """(figure, last line) of a legend that may go on on the next page, or
+    None (legend_open). legend: the same of the page before; the lines that
+    go on with it (legend_rest) join its caption and are added to taken.
+    text: the last line of the running text of the pages before."""
+    up = [upright(ln) for ln in lines]
+    if legend:
+        fl, last = legend
+        rest = legend_rest(fl["caption"], last, text, up, body, repeated)
+        if rest and taken.isdisjoint(rest):
+            fl["caption"] = join_lines([fl["caption"]] + [lines[k].text for k in rest])
+            taken.update(rest)
+            if all(k in rest or repeated(ln.text) for k, ln in enumerate(lines)):
+                return fl, up[rest[-1]]
+    fl = next((fl for fl in found if fl["kind"] == "figure" and legend_open(lines, fl, repeated)), None)
+    return (fl, up[fl["end"] - 1]) if fl else None
+
+
 def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_order=False,
                 superscripts=False, errors=None):
     """Pages of a PDF without their tables and figures.
@@ -249,6 +269,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         texts, floats, styles = [], [], []
         begun = []      # the parts of a table without a caption that the page before ends with
         last = None     # the last table or figure of the page before
+        legend = None   # (figure, last line) of a legend that may go on on the next page
+        text_end = ""   # the last line of the running text so far
         kept = []       # the lines of the page before that are running text
         below_table = bool(body and captions_below(all_lines, body, repeated, is_heading_text))
         for n, (page, lines) in enumerate(zip(pages, all_lines), 1):
@@ -268,10 +290,12 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                 faults = [e]
             if errors is not None:
                 errors += [(n, e) for e in faults]
+            legend = page_legend(legend, text_end, lines, taken, found, body, repeated) if body else None
             kept = [ln for k, ln in enumerate(lines) if k not in taken]
             if body and use_artifacts:
                 kept = drop_artifacts(kept, body)
             kept = drop_margin_notes(kept, body) if body else kept
+            text_end = next((ln.text for ln in reversed(kept) if not repeated(ln.text)), text_end)
             if reading_order:
                 kept = xy_order(kept)
             texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))

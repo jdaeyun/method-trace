@@ -297,7 +297,7 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
         wsum.cell(row=r, column=6, value=f'=COUNTIFS({rng},$A{r})-SUM(C{r}:E{r})-J{r}')
         wsum.cell(row=r, column=7, value=f'=IF(C{r}+D{r}=0,"",C{r}/(C{r}+D{r}))')
         wsum.cell(row=r, column=7).number_format = "0%"
-        if bas and item["group"] == "tools" and item["id"] != "tool_use_unspecified":
+        if bas and item.get("group") == "tools" and item["id"] != "tool_use_unspecified":
             # strict count: the use is stated in the sentence itself
             wsum.cell(row=r, column=8, value=f'=COUNTIFS({rng},$A{r},{rep},"yes",{bas},"stated")')
             wsum.cell(row=r, column=9, value=f'=IF(C{r}+D{r}=0,"",H{r}/(C{r}+D{r}))')

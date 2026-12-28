@@ -1310,5 +1310,11 @@ with tempfile.TemporaryDirectory() as _d:
     except MethodTraceError as _err:
         check("a row with more cells than the header is refused", "paper p2" in str(_err), str(_err))
 
+# the bottom exactly at the edge of its interval: the ends come from a line,
+# top - r bottom with no variance in the top, so r >= 1 / (2 Z)
+_low, _high = ppi._ratio_interval(1.0, _Z, 0.0, 1.0, 0.0)
+check("a ratio whose bottom is just at the edge has the end of the line",
+      abs(_low - 1 / (2 * _Z)) < 1e-12 and _high == 1.0, (_low, _high))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

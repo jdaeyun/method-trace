@@ -249,6 +249,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         texts, floats, styles = [], [], []
         begun = []      # the parts of a table without a caption that the page before ends with
         last = None     # the last table or figure of the page before
+        kept = []       # the lines of the page before that are running text
         below_table = bool(body and captions_below(all_lines, body, repeated, is_heading_text))
         for n, (page, lines) in enumerate(zip(pages, all_lines), 1):
             # the last float of the page before is a table "Table N": a

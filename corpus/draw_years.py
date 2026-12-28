@@ -100,9 +100,9 @@ def look_up(pmcid):
     file = lambda end: names.get(f"{version}.{end}", "")  # noqa: E731
     if not file("xml") or not file("json"):
         return dict(out, reason="no XML in the bucket")
-    out["xml"] = fetch_aws.get(f"{fetch_aws.BUCKET}/{file('xml')}")
+    out["xml"] = fetch_aws.get(fetch_aws.url_of(file("xml")))
     out["pdf_key"] = file("pdf")
-    meta = json.loads(fetch_aws.get(f"{fetch_aws.BUCKET}/{file('json')}"))
+    meta = json.loads(fetch_aws.get(fetch_aws.url_of(file("json"))))
     return check(out, meta)
 
 
@@ -111,7 +111,8 @@ def check(out, meta):
     text = out["xml"].decode("utf-8", "replace")
     tag = re.search(r"<article\b[^>]*>", text)
     tag = tag.group() if tag else ""
-    front = text[:text.find("</front>")]
+    front, end, _ = text.partition("</front>")
+    front = front if end else ""        # no front: no journal there, not one named in the text
 
     def name(pattern):
         found = re.search(pattern, front, re.S)
@@ -214,7 +215,7 @@ def main(argv=None):
                             result=result))
             if result != TAKEN:
                 continue
-            pdf = fetch_aws.get(f"{fetch_aws.BUCKET}/{answer['pdf_key']}")
+            pdf = fetch_aws.get(fetch_aws.url_of(answer["pdf_key"]))
             pid = answer["version"]
             (a.out / "xml" / f"{pid}.xml").write_bytes(answer["xml"])
             (a.out / "pdf" / f"{pid}.pdf").write_bytes(pdf)

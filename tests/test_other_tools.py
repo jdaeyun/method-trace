@@ -255,5 +255,15 @@ pair = [dict(paper_id=i, weight="1") for i in ("P1", "P2")]
 check("a paper where one tool shows no cell stays in the share of the other: 1/2 - 1/4",
       tools.summarise(pair, runs[0], "cells_right", runs[1])["value"] == 0.25)
 
+# --- the command ----------------------------------------------------------------------
+for wrong in ("mine", "=run", "mine="):
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(said):
+            tools.main(["compare", "no.csv", "no", "mine=run", wrong, "--out", "no"])
+    except SystemExit:
+        pass
+    check(f"a run given as {wrong!r} is refused", f"not {wrong!r}" in said.getvalue(), said.getvalue())
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

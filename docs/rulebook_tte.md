@@ -616,9 +616,3 @@ Any of:
 Any of:
 
 - `\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might)\s+$`
-
-### `ordinal_context`
-
-Not used (this profile has no stages or tool uses), but read by the matcher
-
-Value: `(?!)`

@@ -656,6 +656,12 @@ from tables_vs_xml import compare, signs  # noqa: E402
 check("signs of a cell", signs("\u22120.5 \u00b1 0.1") == {"minus", "plus-minus"}
       and signs("2010\u20132015") == set() and signs("\u2265 3") == {"comparison"}
       and signs("(\u2212.35, .02)") == {"minus"})
+from tables_vs_xml import load as _load_tables  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    (Path(tmp) / "t.csv").write_bytes(b'paper_id,table,text\r\nP,Table 1,"two\r\nlines"\r\n')
+    _read = _load_tables(Path(tmp) / "t.csv")
+check("a line break inside a cell is read as it is written",
+      [c["text"] for c in _read[("P", "1")]] == ["two\r\nlines"], dict(_read))
 _c = dict(role="body", header="", row_label="")
 _tot, _ = compare({("P", "1"): [dict(_c, text="-0.51"), dict(_c, text="-0.62"), dict(_c, text="0.73")]},
                   {("P", "1"): [dict(_c, text="0.51"), dict(_c, text="\u22120.62"), dict(_c, text="0.73")]})

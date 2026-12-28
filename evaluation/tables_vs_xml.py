@@ -61,7 +61,7 @@ def table_key(label):
 
 def load(path):
     tables = defaultdict(list)
-    with open(path, encoding="utf-8-sig") as f:
+    with open(path, encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             key = table_key(row["table"])
             if key:

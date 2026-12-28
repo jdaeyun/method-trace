@@ -553,6 +553,10 @@ check("... a code for two characters is left out and does not move the others", 
 got = given_chars(Table("3 beginbfrange\n<01> <03> [<0066> <00660069> <0054>]\n<04> <05> <0061>\n<06> <07> <00660069>\nendbfrange"))
 check("... a range with a list has the character of each code", got == {1: "f", 3: "T", 4: "a", 5: "b"}, got)
 
+got = [given_chars(Table(text)) for text in ("2 beginbfchar\n<00 01> <00 54>\n<0002> < 0068\n>\nendbfchar",
+                                              "1 beginbfrange\n<0 3> <05> <00 66>\nendbfrange")]
+check("... spaces between the digits are nothing", got == [{1: "T", 2: "h"}, {3: "f", 4: "g", 5: "h"}], got)
+
 # "fi" at the start of a page, read as the code 0
 _got = [PdfDoc._has_joined(SimpleNamespace(_joined=False), SimpleNamespace(codes=[ord(c) for c in text], unmapped=set()), {})
         for text in ("\0nd the hall", "\0 the hall", "the \0nd", "the hall")]

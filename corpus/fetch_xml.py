@@ -26,9 +26,11 @@ import sys
 import time
 import urllib.error
 import urllib.parse
-import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import web  # noqa: E402
 
 URL = "https://www.ebi.ac.uk/europepmc/webservices/rest/{}/fullTextXML"
 SEARCH = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?"
@@ -36,16 +38,11 @@ BATCH = 50
 PMCID = re.compile(r"PMC\d+", re.I)
 
 
-def get_json(url, tries=4):
-    for attempt in range(tries):
-        try:
-            request = urllib.request.Request(url, headers={"User-Agent": "MethodTrace"})
-            with urllib.request.urlopen(request, timeout=120) as response:
-                return json.load(response)
-        except (urllib.error.URLError, TimeoutError) as error:
-            if attempt == tries - 1:
-                raise SystemExit(f"Europe PMC search failed: {error}")
-        time.sleep(2 ** attempt)
+def get_json(url):
+    try:
+        return json.loads(web.get(url, timeout=120))
+    except web.ERRORS as error:
+        raise SystemExit(f"Europe PMC search failed: {error}")
 
 
 def open_access(pmcids, fetch=get_json):
@@ -67,24 +64,19 @@ def download(url, tries=4):
     """Return (status, bytes or None)."""
     for attempt in range(tries):
         try:
-            request = urllib.request.Request(url, headers={"User-Agent": "MethodTrace"})
-            with urllib.request.urlopen(request, timeout=120) as response:
-                return "saved", response.read()
+            return "saved", web.read(url, timeout=120)
         except urllib.error.HTTPError as error:
             # Europe PMC answers 404 (sometimes 500) when it has no full
             # text. Ask once more before saying so: a 404 can be passing.
             if error.code in (404, 500) and attempt >= 1:
                 return "not_available", None
-            if error.code not in (404, 429, 500, 502, 503, 504):
+            if error.code not in (404, *web.PASSING) or attempt == tries - 1:
                 return f"error {error.code}", None
-        except urllib.error.URLError as error:
+            web.wait(error, attempt)
+        except web.ERRORS as error:
             if attempt == tries - 1:
-                return f"error {error.reason}", None
-        except (TimeoutError, ConnectionError) as error:
-            if attempt == tries - 1:
-                return f"error {type(error).__name__}", None
-        time.sleep(2 ** attempt)
-    return "error", None
+                return f"error {web.reason(error)}", None
+            web.wait(error, attempt)
 
 
 def is_article_xml(data):

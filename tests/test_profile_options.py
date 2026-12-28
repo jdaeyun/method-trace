@@ -118,5 +118,68 @@ check("captionless_tables and heading_numbers are on by default, reading_order i
       == [True, True, False])
 check("... and can be turned off", not reading_option({"captionless_tables": False}, "captionless_tables"))
 
+# a profile that cannot be used is refused when it is loaded, with the file
+# and the place, not while papers are read
+import yaml  # noqa: E402
+GOOD = {"dimensions": {"halls": [{"name": "Lamp", "pattern": "lamps?"}]}, "negation_pattern": "not",
+        "scope_rules": {"lookback_sentences": 1, "lookahead_sentences": 1}}
+
+
+def message_of(text):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "mine.yaml"
+        path.write_text(text if isinstance(text, str) else yaml.safe_dump(text), encoding="utf-8")
+        try:
+            load_profile(path)
+            return ""
+        except MethodTraceError as error:
+            return str(error) if str(path) in str(error) else f"no file named: {error}"
+
+
+def entry(**keys):
+    return dict(GOOD, dimensions={"halls": [dict({"name": "Lamp", "pattern": "lamps?"}, **keys)]})
+
+
+check("a small profile is loaded", message_of(GOOD) == "", message_of(GOOD))
+for name, text, want in (
+        ("an empty file", "", "must be a mapping"),
+        ("a list", "- a\n- b\n", "must be a mapping"),
+        ("broken YAML", "dimensions: [a\nb: c", "line 2"),
+        ("dimensions as a list", dict(GOOD, dimensions=["a"]), "dimensions must be a mapping"),
+        ("scope_rules as a list", dict(GOOD, scope_rules=["a"]), "scope_rules must be a mapping"),
+        ("a dimension that is no list", dict(GOOD, dimensions={"halls": "lamp"}), "halls must be a list"),
+        ("an entry that is no mapping", dict(GOOD, dimensions={"halls": ["lamp"]}), "halls, entry 1"),
+        ("an entry without a name", dict(GOOD, dimensions={"halls": [{"pattern": "a"}]}), "mapping with name"),
+        ("a stage without an id", dict(GOOD, stages=[{"name": "First"}]), "stages, entry 1: must be a mapping with id"),
+        ("no negation_pattern", {k: v for k, v in GOOD.items() if k != "negation_pattern"}, "no negation_pattern"),
+        ("no lookback_sentences", dict(GOOD, scope_rules={"lookahead_sentences": 1}), "no scope_rules.lookback_sentences"),
+        ("ordinal_patterns without ordinal_context", dict(GOOD, stages=[{"id": "s", "ordinal_patterns": ["step 1"]}]),
+         "no ordinal_context"),
+        ("a bad pattern", entry(pattern="(lamp"), "dimension halls, Lamp: pattern: not a valid pattern"),
+        ("a bad near", entry(near="(lamp"), "dimension halls, Lamp: near: not a valid pattern"),
+        ("a bad unless_list", entry(unless_list={"pattern": "[a"}), "Lamp: unless_list: not a valid pattern"),
+        ("an unless_list without a pattern", entry(unless_list={"min": 3}), "unless_list must be a mapping with pattern"),
+        ("a pattern that is no text", entry(unless=5), "Lamp: unless: not a valid pattern"),
+        ("a bad pattern of a stage", dict(GOOD, stages=[{"id": "s", "exact_patterns": ["ok", "a)"]}]),
+         "stage s: exact_patterns: not a valid pattern"),
+        ("patterns of a stage that are no list", dict(GOOD, stages=[{"id": "s", "exact_patterns": "step"}]),
+         "stage s: exact_patterns must be a list"),
+        ("a bad use word", dict(GOOD, tool_uses=[{"id": "u", "patterns": ["*a"]}]), "tool_uses, u: patterns: not a valid"),
+        ("a use without words", dict(GOOD, tool_uses=[{"id": "u"}]), "tool_uses, u: no patterns"),
+        ("a bad negation_pattern", dict(GOOD, negation_pattern="(not"), "negation_pattern: not a valid pattern"),
+        ("a bad pattern of a section", dict(GOOD, dimension_sections={"halls": "(a"}), "dimension_sections, halls: not a valid"),
+        ("negation_breaks as text", dict(GOOD, scope_rules=dict(GOOD["scope_rules"], negation_breaks=", but ")),
+         "scope_rules.negation_breaks must be a list"),
+        ("a bad pattern of scope_rules", dict(GOOD, scope_rules=dict(GOOD["scope_rules"], agent_breaks="(by")),
+         "scope_rules.agent_breaks: not a valid pattern"),
+        ("parts of a value as text", dict(GOOD, values=[{"name": "I2", "pattern": "I2", "parts": "results"}]),
+         "values / I2: parts must be a non-empty list"),
+        ("a value that is no mapping", dict(GOOD, values=["I2"]), "values, entry 1")):
+    said = message_of(text)
+    check(f"{name} is refused when the profile is loaded", want in said, said)
+# words that are plain text, not patterns, may have any sign
+check("a clause delimiter and a negation break may be a bracket",
+      message_of(dict(GOOD, scope_rules=dict(GOOD["scope_rules"], clause_delimiters=["("], negation_breaks=["("]))) == "")
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

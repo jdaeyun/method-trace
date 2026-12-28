@@ -55,6 +55,12 @@ def items_file(name):
     return path
 
 
+def bundled_profiles():
+    """Names of the bundled profiles."""
+    return sorted({p.stem for folder in PROFILE_FOLDERS if folder.is_dir()
+                   for p in folder.glob("*.yaml")})
+
+
 def bundled_items():
     """Names of the bundled items files."""
     return sorted({p.stem for folder in ITEM_FOLDERS if folder.is_dir()

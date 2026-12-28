@@ -6,7 +6,9 @@ repository (`python -m pip install -r requirements.txt`). They are how
 the samples behind MethodTrace's evaluations were made; see
 [docs/architecture/development.md](architecture/development.md) for how
 they work. Sample files hold abstracts and screening decisions: keep
-them in `corpus_data/`, which is not uploaded to Git.
+them in `corpus_data/`, which is not uploaded to Git. The scripts that
+download try again after an error that may pass, such as a lost
+connection (`corpus/web.py`).
 
 ## Draw a sample from OpenAlex
 

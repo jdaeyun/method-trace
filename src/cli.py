@@ -24,36 +24,34 @@ src/phrases.py and the annotation/ scripts (see `methodtrace COMMAND
 file or the name of a bundled profile, e.g. transparency.
 """
 import contextlib
+import importlib
 import sys
 
 if __package__:
     from .errors import reported
-    from . import batch, export_json, make_map, parse, phrases, rulebook, run
+    from .paths import bundled_items, bundled_profiles
     from .version import __version__
 else:                                   # python src/cli.py
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from errors import reported  # noqa: E402
-    import batch
-    import export_json
-    import make_map
-    import parse
-    import phrases
-    import rulebook
-    import run
+    from paths import bundled_items, bundled_profiles
     from version import __version__
 
-COMMANDS = {"run": run.main, "batch": batch.main, "parse": parse.main, "map": make_map.main,
-            "export": export_json.main, "rulebook": rulebook.main,
-            "phrase": phrases.main}
+# the module of each command: only the one that is used is imported
+COMMANDS = {"run": "run", "batch": "batch", "parse": "parse", "map": "make_map",
+            "export": "export_json", "rulebook": "rulebook", "phrase": "phrases"}
 # annotation scripts (they need openpyxl, so they are imported only when used)
 ANNOTATION = {"compare": ("compare", lambda m, a: m.main(a)),
               "workbook": ("make_workbook", lambda m, a: m.main(a)),
               "upgrade-workbook": ("upgrade_workbook", lambda m, a: m.main(a))}
 
 
+def command_module(name):
+    return importlib.import_module(f"{__package__}.{name}" if __package__ else name)
+
+
 def annotation_module(name):
-    import importlib
     try:
         if __package__:
             return importlib.import_module(f"{__package__}.annotation.{name}")
@@ -89,22 +87,21 @@ def main(argv=None):
         print(f"MethodTrace {__version__}")
         return
     if argv[0] == "profiles":
-        print("\n".join(run.bundled_profiles()) or "No bundled profiles found.")
+        print("\n".join(bundled_profiles()) or "No bundled profiles found.")
         return
     if argv[0] == "items":
-        print("\n".join(run.bundled_items()) or "No bundled items files found.")
+        print("\n".join(bundled_items()) or "No bundled items files found.")
         return
     if argv[0] in ANNOTATION:
         module, call = ANNOTATION[argv[0]]
         with _program_name(f"methodtrace {argv[0]}", argv[1:]):
             call(annotation_module(module), argv[1:])
         return
-    command = COMMANDS.get(argv[0])
-    if command is None:
+    if argv[0] not in COMMANDS:
         sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, parse, map, export, rulebook, "
                  "phrase, workbook, upgrade-workbook, compare, profiles, items (methodtrace --help).")
     with _program_name(f"methodtrace {argv[0]}", argv[1:]):
-        command(argv[1:])
+        command_module(COMMANDS[argv[0]]).main(argv[1:])
 
 
 if __name__ == "__main__":

@@ -522,6 +522,8 @@ def _ratio_interval(top, bottom, v_top, v_bottom, cov, least=0.0):
     if a and disc >= 0:
         ends += [r for r in ((-b - math.sqrt(disc)) / (2 * a), (-b + math.sqrt(disc)) / (2 * a))
                  if least <= r <= 1]
+    elif not a and b and least <= -c / b <= 1:      # a line, with one end
+        ends.append(-c / b)
     return (min(ends), max(ends)) if ends else (max(least, min(1.0, top / bottom)),) * 2
 
 

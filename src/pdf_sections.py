@@ -958,7 +958,7 @@ LIST_MARKER = re.compile(r"^(\d{1,2}[.)]|[\u2022\u25aa\u25cf\u25e6\u25b8\u25a0\u
 
 def list_break(flat, styles, i, in_item):
     """Does line i start a new sentence after a list item without a full
-    stop? Only with layout (pdf_layout line_room: the first word of
+    stop? Only with layout (pdf_lines line_room: the first word of
     line i would have fitted at the end of line i - 1, so the break was
     meant):
     line i is the next item (starts with a marker), or line i starts

@@ -116,8 +116,8 @@ the corpus scripts write store such text as text, not as a formula.
   letters as another sign or as none: "(is", ",e" for "This", "The"
   (`TH_WORDS`), and "signi cant", "di!erent" for words with fi, ff, fl or
   ffi (`LIGATURE_WORDS`). It is the share of these words that lost their
-  letters, the larger of the two kinds, and 0 with fewer than five
-  (`MIN_LOST_WORDS`). Over 0.2 (`MAX_LOST_LETTERS`) the reason is "garbled
+  letters, the larger of the two kinds; a kind with fewer than five
+  words that lost theirs (`MIN_LOST_WORDS`) counts as 0. Over 0.2 (`MAX_LOST_LETTERS`) the reason is "garbled
   text (letters lost ...)", if the paper is in English. The characters of
   such a text are ordinary ones, so no other check sees them.
   reading_lost_signs counts the

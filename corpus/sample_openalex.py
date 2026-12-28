@@ -19,16 +19,17 @@ OPENALEX_API_KEY (sent as api_key) and OPENALEX_MAILTO (sent as mailto).
 import argparse
 import csv
 import datetime
-import http.client
 import json
 import os
 import random
+import re
 import sys
-import time
 import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import web  # noqa: E402
 
 API = "https://api.openalex.org/works"
 THOMAS_HARDEN_DOI = "10.1186/1471-2288-8-45"
@@ -42,22 +43,15 @@ COLUMNS = ["rank", "openalex_id", "doi", "pmid", "pmcid", "year", "type",
            "exclude_reason", "notes"]
 
 
-def get_json(url, tries=4):
-    """GET a URL and parse JSON. Retries network errors and 429/5xx."""
-    for attempt in range(tries):
-        try:
-            request = urllib.request.Request(url, headers={"User-Agent": "MethodTrace"})
-            with urllib.request.urlopen(request, timeout=60) as response:
-                return json.load(response)
-        except urllib.error.HTTPError as error:
-            if error.code not in (429, 500, 502, 503, 504) or attempt == tries - 1:
-                body = error.read().decode("utf-8", "replace")[:300]
-                raise SystemExit(f"OpenAlex error {error.code}: {body}")
-        except (OSError, http.client.HTTPException) as error:
-            # no connection, or a connection lost while reading the answer
-            if attempt == tries - 1:
-                raise SystemExit(f"Cannot reach OpenAlex: {getattr(error, 'reason', None) or error}")
-        time.sleep(2 ** attempt)
+def get_json(url):
+    """GET a URL and parse JSON. Errors that may pass are tried again (web.py)."""
+    try:
+        return json.loads(web.get(url))
+    except urllib.error.HTTPError as error:
+        body = error.read().decode("utf-8", "replace")[:300]
+        raise SystemExit(f"OpenAlex error {error.code}: {body}")
+    except web.ERRORS as error:
+        raise SystemExit(f"Cannot reach OpenAlex: {web.reason(error)}")
 
 
 def build_url(params):
@@ -91,11 +85,10 @@ def short_id(url):
 
 
 def pmcid_of(ids):
-    """'https://www.ncbi.nlm.nih.gov/pmc/articles/9730209' -> 'PMC9730209'."""
-    raw = short_id((ids or {}).get("pmcid"))
-    if not raw:
-        return ""
-    return raw if raw.upper().startswith("PMC") else "PMC" + raw
+    """'https://www.ncbi.nlm.nih.gov/pmc/articles/9730209' -> 'PMC9730209';
+    "" for what is not a PMC id (the scripts name files by it)."""
+    found = re.fullmatch(r"(?:PMC)?([0-9]+)", short_id((ids or {}).get("pmcid")), re.I)
+    return f"PMC{found.group(1)}" if found else ""
 
 
 def abstract_text(index):

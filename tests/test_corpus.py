@@ -1,4 +1,5 @@
 """Test the OpenAlex sampler with a made-up OpenAlex (no network)."""
+import io
 import re
 import sys
 import urllib.parse
@@ -350,6 +351,7 @@ check("full-text screening: a broken XML file is a paper without full text",
 
 # a connection lost while the answer is read is tried again
 import sample_openalex  # noqa: E402
+import web  # noqa: E402
 
 
 class LostOnce:
@@ -368,17 +370,89 @@ class LostOnce:
         return b'{"ok": 1}'
 
 
-real_open, real_sleep = sample_openalex.urllib.request.urlopen, sample_openalex.time.sleep
-sample_openalex.urllib.request.urlopen = lambda request, timeout: LostOnce()
-sample_openalex.time.sleep = lambda seconds: None
+real_open, real_sleep = web.urllib.request.urlopen, web.time.sleep
+web.urllib.request.urlopen = lambda request, timeout: LostOnce()
+web.time.sleep = lambda seconds: None
 try:
     answer = sample_openalex.get_json("https://example.org")
 except TimeoutError as error:
     answer = error
 finally:
-    sample_openalex.urllib.request.urlopen = real_open
-    sample_openalex.time.sleep = real_sleep
+    web.urllib.request.urlopen = real_open
+    web.time.sleep = real_sleep
 check("OpenAlex: a read that times out is tried again", answer == {"ok": 1}, answer)
+
+# web.py: what may pass is tried again, with the wait the server asks for
+import http.client  # noqa: E402
+import urllib.error  # noqa: E402
+from email.message import Message  # noqa: E402
+from unittest import mock  # noqa: E402
+import draw_years  # noqa: E402
+
+
+def refused(code, wait=None):
+    headers = Message()
+    if wait:
+        headers["Retry-After"] = wait
+    return urllib.error.HTTPError("https://example.org", code, "made up", headers, io.BytesIO(b"no"))
+
+
+def answers(call, *replies):
+    """(what call() gives or raises, the waits, the tries left)"""
+    replies, waits = list(replies), []
+
+    def read(url, timeout=60):
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    with mock.patch.object(web, "read", read), mock.patch.object(web.time, "sleep", waits.append):
+        try:
+            got = call()
+        except (Exception, SystemExit) as error:  # noqa: BLE001
+            got = error
+    return got, waits, len(replies)
+
+
+cut = http.client.IncompleteRead(b"ab", 9)
+get = lambda: fetch_aws.get("https://example.org")  # noqa: E731
+check("get: a download that was cut off is tried again", answers(get, cut, b"abc") == (b"abc", [1], 0))
+got, waits, left = answers(get, refused(404), b"abc")
+check("get: a file that is not there is not asked for again", (got.code, waits, left) == (404, [], 1), got)
+check("get: waits as long as the server asks, at most a minute",
+      answers(get, refused(429, "7"), refused(503, "900"), refused(503, "soon"), b"abc") == (b"abc", [7, 60, 4], 0))
+got, waits, left = answers(get, cut, cut, cut, cut, b"abc")
+check("get: four tries", (got, waits, left) == (cut, [1, 2, 4], 1), (got, waits, left))
+download = lambda: fetch_xml.download("https://example.org")  # noqa: E731
+check("fetch_xml: a download that was cut off is tried again", answers(download, cut, b"abc") == (("saved", b"abc"), [1], 0))
+check("fetch_xml: a 404 is asked once more", answers(download, refused(404), refused(404), b"") ==
+      (("not_available", None), [1], 1))
+check("fetch_xml: the last error is named", answers(download, *[refused(503)] * 4)[0] == ("error 503", None))
+got, _, _ = answers(lambda: fetch_xml.get_json("https://example.org"), cut, cut, cut, cut)
+check("fetch_xml: a search that fails ends with a message", "Europe PMC search failed" in str(got), got)
+
+# names of files: PMC ids only, and keys quoted
+check("a key in a URL is quoted",
+      fetch_aws.url_of("PMC1.1/a b#1.pdf") == "https://pmc-oa-opendata.s3.amazonaws.com/PMC1.1/a%20b%231.pdf")
+ids = [sample_openalex.pmcid_of({"pmcid": x}) for x in
+       ("https://www.ncbi.nlm.nih.gov/pmc/articles/12", "https://pmc.ncbi.nlm.nih.gov/articles/pmc12/", "PMC1x", "..", None)]
+check("only a PMC id is taken from OpenAlex", ids == ["PMC12", "PMC12", "", "", ""], ids)
+with tempfile.TemporaryDirectory() as d:
+    from make_fulltext_screening import read_stage1  # noqa: E402
+    book = Workbook()
+    book.active.title = "Screening"
+    for row in (("pmcid", "include"), ("../PMC5", "yes")):
+        book.active.append(row)
+    book.save(Path(d) / "s.xlsx")
+    try:
+        said = read_stage1(Path(d) / "s.xlsx")
+    except SystemExit as error:
+        said = str(error)
+check("full-text screening: an id that would leave the folder is refused", "not a PMC id: '../PMC5'" in said, said)
+no_front = b"<article xml:lang='en' article-type='x'><body><journal-title>Cited</journal-title></body></article>"
+got = draw_years.check(dict(xml=no_front, pdf_key="a.pdf"), {})
+check("draw_years: a journal named in the text of an XML without a front is not its journal", got["journal"] == "", got)
 
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

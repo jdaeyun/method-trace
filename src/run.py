@@ -24,7 +24,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.run
     from .matcher import cited_floats, keep_parts, kept_indices, load_profile, search, write_csv
     from .paper import Paper
     from .profile_options import PDF_READING, TABLE_TEXT  # noqa: F401 (run.PDF_READING)
-    from .paths import DEFAULT_ITEMS, PROFILE_FOLDERS, bundled_items, resolve_items
+    from .paths import DEFAULT_ITEMS, PROFILE_FOLDERS, bundled_items, bundled_profiles, resolve_items
     from .judge import match_problems
     from .pdf_text import file_sha256
     from .values import extract_values, write_values
@@ -38,7 +38,7 @@ else:                           # run as a script: python src/run.py
     from profile_options import PDF_READING, TABLE_TEXT  # noqa: E402,F401 (run.PDF_READING)
     from matcher import (cited_floats, keep_parts, kept_indices, load_profile,  # noqa: E402
                          search, write_csv)
-    from paths import (DEFAULT_ITEMS, PROFILE_FOLDERS, bundled_items,  # noqa: E402
+    from paths import (DEFAULT_ITEMS, PROFILE_FOLDERS, bundled_items, bundled_profiles,  # noqa: E402
                        resolve_items)
     from judge import match_problems  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
@@ -46,11 +46,6 @@ else:                           # run as a script: python src/run.py
     from version import __version__  # noqa: E402
     from xml_text import extract_sentences_xml  # noqa: E402
 
-
-
-def bundled_profiles():
-    return sorted({p.stem for folder in PROFILE_FOLDERS if folder.is_dir()
-                   for p in folder.glob("*.yaml")})
 
 
 def resolve_profile(name):

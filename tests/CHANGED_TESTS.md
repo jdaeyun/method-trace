@@ -18,6 +18,12 @@ A reason says one of these, and what it rests on:
 - **same meaning**: renamed, moved into a helper, stricter.
 
 ## Unreleased
+- `tables_vs_xml.py: load`: same meaning: the file is opened as the csv module asks
+  (`newline=""`), so a line break inside a cell stays as it is written; line breaks
+  do not count in the comparison, and no measure is different.
+- `test_corpus.py: OpenAlex: a read that times out is tried again`: same meaning: the
+  retries moved from `sample_openalex` to `web` (CHANGELOG.md). Only the module that
+  the test replaces functions in is different.
 
 - `test_tables.py: f'places from the page: {_name}'`:
   same meaning: two more cases, of a heading that starts at the first column

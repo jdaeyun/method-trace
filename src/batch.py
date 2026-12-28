@@ -207,17 +207,20 @@ def read_one(profile, path, all_parts, stop_on_error=False, tables=None, values=
     so it is kept apart from unreadable files). stop_on_error raises any
     error other than an unreadable file (for debugging). checks: a dict
     for a PDF's text checks (run.read_paper's quality)."""
+    if checks is None and stop_on_error:
+        checks = {}         # to be told of errors in reading a table
     try:
         sentences, rows = run(profile, path, all_parts, tables=tables, values=values,
                               quality=checks)
-        if stop_on_error and (checks or {}).get("table_errors"):
-            raise checks["table_errors"][0][1]
-        return sentences, rows, ""
     except Exception as e:                       # noqa: BLE001
         text, unreadable = reading_error(e)
         if stop_on_error and not unreadable:
             raise
         return [], [], text
+    if stop_on_error and checks.get("table_errors"):
+        # (not in the try: a PdfiumError here is not an unreadable file)
+        raise checks["table_errors"][0][1]
+    return sentences, rows, ""
 
 
 def reading_error(e):
@@ -515,11 +518,11 @@ def quality(path, is_pdf, error, tables, use_tables, checks=None):
         if "error" in checks:
             raise checks["error"]
         row = reading_row(path, tables or [], use_tables, text=checks.get("text"))
-        if faults:
-            row.update(reading="note", reading_notes="; ".join(x for x in (faults, row["reading_notes"]) if x))
-        return row
     except Exception as e:                       # noqa: BLE001
-        return dict(empty, reading="note", reading_notes=f"quality check failed: {type(e).__name__}")
+        row = dict(empty, reading="note", reading_notes=f"quality check failed: {type(e).__name__}")
+    if faults:
+        row.update(reading="note", reading_notes="; ".join(x for x in (faults, row["reading_notes"]) if x))
+    return row
 
 
 class _Stream:

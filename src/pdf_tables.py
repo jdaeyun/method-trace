@@ -1018,14 +1018,17 @@ class FloatFinder:
             before = len(self.sheet.errors)
             rows, grid = self.find_grid(fl, fl.pop("table_lines"))
             fl["cells"] = self.sheet.better_grid(rows, grid)
-            if len(self.sheet.errors) > before:
-                fl["error"] = type(self.sheet.errors[before]).__name__
+            fl.update(self.error_since(before))
             fl["low"] = min([fl["bottom"]] + [ln.bottom for ln in rows])
             fl["reach"] = max([fl["right"]] + [ln.right for ln in rows])
         for fl, k in released:
             if k not in self.taken:  # no table took it: it stays with the first
                 fl["lines"].append(self.lines[k].text)
                 self.taken.add(k)
+
+    def error_since(self, before):
+        """{"error": name} of the first error after the first `before`, or {}."""
+        return {"error": type(e).__name__ for e in self.sheet.errors[before:before + 1]}
 
     def find_grid(self, fl, rows):
         """(lines, cells) of a table: its own lines or, when they make no
@@ -1081,24 +1084,25 @@ class FloatFinder:
         only one that may continue a table of the page before."""
         ruled = self.sheet.attempt([], ruled_tables, self.sheet.page, self.lines, self.body, self.taken,
                                    self.repeated, self.sheet.textpage, *self.sheet.drawn)
-        ruled = [(ks, self.sheet.better_grid(self.pick(ks), cells, later=True)) for ks, cells in ruled]
+        ruled = [(ks, *self.later_grid(ks, cells)) for ks, cells in ruled]
         bare = [fl for fl in self.floats if fl["kind"] == "table" and not is_grid(fl["cells"])]
         if len(bare) == 1 and len(ruled) == 1:
             # one caption without a table and one table without a caption
-            (ks, cells), fl = ruled.pop(), bare[0]
+            (ks, cells, error), fl = ruled.pop(), bare[0]
             fl["cells"] = cells
+            fl.update(error)
             fl["lines"] += [ln.text for ln in self.pick(ks)]
             fl["low"] = min([fl["low"]] + [ln.bottom for ln in self.pick(ks)])
             fl["reach"] = max([fl["reach"]] + [ln.right for ln in self.pick(ks)])
             self.taken.update(ks)
-        for ks, cells in ruled:
+        for ks, cells, error in ruled:
             top = max(ln.top for ln in self.pick(ks))
             # no running text above it on the page: it may continue a table
             page_top = not any(is_prose(ln, self.body) and ln.bottom > top
                                for k, ln in enumerate(self.lines)
                                if k not in self.taken and not self.repeated(ln.text))
             if captionless or page_top:     # without the option: only one that continues a table
-                self.floats.append(self.without_caption(ks, cells, page_top))
+                self.floats.append(self.without_caption(ks, cells, page_top, error))
 
     def read_page_top(self):
         """The rest of a table that filled the page before: a block in small
@@ -1106,17 +1110,23 @@ class FloatFinder:
         ks = small_block(self.lines, float("inf"), self.taken, self.body, self.repeated, self.is_heading_text)
         cells = self.sheet.block_grid(self.pick(ks))
         if is_grid(cells):
-            cells = self.sheet.better_grid(self.pick(ks), cells, later=True)
-            self.floats.insert(0, self.without_caption(ks, cells, True))
+            cells, error = self.later_grid(ks, cells)
+            self.floats.insert(0, self.without_caption(ks, cells, True, error))
 
-    def without_caption(self, ks, cells, page_top):
-        """A table without a caption, of the lines ks; they leave the running text."""
+    def later_grid(self, ks, cells):
+        """(better_grid of a table without a caption, error_since of making it)"""
+        before = len(self.sheet.errors)
+        return self.sheet.better_grid(self.pick(ks), cells, later=True), self.error_since(before)
+
+    def without_caption(self, ks, cells, page_top, error):
+        """A table without a caption, of the lines ks; they leave the running
+        text. error: see error_since."""
         rows = self.pick(ks)
         self.taken.update(ks)
         bottom = min(ln.bottom for ln in rows)
         return {"kind": "table", "label": None, "caption": "", "lines": [ln.text for ln in rows],
                 "cells": cells, "top": max(ln.top for ln in rows), "bottom": bottom, "low": bottom,
-                "reach": max(ln.right for ln in rows), "page_top": page_top}
+                "reach": max(ln.right for ln in rows), "page_top": page_top, **error}
 
 
 def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,

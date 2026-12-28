@@ -62,6 +62,18 @@ with tempfile.TemporaryDirectory() as tmp:
     row = ids.index("stage_1") + 2
     check("no strict count for other items", summary.cell(row=row, column=8).value is None)
 
+# an items file may leave out the group of an item
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    spec = yaml.safe_load(TS_ITEMS.read_text(encoding="utf-8"))
+    lone = next(i for i in spec["items"] if i["group"] != "tools")
+    del lone["group"]
+    (tmp / "items.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    make_workbook(tmp / "no_group.xlsx", ["paper-a"], items_path=tmp / "items.yaml")
+    summary = load_workbook(tmp / "no_group.xlsx")["Summary"]
+    row = next(r for r in summary.iter_rows(min_row=2) if r[0].value == lone["id"])
+    check("an item without a group has a row and no strict count", row[7].value is None, row[7].value)
+
 # a workbook for another items file: its own guide, no tool or analysis-step columns
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)

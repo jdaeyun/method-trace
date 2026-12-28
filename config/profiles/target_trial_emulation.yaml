@@ -35,9 +35,6 @@ scope_rules:
 negation_pattern: '\b(not(?!\s+only\b)|no|never|without|neither|nor)\b'
 negation_after_needs: '\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might)\s+$'
 
-# Not used (this profile has no stages or tool uses), but read by the matcher
-ordinal_context: '(?!)'
-
 dimensions:
   # The protocol given as a table: its caption or its column headings
   # name the target trial and the protocol or its emulation

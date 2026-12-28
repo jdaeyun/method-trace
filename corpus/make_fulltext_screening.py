@@ -38,6 +38,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "corpus"))
+from fetch_aws import PMCID  # noqa: E402
 from make_screening import list_formula, load_config, read_xml  # noqa: E402
 
 FONT = Font(name="Arial", size=10)
@@ -95,7 +96,12 @@ def read_stage1(path):
     ws = load_workbook(path, data_only=True)["Screening"]
     header = [c.value for c in ws[1]]
     rows = [dict(zip(header, r)) for r in ws.iter_rows(min_row=2, values_only=True)]
-    return [r for r in rows if r.get("pmcid") and norm(r.get("include")) in ("yes", "unclear")]
+    rows = [r for r in rows if r.get("pmcid") and norm(r.get("include")) in ("yes", "unclear")]
+    for r in rows:
+        r["pmcid"] = str(r["pmcid"]).strip()
+        if not PMCID.fullmatch(r["pmcid"]):     # it names files: "../x" would leave the folder
+            sys.exit(f"{path}: not a PMC id: {r['pmcid']!r}")
+    return rows
 
 
 def mark(text, pattern):

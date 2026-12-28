@@ -3,7 +3,17 @@
 Table cells (both readers), matching in tables, and numbers taken out
 of the text and tables.
 
-- Table cells (`src/table_grid.py`, standard library only):
+- An error of the tool in making the cells of a table does not lose the
+  paper. The table then has no cells (or those from its positions, when only
+  the tags fail), its `table_check` is "an error of the tool while reading it
+  (TypeError)", and its lines stay text of the table. When the tables of a
+  PDF page cannot be looked for at all, the page's text is read as running
+  text. The paper has a note in papers.csv in any case
+  ([outputs.md](outputs.md)); `--stop-on-error` stops at the error
+  (`pdf_tables.Sheet.attempt`, `pdf_layout.read_layout`,
+  `pdf_text.table_rows`, `xml_text.XmlReader`).
+- Table cells (`src/table_grid.py`, `src/table_columns.py`,
+  `src/table_rows.py` and `src/table_heads.py`, standard library only):
   - XML (`xml_text.table_cells_xml`): the cells of each `<table>` in a
     `<table-wrap>`, colspan / rowspan expanded (colspan at most 1000,
     as in HTML; rowspan at most the rows left; a cell given once, at
@@ -34,7 +44,7 @@ of the text and tables.
     of the cells after it. Taking the label above for PDFs only was tried
     and left out: as many tables better as worse, because the XML left
     the label empty.
-  - PDF (`pdf_layout.table_cells` -> `table_grid.build`): pdfium gives a
+  - PDF (`pdf_tables.table_cells` -> `table_grid.build`): pdfium gives a
     table's text in its own order (often cell by cell down a row), so
     the grid is rebuilt from positions. Pieces = blocks of each table
     line (`Line.fragments(TABLE_GAP, table=True)`: a gap > 0.6 height
@@ -185,11 +195,11 @@ of the text and tables.
     not all bold after them; one such row is kept whole, so a heading
     of two lines is not split into a header and a body row; a piece is
     bold when >= 80% of its letters are, from pdfium's font weight or
-    the font name, `pdf_layout.char_bold`); else the first row.
+    the font name, `pdf_tables.char_bold`); else the first row.
     A heading alone in a box takes all the columns of the box
     (`boxed_spans`: between the vertical lines left and right of it), when a
     line between these columns starts lower down.
-    Coloured boxes behind the table (`pdf_layout.rules_and_fills`; not
+    Coloured boxes behind the table (`pdf_tables.rules_and_fills`; not
     white, not black) are used twice. `banded_header`: when the first
     line lies on a colour and later lines do not, the header ends where
     the colour ends, also when a group row further down has the same
@@ -524,7 +534,7 @@ of the text and tables.
     with the same text 85%, also same heading and row label 72%,
     inside a larger PDF cell 7%. The development PDFs (2023 sample)
     and their XML are measured the same way for each change.
-  - Tagged tables (`pdf_layout.tagged_tables`, `cells_from_tags`): in
+  - Tagged tables (`pdf_tags.tagged_tables`, `cells_from_tags`): in
     a tagged PDF (PdfDoc.tagged), the structure tree's Table > TR >
     TH / TD elements (ColSpan / RowSpan when pdfium reads them) give a
     table's cells (captioned, or found by its rules) when the tagged table holds

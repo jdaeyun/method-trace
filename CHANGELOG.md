@@ -53,8 +53,24 @@ All changes:
   `match`, which no rule looks for, so that a judged sample can correct the
   answers of another tool on them.
 
+- papers.csv has a new column `reading_lost_letters`, and `reading` is `note`
+  when a PDF's font gives joined letters as another sign or as none ("(is" for
+  "This", "signi cant" for "significant"). Such a text looks normal to the
+  other checks and was "ok" before. (December 2026)
+
 ### Changed
 
+- An error of the tool in reading a table no longer loses the whole paper. The
+  paper is read, the table has no cells and says so in `table_check`, and
+  papers.csv has a note that names the error. `--stop-on-error` stops at it.
+  (December 2026)
+- For those who import the code: the modules `pdf_text`, `pdf_layout` and
+  `table_grid` were split. Sentences are now in `sentences`, headings and parts
+  in `pdf_headings`, `pdf_front` and `pdf_sections`, lines and tables of a page
+  in `pdf_lines`, `pdf_captions`, `pdf_tables` and `pdf_tags`, and the parts of a
+  table in `table_columns`, `table_rows` and `table_heads`.
+  `extract_sentences` and `read_layout` are where they were. The results are the
+  same. (December 2026)
 - `methodtrace map` says in its help, messages and the README that any CSV with
   `paper_id` and one column per item will do. 1.0 and 0.0 are read as 1 and 0,
   NA and nan as empty. A value that is not a number from 0 to 1 in an item

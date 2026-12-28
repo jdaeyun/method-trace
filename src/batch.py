@@ -91,7 +91,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
                         supplement_item, supplement_rows)
     from .accuracy import ACCURACY_COLUMNS, item_accuracy, load_accuracy
     from .matcher import load_profile, write_csv
-    from .pdf_quality import READING_COLUMNS, reading_row
+    from .pdf_quality import READING_COLUMNS, reading_row, table_error_note
     from .paths import items_label
     from .pdf_text import file_sha256
     from .run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,
@@ -106,7 +106,7 @@ else:                           # run as a script: python src/batch.py
                        modes, supplement_item, supplement_rows)
     from accuracy import ACCURACY_COLUMNS, item_accuracy, load_accuracy  # noqa: E402
     from matcher import load_profile, write_csv  # noqa: E402
-    from pdf_quality import READING_COLUMNS, reading_row  # noqa: E402
+    from pdf_quality import READING_COLUMNS, reading_row, table_error_note  # noqa: E402
     from paths import items_label  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
     from run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,  # noqa: E402
@@ -210,6 +210,8 @@ def read_one(profile, path, all_parts, stop_on_error=False, tables=None, values=
     try:
         sentences, rows = run(profile, path, all_parts, tables=tables, values=values,
                               quality=checks)
+        if stop_on_error and (checks or {}).get("table_errors"):
+            raise checks["table_errors"][0][1]
         return sentences, rows, ""
     except Exception as e:                       # noqa: BLE001
         text, unreadable = reading_error(e)
@@ -498,19 +500,24 @@ def read_supplements(profile, root, pid, path, stop_on_error=False):
 
 def quality(path, is_pdf, error, tables, use_tables, checks=None):
     """The columns on the reading of papers.csv (pdf_quality.reading_row): for a PDF that
-    was read, its checks; a paper that could not be read always has
-    reading = note; XML has no checks (reading empty). checks: the text checks
-    made while reading ({"text": ...} or {"error": ...}), if any."""
+    was read, its checks; a paper that could not be read, and one with an error
+    of the tool in reading its tables, always has reading = note; else
+    XML has no checks (reading empty). checks: the text checks made while
+    reading ({"text": ...} or {"error": ...}) and "table_errors", if any."""
     checks = checks or {}
     empty = {k: "" for k in READING_COLUMNS}
     if error:
         return dict(empty, reading="note", reading_notes=f"not read: {error}")
+    faults = table_error_note(checks.get("table_errors") or [])
     if not is_pdf:
-        return empty
+        return dict(empty, reading="note", reading_notes=faults) if faults else empty
     try:
         if "error" in checks:
             raise checks["error"]
-        return reading_row(path, tables or [], use_tables, text=checks.get("text"))
+        row = reading_row(path, tables or [], use_tables, text=checks.get("text"))
+        if faults:
+            row.update(reading="note", reading_notes="; ".join(x for x in (faults, row["reading_notes"]) if x))
+        return row
     except Exception as e:                       # noqa: BLE001
         return dict(empty, reading="note", reading_notes=f"quality check failed: {type(e).__name__}")
 

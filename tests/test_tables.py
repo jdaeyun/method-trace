@@ -10,8 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from errors import MethodTraceError  # noqa: E402
-from table_grid import (build, centred_labels, centred_rows, continue_table,  # noqa: E402
-                        is_value, pitched_rows)
+from table_columns import is_value  # noqa: E402
+from table_grid import build, continue_table  # noqa: E402
+from table_rows import centred_labels, centred_rows, pitched_rows  # noqa: E402
 
 checks = []
 
@@ -470,7 +471,7 @@ cells = build([dict(p, bold=False) for p in bold_pieces])
 heads = sorted({c["row"] for c in cells if c["role"] == "header"})
 check("no bold rows: a second row without values, over values, is a header row", heads == [1, 2], heads)
 
-from table_grid import columns  # noqa: E402
+from table_columns import columns  # noqa: E402
 
 # Review 18: cell order, one-row bold header, short last note line, close
 # columns measured exactly, bold header in a captionless table
@@ -570,7 +571,8 @@ with tempfile.TemporaryDirectory() as tmp:
 # December 2026: a caption's lines whose boxes overlap a little (tall
 # letters) are one caption; a line with gaps as wide as a table's (the
 # first header row, in the caption's size) is not part of it
-from pdf_layout import Line, caption_end  # noqa: E402
+from pdf_captions import caption_end  # noqa: E402
+from pdf_lines import Line  # noqa: E402
 
 
 def text_line(text, left, top, size, gaps=()):
@@ -696,7 +698,7 @@ class EndlessSpan:
 
 import pypdfium2  # noqa: E402
 import pypdfium2.raw  # noqa: E402
-from pdf_layout import _span_attr  # noqa: E402
+from pdf_tags import _span_attr  # noqa: E402
 real_raw = sys.modules["pypdfium2.raw"]
 spans = []
 try:
@@ -876,7 +878,8 @@ check("... in a table read from positions too",
       [(c["row"], c["role"], c["text"]) for c in got][:9])
 
 # a sideways table whose caption is the last line of the file
-from pdf_layout import CONTINUES, Line, sideways_block, upright  # noqa: E402
+from pdf_lines import Line, upright  # noqa: E402
+from pdf_tables import CONTINUES, sideways_block  # noqa: E402
 
 
 def turned(text, x, y):
@@ -1029,7 +1032,8 @@ check("a heading stands over the columns of its rule, with other headings betwee
 
 # December 2026: the rule between a caption and the column headings,
 # which are in the caption's size
-from pdf_layout import caption_to_rule, split_notes  # noqa: E402
+from pdf_captions import caption_to_rule  # noqa: E402
+from pdf_tables import split_notes  # noqa: E402
 
 
 def cap_end(texts, rule, end, step=10, xs={}, gaps={}, wide=(50, 300)):
@@ -1101,7 +1105,8 @@ check("notes: the rule under the header is not the one that closes the table",
 
 # December 2026: columns that lines of one piece cross (a group heading,
 # a heading over some columns)
-from table_grid import open_columns, table_doubts  # noqa: E402
+from table_columns import open_columns  # noqa: E402
+from table_grid import table_doubts  # noqa: E402
 
 
 def body_texts(cells):
@@ -1780,7 +1785,7 @@ for k in range(4, 12):
 _got = placed(*_stat, rules=[(696, 1.0)])
 check("... nor pieces that go on with the text before them", [len(row) for row in _got] == [2] * 13 and _got[1][1][2] == "t = 0.75", _got[:3])
 
-from table_grid import whole_lines  # noqa: E402
+from table_columns import whole_lines  # noqa: E402
 _line = lambda *xs, y=0: [piece("word", x, y) for x in xs]
 _old = [(50, 66), (100, 320)]
 check("places of a line that share a left end are columns",
@@ -1794,7 +1799,7 @@ check("... nor with as many texts over a gap as there are such lines",
       whole_lines(_old, [_line(50, 100, 200, 304)] * 3 + _across, 8) == _old, whole_lines(_old, [_line(50, 100, 200, 304)] * 3 + _across, 8))
 
 # rows by the values: the lines of a label are as far from each other as the rows are
-from table_grid import even_lines, whole_rows, whole_values  # noqa: E402
+from table_rows import even_lines, whole_rows, whole_values  # noqa: E402
 _cols3 = [(50, 120), (200, 230), (300, 330)]
 
 
@@ -1919,7 +1924,7 @@ check("a note of the table above, after the caption in the file, goes to that ta
 _got, _ = table_page(caption="Table 1. Readers of the towns", rest=[("text", 214, 704, 10, "(mean).")])
 check("the end of a line of the caption, set as a line of its own, belongs to it",
       _got[0]["caption"] == "Table 1. Readers of the towns (mean)." and firsts(_got[0]) == ["Town", *_towns], _got)
-from pdf_layout import lines_by_place  # noqa: E402
+from pdf_tables import lines_by_place  # noqa: E402
 
 
 def by_place(*extra, body=10.0):
@@ -1959,7 +1964,7 @@ check("\"(Continued)\" is no row of the table", [c["text"] for c in _got[0]["cel
 _got, _ = table_page(below=[("text", 72, 608, 8, "Lake"), ("text", 172, 608, 8, "Continued"), ("text", 272, 608, 8, "62")])
 check("... but a cell of it", [c["text"] for c in _got[0]["cells"]][-3:] == ["Lake", "Continued", "62"], _got)
 
-from pdf_layout import table_cells  # noqa: E402
+from pdf_tables import table_cells  # noqa: E402
 _rows5 = [text_line(text, x, 700 - 12 * k, 8) for k in range(6) for text, x in ((f"Hall {k}", 50), (f"{k}.5", 200))]
 
 
@@ -1980,7 +1985,7 @@ check("a line \"Continued\" is left out, a cell \"Continued\" is kept", _got == 
 
 
 # a note tagged as a row of the table
-from pdf_layout import NOTE_START, cells_from_tags  # noqa: E402
+from pdf_tags import NOTE_START, cells_from_tags  # noqa: E402
 
 
 def tagged_rows(*texts, apart=0):
@@ -2014,7 +2019,7 @@ check("how a note starts", [bool(NOTE_START.match(text)) for text in _notes + _c
       [text for text in _notes + _cells if NOTE_START.match(text)])
 
 # December 2026: where a table ends. The lines between its rules
-from pdf_layout import are_cells, lines_between_rules  # noqa: E402
+from pdf_tables import are_cells, lines_between_rules  # noqa: E402
 
 _wide = "The halls of the town were open to all people in the week"      # a line of running text
 
@@ -2112,7 +2117,7 @@ check("... six lines of text in a row are text, whatever stands with them; five 
       == [True, False])
 check("... with less than half of the letters in cells", not cells_at((_wide, 50, 0), (_wide, 50, 1), (_wide, 50, 2, (3,))))
 
-from pdf_layout import is_cut, number_cell  # noqa: E402
+from pdf_tables import is_cut, number_cell  # noqa: E402
 
 
 def one_line(*words):
@@ -2159,7 +2164,7 @@ check("... and what comes further down after them is not the table's",
       [long_lines(9.5, after=[(up, "Map of the river")])[3:] for up in (0, 30)])
 
 # A caption right under the last row of a table, in the letters of the rows
-from pdf_layout import is_caption  # noqa: E402
+from pdf_captions import is_caption  # noqa: E402
 _label = "Table 2 Books in the town"
 _got = [is_caption([text_line(text, 50, 700, 10, gaps), text_line(_label, 50, 689, 10)], 1, 10)
         for text, gaps in (("North 11 12", (1, 2)), ("the books of the halls are listed in", ()))]
@@ -2282,7 +2287,7 @@ check("rows that look like running text are read between the rules of the table"
 check("... and end a table without rules", _found[1] != ["Question", *_answers], _found)
 
 # A column that holds two, seen by the lines with a piece in each
-from table_grid import split_columns  # noqa: E402
+from table_columns import split_columns  # noqa: E402
 
 
 def _piece(text, left, right):
@@ -2298,7 +2303,8 @@ check("... but lines with one piece in it do",
       split_columns([(0, 100), (120, 160)], _pairs + _alone, 10.0) == [(0, 100), (120, 160)])
 
 # Columns set close to each other: one piece with a wide space (half a text height) in each line
-from table_grid import columns_of_body, cut_at_wide_spaces, half_lines, rows_between_rules  # noqa: E402
+from table_columns import columns_of_body, cut_at_wide_spaces  # noqa: E402
+from table_rows import half_lines, rows_between_rules  # noqa: E402
 
 
 def worded(x, y, *words, size=8.0, char=4.0):
@@ -2428,7 +2434,7 @@ _got = cut_at_wide_spaces(_lines_cut, [(50, 66), (90, 110), (150, 158)], 8.0)[1]
 check("columns that were found are not lost when the cut pieces show fewer", _got == [(50, 66), (90, 110), (150, 158)], _got)
 
 # A bullet before a label: the gap after it is no gap between cells, the next one is
-from pdf_layout import Line  # noqa: E402
+from pdf_lines import Line  # noqa: E402
 
 
 def _set(*parts):
@@ -2537,7 +2543,7 @@ _got = _next_page(4)
 check("... not by close columns alone: a list with numbers", _got == [2], _got)
 
 # The lines of a tall label beside rows of values
-from table_grid import off_line_cells  # noqa: E402
+from table_rows import off_line_cells  # noqa: E402
 
 _cols = [(50, 120), (150, 200), (250, 300)]
 
@@ -2635,7 +2641,7 @@ check("a label that ends in a plus goes on", _got == ["Kiln", "Beta + Country", 
 _got = _under("100+")
 check("... not one that ends in a number and a plus", _got == ["Kiln", "100+", "Country", "Iran", "Peru"], _got)
 
-from table_grid import shared_spans  # noqa: E402
+from table_heads import shared_spans  # noqa: E402
 
 _places = [(50, 100)] + [(150 + 60 * k, 170 + 60 * k) for k in range(6)]
 _tops = [piece("Alpha", 150, 700), piece("Beta", 270, 700)]
@@ -2680,7 +2686,9 @@ check("... nor in a table of two columns", " ".join(_got) == "Town All", _got)
 
 
 # Headings over a rule: together over all named columns under it
-from table_grid import headings_on_rule, interval_columns, labels_over_rows, over_table, rest_of_heading  # noqa: E402
+from table_grid import interval_columns  # noqa: E402
+from table_heads import headings_on_rule, over_table, rest_of_heading  # noqa: E402
+from table_rows import labels_over_rows  # noqa: E402
 
 _five = [piece(text, x, 684) for text, x in (("Low", 150), ("High", 210), ("Sum", 270), ("Low", 330), ("High", 390))]
 
@@ -2830,7 +2838,8 @@ check("... and both limits of the interval have their heading",
 
 # What the form of numbers says about cells: a whole value and a number
 # after it, two decimals, two numbers side by side, an open number
-from table_grid import beside_values, number_ends, open_numbers  # noqa: E402
+from table_columns import beside_values, number_ends  # noqa: E402
+from table_rows import open_numbers  # noqa: E402
 
 
 def _cuts(text):
@@ -3166,7 +3175,7 @@ check("... not a number with cells of its own in all columns", _got == [2, 3, 4,
 _numbers = [_numbers[0]] + [row for k in range(1, 5) for row in ((f"Author {k}", f"200{k}", f"Hall {k}"), (f"[{k}]", f"201{k}", f"Ward {k}"))]
 _got = [c["row"] for c in built(_numbers, step=10) if c["col"] == 1 and c["role"] == "body"]
 check("... also under a name", _got == [2, 3, 4, 5, 6, 7, 8, 9], _got)
-from table_grid import wrapped_labels  # noqa: E402
+from table_rows import wrapped_labels  # noqa: E402
 
 
 def label_rows(*rows):
@@ -3266,7 +3275,7 @@ _got, _places = tagged_cells([row[:2] for row in _simple], _shifted)
 check("tags that put two cells of a row in the first column are not used", _got is None and _places, _got)
 
 # ... by hand: which spans are taken over
-from pdf_layout import spans_from_grid, untagged_head  # noqa: E402
+from pdf_tags import spans_from_grid, untagged_head  # noqa: E402
 
 
 def spanned(tagged, places, width=6):
@@ -3311,19 +3320,19 @@ def on_two_pages(caption):
         pages.append(page)
         trees[n] = [tree]
     calls = []
-    keep = pdf_layout.cells_from_tags
-    pdf_layout.cells_from_tags = lambda *args: calls.append(keep(*args)) or calls[-1]
+    keep = pdf_tables.cells_from_tags
+    pdf_tables.cells_from_tags = lambda *args: calls.append(keep(*args)) or calls[-1]
     try:
         with tempfile.TemporaryDirectory() as tmp:
             pdf, found = Path(tmp) / "a.pdf", []
             make_layout_pdf(pdf, pages, tables=trees)
             extract_sentences(pdf, tables=found)
     finally:
-        pdf_layout.cells_from_tags = keep
+        pdf_tables.cells_from_tags = keep
     return found, [c is not None for c in calls]
 
 
-import pdf_layout  # noqa: E402
+import pdf_tables  # noqa: E402
 _found, _used = on_two_pages("")
 _got = placed(_found[1]["cells"], "315") if len(_found) > 1 else _found
 check("the next part of a tagged table keeps its tags, with the headings of the first part",
@@ -3338,7 +3347,8 @@ _got = {c["text"]: c["col"] for c in _got or [] if c["text"] in ("Ward 2", "2.1"
 check("in a tagged table, a text left of the columns is a label of its own column", _got == {"Ward 2": 1, "2.1": 2, "2.2": 2, "2.4": 4}, _got)
 
 # ---- lines in short strokes, vertical lines, header rows ----
-from table_grid import boxed_columns, boxed_spans, cut_at_sides  # noqa: E402
+from table_columns import boxed_columns, cut_at_sides  # noqa: E402
+from table_heads import boxed_spans  # noqa: E402
 
 
 def drawn_lines(operators):
@@ -3348,7 +3358,7 @@ def drawn_lines(operators):
         pdf = Path(tmp) / "a.pdf"
         make_layout_pdf(pdf, [[("raw", operators)]])
         doc = pypdfium2.PdfDocument(pdf)
-        lines, _ = pdf_layout.rules_and_fills(doc[0])
+        lines, _ = pdf_tables.rules_and_fills(doc[0])
         doc.close()
     return sorted({tuple(round(v) for v in line) for line in lines})
 
@@ -3397,7 +3407,7 @@ check("a heading at the right of its box stands over all columns of the box",
       _got == [("Spring", 2, 2), ("Autumn", 4, 2)], _got)
 _got = {c["text"]: c["header"] for c in build(_boxes, rules=[(690, 1.0)], sides=_sides) if c["text"] in ("10", "43")}
 check("... so each value has both of its headings", _got == {"10": "Spring / Oak", "43": "Autumn / Ash"}, _got)
-_got = pdf_layout.table_cells([text_line(p["text"], p["left"], p["top"], 8) for p in _boxes],
+_got = pdf_tables.table_cells([text_line(p["text"], p["left"], p["top"], 8) for p in _boxes],
                               [(45, 690, 295, 690.5)] + [(x, low, x + 0.5, high) for x, low, high in _sides])
 _got = {c["text"]: c["header"] for c in _got if c["text"] in ("10", "43")}
 check("... also from the lines drawn on the page", _got == {"10": "Spring / Oak", "43": "Autumn / Ash"}, _got)
@@ -3534,7 +3544,8 @@ check("two lines in the middle over a full rule: both stand over the whole table
 
 
 # the end of the caption
-from pdf_layout import goes_on, headings_again, title_end  # noqa: E402
+from pdf_captions import goes_on, title_end  # noqa: E402
+from pdf_tables import headings_again  # noqa: E402
 
 _full_line = "Table 4. Visits to the old halls of the town by people of all ages in the summer."
 _width = text_line(_full_line, 50, 700, 9).right
@@ -3570,7 +3581,7 @@ check("... and all the tables keep them", _got == [["Question", "Share", "Number
 
 
 # headings that the tags put in the wrong columns
-from pdf_layout import places_from_grid  # noqa: E402
+from pdf_tags import places_from_grid  # noqa: E402
 
 
 def moved(tagged, places, width=6):
@@ -3623,7 +3634,8 @@ check("... and a row with a text in every column under a wide heading, not a gro
 
 
 # rows of the body with several lines
-from table_grid import cut_at_wide_spaces, full_lines, short_labels  # noqa: E402
+from table_columns import cut_at_wide_spaces  # noqa: E402
+from table_rows import full_lines, short_labels  # noqa: E402
 
 _three = [(50, 130), (200, 280), (300, 380)]
 

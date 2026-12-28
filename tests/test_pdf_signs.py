@@ -228,7 +228,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sign_pdf(pdf, table, {"F3": ("GHIJKL+Times-Bold2", NUMBERS)})
     check("... and without running text nothing is guessed", "61.5" not in read(pdf)[0], read(pdf))
 
-    from pdf_layout import page_lines  # noqa: E402
+    from pdf_lines import page_lines  # noqa: E402
     sign_pdf(pdf, [[("F1", "a b c")]], {})
     with PdfDoc(pdf) as doc:
         got = [line.text for line in page_lines(doc.chars(0), signs={2: "", 4: "d"})]

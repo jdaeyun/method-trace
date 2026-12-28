@@ -224,3 +224,26 @@ A reason says one of these, and what it rests on:
 - `compare.py: pair_errors`: behaviour: `pair_errors` itself is as before. The
   line is in `reference_table`, which also writes the items without `match`
   (CHANGELOG.md). They have no tool value, so no count or measure uses them.
+- `test_cli.py: all modules import as a package`: behaviour: `pdf_text`,
+  `pdf_layout` and `table_grid` were split into more modules (CHANGELOG.md), and
+  the check lists every module.
+- `test_pdf_quality.py: the names of the columns`: behaviour: papers.csv has the
+  new column `reading_lost_letters` (CHANGELOG.md, docs/architecture/outputs.md).
+- `test_pdf.py: sideways text given as one line is cut where the next line starts`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: the size of a sideways line is its height along the text`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: font_of`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: cut_of`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: is_bolder`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: last_line_cut`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_tables.py: on_two_pages`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
+- `test_tables.py: drawn_lines`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
+- `test_tables.py: ... also from the lines drawn on the page`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.

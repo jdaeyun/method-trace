@@ -1,19 +1,20 @@
 # Reading PDFs
 
-`src/pdf_text.py` and `src/pdf_layout.py`. Options in the profile key
+`src/pdf_text.py`, `src/pdf_layout.py` and the modules they use (listed
+in [README.md](README.md#modules)). Options in the profile key
 `pdf_reading` are listed in [matching.md](matching.md)
 (`src/profile_options.py`). Known limits: [known-limits.md](known-limits.md).
 
 ## One open PDF (`src/pdf_doc.py`)
 
 `src/pdf_doc.py`: one open PDF for the readers of a paper. The layout
-(`pdf_layout.read_layout`), the outline (`pdf_text.outline_titles`),
+(`pdf_layout.read_layout`), the outline (`pdf_headings.outline_titles`),
 the links (`pdf_links.read_links`) and the text checks
 (`pdf_quality.text_quality`) each take a path or a `PdfDoc`.
 `extract_sentences` opens one `PdfDoc` for the paper, so each page's
 text page, characters (`PageChars`: pdfium's text, the code of each
 character, which have no Unicode value, and the text object of each) and
-lines (`pdf_layout.page_lines`) are read once and shared: a call to
+lines (`pdf_lines.page_lines`) are read once and shared: a call to
 pdfium for each character is what reading a PDF spends most time on
 (the text object of a character is asked for only where it is needed,
 in an untagged PDF: `object_at`). These calls go to pdfium with plain
@@ -122,14 +123,16 @@ between them is drawn, and an "=" there is put back (`dropped_equals`).
 `src/section_names.py`: the common heading names and the part each
 starts (`PARTS`, `common_part`), methods-like headings
 (`METHODS_LIKE`, `top_level_part`) and letter-spaced headings
-(`unspace_heading`). Standard library only; pdf_text, pdf_layout and
-xml_text import it, so pdf_layout does not import pdf_text (pdf_doc
-still imports pdf_layout inside `PdfDoc.lines`).
+(`unspace_heading`). Standard library only, shared by the PDF modules and
+xml_text.
 
 ## Text and sentences (`src/pdf_text.py`)
 
-`src/pdf_text.py`: reads the text layer of a PDF with pypdfium2 and splits it
-into sentences with page numbers.
+`src/pdf_text.py` reads the text layer of a PDF with pypdfium2 and splits it
+into sentences with page numbers. Which lines are headings is in
+`src/pdf_headings.py`, the title page and abstract in `src/pdf_front.py`,
+parts and sections in `src/pdf_sections.py`, and words and sentence ends in
+`src/sentences.py`.
 
 - Removes page numbers and lines that repeat on many pages (headers,
   footers), also when pdfium glues a footer to a word broken at a line end.
@@ -140,7 +143,7 @@ into sentences with page numbers.
   on the left on even pages and on the right on odd ones.
 - `BREAK` is written as the escape "\ufffe" in the source, so an editor
   cannot silently change the character.
-- Each line is tidied before lines are joined (pdf_text `_tidy`, also
+- Each line is tidied before lines are joined (sentences `_tidy`, also
   in `_norm`, so repeated running heads still match): zero-width spaces
   (U+200B) and soft hyphens (U+00AD) are left out, a soft hyphen at the
   end of a line is a line-end break, and the hyphens U+2010, U+2011 and
@@ -173,7 +176,7 @@ into sentences with page numbers.
   are common breaks inside one word (inter-views, de-scriptive).
 - A small number right after a period is a superscript citation and ends
   the sentence ("Dedoose.35 Synthesis of findings").
-- Sentence ends (`pdf_text.split_sentences`, also used by the XML
+- Sentence ends (`sentences.split_sentences`, also used by the XML
   reader): not inside a parenthesis or a square bracket opened at most
   120 characters before ("(QSR International Pty Ltd. Version 12)",
   "[A review of 17 cases. Author's transl]"), not after an
@@ -274,8 +277,9 @@ unknown before the first heading that sets a part (see `section_part`):
 
 ## Tables, figures and layout (`src/pdf_layout.py`)
 
-- Tables, figures and captions by layout (`src/pdf_layout.py`,
-  for full PDF support): characters with their
+- Tables, figures and captions by layout (`src/pdf_lines.py`,
+  `src/pdf_captions.py` and `src/pdf_tables.py`; `src/pdf_layout.py`
+  goes through the pages): characters with their
   boxes from pdfium, matched to pdfium's own page text (so the text
   is the same as before when nothing is found). Running-text size =
   the largest size with >= 15% of characters in long lines.
@@ -397,7 +401,7 @@ unknown before the first heading that sets a part (see `section_part`):
   not the caption's next line (`title_end`). Rows: part
   tables_figures, section = caption's first line, so cited figures
   are kept as in XML.
-- Lines that turn (pdf_layout `split_turns`): on a
+- Lines that turn (pdf_lines `split_turns`): on a
   page turned sideways (a landscape table) pdfium can join the
   running header, set across the page, and the first line of the
   table caption, set up the page, in one line. The caption then
@@ -425,7 +429,7 @@ unknown before the first heading that sets a part (see `section_part`):
   taking the lines between their rules (`lines_between_rules`), tables
   without a caption (`ruled_tables`), and headings turned another way
   than the table: none put a cell more in its place.
-- Run-in headings (pdf_layout `split_run_in`): a line
+- Run-in headings (pdf_lines `split_run_in`): a line
   that starts with a capital, has "." or ":" within 60 characters
   and after at most 6 words, with the letters before it in one font
   and the text after it in another ("**Data sources.** We
@@ -498,7 +502,7 @@ unknown before the first heading that sets a part (see `section_part`):
   interests", "Conflict of interest disclosures", "Disclosure
   (statement)", "Financial support", "Funding/Support", "Sources of
   funding".
-- A statement after the reference list (pdf_text
+- A statement after the reference list (pdf_sections
   `back_matter_after_references`): a line in the references that
   starts with a back-matter title, alone or before a colon
   ("Competing interests: none", "Acknowledgments Funding: This work
@@ -542,7 +546,7 @@ unknown before the first heading that sets a part (see `section_part`):
   of the XML headings than the reader's own rules. Development PDFs
   (2023 sample): no cell changed; running text added by the PDF lower
   in some papers and higher in none.
-- Letters that nobody sees (pdf_layout `hidden_chars`): white ones
+- Letters that nobody sees (pdf_lines `hidden_chars`): white ones
   (`FILL_WHITE`), or ones with no colour (alpha 0), with nothing drawn
   under them. Some publishers line up the numbers of a table with white
   digits, and the text layer then has "4 (69.3)" for "4 (9.3)": a wrong
@@ -561,7 +565,7 @@ unknown before the first heading that sets a part (see `section_part`):
 
 ## Headings by font and the outline
 
-- Headings by font (pdf_layout `line_style`): each line's font
+- Headings by font (pdf_lines `line_style`): each line's font
   (first and last letter, pdfium font name, read at its full length;
   unknown if pdfium has none) and size; character boxes are put in
   order (left <= right, bottom <= top), and a character without a
@@ -622,7 +626,7 @@ unknown before the first heading that sets a part (see `section_part`):
   and its words have 3.5 letters or more on average (not a formula).
 - A heading of two to four lines by the space on the page
   (`spaced_heading`). The distance of a line from the one before it
-  (pdf_layout `space_above`, from baseline to baseline) shows which lines
+  (pdf_lines `space_above`, from baseline to baseline) shows which lines
   belong together: the lines of a heading stand as close as those of a
   paragraph (at most `LINES_APART` = 1.5 letter heights), with at least
   `SPACE_OVER` = 0.25 letter heights more over the first one, or it is the
@@ -656,7 +660,7 @@ unknown before the first heading that sets a part (see `section_part`):
   of them partly in another font (`larger_goes_on`), and a second line in
   the same letters that starts with a small one (`small_letter_goes_on`).
   A line that is a part name is never joined to the line before.
-- A line that goes on beside the line before it (pdf_layout `beside`:
+- A line that goes on beside the line before it (pdf_lines `beside`:
   pdfium starts a new line after a raised or lowered character, "m6" /
   "A") is joined to it, with a space only if there is one on the page; a
   plain line with such a rest is no heading.
@@ -760,7 +764,7 @@ fixed nothing on the check sets (reading order was tried again later:
 about as many papers better as worse).
 
 - Tables without a caption (`pdf_reading.captionless_tables`,
-  pdf_layout `ruled_tables`): from page 2, two or more horizontal
+  pdf_tables `ruled_tables`): from page 2, two or more horizontal
   rules, each at least 30% of the width of the page's text
   (`RULED_WIDTH`; the span of the lines not taken by captioned
   floats), with >= 3 such lines between the top and the bottom
@@ -863,7 +867,7 @@ about as many papers better as worse).
   Methods heading of an annotated paper (a page with a box) and
   changed more cells than XY-cut; neither beats pdfium's order on
   the check sets, so both stay off.
-- Superscripts (`pdf_reading.superscripts`, pdf_layout
+- Superscripts (`pdf_reading.superscripts`, pdf_lines
   `superscript_text`): a digit whose loose box
   starts >= 0.25 x the line's median letter height above the
   letters' median bottom and is <= 0.85 x that height tall is
@@ -930,7 +934,7 @@ about as many papers better as worse).
 - Lists without full stops (`list_break`): a list item ("2.", a
   bullet) or a capitalised line after an item starts a new
   sentence if its first word would have fitted at the end of the
-  line before (pdf_layout `line_room`: room = the right edge of
+  line before (pdf_lines `line_room`: room = the right edge of
   lines starting near the same left edge, upper quartile, minus
   the line's end and one line height; lead = first word's width).
 - Characters are matched to pdfium's page text as UTF-16 units (a

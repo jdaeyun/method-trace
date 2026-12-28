@@ -14,15 +14,21 @@ import xml.etree.ElementTree as ET
 from xml.parsers import expat
 
 if __package__:
-    from .pdf_text import (mark_unheaded_introduction, normalise_hyphens, plain_letters,
-                           split_sentences)
+    from .pdf_front import mark_unheaded_introduction
+    from .sentences import normalise_hyphens, plain_letters, split_sentences
+    from .pdf_quality import report_table_errors
     from .section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
-    from .table_grid import VALUE_START, cell_units, filled_columns, is_value, join_indent, label_cells
+    from .table_columns import is_value
+    from .table_grid import TABLE_FAULT, cell_units, filled_columns, join_indent, label_cells
+    from .table_heads import VALUE_START
 else:
-    from pdf_text import (mark_unheaded_introduction, normalise_hyphens, plain_letters,
-                           split_sentences)
+    from pdf_front import mark_unheaded_introduction
+    from sentences import normalise_hyphens, plain_letters, split_sentences
+    from pdf_quality import report_table_errors
     from section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
-    from table_grid import VALUE_START, cell_units, filled_columns, is_value, join_indent, label_cells
+    from table_columns import is_value
+    from table_grid import TABLE_FAULT, cell_units, filled_columns, join_indent, label_cells
+    from table_heads import VALUE_START
 
 # sec-type values used in JATS, and the part each one starts
 SEC_TYPES = {
@@ -396,11 +402,13 @@ def table_cells_xml(wrap):
 
 class XmlReader:
     """Reads one JATS article into sentence dicts (extract_sentences_xml).
-    out: the dicts so far; tables: the list to fill, or None."""
+    out: the dicts so far; tables: the list to fill, or None; errors: a
+    list of ("", error) for each table whose cells could not be made (a
+    fault of the tool): the paper is read all the same."""
 
     def __init__(self, root, tables=None, table_text="rows"):
         self.root, self.tables, self.table_text = root, tables, table_text
-        self.out = []
+        self.out, self.errors = [], []
         self.seen_tables = set()
         self.float_numbers = {}   # id of a <table-wrap> or <fig> -> its number in the paper
         self.unlabelled = {}   # id of a <table-wrap> without a label -> its name
@@ -460,9 +468,13 @@ class XmlReader:
             number = self.float_numbers.setdefault(id(f), len(self.float_numbers) + 1)
             first = len(self.out)
             table = self.table_name(f, label, section) if name == "table-wrap" else ""
-            cells = None              # the table's cells, read once
+            cells, fault = None, ""   # the table's cells, read once
             if name == "table-wrap" and (self.tables is not None or self.table_text == "cells"):
-                cells = table_cells_xml(f)
+                try:
+                    cells = table_cells_xml(f)
+                except Exception as e:                       # noqa: BLE001
+                    cells, fault = [], TABLE_FAULT.format(type(e).__name__)
+                    self.errors.append(("", e))
             if self.tables is not None and name == "table-wrap" and id(f) not in self.seen_tables:
                 self.seen_tables.add(id(f))
                 cap = find(f, "caption")
@@ -470,6 +482,8 @@ class XmlReader:
                                         caption=normalise_hyphens(text_of(cap, skip=set()))
                                         if cap is not None else "",
                                         cells=cells, float=number))
+                if fault:
+                    self.tables[-1]["check"] = fault
             if label:
                 self.add(label, "tables_figures", sec, heading=True)
             caption = find(f, "caption")
@@ -477,7 +491,8 @@ class XmlReader:
                 self.add(text_of(caption, skip=set()), "tables_figures", sec)
             # rows of a table's cells are marked in_table: values.py reads
             # them from the cells, not from the text
-            if self.table_text == "cells" and name == "table-wrap":
+            by_cells = self.table_text == "cells" and name == "table-wrap" and not fault
+            if by_cells:
                 for u in cell_units(cells):
                     self.out.append(dict(page="", part="tables_figures", section=sec,
                                          sentence=u["text"], is_heading=False, in_table=True,
@@ -485,7 +500,7 @@ class XmlReader:
                                          col=u["col"] or ""))
             n_tr = 0
             for tr in (outside_cells(f, "tr")
-                       if self.table_text != "cells" or name != "table-wrap" else ()):
+                       if not by_cells else ()):
                 n_tr += 1
                 cells = [text_of(c, skip=set()) for c in tr if local(c.tag) in ("td", "th")]
                 row = normalise_hyphens(" | ".join(c for c in cells if c))
@@ -762,7 +777,7 @@ def parse_xml(source):
     return ET.fromstring(data)
 
 
-def extract_sentences_xml(path, tables=None, table_text="rows"):
+def extract_sentences_xml(path, tables=None, table_text="rows", quality=None):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     Parts are as in pdf_text, plus "title" for the article title. Headings
     inside the abstract ("Methods" in a structured abstract) do not change
@@ -770,12 +785,17 @@ def extract_sentences_xml(path, tables=None, table_text="rows"):
     it: dicts with table (label), caption and cells (table_cells_xml).
     table_text: "rows" (one sentence per table row, cells joined with
     " | ") or "cells" (table_grid.cell_units: "row label | column
-    heading: cell")."""
+    heading: cell"). quality: a dict that gets the errors in making the
+    cells of tables under "table_errors", if any; without it they give a
+    warning."""
     root = parse_xml(path)
     if local(root.tag) != "article":
         # NCBI efetch wraps articles: <pmc-articleset><article>...
         article = find_deep(root, "article")
         root = article if article is not None else root
-    rows = XmlReader(root, tables, table_text).read()
+    reader = XmlReader(root, tables, table_text)
+    rows = reader.read()
+    if reader.errors:
+        report_table_errors(reader.errors, path, quality)
     mark_unheaded_introduction(rows)    # as in the PDF reader
     return rows

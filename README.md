@@ -398,7 +398,8 @@ The output folder gets:
   goes on). For PDFs it also has columns on the reading: `reading`
   (ok / note), `reading_notes` (what was noted), and the numbers behind
   them (share of private-use or control characters, share of
-  characters without a Unicode map, share
+  characters without a Unicode map, share of common words that lost
+  joined letters such as "Th" or "fi", share
   of pages that are pictures without text, characters per page, signs
   before numbers that could not be read, tables
   found, tables whose grid could not be rebuilt, and doubtful tables:

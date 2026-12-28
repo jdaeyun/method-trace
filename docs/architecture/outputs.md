@@ -35,7 +35,10 @@ the corpus scripts write store such text as text, not as a formula.
   refused, also when only the case differs; a file named twice is read
   once. An output folder with hits files of other papers is refused;
   --accuracy with --all-parts is refused. An error in one paper is
-  written in papers.csv and the batch goes on (`--stop-on-error` to stop). The profile is read once
+  written in papers.csv and the batch goes on (`--stop-on-error` to stop). An error in
+  reading a table alone does not lose the paper: it is read, with reading = note and
+  "an error of the tool in reading tables (TypeError on page 4)", also an XML file
+  (without the page) and whether the profile uses tables or not. The profile is read once
   (run.run takes a loaded profile).
   `--supplements FOLDER` (an
   item reported only in a supplement is reported = no, and supplement
@@ -108,7 +111,16 @@ the corpus scripts write store such text as text, not as a formula.
   word with each letter moved 3 on ("wkh", "ri") are 10% or more of
   the common words (a font whose codes are off: no odd character, no
   Unicode error). The profiles' rules are written for English papers.
-  No check-set PDF has either reason. reading_lost_signs counts the
+  No check-set PDF has either reason. reading_lost_letters looks at the
+  lines as they were read, after repairs, for a font that gives joined
+  letters as another sign or as none: "(is", ",e" for "This", "The"
+  (`TH_WORDS`), and "signi cant", "di!erent" for words with fi, ff, fl or
+  ffi (`LIGATURE_WORDS`). It is the share of these words that lost their
+  letters, the larger of the two kinds, and 0 with fewer than five
+  (`MIN_LOST_WORDS`). Over 0.2 (`MAX_LOST_LETTERS`) the reason is "garbled
+  text (letters lost ...)", if the paper is in English. The characters of
+  such a text are ordinary ones, so no other check sees them.
+  reading_lost_signs counts the
   characters without a usable Unicode value right before a number: a
   minus, plus-minus or "at least" sign from a font that does not say
   which sign it is, so that "-0.67" is read as "0.67" (signs read from

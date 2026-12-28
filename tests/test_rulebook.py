@@ -191,5 +191,16 @@ except MethodTraceError as e:
     refused = "does not fit" in str(e)
 check("TTE profile with the thematic synthesis items is refused", refused)
 
+# items may name a tool, or all tools, without a use; a stage may have no name
+from rulebook import item_lines, stage_lines  # noqa: E402
+_item = {"id": "x", "label": "X", "status": "active"}
+for match, want in (({}, "Any tool (see Tools)."), ({"item": "NVivo"}, "`NVivo` (see Tools)."),
+                    ({"use": "analysis"}, "Any tool (see Tools) whose use is `analysis`."),
+                    ({"item": "NVivo", "use": "analysis"}, "`NVivo` (see Tools) whose use is `analysis`.")):
+    lines = item_lines(dict(_item, match=dict(match, dimension="tools")), {"dimensions": {"tools": []}}, {})
+    check(f"rule book of a tool item with {sorted(match) or 'the dimension only'}", want in lines, lines)
+_lines = stage_lines({"stages": [{"id": "first"}, {"id": "s2", "name": "second"}]}, {}, "first")
+check("rule book of a stage without a name: found by its id", "- Matches (case ignored), any of:" in _lines, _lines)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

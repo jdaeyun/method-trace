@@ -69,6 +69,7 @@ written with such comparisons on other papers.
 """
 import argparse
 import bisect
+import contextlib
 import csv
 import json
 import math
@@ -207,11 +208,12 @@ def docling(path):
 def plain(path):
     """The text of a PDF as pypdfium2 gives it, a row for each page."""
     import pypdfium2 as pdfium
-    pdf = pdfium.PdfDocument(str(path))
-    try:
-        return [("other", False, page.get_textpage().get_text_range()) for page in pdf], []
-    finally:
-        pdf.close()
+    rows = []
+    with contextlib.closing(pdfium.PdfDocument(str(path))) as pdf:
+        for page in pdf:
+            with contextlib.closing(page), contextlib.closing(page.get_textpage()) as text:
+                rows.append(("other", False, text.get_text_range()))
+    return rows, []
 
 
 READERS = {"grobid": (grobid, "*.xml"), "docling": (docling, "*.json"), "text": (plain, "*.pdf")}
@@ -504,6 +506,9 @@ def main(argv=None):
     if a.command == "convert":
         print(f"{convert(a.tool, a.folder, a.out)} papers: {a.out}")
         return
+    wrong = [r for r in a.runs if not all(r.partition("="))]
+    if wrong:
+        ap.error(f"a run is NAME=RUN, not {wrong[0]!r}")
     sample = read_csv(a.sample)
     runs = dict(r.partition("=")[::2] for r in a.runs)
     found = compare(sample, a.xml_run, runs, a.jobs)

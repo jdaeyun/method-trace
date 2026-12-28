@@ -30,9 +30,6 @@ scope_rules:
 negation_pattern: '\b(not(?!\s+only\b)|no|never|without|neither|nor|none)\b'
 negation_after_needs: '\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might|received)\s+$'
 
-# Not used (no stages or tool uses), but read by the matcher
-ordinal_context: '(?!)'
-
 dimensions:
   # A statement on competing interests, declared or denied: "none" counts
   coi:
@@ -81,7 +78,7 @@ dimensions:
     - name: Registry identifier
       case_sensitive: true
       pattern: '\bNCT\s?\d{8}\b|\bISRCTN\s?\d{6,}\b|\bCRD\s?\d{8,}\b|\bACTRN\s?\d{10,}|\bChiCTR[-\w]*\d{6,}|\bDRKS\s?\d{6,}|\bEudraCT\s*(number|no\.?)?\s*:?\s*\d{4}-\d{6}|\bUMIN\s?\d{6,}|\bjRCT[\w]*\d{6,}|\bCTRI/\d{4}/|\bIRCT\d{6,}|\bKCT\d{6,}|\bTCTR\d{6,}|\bPACTR\d{6,}|\bNTR\s?\d{3,}\b|\bINPLASY\s?\d{6,}'
-      near: '(?i)\bregist\w*|\b(this|our|the\s+(present|current))\s+(\w+\s+)?(study|trial|review|protocol|analysis)\b|\bidentifier\b'
+      near: '\bregist\w*|\b(this|our|the\s+(present|current))\s+(\w+\s+)?(study|trial|review|protocol|analysis)\b|\bidentifier\b'
     - name: Registered
       pattern: '\b(study|studies|trial|protocol|review|analys[ie]s|hypothes[ie]s|predictions?|experiments?|design|plan)\b[^.]{0,80}\b(was|were|is|has\s+been|have\s+been)\s+(prospectively\s+|retrospectively\s+|pre-?)?registered\b|\bpre-?registered\b|\bpre-?registration\b|\bregistered\s+(prospectively\s+|retrospectively\s+)?(with|in|at|on)\s+(the\s+)?(ClinicalTrials\.gov|PROSPERO|OSF|Open\s+Science\s+Framework|AsPredicted|INPLASY|(\w+\s+){0,3}(Clinical\s+)?Trials?\s+Regist\w+|International\s+Prospective\s+Register)|\b(trial|study|protocol|review)\s+registration\s*(number|no\.?|ID|identifier)?\s*[:.]?\s*\w|\bregistration\s+(number|no\.?|ID|identifier)\b'
       unless: '\bnot\s+(been\s+)?(prospectively\s+|pre-?)?registered\b|\bregistered\s+(nurses?|dietitians?|users?|patients?|participants?|voters?|trademarks?|charity)\b|\b(patients?|participants?|births?|cases?|deaths?)\s+(were|was)\s+registered\b|\bethic\w*|\b(review\s+)?board\b|\bIRB\b'
@@ -132,10 +129,10 @@ dimensions:
     - name: Reporting guideline followed
       case_sensitive: true
       pattern: '\b(CONSORT|PRISMA(-\w+)?|STROBE|STARD|TRIPOD|COREQ|SRQR|SPIRIT|ARRIVE|CARE|CHEERS|SQUIRE|AGREE|RECORD|MOOSE|ENTREQ|STREGA|REMARK|MIAME|GRIPP2?|TREND|CHERRIES|RIGHT|PRISMA-ScR|PRISMA-P|SAMPL|MDAR|STROCSS|PROCESS|RAMESES|JARS|CROSS|GATHER|MIBBI|STREAM|SWiM)\b'
-      near: '(?i)\b(guidelines?|statement|checklist|reporting|followed|adhered|according|accordance|complie[sd]|compliance|conform\w*|in\s+line\s+with|recommendations?|guided|based\s+on|flow\s*(chart|diagram)s?|flowcharts?)\b'
+      near: '\b(guidelines?|statement|checklist|reporting|followed|adhered|according|accordance|complie[sd]|compliance|conform\w*|in\s+line\s+with|recommendations?|guided|based\s+on|flow\s*(chart|diagram)s?|flowcharts?)\b'
       # a guideline used to judge the reporting of other studies
-      unless: '(?i)\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b'
+      unless: '\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b'
     # the full name of a guideline, without its acronym
     - name: Reporting guideline named in full
       pattern: '\b(consolidated\s+standards\s+of\s+reporting\s+trials|preferred\s+reporting\s+items\s+for\s+systematic|strengthening\s+the\s+reporting\s+of\s+observational|standards\s+for\s+(the\s+)?reporting\s+(of\s+)?(diagnostic\s+accuracy|qualitative\s+research)|consolidated\s+criteria\s+for\s+reporting\s+qualitative|reporting\s+of\s+in\s+vivo\s+experiments|transparent\s+reporting\s+of\s+a\s+multivariable|consolidated\s+health\s+economic\s+evaluation\s+reporting)'
-      unless: '(?i)\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b'
+      unless: '\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b'

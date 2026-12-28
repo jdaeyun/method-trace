@@ -211,6 +211,8 @@ def given_chars(table):
     for several characters (a joined "ffi") is left out."""
     given = {}
     data = table.get_data().decode("latin-1") if table is not None else ""
+    # (spaces may stand anywhere between the digits: "<00 41>")
+    data = re.sub(r"<[0-9A-Fa-f\s]*>", lambda m: re.sub(r"\s+", "", m[0]), data)
     for kind, block in re.findall(r"beginbf(char|range)(.*?)endbf", data, re.S):
         if kind == "char":
             found = [(code, code, char) for code, char in

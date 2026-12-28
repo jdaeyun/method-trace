@@ -65,7 +65,8 @@ decisions behind these rules are in [scope.md](scope.md).
   if the matches point to different stages, the row's stage is
   `unassigned` with rule `multiple_matches:conflict`.
 - A tool named twice (`merge_uses`): the same use twice keeps it (a
-  stated use wins over one from context). Different uses: the tool did
+  stated use wins over one from context); two conflicts with other
+  candidates are one conflict with all of them. Different uses: the tool did
   each step it is stated for ("Excel was used for screening; Excel was
   also used for data extraction"), so the stated uses (or, if none is
   stated, the uses from context) are joined with "|", rule

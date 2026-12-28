@@ -1,7 +1,8 @@
 """Profile options that change how papers are read and matched: their
 names, defaults and checks, in one place.
 
-matcher.load_profile calls check_options on every profile it reads.
+matcher.load_profile calls check_shape and check_options on every
+profile it reads, and tries every pattern (patterns).
 The code reads scope rules with scope_rule(profile, key), so a key's
 default is written once (SCOPE_RULES). Word lists and patterns
 (dimensions, stages, tool_uses ...) are the profile's content and are
@@ -55,6 +56,15 @@ SCOPE_RULES = {
 }
 
 
+# keys of a profile whose value maps names to something
+MAPPINGS = ("dimensions", "scope_rules", "use_vocabularies", "dimension_sections")
+# keys with one pattern, of the profile and of an entry of a dimension
+PROFILE_PATTERNS = ("negation_pattern", "negation_following_only", "negation_after_needs",
+                    "ordinal_context", "ordinal_unless", "tool_definition_pattern")
+ENTRY_PATTERNS = ("pattern", "unless", "near", "sections", "not_sections", "reference_pattern",
+                  "pattern_if_listed", "supplement_pattern")
+
+
 def use_vocabularies(profile):
     """The profile keys of its use word lists: tool_uses and every list
     a dimension names in use_vocabularies (checking_stages ...), each
@@ -80,6 +90,84 @@ def reading_option(pdf_reading, name):
     return bool((pdf_reading or {}).get(name, name in PDF_READING_ON))
 
 
+def check_shape(profile):
+    """Raise ValueError if the profile is not built as the code reads it:
+    mappings and lists where they belong, a name or id for each entry, and
+    the keys that matching always needs."""
+    if not isinstance(profile, dict):
+        raise ValueError("a profile must be a mapping (key: value)")
+    for key in MAPPINGS:
+        if profile.get(key) is not None and not isinstance(profile[key], dict):
+            raise ValueError(f"{key} must be a mapping (key: value)")
+    lists = [(name, entries, "name") for name, entries in (profile.get("dimensions") or {}).items()]
+    lists += [(key, profile.get(key), "id") for key in ("stages", *use_vocabularies(profile))]
+    lists.append(("values", profile.get("values"), "name"))
+    for where, entries, named in lists:
+        if entries is not None and not isinstance(entries, list):
+            raise ValueError(f"{where} must be a list of entries")
+        for n, entry in enumerate(entries or [], 1):
+            if not isinstance(entry, dict) or not entry.get(named):
+                raise ValueError(f"{where}, entry {n}: must be a mapping with {named}")
+    missing = [key for key in ("dimensions", "negation_pattern") if not profile.get(key)]
+    missing += [f"scope_rules.{key}" for key, default in SCOPE_RULES.items()
+                if default is REQUIRED and key not in (profile.get("scope_rules") or {})]
+    if any(s.get("ordinal_patterns") for s in profile.get("stages") or []) and not profile.get("ordinal_context"):
+        missing.append("ordinal_context (for the ordinal_patterns of stages)")
+    if missing:
+        raise ValueError(f"the profile has no {', '.join(missing)}")
+
+
+def patterns(profile):
+    """(where, pattern, case_sensitive) of every regular expression in a
+    profile whose phrases are expanded, for checking them when it is loaded."""
+    def listed(where, values):
+        if values is not None and not isinstance(values, list):
+            raise ValueError(f"{where} must be a list")
+        return [(where, p, False) for p in values or []]
+
+    out = [(key, profile[key], False) for key in PROFILE_PATTERNS if profile.get(key)]
+    out += [(f"dimension_sections, {name}", p, False)
+            for name, p in (profile.get("dimension_sections") or {}).items()]
+    for key in ("agent_breaks", "negation_break_clause"):
+        if scope_rule(profile, key):
+            out.append((f"scope_rules.{key}", scope_rule(profile, key), False))
+    for key in ("clause_delimiters", "negation_breaks", "use_coordinators"):
+        found = listed(f"scope_rules.{key}", scope_rule(profile, key))
+        out += found if key == "use_coordinators" else []       # (the others are plain text)
+    for name, entries in (profile.get("dimensions") or {}).items():
+        for entry in entries or []:
+            where = f"dimension {name}, {entry['name']}: "
+            out += [(where + key, entry[key], bool(entry.get("case_sensitive")))
+                    for key in ENTRY_PATTERNS if entry.get(key)]
+            rule = entry.get("unless_list")
+            if rule:
+                if not isinstance(rule, dict) or not rule.get("pattern"):
+                    raise ValueError(where + "unless_list must be a mapping with pattern")
+                out.append((where + "unless_list", rule["pattern"], False))
+    for stage in profile.get("stages") or []:
+        for key in ("exact_patterns", "ordinal_patterns"):
+            out += listed(f"stage {stage['id']}: {key}", stage.get(key))
+    for vocab in use_vocabularies(profile):
+        for use in profile.get(vocab) or []:
+            where = f"{vocab}, {use['id']}: "
+            if not use.get("patterns"):
+                raise ValueError(where + "no patterns and no phrases")
+            out += listed(where + "patterns", use["patterns"])
+            out += [(where + key, use[key], False) for key in ("object_lead", "object_stop") if use.get(key)]
+    return out
+
+
+def check_parts(entry, where):
+    """Raise ValueError if the entry's parts or not_parts is not a list of part names."""
+    for key in ("parts", "not_parts"):
+        value = entry.get(key) if isinstance(entry, dict) else None
+        # an empty list would silently mean every part
+        if value is not None and (not isinstance(value, list) or not value
+                                  or any(p not in PART_NAMES for p in value)):
+            raise ValueError(f"{where} / {entry.get('name')}: {key} must be a "
+                             f"non-empty list of part names ({', '.join(PART_NAMES)})")
+
+
 def check_options(profile):
     """Raise ValueError if the profile's options are not ones the tool
     knows: table_text, pdf_reading, scope_rules keys,
@@ -94,13 +182,7 @@ def check_options(profile):
         raise ValueError(f"pdf_reading takes {', '.join(PDF_READING)} (true or false)")
     for dimension, entries in (profile.get("dimensions") or {}).items():
         for entry in entries or []:
-            for key in ("parts", "not_parts"):
-                value = entry.get(key) if isinstance(entry, dict) else None
-                # an empty list would silently mean every part
-                if value is not None and (not isinstance(value, list) or not value
-                                          or any(p not in PART_NAMES for p in value)):
-                    raise ValueError(f"{dimension} / {entry.get('name')}: {key} must be a "
-                                     f"non-empty list of part names ({', '.join(PART_NAMES)})")
+            check_parts(entry, dimension)
     rules = profile.get("scope_rules") or {}
     unknown = sorted(set(rules) - set(SCOPE_RULES))
     if unknown:

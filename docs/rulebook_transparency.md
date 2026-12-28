@@ -266,7 +266,7 @@ The study itself (or the trial it analyses) was registered
     - `\bINPLASY\s?\d{6,}`
 - Counted only if the sentence, the sentences around it or the heading have:
   - Any of:
-    - `(?i)\bregist\w*`
+    - `\bregist\w*`
     - `\b(this|our|the\s+(present|current))\s+(\w+\s+)?(study|trial|review|protocol|analysis)\b`
     - `\bidentifier\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -492,9 +492,26 @@ The paper says it followed a reporting guideline
     - `\bSTREAM\b`
     - `\bSWiM\b`
 - Not counted when the sentence has:
-  - `(?i)\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b` (a guideline used to judge the reporting of other studies)
+  - `\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b` (a guideline used to judge the reporting of other studies)
 - Counted only if the sentence, the sentences around it or the heading have:
-  - `(?i)\b(guidelines?|statement|checklist|reporting|followed|adhered|according|accordance|complie[sd]|compliance|conform\w*|in\s+line\s+with|recommendations?|guided|based\s+on|flow\s*(chart|diagram)s?|flowcharts?)\b`
+  - Any of:
+    - `\bguidelines?\b`
+    - `\bstatement\b`
+    - `\bchecklist\b`
+    - `\breporting\b`
+    - `\bfollowed\b`
+    - `\badhered\b`
+    - `\baccording\b`
+    - `\baccordance\b`
+    - `\bcomplie[sd]\b`
+    - `\bcompliance\b`
+    - `\bconform\w*\b`
+    - `\bin\s+line\s+with\b`
+    - `\brecommendations?\b`
+    - `\bguided\b`
+    - `\bbased\s+on\b`
+    - `\bflow\s*(chart|diagram)s?\b`
+    - `\bflowcharts?\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Reporting guideline named in full**: the full name of a guideline, without its acronym
@@ -510,7 +527,7 @@ The paper says it followed a reporting guideline
     - `\btransparent\s+reporting\s+of\s+a\s+multivariable`
     - `\bconsolidated\s+health\s+economic\s+evaluation\s+reporting`
 - Not counted when the sentence has:
-  - `(?i)\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b`
+  - `\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ## General rules
@@ -559,9 +576,3 @@ Any of:
 Any of:
 
 - `\b(was|were|is|are|be|been|being|did|does|do|had|has|have|could|would|will|should|can|may|might|received)\s+$`
-
-### `ordinal_context`
-
-Not used (no stages or tool uses), but read by the matcher
-
-Value: `(?!)`

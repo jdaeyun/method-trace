@@ -8,7 +8,9 @@ import math
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / d) for d in ("evaluation", "corpus", "tests", "src")]
@@ -253,6 +255,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("speed: the summary names the computer and the versions",
           all(f"| {k} | " in printed.getvalue() for k in ("processor", "system", "Python", "pypdfium2"))
           and "| not read | 1 |" in printed.getvalue(), printed.getvalue())
+
+    with mock.patch.object(speed, "pages_of", lambda path: time.sleep(0.5) or 2):
+        with contextlib.redirect_stdout(io.StringIO()):
+            speed.main([str(tmp / "b.pdf"), "--out", str(tmp / "speed.csv")])
+    rows = report.read_csv(tmp / "speed.csv")
+    check("speed: counting the pages is not in the time", float(rows[0]["seconds"]) < 0.5, rows)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

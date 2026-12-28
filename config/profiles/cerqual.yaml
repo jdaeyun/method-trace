@@ -26,9 +26,6 @@ scope_rules:
 # itself a level of concern). So no negation.
 negation_pattern: '(?!)'
 
-# Not used (no stages or tool uses), but read by the matcher
-ordinal_context: '(?!)'
-
 dimensions:
   # The approach named, in any form
   naming:

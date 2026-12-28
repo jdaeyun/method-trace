@@ -289,7 +289,7 @@ def vocab_lines(profile, notes, vocab, use_id):
 
 def stage_lines(profile, notes, name):
     for j, stage in enumerate(profile.get("stages") or []):
-        if stage["name"] != name:
+        if stage.get("name", stage["id"]) != name:
             continue
         out = []
         if notes.get(("stages", j)):
@@ -329,7 +329,9 @@ def item_lines(item, profile, notes):
         return out + stage_lines(profile, notes, match["item"]) + [""]
     entries = (profile.get("dimensions") or {}).get(dimension) or []
     if dimension == "tools":
-        out += [f"Any tool (see Tools) whose use is {code(match['use'])}.", ""]
+        named = code(match["item"]) if match.get("item") else "Any tool"
+        used = f" whose use is {code(match['use'])}" if match.get("use") else ""
+        out += [f"{named} (see Tools){used}.", ""]
     elif match.get("item"):
         chosen = [(i, e) for i, e in enumerate(entries) if e.get("name") == match["item"]]
         if not chosen:

@@ -55,7 +55,8 @@ def measure(profile, path):
     tables, checks = [], {}
     _, _, error = read_one(profile, path, False, tables=tables, checks=checks)
     quality(path, path.suffix.lower() == ".pdf", error, tables, False, checks)
-    return dict(paper_id=path.stem, pages=pages_of(path), seconds=time.perf_counter() - start, error=error)
+    seconds = time.perf_counter() - start       # before pages_of, which opens the file again
+    return dict(paper_id=path.stem, pages=pages_of(path), seconds=seconds, error=error)
 
 
 def summary(rows):

@@ -10,7 +10,7 @@ import yaml
 if __package__:                 # installed (pipx / pip): methodtrace.matcher
     from .errors import MethodTraceError
     from .paper import Paper
-    from .profile_options import check_options, scope_rule
+    from .profile_options import check_options, check_shape, patterns, scope_rule
     from .phrases import PhraseError, expand_phrases
     from .version import __version__
 else:                           # run as a script from src/
@@ -18,7 +18,7 @@ else:                           # run as a script from src/
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from errors import MethodTraceError  # noqa: E402
     from paper import Paper
-    from profile_options import check_options, scope_rule
+    from profile_options import check_options, check_shape, patterns, scope_rule
     from phrases import PhraseError, expand_phrases
     from version import __version__
 
@@ -44,18 +44,24 @@ def rx(pattern, case_sensitive=False):
 
 
 def load_profile(path):
-    """A profile, with its phrases turned into patterns (src/phrases.py)."""
-    with open(path, encoding="utf-8") as f:
-        profile = yaml.safe_load(f)
-    # table_text, pdf_reading, scope_rules (src/profile_options.py)
+    """A profile, with its phrases turned into patterns (src/phrases.py).
+    One that cannot be used is a MethodTraceError that names the file and
+    the place."""
     try:
+        with open(path, encoding="utf-8") as f:
+            profile = yaml.safe_load(f)
+        check_shape(profile)
+        # table_text, pdf_reading, scope_rules (src/profile_options.py)
         check_options(profile)
-    except ValueError as e:
-        raise MethodTraceError(f"{path}: {e}") from None
-    try:
         profile = expand_phrases(profile)
-    except PhraseError as e:
+        found = patterns(profile)
+    except (yaml.YAMLError, ValueError, PhraseError) as e:
         raise MethodTraceError(f"{path}: {e}") from None
+    for where, pattern, case_sensitive in found:
+        try:
+            rx(pattern, case_sensitive)
+        except (re.error, TypeError) as e:
+            raise MethodTraceError(f"{path}: {where}: not a valid pattern: {e}") from None
     # value entries (values.py; imported here, as values imports this module)
     try:
         from .values import check_values
@@ -102,7 +108,8 @@ def ordinal_allowed(sentence, profile):
     """Ordinal words ("step 1") count only in a sentence with a context word
     (ordinal_context) and without an ordinal_unless match ("the papers
     included in Stage 2")."""
-    if not rx(profile["ordinal_context"]).search(sentence):
+    context = profile.get("ordinal_context")
+    if not context or not rx(context).search(sentence):
         return False
     unless = profile.get("ordinal_unless")
     return not (unless and rx(unless).search(sentence))
@@ -154,6 +161,8 @@ def neighbours(sentences, i, profile, blocks=None, headings=None):
 def assign_stage(sentences, i, clause_text, heading, profile, blocks=None, headings=None):
     """Order: same clause > same sentence > previous sentences > next sentences
     > heading. If two stages tie, return unassigned."""
+    if not profile.get("stages"):
+        return "unassigned", "", "none"
     sent = sentences[i]
     levels = [("same_clause", clause_text, sent), ("same_sentence", sent, sent)]
     levels += [(name, text, None)
@@ -686,15 +695,17 @@ def merge_uses(uses):
     the tool did each step it is stated for ("Excel was used for screening;
     Excel was also used for data extraction"): join the stated uses (or, if
     none is stated, the uses from context) with "|". A match whose use is
-    unspecified adds nothing; a conflict makes the row a conflict."""
-    if len({u[0] for u in uses}) == 1:
+    unspecified adds nothing; a conflict makes the row a conflict, with the
+    candidates of every match."""
+    conflict = any(u[3] == "conflict" for u in uses)
+    if len({u[0] for u in uses}) == 1 and not (conflict and len({u[1] for u in uses}) > 1):
         # the same use twice: a stated match wins over one from context,
         # whatever the order of the matches
         order = {"stated": 0, "context": 1}
         use, candidates, rule, basis = min(uses, key=lambda u: order.get(u[3], 2))
         return dict(use=use, use_candidates=candidates, use_rule=rule, use_basis=basis)
     candidates = "|".join(sorted({c for u in uses for c in u[1].split("|") if c}))
-    if any(u[3] == "conflict" for u in uses):
+    if conflict:
         # the steps of the other matches are candidates too: a match with
         # a use of its own has no candidates of its own to add
         candidates = "|".join(sorted(
@@ -970,7 +981,7 @@ def part_kept(part, section, include, cited):
         return True
     # only the float's own label at the start of its section: "Fig. 3
     # Coding tree (adapted from Figure 1)" is Figure 3, not Figure 1
-    own = FLOAT_LABEL.match(section.strip())
+    own = FLOAT_LABEL.match((section or "").strip())
     return part == "tables_figures" and bool(own) and bool(float_labels(own.group(0)) & cited)
 
 

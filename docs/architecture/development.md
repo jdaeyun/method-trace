@@ -48,7 +48,10 @@ checked.
 - Errors (`src/errors.py`): a library function that meets wrong input
   (a missing file, a profile that does not load, options that cannot go
   together) raises `MethodTraceError`, a ValueError, so code that calls
-  it can catch it and go on. Only the main functions, decorated with
+  it can catch it and go on. `load_profile` checks the whole profile first
+  (`profile_options.check_shape`, `check_options`, `patterns`): broken YAML, a
+  list where a mapping belongs, a missing key or a pattern that is not
+  valid is refused with the file and the place, not while papers are read. Only the main functions, decorated with
   `@reported` (run, batch, map, export, rulebook and the `methodtrace`
   command), turn it into the message and exit status 1, with no
   traceback.

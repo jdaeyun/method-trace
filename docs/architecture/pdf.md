@@ -879,7 +879,7 @@ about as many papers better as worse).
   match them). So the `sentence` of hits.csv has plain digits,
   while that of --sentences and values.csv keeps the superscripts
   ("I2" against "I²"); offsets are the same in both (one
-  character for one). pdf_text SUPERSCRIPT also takes superscript groups
+  character for one). sentences SUPERSCRIPT also takes superscript groups
   with a space between ("1).²⁴ ²⁵ The"). With it on: no cell
   changed on the PDF check sets; rows in 25 papers, mostly
   sentences split right after spaced superscript citations. Greek

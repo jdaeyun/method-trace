@@ -122,5 +122,28 @@ cases.append("merge_uses")
 if got["use_candidates"] != "analysis|data_extraction|screening":
     failed += 1
     print(f"NG merge_uses conflict candidates: {got}")
+# ... also when no match has a use of its own (made-up candidates)
+for uses, want in (
+        ([("unassigned", "analysis|screening", "a", "conflict"), ("unassigned", "analysis|writing", "b", "conflict")],
+         ("analysis|screening|writing", "multiple_matches:conflict", "conflict")),
+        ([("unassigned", "", "none", "none"), ("unassigned", "analysis|screening", "a", "conflict")],
+         ("analysis|screening", "multiple_matches:conflict", "conflict")),
+        ([("unassigned", "analysis|screening", "a", "conflict")] * 2, ("analysis|screening", "a", "conflict")),
+        ([("analysis", "", "b", "context"), ("analysis", "", "a", "stated")], ("", "a", "stated"))):
+    got = merge_uses(uses)
+    cases.append("merge_uses")
+    if (got["use_candidates"], got["use_rule"], got["use_basis"]) != want:
+        failed += 1
+        print(f"NG merge_uses {uses}: {got}")
+# a row without a section, and a profile without stages
+from matcher import assign_stage, part_kept  # noqa: E402
+cases += ["part_kept", "assign_stage"]
+if part_kept("tables_figures", None, ["methods"], {"figure 1"}) is not False:
+    failed += 1
+    print("NG part_kept without a section")
+got = assign_stage(["We coded the text."], 0, "We coded the text.", "", {"dimensions": {}})
+if got != ("unassigned", "", "none"):
+    failed += 1
+    print(f"NG assign_stage without stages: {got}")
 print(f"{len(cases) - failed}/{len(cases)} passed")
 sys.exit(1 if failed else 0)

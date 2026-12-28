@@ -293,9 +293,10 @@ def supplement_files(folder, paper_id, paper_file=None):
             and not p.name.startswith(".")]
 
 
-def read_supplement(path):
+def read_supplement(path, profile=None):
     """(records, reason): the sentences of one file as run.read_paper
-    gives them (part "supplement"), or [] and why the file was not read."""
+    gives them (part "supplement"), or [] and why the file was not read.
+    profile: its table_text and pdf_reading are used for a PDF."""
     s = path.suffix.lower()
     if is_review_file(path.name):
         return [], "left out: peer review file"
@@ -303,7 +304,7 @@ def read_supplement(path):
         return [], "not read: image (OCR is not done)"
     try:
         if s == ".pdf":
-            from_pdf = _pdf_records(path)
+            from_pdf = _pdf_records(path, profile or {})
             return from_pdf, "" if from_pdf else "not read: no text layer"
         if s in OFFICE_ZIP:
             paragraphs = zip_paragraphs(path)
@@ -322,14 +323,18 @@ def read_supplement(path):
     return records, "" if records else "not read: no text"
 
 
-def _pdf_records(path):
+def _pdf_records(path, profile):
     if __package__:
         from .pdf_text import extract_sentences
     else:
         from pdf_text import extract_sentences
     # the parts of a paper (methods, references) do not apply: the whole
-    # file is searched, with the sections it has
-    return [dict(r, part=PART) for r in extract_sentences(path)
+    # file is searched, with the sections it has. Raised digits are for
+    # values and links for citations, which are not taken from supplements
+    reading = {k: v for k, v in (profile.get("pdf_reading") or {}).items()
+               if k not in ("superscripts", "link_citations")}
+    return [dict(r, part=PART) for r in extract_sentences(
+                path, table_text=profile.get("table_text") or "rows", pdf_reading=reading)
             if r["sentence"].strip()]
 
 
@@ -340,7 +345,7 @@ def search_supplements(profile, folder, paper_id, paper_file=None):
     file, sentences, reason (empty if read)."""
     rows, files = [], []
     for path in supplement_files(folder, paper_id, paper_file):
-        records, reason = read_supplement(path)
+        records, reason = read_supplement(path, profile)
         files.append(dict(file=path.name, sentences=len(records), reason=reason))
         if not records:
             continue

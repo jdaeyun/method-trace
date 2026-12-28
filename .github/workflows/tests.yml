@@ -111,6 +111,8 @@ jobs:
           cp paper.xml paper2.xml
           methodtrace batch thematic_synthesis paper.xml paper2.xml --out jobs_out --jobs 2
           grep -q paper2 jobs_out/paper_items.csv
+          methodtrace parse paper.xml --out paper.json
+          grep -q "NVivo 12" paper.json
           methodtrace export batch_out --out review.json --html review.html
           grep -q methodtrace-review review.json
           grep -q embedded-data review.html

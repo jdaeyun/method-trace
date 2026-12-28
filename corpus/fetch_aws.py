@@ -19,25 +19,24 @@ import argparse
 import csv
 import re
 import sys
-import time
 import urllib.parse
-import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import web  # noqa: E402
 
 BUCKET = "https://pmc-oa-opendata.s3.amazonaws.com"
 NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
 
 
-def get(url, tries=4):
-    for n in range(tries):
-        try:
-            with urllib.request.urlopen(url, timeout=60) as r:
-                return r.read()
-        except (OSError, TimeoutError) as e:
-            if n == tries - 1:
-                raise
-            time.sleep(2 ** n)
+def get(url):
+    return web.get(url)
+
+
+def url_of(key):
+    """The URL of a key (the name of a file) in the bucket."""
+    return f"{BUCKET}/{urllib.parse.quote(key)}"
 
 
 def list_keys(prefix):
@@ -111,7 +110,7 @@ def main(argv=None):
                 continue
             if not (target.exists() and target.stat().st_size == length):
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(get(f"{BUCKET}/{urllib.parse.quote(key)}"))
+                target.write_bytes(get(url_of(key)))
             n += 1
             size += length
         log.append(dict(pmcid=pmcid, version=version, files=n, bytes=size, status="ok"))

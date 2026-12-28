@@ -340,5 +340,18 @@ with tempfile.TemporaryDirectory() as _tmp:
     check("no-break hyphen of a .docx", zip_paragraphs(_docx) == ["GRADE-CERQual was used."],
           zip_paragraphs(_docx))
 
+# a PDF supplement is read with the profile's table_text and pdf_reading;
+# raised digits and links are for the paper itself
+import pdf_text  # noqa: E402
+from unittest import mock  # noqa: E402
+_seen = []
+with mock.patch.object(pdf_text, "extract_sentences", lambda path, **options: _seen.append(options) or []):
+    read_supplement(Path("S1.pdf"), {"table_text": "cells", "pdf_reading": {
+        "reading_order": True, "heading_numbers": False, "superscripts": True, "link_citations": True}})
+    read_supplement(Path("S1.pdf"))
+check("a PDF supplement is read as the profile says",
+      _seen == [dict(table_text="cells", pdf_reading={"reading_order": True, "heading_numbers": False}),
+                dict(table_text="rows", pdf_reading={})], _seen)
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

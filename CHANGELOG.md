@@ -7,6 +7,43 @@ versions.
 
 ## Unreleased
 
+Checked on papers used for development: the text, the tables and the
+judgements are the same as with 0.5.0.
+
+- A profile that cannot be used is refused when it is loaded, with the file and
+  the place: broken YAML, a list where a mapping belongs, an entry without a
+  name, a missing key, a pattern that is not valid, `parts` of a value that is
+  not a list of parts. Before, such a profile could stop a run with a Python
+  error while papers were read. `ordinal_context` is needed only by stages with
+  `ordinal_patterns`.
+- A tool named twice in a sentence, both times with steps the tool cannot
+  choose between: `use_candidates` has the steps of both. Before, those of the
+  second were left out.
+- An error of the tool in reading a table without a caption is now also in
+  `table_check`, as for tables with one. The note in papers.csv names it also when
+  the text checks of the same paper fail. `--stop-on-error` stops at such an
+  error also if it comes from pdfium, and `batch.read_one` also when it is
+  called without `checks`.
+- `methodtrace batch --supplements`: a PDF supplement is read with the
+  profile's `table_text` and `pdf_reading`. No bundled profile sets them.
+- `methodtrace rulebook` works with items that name a tool without a use, or all
+  tools, and with stages without a name. `methodtrace workbook` works with items
+  without a group.
+- PDFs: a font's `/ToUnicode` table with spaces between its digits is read.
+- `methodtrace map`: an interval of a ratio whose denominator lies exactly at the
+  edge of its own interval has its second end (`ppi._ratio_interval`).
+- `methodtrace profiles`, `map` and other commands that read no papers start
+  faster: only the modules of the command are loaded.
+- The review page says that a file is not complete when items or evidence are
+  missing in it, instead of staying empty.
+- Scripts in `corpus/`: a download that was cut off is tried again, a file that
+  does not exist is not, and the wait a server asks for is kept (new
+  `corpus/web.py`). Only PMC ids name files. draw_years.py takes no journal from the
+  text of an XML without a front.
+- `evaluation/speed.py`: the time no longer has the count of the pages (about a
+  thousandth of a second per paper). other_tools.py refuses a run that is not given as NAME=RUN.
+- CI runs `methodtrace parse` of the installed package.
+
 ## 0.5.0 - 2026-12-28
 
 The largest changes since 0.4.0, with what to change in your own work:
@@ -163,7 +200,8 @@ All changes:
   a tool, and `gain` compares with it. Before, it had the small-sample term of
   PPI++ and was wider than needed with few judged papers, so `gain` made PPI++
   look better than it is. `gain` can now be below 1, and the note says so. With
-  `--strata` it is as before. The PPI++ rates and intervals (`ppi_` columns) are
+  `--strata` the interval is as before and `gain` compares the two intervals
+  too. The PPI++ rates and intervals (`ppi_` columns) are
   unchanged. docs/ppi_coverage.md is computed again. (December 2026)
 - PDFs: a paper with a tagged table of which one row alone lies on the page
   could not be read ("unsupported operand type(s) for +: 'NoneType' and

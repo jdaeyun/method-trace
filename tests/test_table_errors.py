@@ -112,6 +112,40 @@ with tempfile.TemporaryDirectory() as tmp:
           [halls(t) for t in tables] == [["North", "31", "East", "42", "West", "53"]] * 2, tables)
     check("tables without a caption fail: the error with its page", errors(quality) == [(2, "TypeError")], quality)
 
+    # --- a table without a caption --------------------------------------------------
+    def tags_fail(self, lines, cells, later=False):
+        return (self.attempt(None, fails) if later else None) or cells
+
+    def small(y, rows, rules):
+        """Rows of three columns from y down, between rules or not."""
+        items = [("rect", 72, y + 12, 300, 0), ("rect", 72, y - 4, 300, 0),
+                 ("rect", 72, y - 4 - 12 * len(rows), 300, 0)] if rules else []
+        for k, row in enumerate((("Hall", "Lamps", "Oil"), *rows)):
+            items += [("text", 72 + 100 * n, y - 12 * k, 8, text) for n, text in enumerate(row)]
+        return items
+
+    def prose(y, lines=BODY):
+        return [("text", 72, y - 14 * k, 10, line) for k, line in enumerate(lines)]
+
+    first, second = [("North", "31", "yes"), ("East", "42", "no")], [("West", "53", "yes"), ("South", "64", "no")]
+    fault = "an error of the tool while reading it (TypeError)"
+    # after text: a table of its own; with a caption far below it: the table
+    # of the caption; at the top of the page: the rest of the table before
+    alone = [prose(740), prose(740, BODY[:4]) + small(640, first, True)]
+    named = [prose(740), small(760, first, True) + prose(690) + [("text", 72, 540, 8, "Table 1. Lamps of each hall.")]]
+    rest = [prose(740, BODY[:4]) + [("text", 72, 620, 8, "Table 1. Lamps of each hall.")] + small(600, first * 21, True),
+            small(760, second, False) + prose(690)]
+    for name, pages, n in (("a table without a caption", alone, 0), ("a caption and a table apart", named, 0),
+                           ("the rest of a table on the next page", rest, 1)):
+        make_layout_pdf(tmp / "bare.pdf", pages)
+        _, tables, _ = read(tmp / "bare.pdf")
+        with mock.patch.object(pdf_tables.Sheet, "better_grid", tags_fail):
+            _, faulty, quality = read(tmp / "bare.pdf")
+        check(f"{name}: read on page 2", [(t["page"], bool(t["cells"])) for t in tables[n:]] == [(2, True)], tables)
+        check(f"{name}: an error of its tags is in its check, and the cells stay",
+              [(t["cells"], t["check"].startswith(fault)) for t in faulty] == [(t["cells"], t["page"] == 2) for t in tables]
+              and errors(quality) == [(2, "TypeError")], [(t["table"], t["check"]) for t in faulty])
+
     # --- a whole page -------------------------------------------------------------
     real = pdf_layout.find_floats
 
@@ -175,6 +209,26 @@ with tempfile.TemporaryDirectory() as tmp:
             except TypeError as e:
                 raised = str(e)
             check(f"{path.suffix}: stop_on_error raises the error", raised == "made-up fault", raised)
+    # an error that has the name of pdfium's is not an unreadable file here
+    class PdfiumError(RuntimeError):
+        pass
+
+    def pdfium_fails(*args, **kwargs):
+        raise PdfiumError("made-up fault")
+
+    with mock.patch.object(pdf_tables, "table_cells", pdfium_fails):
+        for name, given in (("", dict(checks={})), (", without a dict for the checks", {})):
+            try:
+                got = batch.read_one(load_profile(PROFILE), pdf, False, stop_on_error=True, tables=[], **given)
+            except PdfiumError as e:
+                got = str(e)
+            check(f"stop_on_error raises a PdfiumError of a table{name}", got == "made-up fault", got)
+        sentences, _, error = batch.read_one(load_profile(PROFILE), pdf, False, tables=[], checks={})
+        check("... and without the option the paper is read", bool(sentences) and error == "", error)
+    row = batch.quality(pdf, True, "", [], False, {"error": KeyError("x"), "table_errors": [(1, TypeError("y"))]})
+    check("both faults are in the note: the tables and the text checks",
+          "reading tables (TypeError" in row["reading_notes"]
+          and "quality check failed: KeyError" in row["reading_notes"] and row["reading"] == "note", row)
     check("batch: both papers have a note on the tables",
           [(papers[s]["reading"], "reading tables (TypeError" in papers[s]["reading_notes"]) for s in (".pdf", ".xml")]
           == [("note", True), ("note", True)], papers)

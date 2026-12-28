@@ -165,6 +165,7 @@ function loadText(text, name) {
       "This file is from a newer MethodTrace (schema " + data.schema_version + "). Update the viewer." :
       "This file has no schema version this viewer knows.");
     if (!Array.isArray(data.papers) || !data.papers.length) return fail("This file has no papers.");
+    if (!complete(data)) return fail("This file is not complete: write it again with methodtrace export.");
     state.data = data;
     state.itemsById = Object.fromEntries(data.items.map((i) => [i.id, i]));
     state.key = "methodtrace-checks:" + [data.versions.tool, data.versions.profile,
@@ -177,6 +178,14 @@ function loadText(text, name) {
     $("export").disabled = false;
     render();
   }
+}
+// everything the page reads without asking: items, versions, and evidence that is there
+function complete(data) {
+  if (!Array.isArray(data.items) || !data.versions) return false;
+  const ids = new Set(data.items.map((i) => i && Array.isArray(i.modes) ? i.id : undefined));
+  const known = (p, list) => Array.isArray(list) && list.every((k) => p.evidence[k]);
+  return !ids.has(undefined) && data.papers.every((p) => p && Array.isArray(p.evidence) && Array.isArray(p.results) &&
+    p.results.every((r) => r && ids.has(r.item_id) && known(p, r.evidence) && known(p, r.negated_evidence)));
 }
 function fail(msg) { $("content").replaceChildren(el("p", { class: "empty" }, msg)); }
 

@@ -521,9 +521,3 @@ Value: `title`, `abstract`, `keywords`, `introduction`, `methods`, `results`, `d
 The items are about the words used, not about what was done: a word counts even in a negative sentence ("no or very minor concerns" is itself a level of concern). So no negation.
 
 Value: `(?!)`
-
-### `ordinal_context`
-
-Not used (no stages or tool uses), but read by the matcher
-
-Value: `(?!)`

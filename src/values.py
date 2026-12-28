@@ -47,11 +47,11 @@ import re
 
 if __package__:
     from .matcher import bracketed, rx
-    from .profile_options import scope_rule
+    from .profile_options import check_parts, scope_rule
     from .version import __version__
 else:
     from matcher import bracketed, rx
-    from profile_options import scope_rule
+    from profile_options import check_parts, scope_rule
     from version import __version__
 
 VALUE_COLUMNS = ["paper_id", "item", "relation", "value", "lower", "upper", "unit", "raw",
@@ -367,6 +367,7 @@ def check_values(profile, where="profile"):
         # (True is an int in Python: refused too)
         if not isinstance(window, int) or isinstance(window, bool) or window < 0:
             raise ValueError(f"{where}: values {entry['name']}: window must be a whole number >= 0")
+        check_parts(entry, "values")
 
 
 def write_values(rows, stream):

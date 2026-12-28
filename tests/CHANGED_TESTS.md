@@ -19,6 +19,47 @@ A reason says one of these, and what it rests on:
 
 ## Unreleased
 
+- `test_tables.py: f'places from the page: {_name}'`:
+  same meaning: two more cases, of a heading that starts at the first column
+  (docstring of `places_from_grid`); the other cases are as they were.
+- `compare.py: reference_table`:
+  behaviour: a retired item without `match` gets no column (CHANGELOG.md
+  0.5.0), as retired items with one. No bundled items file has such an item, so
+  no result changes.
+- `test_map.py: ppi: a tool that agrees with the sample moves the rate towards the tool's`:
+  behaviour: the interval of the judged papers alone is Wilson's, and `gain` the ratio of the
+  two widths squared (CHANGELOG.md 0.5.0; docs/statistics.md, Section 3). With 20 judged of
+  120 papers it is narrower than that of PPI++, so the check asks for the smaller
+  variance, which is what it was about.
+- `test_map.py: ppi: no judged paper with the item: rate 0, upper end z sqrt(2) / n`:
+  behaviour: the interval of the judged papers alone is Wilson's, and `gain` the ratio of the
+  two widths squared (CHANGELOG.md 0.5.0; docs/statistics.md, Section 3). The two parts on the
+  sample alone went into a check of their own, with Wilson's upper end for 0 of
+  25, z^2 / (25 + z^2).
+- `test_map.py: ppi: every paper judged gives the sample's own rate and interval`:
+  behaviour: the interval of the judged papers alone is Wilson's, and `gain` the ratio of the
+  two widths squared (CHANGELOG.md 0.5.0; docs/statistics.md, Section 3). The PPI++ interval is
+  still the sample's normal one with 2/n^2; it is now checked by the formula
+  (0.35 x 0.65 / 19 + 2 / 400).
+- `test_map.py: ppi_cluster: papers of a journal alike: the journals count`:
+  behaviour: the small-sample term with clusters is 2 / (n x effective judged clusters)
+  instead of 2/n^2 (CHANGELOG.md 0.5.0; docs/statistics.md, Section 3). By hand: 10 / 9 x 0.025 +
+  2 / (20 x 10) = 0.037778, half-width 2.2622 x 0.194365 = 0.4397.
+- `test_map.py: ppi_cluster: papers of a journal opposite: they cancel`:
+  behaviour: the small-sample term with clusters is 2 / (n x effective judged clusters)
+  instead of 2/n^2 (CHANGELOG.md 0.5.0; docs/statistics.md, Section 3). By hand: 2 / (20 x 10).
+- `test_map.py: ppi_cluster_difference: what a journal does in both groups cancels`:
+  behaviour: the small-sample term with clusters is 2 / (n x effective judged clusters)
+  instead of 2/n^2 (CHANGELOG.md 0.5.0; docs/statistics.md, Section 3). By hand: twice
+  2 / (20 x 10) = 0.02 is left.
+- `test_map.py: ppi_cluster_difference: other journals: the variances add`:
+  behaviour: the small-sample term with clusters is 2 / (n x effective judged clusters)
+  instead of 2/n^2 (CHANGELOG.md 0.5.0; docs/statistics.md, Section 3). By hand, as in the
+  entry above.
+- `test_map.py: --cluster: few clusters are named in the note`:
+  behaviour: with the new small-sample term the interval of few clusters is no
+  longer too narrow as a rule (table in docs/statistics.md), so the note says
+  "may be" instead of "is probably".
 - `test_pdf_quality.py: a normal PDF has no reason`:
   behaviour: the columns, the file and the functions of the checks of PDFs
   have other names (`qc` ok / check is `reading` ok / note, `qc_reasons` is

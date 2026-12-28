@@ -1916,8 +1916,9 @@ def places_from_grid(cells, grid):
     further right. The headings of such a row take their columns from the
     grid, where each has one place, when they do not lie over each other
     there. Not when a heading over several columns has only one in the
-    grid (it was not seen there), and only when both have as many
-    columns. Changes the cells."""
+    grid (it was not seen there), but for one that starts at the first
+    column (tags often draw a heading over the labels as well); and only
+    when both have as many columns. Changes the cells."""
     def norm(text):
         return re.sub(r"\W+", "", text).lower()
 
@@ -1939,7 +1940,7 @@ def places_from_grid(cells, grid):
                  if any(columns(a) & columns(o) for j, o in enumerate(old) if j != k)
                  or a[0] == 1 < a[1] and b and b[0] > 1]
         places = [b or a for a, b in zip(old, new)]
-        if (wrong and all(new[k] and (new[k][1] > 1 or 1 in old[k]) for k in wrong)
+        if (wrong and all(new[k] and (new[k][1] > 1 or 1 in (old[k][0], old[k][1])) for k in wrong)
                 and sum(p[1] for p in places) == len(set().union(*map(columns, places)))):
             for c, (col, span) in zip(row, places):
                 c["col"], c["col_span"] = col, span

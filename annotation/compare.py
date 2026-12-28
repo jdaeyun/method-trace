@@ -324,7 +324,8 @@ def reference_table(records, items):
     counted by their value, not corrected)."""
     papers = sorted({p for p, _ in records})
     judged = {i["id"] for i in judged_items(items)}
-    items = [i for i in items if i["id"] in judged or not i.get("match")]
+    items = [i for i in items if i["id"] in judged
+             or not i.get("match") and i.get("status") != "retired"]
     rows = []
     for paper in papers:
         row = {"paper_id": paper}

@@ -219,7 +219,7 @@ class PdfDoc:
         codes = chars.codes
         unread = chars.unmapped | ({k for k, code in enumerate(codes) if code == 0} if 0 in codes else set())
         return self._joined or any(97 <= code <= 122 for k in unread if k not in signs
-                                   for code in codes[max(k - 1, 0):k + 2:2])
+                                   for code in (*codes[max(k - 1, 0):k], *codes[k + 1:k + 2]))
 
     def _font_tables(self, n, joined=False):
         import pypdf

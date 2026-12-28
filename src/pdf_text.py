@@ -1191,11 +1191,12 @@ def mark_first_heading(flat, styles):
                 or not spaced_line(flat, styles, i, True)):
             continue
         for k in range(i - 1, max(-1, i - 1 - KEYWORDS_LINES), -1):
-            if ((styles[k].get("size") or 0) > size
-                    or styles[k].get("above") is None and not styles[k].get("rest")):
+            if (styles[k].get("size") or 0) > size:
                 break
             if KEYWORDS_START.match(flat[k][1]):
                 return styles[:i] + [dict(styles[i], first=True)] + styles[i + 1:]
+            if styles[k].get("above") is None and not styles[k].get("rest"):
+                break       # the top of a column
     return styles
 
 
@@ -1758,7 +1759,8 @@ def table_rows(floats, vocab):
     """The tables found by layout with their cells (pdf_layout,
     table_grid): dicts with table (the caption's first line), page,
     caption, cells and check (table_grid.table_doubts: why to look at the
-    table by hand, or ""); line-end hyphens resolved as in the text. A later
+    table by hand, or "") and float (its number among the floats, also in
+    its rows of float_rows); line-end hyphens resolved as in the text. A later
     part of a table ("Table 2 (continued)") without its own header gets
     the header of the first part (table_grid.continue_table)."""
     def tidy(text):
@@ -1769,7 +1771,7 @@ def table_rows(floats, vocab):
         from table_grid import continue_table, table_doubts
     out = []
     first_parts = {}  # table number -> cells of its first part
-    for fl in floats:
+    for number, fl in enumerate(floats, 1):
         if fl["kind"] != "table":
             continue
         cells = []
@@ -1784,7 +1786,7 @@ def table_rows(floats, vocab):
             first_parts[key] = cells
         out.append(dict(table=tidy(fl["label"]), page=fl["page"],
                         caption=tidy(fl["caption"]), cells=cells,
-                        check="; ".join(table_doubts(cells))))
+                        check="; ".join(table_doubts(cells)), float=number))
     return out
 
 
@@ -2731,7 +2733,7 @@ def float_rows(floats, vocab, table_cells=None):
         from table_grid import cell_units
     rows = []
     tables = iter(table_cells) if table_cells is not None else None
-    for fl in floats:
+    for number, fl in enumerate(floats, 1):
         section = tidy_float(fl["label"], vocab)
         caption = tidy_float(fl["caption"], vocab)
         texts = [(s, False, {}) for _, s in split_sentences(caption)]
@@ -2751,7 +2753,7 @@ def float_rows(floats, vocab, table_cells=None):
                        {"table": table})
                       for t in fl["lines"]]
         rows += [{"page": fl["page"], "part": "tables_figures", "section": section,
-                  "sentence": t, "is_heading": False, "in_table": flag, **where}
+                  "sentence": t, "is_heading": False, "in_table": flag, "float": number, **where}
                  for t, flag, where in texts if t.strip()]
     return rows
 

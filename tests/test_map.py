@@ -450,7 +450,8 @@ from ppi import ppi_mean  # noqa: E402
 _lab = [(1, 1)] * 6 + [(0, 0)] * 12 + [(1, 0), (0, 1)]
 _est = ppi_mean(_lab, [1] * 30 + [0] * 70)
 check("ppi: a tool that agrees with the sample moves the rate towards the tool's",
-      _est["lam"] > 0.5 and 0.30 < _est["rate"] < 0.35 and _est["gain"] > 1
+      _est["lam"] > 0.5 and 0.30 < _est["rate"] < 0.35
+      and _est["var"] < _est["sample_var"]
       and _est["ci_low"] < _est["rate"] < _est["ci_high"], _est)
 _noise = ppi_mean([(1, 0), (0, 0)] * 6, [1] * 50)
 check("ppi: a tool unrelated to the reference gives the sample's own rate",
@@ -477,8 +478,31 @@ from ppi import Z as _Z, ppi_counts  # noqa: E402
 _none = ppi_mean([(0, 0)] * 23 + [(0, 1)] * 2, [0] * 900 + [1] * 30)
 check("ppi: no judged paper with the item: rate 0, upper end z sqrt(2) / n",
       _none["rate"] == 0.0 and _none["ci_low"] == 0.0
-      and abs(_none["ci_high"] - _Z * _m.sqrt(2) / 25) < 1e-9
-      and _none["sample_ci_high"] == _none["ci_high"] and _none["gain"] == 1.0, _none)
+      and abs(_none["ci_high"] - _Z * _m.sqrt(2) / 25) < 1e-9, _none)
+# the judged papers alone: Wilson's interval, for 0 of 25 up to z^2 / (n +
+# z^2) = 0.1332; gain = (0.1332 / 0.1109)^2
+check("ppi: the sample alone has Wilson's interval, gain is the ratio of the widths squared",
+      _none["sample_ci_low"] == 0.0
+      and abs(_none["sample_ci_high"] - _Z ** 2 / (25 + _Z ** 2)) < 1e-9
+      and abs(_none["gain"] - (_Z ** 2 / (25 + _Z ** 2) / (_Z * _m.sqrt(2) / 25)) ** 2) < 1e-9, _none)
+_past = ppi_mean([(0, 1)] * 200 + [(1, 1)] * 10 + [(0, 0)] * 200, [0] * 100000)
+# 12 judged papers, tool and person unrelated: nothing gained, and the
+# small-sample term makes the PPI++ interval the wider one
+with tempfile.TemporaryDirectory() as _d:
+    _d = Path(_d)
+    (_d / "t.csv").write_text("paper_id,a,b\n" + "".join(
+        f"P{k},{k % 2},{int(k < 20)}\n" for k in range(200)))
+    (_d / "ref.csv").write_text("paper_id,a,b\n" + "".join(
+        f"P{k},{int(k % 4 < 2)},{int(k < 20)}\n" for k in range(40) if k < 12 or k >= 28))
+    with contextlib.redirect_stderr(io.StringIO()):
+        make_map(_d / "t.csv", _d / "out", items_path=None, reference_path=_d / "ref.csv")
+    with open(_d / "out" / "rates_ppi.csv", encoding="utf-8-sig") as _f:
+        _ra, _rb = csv.DictReader(_f)
+    check("rates_ppi.csv: the note says when the judged papers alone do better",
+          float(_ra["gain"]) < 1 and "gain below 1" in _ra["note"]
+          and float(_rb["gain"]) > 1 and "gain below 1" not in _rb["note"], (_ra, _rb))
+check("ppi: an interval without a width has no gain",
+      _past["ci_low"] == _past["ci_high"] == 0.0 and _past["gain"] is None, _past)
 _dis = [ppi_mean([(1, 1)] * 20 + [(1, 0)] * k + [(0, 0)] * (80 - k), [1] * 20000 + [0] * 80000)
         for k in range(4)]
 _wide = [e["ci_high"] - e["ci_low"] for e in _dis]
@@ -495,8 +519,9 @@ check("ppi: counts of the unjudged papers give the same result",
       ppi_counts(_lab, 30, 100) == _est)
 _all = ppi_mean(_lab, [])
 check("ppi: every paper judged gives the sample's own rate and interval",
-      _all["rate"] == _all["sample_rate"] and _all["ci_low"] == _all["sample_ci_low"]
-      and _all["gain"] == 1.0, _all)
+      _all["rate"] == _all["sample_rate"] == 0.35
+      and abs(_all["var"] - (0.35 * 0.65 / 19 + 2 / 400)) < 1e-12
+      and abs(_all["ci_low"] - (0.35 - _Z * _m.sqrt(0.35 * 0.65 / 19 + 2 / 400))) < 1e-9, _all)
 from ppi import dsl_rows  # noqa: E402
 _rows_d, _head_d, _ = dsl_rows([dict(paper_id="P1", a="1")], ["a"], {"P1": {"a": "1"}},
                                {"P1": dict(paper_id="P1", sample_prob="0.5", a="x", year="2020")},
@@ -630,7 +655,7 @@ check("ppi_difference: no false change when the tool is worse in one group",
 # intervals hold the true values although the tool's errors on the two
 # items come together (the pair correction with Se / Sp assumes they do
 # not); the measures of a condition or item with rate 0 are not defined
-from ppi import ppi_pair  # noqa: E402
+from ppi import _pair_means, ppi_pair  # noqa: E402
 
 
 def _pairs(n, big_n, both, a_only, b_only):
@@ -667,6 +692,46 @@ _no_a = ppi_pair([([(0, 1, 0, 1), (0, 0, 0, 0)] * 10, [(0, 1)] * 30)])
 check("ppi_pair: an item nobody reports: no share given it, no phi",
       _no_a["b_given_a"] is None and _no_a["phi"] is None and _no_a["phi_ci_low"] is None
       and _no_a["a_given_b"] == 0 and _no_a["share_both_ci_high"] > 0, _no_a)
+# phi near 1: two items always reported together, or in all but one paper,
+# must not get the interval -1 to 1. Fieller's ends r solve h^2 = z^2 var(h)
+# for h = both - a b - r sqrt(a (1 - a) b (1 - b)); here with h's slopes
+# taken numerically
+_same_item = ppi_pair([([(1, 1, 1, 1)] * 30 + [(0, 0, 0, 0)] * 70, [(1, 1)] * 600 + [(0, 0)] * 1400)])
+_but_one = [([(1, 1, 1, 1)] * 29 + [(1, 0, 1, 0)] + [(0, 0, 0, 0)] * 70,
+             [(1, 1)] * 580 + [(1, 0)] * 20 + [(0, 0)] * 1400)]
+_near = ppi_pair(_but_one)
+check("ppi_pair: phi of 1 and just below: a narrow interval that holds 1",
+      abs(_same_item["phi"] - 1) < 1e-12 and 0.85 < _same_item["phi_ci_low"] < 1
+      and _same_item["phi_ci_high"] == 1
+      and 0.85 < _near["phi_ci_low"] < _near["phi"] < 0.98 and _near["phi_ci_high"] == 1,
+      (_same_item, _near))
+_opposite = ppi_pair([([(1, 0, 1, 0)] * 50 + [(0, 1, 0, 1)] * 50, [(1, 0), (0, 1)] * 1000)])
+check("ppi_pair: phi of -1", abs(_opposite["phi"] + 1) < 1e-12 and _opposite["phi_ci_low"] == -1
+      and -1 < _opposite["phi_ci_high"] < -0.85, _opposite)
+_est3, _cov3 = _pair_means([(_l, _u)])
+
+
+def _h(x, r):
+    return x[2] - x[0] * x[1] - r * (x[0] * (1 - x[0]) * x[1] * (1 - x[1])) ** 0.5
+
+
+_off = []
+for _end in (_pp["phi_ci_low"], _pp["phi_ci_high"]):
+    _g = [(_h([v + 1e-6 * (i == j) for i, v in enumerate(_est3)], _end)
+           - _h([v - 1e-6 * (i == j) for i, v in enumerate(_est3)], _end)) / 2e-6 for j in range(3)]
+    _vh = sum(_g[j] * _g[k] * _cov3[j][k] for j in range(3) for k in range(3))
+    _off.append(abs(_h(_est3, _end) ** 2 / (_Zd ** 2 * _vh) - 1))
+check("ppi_pair: the ends of phi are Fieller's", -1 < _pp["phi_ci_low"] < _pp["phi_ci_high"] < 1
+      and max(_off) < 1e-6, (_off, _pp))
+_in, _wide = 0, 0.0
+for _ in range(300):
+    _e = ppi_pair([_pairs(60, 300, 0.4, 0.01, 0.0)])
+    if _e["phi"] is not None:
+        _in += (_e["phi_ci_low"] <= (0.4 - 0.41 * 0.4) / (0.41 * 0.59 * 0.4 * 0.6) ** 0.5
+                <= _e["phi_ci_high"])
+        _wide += (_e["phi_ci_high"] - _e["phi_ci_low"]) / 300
+check("ppi_pair: phi of 0.98: held by intervals that say something",
+      _in / 300 > 0.93 and _wide < 0.8, (_in, _wide))
 check("ppi_pair: every paper judged gives the sample's own share",
       abs(ppi_pair([(_l, [])])["share_both"] - sum(x[0] * x[1] for x in _l) / 60) < 1e-9)
 _two = [(_l, _u), (_l[:20], _u[:50])]
@@ -847,25 +912,49 @@ with tempfile.TemporaryDirectory() as _d:
 
 # Cluster-Robust PPI++ (ppi_cluster); expected values worked out by hand
 # from equations 6, 7, 9 and 12 of Broska and Howes (2026), with our G /
-# (G - 1), 2 / n^2 and t quantile
+# (G - 1), t quantile and small-sample term, 2 / (n x effective number of
+# judged journals)
 import ppi  # noqa: E402
 
 check("t quantile: the table's values for 9, 20 and 49 degrees of freedom",
       close(ppi._t_quantile(9), 2.2622) and close(ppi._t_quantile(20), 2.0860)
       and close(ppi._t_quantile(49), 2.0096))
 # 20 judged papers in 10 journals of 2, the two alike: each journal's sum is
-# 2 x 0.5 / 20 = 0.05, the variance 10 / 9 x 10 x 0.0025 + 2 / 400 =
-# 0.032778, the half-width 2.2622 x 0.181046 = 0.4096
+# 2 x 0.5 / 20 = 0.05, the variance 10 / 9 x 10 x 0.0025 + 2 / (20 x 10) =
+# 0.037778, the half-width 2.2622 x 0.194365 = 0.4397
 _alike = [(k % 2, k % 2, k) for k in range(10) for _ in (0, 1)]
 _est = ppi.ppi_cluster([(_alike, [])])
 check("ppi_cluster: papers of a journal alike: the journals count",
-      _est["rate"] == 0.5 and close(_est["var"], 0.032778, 1e-6)
-      and close(_est["ci_low"], 0.0904) and close(_est["ci_high"], 0.9096)
+      _est["rate"] == 0.5 and close(_est["var"], 0.037778, 1e-6)
+      and close(_est["ci_low"], 0.0603) and close(_est["ci_high"], 0.9397)
       and _est["clusters"] == 10 and close(_est["effective"], 10), _est)
-# the two papers of each journal opposite: the sums are 0, only 2 / n^2 left
+# the two papers of each journal opposite: the sums are 0, only 2 / (20 x
+# 10) left
 _est = ppi.ppi_cluster([([(k, k, c) for c in range(10) for k in (0, 1)], [])])
 check("ppi_cluster: papers of a journal opposite: they cancel",
-      close(_est["var"], 0.005, 1e-9), _est["var"])
+      close(_est["var"], 0.01, 1e-9), _est["var"])
+# 70 judged papers, 21 of them from one journal and 49 from 49 others: 4900 /
+# (441 + 49) = 10 effective journals
+_uneven = [(0, 0, max(0, k - 20)) for k in range(70)]
+_est = ppi.ppi_cluster([(_uneven, [(0, 100 + k) for k in range(500)])])
+check("ppi_cluster: nobody has the item: the width is that of the judged journals",
+      close(_est["effective"], 10) and close(_est["var"], 2 / (70 * 10), 1e-9)
+      and close(_est["ci_high"], 2.2622 * (2 / 700) ** 0.5), _est)
+# in each stratum the tool gives the same score to all papers: nothing to
+# correct with (the sum of 23 times 0.3, divided by 23, is not 0.3 in
+# floating point)
+_est = ppi.ppi_cluster([([(k % 2, s, (s, k)) for k in range(23)], [(s, (s, 100 + k)) for k in range(71)])
+                        for s in (0.3, 0.9)])
+check("ppi_cluster: scores that do not differ within the strata: lambda 0", _est["lam"] == 0.0, _est["lam"])
+# two strata of half the papers each, 10 and 30 judged, all in journals of
+# 2: the papers' weights 0.05 and 1 / 60 make 1 / (0.25 / 10 + 0.25 / 30) =
+# 30 effective papers, the journals' 0.1 and 1 / 30 make 15: twice the term
+# of ppi_stratified, 2 x (0.125 / 100 + 0.125 / 900)
+_est = ppi.ppi_cluster([([(0, 0, k // 2) for k in range(10)], [(0, 100 + k) for k in range(90)]),
+                        ([(0, 0, 50 + k // 2) for k in range(30)], [(0, 300 + k) for k in range(70)])])
+check("ppi_cluster: strata: the term of ppi_stratified x papers per judged journal",
+      close(_est["effective"], 15) and close(_est["var"], 2 * 2 * (0.125 / 100 + 0.125 / 900), 1e-9),
+      _est)
 # one judged and one other paper per journal, alike, the tool always right:
 # the other paper says nothing new, so lam is 0 (PPI++ takes 0.5), and
 # the variance is 20 / 19 x (5 x 0.75^2 + 15 x 0.25^2) / 400 + 2 / 400
@@ -956,16 +1045,16 @@ check("ppi_cluster: strata: each corrected by its own judged papers",
       0 < _est["lam"] < 1 and close(_est["rate"], (30 * _parts[0] + 80 * _parts[1]) / 110, 1e-9),
       (_est["rate"], _parts))
 # differences: the same journals in both groups, doing the same in both:
-# nothing is left but the two small-sample terms (2 x 2 / 400); other
+# nothing is left but the two small-sample terms (2 x 2 / 200); other
 # journals: the variances add
 _g = ppi.ppi_cluster([(_alike, [])])
 _other = ppi.ppi_cluster([([(y, f, c + 50) for y, f, c in _alike], [])])
 _same, _apart = ppi.ppi_cluster_difference(_g, _g), ppi.ppi_cluster_difference(_g, _other)
 check("ppi_cluster_difference: what a journal does in both groups cancels",
-      _same[0] == 0 and close(_same[2], 2.2622 * 0.01 ** 0.5)
+      _same[0] == 0 and close(_same[2], 2.2622 * 0.02 ** 0.5)
       and close(_same[1], -_same[2], 1e-9), _same)
 check("ppi_cluster_difference: other journals: the variances add",
-      close(_apart[2], 2.2622 * (20 / 19 * 20 * 0.0025 + 0.01) ** 0.5), _apart)
+      close(_apart[2], 2.2622 * (20 / 19 * 20 * 0.0025 + 0.02) ** 0.5), _apart)
 check("ppi_cluster_difference: no interval when one group has few clusters",
       ppi.ppi_cluster_difference(_g, ppi.ppi_cluster([(_one_big, [(0, 0)] * 30)]))[1:]
       == (None, None))
@@ -1025,7 +1114,7 @@ with tempfile.TemporaryDirectory() as _d:
           > float(_all["ppi_ci_high"]) - float(_all["ppi_ci_low"]), _all)
     check("--cluster: few clusters are named in the note",
           "20 effective clusters, fewer than 50" in _all["note"]
-          and "probably too narrow" in _all["note"], _all["note"])
+          and "may be too narrow" in _all["note"], _all["note"])
     _diff = _read("differences_ppi.csv")[0]
     # the journals' two papers are alike, so the years do not differ
     check("--cluster: differences_ppi.csv has the cluster-robust difference",
@@ -1208,6 +1297,8 @@ with tempfile.TemporaryDirectory() as _d:
     _refused("a table without any item is refused", ["has no item"],
              [dict(paper_id=r["paper_id"], title=r["title"]) for r in _rows])
     _refused("scores as a group are refused", ["score holds scores"], _rows, by=["score"])
+    _refused("... also with --strict, when the item of --strict is another column", ["score holds scores"],
+             [dict(r, score_strict=k % 2) for k, r in enumerate(_rows)], by=["score"], strict=True)
     _refused("a score as reference value is refused", ["ref2.csv", "column score", "'0.5'"], _rows,
              reference_path=_table("ref2.csv", [dict(r, score=0.5) for r in _ref]))
     _refused("a reference without an item of the table is refused", ["none of its columns", "plain"],

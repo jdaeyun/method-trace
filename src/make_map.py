@@ -112,8 +112,9 @@ holds however good or bad the tool is on the item, but the judged papers
 must be a random sample of the papers in the table (not tuning papers,
 not chosen by hand). Groups with fewer than ppi.MIN_LABELLED judged
 papers get no PPI rate. The judged papers' own rate is given next to it
-(sample_rate), with gain: how many times more judged papers that rate
-would need for the same width.
+(sample_rate, with its Wilson interval; see ppi_stratified for strata),
+with gain: about how many times more judged papers that rate would need
+for the same width (below 1: its interval is the narrower one).
 --strata COLUMN: the judged papers were drawn within the groups of this
 column (of --papers or of the table) with different shares; each group
 is estimated on its own and weighted by its size (no rate if a group has
@@ -620,7 +621,7 @@ def cluster_note(effective):
                 f"{MIN_CLUSTERS}")
     if effective < FEW_CLUSTERS:
         return (f"{effective:.0f} effective clusters, fewer than {FEW_CLUSTERS}: the cluster_ "
-                "interval is probably too narrow")
+                "interval may be too narrow")
     return ""
 
 
@@ -709,6 +710,9 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
                     notes.append("the estimate fell outside 0 and 1 and was set to the nearer end")
                 if not unlabelled:
                     notes.append("every paper judged: the sample's own rate")
+                elif est["gain"] is not None and est["gain"] < 1:
+                    notes.append("gain below 1: the judged papers alone give a narrower "
+                                 "interval (sample_ci)")
                 if clusters:
                     robust = cluster_estimate(pids, rows_by_id, column, reference, clusters, strata)
                     row.update(clusters=robust["clusters"],
@@ -938,10 +942,10 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     if unused:
         print(f"{table_path}: not used as items, no number from 0 to 1 in them: "
               f"{', '.join(unused)}", file=sys.stderr)
-    scored = [c for c in columns if c in scored]
     for c in grouping:
         if c in scored and c not in (next(iter(meta.values())) if meta else {}):
             raise MethodTraceError(f"{c} holds scores, not 1 / 0: it cannot be used as a group")
+    scored = [c for c in columns if c in scored]
     if scored:
         print(f"Scores from 0 to 1 in {len(scored)} of {len(columns)} item columns: they are used "
               "by --reference (PPI++, DSL); rates.csv and cooccurrence.csv have no raw counts "

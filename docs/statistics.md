@@ -19,6 +19,7 @@ The classical correction, **Rogan-Gladen**, measures sensitivity ($`Se`$) and sp
 **Prediction-powered inference (PPI++)** and **design-based supervised learning (DSL)** replace these assumptions about the tool by one about the design: a person judges a random (or stratified random) sample of the mapped papers themselves. On that sample the difference between the person's and the tool's values is seen directly, and it corrects the tool's summary over the other papers. Both were written with machine-learning predictions in mind (DSL: annotations by large language models), but they do not depend on how the predictions are made, so rules can take their place.
 
 - *Valid whatever the tool's accuracy*: nothing is assumed about $`Se`$, $`Sp`$, equal errors in groups or independent errors. What removes the bias is the correction measured on the judged sample. The weight $`\hat{\lambda}`$ decides only how much the tool's values are used: with a tool that agrees well with people the interval is narrower than that of the judged sample alone; with a poor tool $`\hat{\lambda}`$ goes towards $`0`$ and the result towards that of the judged sample.
+- *When they do not pay*: the interval must also cover what the correction adds. With few judged papers and a tool that agrees little it can be wider than that of the judged sample alone (`gain` below 1; Section 3).
 - *What they do need*: a random sample, judgements that are right (an error of the person is not corrected), and enough judged papers, since the intervals are approximate (Section 3).
 - *One judged sample for both*: PPI++ (`--reference`) gives rates, a few group differences and co-occurrence in MethodTrace. DSL (`--dsl`) writes the input for regressions in R, such as a trend over many years or several covariates at once, where separate PPI++ estimates would leave too few judged papers per group.
 
@@ -89,12 +90,12 @@ The paper clips $`\hat{\lambda}`$ to $`[0, 1]`$ to keep other estimation problem
 ```
 
 ### Scores in place of 0/1 values
-The tool's value $`f`$ may also be a score from $`0`$ to $`1`$: an LLM's probability of "yes", or the share of "yes" in several runs (`tool_value`, a column of the mapped table with such numbers). The reference $`y`$ stays $`0/1`$.
+The tool's value $`f`$ may also be a score from $`0`$ to $`1`$: an LLM's probability of "yes", or the share of "yes" in several runs (a column of the mapped table with such numbers; read by `tool_value` in `src/ppi.py`). The reference $`y`$ stays $`0/1`$.
 
 - *Why it is valid*: $`\mathbb{E}[y] = \lambda\,\mathbb{E}[f] + \mathbb{E}[y - \lambda f]`$ holds for any function $`f`$ of the paper and any $`\lambda`$. Nothing in the estimator, its variance, the strata, the clusters or the co-occurrence needs $`f`$ to be $`0/1`$ or a calibrated probability. A poor score costs width, not validity.
 - *Upper limit of $`\hat{\lambda}`$*: for scores the best weight can be above 1, for example when all scores lie between $`0.45`$ and $`0.55`$. The limit is therefore $`1 / (\max f - \min f)`$ over all papers of the estimate (`_limit`), which is 1 for $`0/1`$ values. It is the same as stretching the scores to $`[0, 1]`$ first, so the rate and its interval do not depend on the scale of the scores. With all scores equal $`\hat{\lambda} = 0`$. For the clusters, $`\hat{\lambda}`$ is computed with $`\hat{\theta}`$ at this limit in place of $`\lambda = 1`$.
 - *Co-occurrence*: the tool's value for "both" is the product of the two scores.
-- *What scores are not used for*: raw rates, Wilson intervals, observed co-occurrence and Rogan-Gladen count papers in which the tool found the item. A mean of scores is not such a share, so `rates.csv`, `cooccurrence.csv` and `--accuracy` leave these columns empty.
+- *What scores are not used for*: raw rates, Wilson intervals, observed co-occurrence and Rogan-Gladen count papers in which the tool found the item. A mean of scores is not such a share, so `rates.csv` and `cooccurrence.csv` leave the counts and rates of such items empty, and `--accuracy` does not correct them.
 - *How well it works*: in a simulation over 96 settings ($`n`$ 20 to 200; $`N`$ 500 and 3,000; rates 0.05 to 0.5; exact probabilities, overconfident ones, ones squeezed into a narrow band, and the share of "yes" in 3 runs; 4,000 or 6,000 samples each) the coverage of the 95% interval was 0.947 or more. The interval was narrower than with the same scores cut at 0.5, but not by much: with 100 judged papers, 3,000 others and a rate of 0.2 the half-width was 0.073 against 0.077 for exact probabilities, and 0.071 against 0.073 for 3 runs. In five more settings (5 runs per paper; strata, 90 clusters, share of both, conditional share, $`\phi`$; 2,400 samples each) the coverage was 0.958 to 0.964, and the intervals 4% narrower.
 
 ### MethodTrace small-sample term ($`2/n^2`$)
@@ -112,7 +113,13 @@ The interval of the PPI++ paper is $`\hat{\theta} \pm z\sqrt{\widehat{V}_0}`$, w
 - *Large samples*: $`2/n^2`$ is of order $`1/n^2`$ against a $`\widehat{V}_0`$ of order $`1/n`$, so the asymptotic guarantee and efficiency of PPI++ are unchanged.
 - *How well it works*: in a simulation over 8,640 settings ($`n`$ 10 to 500; $`N`$ 500, 2,000 and 100,000; rates 0.01 to 0.98; $`Se`$ 0.6 to 1, $`Sp`$ 0.9 to 1; 4,000 samples each) the coverage of the 95% interval was 0.94 or more in over 99% of the settings and never below 0.92. Its cost is width: for $`n`$ up to about 50 the interval covers more than 95% (often 98% or more) and is wider than it needs to be. The size of the term was chosen with such simulations, so they are not an independent check of it. For results on real papers see [ppi_coverage.md](ppi_coverage.md).
 
-The labelled sample alone, given for comparison, gets the same term: mean $`\bar{y}_L`$, variance $`\widehat{V}_{\text{sample}} = \widehat{\mathrm{Var}}_L(y)/n + 2/n^2`$. The efficiency ratio is $`\text{gain} = \widehat{V}_{\text{sample}} / \widehat{V}`$: about how many times more judged papers the sample alone would need for the same width (1 when $`\hat{\lambda} = 0`$).
+**The labelled sample alone**, given for comparison (`sample_rate`), has the interval one would use without a tool, the Wilson interval of Section 2. With the widths of the two intervals as given,
+
+```math
+\text{gain} = \left(\frac{\text{width of the Wilson interval}}{\text{width of the PPI++ interval}}\right)^2,
+```
+
+about how many times more judged papers the sample alone would need for the same width. Below $`1`$ the sample alone has the narrower interval; the note says so. `gain` is empty when the PPI++ interval has no width (an estimate far outside $`[0, 1]`$). With the term $`2/n^2`$ in the sample's interval as well, as up to 0.4.0, few judged papers made PPI++ look better than it is: at a rate of 0.5 and $`Se`$ / $`Sp`$ 0.95 / 0.98 the interval was shown as 38% narrower with 20 judged papers, but it is 19% narrower than Wilson's; with 100 papers the two comparisons give 52% and 49%. With 10 judged papers PPI++ is 17% wider than Wilson there.
 
 **Other details:**
 1. *Minimum labelled size*: groups with $`n < \text{MIN\_LABELLED} = 10`$ return no PPI estimate (noted).
@@ -120,20 +127,20 @@ The labelled sample alone, given for comparison, gets the same term: mean $`\bar
 3. *Single unjudged paper ($`N = 1`$)*: $`\widehat{\mathrm{Var}}_U(f)`$ is not defined for one observation; $`\widehat{\mathrm{Var}}_{L \cup U}(f)`$ is used in its place.
 
 ### How many papers to judge
-`MIN_LABELLED` is the least that gives a number, not a sample size to aim for: with 10 judged papers the small-sample term alone makes the interval $`\pm 0.28`$. Half-widths of the 95% interval in a simulation (5,000 mapped papers, for $`\phi`$ 2,000; 1,500 samples each, for $`\phi`$ 300):
+`MIN_LABELLED` is the least that gives a number, not a sample size to aim for: with 10 judged papers the small-sample term alone makes the interval $`\pm 0.28`$. Half-widths of the 95% interval in a simulation (5,000 mapped papers, for $`\phi`$ 2,000; at least 1,000 samples each):
 
 | Estimate | Tool ($`Se`$ / $`Sp`$) | $`n = 10`$ | 50 | 100 | 200 | 400 |
 |---|---|---|---|---|---|---|
 | Rate of 0.5 | 0.95 / 0.98 | 0.30 | 0.08 | 0.05 | 0.03 | 0.02 |
 | | 0.80 / 0.95 | 0.33 | 0.11 | 0.07 | 0.05 | 0.03 |
-| | judged sample alone | 0.39 | 0.15 | 0.10 | 0.07 | 0.05 |
+| | judged sample alone (Wilson) | 0.25 | 0.13 | 0.10 | 0.07 | 0.05 |
 | Rate of 0.1 | 0.95 / 0.98 | 0.18 | 0.07 | 0.04 | 0.03 | 0.02 |
 | | 0.80 / 0.95 | 0.19 | 0.08 | 0.05 | 0.03 | 0.02 |
-| | judged sample alone | 0.21 | 0.09 | 0.07 | 0.04 | 0.03 |
+| | judged sample alone (Wilson) | 0.18 | 0.08 | 0.06 | 0.04 | 0.03 |
 | Difference of two groups with rate 0.5 ($`n`$ in each) | 0.95 / 0.98 | 0.42 | 0.11 | 0.07 | 0.04 | 0.03 |
 | | 0.80 / 0.95 | 0.47 | 0.15 | 0.10 | 0.07 | 0.05 |
 | $`\phi = 0.3`$, rates 0.5 and 0.4 | 0.95 / 0.98 | | 0.22 | 0.13 | 0.09 | 0.06 |
-| | 0.80 / 0.95 | | 0.29 | 0.18 | 0.12 | 0.09 |
+| | 0.80 / 0.95 | | 0.29 | 0.19 | 0.12 | 0.09 |
 
 As a rough guide: 100 or more judged papers for a rate, 50 to 100 in each group for a difference, 200 or more for $`\phi`$ (more for rare items). With `--strata`, every stratum of every group needs at least 10 judged papers: `--strata year --by journal` needs them for each year within each journal. So draw the sample by the groups that are to be compared, and use `--dsl` for many small groups or a trend.
 
@@ -155,17 +162,17 @@ That PPI++ is never less efficient than the judged sample alone holds for large 
 
 that is 0.14 for $`n = 50`$ and 0.07 for $`n = 200`$. Their second point is that an interval which takes $`\hat{\lambda}`$ as known is always narrower than that of the sample alone, also when it should be wider.
 
-For 0/1 values the limit is only a rough guide. A simulation with `ppi_mean` (168 settings: rates 0.05 to 0.9; six tools, from $`Se = 0.95`$, $`Sp = 0.98`$ to one that is right no more often than chance; $`n`$ 25 to 200, $`N = 2000`$; 2,500 samples each) gives, against the judged sample alone:
+For 0/1 values the limit is only a rough guide. A simulation with `ppi_mean` (168 settings: rates 0.05 to 0.9; six tools, from $`Se = 0.95`$, $`Sp = 0.98`$ to one that is right no more often than chance; $`n`$ 25 to 200, $`N = 2000`$; 10,000 samples each) gives, against the judged sample alone with its Wilson interval:
 
-| $`\lvert\rho\rvert\sqrt{n - 2}`$ | Settings | Mean squared error, median ratio (lowest to highest) | Mean width, ratio | Lowest coverage of the 95% interval |
+| $`\lvert\rho\rvert\sqrt{n - 2}`$ | Settings | Mean squared error, median ratio (lowest to highest) | Mean width, mean ratio (lowest to highest) | Lowest coverage of the 95% interval |
 |---|---|---|---|---|
-| under 0.5 | 46 | 1.01 (0.97 to 1.04) | 0.99 | 0.950 |
-| 0.5 to 1 | 26 | 1.00 (0.99 to 1.02) | 0.99 | 0.953 |
-| 1 to 2 | 14 | 0.99 (0.90 to 1.00) | 0.99 | 0.950 |
-| 2 to 4 | 24 | 0.78 (0.46 to 0.93) | 0.88 | 0.956 |
-| 4 or more | 58 | 0.48 (0.15 to 0.93) | 0.73 | 0.947 |
+| under 0.5 | 53 | 1.01 (1.00 to 1.03) | 1.10 (0.97 to 1.25) | 0.952 |
+| 0.5 to 1 | 14 | 1.00 (0.98 to 1.01) | 1.10 (1.00 to 1.23) | 0.951 |
+| 1 to 2 | 14 | 0.98 (0.88 to 0.99) | 1.06 (0.92 to 1.12) | 0.952 |
+| 2 to 4 | 29 | 0.79 (0.45 to 0.98) | 1.01 (0.81 to 1.15) | 0.950 |
+| 4 or more | 58 | 0.48 (0.16 to 0.92) | 0.79 (0.51 to 1.02) | 0.951 |
 
-So a tool with almost no agreement costs at most a few percent here: $`\hat{\lambda}`$ is kept at 0 or above, and the term $`2/n^2`$ makes up for the interval being too narrow. The output therefore has no warning of its own. A `lambda` near 0 and a `gain` near 1 show that the tool added nothing for this item.
+So the estimate itself loses at most a few percent with a tool of almost no agreement, since $`\hat{\lambda}`$ is kept at 0 or above. The interval costs more: the term $`2/n^2`$ makes up for it being too narrow, and with 25 judged papers it was up to 25% wider than Wilson's, with 200 up to 7%. A `lambda` near 0 and a `gain` near or below 1 show that the tool added nothing for this item; the judged sample's own rate and interval are then as good or better. Decide before looking at the rates which of the two to report: always taking the narrower one can bring the coverage below 95%.
 
 ### Tried and left out: a Bayesian estimate from the 2 x 2 table
 Kim & Steele (2026) write the rate as $`\theta = \Pr(f = 1)\Pr(y = 1 \mid f = 1) + \Pr(f = 0)\Pr(y = 1 \mid f = 0)`$, give each of the three shares a Beta distribution and draw from them. It is simple and was tried in place of the interval above, with 1,500 draws, in 120 settings (rates 0.02 to 0.9; four tools; $`n`$ 10 to 200; 600 samples each, so a coverage is known to about $`\pm 0.02`$):
@@ -198,13 +205,15 @@ When judged papers were sampled independently within strata $`h = 1, \dots, H`$ 
 \hat{\lambda} = \mathrm{clip}_{[0, 1]}\!\left(\frac{\sum_h W_h^2\,\widehat{\mathrm{Cov}}_{L_h}(y, f) / n_h}{\sum_h W_h^2\,(1/n_h + 1/N_h)\,\widehat{\mathrm{Var}}_{L_h \cup U_h}(f)}\right)
 ```
 
+(For scores the upper limit is that of Section "Scores in place of 0/1 values", not $`1`$.)
+
   (strata with $`N_h = 0`$ are left out of the sums and keep their sample rate). With $`H = 1`$ all of this is `ppi_mean`.
 
 **MethodTrace finite-sample adjustments for stratified PPI:**
 - *Small-sample term that does not grow with the number of strata*: a term of $`2/n_h^2`$ in every stratum adds up to $`2\sum_h W_h^2/n_h^2`$, which is $`2H/n^2`$ for $`n`$ judged papers in $`H`$ equal strata: the same $`n`$ papers would be charged $`H`$ times for the same uncertainty. The idea of the term is about two more disagreements in the whole sample. One that falls in stratum $`h`$ moves the estimate by $`W_h/n_h`$ and so adds $`(W_h/n_h)^2`$ to the variance; two of them, falling in the strata in proportion to $`W_h`$, add $`2\sum_h W_h (W_h/n_h)^2`$. This is exactly $`2/n^2`$ when the judged papers are spread as the papers are ($`n_h = W_h n`$), whatever $`H`$ is, and more when a large stratum has few judged papers.
 - *One $`\hat{\lambda}`$ for all strata*: the finite-sample bias above comes from estimating $`\hat{\lambda}`$ on few judged papers. With a $`\hat{\lambda}_h`$ for each stratum it has the order of $`1/n_h`$, often the same sign in every stratum, and does not average out, while the standard error shrinks as strata are added. With a term of $`2/n_h^2`$ per stratum this bias is hidden by the width; with the smaller term alone, and $`\hat{\lambda}_h`$ per stratum, coverage fell to 4% in the worst setting of a first simulation (15 strata; 960 settings). The common $`\hat{\lambda}`$ is estimated from all judged papers, so its bias shrinks as strata are added. It leaves the estimator valid when the tool's error differs between strata, since the rectifier $`y - \hat{\lambda} f`$ is still averaged within each stratum; the price is efficiency, if the best weights of the strata differ much.
 - *Unclipped stratum averaging*: the strata's estimates are averaged unclipped and clipped only once at the total. Clipping each small stratum first would truncate negative errors at $`0`$ (or positive errors at $`1`$) without truncating errors of the opposite sign, creating cumulative boundary bias across many strata.
-- *The sample's own rate* (`sample_rate`) is weighted in the same way, $`\sum_h W_h\,\bar{y}_{L_h}`$; it is not the plain share of the judged papers.
+- *The sample's own rate* (`sample_rate`) is weighted in the same way, $`\sum_h W_h\,\bar{y}_{L_h}`$; it is not the plain share of the judged papers. Wilson's interval is for one sample, so here the sample alone has the normal interval with the same small-sample term as PPI++, and `gain` compares with that. With few judged papers it makes PPI++ look somewhat better than it is, as described above.
 - *Weights taken as known*: $`W_h`$ are the strata's shares of the mapped papers. For the broader literature they are estimates themselves; the variance that adds, $`\sum_h W_h(\theta_h - \theta)^2 / \sum_h (n_h + N_h)`$, is left out. It is negligible for a corpus of thousands of papers.
 - *How well it works*: a simulation over 3,072 settings ($`H`$ 2 to 15; $`n_h`$ 10 to 40; about 100 or 2,000 unjudged papers per stratum; equal strata, uneven strata, one large stratum, one stratum judged four times as much; rates equal or rising over the strata; the tool good, poor, or different between strata; 2,000 samples each). For the rates (table), the interval was also never wider on average than that of the judged sample alone. The standard error of the estimate was up to 1.4 times that with a $`\hat{\lambda}_h`$ per stratum, in settings where the tool is much worse in one stratum. For the co-occurrence measures and the group differences computed with the same strata the lowest coverage was 0.93 (share with both), 0.94 (conditional shares), 0.94 ($`\phi`$) and 0.94 (differences). The form was chosen with simulations of this kind, so they are not an independent check of it.
 
@@ -251,6 +260,8 @@ Z_g = \frac{1}{n}\sum_{i \in L_g}(f_i - \bar{f}_{L \cup U}) - \frac{1}{N}\sum_{j
 \widehat{V}_0 = \sum_{g=1}^G (\varepsilon_g - \hat{\lambda} Z_g)^2.
 ```
 
+(For scores the upper limit is that of Section "Scores in place of 0/1 values", not $`1`$, and $`\hat{\lambda}`$ is computed with $`\hat{\theta}`$ at that limit.)
+
 These are equations 6, 7, 9 and 12 of the paper (there without the factor $`1/n`$); $`\hat{\lambda}`$ is computed with $`\hat{\theta}`$ at $`\lambda = 1`$, as it recommends. Within a cluster the papers may depend on each other in any way; only the clusters are taken as independent. The best weight differs from that of plain PPI++, so `cluster_rate` can differ a little from `ppi_rate`.
 
 *Check against the authors' package* (`ppi_py`, github.com/Michael-Howes/ppi_py, November 2026; made-up data, without the adjustments below): the package takes $`y_i`$ and $`f_i`$ from the means of the judged and of the unjudged papers, not from $`\hat{\theta}`$ and $`\bar{f}_{L \cup U}`$ as the paper's equations and MethodTrace do. With its centring, the equations as we compute them give the same rate and interval as the package. With the paper's, they differ a little in small samples: by up to 0.015 in the rate and 7% in the width with 100 to 200 judged papers (mostly far less), and by less than 0.0002 and 0.1% with 3,000.
@@ -258,13 +269,14 @@ These are equations 6, 7, 9 and 12 of the paper (there without the factor $`1/n`
 **MethodTrace adjustments, not in the paper** (which names the missing small-sample correction as a limit):
 
 ```math
-\widehat{V} = \frac{G}{G - 1}\,\widehat{V}_0 + \frac{2}{n^2}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta} \pm t_{0.975,\,G_{\text{eff}} - 1}\sqrt{\widehat{V}}\bigr).
+\widehat{V} = \frac{G}{G - 1}\,\widehat{V}_0 + \frac{2}{n\,G_L}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta} \pm t_{0.975,\,G_{\text{eff}} - 1}\sqrt{\widehat{V}}\bigr).
 ```
 
-- *Effective number of clusters*: $`G_{\text{eff}} = (\sum_g m_g)^2 / \sum_g m_g^2`$ for clusters of $`m_g`$ papers: $`G`$ when all are equal, near 1 when one journal has most papers. It is computed for all papers and for the judged ones, and the smaller is used (`clusters_effective`; `clusters` is $`G`$).
-- *Few clusters*: with $`G_{\text{eff}} < 10`$ (`MIN_CLUSTERS`) no interval is given; below 50 (`FEW_CLUSTERS`) the note warns that it is probably too narrow.
-- *Weight*: $`\hat{\lambda}`$ is kept within 0 and 1 (for scores, their limit), and the small-sample term is that of plain PPI++.
-- *Strata* (`--strata`): in $`\varepsilon_g`$ and $`Z_g`$ each paper is compared with its stratum's rate and mean and has the weight $`W_h/n_h`$ or $`W_h/N_h`$; every paper also adds $`(\hat{\theta}_h - \hat{\theta}) / \sum_h (n_h + N_h)`$ to $`\varepsilon_g`$, since other journals would fill the strata in other shares. The small-sample term is that of `ppi_stratified`. A judged paper counts in $`G_{\text{eff}}`$ with its weight.
+- *Effective number of clusters*: $`G_{\text{eff}} = (\sum_g m_g)^2 / \sum_g m_g^2`$ for clusters of $`m_g`$ papers: $`G`$ when all are equal, near 1 when one journal has most papers. It is computed for all papers and for the judged ones ($`G_L`$), and the smaller is used (`clusters_effective`; `clusters` is $`G`$).
+- *Small-sample term*: $`2/n^2`$ stands for two more disagreements among the $`n`$ judged papers, each a paper of its own. In clusters, what the judged papers have not shown may come a journal at a time: 240 judged papers without the item from 12 journals say much less than from 240 journals. The term is therefore multiplied by the judged papers per judged cluster, $`n / G_L`$, which gives $`2 / (n G_L)`$; it is $`2/n^2`$ when every judged paper has a cluster of its own. Two whole clusters, $`2/G_L^2`$, would be the extreme in which all papers of a journal are alike; it was tried and made the interval 1.5 to 2 times as wide as the term above does, with 10 to 50 clusters.
+- *Few clusters*: with $`G_{\text{eff}} < 10`$ (`MIN_CLUSTERS`) no interval is given; below 50 (`FEW_CLUSTERS`) the note warns that it may be too narrow.
+- *Weight*: $`\hat{\lambda}`$ is kept within 0 and 1 (for scores, their limit).
+- *Strata* (`--strata`): in $`\varepsilon_g`$ and $`Z_g`$ each paper is compared with its stratum's rate and mean and has the weight $`W_h/n_h`$ or $`W_h/N_h`$; every paper also adds $`(\hat{\theta}_h - \hat{\theta}) / \sum_h (n_h + N_h)`$ to $`\varepsilon_g`$, since other journals would fill the strata in other shares. The small-sample term is that of `ppi_stratified` times $`n_w / G_L`$, with $`n_w = 1 / \sum_h W_h^2 / n_h`$, the effective number of judged papers. A judged paper counts in $`G_L`$ with its weight.
 - *Differences*: a journal can have papers in both groups (two years). Its error in the difference is its sum in the one group minus that in the other, so what the journal does the same way in both cancels; the squares of these differences are added up. The smaller $`G_{\text{eff}}`$ of the two groups is used.
 - *Papers without a value* in the column are each a cluster of their own.
 
@@ -272,19 +284,19 @@ These are equations 6, 7, 9 and 12 of the paper (there without the factor $`1/n`
 
 | Effective clusters | Settings | Plain PPI++, lowest (median) | Cluster-robust, lowest (median) | Mean width, cluster-robust / plain (median; highest) |
 |---|---|---|---|---|
-| under 10 | 96 | 0.52 (0.89) | 0.81 (0.95) | 1.37; 2.66 |
-| 10 to 20 | 122 | 0.60 (0.91) | 0.80 (0.95) | 1.22; 2.41 |
-| 20 to 30 | 70 | 0.50 (0.87) | 0.83 (0.93) | 1.30; 2.76 |
-| 30 to 50 | 192 | 0.54 (0.91) | 0.86 (0.95) | 1.20; 2.50 |
-| 50 to 80 | 199 | 0.68 (0.94) | 0.92 (0.96) | 1.10; 1.98 |
-| 80 to 120 | 137 | 0.79 (0.96) | 0.92 (0.96) | 1.03; 1.60 |
-| 120 or more | 144 | 0.82 (0.95) | 0.93 (0.96) | 1.05; 1.45 |
+| under 10 | 96 | 0.52 (0.89) | 0.94 (1.00) | 2.00; 3.20 |
+| 10 to 20 | 122 | 0.60 (0.91) | 0.94 (0.99) | 1.55; 2.64 |
+| 20 to 30 | 70 | 0.50 (0.87) | 0.92 (0.98) | 1.66; 2.91 |
+| 30 to 50 | 192 | 0.54 (0.91) | 0.93 (0.97) | 1.43; 2.62 |
+| 50 to 80 | 199 | 0.68 (0.94) | 0.94 (0.97) | 1.21; 2.05 |
+| 80 to 120 | 137 | 0.79 (0.96) | 0.94 (0.97) | 1.06; 1.65 |
+| 120 or more | 144 | 0.82 (0.95) | 0.94 (0.96) | 1.08; 1.48 |
 
-The limits 10 and 50 were chosen from these simulations, so they are not an independent check. In 15 more settings (intraclass correlation 0.3; 200 to 500 samples each), with four years as strata the coverage was 0.94 to 0.97 (plain 0.74 to 0.93), for the difference of two periods 0.95 to 0.98 (plain about the same: the journals are in both), and with the journals themselves as strata 0.89 to 0.94 (plain 0.44 to 0.48).
+With the term $`2/n^2`$, used up to 0.4.0, the lowest coverage was 0.80 at 10 to 20 effective clusters, 0.82 at 20 to 30 and 0.86 at 30 to 50. The difference is larger for rare and nearly universal items: in 2,160 other settings (rates 0.02 to 0.97; intraclass correlation 0 to 0.3; 10 or 50 papers per journal; a tool that makes no errors, scattered ones, or errors in whole journals; 1,000 samples each) coverage was as low as 0.45 with 10 to 20 effective clusters and is now 0.89 or more; with 20 to 30 it was 0.69 and is 0.91, with 30 to 50 0.84 and 0.94. The limits 10 and 50 were chosen from simulations of the first kind with the old term, and the new term from the second kind, so neither is an independent check. In 15 more settings (intraclass correlation 0.3; 200 to 500 samples each), with four years as strata the coverage was 0.95 to 0.97 (plain 0.74 to 0.93), for the difference of two periods 0.97 to 0.99 (plain 0.95 to 0.98: the journals are in both), and with the journals themselves as strata 0.93 to 0.95 (plain 0.44 to 0.48).
 
 **Limits.**
 - One level of clusters: publishers above journals are not allowed for. A publisher column can be given instead, but has fewer effective clusters.
-- When whole journals were judged, not papers at random, only the `cluster_` columns are meant for it; the number of judged journals then counts, and the interval is too narrow with few of them.
+- When whole journals were judged, not papers at random, only the `cluster_` columns are meant for it; the number of judged journals then counts. With 12 to 30 effective judged journals (nine settings, 1,500 samples each) the interval held the rate in 97% of the samples or more, and is wide.
 - The same journal must be written in the same way in every row (an ISSN is safer than a name).
 - The co-occurrence files do not use the clusters.
 
@@ -310,7 +322,7 @@ For two items $`A`$ and $`B`$ let $`y^{AB} = y^A y^B`$ and $`f^{AB} = f^A f^B`$ 
 
 With `--strata`, means and covariances are combined with the weights $`W_h`$ and $`W_h^2`$ as in `ppi_stratified`: one $`\hat{\lambda}_j`$ per mean for all strata, and the last term becomes $`K_{jk}\sum_h W_h^3/n_h^2`$.
 
-**The term $`K / n^2`$ is ours.** Its diagonal is the $`2/n^2`$ of the single rates. The covariance of 1 between "both" and each item says that half of the added disagreements on "both" are disagreements on that item too; with 0 there the intervals of $`\phi`$ were wider than needed, and without the term they held the true value in as few as 25% of the samples.
+**The term $`K / n^2`$ is ours.** Its diagonal is the $`2/n^2`$ of the single rates. The covariance of 1 between "both" and each item says that half of the added disagreements on "both" are disagreements on that item too. It was chosen with an earlier interval of $`\phi`$ (below): with 0 there the intervals of $`\phi`$ were wider than needed, and without the term they held the true value in as few as 25% of the samples.
 
 - *Share of both*: $`\hat{\theta}_{AB} \pm z\sqrt{\widehat{\Sigma}_{AB,AB}}`$, within $`[0, 1]`$.
 - *Conditional shares*: $`P(B \mid A) = \theta_{AB} / \theta_A`$ with **Fieller's interval**, all $`r`$ in $`[0, 1]`$ with
@@ -320,10 +332,27 @@ With `--strata`, means and covariances are combined with the weights $`W_h`$ and
 ```
 
   When $`\hat{\theta}_A`$ is not clearly above $`0`$ this set can be all of $`[0, 1]`$ or two pieces; the interval given spans them. If the whole set lies outside $`[0, 1]`$, the interval is the nearer end, with width $`0`$ (as when any interval here is cut to $`[0, 1]`$).
-- *Phi*: $`\hat{\phi} = (\hat{\theta}_{AB} - \hat{\theta}_A\hat{\theta}_B) / \sqrt{\hat{\theta}_A(1-\hat{\theta}_A)\hat{\theta}_B(1-\hat{\theta}_B)}`$, with the delta method on Fisher's scale: $`\tanh(\mathrm{artanh}\,\hat{\phi} \pm z\,\mathrm{se}(\hat{\phi}) / (1 - \hat{\phi}^2))`$, $`\mathrm{se}^2 = g^\top \widehat{\Sigma}\, g`$ with $`g`$ the gradient of $`\phi`$.
+- *Phi*: $`\hat{\phi} = (\hat{\theta}_{AB} - \hat{\theta}_A\hat{\theta}_B) / \sqrt{\hat{\theta}_A(1-\hat{\theta}_A)\hat{\theta}_B(1-\hat{\theta}_B)}`$, also a ratio, $`\phi = T / D`$ with $`T = \theta_{AB} - \theta_A\theta_B`$ and $`D = \sqrt{\theta_A(1-\theta_A)\theta_B(1-\theta_B)}`$. Its interval is again **Fieller's**, all $`r`$ in $`[-1, 1]`$ with
+
+```math
+(\hat{T} - r\hat{D})^2 \le z^2\,(g_T - r\,g_D)^\top \widehat{\Sigma}\,(g_T - r\,g_D),
+```
+
+  where $`g_T`$ and $`g_D`$ are the gradients of $`T`$ and $`D`$ (delta method). Up to 0.4.0 the interval was the normal one on Fisher's scale, $`\tanh(\mathrm{artanh}\,\hat{\phi} \pm z\,\mathrm{se}(\hat{\phi}) / (1 - \hat{\phi}^2))`$. Its division by $`1 - \hat{\phi}^2`$ makes it useless near $`\pm 1`$: the small-sample term keeps the standard error above $`0`$, so for two items that always come together the interval was $`-1`$ to $`1`$. It could also miss the true value there, since it never reaches $`\pm 1`$.
 - *Bounds*: for the values shown, $`\hat{\theta}_A`$ and $`\hat{\theta}_B`$ are kept within $`[0, 1]`$ and $`\hat{\theta}_{AB}`$ within the Fréchet bounds they allow (noted when that moved it); an interval is widened to hold its value when needed. A conditional share given an item with rate $`0`$, and $`\phi`$ of an item with rate $`0`$ or $`1`$, are not defined and left empty.
 - *No assumption about the errors*: the judged papers show how the tool errs on the two items together, so the errors need not be independent given the true values, unlike `corrected_pair` (Section 5).
-- *How well it works*: in a simulation over 768 settings ($`n`$ 30 to 200; $`N`$ 500 and 5,000; rates 0.05 to 0.95; $`\phi`$ -0.1 to 0.5 where the rates allow it; $`Se`$ / $`Sp`$ 0.95 / 0.98 and 0.75 / 0.90; errors on the two items independent or shared; 4,000 samples each) the lowest coverage of the 95% interval was 0.94 for the share of both, 0.95 for the conditional shares and 0.95 for $`\phi`$ (samples in which $`\hat{\phi}`$ or the share is defined). Intervals are wider than needed with few judged papers. $`\hat{\phi}`$ is biased towards $`0`$ or below with few judged papers and rare items (on average $`-0.035`$ at $`n = 30`$ and $`-0.007`$ at $`n = 200`$, at most $`0.10`$ and $`0.04`$ in one setting). The form of the term was chosen with these simulations, so they are not an independent check of it.
+- *How well it works*: in a simulation over 768 settings ($`n`$ 30 to 200; $`N`$ 500 and 5,000; rates 0.05 to 0.95; $`\phi`$ -0.1 to 0.5 where the rates allow it; $`Se`$ / $`Sp`$ 0.95 / 0.98 and 0.75 / 0.90; errors on the two items independent or shared; 4,000 samples each) the lowest coverage of the 95% interval was 0.94 for the share of both and 0.95 for the conditional shares (samples in which the share is defined). For $`\phi`$ a simulation over 3,900 settings ($`n`$ 30 to 500; $`\phi`$ from -1 to 1 where the rates allow it; also a tool without errors; 4,000 samples each) gave a lowest coverage of 0.92, and 0.945 or more in all but six settings. With 100 judged papers, against the interval on Fisher's scale:
+
+  | True $`\lvert\phi\rvert`$ | Lowest coverage, Fisher | Lowest coverage, Fieller | Mean width, Fisher | Mean width, Fieller |
+  |---|---|---|---|---|
+  | 0 to 0.5 | 0.96 | 0.95 | 0.51 | 0.58 |
+  | 0.7 | 0.96 | 0.97 | 0.57 | 0.55 |
+  | 0.9 | 0.93 | 0.98 | 0.86 | 0.46 |
+  | 0.95 | 0.89 | 0.98 | 1.00 | 0.33 |
+  | 0.98 | 0.73 | 0.98 | 1.32 | 0.36 |
+  | 1 | 0.05 | 0.97 | 1.49 | 0.28 |
+
+  For $`\lvert\phi\rvert`$ up to 0.5 the interval is a little wider than the one on Fisher's scale (with 30 papers 1.27 instead of 1.15, with 500 the same). With strata (40 settings, $`\phi`$ 0 to 1) the lowest coverage was 0.95. Intervals are wider than needed with few judged papers. $`\hat{\phi}`$ is biased towards $`0`$ or below with few judged papers and rare items (on average $`-0.035`$ at $`n = 30`$ and $`-0.007`$ at $`n = 200`$, at most $`0.10`$ and $`0.04`$ in one setting). The form of the term was chosen with these simulations, so they are not an independent check of it.
 
 ### Design-based supervised learning input (`dsl_rows`, `--dsl`)
 For regressions on predicted outcomes (such as reporting trends by year or journal) using the `dsl` R package (Egami et al., 2023), `dsl_input.csv` outputs one row per readable paper with:

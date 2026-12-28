@@ -3,6 +3,8 @@ Run: python tests/test_pdf_signs.py"""
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
@@ -333,6 +335,18 @@ SIGN_FONT = (
     "0ef8ecbd16f888f888fc88070ef8ecbd16f888f888fc88070e")
 SIGN_CODES = "1 " + " ".join(f"/s{k}" for k in range(1, 10)) + (" 14 /s10 /s11 /s12"
     " 43 /plus 57 /nine 62 /greater 88 /X 97 /a /b /c /d /e /f /g /h /i 120 /x 150 /endash")
+def read_again(path, turned):
+    """What SignShapes finds for character 3 of a page that comes once for
+    each value of turned: True where its text is turned and cannot be drawn."""
+    with PdfDoc(path) as doc:
+        again, found = SignShapes(doc, page_fonts), []
+        for lying in turned:
+            with mock.patch.object(Pen, "place", (lambda self, k: None) if lying else Pen.place):
+                again.sign_of = lambda pen, k, name, unread: "=" if pen.place(k) else None
+                found.append(again.on_page(0, page_fonts(doc.chars(0)), {}).get(3))
+    return found
+
+
 with tempfile.TemporaryDirectory() as tmp:
     pdf = Path(tmp) / "shapes.pdf"
 
@@ -393,6 +407,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
     got = [judged(bytes([1]) * 3, "=="), judged(bytes([1]) * 3, ["=", None]), judged(bytes([1]) * 3, "=+")]
     check("a character without a value is judged by two of its places, which must agree", got == [["="] * 3, [None] * 3, [None] * 3], got)
+    drawn(["is ", bytes([1]), " 5"])
+    got = read_again(pdf, (True, False, True, False))
+    check("a turned place says nothing about a character: it is read on the pages after it", got == [None, "=", "=", "="], got)
     got = [judged(b"+++", [None, "=", None, "=", "\u00b1"]), judged(b"+++", [None, None])]
     check("one with a value is looked at in each place when one of the two is a sign", got == [[None, "=", "\u00b1"], [None] * 3], got)
     got = [judged(b"9", [], {3: "\u00a7"}), judged(bytes([1]), [], {3: "+"}), judged(bytes([1]), ["\u2264"], {3: "\u03b4"})]
@@ -531,6 +548,15 @@ class Table:
 
 got = given_chars(Table("1 beginbfrange\n<03> <05> <0066>\nendbfrange\n1 beginbfchar\n<09> <0054>\nendbfchar"))
 check("/ToUnicode: a range of codes counts up, a single code has its own character", got == {3: "f", 4: "g", 5: "h", 9: "T"}, got)
+got = given_chars(Table("3 beginbfchar\n<0001> <00660069>\n<0002> <0054>\n<0003> <0068>\nendbfchar"))
+check("... a code for two characters is left out and does not move the others", got == {2: "T", 3: "h"}, got)
+got = given_chars(Table("3 beginbfrange\n<01> <03> [<0066> <00660069> <0054>]\n<04> <05> <0061>\n<06> <07> <00660069>\nendbfrange"))
+check("... a range with a list has the character of each code", got == {1: "f", 3: "T", 4: "a", 5: "b"}, got)
+
+# "fi" at the start of a page, read as the code 0
+_got = [PdfDoc._has_joined(SimpleNamespace(_joined=False), SimpleNamespace(codes=[ord(c) for c in text], unmapped=set()), {})
+        for text in ("\0nd the hall", "\0 the hall", "the \0nd", "the hall")]
+check("an unread character beside a small letter may be joined letters, also at the start of a page", _got == [True, False, True, False], _got)
 
 # the f of a text that never has ff, fi or fl show that joined letters are lost
 JOINED_TEXT = "\x03e signi\x01cant sta\x02 con\x04ict " + "of for from " * 8

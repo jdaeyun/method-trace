@@ -402,6 +402,7 @@ class XmlReader:
         self.root, self.tables, self.table_text = root, tables, table_text
         self.out = []
         self.seen_tables = set()
+        self.float_numbers = {}   # id of a <table-wrap> or <fig> -> its number in the paper
         self.unlabelled = {}   # id of a <table-wrap> without a label -> its name
         # Numbered references: if the text cites references by number ("[54]"),
         # entries without a label get their place in the list as number, as in
@@ -456,6 +457,8 @@ class XmlReader:
                 continue
             label = text_of(find(f, "label")) if find(f, "label") is not None else ""
             sec = label or section
+            number = self.float_numbers.setdefault(id(f), len(self.float_numbers) + 1)
+            first = len(self.out)
             table = self.table_name(f, label, section) if name == "table-wrap" else ""
             cells = None              # the table's cells, read once
             if name == "table-wrap" and (self.tables is not None or self.table_text == "cells"):
@@ -466,7 +469,7 @@ class XmlReader:
                 self.tables.append(dict(table=table, page="",
                                         caption=normalise_hyphens(text_of(cap, skip=set()))
                                         if cap is not None else "",
-                                        cells=cells))
+                                        cells=cells, float=number))
             if label:
                 self.add(label, "tables_figures", sec, heading=True)
             caption = find(f, "caption")
@@ -493,6 +496,8 @@ class XmlReader:
             for fn in f.iter():
                 if local(fn.tag) == "table-wrap-foot":
                     self.add(text_of(fn, skip=set()), "tables_figures", sec)
+            for row in self.out[first:]:
+                row["float"] = number       # which table or figure: labels can repeat or be missing
 
     def refs(self, ref_list):
         """One row per reference."""

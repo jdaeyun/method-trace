@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 import parse  # noqa: E402
+from pdf_text import float_rows, table_rows  # noqa: E402
 from make_pdf import make_layout_pdf, make_pdf  # noqa: E402
 
 checks = []
@@ -52,6 +53,21 @@ PAPER = """<?xml version="1.0" encoding="UTF-8"?>
 NO_METHODS = """<article><front><article-meta><title-group><article-title>A letter</article-title>
 </title-group></article-meta></front><body><sec><title>Opening</title><p>Halls matter.</p></sec>
 </body></article>"""
+
+
+FLOATS = """<article><front><article-meta><title-group><article-title>Lamps</article-title>
+</title-group></article-meta></front><body><sec><title>Methods</title><p>We counted.</p>
+<table-wrap><caption><p>Lamps by hall.</p></caption><table><tr><td>North</td><td>3</td></tr></table>
+ <table-wrap-foot><p>Lit ones only.</p></table-wrap-foot></table-wrap>
+<table-wrap><label>Table 1</label><caption><p>Doors, first part.</p></caption>
+ <table><tr><td>East</td><td>4</td></tr></table>
+ <table-wrap-foot><p>Open doors.</p></table-wrap-foot></table-wrap>
+<table-wrap><label>Table 1</label><caption><p>Doors, second part.</p></caption>
+ <table><tr><td>West</td><td>5</td></tr></table>
+ <table-wrap-foot><p>Shut doors.</p></table-wrap-foot></table-wrap>
+<fig><label>Extended Data Table 1</label><caption><p>Windows.</p></caption></fig>
+<fig><label>Figure 1</label><caption><p>Table of the keeper.</p></caption></fig>
+</sec></body></article>"""
 
 
 def run_main(*args):
@@ -151,6 +167,28 @@ with tempfile.TemporaryDirectory() as d:
           [(t["label"], t["page"], t["caption"], t["check"]) for t in got[0]]
           == [("Table 3", 3, "Lamps of each hall.", "no cells")]
           and [(f["label"], f["caption"]) for f in got[1]] == [("Fig. 2", "Tabs on the doors.")], got)
+
+    (d / "floats.xml").write_text(FLOATS, encoding="utf-8")
+    got = parse.parse_paper(d / "floats.xml")
+    check("notes go with their own table: one without a label, two parts with the same label",
+          [(t["label"], t["caption"], t["notes"]) for t in got["tables"][:3]]
+          == [("Table (no label: Methods)", "Lamps by hall.", "Lit ones only."),
+              ("Table 1", "Doors, first part.", "Open doors."),
+              ("Table 1", "Doors, second part.", "Shut doors.")], got["tables"])
+    check("... a table given as a picture is a table, and nothing else is a figure",
+          [(t["label"], t["caption"], t["check"]) for t in got["tables"][3:]]
+          == [("Extended Data Table 1", "Windows.", "no cells")]
+          and [f["label"] for f in got["figures"]] == ["Figure 1"], (got["tables"], got["figures"]))
+    got = [bool(parse.TABLE_LABEL.match(x)) for x in
+           ("eTable 1", "e-Table 2", "S1 Table", "Supplementary Table 3", "Appendix Table 1",
+            "Figure 1", "S1 Fig", "Extended Data Fig. 1", "Methods")]
+    check("labels of tables", got == [True] * 5 + [False] * 4, got)
+    # two tables of one label found on two pages of a PDF
+    found = [dict(kind="table", label="Table 1", caption="Table 1 Halls.", page=p, cells=[], lines=[x])
+             for p, x in ((1, "Note one."), (2, "Note two."))]
+    got = parse._floats(float_rows(found, set()), table_rows(found, set()))[0]
+    check("the parts of a continued table keep their own notes",
+          [(t["page"], t["notes"]) for t in got] == [(1, "Note one."), (2, "Note two.")], got)
 
     # --- Markdown ---
     code, _, _ = run_main(d / "in" / "halls.xml", "--out", d / "halls.md")
@@ -272,6 +310,32 @@ with tempfile.TemporaryDirectory() as d:
             ((d / "in", "--out", d / "plain"), "is a file")):
         code, _, told = run_main(*args)
         check(f"refused: {words} ({Path(args[-1]).name})", code == 1 and words in told, told)
+
+# a run that is stopped ends the processes at once
+closed = []
+
+
+def one_by_one(jobs, work, papers, ids):
+    try:
+        for p in papers:
+            yield dict({c: "" for c in parse.PAPER_COLUMNS}, paper_id=ids[p])
+    finally:
+        closed.append(True)
+
+
+def stop(text):
+    raise KeyboardInterrupt
+
+
+with tempfile.TemporaryDirectory() as d:
+    whole, parse.in_parallel = parse.in_parallel, one_by_one
+    try:
+        parse.parse_papers([Path("a.xml"), Path("b.xml")], d, jobs=2, log=stop)
+        got = "not stopped"
+    except KeyboardInterrupt as e:
+        got = (list(closed), e.__traceback__ is not None)      # the traceback still holds the results
+    parse.in_parallel = whole
+check("a run that is stopped closes the processes of --jobs at once", got == ([True], True), got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

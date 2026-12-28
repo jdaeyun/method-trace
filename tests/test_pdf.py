@@ -2689,6 +2689,8 @@ _flat, _styles = spaced(_key_lines[0], ("We asked them twice.", "Roman", 90, Non
 _styles[1]["rest"] = True       # the text after a run-in heading on the same line
 _got = [k for k, st in enumerate(mark_first_heading(_flat, _styles)) if st.get("first")]
 check("... also after a line with a run-in heading, whose rest has no line over it", _got == [2], _got)
+_got = first_marked([(*_key_lines[0][:3], None, 10.0), *_key_lines[1:]])
+check("... also when the keywords are at the top of a column", _got == [1], _got)
 for _what, _lines, _more in (
         ("in letters as large as the text", [_key_lines[0], (*_key_lines[1][:4], 10.0), *_roman], {}),
         ("without space over it", [_key_lines[0], (*_key_lines[1][:3], 13, 12.0), *_roman], {}),

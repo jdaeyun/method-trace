@@ -866,6 +866,7 @@ check("... not a row of values, a group row, a row of answers, or names over wor
                     [["Is it open?", "Yes", "No", "Yes"]] + VALUES, [NAMES] + WORDS)] == [[1]] * 4)
 check("... and not when two headings were found",
       heads([[None, "Wards", "Visits", None], NAMES] + VALUES)[0] == [1])
+check("... a table of which one row alone is left, no header: nothing is a heading", heads([["Alpha", "Beta", "Gamma"]], head=0)[0] == [])
 _top = [piece("Visits", 250, 716)] + [piece(t, x, 700) for t, x in zip(NAMES, (50, 150, 250, 350))]
 for k in range(6):
     _top += [piece(t, x, 684 - 14 * k) for t, x in zip((f"Alpha {k}", "12", "3.5", "3"), (50, 150, 250, 350))]
@@ -3589,6 +3590,11 @@ for _name, _tagged_row, _places, _expected in (
          [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")]),
         ("not when the page shows a wide one over a single column", [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")], [*_right[:2], (4, 1, "Milk")],
          [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")]),
+        ("one over the row labels that the tags draw into the next column", [(1, 2, "Hall"), (2, 2, "Tea"), (4, 3, "Milk")], _right, _right),
+        ("one over the labels too that the page shows over a single column", [(1, 2, "Tea"), (3, 1, "Milk")], [(2, 1, "Tea"), (3, 1, "Milk")],
+         [(2, 1, "Tea"), (3, 1, "Milk")]),
+        ("one over a single column that lies under another", [(1, 1, "Hall"), (3, 1, "Tea"), (3, 2, "Milk")],
+         [(1, 1, "Hall"), (2, 1, "Tea"), (3, 2, "Milk")], [(1, 1, "Hall"), (2, 1, "Tea"), (3, 2, "Milk")]),
         ("not to two places", [(2, 2, "Tea"), (3, 3, "Tea")], [(2, 2, "Tea"), (4, 3, "Tea")], [(2, 2, "Tea"), (3, 3, "Tea")]),
         ("nor when one could go to two places", [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")], [*_right, (5, 1, "Milk")], [(1, 1, "Hall"), (2, 2, "Tea"), (3, 3, "Milk")]),
         ("not when they would still lie over each other", [(2, 2, "Tea"), (3, 3, "Milk")], [(2, 3, "Tea"), (4, 3, "Milk")], [(2, 2, "Tea"), (3, 3, "Milk")])):

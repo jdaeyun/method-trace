@@ -207,16 +207,25 @@ def lost_joined(text):
 
 
 def given_chars(table):
-    """{code: character} of a font's /ToUnicode table (single characters)."""
+    """{code: character} of a font's /ToUnicode table. A code that stands
+    for several characters (a joined "ffi") is left out."""
     given = {}
     data = table.get_data().decode("latin-1") if table is not None else ""
     for kind, block in re.findall(r"beginbf(char|range)(.*?)endbf", data, re.S):
         if kind == "char":
             found = [(code, code, char) for code, char in
-                     re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]{4})>", block)]
+                     re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f\s]*)>", block)]
         else:
-            found = re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]{4})>", block)
+            found = []
+            for first, last, char, each in re.findall(
+                    r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f\s]*)>|\[([^\]]*)\])", block):
+                # the first character of the range, or a list with that of each code
+                found += ([(first, last, char)] if char else
+                          [(f"{int(first, 16) + k:x}",) * 2 + (one,)
+                           for k, one in enumerate(re.findall(r"<([0-9A-Fa-f\s]*)>", each))])
         for first, last, char in found:
+            if len(char) != 4:
+                continue
             first, last = int(first, 16), int(last, 16)
             given.update((code, chr(int(char, 16) + code - first)) for code in range(first, min(last, first + 255) + 1))
     return given

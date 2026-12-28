@@ -7,8 +7,8 @@ tool's value for the rest, and reports for each item and n:
 
 - the true rate and the tool's own rate (all papers);
 - coverage (share of repetitions whose 95% interval holds the true rate)
-  and mean width of the judged sample's own interval and of the PPI++
-  interval; the mean bias of the PPI++ rate and its mean lam;
+  and mean width of the judged sample's own (Wilson) interval and of the
+  PPI++ interval; the mean bias of the PPI++ rate and its mean lam;
 - the width ratio (PPI++ / sample alone).
 
     python evaluation/ppi_coverage.py TABLE REFERENCE [--items a,b]

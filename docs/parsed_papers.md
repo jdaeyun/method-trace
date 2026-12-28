@@ -27,9 +27,10 @@ tables of the paper give `methods,tables`. In a PDF, what stands before the
 first heading is `unknown`.
 
 **Look at the messages.** A paper without a Methods part is named on the
-screen, has `methods_found` = `no` in `papers.csv`, and its file says so. Do
-not ask for an answer from such a file: "not reported" would then mean only
-that no Methods heading was found. Give the whole paper instead, or leave
+screen, has `methods_found` = `no` in `papers.csv`, and its file says so. With
+`--parts methods` its file has no text. Do not ask for an answer from such a
+file: "not reported" would then mean only that no Methods heading was found.
+Give the whole paper instead (run it without `--parts`), or leave
 the cell of this paper empty (step 3). A file that could not be read has an
 error in `papers.csv` and no output.
 
@@ -50,9 +51,9 @@ computer avoids the second question.
 | `parts` | the parts asked for, or `all` |
 | `reading` | `status`: `ok`, `note` (see `notes`) or, for XML, `not checked` |
 | `sections` | in the order of the text: `part`, `heading` (empty if there is none), `sentences` |
-| `sentences` | `id` (`s1`, `s2` ... through the whole paper), `page` (null for XML), `text` |
+| `sections[].sentences` | `id` (`s1`, `s2` ... through the whole paper), `page` (null for XML), `text` |
 | `tables` | `id` (`t1` ...), `label`, `page`, `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `cells` |
-| `cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_label`, `text` |
+| `tables[].cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_label`, `text` |
 | `figures` | `id` (`f1` ...), `label`, `page`, `caption` |
 | `references` | the entries of the reference list as text |
 
@@ -115,8 +116,9 @@ One CSV with a row for every paper: `paper_id`, and a column for each item.
   estimated with `--reference`; there is no raw rate for scores, because a mean
   of scores is not a share of papers.
 
-Anything else ("yes", 85) stops with a message. A column without any number
-from 0 to 1, like a title, is not used as an item.
+Anything else ("yes", 85) among such values stops with a message. A column
+without any number from 0 to 1, like a title or one with "yes" and "no" only,
+is not used as an item; its name is printed.
 
 ## 4. Judge a random sample, and estimate
 
@@ -138,9 +140,10 @@ conditions, whatever the tool that gave the answers:
 
 Nothing has to be assumed about how good the LLM is. A good one gives a
 narrower interval than the judged papers alone; a poor one gives about the
-same interval (column `gain`: how many times more judged papers would have
-been needed without the tool). The correction is for rates over many papers;
-the answer for a single paper stays as it was.
+same interval or, with few judged papers, a somewhat wider one (column
+`gain`: about how many times more judged papers would have been needed
+without the tool; below 1 the judged papers alone do better). The correction
+is for rates over many papers; the answer for a single paper stays as it was.
 
 **Drawing the sample with MethodTrace.** If the same papers also went through
 `methodtrace batch` (any profile), `workbook` draws the sample and makes the
@@ -164,4 +167,5 @@ items:
 
 `workbook` and `compare` warn that the batch run used another items file: that
 is meant here. The columns of `llm.csv` must have the ids of the items as their
-names. For regressions (a trend over years, several covariates) add `--dsl`.
+names. For regressions (a trend over years, several covariates) add `--dsl`,
+and give the covariates with `--papers` (a CSV with one row per paper).

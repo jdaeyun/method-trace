@@ -2827,10 +2827,10 @@ def tagged_header(cells):
             for c, col in moved:
                 c["col"] = col
     for _ in range(2):
-        last = max((c["row"] for c in grid if c["role"] == "header"), default=None)
+        last = max((c["row"] for c in grid if c["role"] == "header"), default=0)
         wide = [c for c in grid if c["role"] == "header" and c["row"] == last
                 and 2 <= c["col_span"] < width]
-        row = [c for c in grid if c["row"] == (last or 0) + 1 and c["text"].strip()]
+        row = [c for c in grid if c["row"] == last + 1 and c["text"].strip()]
         if (len(row) < 2 or max(c["row"] for c in grid) <= last + 1
                 or 3 * sum(is_value(c["text"]) for c in row) > len(row)):
             break

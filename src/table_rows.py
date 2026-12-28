@@ -69,6 +69,7 @@ PLUS_MINUS = re.compile(r"\u00b1$|^\W?\s?[\d.]+$")
 
 # A word with a capital, not an abbreviation: a new label
 CAPITAL = re.compile(r"[A-Z](?![A-Z])")
+STARTS = re.compile(r"[A-Z\d<>\u2264\u2265+]")      # the start of a label or a value
 FEW_COLUMNS = 4      # columns of a table whose rows may hold several full lines of text
 LABEL_ROOM = 0.5     # letter heights that are left beside a word that had room on a line
 OPEN_NUMBER = re.compile(rf"(?:^|\s){_NUMBER}{_MARKS}\s?(?:\u00b1|[(\[]\s?(?:95\s?%\s?CI[:,]?\s?)?(?:{_NUMBER}(?:{_TO})?)?)$")
@@ -82,6 +83,8 @@ LEFT_OVER = 0.1      # share of the lines that may not fit cells set in the midd
 LEFT_LABELS = 0.3    # share of the rows that may not fit labels set in the middle of several rows
 GROUP_ROWS = 0.3     # share of the rows without a cell in a column whose cells stand for several rows
 WRAP_GAP = 0.8       # a cell goes on in a line at most this many heights below
+AS_FAR = 0.97         # lines at least this share of the distance of rows apart are as far apart as rows
+MARK_LENGTH = 2        # a cell of so few letters is a mark (x, NR), not the start of a text
 BRACKET_LINES = 3       # a bracket closes at most this many rows further down
 
 
@@ -1058,6 +1061,79 @@ def full_lines(rows, cols, size):
     return out
 
 
+def _apart(rows):
+    """The distances of the rows from each other, sorted: from the lowest line of one to the first of the next."""
+    return sorted(min(p["bottom"] for p in a) - max(p["bottom"] for p in b) for a, b in zip(rows, rows[1:]))
+
+
+def lines_as_rows(rows, cols, size):
+    """The body rows, with a line that is as far below the line above as the
+    rows of the table are from each other a row of its own, when a text
+    starts in it under another text (with a capital, a number or a sign).
+    None of its texts goes on from the line above; and in the column of
+    one that starts, no text of the table goes on in a line this far
+    down: there, the lines of one text are nearer to each other. Not in a
+    list with running numbers, whose numbers tell where the rows start."""
+    apart = _apart(rows)
+    if len(apart) < 2 or numbered_lines([line for row in rows for line in _lines(row, size)], cols):
+        return rows
+    usual = AS_FAR * apart[len(apart) // 2]
+    goes_on, found = {}, []         # goes_on: the distances of lines of one text, by column
+    for row in rows:
+        lines, above = _lines(row, size), {}
+        for k, line in enumerate(lines):
+            starts, height = [], line[0]["bottom"]
+            for col in {_span(p, cols) for p in line}:
+                text = _text([p for p in line if _span(p, cols) == col], size)
+                before, high = above.get(col, ("", height))
+                if col in above:
+                    if STARTS.match(text) and not OPEN_LABEL.search(before) and not OPEN_VALUE.search(before):
+                        starts.append(col)
+                    else:
+                        goes_on.setdefault(col, []).append(high - height)
+                        starts.append(None)
+                above[col] = text, height
+            found.append((line, lines[k - 1][0]["bottom"] - height if k else None, starts))
+    out = []
+    for line, gap, starts in found:
+        if gap is None or (gap >= usual and None not in starts
+                           and any(all(far < AS_FAR * gap for far in goes_on.get(col, ())) for col in starts)):
+            out.append([])
+        out[-1] += line
+    return out
+
+
+def _continues(before, text):
+    """Does the text of a cell go on from the text of the cell above it?"""
+    if is_value(before) and is_value(text):
+        return False
+    return bool(OPEN_LABEL.search(before) or text[:1] in ")];," or text[:1] in "([" and before[:1] not in "(["
+                or text[:1].islower() and not is_value(before) and not before.endswith((".", ";", ":"))
+                and len(before) > MARK_LENGTH)
+
+
+def rows_that_go_on(rows, cols, size):
+    """The body rows, with a row nearer to the row above than the rows of
+    the table are from each other joined to it, when more of its texts go
+    on from the row above than start in it."""
+    apart = _apart(rows)
+    if not apart:
+        return rows
+    usual, out = AS_FAR * apart[len(apart) // 2], rows[:1]
+    for row in rows[1:]:
+        more = 0        # the texts that go on, less those that start
+        if min(p["bottom"] for p in out[-1]) - max(p["bottom"] for p in row) < usual:
+            for col in {_span(p, cols) for p in row}:
+                before, text = (_text([p for p in r if _span(p, cols) == col], size) for r in (out[-1], row))
+                if before:
+                    more += 1 if _continues(before, text) else -1
+        if more > 0:
+            out[-1] = out[-1] + row
+        else:
+            out.append(row)
+    return out
+
+
 def open_numbers(rows, cols, size):
     """The body rows, with the rest of a number that a line break cuts in
     two ("61.50 (52.10," / "70.90)", "12.3 \u00b1" / "4.5") in the row the
@@ -1151,4 +1227,7 @@ def _body_rows(body, cols, drawn, size):
     if not tall:
         body = off_line_cells(body, cols, size)
     body = open_numbers(labels_over_rows(body, cols, size), cols, size)
-    return open_brackets(short_labels(full_lines(body, cols, size), cols, size), cols, size), tall
+    body = short_labels(full_lines(body, cols, size), cols, size)
+    if not tall:
+        body = lines_as_rows(body, cols, size)
+    return open_brackets(rows_that_go_on(body, cols, size), cols, size), tall

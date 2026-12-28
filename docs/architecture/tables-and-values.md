@@ -283,13 +283,31 @@ of the text and tables.
     ("Kind" over "Oak | 12"); the other cells go to the label at their
     height. Not after an open word ("Kinds of"), nor when it would cut a
     text of another column or a value from its bracket.
+    Then the distances decide (the usual one is the median of those between the
+    rows, from the lowest line of one to the first of the next; at least three
+    rows). `lines_as_rows`: a line within a row that is as far below the line
+    above as rows are from each other (`AS_FAR`, 0.97) is a row of its own when
+    a text starts in it under another text, with a capital, a digit or one of
+    `<>≤≥+` (`STARTS`), and none of its texts goes on from the line above.
+    In the column of one that starts, no text of the table may go on in a line
+    this far down: there, the lines of one text are nearer to each other. Not
+    with cells over several rows, nor in a list with running numbers.
+    `rows_that_go_on`: a row nearer to the row above than that is joined to it
+    when more of its texts go on from it than start (`_continues`: after an
+    open word, with the end of a bracket, with a bracket under a text
+    without one, or with a small letter under a text that is no value, no mark
+    of one or two letters, and not at its end).
     Last, a cell that closes a bracket goes to the row in which the bracket
     opens, up to `BRACKET_LINES` (3) rows above (`open_brackets`: "leaves
     (dried" over "in spring)"). The whole rows become one, unless both have
     a label or values in the same column: then only the cell goes up.
-    Tried and left out for rows: that a column of authors, years or
-    running numbers, one in each row, shows where rows start (more tables got
-    worse). Tried and left out as signs for `table_check`: the share of
+    Tried and left out for rows: cutting at every label that starts with a
+    capital when the labels of the table have no clear second lines (labels
+    of several lines were cut); looking for texts that go on in all columns
+    together, not column by column; joining rows as far apart as the others.
+    Also that a column of authors,
+    years or running numbers, one in each row, shows where rows start (more
+    tables got worse). Tried and left out as signs for `table_check`: the share of
     brackets that do not match, several values in one cell, a row like the
     header or "(n = ...)" in the body, a "P" column with other values, and
     a first column that ends at 1: right tables have them about as often,

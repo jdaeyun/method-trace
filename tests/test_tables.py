@@ -3786,5 +3786,95 @@ for _name, _rows_of in (("no bracket is open", (("Oak", "leaves (dried)", "12"),
 _got = _closed(("Oak (a tree", "leaves", "12"), ("of the wood)", None, None), ("Elm", "bark", "14"))
 check("... in the column of the labels too", _got == [["Oak (a tree", "of the wood)", "leaves", "12"], ["Elm", "bark", "14"]], _got)
 
+from table_rows import lines_as_rows, rows_that_go_on  # noqa: E402
+
+_THREE = [(50, 140), (150, 250), (260, 290)]
+
+
+def _placed(rule, *rows, size=8.0):
+    """The texts of the rows after a rule; a row is lines of (height, label, text, value), None for no cell."""
+    drawn = [[piece(text, x, y) for y, *line in row for text, x in zip(line, (50, 150, 260)) if text] for row in rows]
+    return [[p["text"] for p in sorted(row, key=lambda p: (-p["bottom"], p["left"]))] for row in rule(drawn, _THREE, size)]
+
+
+def _as_is(rows):
+    """The texts of such rows when nothing is changed."""
+    return [[text for _, *line in row for text in line if text] for row in rows]
+
+
+_TREES = [[(600, "Oak", "tall", "12")], [(580, "Elm", "small", "14")], [(560, "Ash", "tall", "16")]]
+_got = _placed(lines_as_rows, *_TREES, [(540, "Fir", "small", "18"), (520, "Yew", "Dark", None)])
+check("a line as far below as the rows are apart is a row of its own", _got[3:] == [["Fir", "small", "18"], ["Yew", "Dark"]], _got)
+_got = _placed(lines_as_rows, *_TREES, [(540, "Fir", "small", "18"), (520, "Yew", None, None)])
+check("... with one text that starts", _got[3:] == [["Fir", "small", "18"], ["Yew"]], _got)
+for _name, _row in (("it is nearer", [(540, "Fir", "small", "18"), (530, "Yew", "Dark", None)]),
+                    ("its text starts with a small letter", [(540, "Fir", "small", "18"), (520, "of the wood", None, None)]),
+                    ("the text above is open", [(540, "Fir and", "small", "18"), (520, "Yew", None, None)]),
+                    ("the value above is open", [(540, "Fir", "small", "18 (2,"), (520, None, None, "3)")]),
+                    ("one of its texts goes on", [(540, "Fir", "small and", "18"), (520, "Yew", "Dark", None)]),
+                    ("its texts are all in columns with nothing above", [(540, "Fir", None, "18"), (520, None, "Dark", None)])):
+    _got = _placed(lines_as_rows, *_TREES, _row)
+    check(f"... not when {_name}", _got == _as_is(_TREES + [_row]), _got)
+_wrapped = [(540, "Fir", "small and", "18"), (520, None, "dark", None)]
+_got = _placed(lines_as_rows, *_TREES, _wrapped, [(500, "Yew", "Small", "20"), (480, None, "Dark", None)])
+check("... nor when a text of its column goes on in a line this far down elsewhere", _got[4:] == [["Yew", "Small", "20", "Dark"]], _got)
+_got = _placed(lines_as_rows, *_TREES, _wrapped, [(500, "Yew", "small", "20"), (480, "Box", None, None)])
+check("... which says nothing of another column", _got[4:] == [["Yew", "small", "20"], ["Box"]], _got)
+_got = _placed(lines_as_rows, _TREES[0], [(580, "Elm", "small", "14"), (560, "Ash", "tall", "16")])
+check("... and two rows do not tell how far rows are apart", _got == [["Oak", "tall", "12"], ["Elm", "small", "14", "Ash", "tall", "16"]], _got)
+
+_numbers = [[(600, "1", "Oak", "12")], [(580, "2", "Elm", "14"), (560, None, "Ash", None)], [(540, "3", "Fir", "16")], [(520, "4", "Yew", "18")]]
+_got = _placed(lines_as_rows, *_numbers)
+check("... nor do lines between the running numbers of a list start a row", _got == _as_is(_numbers), _got)
+
+_FAR = [[(600, "Oak", "tall", "12")], [(580, "Elm", "small", "14")]]
+_got = _placed(rows_that_go_on, *_FAR, [(560, "Ash", "tall trees", "16")], [(550, None, "of the wood", None)], [(530, "Fir", "dark", "18")])
+check("a nearer row that goes on is joined to the row above", _got[2:] == [["Ash", "tall trees", "16", "of the wood"], ["Fir", "dark", "18"]], _got)
+_got = _placed(rows_that_go_on, *_FAR, [(560, "Ash", "tall trees", "16")], [(550, None, "of the", None)], [(540, None, "old wood", None)], [(520, "Fir", "dark", "18")],
+               [(500, "Yew", "dark", "19")])
+check("... and the row after that", _got[2] == ["Ash", "tall trees", "16", "of the", "old wood"] and len(_got) == 5, _got)
+for _name, _above, _below in (
+        ("after an open text", (560, "Ash and", "Tall", "16"), (550, "Elder", None, None)),
+        ("with the end of a bracket", (560, "Ash", "Tall [in summer", "16"), (550, None, "], not in winter", None)),
+        ("with a bracket", (560, "Ash", "Tall", "16"), (550, None, "(in the wood)", None)),
+        ("with more texts that go on than start", (560, "Ash trees", "tall trees", "16"), (550, "of old", "of the wood", "18"))):
+    _rows_of = _FAR + [[_above], [_below], [(530, "Fir", "dark", "18")]]
+    _got = _placed(rows_that_go_on, *_rows_of)
+    check(f"... {_name}", _got[2:] == [[t for t in _above[1:] + _below[1:] if t], ["Fir", "dark", "18"]], _got)
+for _name, _above, _below in (
+        ("as many texts start as go on", (560, "Ash trees", "Tall", "16"), (550, "of old", "Small", None)),
+        ("it only has texts with nothing above", (560, "Ash", None, "16"), (550, None, "of the wood", None)),
+        ("the text above is at its end", (560, "Ash", "Tall trees.", "16"), (550, None, "of the wood", None)),
+        ("both texts are in brackets", (560, "Ash", "(n of 14)", "16"), (550, None, "(n of 12)", None)),
+        ("the text above is a mark", (560, "Ash", "x", "16"), (550, None, "x", None)),
+        ("the text above is a value", (560, "Ash", "0.10", "16"), (550, None, "b", None)),
+        ("both are values", (560, "Ash", "Tall", "12"), (550, None, None, "(14)"))):
+    _rows_of = _FAR + [[_above], [_below], [(530, "Fir", "dark", "18")]]
+    _got = _placed(rows_that_go_on, *_rows_of)
+    check(f"... not when {_name}", _got == _as_is(_rows_of), _got)
+_rows_of = _FAR + [[(560, "Ash", "tall trees", "16")], [(540, None, "of the wood", None)]]
+_got = _placed(rows_that_go_on, *_rows_of)
+check("... nor when it is as far down as the others", _got == _as_is(_rows_of), _got)
+_got = _placed(rows_that_go_on, *_FAR, [(560, "Ash", "tall trees", None)], [(550, None, "of the wood", "dark")], [(530, "Fir", "dark", "18")])
+check("... a text with nothing above it does not count", _got[2:] == [["Ash", "tall trees", "of the wood", "dark"], ["Fir", "dark", "18"]], _got)
+_rows_of = [[(600, "Oak", "tall trees", "12")], [(590, None, "of the wood", None)]]
+_got = _placed(rows_that_go_on, *_rows_of)
+check("... or when there are only two rows", _got == _as_is(_rows_of), _got)
+
+# both rules in a whole table: rows parted by rules, and a list of long texts
+_sorts = [(12 * (3 * n + k), line) for n, (name, size) in enumerate((("Oak", "30 ha"), ("Elm", "14 ha"), ("Ash", "25 ha")))
+          for k, line in enumerate(((name, "North Park", "Sand", f"{n + 5} days"), (size, "East Park", "Clay", f"{n + 7} days"),
+                                    ("", "West Park", "Loam", f"{n + 9} days")))]
+_got, _ = at_heights(*_sorts)
+check("a table of words: lines as far apart as rows are rows", _got == [[*line] for _, line in _sorts], _got)
+_walks = [(0, ("Hill walk", "Paths in the", "Town", "Trees and")), (10, ("[14]", "old woods", "Park", "small ponds")),
+          (26, ("Lake walk", "Shores of the", "Region", "Birds and")), (36, ("[15]", "two lakes", "", "their nests")),
+          (52, ("Night walk", "Sounds of the", "Town", "Owls and")), (62, ("[16]", "dark woods", "Park", "other birds"))]
+_got, _ = at_heights(*_walks)
+check("... and a nearer line with more texts that go on than start goes on with its row",
+      _got == [["Hill walk [14]", "Paths in the old woods", "Town Park", "Trees and small ponds"],
+               ["Lake walk [15]", "Shores of the two lakes", "Region", "Birds and their nests"],
+               ["Night walk [16]", "Sounds of the dark woods", "Town Park", "Owls and other birds"]], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

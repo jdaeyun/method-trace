@@ -382,6 +382,15 @@ def back_matter_after_references(line):
 OPEN_ACCESS = re.compile(r"^open\s+access$", re.I)
 
 
+# Names of the back matter that count in the second half of the paper only:
+# on page 1 they stand over the authors' addresses or the paper's dates, and
+# in the body "Peer review" or "Contributors" may be a subject
+LATE_NAMES = re.compile(
+    r"((authors?['\u2019]?|authors['\u2019])\s+)?affiliations?|article\s+information|orcid(\s+ids?)?|twitter|contributors|"
+    r"authors?['\u2019]?s?['\u2019]?\s+notes?|financial\s+support\s+and\s+sponsorship|ethics\s+committee\s+approval|"
+    r"peer-review", re.I)
+
+
 def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
     """The part after a heading that does not start the reference list
     and is not a numbered list item."""
@@ -442,6 +451,41 @@ DATE_LINE = re.compile(r"(?:received|accepted|revised|published|submitted|first 
                        r"(?=.*\d).*\b(?:(?:19|20)\d\d|(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*)\b", re.I)
 SHORT_FORMS_TITLE = re.compile(r"\b(?:abbreviations?|acronyms?|nomenclature|glossary)\b", re.I)
 
+# Lines that journals print on their pages: over the title ("Contents lists
+# available at ...", "Check for updates", "Research Article"), the journal's
+# name, year and pages ("Example J Med. 2024;12(3):45-52"), and "Figure 2
+# continued on next page"
+JOURNAL_LINE = re.compile(
+    r"^\W*(?:contents lists? available\b|access this article online|check for updates\W*$|more online\W*$|"
+    r"(?:[ep]-?)?ISSN\b|(?:hindawi|plos one)\W*$|(?:figure|table)\s.*\bcontinued on next page\W*$)"
+    r"|\b(?:19|20)\d\d\)?[\s;,.]+\d{1,4}\s*(?:\(\d+\))?\s*:\s*[a-z]?\d", re.I)
+ARTICLE_TYPE = re.compile(
+    r"^\W*(?:type:?\s+)?(?:(?:original|research|review|full|brief|short|regular|clinical|systematic|scientific)\s+)*"
+    r"(?:article|paper|report|research|review|communication)\W*$", re.I)
+
+# The roles in a statement of contributions ("Data curation: A. Example."):
+# the names of the CRediT list, and those of other journals
+ROLE = re.compile(
+    r"^(?:conceptuali[sz]ation|data curation|formal analysis|funding acquisition|investigations?|methodology|"
+    r"project administration|resources|software|supervision|validation|visuali[sz]ation|writing\b[^:]*|"
+    r"(?:study )?concept(?:ion)? (?:and|or|&) design|(?:data )?acquisition\b[^:]*|"
+    r"(?:data |statistical )?analysis\b[^:]*|drafting\b[^:]*|critical (?:revision|review)\b[^:]*|"
+    r"obtain(?:ed|ing) funding|administrative\b[^:]*)\s*(?::.*)?$", re.I)
+CONTRIBUTIONS = re.compile(r"\bcontribut|\bCRediT\b", re.I)
+
+# A formula on a line of its own: a sign of one, or its number at the end
+# ("E = m + c (3)"), and hardly a word. "Adults (n = 40)" is a name.
+FORMULA_SIGN = re.compile(r"[=\u2190\u2208\u2211\u222b\u223c\u2248\u2264\u2265]")
+FORMULA_NUMBER = re.compile(r"\(\d{1,3}\)$")
+GROUP_SIZE = re.compile(r"\(\s*n\s*=\s*[\d,. ]+\)", re.I)
+LONG_WORD = re.compile(r"[^\W\d_]{4,}")
+
+# The end of a row of a table ("Satisfied 12 40.5", "Stage 2 1.4 (1.1-1.8)"),
+# and a sentence that ends inside a line and another one that starts there
+_FIGURE = r"[-\u2212+]?\d+(?:[.,]\d+)*%?"
+ROW_END = re.compile(rf"[\s(]{_FIGURE}\)?\s+\(?{_FIGURE}(?:\s*[-\u2013,;]\s*{_FIGURE})?\)?$")
+TWO_SENTENCES = re.compile(r"[a-z)]{2}\. [A-Z][a-z]+ [a-z]+ ")
+
 # A line of a list with bullets ("\u2022 Pain was ...", "\u21d2 ...", "\u2460 ...")
 BULLET = re.compile(r"^[\u2022\u21d2\u25ba\u25b6\u25a0\u25cf\u25e6\u2023\u25b8\u27a4\u2192\u2460-\u2473\u25aa]\s*\S")
 
@@ -466,11 +510,34 @@ def heads_bullets(flat, styles, i):
 BULLETS_TITLE = 100     # characters of the title of a list with bullets
 
 
-def no_heading(line, title, part, section, on_title_page, plain=False):
+def is_role(line, part, section):
+    """Whether a line names a role inside the statement of contributions:
+    the statement goes on in it."""
+    return part == "back_matter" and bool(CONTRIBUTIONS.search(section) and ROLE.match(line))
+
+
+def is_formula(line):
+    """Whether a line is a formula."""
+    line = GROUP_SIZE.sub("", line).strip()
+    words = len(LONG_WORD.findall(line))
+    return words <= 2 and bool(FORMULA_SIGN.search(line)) or words <= 1 and bool(FORMULA_NUMBER.search(line))
+
+
+def cut_from_text(line):
+    """Whether a line is part of a sentence or a table by its own words: it
+    ends inside brackets or after a comma, holds the end of a sentence, or
+    ends as the row of a table."""
+    return (line.count("(") > line.count(")") or line[-1:] in ",;/-\u00b7"
+            or bool(TWO_SENTENCES.search(line) or ROW_END.search(line)))
+
+
+def no_heading(line, title, part, section, on_title_page, plain=False, page=None):
     """Whether a line that is set like a heading is none by what it says or
     where it stands. plain: it is in the running text's look."""
     known = common_part(title.rstrip(".:\u2014 "))
-    if ADDRESS.search(line) or DATE_LINE.match(line):
+    if ADDRESS.search(line) or DATE_LINE.match(line) or JOURNAL_LINE.search(line):
+        return True
+    if page == 1 and ARTICLE_TYPE.match(line) or is_formula(line) or cut_from_text(line):
         return True
     if SHORT_FORMS_TITLE.search(section) and not known:
         # "HSL homoserine lactone"; in a list on the first pages, its
@@ -575,9 +642,12 @@ class SectionReader:
         self.buffer, self.marks = "", []
 
     def add_heading(self, page, text=None):
-        """A row for a heading (text: when it is not the name of the section)."""
+        """A row for a heading (text: when it is not the name of the section).
+        The label "Open access" on page 1 is none, though a note may start
+        under it."""
         self.out.append({"page": page, "part": self.part, "section": self.section,
-                         "sentence": self.section if text is None else text, "is_heading": True})
+                         "sentence": self.section if text is None else text,
+                         "is_heading": not (page == 1 and OPEN_ACCESS.match(self.section.strip()))})
 
     def sentence_ended(self):
         """No sentence of the lines above goes on in this line."""
@@ -702,8 +772,10 @@ class SectionReader:
             heading = False     # "CFD Computational fluid dynamics"
         if not heading:
             return False, False
+        if is_role(line, self.part, self.section):
+            return False, not st.get("run_in")
         if not is_refs and no_heading(line, numbered[1] if numbered else line, self.part, self.section,
-                                      i < self.title_page and not numbered, st["styled"] is not True):
+                                      i < self.title_page and not numbered, st["styled"] is not True, page):
             self.flush()
             return False, True
         if st.get("run_in") and not is_refs:
@@ -756,13 +828,17 @@ class SectionReader:
         return part in INTERRUPTED_PARTS and (i - self.part_from <= NOTE_LINES
                                               or later_body_heading(self.flat, i, part))
 
+    def late_name(self, title, page):
+        """Whether a heading names the back matter by its place too (LATE_NAMES)."""
+        return page > max(1, self.n_pages / 2) and bool(LATE_NAMES.fullmatch(title.rstrip(".:\u2014 ")))
+
     def start_subsection(self, i):
         """A run-in heading ("Data sources. We searched ...") names a
         subsection; it starts no part (a structured abstract's "Methods:"
         stays in the abstract), but for a back-matter statement."""
         page, line = self.flat[i]
         self.flush()
-        named = common_part(line.rstrip(".:\u2014 "))
+        named = "back_matter" if self.late_name(line, page) else common_part(line.rstrip(".:\u2014 "))
         if (self.resume and self.part == "back_matter" and not (self.beside and page == self.resume_page)
                 and not named):
             # the paper's own subsection after a note ("Ethics
@@ -817,7 +893,7 @@ class SectionReader:
     def start_part(self, i, title, numbered, new_top, section_before):
         """The part after a heading, and what goes on after it."""
         page, before = self.flat[i][0], self.part
-        named = common_part(title)
+        named = "back_matter" if self.late_name(title, page) else common_part(title)
         label = page == 1 and bool(OPEN_ACCESS.match(title))
         abstract_on = before == "abstract" and common_part(section_before.rstrip(".: ")) != "keywords"
         if not (label and (before == "unknown" or abstract_on)):
@@ -854,6 +930,8 @@ class SectionReader:
     def part_by_title(self, i, title, numbered, new_top):
         """The part that a heading starts, by its words, its number and its look."""
         page, line = self.flat[i]
+        if self.late_name(title, page):
+            return "back_matter"
         part = part_after_heading(title, self.part, numbered, new_top, i, page, self.part_lines)
         look = heading_look(line, self.styles[i])
         if common_part(title) == "introduction":

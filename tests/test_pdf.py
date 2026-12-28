@@ -2916,5 +2916,115 @@ check("headings of the back matter: names of two publishers",
       [common_part(t) for t in ("Associated Content", "Additional file", "Additional files", "Supplementary files", "Additional analyses")]
       == ["back_matter"] * 4 + [None])
 
+# Lines that are set like headings and are none
+from pdf_sections import is_role  # noqa: E402
+
+
+def none(line, page_number=5, part="results", section="Visits"):
+    return no_heading(line, line, part, section, False, page=page_number)
+
+
+for _line in ("Contents lists available at BookDirect", "Access this article online", "Check for updates", "MORE ONLINE", "E-ISSN: 1234-5678", "PLOS ONE", "Hindawi",
+              "Figure 2 continued on next page", "J Town Read. 2024;12(3):45-52", "Hall et al. Town Reading (2021) 10:199", "Town Reading 2023; 36: e102"):
+    check(f"a line that journals print is no heading: {_line}", none(_line) is True)
+for _line in ("Check for updates of the lists", "More online visits", "Figure 2", "Visits in 2024: 12 halls", "Visits of 2024, 12: early ones", "Code 12024; 5: 3 halls", "Visits from 2019 to 2024", "Hall et al. (2021)"):
+    check(f"... but this may be one: {_line}", none(_line) is False)
+_types = ("Research Article", "ORIGINAL ARTICLE", "TYPE Original Research", "Brief Report", "Review")
+check("the type of an article is no heading on page 1", [none(x, 1) for x in _types] == [True] * 5)
+check("... but may be one later", [none(x) for x in _types] == [False] * 5)
+check("... and other titles on page 1 too", [none(x, 1) for x in ("Research questions", "Original reading", "Report on visits")] == [False] * 3)
+
+for _line in ("R = a + b", "Rate of reading = N / T", "X \u2264 Y", "\u2211 x (12)", "N (7)", "R visit (3)"):
+    check(f"a formula is no heading: {_line}", none(_line) is True)
+for _line in ("Adults (n = 40)", "Halls in towns (N = 1,250)", "Reading time = visits", "Visit halls (3)", "Visits (3) in winter"):
+    check(f"... but this may be one: {_line}", none(_line) is False)
+
+for _line in ("The visits to the hall (both early", "Visits to the hall,", "Visits to the hall and/", "Oaks, elms \u00b7", "Satisfied 12 40.5", "Stage 2 1.40 (1.10\u20131.80)",
+              "Visits 12 (40%)", "Visits (12) 40", "We counted the visits. Most people came in winter"):
+    check(f"a part of a sentence or of a table is no heading: {_line}", none(_line) is True)
+for _line in ("Visits (winter)", "b) Visits", "Study 2", "Visits in 2024", "Visits to St. Mary Hall", "Visits with Prof. Reader", "3.2. Visits to the hall"):
+    check(f"... but this may be one: {_line}", none(_line) is False)
+check("a common heading stays one", [none("Results"), none("Funding", 1)] == [False] * 2)
+
+_roles = ("Conceptualization:", "Data curation: A. Reader", "Writing \u2013 review & editing:", "Supervision", "Study concept and design:",
+          "Acquisition of data:", "Obtained funding:", "Critical revision of the manuscript:")
+_got = [is_role(x, "back_matter", "Author contributions") for x in _roles]
+check("the roles in the statement of contributions", _got == [True] * len(_roles), _got)
+_got = [is_role("Software:", "back_matter", x) for x in ("CRediT authorship statement", "Contributorship", "Funding")]
+check("... under each name of it, not in another statement", _got == [True, True, False], _got)
+check("... nor in the body", is_role("Software:", "methods", "Contributions of the towns") is False)
+_got = [is_role(x, "back_matter", "Author contributions") for x in ("Funding", "Software availability", "Additional contributions:", "Supervision of visits")]
+check("... nor another heading", _got == [False] * 4, _got)
+
+
+def of_page(*lines, first=_text):
+    """The rows of page 2: its lines are (text, size, font), under "Discussion"."""
+    rows = read(page(("Introduction", 14, "bold"), first), page(("Discussion", 14, "bold"), (BODY, 10), *lines))
+    return [(r["sentence"], r["section"], r["is_heading"]) for r in rows if r["page"] == 2 and r["sentence"] not in BODY]
+
+
+_got = of_page(("Author contributions", 12, "bold"), ("Data curation: A. Reader", 10, "bold"), ("Supervision: B. Reader", 10, "bold"))
+check("a role is a row of the statement of contributions, in a paper",
+      _got[-3:] == [("Author contributions", "Author contributions", True), ("Data curation: A. Reader", "Author contributions", False),
+                    ("Supervision: B. Reader", "Author contributions", False)], _got)
+_rows = read(page(("Introduction", 14, "bold"), _text), page(("Author contributions", 14, "bold")) + [run_in(72, 730, "Data curation:", " A. Reader and")]
+             + [("text", 72, 716, 10, "B. Reader of the town."), run_in(72, 702, "Supervision:", " B. Reader.")])
+_got = [(r["sentence"], r["section"], r["is_heading"]) for r in _rows if r["page"] == 2]
+check("... with the names after it", _got == [(x, "Author contributions", x == "Author contributions") for x in (
+    "Author contributions", "Data curation: A. Reader and B. Reader of the town.", "Supervision: B. Reader.")], _got)
+
+
+def last_parts(head):
+    """The parts of the rows of a heading on page 2 of 2, after the Discussion."""
+    rows = read(page(("Discussion", 14, "bold"), _text), page(("They read at home and in the hall.", 10), (head, 14, "bold"), ("The town has a list of them.", 10)))
+    return [r["part"] for r in rows if r["page"] == 2 and r["sentence"].replace("\u2019", "'") == head and r["is_heading"]]
+
+
+for _head in ("Affiliations", "Author affiliations", "Authors' affiliations", "ARTICLE INFORMATION", "ORCID iDs", "Twitter", "Contributors",
+              "Author's note", "Financial support and sponsorship", "Ethics Committee Approval", "Peer-review"):
+    _got = last_parts(_head)
+    check(f"a name of the back matter near the end: {_head}", _got == ["back_matter"], _got)
+_got = [last_parts(x) for x in ("Contributors to reading", "Twitter in towns")]
+check("... not as a part of another heading", _got == [["discussion"]] * 2, _got)
+_rows = read(page(("Reading in Hilltown", 16, "bold"), ("Article information", 12, "bold"), ("Methods", 14, "bold"), _text),
+             page(("Contributors", 14, "bold"), ("Most of them came from the town.", 10)), page(("They read at home and in the hall.", 10)),
+             page(("The hall is open in winter.", 10)))
+_got = [(r["sentence"], r["part"]) for r in _rows if r["sentence"] in ("Article information", "Contributors")]
+check("... nor in the first half of the paper", "back_matter" not in [x for _, x in _got] and len(_got) == 2, _got)
+_got = [r["part"] for r in read(page(("Discussion", 14, "bold"), _text, ("Contributors", 14, "bold"), (BODY, 10))) if r["sentence"] == "Contributors"]
+check("... nor in a paper of one page", _got == ["discussion"], _got)
+_rows = read(page(("Introduction", 14, "bold"), _text), page(("Results", 14, "bold"), ("They read at home and in the hall.", 10), ("Peer-review", 12, "bold"),
+             ("The town read it.", 10), ("Visits in winter", 12, "bold"), ("Most of them came.", 10), ("Discussion", 14, "bold"), (BODY, 10)))
+_got = [(r["sentence"], r["part"]) for r in _rows if r["page"] == 2][2:6]
+check("... inside the Results it is a note, and they go on at the next heading",
+      _got == [("Peer-review", "back_matter"), ("The town read it.", "back_matter"), ("Visits in winter", "results"), ("Most of them came.", "results")], _got)
+_rows = read(page(("Discussion", 14, "bold"), _text), page(_text) + [run_in(72, 640, "Contributors:", " A. Reader read the reports of the town.")])
+_got = [r["part"] for r in _rows if "A. Reader" in r["sentence"]]
+check("a run-in name of the back matter near the end", _got == ["back_matter"], _got)
+
+_got = of_page(("Visits to the hall", 12, "bold"), ("R = a + b", 12, "bold"), ("Most of them went there in the evening.", 10))
+check("a formula does not change the section, in a paper",
+      _got[-3:] == [("Visits to the hall", "Visits to the hall", True), ("R = a + b", "Visits to the hall", False),
+                    ("Most of them went there in the evening.", "Visits to the hall", False)], _got)
+_rows = [r for r in read(page(("OPEN ACCESS", 12, "bold"), ("Reading in Hilltown", 16, "bold"), ("Introduction", 14, "bold"), _text),
+                         page(("Funding", 14, "bold"), ("The town paid.", 10), ("Open access", 14, "bold"), (BODY, 10)))
+         if r["sentence"].lower() == "open access"]
+check("the label of page 1 is no heading, one over a text at the end is", [(r["page"], r["is_heading"]) for r in _rows] == [(1, False), (2, True)], _rows)
+
+_sans = [("Visits to the hall", "Sans", 40, 24, 9.0), ("in winter", "Sans", 150, 12, 9.0)]
+_got = spaced_heading(*spaced(*_sans, *_roman), 0)
+check("a heading over two lines may measure a little smaller in another font", _got == 2, _got)
+for _what, _lines in (("in the font of the text", [(text, "Roman-Italic", *rest) for text, _, *rest in _sans]),
+                      ("a quotation with a sentence that ends inside", [("Did you go? We never", *_sans[0][1:]), _sans[1]]),
+                      ("a quotation with a sentence that ends in it", [("They said no. We", *_sans[0][1:]), _sans[1]]),
+                      ("a quotation with a word put in", [("Visits to it [the hall]", *_sans[0][1:]), _sans[1]]),
+                      ("much smaller", [(*x[:3], above, 7.9) for x, above in zip(_sans, (22, 10))])):
+    _got = spaced_heading(*spaced(*_lines, *_roman), 0)
+    check(f"... not {_what}", _got == 0, _got)
+_got = spaced_heading(*spaced(*_sans, (_roman[0][0], None, *_roman[0][2:]), _roman[1]), 0)
+check("... also over a line in several fonts", _got == 2, _got)
+_got = spaced_heading(*spaced(("a. visits to the hall", *_two[0][1:]), _two[1], *_roman), 0)
+check("a heading over two lines may start with a small letter", _got == 2, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

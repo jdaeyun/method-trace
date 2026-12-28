@@ -17,6 +17,11 @@ Reading of PDFs (December 2026):
 - The names of axes and panels just outside a drawing are the figure's.
 - Tables: a cell that closes a bracket goes to the row in which the bracket
   opens.
+- Tables: the distance between lines decides more rows. A line as far below as
+  the rows are apart is a row of its own when a new text starts in it; a nearer
+  row is joined to the row above when more of its cells go on than start. Before,
+  rows with few cells were often left in the row above, and rows with cells of
+  several lines were cut.
 - "Associated content", "Additional files" and "Supplementary files" are
   headings of the back matter, in XML too.
 

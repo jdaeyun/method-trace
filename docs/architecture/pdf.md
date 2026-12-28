@@ -322,6 +322,23 @@ unknown before the first heading that sets a part (see `section_part`):
   XML, another size or font of the line was wrong about as often as
   right in telling a heading from the caption's next line, and another
   left edge found fewer headings than the rule: these were left out.
+  The legend of a figure (`legend_end`) goes on over the lines at most
+  one text height (`LEGEND_GAP`) below, up to `MAX_LEGEND_LINES` (60),
+  over the pieces that a raised or lowered letter cuts a printed line
+  into (`rest_of_line`), and at the top of the next column
+  (`next_column`). Its text may have another size than its title when it
+  is smaller than the running text or starts with the first panel
+  ("(A) ..."), at the title's left edge. Lines in the size of the running
+  text are the legend's only when all of them, up to the next gap, read
+  like one (`is_legend`): two panels "(A)" and "(B)", or words that
+  legends have and running text hardly (`LEGEND_SIGNS`: a scale bar, error
+  bars, means ± SD, "*p < 0.05", what bars, lines or dots show). A page
+  that has nothing but a figure's legend may end within it
+  (`legend_open`): the top of the next page is its rest (`legend_rest`)
+  when the legend stopped within a sentence and the running text before
+  did not, or when the next panel starts there. Tried and left out: set
+  phrases of legends that are left in the running text (few, and running
+  text has those with stars too), and the mark "(continued)".
   Table = lines after a table caption in reading order
   until the running text resumes (two prose lines, a prose line that
   ends a sentence, "...:" + prose), a common heading of running-text
@@ -389,7 +406,11 @@ unknown before the first heading that sets a part (see `section_part`):
   the page's letters is not trusted, `TAGGED_PAGE_SHARE`). Figure =
   text inside drawings / pictures on a page with a figure caption
   (not text boxes: >= 3 prose lines or a "Box N" line; not page
-  backgrounds). Blocks (cells): a gap > 1 height and > 2.5 x the
+  backgrounds), and the short lines in small letters at most
+  `AROUND_DRAWING` (3) of their heights outside it, the names of axes and
+  panels (`letters_around`; not a common heading; only for a drawing with
+  text inside: with the others, such as pictures and logos, headings
+  were lost). Blocks (cells): a gap > 1 height and > 2.5 x the
   line's smallest space, or > 3 heights (justified text is one
   block). Running headers are never taken, nor is a whole number alone on
   one of the first or last 3 lines of the page (the page number); inside

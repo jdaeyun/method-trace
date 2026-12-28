@@ -2798,5 +2798,123 @@ with tempfile.TemporaryDirectory() as tmp:
 check("... in a paper: a heading of the text, and no row of the table",
       _got.get("Reading at home") == "results" and [c["text"] for f in _found for c in f["cells"] if c["col"] == 1] == [row[0] for row in _rows_of], (_got, _found))
 
+# the legend of a figure, line by line: text of 10 points, lines 1.2 text heights apart
+from pdf_captions import is_legend, legend_open, legend_rest  # noqa: E402
+
+
+def legend(*lines, title=8.0, step=1.2):
+    """title_end of a figure's caption: (text, size) lines under each other; a line (text, size, x, y) stands elsewhere."""
+    out, y = [at("Figure 1. The town and its library in spring.", 700, title)], 700
+    for text, size, *place in lines:
+        y = place[1] if place else y - step * size
+        out.append(at(text, y, size, x=place[0] if place else 60))
+    return title_end(out, 0, 10.0)
+
+
+_after = ("The keepers of the library were asked about their work.", 10.0)
+_got = legend(("The library of the town, seen from the river.", 8.8), ("The school stands beside it.", 8.8), _after)
+check("a legend smaller than the text, in another size than its title, belongs to the caption", _got == 3, _got)
+_got = legend(("The library of the town, seen from the river.", 10.0), _after)
+check("... not lines in the size of the text", _got == 1, _got)
+_got = legend(("(A) The library of the town, seen from the river.", 10.0), ("(B) The school beside it, on the same day.", 10.0))
+check("... unless they start with the first panel and read like a legend", _got == 3, _got)
+_got = legend(("(A) The library of the town, seen from the river.", 10.0), _after)
+check("... all of them: one panel alone is no legend", _got == 1, _got)
+_got = legend(("The library of the town, seen from the river.", 8.8, 90, 688), _after)
+check("... nor a line in another size that starts further right", _got == 1, _got)
+_got = legend(("The library of the town, seen from the river.", 8.8, 60, 680), _after)
+check("... nor one with more than a text height between them", _got == 1, _got)
+_cut = [("Guests of the library in the spring, in 10", 8.0), ("3", 5.0, 270, 694), (" of them, and what they read there", 8.0, 275, 690.4),
+        ("on that day and on the day after it.", 8.0, 60, 680.8)]
+_got = legend(*_cut, _after)
+check("a raised number does not end a legend, nor the rest of its line", _got == 5, _got)
+_got = legend(_cut[0], _cut[1], ("on that day and on the day after it.", 8.0, 60, 676), _after)
+check("... the next line is as near to the whole line, not to the number", _got == 4, _got)
+_got = legend(("The school stands beside it.", 8.0), ("Figure 2. The mill by the river.", 8.0), ("It was built later.", 8.0))
+check("another caption right below ends a legend", _got == 2, _got)
+_plain_legend = [("Mean number of guests in each month of the year.", 10.0), ("Error bars show the spread between the years.", 10.0)]
+_got = legend(*_plain_legend, title=10.0)
+check("a legend in the size of the text is one when it says what legends say", _got == 3, _got)
+_got = legend(_plain_legend[0], _after, title=10.0)
+check("... else the caption is its first line", _got == 1, _got)
+check("what legends say: a scale bar, a mean with its spread, stars, two panels",
+      [is_legend(t) for t in ("Scale bar, 2 m.", "Values are means \u00b1 SD.", "*p < 0.05.", "(A) Oaks. (B) Elms.",
+                              "(A) Oaks.", "The bar was near the library.", "The mean age was 40 years.")]
+      == [True] * 4 + [False] * 3)
+
+_page = [at("Figure 1. The town and its library in spring.", 100, 10.0), at("(A) The library. (B) The school, on the day", 88, 10.0),
+         at("Doe et al. Page 4", 30, 8.0)]
+_words = at("The people of both towns were asked what they thought of it.", 600)
+_heads = lambda text: text.startswith("Doe et al.")
+_figure = {"at": 0, "end": 2}
+check("a legend that is all its page has may go on", legend_open(_page, _figure, _heads))
+check("... not with text over it", not legend_open([_words] + _page, {"at": 1, "end": 3}, _heads))
+check("... or after it", not legend_open(_page[:2] + [_words], _figure, _heads))
+_top = [at("Doe et al. Page 5", 800, 8.0), at("after the fair, when it was closed.", 760, 10.0), at("(C) The mill by the river.", 748, 10.0)]
+
+
+def _rest(top, last="(A) The library. (B) The school, on the day", text="It was a warm spring."):
+    return list(legend_rest("Figure 1. The town. (A) The library. (B) The school.", at(last, 88), text, top, 10.0, _heads))
+
+
+check("its rest stands at the top of the next page", _rest(_top) == [1, 2], _rest(_top))
+check("... not when its last sentence ended", _rest(_top, last="(B) The school on that day.") == [], _rest(_top, last="(B) The school on that day."))
+_got = _rest(_top[:1] + [at("(C) The mill by the river.", 760)], last="(B) The school on that day.")
+check("... unless the next panel follows", _got == [1], _got)
+_got = list(legend_rest("Figure 1. The town in spring.", at("The town in spring.", 88), "It was a warm spring.",
+                        [at("(C) The mill by the river.", 760)], 10.0, _heads))
+check("... of a text that reads like a legend", _got == [], _got)
+_got = _rest(_top, text="The keepers were asked about the visitors who came")
+check("... nor when the running text stopped within a sentence", _got == [], _got)
+_got = _rest([at("after the fair, when it was closed.", 760, 12.0)])
+check("... nor in another size", _got == [], _got)
+_got = _rest([at("Figure 2. The mill by the river.", 760)])
+check("... nor when another caption starts there", _got == [], _got)
+_rows = read(page(("Introduction", 12, "bold"), _text), page(("References", 12, "bold"), (_refs, 10)),
+             page((["Figure 1. The town in spring.", "(A) The library. (B) The school, on the day"], 10), y=100),
+             page((["after the fair, when it was closed for the", "summer."], 10)))
+_got = [(r["part"], r["sentence"]) for r in _rows if "after the fair" in r["sentence"]]
+check("... in a paper, after its references: one sentence of the figure",
+      _got == [("tables_figures", "(B) The school, on the day after the fair, when it was closed for the summer.")], _got)
+_legend_pages = [page((["Figure 1. The town in spring.", "(A) The library. (B) The school, on the day"], 10), y=100),
+                 page((["after the fair, when it was closed, and the", "garden behind it with the"], 10), y=100),
+                 page((["old oaks of the town."], 10))]
+_rows = read(page(("Introduction", 12, "bold"), _text), page(("References", 12, "bold"), (_refs, 10)), *_legend_pages)
+_got = [(r["part"], r["sentence"]) for r in _rows if "old oaks" in r["sentence"]]
+check("... and over two pages more", _got == [("tables_figures", "(B) The school, on the day after the fair, when it was "
+                                               "closed, and the garden behind it with the old oaks of the town.")], _got)
+_rows = read(page(("Introduction", 12, "bold"), _text, (["The keepers were asked about the visitors who"], 10)), _legend_pages[0],
+             page((["came to the library after the fair in the"], 10), _text))
+_got = [r["part"] for r in _rows if "after the fair" in r["sentence"]]
+check("... but not running text that goes on after the page of the figure", _got == ["introduction"], _got)
+
+# small letters around a drawing of 200 x 100 points
+_drawing = [("rect", 100, 560, 200, 100)] + page(("Figure 1. Guests of the library", 8), y=520) + page((BODY, 10), y=480)
+
+
+def _around(*lines, inside=(("text", 180, 600, 7, "Guests"),)):
+    """The parts of the lines around the drawing, which has the text `inside`."""
+    rows = read(page(("Introduction", 12, "bold"), _text), page(("Results", 12, "bold"), (BODY, 10), y=790) + _drawing + list(inside) + list(lines))
+    return [next((r["part"] for r in rows if line[4] in r["sentence"]), None) for line in lines]
+
+
+_got = _around(("text", 170, 545, 7, "Month of visit"), ("text", 82, 610, 7, "B"))
+check("names of axes and panels just outside a drawing are the figure's", _got == ["tables_figures"] * 2, _got)
+_got = _around(("text", 170, 545, 10, "Month of visit"), ("text", 340, 610, 7, "Oaks"))
+check("... not in the size of the text, or further away", "tables_figures" not in _got, _got)
+_got = _around(("text", 170, 545, 7, "Month of visit"), inside=())
+check("... nor when the drawing has no text", "tables_figures" not in _got, _got)
+_got = _around(("text", 170, 545, 7, "Funding"))
+check("... nor a common heading", _got != ["tables_figures"], _got)
+_sheets = [page((BODY, 10), y=790) + (_drawing + [("text", 180, 600, 7, "Guests")] if k == 1 else []) + [("text", 170, 545, 7, "Town Reports")]
+           for k in range(4)]
+_got = [r["part"] for r in read(*_sheets) if "Town Reports" in r["sentence"]]
+check("... nor a line that all pages have", _got == [], _got)
+_got = _around(("text", 105, 545, 7, "Guests came from the town and from the villages near it."))
+check("... nor a line as long as running text", _got != ["tables_figures"], _got)
+check("headings of the back matter: names of two publishers",
+      [common_part(t) for t in ("Associated Content", "Additional file", "Additional files", "Supplementary files", "Additional analyses")]
+      == ["back_matter"] * 4 + [None])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

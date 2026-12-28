@@ -35,6 +35,8 @@ PARTS = [
                     r"supplement(ary|al)\s+(information|data|(online\s+)?materials?)|"
                     r"electronic\s+supplementary\s+materials?|"
                     r"supporting\s+information|appendix|appendices|"
+                    # December 2026: names of the publishers ACS and BMC
+                    r"associated\s+content|(additional|supplementary)\s+files?|"
                     r"competing\s+interests?|conflicts?\s+of\s+interests?|declarations?|"
                     # December 2026: other names of the statements (development PDFs)
                     r"(declarations?\s+of\s+|potential\s+)?(competing|conflicting)\s+interests?|"

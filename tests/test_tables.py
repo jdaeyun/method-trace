@@ -3757,5 +3757,34 @@ check("a wide space with no column behind it does not cut a heading", [p["text"]
 _got = cut_at_wide_spaces([spaced(("Old", 200), ("oak", 214), ("elm", 228), ("n", 322), ("(%)", 328))], _columns, 8.0)
 check("... with a column there it does", [p["text"] for p in _got[0]] == ["Old oak elm", "n (%)"], _got)
 
+from table_rows import open_brackets  # noqa: E402
+
+
+def _closed(*rows, size=8.0):
+    """The texts of the rows of a table of three columns: (label, text, value), None for no cell."""
+    at_x = (50, 150, 260)
+    lines = [[piece(text, x, 600 - 12 * k) for text, x in zip(row, at_x) if text] for k, row in enumerate(rows)]
+    return [[p["text"] for p in sorted(row, key=lambda p: (p["left"], -p["top"]))]
+            for row in open_brackets(lines, [(50, 140), (150, 250), (260, 290)], size)]
+
+
+_got = _closed(("Oak", "leaves (dried", "12"), (None, "in spring)", None), ("Elm", "bark", "14"))
+check("a row that closes the bracket of a cell goes on with its row",
+      _got == [["Oak", "leaves (dried", "in spring)", "12"], ["Elm", "bark", "14"]], _got)
+_got = _closed(("Oak", "leaves [dried", "tall"), (None, "in spring", "tree"), (None, "or autumn]", None))
+check("... with the rows between them", _got == [["Oak", "leaves [dried", "in spring", "or autumn]", "tall", "tree"]], _got)
+_got = _closed(("Oak", "leaves (dried", "tall"), ("Elm", "in spring)", "small"))
+check("... only the cell, between rows with labels", _got == [["Oak", "leaves (dried", "in spring)", "tall"], ["Elm", "small"]], _got)
+_got = _closed(("Oak", "leaves (dried", "12"), (None, "in spring)", "14"))
+check("... or with values under each other", _got == [["Oak", "leaves (dried", "in spring)", "12"], ["14"]], _got)
+for _name, _rows_of in (("no bracket is open", (("Oak", "leaves (dried)", "12"), (None, "in spring)", None))),
+                        ("the lower cell opens another", (("Oak", "leaves (dried", "12"), (None, "in spring) (cut", None))),
+                        ("a row between has no such cell", (("Oak", "leaves (dried", "12"), ("Elm", None, "14"), (None, "in spring)", None))),
+                        ("it closes four rows further down", (("Oak", "leaves (dried", "12"),) + ((None, "or cut", None),) * 3 + ((None, "in spring)", None),))):
+    _got = _closed(*_rows_of)
+    check(f"... not when {_name}", _got == [[t for t in row if t] for row in _rows_of], _got)
+_got = _closed(("Oak (a tree", "leaves", "12"), ("of the wood)", None, None), ("Elm", "bark", "14"))
+check("... in the column of the labels too", _got == [["Oak (a tree", "of the wood)", "leaves", "12"], ["Elm", "bark", "14"]], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

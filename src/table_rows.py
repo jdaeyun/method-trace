@@ -82,6 +82,7 @@ LEFT_OVER = 0.1      # share of the lines that may not fit cells set in the midd
 LEFT_LABELS = 0.3    # share of the rows that may not fit labels set in the middle of several rows
 GROUP_ROWS = 0.3     # share of the rows without a cell in a column whose cells stand for several rows
 WRAP_GAP = 0.8       # a cell goes on in a line at most this many heights below
+BRACKET_LINES = 3       # a bracket closes at most this many rows further down
 
 
 def _row_groups(pieces, size, rules, cols=()):
@@ -1076,6 +1077,64 @@ def open_numbers(rows, cols, size):
     return [row for row in rows if row]
 
 
+def _brackets(text):
+    """(open, closed): how many brackets a text leaves open, and how many it
+    closes that it did not open."""
+    left = closed = 0
+    for sign in text:
+        if sign in "([":
+            left += 1
+        elif sign in ")]":
+            left, closed = (left - 1, closed) if left else (left, closed + 1)
+    return left, closed
+
+
+def open_brackets(rows, cols, size):
+    """The body rows, with a cell that closes a bracket in the row in which
+    the bracket opens ("Aspirin (100 mg" / "daily)"), at most BRACKET_LINES
+    rows above. The rows become one; only the cell itself goes up when two
+    of them have a label or values in the same column."""
+    rows, k = [list(row) for row in rows], 0
+
+    def cell(row, c):
+        return [p for p in row if _span(p, cols) == (c, 1)]
+
+    def end_of(k, c):
+        """The row in which the bracket closes that column c opens in row k."""
+        if not _brackets(_text(cell(rows[k], c), size))[0]:
+            return None
+        for j in range(k + 1, min(k + 1 + BRACKET_LINES, len(rows))):
+            here = cell(rows[j], c)
+            if not here:
+                return None
+            left, closed = _brackets(_text(here, size))
+            if left or closed:
+                return None if left else j
+        return None
+
+    def apart(block, c):
+        """Whether rows are rows of their own but for column c."""
+        columns = [[_text(cell(row, d), size) for row in block if cell(row, d)]
+                   for d in range(1, len(cols) + 1) if d != c]
+        return (c > 1 and bool(cell(block[0], 1)) and len(columns[0]) > 1
+                or any(sum(is_value(text) for text in texts) > 1 for texts in columns))
+
+    while k < len(rows):
+        c, j = next(((c, j) for c in range(1, len(cols) + 1) for j in [end_of(k, c)] if j), (0, 0))
+        if not c:
+            k += 1
+            continue
+        below = rows[k + 1:j + 1]
+        if apart(rows[k:j + 1], c):
+            rows[k] += [p for row in below for p in cell(row, c)]
+            below = [[p for p in row if _span(p, cols) != (c, 1)] for row in below]
+        else:
+            rows[k] += [p for row in below for p in row]
+            below = []
+        rows[k + 1:j + 1] = [row for row in below if row]
+    return rows
+
+
 def _body_rows(body, cols, drawn, size):
     """(rows, tall): the body rows with the lines of a row put together and
     rows of their own cut apart, one rule after the other; tall: the rows
@@ -1092,4 +1151,4 @@ def _body_rows(body, cols, drawn, size):
     if not tall:
         body = off_line_cells(body, cols, size)
     body = open_numbers(labels_over_rows(body, cols, size), cols, size)
-    return short_labels(full_lines(body, cols, size), cols, size), tall
+    return open_brackets(short_labels(full_lines(body, cols, size), cols, size), cols, size), tall

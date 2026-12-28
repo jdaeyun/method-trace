@@ -7,8 +7,21 @@ versions.
 
 ## Unreleased
 
-Checked on papers used for development: the text, the tables and the
-judgements are the same as with 0.5.0.
+Reading of PDFs (December 2026):
+
+- The legend of a figure is read to its end more often: over a raised or
+  lowered letter, in letters of another size than its title, in the size of the
+  running text when it reads like a legend, and on the next page when it fills
+  its own. Before, the rest of such a legend was in the Results, the Methods or
+  the references.
+- The names of axes and panels just outside a drawing are the figure's.
+- Tables: a cell that closes a bracket goes to the row in which the bracket
+  opens.
+- "Associated content", "Additional files" and "Supplementary files" are
+  headings of the back matter, in XML too.
+
+Other changes. Checked on papers used for development: with these alone, the
+text, the tables and the judgements are the same as with 0.5.0.
 
 - A profile that cannot be used is refused when it is loaded, with the file and
   the place: broken YAML, a list where a mapping belongs, an entry without a

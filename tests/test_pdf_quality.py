@@ -59,6 +59,12 @@ r = reading_notes(dict(GOOD, words=5000, english_words=0.03, shifted_words=0.0))
 check("few common English words: not in English?", r and r[0].startswith("not in English?"), r)
 r = reading_notes(dict(GOOD, words=5000, english_words=0.15, shifted_words=0.4))
 check("shifted common words: garbled", r and r[0].startswith("garbled text (letters shifted"), r)
+r = reading_notes(dict(GOOD, words=5000, english_words=0.15, shifted_words=0.0, lost_letters=0.21))
+check("common words without some of their letters: garbled", len(r) == 1 and r[0].startswith("garbled text (letters lost in 21%"), r)
+r = reading_notes(dict(GOOD, words=5000, english_words=0.03, shifted_words=0.0, lost_letters=1.0))
+check("in another language they say nothing", len(r) == 1 and r[0].startswith("not in English?"), r)
+check("a few of them are no reason", reading_notes(dict(GOOD, words=5000, english_words=0.15, shifted_words=0.0,
+                                                        lost_letters=0.2)) == [])
 check("a short text is not checked for its language",
       reading_notes(dict(GOOD, words=200, english_words=0.0, shifted_words=0.0)) == [])
 r = reading_notes(dict(GOOD, image_pages=0.5))
@@ -119,9 +125,32 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a PDF that says it is tagged, which is no reason to check it",
           [(r["reading_tagged"], r["reading"]) for r in (row, reading_row(tmp / "tagged.pdf"))] == [("no", "ok"), ("yes", "ok")])
     names = ("reading reading_notes reading_odd_chars reading_unmapped_chars reading_image_pages reading_chars_per_page "
-             "reading_english_words reading_shifted_words reading_lost_signs reading_tables reading_tables_failed "
+             "reading_english_words reading_shifted_words reading_lost_letters reading_lost_signs reading_tables reading_tables_failed "
              "reading_tables_doubtful reading_tagged")
     check("the names of the columns", list(row) == names.split(), list(row))
+    said = ["(is is what the keepers said.", "(e lamps were lit, and !ese were old.", ",ere was one hall in use."]
+    make_pdf(tmp / "th.pdf", [lines + said * 2])
+    q = text_quality(tmp / "th.pdf")
+    check("words that lost their Th", q["lost_letters"] == 1.0, q)
+    row = reading_row(tmp / "th.pdf")
+    check("a PDF that lost its Th gets a note",
+          (row["reading"], row["reading_lost_letters"], "letters lost in 100%" in row["reading_notes"])
+          == ("note", "1.000", True), row)
+    make_pdf(tmp / "th4.pdf", [lines + said])
+    check("four such words say nothing", text_quality(tmp / "th4.pdf")["lost_letters"] == 0.0)
+    whole = ["This is what the keepers said. The lamps were old. There was a hall."] * 5
+    make_pdf(tmp / "th_some.pdf", [lines + whole + said * 2])
+    q = text_quality(tmp / "th_some.pdf")
+    check("the share is of these words with and without their Th", round(q["lost_letters"], 3) == round(8 / 23, 3), q)
+    lost = ["a signi cant di erence in the lamps", "the speci!c in uence of the keeper", "halls we de ned by their modi ed doors"]
+    make_pdf(tmp / "fi.pdf", [lines + lost + ["one significant and two different halls"]])
+    q = text_quality(tmp / "fi.pdf")
+    check("words that lost their fi, ff or fl", round(q["lost_letters"], 3) == round(6 / 8, 3), q)
+    make_pdf(tmp / "odd.pdf", [lines + ["and (is it so) or [e] a keeper (e.g. a cook)", "The lamps burned."] * 6
+                               + ["This is a hall. The door was shut. These were the keys."] * 9])
+    row = reading_row(tmp / "odd.pdf")
+    check("words that do stand after a bracket are few beside those with their Th",
+          (row["reading_lost_letters"], row["reading"]) == ("0.154", "ok"), row)      # 6 of 6 + 33
     q = text_quality(tmp / "scan.pdf")
     check("picture pages are counted", q["image_pages"] == 1.0 and q["chars"] == 0, q)
     make_scanned_pdf(tmp / "strips.pdf", strips=6)

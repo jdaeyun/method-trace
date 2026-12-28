@@ -13,11 +13,12 @@ tool's values are known too:
 The second term corrects the tool's error as measured on the sample
 itself, so no Se / Sp has to hold for other papers; it only needs L to
 be a random sample of the same papers as U. lam (power tuning, kept
-within 0 and 1) makes the interval no wider than with L alone (lam = 0
-is the sample's own rate); with a tool that agrees with the reference,
-lam is near 1 and the interval is narrower. The reference is 0 / 1; the
-tool's value may also be a score from 0 to 1, e.g. an LLM's probability
-of "yes" or the share of "yes" in several runs (tool_value): nothing
+within 0 and 1) says how far the tool is used: 0 gives the sample's own
+rate; with a tool that agrees with the reference, lam is near 1 and the
+interval is narrower than with L alone. With few judged papers and a tool
+that agrees little it can be wider (gain below 1). The reference is 0 /
+1; the tool's value may also be a score from 0 to 1, e.g. an LLM's
+probability of "yes" or the share of "yes" in several runs (tool_value): nothing
 above needs it to be 0 / 1 or to be a well calibrated probability. The
 upper limit of lam is then 1 / (largest - smallest score), as if the
 scores were first stretched to 0 to 1 (_limit). 95% interval: normal,
@@ -27,7 +28,8 @@ scores were first stretched to 0 to 1 (_limit). 95% interval: normal,
 
 kept within 0 and 1. The last term is ours, not in the papers cited: a
 small-sample correction for 0 / 1 values with few disagreements (see
-PSEUDO).
+PSEUDO). The interval of the sample alone, given for comparison, is
+Wilson's.
 The rate is that of the population the papers come from
 (superpopulation), as the Rogan-Gladen rates of make_map; its interval
 takes the papers as independent.
@@ -52,7 +54,8 @@ MIN_LABELLED = 10   # fewer judged papers in a group: no PPI rate
 # papers would add, one where only the reference and one where only the
 # tool has the item (each adds 1 / n^2 at lam = 1; the idea of the
 # Agresti-Min interval for paired proportions). Of order 1 / n^2 against
-# a variance of order 1 / n, so large samples are unchanged
+# a variance of order 1 / n, so large samples are unchanged. With clusters
+# it is PSEUDO / (n x judged clusters), see ppi_cluster
 PSEUDO = 2
 # Clusters are counted as their effective number (see _effective): below
 # MIN_CLUSTERS no cluster-robust interval is given, below FEW_CLUSTERS it
@@ -62,7 +65,9 @@ FEW_CLUSTERS = 50
 
 
 def _mean(xs):
-    return sum(xs) / len(xs)
+    """The mean; of equal values that value itself, not one that differs
+    from it in the last digit (x - mean is then 0)."""
+    return xs[0] if xs.count(xs[0]) == len(xs) else sum(xs) / len(xs)
 
 
 def _var(xs):
@@ -121,6 +126,16 @@ def wilson(k, n):
     return (0.0 if k == 0 else _clip(centre - half)), (1.0 if k == n else _clip(centre + half))
 
 
+def _gain(sample, est):
+    """(width of the judged papers' own interval / width of the PPI++
+    interval)^2, both as given (low, high): about how many times more
+    judged papers the sample alone would need for the same width. Below 1
+    the sample alone has the narrower interval. None when the PPI++
+    interval has no width (an estimate far outside 0 and 1)."""
+    width = est[1] - est[0]
+    return ((sample[1] - sample[0]) / width) ** 2 if width > 0 else None
+
+
 def _cov(xs, ys):
     if len(xs) < 2:
         return 0.0
@@ -133,10 +148,9 @@ def ppi_mean(labelled, unlabelled):
     [(reference, tool)] for the judged papers; unlabelled: [tool] for the
     others (tool: 0 / 1 or a score, see tool_value). Returns dict(rate, ci_low, ci_high, clamped, lam, n, N,
     sample_rate, sample_ci_low, sample_ci_high, gain, var, sample_var,
-    raw_rate) or None if there are fewer than MIN_LABELLED judged papers. sample_rate is the judged papers'
-    own rate (for comparison; its interval has the same small-sample
-    term); gain = how many times more judged papers the sample alone would
-    need for about the same width (1 = no gain); clamped: the estimate
+    raw_rate) or None if there are fewer than MIN_LABELLED judged papers.
+    sample_rate is the judged papers' own rate, for comparison, with the
+    interval one would use without a tool (wilson); gain: see _gain; clamped: the estimate
     fell outside 0 and 1 and was set to the nearer end (raw_rate keeps
     the value before that)."""
     return _estimate(labelled, unlabelled)
@@ -208,14 +222,15 @@ def _from_moments(labelled, big_n, mean_u, var_u, var_f, limit, lam, weight):
     small = PSEUDO * weight / (n * n)
     var = (lam * lam * var_u / big_n if big_n else 0.0) + _var(rect) / n + small
     sample, sample_var = _mean(y), _var(y) / n + small
-    half, s_half = Z * math.sqrt(var), Z * math.sqrt(sample_var)
+    half = Z * math.sqrt(var)
     # a rate (and so its interval) is kept within 0 and 1: the correction
     # term can push the estimate past them; clamped says so
-    return dict(rate=_clip(rate), raw_rate=rate, ci_low=_clip(rate - half),
-                ci_high=_clip(rate + half), var=var, sample_var=sample_var,
+    ends, alone = (_clip(rate - half), _clip(rate + half)), wilson(sum(y), n)
+    return dict(rate=_clip(rate), raw_rate=rate, ci_low=ends[0], ci_high=ends[1],
+                var=var, sample_var=sample_var,
                 clamped=not 0.0 <= rate <= 1.0, lam=lam, n=n, N=big_n,
-                sample_rate=sample, sample_ci_low=_clip(sample - s_half),
-                sample_ci_high=_clip(sample + s_half), gain=sample_var / var)
+                sample_rate=sample, sample_ci_low=alone[0], sample_ci_high=alone[1],
+                gain=_gain(alone, ends))
 
 
 def ppi_stratified(strata):
@@ -238,7 +253,9 @@ def ppi_stratified(strata):
     average out over many strata. The small-sample term is that of one
     sample spread over the strata, sum W_h x (W_h / n_h)^2 x PSEUDO (2 /
     n^2 when the judged papers are spread as the papers are), not one
-    whole term per stratum, which would grow with their number.
+    whole term per stratum, which would grow with their number. The
+    judged papers' own interval has the same term here: Wilson's is for
+    one sample, not for a weighted mean of several.
 
     Returns the dict of ppi_mean plus strata, or None when a stratum has
     fewer than MIN_LABELLED judged papers."""
@@ -260,13 +277,13 @@ def ppi_stratified(strata):
     sample = sum(wi * e["sample_rate"] for wi, e in zip(w, ests))
     sample_var = sum(wi * wi * e["sample_var"] for wi, e in zip(w, ests))
     half, s_half = Z * math.sqrt(var), Z * math.sqrt(sample_var)
-    return dict(rate=_clip(rate), raw_rate=rate, ci_low=_clip(rate - half),
-                ci_high=_clip(rate + half), var=var, sample_var=sample_var,
+    ends, alone = ((_clip(x - h), _clip(x + h)) for x, h in ((rate, half), (sample, s_half)))
+    return dict(rate=_clip(rate), raw_rate=rate, ci_low=ends[0], ci_high=ends[1],
+                var=var, sample_var=sample_var,
                 clamped=not 0.0 <= rate <= 1.0, lam=lam,
                 n=sum(e["n"] for e in ests), N=sum(e["N"] for e in ests),
-                sample_rate=sample, sample_ci_low=_clip(sample - s_half),
-                sample_ci_high=_clip(sample + s_half),
-                gain=sample_var / var, strata=len(ests))
+                sample_rate=sample, sample_ci_low=alone[0], sample_ci_high=alone[1],
+                gain=_gain(alone, ends), strata=len(ests))
 
 
 def ppi_difference(est, base):
@@ -332,8 +349,11 @@ def ppi_cluster(strata):
     of the squares of the clusters' sums. Papers of one cluster may so
     depend on each other in any way.
 
-    Not in the paper: lam is kept within 0 and 1 (_limit); the small-sample term
-    (PSEUDO); G / (G - 1) and the t quantile for few clusters, with the
+    Not in the paper: lam is kept within 0 and 1 (_limit); the small-sample
+    term (PSEUDO), here PSEUDO / (n x effective number of judged clusters):
+    what the judged papers have not shown may come a cluster at a time, not
+    a paper at a time. It is PSEUDO / n^2 when every judged paper has a
+    cluster of its own; G / (G - 1) and the t quantile for few clusters, with the
     effective number of clusters (_effective; the smaller of that of all
     papers and that of the judged ones); strata. With strata, each has its
     own rate and mean in e and z, both times its share W of the papers,
@@ -350,11 +370,9 @@ def ppi_cluster(strata):
     total = sum(len(lab) + len(unlab) for lab, unlab in strata)
     parts = []
     for lab, unlab in strata:
-        n, big_n = len(lab), len(unlab)
-        mean_l = sum(f for _, f, _ in lab) / n
-        mean_u = sum(f for f, _ in unlab) / big_n if big_n else mean_l
-        parts.append((lab, unlab, (n + big_n) / total, sum(y for y, _, _ in lab) / n,
-                      mean_u - mean_l, (n * mean_l + big_n * mean_u) / (n + big_n)))
+        judged, others = [f for _, f, _ in lab], [f for f, _ in unlab]
+        parts.append((lab, unlab, len(judged + others) / total, _mean([y for y, _, _ in lab]),
+                      _mean(others) - _mean(judged) if others else 0.0, _mean(judged + others)))
 
     def cluster_sums(lam):
         """(rate, {cluster: [sum of e, sum of z]}) for this lam."""
@@ -381,7 +399,6 @@ def ppi_cluster(strata):
     lam = _clip(sum(e * z for e, z in sums.values()) / square, limit) if square > 0 else 0.0
     rate, sums = cluster_sums(lam)
     sums = {c: e - lam * z for c, (e, z) in sums.items()}
-    small = sum(w ** 3 * PSEUDO / len(lab) ** 2 for lab, _, w, _, _, _ in parts)
     papers, judged = dict.fromkeys(sums, 0), {}
     for lab, unlab, w, _, _, _ in parts:
         for *_, c in lab:
@@ -390,7 +407,12 @@ def ppi_cluster(strata):
         for _, c in unlab:
             papers[c] += 1
     # rounded: 10 equal clusters are 10, not 9.999999999999998
-    effective = round(min(_effective(papers.values()), _effective(judged.values())), 6)
+    judged = _effective(judged.values())
+    effective = round(min(_effective(papers.values()), judged), 6)
+    # the term of ppi_stratified, times the judged papers per judged
+    # cluster (both as effective numbers)
+    per_cluster = 1 / sum(w * w / len(lab) for lab, _, w, _, _, _ in parts) / judged
+    small = per_cluster * sum(w ** 3 * PSEUDO / len(lab) ** 2 for lab, _, w, _, _, _ in parts)
     var, low, high = _cluster_interval(rate, sums, small, effective, 0.0)
     return dict(rate=_clip(rate), raw_rate=rate, clamped=not 0.0 <= rate <= 1.0,
                 ci_low=low, ci_high=high, lam=lam, n=sum(len(p[0]) for p in parts),
@@ -488,19 +510,19 @@ def _pair_means(strata):
     return est, cov
 
 
-def _ratio_interval(top, bottom, v_top, v_bottom, cov):
-    """Fieller 95% interval of top / bottom within 0 and 1: the ratios r
-    with (top - r bottom)^2 <= z^2 var(top - r bottom); 0 to 1 when the
-    bottom is not clearly above 0 and nothing is ruled out."""
+def _ratio_interval(top, bottom, v_top, v_bottom, cov, least=0.0):
+    """Fieller 95% interval of top / bottom within least and 1: the ratios
+    r with (top - r bottom)^2 <= z^2 var(top - r bottom); least to 1 when
+    the bottom is not clearly above 0 and nothing is ruled out."""
     a = bottom * bottom - Z * Z * v_bottom
     b = -2 * (top * bottom - Z * Z * cov)
     c = top * top - Z * Z * v_top
-    ends = [r for r in (0.0, 1.0) if a * r * r + b * r + c <= 0]
+    ends = [r for r in (least, 1.0) if a * r * r + b * r + c <= 0]
     disc = b * b - 4 * a * c
     if a and disc >= 0:
         ends += [r for r in ((-b - math.sqrt(disc)) / (2 * a), (-b + math.sqrt(disc)) / (2 * a))
-                 if 0 <= r <= 1]
-    return (min(ends), max(ends)) if ends else (_clip(top / bottom),) * 2
+                 if least <= r <= 1]
+    return (min(ends), max(ends)) if ends else (max(least, min(1.0, top / bottom)),) * 2
 
 
 def ppi_pair(strata):
@@ -512,7 +534,10 @@ def ppi_pair(strata):
 
     - share_both: normal interval;
     - b_given_a, a_given_b: ratio of two means, Fieller's interval;
-    - phi: delta method on Fisher's z scale.
+    - phi: also a ratio, (both - a b) / sqrt(a (1 - a) b (1 - b)), so
+      Fieller's interval within -1 and 1, with the delta method for the
+      variances of its two parts. (Fisher's z scale divides by 1 -
+      phi^2: near 1 its interval becomes -1 to 1.)
 
     Nothing is assumed about the tool's errors on the two items being
     independent (Rogan-Gladen's corrected_pair does). The point estimates
@@ -545,13 +570,14 @@ def ppi_pair(strata):
             put(name, None, None, None)
     if 0 < a < 1 and 0 < b < 1:
         d = math.sqrt(a * (1 - a) * b * (1 - b))
-        phi = (both - a * b) / d
-        grad = [-b / d - phi * (1 - 2 * a) / (2 * a * (1 - a)),
-                -a / d - phi * (1 - 2 * b) / (2 * b * (1 - b)), 1 / d]
-        var = sum(grad[j] * grad[k] * v[j][k] for j in range(3) for k in range(3))
-        inner = min(0.999, max(-0.999, phi))      # Fisher's z of 1 is infinite
-        half = Z * math.sqrt(max(0.0, var)) / (1 - inner * inner)
-        put("phi", phi, math.tanh(math.atanh(inner) - half), math.tanh(math.atanh(inner) + half))
+        # the gradients of both - a b and of d by (a, b, both)
+        top = [-b, -a, 1.0]
+        bottom = [(1 - 2 * a) * b * (1 - b) / (2 * d), (1 - 2 * b) * a * (1 - a) / (2 * d), 0.0]
+
+        def cov(g, h):
+            return sum(g[j] * h[k] * v[j][k] for j in range(3) for k in range(3))
+        put("phi", (both - a * b) / d, *_ratio_interval(
+            raw[2] - a * b, d, cov(top, top), cov(bottom, bottom), cov(top, bottom), -1.0))
     else:
         put("phi", None, None, None)
     return out

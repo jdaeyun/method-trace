@@ -76,7 +76,7 @@ def read_links(path):
     before / after (text around it on its lines), name (of the
     destination, or ""), dest_page (from 1) and dest_x / dest_y (None
     when the destination gives no point); lines: page_lines of each
-    page (pdf_layout.Line), for resolve_targets. path: a file or an
+    page (pdf_lines.Line), for resolve_targets. path: a file or an
     open pdf_doc.PdfDoc (whose lines are then not read again)."""
     import pypdfium2.raw as raw
     with opened(path) as doc:

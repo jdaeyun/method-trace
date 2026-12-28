@@ -13,7 +13,8 @@ from pdf_links import (_agrees_with_entry, link_numbers, name_number, place_link
                        read_links, resolve_targets)
 from pdf_doc import PdfDoc, opened  # noqa: E402
 from pdf_quality import text_quality  # noqa: E402
-from pdf_text import extract_sentences, outline_titles, read_pages_and_floats  # noqa: E402
+from pdf_headings import outline_titles  # noqa: E402
+from pdf_text import extract_sentences, read_pages_and_floats  # noqa: E402
 from run import run  # noqa: E402
 
 checks = []
@@ -169,7 +170,7 @@ check("place_links: offset and label span the citation, brackets included",
 
 # Numbered references whose destination names carry other numbers (an
 # id one or two off): the entries at the points are used instead
-from pdf_layout import Line  # noqa: E402
+from pdf_lines import Line  # noqa: E402
 
 
 def ref_line(text, y):
@@ -187,7 +188,7 @@ check("numbered list, names off by two: the entries at the points",
 
 # the text in a link's box: the characters whose middle is in it
 from types import SimpleNamespace  # noqa: E402
-from pdf_layout import Line  # noqa: E402
+from pdf_lines import Line  # noqa: E402
 from pdf_links import _text_in  # noqa: E402
 
 

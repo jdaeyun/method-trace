@@ -1,9 +1,9 @@
 """One open PDF shared by the readers of a paper.
 
-pdf_layout.read_layout, pdf_text.outline_titles, pdf_links.read_links and
+pdf_layout.read_layout, pdf_headings.outline_titles, pdf_links.read_links and
 pdf_quality.text_quality each take a path or a PdfDoc. Given a path, a
 reader opens the file and closes it again; given a PdfDoc, it uses the
-document's pages, text pages and lines (pdf_layout.page_lines), which
+document's pages, text pages and lines (pdf_lines.page_lines), which
 are read once and kept. pdf_text.extract_sentences opens one PdfDoc for
 the whole paper, so the lines of each page are read once, not again for
 the links, and the text checks come from the same text pages.
@@ -219,7 +219,7 @@ class PdfDoc:
         codes = chars.codes
         unread = chars.unmapped | ({k for k, code in enumerate(codes) if code == 0} if 0 in codes else set())
         return self._joined or any(97 <= code <= 122 for k in unread if k not in signs
-                                   for code in codes[max(k - 1, 0):k + 2:2])
+                                   for code in (*codes[max(k - 1, 0):k], *codes[k + 1:k + 2]))
 
     def _font_tables(self, n, joined=False):
         import pypdf
@@ -235,13 +235,13 @@ class PdfDoc:
             return {}
 
     def lines(self, n):
-        """pdf_layout.page_lines of page n. The Line objects are shared:
+        """pdf_lines.page_lines of page n. The Line objects are shared:
         readers must not change them."""
         if n not in self._lines:
             try:
-                from .pdf_layout import hidden_chars, page_lines
+                from .pdf_lines import hidden_chars, page_lines
             except ImportError:
-                from pdf_layout import hidden_chars, page_lines
+                from pdf_lines import hidden_chars, page_lines
             chars = self.chars(n)
             self._lines[n] = page_lines(chars, self.tagged, self.signs(n), hidden_chars(self.page(n), chars))
         return self._lines[n]

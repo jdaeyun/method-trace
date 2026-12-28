@@ -16,7 +16,7 @@ the corpus scripts write store such text as text, not as a formula.
   sentences). Only hits in `include_parts` are written; `--all-parts` keeps all.
 - `src/batch.py`: many papers (files or folders); `_Reader.read` reads
   and judges one paper, `batch` writes. With `--jobs N` the reading is
-  done by N processes (`_in_parallel`; started with "spawn" on every
+  done by N processes (`in_parallel`; started with "spawn" on every
   system, each reads the profile itself), and the results are written by
   the main process in the order of the papers, so the files are the same
   as with one. Output: OUT/hits/*.csv,
@@ -35,7 +35,10 @@ the corpus scripts write store such text as text, not as a formula.
   refused, also when only the case differs; a file named twice is read
   once. An output folder with hits files of other papers is refused;
   --accuracy with --all-parts is refused. An error in one paper is
-  written in papers.csv and the batch goes on (`--stop-on-error` to stop). The profile is read once
+  written in papers.csv and the batch goes on (`--stop-on-error` to stop). An error in
+  reading a table alone does not lose the paper: it is read, with reading = note and
+  "an error of the tool in reading tables (TypeError on page 4)", also an XML file
+  (without the page) and whether the profile uses tables or not. The profile is read once
   (run.run takes a loaded profile).
   `--supplements FOLDER` (an
   item reported only in a supplement is reported = no, and supplement
@@ -108,7 +111,16 @@ the corpus scripts write store such text as text, not as a formula.
   word with each letter moved 3 on ("wkh", "ri") are 10% or more of
   the common words (a font whose codes are off: no odd character, no
   Unicode error). The profiles' rules are written for English papers.
-  No check-set PDF has either reason. reading_lost_signs counts the
+  No check-set PDF has either reason. reading_lost_letters looks at the
+  lines as they were read, after repairs, for a font that gives joined
+  letters as another sign or as none: "(is", ",e" for "This", "The"
+  (`TH_WORDS`), and "signi cant", "di!erent" for words with fi, ff, fl or
+  ffi (`LIGATURE_WORDS`). It is the share of these words that lost their
+  letters, the larger of the two kinds, and 0 with fewer than five
+  (`MIN_LOST_WORDS`). Over 0.2 (`MAX_LOST_LETTERS`) the reason is "garbled
+  text (letters lost ...)", if the paper is in English. The characters of
+  such a text are ordinary ones, so no other check sees them.
+  reading_lost_signs counts the
   characters without a usable Unicode value right before a number: a
   minus, plus-minus or "at least" sign from a font that does not say
   which sign it is, so that "-0.67" is read as "0.67" (signs read from
@@ -173,11 +185,13 @@ the corpus scripts write store such text as text, not as a formula.
   `find_papers`, `paper_ids`, `in_parallel`, `quality` and `reading_error`
   from batch.py. No record is judged or changed: a section
   starts at a heading record, or where part or section changes without one
-  (`_sections`). `_floats` sorts the records of `tables_figures`: the
+  (`_sections`). `_floats` sorts the records of `tables_figures` by `float`,
+  the number that both readers give each table and figure (labels can be
+  missing, or the same for the parts of a continued table): the
   sentences of a table that are not in its label or caption are its notes, as
   are the cells with the role `note` (PDF); a
-  caption without cells is a table when its label begins with "tab"
-  (`TABLE_LABEL`), else a figure.
+  caption without cells is a table when its label is one of a table ("Table 1",
+  "eTable 1", "Extended Data Table 1"; `TABLE_LABEL`), else a figure.
 - Sentence ids count through the running text of the whole paper before
   `--parts` is applied, so they are the same in every output of one version.
 - Nothing is left empty without a word: a paper without a Methods part has
@@ -232,7 +246,7 @@ the corpus scripts write store such text as text, not as a formula.
   table's papers; `src/ppi.py`): rates_ppi.csv, PPI++ (Angelopoulos, Duchi and Zrnic 2026) per
   item and group: rate = lambda x mean of the tool over the papers not
   judged + mean of (reference - lambda x tool) over the judged ones; lambda
-  = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and 1 (`_limit`)
+  = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and `_limit` (1 for 0 / 1 values, 1 / (largest - smallest) for scores)
   (lambda 0 = the sample's own rate); normal 95% interval from
   lambda^2 var/N + var(reference - lambda tool)/n + 2/n^2 (with one
   unjudged paper, var of all the tool's values), kept within 0 and 1;
@@ -249,8 +263,12 @@ the corpus scripts write store such text as text, not as a formula.
   0 / 1 values and an accurate tool, none or a few of the judged papers
   show a disagreement, and the plain variance is then 0 or far too
   small; the same happens when none, or all, of them have the item. It
-  is added always, to the sample's own variance too, so there are no
-  special cases. It replaces a floor
+  is added always, so there are no
+  special cases. The sample alone (sample_rate) has the Wilson interval;
+  `gain` = (its width / the PPI++ width)^2 (`_gain`), empty when the PPI++
+  interval has no width, and the note says when it is below 1. With
+  `--strata` the sample alone has the normal interval with the same term,
+  since Wilson's is for one sample. The term replaces a floor
   of 1/n^2 for no disagreement and the Wilson interval for a one-valued
   sample, which left the interval too short with one to a few
   disagreements in a large corpus. Formula and simulation:
@@ -274,7 +292,9 @@ the corpus scripts write store such text as text, not as a formula.
   added up within its cluster (`sums`), and the variance is the sum of
   their squares; `ppi_cluster_difference` subtracts the two groups' sums
   cluster by cluster first. `_cluster_interval` has what is ours:
-  G / (G - 1), 2/n^2 and the t quantile of the effective number of
+  G / (G - 1), the small-sample term 2 / (n x effective number of judged
+  clusters), which is 2/n^2 when every judged paper has its own cluster,
+  and the t quantile of the effective number of
   clusters less 1 (`_t_quantile`, a series, so that no package is
   needed). Fewer than MIN_CLUSTERS (10) effective clusters: no interval;
   fewer than FEW_CLUSTERS (50): a warning in the note (`cluster_note`). A paper with
@@ -304,8 +324,9 @@ the corpus scripts write store such text as text, not as a formula.
   `ppi.ppi_pair`; per group in cooccurrence_by_ppi.csv; heat maps
   cooccurrence_ppi.svg and cooccurrence_phi_ppi.svg, drawn from the
   same `heatmap_svg` through `with_ppi`): share of both, conditional
-  shares (Fieller) and phi (delta method, Fisher's z) from three PPI++
-  means and their covariance; no independence of errors assumed. A paper
+  shares and phi (Fieller intervals, `_ratio_interval`; for phi the ratio
+  (both - a b) / sqrt(a (1 - a) b (1 - b)) with the delta method, within
+  -1 and 1) from three PPI++ means and their covariance; no independence of errors assumed. A paper
   counts as judged only with both reference values.
   cooccurrence.csv does not use `--known`: the pairs
   of papers in `--known` are corrected like the others, and the note of each corrected pair

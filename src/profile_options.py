@@ -13,12 +13,12 @@ TABLE_TEXT = ("rows", "cells")
 
 # PDF reading options a profile can set (`pdf_reading`, true or false).
 # On by default (PDF_READING_ON): captionless_tables (tables without a
-# caption on their page, found by their rules; pdf_layout.ruled_tables;
+# caption on their page, found by their rules; pdf_tables.ruled_tables;
 # without it only the continued part of a table at the top of a page) and
 # heading_numbers (numbered headings chosen for the whole paper;
-# pdf_text.numbered_chain). Off by default:
+# pdf_headings.numbered_chain). Off by default:
 # reading_order (running text in XY-cut order; pdf_layout.xy_order),
-# superscripts (raised digits as superscript digits; pdf_layout.superscript_text),
+# superscripts (raised digits as superscript digits; pdf_lines.superscript_text),
 # link_citations (citations from the PDF's internal links; pdf_links)
 PDF_READING = ("captionless_tables", "heading_numbers", "reading_order", "superscripts",
                "link_citations")

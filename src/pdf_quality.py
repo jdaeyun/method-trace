@@ -31,6 +31,12 @@ were set on made-up PDFs and on the spread of the check sets.
   moved SHIFT places on ("wkh" for "the", "ri" for "of"), per common
   English word: a font whose codes are off by a few letters gives text
   that has no odd characters and no Unicode error, but cannot be read.
+- lost_letters: share of some common words that have lost their first
+  letters ("(is" or ",is" for "This") or the joined letters inside them
+  ("signi cant" for "significant"), counted for each kind apart (the
+  larger share): a font that gives "Th" or "fi" as another character, or
+  as none. The text looks normal to the checks above. Unlike them it is
+  taken from the lines as they were read, after repairs.
 - chars_per_page: visible characters per page; very few means little
   text was read.
 - tables / tables_failed: tables found by layout, and those whose grid
@@ -42,14 +48,17 @@ were set on made-up PDFs and on the spread of the check sets.
 import ctypes
 import re
 import unicodedata
+import warnings
 from collections import Counter
 
 if __package__:
     from .pdf_doc import ALL_FORMS, opened, page_objects
     from .pdf_signs import GLYPH_CHARS
+    from .sentences import spell_ligatures
 else:
     from pdf_doc import ALL_FORMS, opened, page_objects
     from pdf_signs import GLYPH_CHARS
+    from sentences import spell_ligatures
 
 MIN_PAGE_CHARS = 200     # a page with fewer visible characters has almost no text
 IMAGE_SHARE = 0.5        # a picture over this share of the page
@@ -65,11 +74,33 @@ MAX_SHIFTED = 0.1        # more shifted words per common word: garbled
 WORD = re.compile(r"[^\W\d_]+")
 SIGNED = re.compile(r"\s?\.?\d")
 MIN_LOST_SIGNS = 5       # this many unreadable signs before numbers: values are not reliable
+# "This", "The" ... after their "Th" was read as one sign; words with their
+# "fi", "ff", "fl" or "ffi" read as a sign or a space, or left out
+TH_WORDS = "e|is|ese|ere|us|ey|eir|erefore"
+LIGATURE_WORDS = dict(
+    fi="significant significantly findings specific identified defined confidence scientific classified modified",
+    ff="different difference differences", fl="influence", ffi="sufficient coefficient")
+
+
+def _without(word, letters):
+    before, after = word.split(letters, 1)
+    return rf"{before}(?:[^\w\s]| )?{after}"
+
+
+# (the words as they are, the words that lost letters)
+LOST_LETTERS = [
+    (re.compile(rf"(?<!\S)Th(?:{TH_WORDS})(?= [a-z])"), re.compile(rf"(?<!\S)[^\w\s](?:{TH_WORDS})(?= [a-z])")),
+    (re.compile(rf"\b(?:{'|'.join(LIGATURE_WORDS.values()).replace(' ', '|')})\b"),
+     re.compile(r"(?<![^\W\d_])(?:" + "|".join(
+         _without(w, letters) for letters, words in LIGATURE_WORDS.items() for w in words.split())
+         + r")(?![^\W\d_])"))]
+MIN_LOST_WORDS = 5       # fewer such words say nothing
+MAX_LOST_LETTERS = 0.2   # a larger share: garbled
 MIN_CHARS_PER_PAGE = 300
 MIN_TABLES, TABLES_FAILED_SHARE = 2, 0.5
 READING_COLUMNS = ["reading", "reading_notes"] + [f"reading_{name}" for name in (
     "odd_chars", "unmapped_chars", "image_pages", "chars_per_page", "english_words", "shifted_words",
-    "lost_signs", "tables", "tables_failed", "tables_doubtful", "tagged")]
+    "lost_letters", "lost_signs", "tables", "tables_failed", "tables_doubtful", "tagged")]
 # BREAK (U+FFFE, a line-end hyphen in pdfium's text) and 0x02 (the same in
 # its character list) are not odd
 NOT_ODD = {"\ufffe", "\x02"}
@@ -84,7 +115,7 @@ def _odd(ch):
 
 def text_quality(path):
     """The text-layer numbers of a PDF: pages, chars, odd_chars,
-    unmapped_chars, image_pages, english_words, shifted_words (shares),
+    unmapped_chars, image_pages, english_words, shifted_words, lost_letters (shares),
     words and chars_per_page. path: a file or an open pdf_doc.PdfDoc."""
     import pypdfium2.raw as raw
     odd_chars = _OddChars()
@@ -119,9 +150,18 @@ def text_quality(path):
                     shifted_words=shifted / common if common else float(shifted > 0),
                     odd_chars=odd / chars if chars else 0.0,
                     unmapped_chars=unmapped / counted if counted else 0.0,
+                    lost_letters=_lost_letters(
+                        " ".join(ln.text for n in range(pages) for ln in doc.lines(n))),
                     lost_signs=lost,
                     image_pages=image_pages / pages if pages else 0.0,
                     chars_per_page=chars / pages if pages else 0.0)
+
+
+def _lost_letters(text):
+    """The larger of the two shares of LOST_LETTERS in the text of a paper."""
+    text = spell_ligatures(text)
+    lost = [(len(gone.findall(text)), len(whole.findall(text))) for whole, gone in LOST_LETTERS]
+    return max(n / (n + good) if n >= MIN_LOST_WORDS else 0.0 for n, good in lost)
 
 
 class _OddChars(dict):
@@ -185,6 +225,22 @@ def table_quality(tables):
     return len(tables), failed
 
 
+def table_error_note(errors):
+    """The note on errors of the tool in reading tables ([(page, error)]; page ""
+    for XML), or ""."""
+    where = Counter(type(e).__name__ + (f" on page {page}" if page else "") for page, e in errors)
+    return ("an error of the tool in reading tables (" + ", ".join(where) + "): please report it"
+            if errors else "")
+
+
+def report_table_errors(errors, path, quality):
+    """Put the errors into the dict quality, or warn when there is none."""
+    if quality is not None:
+        quality["table_errors"] = errors
+    else:
+        warnings.warn(f"{getattr(path, 'path', path)}: {table_error_note(errors)}", stacklevel=3)
+
+
 def reading_notes(text, tables=0, failed=0, use_tables=False, doubtful=0):
     """Reasons to doubt the reading of a PDF (a list; empty if none). Tables that
     were not rebuilt, and signs lost before numbers, are a reason only
@@ -205,6 +261,9 @@ def reading_notes(text, tables=0, failed=0, use_tables=False, doubtful=0):
                        "characters)")
     if text["unmapped_chars"] > LIMITS["unmapped_chars"]:
         reasons.append(f"characters without a Unicode map ({text['unmapped_chars']:.1%})")
+    if text.get("lost_letters", 0) > MAX_LOST_LETTERS and text.get("english_words", 0) >= MIN_ENGLISH:
+        reasons.append(f"garbled text (letters lost in {text['lost_letters']:.0%} of some common "
+                       "words, such as the Th of This or the fi of significant)")
     if text.get("words", 0) >= MIN_WORDS:
         if text["shifted_words"] >= MAX_SHIFTED:
             reasons.append(f"garbled text (letters shifted: {text['shifted_words']:.0%} "
@@ -236,6 +295,7 @@ def reading_row(path, tables=(), use_tables=False, text=None):
                 reading_chars_per_page=f"{text['chars_per_page']:.0f}",
                 reading_english_words=f"{text.get('english_words', 0.0):.3f}",
                 reading_shifted_words=f"{text.get('shifted_words', 0.0):.3f}",
+                reading_lost_letters=f"{text.get('lost_letters', 0.0):.3f}",
                 reading_lost_signs=text.get("lost_signs", 0),
                 reading_tables=n, reading_tables_failed=failed, reading_tables_doubtful=doubtful,
                 reading_tagged="yes" if text.get("tagged") else "no")

@@ -20,6 +20,9 @@ The largest changes since 0.4.0, with what to change in your own work:
   `reading_...`. Change scripts that read the old names.
 - `methodtrace map` now stops with a message at values that it left out
   without one before.
+- `methodtrace map --reference`: intervals of phi near 1 or -1 and those of
+  `--cluster` with few journals were wrong and are corrected, and `gain`
+  compares with the Wilson interval of the judged papers. Make such maps again.
 - Text and tables of PDFs are read by more rules, and boxes of XML files are
   read in full. Sections, parts, column headings, row labels and the rows of
   `tables.csv` can differ from 0.4.0. Read the papers of one study with one
@@ -50,8 +53,24 @@ All changes:
   `match`, which no rule looks for, so that a judged sample can correct the
   answers of another tool on them.
 
+- papers.csv has a new column `reading_lost_letters`, and `reading` is `note`
+  when a PDF's font gives joined letters as another sign or as none ("(is" for
+  "This", "signi cant" for "significant"). Such a text looks normal to the
+  other checks and was "ok" before. (December 2026)
+
 ### Changed
 
+- An error of the tool in reading a table no longer loses the whole paper. The
+  paper is read, the table has no cells and says so in `table_check`, and
+  papers.csv has a note that names the error. `--stop-on-error` stops at it.
+  (December 2026)
+- For those who import the code: the modules `pdf_text`, `pdf_layout` and
+  `table_grid` were split. Sentences are now in `sentences`, headings and parts
+  in `pdf_headings`, `pdf_front` and `pdf_sections`, lines and tables of a page
+  in `pdf_lines`, `pdf_captions`, `pdf_tables` and `pdf_tags`, and the parts of a
+  table in `table_columns`, `table_rows` and `table_heads`.
+  `extract_sentences` and `read_layout` are where they were. The results are the
+  same. (December 2026)
 - `methodtrace map` says in its help, messages and the README that any CSV with
   `paper_id` and one column per item will do. 1.0 and 0.0 are read as 1 and 0,
   NA and nan as empty. A value that is not a number from 0 to 1 in an item
@@ -127,6 +146,43 @@ All changes:
 
 ### Fixed
 
+- `methodtrace map --reference`, co-occurrence: the interval of a phi near 1 or
+  -1 could be -1 to 1, or miss the true value. For two items that always come
+  together (rates 0.3, 200 judged papers) it is now 0.95 to 1. All intervals of
+  phi change a little: they are Fieller's instead of the normal one on Fisher's
+  scale. (December 2026; formula and simulation: docs/statistics.md)
+- `methodtrace map --cluster`: the interval was too narrow for items that none
+  or only a few of the judged papers have, or on which the tool rarely errs,
+  when the papers come from few journals. With 20 judged papers from each of 12
+  journals and none with the item, it ended at 1.3%; now at 5.8%. The
+  small-sample term counts judged journals and papers, 2 / (n x G), instead of
+  papers alone, 2/n^2. With a journal for every paper nothing changes.
+  (December 2026; the term was chosen with simulations, docs/statistics.md)
+- `methodtrace map --reference`: the interval of the judged papers alone
+  (`sample_ci_low`, `sample_ci_high`) is Wilson's, the one you would use without
+  a tool, and `gain` compares with it. Before, it had the small-sample term of
+  PPI++ and was wider than needed with few judged papers, so `gain` made PPI++
+  look better than it is. `gain` can now be below 1, and the note says so. With
+  `--strata` it is as before. The PPI++ rates and intervals (`ppi_` columns) are
+  unchanged. docs/ppi_coverage.md is computed again. (December 2026)
+- PDFs: a paper with a tagged table of which one row alone lies on the page
+  could not be read ("unsupported operand type(s) for +: 'NoneType' and
+  'int'").
+- `methodtrace parse`: the notes of a table went to another one or were lost
+  when a table has no label or the parts of a continued table have the same
+  one, and the caption of a table without a label was given as a figure. A table
+  printed as a figure is among the tables also as "eTable 1", "S1 Table" or
+  "Extended Data Table 1". With `--jobs`, a run that is stopped ends its
+  processes at once.
+- PDFs: a sign that a font does not name is read by its shape also when an
+  earlier page has it in turned text; a font's table of characters is read right
+  when it has codes for several characters ("ffi") or lists; joined letters are
+  also looked for when the first character of a page was not read.
+- PDFs: the first heading after keywords at the top of a column is found.
+- `methodtrace map --strict --by COLUMN` refuses a column of scores as a group,
+  as without `--strict`. `cluster_lambda` is 0 when the scores do not differ
+  within the strata.
+- `methodtrace compare --reference-table` leaves out retired items.
 - PDFs: in fonts without Unicode values, "n = 45" could be read as "n  45" or
   "n=45". The sign and the spaces beside it now stay.
 - XML files: boxes among the floats at the end of the file (`floats-group`)
@@ -175,7 +231,8 @@ All changes:
 ### Documentation
 
 - docs/pdf_vs_xml.md and docs/pdf_tools.md give the results of this release
-  on the same papers, with those of 0.3.0 and 0.4.0 beside them. The advice on
+  on the same papers; docs/pdf_vs_xml.md has those of 0.4.0 and 0.3.0 beside
+  them. The advice on
   which tool suits which work follows the new results: Docling is no longer
   named as the choice when tables matter most.
 

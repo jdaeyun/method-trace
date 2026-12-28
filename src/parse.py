@@ -38,6 +38,7 @@ The output is the paper's text: whether it may be shared, or sent to a
 service outside, depends on the licence of each paper.
 """
 import argparse
+import contextlib
 import csv
 import json
 import re
@@ -66,7 +67,8 @@ FORMATS = {".json": "json", ".md": "md", ".markdown": "md"}
 CELL_KEYS = ["row", "col", "row_span", "col_span", "role", "header", "row_label", "text"]
 PAPER_COLUMNS = ["paper_id", "file", "output", "input_type", "methods_found", "sentences",
                  "tables", "reading", "reading_notes", "error", "file_sha256", "tool_version"]
-TABLE_LABEL = re.compile(r"\W*(supplement\w*\s+)?tab", re.I)
+TABLE_LABEL = re.compile(r"\W*((supplement\w*|extended data|additional|appendix|s\d+)\s+)*e?-?tab",
+                         re.I)
 
 
 def _words(text):
@@ -95,22 +97,25 @@ def _sections(records):
 
 def _floats(records, tables):
     """(tables, figures) from the reader's tables and the records of the
-    part tables_figures: captions, notes, and the text of the others."""
-    texts, pages, rows = {}, {}, {}
+    part tables_figures: captions, notes, and the text of the others.
+    They belong together by the readers' number (float), not by the label:
+    the parts of a continued table share one, and a table may have none."""
+    texts, labels, pages, rows = {}, {}, {}, {}
     for x in records:
         label = x["table"] if x.get("in_table") else x["section"]
-        texts.setdefault(label, [])
-        pages.setdefault(label, _page(x))
+        key = x.get("float", label)
+        texts.setdefault(key, [])
+        labels.setdefault(key, label)
+        pages.setdefault(key, _page(x))
         if x.get("in_table"):
-            rows.setdefault(label, []).append(x["sentence"])
+            rows.setdefault(key, []).append(x["sentence"])
         elif _words(x["sentence"]) != _words(label):
-            texts[label].append(x["sentence"])
+            texts[key].append(x["sentence"])
     out, figures = [], []
     for t in tables:
-        # the sentences next to the cells are the caption and the notes;
-        # the parts of a continued table may share a label
+        # the sentences next to the cells are the caption and the notes
         known = _words(t["table"] + " " + t["caption"])
-        notes = [s for s in texts.pop(t["table"], []) if _words(s) not in known]
+        notes = [s for s in texts.pop(t.get("float", t["table"]), []) if _words(s) not in known]
         # a PDF's notes under the table come with the cells
         notes += [c["text"] for c in t["cells"] if c["role"] == "note"
                   and _words(c["text"]) not in _words(" ".join(notes))]
@@ -119,13 +124,14 @@ def _floats(records, tables):
                         notes=" ".join(notes),
                         check=t.get("check") or ("" if cells else "no cells"),
                         cells=[{k: c[k] for k in CELL_KEYS} for c in cells]))
-    for label, sentences in texts.items():
-        if label in rows or TABLE_LABEL.match(label):
+    for key, sentences in texts.items():
+        label = labels[key]
+        if key in rows or TABLE_LABEL.match(label):
             # a table without cells (a picture): its text, if any, as notes
-            out.append(dict(label=label, page=pages[label], caption=" ".join(sentences),
-                            notes=" ".join(rows.get(label, [])), check="no cells", cells=[]))
+            out.append(dict(label=label, page=pages[key], caption=" ".join(sentences),
+                            notes=" ".join(rows.get(key, [])), check="no cells", cells=[]))
         else:
-            figures.append(dict(label=label, page=pages[label], caption=" ".join(sentences)))
+            figures.append(dict(label=label, page=pages[key], caption=" ".join(sentences)))
     return ([dict(id=f"t{k}", **t) for k, t in enumerate(out, 1)],
             [dict(id=f"f{k}", **f) for k, f in enumerate(figures, 1)])
 
@@ -261,10 +267,12 @@ def parse_papers(papers, out, form="json", parts=None, jobs=1, log=print):
     results = (in_parallel(jobs, work, papers, ids) if jobs > 1 and len(papers) > 1
                else (work(p, ids[p]) for p in papers))
     rows = []
-    for n, row in enumerate(results, 1):
-        rows.append(row)
-        if log and (n % 25 == 0 or n == len(papers)):
-            log(f"{n}/{len(papers)} papers")
+    # closed at once when the run stops, so that no process goes on
+    with contextlib.closing(results):
+        for n, row in enumerate(results, 1):
+            rows.append(row)
+            if log and (n % 25 == 0 or n == len(papers)):
+                log(f"{n}/{len(papers)} papers")
     with open(out / "papers.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=PAPER_COLUMNS)
         w.writeheader()

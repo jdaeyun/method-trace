@@ -90,7 +90,7 @@ commentaries, books): their parts are guessed badly.
 ## How it reads a PDF
 
 A PDF stores characters and their places on the page; most do not say what
-is a heading, a paragraph or a table. MethodTrace works this out in steps,
+is a heading, running text or a table. MethodTrace works this out in steps,
 by rules only (no machine learning):
 
 1. **Characters.** pdfium gives each character with its position, size and
@@ -398,7 +398,8 @@ The output folder gets:
   goes on). For PDFs it also has columns on the reading: `reading`
   (ok / note), `reading_notes` (what was noted), and the numbers behind
   them (share of private-use or control characters, share of
-  characters without a Unicode map, share
+  characters without a Unicode map, share of common words that lost
+  joined letters such as "Th" or "fi", share
   of pages that are pictures without text, characters per page, signs
   before numbers that could not be read, tables
   found, tables whose grid could not be rebuilt, and doubtful tables:
@@ -482,7 +483,7 @@ The output folder gets:
   (docs/pdf_vs_xml.md): 99% of the tables were found; of the XML body
   cells in them, 96% have a PDF cell with the same text and 84% also have
   the same column heading and row label. A few papers lose signs (minus,
-  plus-minus, less than) in their table cells; check values taken from a
+  less than) in their table cells; check values taken from a
   PDF against the PDF. Tables whose text is a picture are not read.
 
   How tables are matched is set in the profile with `table_text`.
@@ -720,8 +721,9 @@ person's answers for a random sample of them:
 
 An empty cell means no answer: the paper is left out for that item. In
 place of 1 / 0 a column may hold scores from 0 to 1, such as an LLM's
-probability of "yes" or the share of "yes" in five runs; `--reference` then
-often gives narrower intervals than with 1 / 0. The person's values stay
+probability of "yes" or the share of "yes" in five runs; with `--reference`
+the intervals are then often a little narrower than with 1 / 0 (3 to 5% in
+simulations). The person's values stay
 1 / 0. More on this, and the conditions:
 [docs/parsed_papers.md](https://github.com/jdaeyun/method-trace/blob/main/docs/parsed_papers.md).
 

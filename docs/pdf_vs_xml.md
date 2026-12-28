@@ -108,7 +108,8 @@ the XML; for Methods, 95% are Methods, 2% are not in the XML and
 | grid_right | tables whose grid is right (below) | 84.5 (82.6 to 86.3) |
 
 Pooled over cells, or over tables for the first and last line. In all,
-4626 of 4664 tables were found; 2% of the XML cells in them are inside a
+4626 of 4688 tables were found (98.7%; the shares in the table weight the
+papers, see above); 2% of the XML cells in them are inside a
 larger PDF cell (cells or rows joined), and 4% of the PDF body cells are
 no XML cell of that table.
 

@@ -12,6 +12,7 @@ and those of a font with FEW_LETTERS different letters or fewer in the paper
 dash it is.
 """
 import ctypes
+import itertools
 import re
 import unicodedata
 
@@ -360,7 +361,8 @@ class SignShapes:
         found = dropped_equals(pen, signs)
         for (font, name, code, unread), ks in groups.items():
             seen = self.seen.setdefault((font, code, unread), [])
-            for k in ks[:2 - len(seen)]:
+            # a turned character cannot be drawn, which says nothing about its sign
+            for k in itertools.islice((k for k in ks if pen.place(k)), 2 - len(seen)):
                 seen.append(self.sign_of(pen, k, name, unread))
             if unread:
                 if len(set(seen)) == 1 and seen[0]:

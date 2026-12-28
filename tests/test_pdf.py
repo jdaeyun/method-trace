@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 from make_pdf import make_pdf  # noqa: E402
-from pdf_text import Vocabulary, extract_sentences, split_sentences  # noqa: E402
+from pdf_text import extract_sentences  # noqa: E402
+from sentences import Vocabulary, split_sentences  # noqa: E402
 from run import run  # noqa: E402
 
 PAGES = [
@@ -286,7 +287,8 @@ check("no Methods heading anywhere: text before Results stays unknown",
       found[1].get("Two reviewers screened all records independently.") == "unknown", found[1])
 
 # v0.38: letter-spaced headings, "2 Methods", brackets with "Ltd."
-from pdf_text import common_part, is_heading, numbered_heading, unspace_heading  # noqa: E402
+from pdf_headings import is_heading, numbered_heading  # noqa: E402
+from section_names import common_part, unspace_heading  # noqa: E402
 check("letter-spaced heading joined", unspace_heading("A B S T R A C T") == "ABSTRACT"
       and common_part("R E S U L T S") == "results")
 check("'Results and findings' starts the results (stress test)",
@@ -299,7 +301,7 @@ check("no split inside brackets after 'Ltd.'",
       == ["Coded in NVivo (QSR International Pty Ltd. Version 12).", "Two authors met."])
 
 # 0.1.0 (external review, December 2026)
-from pdf_text import section_part  # noqa: E402
+from pdf_sections import section_part  # noqa: E402
 check("numbered question is not a heading", numbered_heading("2. What helps people stay?", 1) is None)
 check("numbered common heading after a long list resets the count",
       numbered_heading("3 | RESULTS", 7) == ([3], "RESULTS"))
@@ -313,7 +315,7 @@ check("methods-like subheading in an 'other' section starts methods (as in XML)"
 check("Summary inside the Methods stays in the Methods",
       section_part("Summary", "methods", None) == "methods"
       and section_part("Summary", "unknown", None) == "abstract")
-from pdf_text import join_heading_lines  # noqa: E402
+from pdf_headings import join_heading_lines  # noqa: E402
 H = {"key": ("Bold", 10.0), "styled": True}
 joined, _ = join_heading_lines([(2, "2.1 | SEARCH STRATEGY AND"), (2, "SUMMARY"),
                                 (2, "We searched three databases for papers.")],
@@ -546,7 +548,7 @@ check("labels of a structured abstract set as headings stay in the abstract",
       [(r["page"], r["part"], r["section"], r["sentence"][:30]) for r in arows])
 
 # An abstract without an "Abstract" heading: labels in the text on page 1
-from pdf_text import mark_unheaded_abstract  # noqa: E402
+from pdf_front import mark_unheaded_abstract  # noqa: E402
 ab = [dict(page=1, part="unknown", is_heading=False, sentence=t) for t in (
     "A Review of Reviews", "Background.", "Many patients wait too long.", "Methods.",
     "We searched five databases.", "Results.", "We found ten studies.", "Conclusions.",
@@ -569,7 +571,7 @@ mark_unheaded_abstract(bmj)
 check("a structured abstract label such as Setting: does not end the abstract",
       [r["part"] for r in bmj] == ["unknown"] + ["abstract"] * 6, [r["part"] for r in bmj])
 
-from pdf_text import outline_heading, outline_key  # noqa: E402
+from pdf_headings import outline_heading, outline_key  # noqa: E402
 outline = {outline_key("Methods/design"): {2}, outline_key("Data synthesis"): set()}
 check("a line named in the PDF outline on its page is a heading",
       outline_heading("Methods/design", 2, outline))
@@ -582,7 +584,8 @@ check("a numbered line: with its number or without it",
       and not outline_heading("2.1 Data analysis", 5, outline))
 
 # Numbered headings chosen for the whole paper (pdf_reading.heading_numbers)
-from pdf_text import chain_step, extract_sentences  # noqa: E402
+from pdf_headings import chain_step  # noqa: E402
+from pdf_text import extract_sentences  # noqa: E402
 
 check("chain: 2 after 1.3, 2.2 after 2.1.4, 3.4.1 after 3.3 skips one",
       (chain_step([1, 3], [2]), chain_step([2, 1, 4], [2, 2]), chain_step([3, 3], [3, 4, 1]))
@@ -726,7 +729,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # The part-heading style: the labels of a structured abstract (four parts,
 # all on page 1, one style) must not win over the part headings set in
 # another style on several pages (review 8)
-from pdf_text import part_heading_lines  # noqa: E402
+from pdf_headings import part_heading_lines  # noqa: E402
 LABEL, HEAD, BODY = ("Sans-Bold", 9.0), ("Serif-Bold", 12.0), ("Serif", 10.0)
 lines = [(1, "Background", LABEL), (1, "Some text.", BODY), (1, "Methods", LABEL),
          (1, "Results", LABEL), (1, "Conclusions", LABEL), (2, "Introduction", HEAD),
@@ -742,7 +745,8 @@ check("part-heading style: none when every candidate is on one page",
 
 # xy_order: a column cut that would leave a part empty (lines with their
 # right edge left of their left edge) ends instead of recursing for ever
-from pdf_layout import Line, xy_order  # noqa: E402
+from pdf_layout import xy_order  # noqa: E402
+from pdf_lines import Line  # noqa: E402
 odd = [Line([("a", 100.0, 700.0, 10.0, 710.0, 0)]), Line([("b", 300.0, 700.0, 50.0, 710.0, 1)])]
 check("xy_order ends with inverted boxes", len(xy_order(odd)) == 2)
 
@@ -879,7 +883,7 @@ check("a reference entry after the statements is back in the reference list",
 
 # A reference list without a heading we know: its numbered entries start it;
 # a numbered list of the body (no years) does not
-from pdf_text import reference_list_start  # noqa: E402
+from pdf_sections import reference_list_start  # noqa: E402
 
 ENTRIES = [f"[{k}] A. Doe, B. Roe, Made-up J. {2000 + k}, {k}, 12." for k in range(1, 8)]
 STEPS = [f"{k}. Read the papers again and write notes on them" for k in range(1, 8)]
@@ -1107,13 +1111,13 @@ check("other marks than /Artifact, also as long or longer, are none", _got == [1
 
 # lines are tidied before they are joined: a soft hyphen or a hyphen
 # U+2010 at a line end joins the word, zero-width spaces go
-from pdf_text import page_lines as text_lines  # noqa: E402
+from pdf_sections import page_lines as text_lines  # noqa: E402
 tl = text_lines(["Studies of nurs\u00ad\nes in self\u2010\nreported care, see doi.org/10.1\u200b/x."])[0]
 check("soft hyphen, U+2010 and zero-width space tidied",
       tl == ["Studies of nurs\ufffe", "es in self-", "reported care, see doi.org/10.1/x."], tl)
 
 # the label of a Cochrane abstract, with either apostrophe
-from pdf_text import ABSTRACT_LABEL  # noqa: E402
+from pdf_front import ABSTRACT_LABEL  # noqa: E402
 check("Authors' conclusions with a straight or curly apostrophe is an abstract label",
       all(ABSTRACT_LABEL.match(s) for s in ("Authors' conclusions: x", "Authors\u2019 conclusions: x")))
 
@@ -1123,7 +1127,7 @@ check("no sentence end inside square brackets",
       == ["Smith J. [A review of 17 cases. Author's transl].", "Next one here."])
 
 # Table numbers in Roman numerals and with an e ("Table e1", "eTable 2")
-from pdf_layout import CAPTION_START  # noqa: E402
+from pdf_captions import CAPTION_START  # noqa: E402
 from pdf_text import TABLE_NUMBER_LABEL  # noqa: E402
 check("captions with Roman numerals and e-numbers",
       all(CAPTION_START.match(s) for s in ("Table I. Baseline", "TABLE IV Characteristics",
@@ -1161,7 +1165,7 @@ check("after the reference list, a note in the Methods is not gone back to",
 
 # A caption's label alone on its line at the top of many pages is no running
 # header; a real one is
-from pdf_text import repeated_lines  # noqa: E402
+from sentences import repeated_lines  # noqa: E402
 _pages = [["Doe et al. Care homes", f"FIGURE {k}", "Some text of the page.", "More text."] for k in range(1, 6)]
 check("FIGURE 1, FIGURE 2 ... are no running header",
       repeated_lines(_pages) == {"doe et al. care homes", "some text of the page.", "more text."},
@@ -1206,7 +1210,7 @@ check("a heading after the keywords ends them",
       and section_part("Correspondence:", "keywords", False) == "keywords"
       and section_part("Summary", "discussion", False) == "discussion")
 
-from pdf_text import end_keywords, mark_structured_abstract, split_statements  # noqa: E402
+from pdf_front import end_keywords, mark_structured_abstract, split_statements  # noqa: E402
 
 
 def _row(sentence, part, heading=False, page=1, section=""):
@@ -1237,7 +1241,7 @@ _st = [_row("Background: Sleep is short.", "introduction"), _row("Purpose: To as
 mark_structured_abstract(_st)
 check("two labels are not a structured abstract", {r["part"] for r in _st} == {"introduction"}, _st)
 
-from pdf_text import end_abstract  # noqa: E402
+from pdf_front import end_abstract  # noqa: E402
 _runs = ([_row("Abstract", "abstract", True), _row("We studied homes.", "abstract"),
           _row("Abbreviations:", "back_matter", True), _row("CH, care home", "back_matter")]
          + [_row(f"The text of page {k} goes on.", "abstract", False, k) for k in (1, 2, 3)])
@@ -1266,7 +1270,7 @@ _ab = [_row("Abstract", "abstract", True), _row("Background:", "abstract", True)
 end_abstract(_ab)
 check("an abstract of two pages stays whole", {r["part"] for r in _ab} == {"abstract"}, _ab)
 
-from pdf_text import mark_plain_abstract  # noqa: E402
+from pdf_front import mark_plain_abstract  # noqa: E402
 _long = ["We measured the pain of many people in three large towns.",
          "The pain was much longer in the old than in the young.",
          "Care for the old should start with a talk about their pain."]
@@ -1335,13 +1339,13 @@ check("a letter-spaced statement heading with broken words",
       mend_spacing("DATA AVA I L A B I L I T Y S TAT EM E N T") == "DATA AVAILABILITY STATEMENT"
       and mend_spacing("A B C TRIAL") == "A B C TRIAL")
 
-from pdf_text import spell_ligatures  # noqa: E402
+from sentences import spell_ligatures  # noqa: E402
 check("ligatures given as private characters",
       spell_ligatures("signi\ue103cant con\ue104icts, so\ue09dware, \ue103nancial")
       == "significant conflicts, software, financial"
       and spell_ligatures("12 \ue103 34") == "12 \ue103 34")
 
-from pdf_text import _tidy  # noqa: E402
+from sentences import _tidy  # noqa: E402
 check("joined letters and mathematical letters are read as plain ones",
       [_tidy(x) for x in ("the \ufb01rst di\ufb00erent wards, a\ufb04icted", "\U0001d6d8\u00b2 (df)", "\U0001d45d < \U0001d7ce.05",
                           "\u210e and x\u00b2 at 5 \u00b5m")]
@@ -1354,8 +1358,8 @@ check("... not in German words and names", [_tidy(x) for x in GERMAN] == GERMAN,
 
 # A page turned sideways given as one line, and a line-end hyphen after
 # which the text goes on in a table's caption elsewhere on the page
-from pdf_layout import (Line, caption_end, caption_label, is_caption,  # noqa: E402
-                        split_jumps, upright)
+from pdf_captions import caption_end, caption_label, is_caption  # noqa: E402
+from pdf_lines import Line, split_jumps, upright  # noqa: E402
 
 
 def boxes(text, x, y, size=10.0, angle=0):
@@ -1374,9 +1378,9 @@ class TextPage:
         self.angle = angle
 
 
-import pdf_layout  # noqa: E402
-_angle = pdf_layout.char_angle
-pdf_layout.char_angle = lambda textpage, k: textpage.angle
+import pdf_lines  # noqa: E402
+_angle = pdf_lines.char_angle
+pdf_lines.char_angle = lambda textpage, k: textpage.angle
 try:
     texts = lambda parts: ["".join(c[0] for c in p).strip() for p in parts]
     _side = boxes("Table 2 Studies ", 60, 500, angle=270) + boxes("Study one ", 60, 480, angle=270) \
@@ -1390,7 +1394,7 @@ try:
     _next = boxes("searched for quali\ufffe", 60, 100) + boxes("tative studies", 60, 88)
     check("... but not before the next line", len(split_jumps(TextPage(0), _next)) == 1)
 finally:
-    pdf_layout.char_angle = _angle
+    pdf_lines.char_angle = _angle
 _ln = Line(boxes("Study one", 60, 480, size=8.0, angle=270))
 _ln.angle = 270
 check("the size of a sideways line is its height along the text", upright(_ln).size == 8.0, upright(_ln).size)
@@ -1420,7 +1424,8 @@ check("a description under a table's caption belongs to it when the table follow
       caption_end(_desc, 0, 10.0) == 3 and caption_end(_desc[:3], 0, 10.0) < 3,
       (caption_end(_desc, 0, 10.0), caption_end(_desc[:3], 0, 10.0)))
 
-from pdf_layout import cells_from_tags, split_notes  # noqa: E402
+from pdf_tables import split_notes  # noqa: E402
+from pdf_tags import cells_from_tags  # noqa: E402
 _grid = [at(t, y, 9.0) for t, y in (("Town People", 700), ("North many", 688), ("South few", 676))]
 _foot = [at("Many: more than half", 660, 9.0), at("Few: the others", 648, 9.0)]
 _rules = [[60, 710, 260], [60, 697, 260], [60, 672, 260]]
@@ -1471,7 +1476,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a word of a checklist on a sideways page is no heading",
           not any(r["is_heading"] for r in rows if r["page"] == 3), rows)
 
-from pdf_text import table_rows, Vocabulary  # noqa: E402
+from pdf_text import table_rows  # noqa: E402
+from sentences import Vocabulary  # noqa: E402
 _cells = [dict(row=1, col=1, col_span=1, row_span=1, role="body", text="qual\u00adity\u200b of life",
                header="", row_label="")]
 _got = table_rows([dict(kind="table", label="Table 1", caption="Table 1 Out\u00adcomes", page=1,
@@ -1479,7 +1485,8 @@ _got = table_rows([dict(kind="table", label="Table 1", caption="Table 1 Out\u00a
 check("soft hyphens and zero-width spaces are left out of cells and captions",
       _got[0]["cells"][0]["text"] == "quality of life" and _got[0]["caption"] == "Table 1 Outcomes", _got)
 
-from pdf_layout import small_block, text_after  # noqa: E402
+from pdf_layout import text_after  # noqa: E402
+from pdf_tables import small_block  # noqa: E402
 _rows = [at("Town", 700, 8.0), at("People", 700, 8.0, x=300), at("North", 688, 8.0),
          at("many", 688, 8.0, x=300)]
 _text = at("The people of both towns were asked what they thought of it.", 600)
@@ -1585,7 +1592,8 @@ with tempfile.TemporaryDirectory() as tmp:
     _heads = [r["sentence"] for r in extract_sentences(Path(tmp) / "run.pdf") if r["is_heading"]]
 check("a numbered heading at the start of a line is split from its text", "2.1. Data analysis." in _heads, _heads)
 
-from pdf_layout import title_end, ruled_tables  # noqa: E402
+from pdf_captions import title_end  # noqa: E402
+from pdf_tables import ruled_tables  # noqa: E402
 _legend = [at("Figure 1 The town and its library in spring", 700, 8.0)] + [
     at("the people who went to the library on that day and", 700 - 10 * k, 8.0) for k in range(1, 20)]
 check("a figure's legend in small letters may have more lines than a table's title",
@@ -1604,7 +1612,7 @@ def _between_rules(sizes):
 check("rules around lines of one size are a table without a caption", len(_between_rules([8.0] * 6)) == 1)
 check("rules around small print and running text are not", _between_rules([8.0, 8.0, 10.0, 10.0, 8.0, 8.0]) == [])
 
-from pdf_text import repeated_test  # noqa: E402
+from sentences import repeated_test  # noqa: E402
 # running heads with the page number on the left, then on the right
 _split = [[f"{n} Journal of Small Homes" if n % 2 else f"Journal of Small Homes {n}", "Text.", "More text."]
           for n in range(1, 8)]
@@ -1613,8 +1621,9 @@ check("a running head is one, with the page number on either side",
 check("rows of numbers are not", repeated_lines([[f"{n} > 0.{n} {n + 1} {n}", "a"] for n in range(8)])
       == {"# > #.# # #", "a"}, repeated_lines([[f"{n} > 0.{n} {n + 1} {n}", "a"] for n in range(8)]))
 
-from pdf_text import INTERESTS_NOTE, KEYWORDS_LINE, repeated_lines  # noqa: E402
-from pdf_layout import is_statement  # noqa: E402
+from pdf_front import INTERESTS_NOTE, KEYWORDS_LINE  # noqa: E402
+from sentences import repeated_lines  # noqa: E402
+from pdf_tables import is_statement  # noqa: E402
 check("a box with a statement is no table", [is_statement(t) for t in (
     "Conflict of Interest: The author has none.", "Conflict of Interest:", "Town: Alpha")] == [True, False, False])
 check("one or more of the authors: a statement of interests", bool(INTERESTS_NOTE.match(
@@ -1782,7 +1791,6 @@ _rows = read(page(("Introduction", 12, "bold"), _text), page(("Abstract:", 12, "
 check("... not inside the paper", "Abstract:" in parts(_rows) and not any(r["part"] == "abstract" for r in _rows),
       [(r["page"], r["part"], r["sentence"][:30]) for r in _rows])
 
-import pdf_layout  # noqa: E402
 
 
 def font_of(pieces):
@@ -1792,11 +1800,11 @@ def font_of(pieces):
         for ch in text:
             chars.append((ch, 5.0 * len(chars), 0.0, 5.0 * len(chars) + 5, size, len(chars)))
             names.append(font)
-    kept, pdf_layout.char_font = pdf_layout.char_font, lambda textpage, k: names[k]
+    kept, pdf_lines.char_font = pdf_lines.char_font, lambda textpage, k: names[k]
     try:
-        return pdf_layout.line_font(None, pdf_layout.Line(chars))
+        return pdf_lines.line_font(None, pdf_lines.Line(chars))
     finally:
-        pdf_layout.char_font = kept
+        pdf_lines.char_font = kept
 
 
 check("a line's font: a Greek or lowered last letter in another font does not count",
@@ -1859,7 +1867,9 @@ check("further names of the parts, when they are the whole heading",
 check("... not as the start of another heading",
       [common_part(_name) for _name in ("Experimental groups of mice", "Glossary terms used by nurses",
                                         "Study limitations of earlier work")] == [None] * 3)
-from pdf_text import drop_colons, drop_heading_mark, mark_unheaded_introduction  # noqa: E402
+from pdf_front import mark_unheaded_introduction  # noqa: E402
+from pdf_headings import drop_colons  # noqa: E402
+from pdf_sections import drop_heading_mark  # noqa: E402
 _bold = {"styled": True}
 check("a square before a part heading is dropped, before an item of a list it stays",
       [drop_heading_mark(_line, _bold) for _line in ("\u25a0 INTRODUCTION", "\u25a0 Longer hours")]
@@ -1911,7 +1921,8 @@ _rows = read(page(("INTRODUCTION", 14, "bold"), _text),
 check("... and so does the running text, which is no heading",
       [r["is_heading"] for r in _rows if r["sentence"] == "They read of m6ine in the town."] == [False],
       [r["sentence"] for r in _rows if r["page"] == 2])
-from pdf_text import Vocabulary, flat_lines, starts_section  # noqa: E402
+from pdf_sections import flat_lines, starts_section  # noqa: E402
+from sentences import Vocabulary  # noqa: E402
 check("the square before a heading is dropped when the lines are read",
       flat_lines(["\u25a0 INTRODUCTION"], set(), [[dict(_bold, key=("A-Bold", 12))]], Vocabulary([""]))[0]
       == [(1, "INTRODUCTION")])
@@ -1921,7 +1932,7 @@ check("a plain line whose text goes on beside it is no heading",
 
 # A line that goes on at the end of the line before (pdfium starts a new
 # line after a raised or lowered character)
-from pdf_layout import Line, beside  # noqa: E402
+from pdf_lines import Line, beside  # noqa: E402
 
 
 def _set(text, left, bottom=100.0, size=10.0):
@@ -1991,11 +2002,11 @@ def cut_of(pieces, starts=True):
     starts: a paragraph may start there."""
     names = [font for text, font in pieces for _ in text]
     chars = [(ch, 5.0 * k, 0.0, 5.0 * k + 5, 10, k) for k, ch in enumerate("".join(text for text, _ in pieces))]
-    kept, pdf_layout.char_font = pdf_layout.char_font, lambda textpage, k: names[k]
+    kept, pdf_lines.char_font = pdf_lines.char_font, lambda textpage, k: names[k]
     try:
-        out = pdf_layout.split_run_in(None, chars, starts)
+        out = pdf_lines.split_run_in(None, chars, starts)
     finally:
-        pdf_layout.char_font = kept
+        pdf_lines.char_font = kept
     return "".join(c[0] for c in out[0]).strip() if len(out) > 1 else None
 
 
@@ -2014,7 +2025,7 @@ check("a heading at the start of a paragraph that fills its line is a heading, l
       == ["Rooms and halls.", "Days and hours.", "The visits of the people of the town in the winter of that year."],
       [r["sentence"] for r in _rows if r["is_heading"]])
 
-from pdf_text import heading_size, stands_alone  # noqa: E402
+from pdf_headings import heading_size, stands_alone  # noqa: E402
 check("bold letters may measure a little smaller than the running text, others not",
       [heading_size({"size": 9, "body": 10, "key": (font, 9)}) for font in ("Lato-Bold", "Lato-Italic")]
       == [True, False])
@@ -2073,7 +2084,7 @@ check("... a heading like one elsewhere in the back matter is",
 # table, notes of the publisher's software
 from make_pdf import _write  # noqa: E402
 from pdf_doc import PdfDoc  # noqa: E402
-from pdf_layout import without_hidden  # noqa: E402
+from pdf_lines import without_hidden  # noqa: E402
 
 WHITE, BLACK = "1 1 1 rg", "0 g"
 
@@ -2267,7 +2278,8 @@ for _what, _args in (("in the letters of the text", dict(title="Key points of th
     check(f"... not {_what}", _args["title"] not in [r["sentence"] for r in _rows if r["is_heading"]],
           [r["sentence"] for r in _rows if r["is_heading"]])
 
-from pdf_text import heading_block, heads_bullets, numbered_with_stop  # noqa: E402
+from pdf_headings import heading_block, numbered_with_stop  # noqa: E402
+from pdf_sections import heads_bullets  # noqa: E402
 
 
 def styled_lines(*lines, page_number=2, firm=True):
@@ -2357,20 +2369,20 @@ for _what, _line in (("before a small letter", [("Visits of the children", "Bold
                      ("with the address of the journal", [("Reading Today www.example.org", "Bold"), (" Article", "Roman")])):
     check(f"... not {_what}", cut_of(_line) is None, cut_of(_line))
 
-from pdf_layout import bolder  # noqa: E402
+from pdf_lines import bolder  # noqa: E402
 import pypdfium2.raw as _raw  # noqa: E402
 
 
 def is_bolder(a, b):
     """bolder() of two letters: (font name, weight)."""
     letters = [a, b]
-    kept = pdf_layout.char_font, _raw.FPDFText_GetFontWeight
-    pdf_layout.char_font = lambda textpage, k: letters[k][0]
+    kept = pdf_lines.char_font, _raw.FPDFText_GetFontWeight
+    pdf_lines.char_font = lambda textpage, k: letters[k][0]
     _raw.FPDFText_GetFontWeight = lambda textpage, k: letters[k][1]
     try:
         return bolder(type("Page", (), {"raw": None}), 0, 1)
     finally:
-        pdf_layout.char_font, _raw.FPDFText_GetFontWeight = kept
+        pdf_lines.char_font, _raw.FPDFText_GetFontWeight = kept
 
 
 _got = [is_bolder(*x) for x in ((("Lato-Bold", 0), ("Lato", 0)), (("AdvX.B", 0), ("AdvY", 0)), (("AdvX", 700), ("AdvY", 400)))]
@@ -2400,7 +2412,7 @@ _got = after_an_abstract(_licence, text="Reading at home is old.")
 check("... not after the note without the drop capital", _got == {"abstract"}, _got)
 _got = after_an_abstract()
 check("... or at a drop capital without the note", _got == {"abstract"}, _got)
-from pdf_text import text_after_abstract  # noqa: E402
+from pdf_front import text_after_abstract  # noqa: E402
 _after = [_end_text] * 4
 check("the text has started when the lines after it are running text too",
       text_after_abstract(*styled_lines(*_after), 0, [True] * 3) is True)
@@ -2412,7 +2424,8 @@ for _name in ("Peer review information", "Provenance and peer review"):
 
 
 # Headings that the space on the page shows
-from pdf_text import no_heading, spaced_heading, spaced_line  # noqa: E402
+from pdf_headings import spaced_heading, spaced_line  # noqa: E402
+from pdf_sections import no_heading  # noqa: E402
 
 
 def spaced(*lines, page_number=2, **more):
@@ -2604,18 +2617,18 @@ def last_line_cut(pieces, before, body="Roman", down=12.0):
     above = before if isinstance(before, list) else [(*before, 0)]
     text = "".join(t for t, _ in pieces)
     names = [font for t, font in pieces for _ in t]
-    kept = pdf_layout.char_font, pdf_layout.line_angle, pdf_layout.bolder
-    pdf_layout.char_font, pdf_layout.line_angle = lambda textpage, k: names[k], lambda textpage, line: 0
-    pdf_layout.bolder = lambda textpage, a, b: names[a] == "Bold" != names[b]
+    kept = pdf_lines.char_font, pdf_lines.line_angle, pdf_lines.bolder
+    pdf_lines.char_font, pdf_lines.line_angle = lambda textpage, k: names[k], lambda textpage, line: 0
+    pdf_lines.bolder = lambda textpage, a, b: names[a] == "Bold" != names[b]
     try:
         y, over = 200.0, None
         for line, font, step in above:
             y, first = y - step, len(names)
             names += [font] * len(line)
-            over = pdf_layout.run_in_lines(None, letters(line, first, y), over, (), body)[-1]
-        out = pdf_layout.run_in_lines(None, letters(text, 0, y - down), over, (), body)
+            over = pdf_lines.run_in_lines(None, letters(line, first, y), over, (), body)[-1]
+        out = pdf_lines.run_in_lines(None, letters(text, 0, y - down), over, (), body)
     finally:
-        pdf_layout.char_font, pdf_layout.line_angle, pdf_layout.bolder = kept
+        pdf_lines.char_font, pdf_lines.line_angle, pdf_lines.bolder = kept
     return out[0].text if len(out) > 1 else None
 
 
@@ -2651,7 +2664,9 @@ for _what, _pieces in (("without a number", [("Mite sampling. Varroa", "Italic")
     check(f"... not {_what}", _got is None, _got)
 
 # Parts of papers whose headings are set in other ways
-from pdf_text import DRAWN_RULE, mark_first_heading, text_follows  # noqa: E402
+from pdf_front import mark_first_heading  # noqa: E402
+from pdf_headings import text_follows  # noqa: E402
+from pdf_sections import DRAWN_RULE  # noqa: E402
 
 _got = [text_follows(*spaced(_line, (text, "Roman", 5, 12, 10.0), _roman[1]), 0)
         for text in ("rBooks of the town were read twice by all of the people.", "hBNW rooms were seen twice by all of the people there.",
@@ -2689,6 +2704,8 @@ _flat, _styles = spaced(_key_lines[0], ("We asked them twice.", "Roman", 90, Non
 _styles[1]["rest"] = True       # the text after a run-in heading on the same line
 _got = [k for k, st in enumerate(mark_first_heading(_flat, _styles)) if st.get("first")]
 check("... also after a line with a run-in heading, whose rest has no line over it", _got == [2], _got)
+_got = first_marked([(*_key_lines[0][:3], None, 10.0), *_key_lines[1:]])
+check("... also when the keywords are at the top of a column", _got == [1], _got)
 for _what, _lines, _more in (
         ("in letters as large as the text", [_key_lines[0], (*_key_lines[1][:4], 10.0), *_roman], {}),
         ("without space over it", [_key_lines[0], (*_key_lines[1][:3], 13, 12.0), *_roman], {}),
@@ -2732,7 +2749,7 @@ mark_structured_abstract(_st)
 check("a label of two names in a structured abstract", [r["part"] for r in _st[:3]] == ["abstract"] * 3, _st)
 
 # The heading of the text right under a table is no row of the table
-from pdf_layout import heading_over_text  # noqa: E402
+from pdf_lines import heading_over_text  # noqa: E402
 
 
 def under_table(*lines, body=10.0):

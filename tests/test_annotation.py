@@ -569,6 +569,9 @@ _rows = reference_table({("p1", i["id"]): dict(reported=v) for i, v in zip(_item
 check("reference table: active items, and items without match",
       _rows == [dict(paper_id="p1", found="1", read_only="0"),
                 dict(paper_id="p2", found="", read_only="")], _rows)
+_rows = reference_table({("p1", "read_only"): dict(reported="no"), ("p1", "old"): dict(reported="yes")},
+                        [*_items, dict(id="old", group="g", status="retired")])
+check("... not a retired item", _rows == [dict(paper_id="p1", found="", read_only="0")], _rows)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

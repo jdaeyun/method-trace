@@ -112,8 +112,9 @@ holds however good or bad the tool is on the item, but the judged papers
 must be a random sample of the papers in the table (not tuning papers,
 not chosen by hand). Groups with fewer than ppi.MIN_LABELLED judged
 papers get no PPI rate. The judged papers' own rate is given next to it
-(sample_rate), with gain: how many times more judged papers that rate
-would need for the same width.
+(sample_rate, with its Wilson interval; see ppi_stratified for strata),
+with gain: about how many times more judged papers that rate would need
+for the same width (below 1: its interval is the narrower one).
 --strata COLUMN: the judged papers were drawn within the groups of this
 column (of --papers or of the table) with different shares; each group
 is estimated on its own and weighted by its size (no rate if a group has
@@ -620,7 +621,7 @@ def cluster_note(effective):
                 f"{MIN_CLUSTERS}")
     if effective < FEW_CLUSTERS:
         return (f"{effective:.0f} effective clusters, fewer than {FEW_CLUSTERS}: the cluster_ "
-                "interval is probably too narrow")
+                "interval may be too narrow")
     return ""
 
 
@@ -709,6 +710,9 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
                     notes.append("the estimate fell outside 0 and 1 and was set to the nearer end")
                 if not unlabelled:
                     notes.append("every paper judged: the sample's own rate")
+                elif est["gain"] is not None and est["gain"] < 1:
+                    notes.append("gain below 1: the judged papers alone give a narrower "
+                                 "interval (sample_ci)")
                 if clusters:
                     robust = cluster_estimate(pids, rows_by_id, column, reference, clusters, strata)
                     row.update(clusters=robust["clusters"],
@@ -900,12 +904,12 @@ def read_values(path, table, columns):
     return link_reference(rows, [r["paper_id"] for r in table], path)
 
 
-def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), strict=False,
-             seed=2010, draws=4000, id_column="paper_id", items_path=DEFAULT_ITEMS,
-             reference_path=None, cooccurrence_by=(), dsl=False, sample_prob=None,
-             sample_prob_column=None, strata_column=None, known_path=None, cluster_column=None):
-    if draws < 1:
-        raise MethodTraceError(f"draws must be at least 1 (got {draws})")
+def _tell(text):
+    print(text, file=sys.stderr)
+
+
+def read_table(table_path):
+    """The rows of the table, one per paper."""
     table = read_csv(table_path)
     if not table:
         raise MethodTraceError(f"{table_path} has no papers")
@@ -914,21 +918,29 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                                "and one column per item (1 / 0, or scores from 0 to 1), such as "
                                "the paper_item_table.csv of a batch run")
     _no_repeated_ids([r.get("paper_id") for r in table], table_path, "paper_id")
-    meta = {}
-    if papers_path:
-        rows = read_csv(papers_path)
-        if rows and id_column not in rows[0]:
-            raise MethodTraceError(f"{papers_path} has no column {id_column!r} (use --id-column)")
-        _no_repeated_ids([r[id_column] for r in rows], papers_path, id_column)
-        meta = {r[id_column]: r for r in rows}
-        add_length_groups(meta)
-        if accuracy_path and any(r.get("all_parts") == "yes" for r in rows):
-            raise MethodTraceError("--accuracy cannot be used with a batch run made with "
-                                   "--all-parts (papers.csv all_parts = yes): the measured error "
-                                   "is for hits from the parts the profile reads "
-                                   "(include_parts) only")
-    accuracy = load_accuracy(accuracy_path) if accuracy_path else None
-    grouping = list(by) + list(cooccurrence_by) + [strata_column, cluster_column]
+    return table
+
+
+def read_meta(papers_path, id_column, with_accuracy):
+    """{paper_id: row} of the file on the papers (--papers)."""
+    rows = read_csv(papers_path)
+    if rows and id_column not in rows[0]:
+        raise MethodTraceError(f"{papers_path} has no column {id_column!r} (use --id-column)")
+    _no_repeated_ids([r[id_column] for r in rows], papers_path, id_column)
+    meta = {r[id_column]: r for r in rows}
+    add_length_groups(meta)
+    if with_accuracy and any(r.get("all_parts") == "yes" for r in rows):
+        raise MethodTraceError("--accuracy cannot be used with a batch run made with "
+                               "--all-parts (papers.csv all_parts = yes): the measured error "
+                               "is for hits from the parts the profile reads "
+                               "(include_parts) only")
+    return meta
+
+
+def choose_columns(table, table_path, strict, grouping, meta, with_reference):
+    """(item columns, those of them with scores), and what the person has to
+    know about the other columns. grouping: the columns named as groups,
+    strata or clusters."""
     others, scored = plain_table(table, table_path, grouping)
     columns = [c for c in item_columns(table, strict) if c not in others]
     if not columns:
@@ -936,17 +948,142 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                                "from 0 to 1")
     unused = [c for c in others if c not in grouping]
     if unused:
-        print(f"{table_path}: not used as items, no number from 0 to 1 in them: "
-              f"{', '.join(unused)}", file=sys.stderr)
-    scored = [c for c in columns if c in scored]
+        _tell(f"{table_path}: not used as items, no number from 0 to 1 in them: {', '.join(unused)}")
     for c in grouping:
         if c in scored and c not in (next(iter(meta.values())) if meta else {}):
             raise MethodTraceError(f"{c} holds scores, not 1 / 0: it cannot be used as a group")
+    scored = [c for c in columns if c in scored]
     if scored:
-        print(f"Scores from 0 to 1 in {len(scored)} of {len(columns)} item columns: they are used "
+        _tell(f"Scores from 0 to 1 in {len(scored)} of {len(columns)} item columns: they are used "
               "by --reference (PPI++, DSL); rates.csv and cooccurrence.csv have no raw counts "
-              "for them" + ("" if reference_path else ". Give --reference to get their rates"),
-              file=sys.stderr)
+              "for them" + ("" if with_reference else ". Give --reference to get their rates"))
+    return columns, scored
+
+
+def check_sampling(table, meta, columns, papers_path, reference, dsl, sample_prob, prob_column,
+                   strata_column, cluster_column):
+    """Stop when the options on how the judged papers were drawn do not fit together."""
+    if dsl and not reference:
+        raise MethodTraceError("--dsl needs --reference: the reference values of a random "
+                               "sample of the papers in the table")
+    if sample_prob is not None and not 0 < sample_prob <= 1:
+        raise MethodTraceError(f"--sample-prob must be above 0 and at most 1 (got {sample_prob})")
+    if sample_prob is not None and prob_column:
+        raise MethodTraceError("give --sample-prob or --sample-prob-column, not both")
+    if prob_column:
+        if not meta:
+            raise MethodTraceError("--sample-prob-column needs --papers")
+        if prob_column not in next(iter(meta.values())):
+            raise MethodTraceError(f"--sample-prob-column {prob_column}: not a column of {papers_path}")
+        # only the papers the tool could read go into dsl_input.csv
+        bad = [r["paper_id"] for r in table if any(r[c] != "" for c in columns)
+               and not _probability(meta.get(r["paper_id"], {}).get(prob_column))]
+        if dsl and bad:
+            raise MethodTraceError(f"--sample-prob-column {prob_column}: no number above 0 "
+                                   f"and at most 1 for {len(bad)} papers (e.g. {bad[0]})")
+    if strata_column and not reference:
+        raise MethodTraceError("--strata is used with --reference")
+    if cluster_column and not reference:
+        raise MethodTraceError("--cluster is used with --reference")
+    if strata_column and dsl and (sample_prob is not None or prob_column):
+        raise MethodTraceError("--dsl: give --strata or --sample-prob / --sample-prob-column, "
+                               "not both (each sets sample_prob)")
+
+
+def write_ppi(out, table, columns, groups, reference, person, strata, clusters, scored, by, cluster_column):
+    """rates_ppi.csv and differences_ppi.csv."""
+    rows = ppi_rates(table, columns, groups, reference, person, strata, clusters, scored)
+    write(out / "rates_ppi.csv", rows, PPI_COLUMNS)
+    empty = sum(r["ppi_rate"] == "" for r in rows)
+    if empty:
+        _tell(f"rates_ppi.csv: {empty} of {len(rows)} rates left empty (fewer than "
+              f"{MIN_LABELLED} judged papers in the group"
+              + (" or in one of its strata" if strata else "")
+              + "; see note). For many small groups or a trend use --dsl")
+    if by:
+        write(out / "differences_ppi.csv",
+              ppi_differences(table, columns, groups, reference, strata, clusters),
+              PPI_DIFFERENCE_COLUMNS)
+    if clusters:
+        alone = sum(isinstance(c, tuple) for c in clusters.values())
+        _tell(f"--cluster {cluster_column}: {len(set(clusters.values()))} clusters"
+              + (f", {alone} of them papers without a value" if alone else "")
+              + "; the cluster_ columns are for the broader literature, the ppi_ columns "
+              "for the papers in the table")
+    if strata is None:
+        _tell("rates_ppi.csv: assumes the judged papers (--reference) are a simple random "
+              "sample of the table's papers, not papers the tool was tuned on; give "
+              "--strata COLUMN if they were drawn by strata (e.g. the same number per "
+              "year)")
+
+
+def write_dsl(out, table, columns, reference, meta, sample_prob, prob_column, strata):
+    try:
+        rows, header, note = dsl_rows(table, columns, reference, meta, sample_prob, prob_column, strata)
+    except ValueError as e:
+        raise MethodTraceError(f"--dsl: {e}") from None
+    write(out / "dsl_input.csv", rows, header)
+    _tell(f"dsl_input.csv: {note}.")
+
+
+def write_pairs(out, table, columns, scored, accuracy, seed, draws, known, reference, strata):
+    """The files on items reported together, with their heat maps. Returns
+    the rows of cooccurrence.csv."""
+    pairs = cooccurrence(table, columns, accuracy, seed, draws, known=known, scored=scored)
+    write(out / "cooccurrence.csv", pairs, PAIR_COLUMNS)
+    title = f"Items reported together ({len(table)} papers)"
+    # items with scores have no counts: they are in the PPI++ heat maps only
+    counted = [c for c in columns if c not in scored]
+
+    def draw(name, *args, **options):
+        (out / name).write_text(heatmap_svg(*args, **options), encoding="utf-8")
+    if counted:
+        draw("cooccurrence.svg", counted, pairs, title)
+        draw("cooccurrence_phi.svg", counted, pairs, title, measure="phi")
+    if reference:
+        ppi_pairs = ppi_cooccurrence(table, columns, reference, strata)
+        write(out / "cooccurrence_ppi.csv", ppi_pairs, PAIR_PPI_COLUMNS)
+        both = with_ppi(pairs, ppi_pairs)
+        draw("cooccurrence_ppi.svg", columns, both, title + ", PPI++", corrected=True, measure="share")
+        draw("cooccurrence_phi_ppi.svg", columns, both, title + ", PPI++", corrected=True, measure="phi")
+    if accuracy and counted:
+        draw("cooccurrence_corrected.svg", counted, pairs, title + ", corrected", corrected=True)
+        draw("cooccurrence_phi_corrected.svg", counted, pairs, title + ", corrected", corrected=True,
+             measure="phi")
+    return pairs
+
+
+def write_pairs_by(out, table, columns, scored, groups, accuracy, seed, draws, known, reference, strata):
+    """The same rows for each group of papers (--cooccurrence-by)."""
+    rows, ppi_rows = [], []
+    for (column, value), pids in groups.items():
+        if column == "all":
+            continue
+        ids, group = set(pids), dict(group_by=column, group=value)
+        sub = [r for r in table if r["paper_id"] in ids]
+        rows += [dict(group, **row) for row in cooccurrence(
+            sub, columns, accuracy, seed, draws, group=f"{column}={value}", known=known, scored=scored)]
+        if reference:
+            ppi_rows += [dict(group, **row) for row in ppi_cooccurrence(sub, columns, reference, strata)]
+    write(out / "cooccurrence_by.csv", rows, ["group_by", "group"] + PAIR_COLUMNS)
+    if reference:
+        write(out / "cooccurrence_by_ppi.csv", ppi_rows, ["group_by", "group"] + PAIR_PPI_COLUMNS)
+
+
+def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), strict=False,
+             seed=2010, draws=4000, id_column="paper_id", items_path=DEFAULT_ITEMS,
+             reference_path=None, cooccurrence_by=(), dsl=False, sample_prob=None,
+             sample_prob_column=None, strata_column=None, known_path=None, cluster_column=None):
+    """Write the files of the map into the folder out. Returns the rows of
+    rates.csv and cooccurrence.csv."""
+    if draws < 1:
+        raise MethodTraceError(f"draws must be at least 1 (got {draws})")
+    table = read_table(table_path)
+    meta = read_meta(papers_path, id_column, bool(accuracy_path)) if papers_path else {}
+    accuracy = load_accuracy(accuracy_path) if accuracy_path else None
+    columns, scored = choose_columns(table, table_path, strict,
+                                     list(by) + list(cooccurrence_by) + [strata_column, cluster_column],
+                                     meta, bool(reference_path))
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     person = person_items(items_path)
@@ -955,67 +1092,15 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                                "are counted by it, the others corrected")
     reference = read_values(reference_path, table, columns)
     known = read_values(known_path, table, columns)
-    if dsl and not reference:
-        raise MethodTraceError("--dsl needs --reference: the reference values of a random "
-                               "sample of the papers in the table")
-    if sample_prob is not None and not 0 < sample_prob <= 1:
-        raise MethodTraceError(f"--sample-prob must be above 0 and at most 1 (got {sample_prob})")
-    if sample_prob is not None and sample_prob_column:
-        raise MethodTraceError("give --sample-prob or --sample-prob-column, not both")
-    if sample_prob_column:
-        if not meta:
-            raise MethodTraceError("--sample-prob-column needs --papers")
-        if sample_prob_column not in next(iter(meta.values())):
-            raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: not a column "
-                                   f"of {papers_path}")
-        # only the papers the tool could read go into dsl_input.csv
-        bad = [r["paper_id"] for r in table if any(r[c] != "" for c in columns)
-               and not _probability(meta.get(r["paper_id"], {}).get(sample_prob_column))]
-        if dsl and bad:
-            raise MethodTraceError(f"--sample-prob-column {sample_prob_column}: no number above 0 "
-                                   f"and at most 1 for {len(bad)} papers (e.g. {bad[0]})")
+    check_sampling(table, meta, columns, papers_path, reference, dsl, sample_prob, sample_prob_column,
+                   strata_column, cluster_column)
     groups = groups_of(table, meta, by)
-    if strata_column and not reference:
-        raise MethodTraceError("--strata is used with --reference")
-    if cluster_column and not reference:
-        raise MethodTraceError("--cluster is used with --reference")
-    if strata_column and dsl and (sample_prob is not None or sample_prob_column):
-        raise MethodTraceError("--dsl: give --strata or --sample-prob / --sample-prob-column, "
-                               "not both (each sets sample_prob)")
     strata = strata_of(table, meta, strata_column)
     clusters = clusters_of(table, meta, cluster_column)
     if reference:
-        ppi_rows = ppi_rates(table, columns, groups, reference, person, strata, clusters, scored)
-        write(out / "rates_ppi.csv", ppi_rows, PPI_COLUMNS)
-        empty = sum(r["ppi_rate"] == "" for r in ppi_rows)
-        if empty:
-            print(f"rates_ppi.csv: {empty} of {len(ppi_rows)} rates left empty (fewer than "
-                  f"{MIN_LABELLED} judged papers in the group"
-                  + (" or in one of its strata" if strata else "")
-                  + "; see note). For many small groups or a trend use --dsl", file=sys.stderr)
-        if by:
-            write(out / "differences_ppi.csv",
-                  ppi_differences(table, columns, groups, reference, strata, clusters),
-                  PPI_DIFFERENCE_COLUMNS)
-        if clusters:
-            alone = sum(isinstance(c, tuple) for c in clusters.values())
-            print(f"--cluster {cluster_column}: {len(set(clusters.values()))} clusters"
-                  + (f", {alone} of them papers without a value" if alone else "")
-                  + "; the cluster_ columns are for the broader literature, the ppi_ columns "
-                  "for the papers in the table", file=sys.stderr)
-        if strata is None:
-            print("rates_ppi.csv: assumes the judged papers (--reference) are a simple random "
-                  "sample of the table's papers, not papers the tool was tuned on; give "
-                  "--strata COLUMN if they were drawn by strata (e.g. the same number per "
-                  "year)", file=sys.stderr)
+        write_ppi(out, table, columns, groups, reference, person, strata, clusters, scored, by, cluster_column)
     if dsl:
-        try:
-            rows, header, note = dsl_rows(table, columns, reference, meta, sample_prob,
-                                          sample_prob_column, strata)
-        except ValueError as e:
-            raise MethodTraceError(f"--dsl: {e}") from None
-        write(out / "dsl_input.csv", rows, header)
-        print(f"dsl_input.csv: {note}.", file=sys.stderr)
+        write_dsl(out, table, columns, reference, meta, sample_prob, sample_prob_column, strata)
     rate_rows = rates(table, columns, groups, accuracy, seed, draws, person, known, scored)
     write(out / "rates.csv", rate_rows, RATE_COLUMNS)
     if accuracy and by:
@@ -1024,49 +1109,11 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                           known, seed, draws),
               DIFFERENCE_COLUMNS)
     if accuracy:
-        write(out / "item_accuracy.csv", item_accuracy(columns, accuracy, person),
-              ACCURACY_COLUMNS)
-    pairs = cooccurrence(table, columns, accuracy, seed, draws, known=known, scored=scored)
-    write(out / "cooccurrence.csv", pairs, PAIR_COLUMNS)
-    title = f"Items reported together ({len(table)} papers)"
-    # items with scores have no counts: they are in the PPI++ heat maps only
-    counted = [c for c in columns if c not in scored]
-    if counted:
-        (out / "cooccurrence.svg").write_text(heatmap_svg(counted, pairs, title), encoding="utf-8")
-        (out / "cooccurrence_phi.svg").write_text(
-            heatmap_svg(counted, pairs, title, measure="phi"), encoding="utf-8")
-    if reference:
-        ppi_pairs = ppi_cooccurrence(table, columns, reference, strata)
-        write(out / "cooccurrence_ppi.csv", ppi_pairs, PAIR_PPI_COLUMNS)
-        for measure, name in (("share", "cooccurrence_ppi.svg"), ("phi", "cooccurrence_phi_ppi.svg")):
-            (out / name).write_text(
-                heatmap_svg(columns, with_ppi(pairs, ppi_pairs), title + ", PPI++",
-                            corrected=True, measure=measure), encoding="utf-8")
-    if accuracy and counted:
-        (out / "cooccurrence_corrected.svg").write_text(
-            heatmap_svg(counted, pairs, title + ", corrected", corrected=True),
-            encoding="utf-8")
-        (out / "cooccurrence_phi_corrected.svg").write_text(
-            heatmap_svg(counted, pairs, title + ", corrected", corrected=True, measure="phi"),
-            encoding="utf-8")
+        write(out / "item_accuracy.csv", item_accuracy(columns, accuracy, person), ACCURACY_COLUMNS)
+    pairs = write_pairs(out, table, columns, scored, accuracy, seed, draws, known, reference, strata)
     if cooccurrence_by:
-        by_rows, by_ppi = [], []
-        for (column, value), pids in groups_of(table, meta, cooccurrence_by).items():
-            if column == "all":
-                continue
-            ids = set(pids)
-            sub = [r for r in table if r["paper_id"] in ids]
-            for row in cooccurrence(sub, columns, accuracy, seed, draws,
-                                    group=f"{column}={value}", known=known,
-                                    scored=scored):
-                by_rows.append(dict(group_by=column, group=value, **row))
-            if reference:
-                by_ppi += [dict(group_by=column, group=value, **row)
-                           for row in ppi_cooccurrence(sub, columns, reference, strata)]
-        write(out / "cooccurrence_by.csv", by_rows, ["group_by", "group"] + PAIR_COLUMNS)
-        if reference:
-            write(out / "cooccurrence_by_ppi.csv", by_ppi,
-                  ["group_by", "group"] + PAIR_PPI_COLUMNS)
+        write_pairs_by(out, table, columns, scored, groups_of(table, meta, cooccurrence_by), accuracy, seed,
+                       draws, known, reference, strata)
     return rate_rows, pairs
 
 

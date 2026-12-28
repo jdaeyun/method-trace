@@ -3876,5 +3876,147 @@ check("... and a nearer line with more texts that go on than start goes on with 
                ["Lake walk [15]", "Shores of the two lakes", "Region", "Birds and their nests"],
                ["Night walk [16]", "Sounds of the dark woods", "Town Park", "Owls and other birds"]], _got)
 
+# Headings in the middle of more columns than their own
+from table_grid import over_unnamed  # noqa: E402
+from table_heads import names_in_body, widest_on_rule  # noqa: E402
+
+_NAMES = [(50, 90, "Town"), (150, 170, "Low"), (210, 230, "Mid"), (270, 290, "High"), (330, 350, "Rate"), (390, 410, "Sum")]
+_COLS = [(left, right) for left, right, _ in _NAMES]
+
+
+def at(left, right, text, y=700):
+    return dict(text=text, left=left, right=right, bottom=y, top=y + 8)
+
+
+def _widest(tops, now, rules=((697, 1.0, 50, 410),), below=_NAMES):
+    line = [at(*top) for top in tops]
+    got = widest_on_rule(line, [[at(*name, y=684) for name in below]] if below else [], _COLS,
+                         {id(p): s for p, s in zip(line, now)}, rules, 8.0)
+    return [got.get(id(p)) for p in line]
+
+
+_got = _widest([(180, 260, "Soil depth")], [(3, 1)])
+check("a heading over a rule stands over all columns that it is in the middle of", _got == [(2, 3)], _got)
+_got = _widest([(180, 260, "Soil depth")], [(3, 1)], rules=())
+check("... not without the rule", _got == [None], _got)
+_got = _widest([(180, 260, "Soil depth")], [(3, 1)], rules=((697, 0.5, 150, 410),))
+check("... nor when the rule does not reach the first column", _got == [None], _got)
+_got = _widest([(180, 260, "Soil depth")], [(3, 1)], rules=((697, 0.5, 50, 240),))
+check("... or ends before the heading", _got == [None], _got)
+_got = _widest([(180, 260, "Soil depth")], [(3, 1)], rules=((720, 1.0, 50, 410),))
+check("... or is over the heading", _got == [None], _got)
+_got = _widest([(180, 260, "Soil depth")], [(3, 1)], rules=((680, 1.0, 50, 410),))
+check("... or under the names", _got == [None], _got)
+_got = _widest([(210, 230, "Soil")], [(3, 1)])
+check("... nor at the left edge of its own column", _got == [None], _got)
+_got = _widest([(200, 280, "Soil depth")], [(3, 1)])
+check("... nor away from the middle", _got == [None], _got)
+_got = _widest([(180, 260, "Soil depth"), (270, 290, "Rain")], [(3, 1), (4, 1)])
+check("... nor over the column of another heading", _got == [None, None], _got)
+_got = _widest([(180, 260, "Soil depth")], [(3, 1)], below=_NAMES[:3] + _NAMES[4:])
+check("... nor over a column without a name", _got == [None], _got)
+_got = _widest([(180, 260, "Soil depth")], [(3, 1)], below=())
+check("... nor in the last line of the header", _got == [None], _got)
+_got = _widest([(60, 160, "Places")], [(1, 1)])
+check("... nor the heading of the labels", _got == [None], _got)
+_got = _widest([(180, 320, "Soil depth")], [(3, 2)])
+check("a heading over two columns can stand over four", _got == [(2, 4)], _got)
+_got = _widest([(240, 320, "Soil depth")], [(4, 1)])
+check("the most columns count (four beside it, not two)", _got == [(2, 5)], _got)
+_got = _widest([(100, 180, "Soil depth")], [(2, 1)])
+check("... without that of the labels", _got == [None], _got)
+_got = _widest([(180, 260, "Soil depth"), (270, 350, "Rain")], [(3, 1), (5, 1)])
+check("... and without those that another heading got", _got == [(2, 3), None], _got)
+
+
+def _in_body(header, body, is_header=False):
+    split = [(True, [at(*p) for p in header]), (is_header, [at(*p, y=684) for p in body])]
+    return [[p["text"] for p in line] for line in names_in_body(split, 1, _COLS, 8.0)]
+
+
+_PAIRS = [(50, 90, "Homes"), (150, 170, "N"), (210, 230, "M (SD)"), (270, 290, "N"), (330, 350, "M (SD)")]
+_got = _in_body([(50, 90, "Town"), (180, 200, "Men")], _PAIRS)
+check("a first row of names shows the columns of the headings", _got == [["Homes", "N", "M (SD)", "N", "M (SD)"]], _got)
+_got = _in_body([(50, 90, "Town"), (180, 200, "Men")], _PAIRS[:3] + [(270, 290, "14")])
+check("... not with a value in it", _got == [], _got)
+_got = _in_body([(50, 90, "Town"), (330, 350, "Men")], _PAIRS[:2])
+check("... nor with one name only", _got == [], _got)
+_got = _in_body([(150, 170, "Men"), (210, 230, "Women"), (270, 290, "All"), (330, 350, "Rest")], _PAIRS)
+check("... nor when all its columns have a heading", _got == [], _got)
+_got = _in_body([(50, 90, "Town"), (180, 200, "Men")], _PAIRS, is_header=True)
+check("... nor a row of the header, which is read anyway", _got == [], _got)
+check("... and a header alone has no row under it",
+      names_in_body([(True, [at(*p) for p in _PAIRS])], 1, _COLS, 8.0) == [])
+
+
+def _unnamed(*heads, cores=_COLS):
+    """The (column, number of columns) of headings (left, right, column, columns, row) after over_unnamed"""
+    rows = max(h[4] for h in heads)
+    split = [(True, [at(a, b, f"H{n}", y=700 - 12 * r) for n, (a, b, _, _, r) in enumerate(heads) if r == k])
+             for k in range(1, rows + 1) for r in [k]]
+    cells = [dict(role="header", text=f"H{n}", row=r, col=c, col_span=s) for n, (_, _, c, s, r) in enumerate(heads)]
+    over_unnamed(cells, split, _COLS, cores, 8.0)
+    return [(c["col"], c["col_span"]) for c in cells]
+
+
+_got = _unnamed((240, 260, 3, 1, 1), (330, 350, 5, 1, 1))
+check("a heading in the middle of columns without a name stands over them", _got == [(3, 2), (5, 1)], _got)
+_got = _unnamed((240, 260, 3, 1, 1))
+check("... over as many as it is in the middle of", _got == [(2, 4)], _got)
+_got = _unnamed((190, 250, 3, 1, 1))
+check("... not one in the middle of its own column", _got == [(3, 1)], _got)
+_got = _unnamed((210, 290, 3, 1, 1))
+check("... nor at an edge of it", _got == [(3, 1)], _got)
+_got = _unnamed((222, 262, 3, 1, 1))
+check("... nor away from the middle of all", _got == [(3, 1)], _got)
+_got = _unnamed((240, 260, 3, 1, 1), (270, 290, 4, 1, 1))
+check("... nor over the column of another heading", _got == [(3, 1), (4, 1)], _got)
+_got = _unnamed((240, 260, 3, 1, 1), (210, 230, 3, 1, 2))
+check("... nor when a name stands under it", _got == [(3, 1), (3, 1)], _got)
+_got = _unnamed((240, 260, 3, 1, 2), (210, 230, 3, 1, 1))
+check("... but one over it does not matter", _got == [(2, 4), (3, 1)], _got)
+_got = _unnamed((80, 140, 1, 1, 1))
+check("... nor the heading of the labels", _got == [(1, 1)], _got)
+_got = _unnamed((240, 260, 3, 1, 1), cores=_COLS[:4] + [None, None])
+check("... nor beside a column without cells", _got == [(3, 1)], _got)
+_got = _unnamed((172, 212, 3, 1, 1), (270, 290, 4, 1, 1))
+check("... also to the left", _got == [(2, 2), (4, 1)], _got)
+_got = _unnamed((240, 260, 3, 1, 1), (390, 410, 6, 1, 2))
+check("... with a name in a lower row right of its own column", _got == [(2, 4), (6, 1)], _got)
+_got = _unnamed((240, 260, 3, 1, 1), (150, 170, 2, 1, 2))
+check("... or left of it", _got == [(3, 2), (2, 1)], _got)
+_got = _unnamed((180, 200, 3, 1, 1))
+check("... not one that stands beside the column it was given", _got == [(3, 1)], _got)
+_got = _unnamed((230, 257, 3, 1, 1))
+check("... nor 0.8 heights off the middle", _got == [(3, 1)], _got)
+_got = _unnamed((214, 286, 3, 1, 1))
+check("... nor half a height off the left edge of its own column", _got == [(3, 1)], _got)
+_got = _unnamed((216.4, 275.6, 3, 1, 1))
+check("... nor when it is not much nearer to the middle than to that edge", _got == [(3, 1)], _got)
+_got = _unnamed((170, 226, 3, 1, 1), (270, 290, 4, 1, 1), cores=[(50, 90), (166, 170)] + _COLS[2:])
+check("... nor half a height off the right edge", _got == [(3, 1), (4, 1)], _got)
+
+
+# ... in whole tables: headers by column of the row "Elm"
+def _heads(top, second, rules, words=False):
+    xs = (50, 150, 210, 270, 330)
+    out = [piece(text, x, 700) for text, x in top]
+    out += [piece(text, x, 684) for text, x in zip(second, xs) if text]
+    for r, name in enumerate(("Oak", "Elm", "Ash", "Yew")):
+        out += [piece(text, x, 664 - 12 * r) for text, x in zip(
+            (name,) + (("long", "wide", "deep", "tall") if words else (f"{r}1.5", f"{r}2.5", f"{r}3.5", f"{r}4.5")), xs)]
+    return [c["header"] for c in build(out, rules=rules) if c["role"] == "body" and c["row_label"] == "Elm" and c["col"] > 1]
+
+
+_full = [(710, 1.0, 50, 350), (696, 1.0, 50, 350), (680, 1.0, 50, 350)]
+_got = _heads([("Soil depth", 199)], ("Town", "Low", "Mid", "High", "Rate"), _full)
+check("a heading over a full rule, in the middle of three columns, in a whole table",
+      _got == ["Soil depth / Low", "Soil depth / Mid", "Soil depth / High", "Rate"], _got)
+_got = _heads([("Town", 50), ("Men", 185), ("Women", 305)], ("Homes", "Kind", "Remarks", "Kind", "Remarks"),
+              [(710, 1.0, 50, 350), (696, 1.0, 50, 350)], words=True)
+check("headings over a first row of names that stays in the body", _got == ["Men", "Men", "Women", "Women"], _got)
+_got = _heads([("Town", 50), ("Women", 238), ("All", 330)], (), [(710, 1.0, 50, 350), (696, 1.0, 50, 350)])
+check("a heading in the middle of columns that nothing names", _got == ["", "Women", "Women", "All"], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

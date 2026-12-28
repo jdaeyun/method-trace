@@ -664,6 +664,42 @@ def headings_on_rule(line, below, cols, now, rules, size):
     return found
 
 
+def widest_on_rule(line, below, cols, now, rules, size):
+    """{id(heading): (first column, number of columns)} for the headings
+    of a line with a rule under it that reaches the first column and other
+    headings under the rule ("Soil depth" over "0-10 | 10-20 | 20-30"),
+    when a heading stands in the middle of more columns than it has so
+    far: the most columns next to it that have a heading under the rule
+    and none over it. Not one at the left edge of its own column. below:
+    the lines of the header under this one; now: {id(heading): (first
+    column, number of columns)} so far; rules: (y, share, left, right)."""
+    if not below:
+        return {}
+    named, left, right = _names(below, cols)
+    low = max(p["top"] for p in below[0]) - OVERLAP * size
+    high = min(p["bottom"] for p in line) + OVERLAP * size
+    found = {}
+    for p in line:
+        col, span = now[id(p)]
+        if (col == 1 or abs(p["left"] - left(col)) <= CORE * size
+                or not any(len(r) > 3 and low <= r[0] <= high and r[2] <= cols[0][1] and p["right"] <= r[3]
+                           for r in rules)):
+            continue
+        spans = {**now, **found}
+        free = named - {1} - {k for q, (a, n) in spans.items() if q != id(p) for k in range(a, a + n)}
+        a = b = col
+        while a - 1 in free:
+            a -= 1
+        while b + 1 in free:
+            b += 1
+        ways = [(k - j + 1, j) for j in range(a, col + 1) for k in range(col + span - 1, b + 1)
+                if k - j >= span and abs(p["left"] + p["right"] - left(j) - right(k)) / 2 <= CORE_OFF * size]
+        if ways:
+            most, first = max(ways)
+            found[id(p)] = first, most
+    return found
+
+
 def rest_of_heading(line, spans, size):
     """{id(piece): (first column, number of columns)} for the pieces of a
     header line that go on with a heading over several columns: no wider
@@ -755,6 +791,23 @@ def boxed_spans(line, cols, sides, size):
     return found
 
 
+def names_in_body(split, r, cols, size):
+    """The lines of the first row of the body, when it is next after header
+    row r (from 1) and names columns that this row does not: two or more
+    texts beside the row label, none of them a value ("N | M (SD) | N |
+    M (SD)" under "Men | Women"). They stay in the body, but show which
+    columns the headings share."""
+    if r >= len(split) or split[r][0]:
+        return []
+
+    def columns(row):
+        return {k for p in row for k in range(_span(p, cols)[0], sum(_span(p, cols)))}
+    names = [p for p in split[r][1] if _span(p, cols)[0] > 1]
+    if len(names) < 2 or not columns(names) - columns(split[r - 1][1]) or any(is_value(p["text"]) for p in names):
+        return []
+    return _lines(split[r][1], size)
+
+
 def _heading_spans(split, r, cols, cores, drawn, size):
     """{id of a piece: (column, columns it spans)} for header row r (from 1)
     of split, line by line: a heading may stand over several columns."""
@@ -762,7 +815,8 @@ def _heading_spans(split, r, cols, cores, drawn, size):
     lines = _lines(row, size)
     # the header rows below: their pieces, and their lines
     lower = [q for head, below in split[r:] if head for q in below]
-    lower_lines = [line for head, below in split[r:] if head for line in _lines(below, size)]
+    lower_lines = ([line for head, below in split[r:] if head for line in _lines(below, size)]
+                   or names_in_body(split, r, cols, size))
     centred = {}
     for n, line in enumerate(lines):
         centred.update(centred_spans(line, lines[n + 1:] + lower_lines, cols, cores, size))
@@ -782,6 +836,7 @@ def _heading_spans(split, r, cols, cores, drawn, size):
                       first=r == 1 and n == 0, after=under_it[1:]):
             spans[id(line[0])] = 1, len(cols)
         spans.update(boxed_spans(line, cols, drawn.sides, size))
+        spans.update(widest_on_rule(line, under_it, cols, spans, drawn.rules, size))
     return spans
 
 

@@ -1,19 +1,19 @@
 ﻿by,group,measure,papers,count,of,value,median,low,high,journals,journal_low,journal_high
-all,research-article,body_recall,2000,,2000,0.9901,0.9969,0.9874,0.9923,921,0.9865,0.9928
-all,research-article,body_precision,1987,,1987,0.9742,0.9864,0.9717,0.9765,911,0.9706,0.9774
+all,research-article,body_recall,2000,,2000,0.9902,0.9970,0.9875,0.9923,921,0.9866,0.9929
+all,research-article,body_precision,1987,,1987,0.9743,0.9866,0.9718,0.9766,911,0.9707,0.9775
 all,research-article,sentence_f1,1992,,1992,0.9923,1.0000,0.9904,0.9938,915,0.9901,0.9940
-all,research-article,headings_found,1999,,1999,0.9442,1.0000,0.9394,0.9487,920,0.9339,0.9531
+all,research-article,headings_found,1999,,1999,0.9451,1.0000,0.9403,0.9495,920,0.9347,0.9539
 all,research-article,part_agreement,1999,,1999,0.9565,0.9886,0.9515,0.9610,921,0.9496,0.9625
-all,research-article,methods_recall,1866,,2376665,0.9739,,0.9663,0.9798,851,0.9649,0.9806
-all,research-article,methods_precision,1858,,2470969,0.9504,,0.9403,0.9589,848,0.9386,0.9600
-all,research-article,results_recall,1807,,2475866,0.9864,,0.9821,0.9897,830,0.9817,0.9899
-all,research-article,results_precision,1818,,2854200,0.9244,,0.9137,0.9340,834,0.9131,0.9344
-all,research-article,back_matter_recall,1998,,473090,0.8056,,0.7743,0.8334,919,0.7661,0.8398
-all,research-article,back_matter_precision,1956,,564401,0.6713,,0.6331,0.7075,888,0.6071,0.7298
+all,research-article,methods_recall,1866,,2376665,0.9740,,0.9664,0.9800,851,0.9650,0.9808
+all,research-article,methods_precision,1858,,2470990,0.9505,,0.9404,0.9590,848,0.9388,0.9601
+all,research-article,results_recall,1807,,2475866,0.9865,,0.9821,0.9898,830,0.9818,0.9900
+all,research-article,results_precision,1818,,2854188,0.9245,,0.9137,0.9340,834,0.9131,0.9345
+all,research-article,back_matter_recall,1998,,473090,0.8057,,0.7744,0.8335,919,0.7662,0.8398
+all,research-article,back_matter_precision,1956,,564401,0.6714,,0.6332,0.7075,888,0.6072,0.7298
 all,research-article,tables_found,1448,,4688,0.9882,,0.9808,0.9928,718,0.9799,0.9931
-all,research-article,cells_found,1433,,315747,0.9627,,0.9533,0.9703,710,0.9527,0.9707
-all,research-article,cells_placed,1433,,315747,0.8352,,0.8169,0.8520,710,0.8117,0.8563
-all,research-article,grid_right,1433,,4618,0.8451,,0.8294,0.8596,710,0.8259,0.8625
+all,research-article,cells_found,1433,,315747,0.9628,,0.9534,0.9703,710,0.9528,0.9707
+all,research-article,cells_placed,1433,,315747,0.8352,,0.8169,0.8521,710,0.8118,0.8563
+all,research-article,grid_right,1433,,4618,0.8453,,0.8296,0.8598,710,0.8261,0.8627
 all,research-article,minus_lost,430,10,8998,0.0011,,,,266,,
 all,research-article,coi: rate from XML,2000,,2000,0.9467,,0.9366,0.9553,921,0.9333,0.9576
 all,research-article,coi: rate from PDF,2000,,2000,0.9483,,0.9380,0.9570,921,0.9338,0.9598
@@ -137,17 +137,17 @@ year,2017,"reporting: found in the PDF, if in the XML",6,,6,1.0000,,,,6,,
 year,2017,"reporting: found in the XML, if in the PDF",6,,6,1.0000,,,,6,,
 year,2017,"code: found in the PDF, if in the XML",2,,2,1.0000,,,,2,,
 year,2017,"code: found in the XML, if in the PDF",2,,2,1.0000,,,,2,,
-year,2018,body_recall,200,,200,0.9902,0.9961,0.9870,0.9926,146,0.9839,0.9941
-year,2018,body_precision,199,,199,0.9723,0.9806,0.9671,0.9767,145,0.9654,0.9778
-year,2018,sentence_f1,199,,199,0.9941,1.0000,0.9919,0.9957,145,0.9914,0.9960
-year,2018,headings_found,200,,200,0.9308,0.9615,0.9153,0.9435,146,0.9062,0.9493
+year,2018,body_recall,200,,200,0.9903,0.9962,0.9871,0.9927,146,0.9840,0.9941
+year,2018,body_precision,199,,199,0.9723,0.9806,0.9671,0.9767,145,0.9654,0.9779
+year,2018,sentence_f1,199,,199,0.9941,1.0000,0.9919,0.9957,145,0.9913,0.9960
+year,2018,headings_found,200,,200,0.9323,0.9629,0.9170,0.9449,146,0.9075,0.9507
 year,2018,part_agreement,200,,200,0.9617,0.9868,0.9483,0.9717,146,0.9471,0.9723
-year,2018,methods_recall,183,,232037,0.9679,,0.9219,0.9872,131,0.9205,0.9875
-year,2018,methods_precision,183,,242464,0.9327,,0.8232,0.9763,131,0.8209,0.9767
-year,2018,results_recall,179,,221709,0.9854,,0.9757,0.9912,130,0.9751,0.9915
-year,2018,results_precision,179,,240091,0.9298,,0.9012,0.9506,130,0.9015,0.9505
-year,2018,back_matter_recall,200,,49938,0.5900,,0.3586,0.7873,146,0.3531,0.7913
-year,2018,back_matter_precision,189,,47226,0.6103,,0.5346,0.6809,136,0.5149,0.6978
+year,2018,methods_recall,183,,232037,0.9680,,0.9219,0.9873,131,0.9205,0.9875
+year,2018,methods_precision,183,,242471,0.9327,,0.8232,0.9763,131,0.8209,0.9767
+year,2018,results_recall,179,,221709,0.9854,,0.9758,0.9913,130,0.9751,0.9915
+year,2018,results_precision,179,,240091,0.9298,,0.9013,0.9506,130,0.9015,0.9505
+year,2018,back_matter_recall,200,,49938,0.5900,,0.3586,0.7874,146,0.3531,0.7914
+year,2018,back_matter_precision,189,,47226,0.6103,,0.5347,0.6810,136,0.5150,0.6979
 year,2018,tables_found,138,,389,0.9897,,0.9681,0.9967,105,0.9672,0.9968
 year,2018,cells_found,137,,27172,0.9495,,0.9047,0.9738,105,0.9021,0.9746
 year,2018,cells_placed,137,,27172,0.8073,,0.7215,0.8713,105,0.7162,0.8742
@@ -183,17 +183,17 @@ year,2018,"reporting: found in the PDF, if in the XML",7,,7,1.0000,,,,5,,
 year,2018,"reporting: found in the XML, if in the PDF",9,,9,0.7778,,,,7,,
 year,2018,"code: found in the PDF, if in the XML",5,,5,1.0000,,,,4,,
 year,2018,"code: found in the XML, if in the PDF",5,,5,1.0000,,,,4,,
-year,2019,body_recall,200,,200,0.9886,0.9967,0.9737,0.9951,147,0.9731,0.9952
-year,2019,body_precision,199,,199,0.9745,0.9874,0.9690,0.9791,146,0.9675,0.9801
-year,2019,sentence_f1,199,,199,0.9936,1.0000,0.9908,0.9956,146,0.9902,0.9959
-year,2019,headings_found,200,,200,0.9325,0.9778,0.9133,0.9477,147,0.9107,0.9493
+year,2019,body_recall,200,,200,0.9887,0.9968,0.9737,0.9951,147,0.9731,0.9953
+year,2019,body_precision,199,,199,0.9746,0.9882,0.9691,0.9792,146,0.9676,0.9802
+year,2019,sentence_f1,199,,199,0.9936,1.0000,0.9908,0.9956,146,0.9903,0.9959
+year,2019,headings_found,200,,200,0.9331,0.9891,0.9139,0.9483,147,0.9113,0.9499
 year,2019,part_agreement,199,,199,0.9518,0.9873,0.9356,0.9641,146,0.9368,0.9634
-year,2019,methods_recall,185,,221751,0.9771,,0.9532,0.9890,135,0.9533,0.9890
-year,2019,methods_precision,184,,226842,0.9710,,0.9585,0.9798,134,0.9583,0.9799
+year,2019,methods_recall,185,,221751,0.9773,,0.9533,0.9891,135,0.9534,0.9891
+year,2019,methods_precision,184,,226848,0.9711,,0.9586,0.9799,134,0.9584,0.9800
 year,2019,results_recall,184,,242401,0.9668,,0.9102,0.9882,135,0.9094,0.9883
-year,2019,results_precision,184,,287866,0.9112,,0.8771,0.9365,132,0.8791,0.9354
-year,2019,back_matter_recall,200,,43513,0.8175,,0.7921,0.8405,147,0.7875,0.8442
-year,2019,back_matter_precision,198,,64145,0.5521,,0.4606,0.6402,145,0.4550,0.6454
+year,2019,results_precision,184,,287863,0.9113,,0.8772,0.9366,132,0.8791,0.9355
+year,2019,back_matter_recall,200,,43513,0.8177,,0.7922,0.8407,147,0.7876,0.8443
+year,2019,back_matter_precision,198,,64145,0.5522,,0.4607,0.6403,145,0.4551,0.6455
 year,2019,tables_found,148,,424,0.9811,,0.9495,0.9931,107,0.9487,0.9932
 year,2019,cells_found,146,,25053,0.9718,,0.9576,0.9814,105,0.9558,0.9821
 year,2019,cells_placed,146,,25053,0.8297,,0.7613,0.8815,105,0.7587,0.8830
@@ -229,21 +229,21 @@ year,2019,"reporting: found in the PDF, if in the XML",7,,7,1.0000,,,,7,,
 year,2019,"reporting: found in the XML, if in the PDF",9,,9,0.7778,,,,9,,
 year,2019,"code: found in the PDF, if in the XML",11,,11,1.0000,,0.6891,1.0000,10,,
 year,2019,"code: found in the XML, if in the PDF",11,,11,1.0000,,0.6891,1.0000,10,,
-year,2020,body_recall,200,,200,0.9916,0.9972,0.9871,0.9945,146,0.9867,0.9947
-year,2020,body_precision,199,,199,0.9689,0.9839,0.9565,0.9779,146,0.9560,0.9781
-year,2020,sentence_f1,199,,199,0.9941,1.0000,0.9910,0.9961,146,0.9909,0.9962
-year,2020,headings_found,200,,200,0.9321,1.0000,0.9132,0.9471,146,0.9089,0.9498
-year,2020,part_agreement,200,,200,0.9539,0.9901,0.9354,0.9673,146,0.9355,0.9673
-year,2020,methods_recall,184,,224906,0.9860,,0.9768,0.9915,134,0.9767,0.9916
-year,2020,methods_precision,184,,232773,0.9736,,0.9643,0.9806,134,0.9603,0.9826
-year,2020,results_recall,181,,248133,0.9899,,0.9825,0.9942,131,0.9824,0.9943
-year,2020,results_precision,181,,284902,0.9342,,0.9021,0.9563,131,0.9015,0.9565
-year,2020,back_matter_recall,199,,40672,0.7322,,0.5404,0.8640,145,0.5389,0.8648
-year,2020,back_matter_precision,193,,45129,0.6471,,0.5480,0.7350,140,0.5301,0.7488
+year,2020,body_recall,200,,200,0.9917,0.9972,0.9872,0.9946,146,0.9868,0.9948
+year,2020,body_precision,199,,199,0.9691,0.9841,0.9566,0.9780,146,0.9561,0.9783
+year,2020,sentence_f1,199,,199,0.9942,1.0000,0.9911,0.9962,146,0.9910,0.9962
+year,2020,headings_found,200,,200,0.9326,1.0000,0.9137,0.9476,146,0.9093,0.9502
+year,2020,part_agreement,200,,200,0.9539,0.9901,0.9354,0.9673,146,0.9354,0.9673
+year,2020,methods_recall,184,,224906,0.9862,,0.9770,0.9917,134,0.9769,0.9918
+year,2020,methods_precision,184,,232777,0.9739,,0.9645,0.9808,134,0.9605,0.9828
+year,2020,results_recall,181,,248133,0.9901,,0.9826,0.9944,131,0.9825,0.9944
+year,2020,results_precision,181,,284902,0.9343,,0.9022,0.9564,131,0.9016,0.9567
+year,2020,back_matter_recall,199,,40672,0.7323,,0.5405,0.8642,145,0.5389,0.8649
+year,2020,back_matter_precision,193,,45129,0.6473,,0.5481,0.7352,140,0.5302,0.7490
 year,2020,tables_found,145,,489,0.9775,,0.9317,0.9928,107,0.9309,0.9929
-year,2020,cells_found,142,,31746,0.9789,,0.9697,0.9853,105,0.9690,0.9857
-year,2020,cells_placed,142,,31746,0.8490,,0.8026,0.8861,105,0.7976,0.8892
-year,2020,grid_right,142,,478,0.8745,,0.8360,0.9050,105,0.8388,0.9032
+year,2020,cells_found,142,,31746,0.9792,,0.9700,0.9856,105,0.9693,0.9860
+year,2020,cells_placed,142,,31746,0.8494,,0.8029,0.8864,105,0.7979,0.8895
+year,2020,grid_right,142,,478,0.8766,,0.8378,0.9071,105,0.8406,0.9054
 year,2020,minus_lost,44,0,900,0.0000,,,,32,,
 year,2020,coi: rate from XML,200,,200,0.9450,,0.9038,0.9692,146,0.9014,0.9700
 year,2020,coi: rate from PDF,200,,200,0.9350,,0.8915,0.9618,146,0.8892,0.9627
@@ -275,17 +275,17 @@ year,2020,"reporting: found in the PDF, if in the XML",15,,15,1.0000,,0.7653,1.0
 year,2020,"reporting: found in the XML, if in the PDF",15,,15,1.0000,,0.7653,1.0000,14,0.7500,1.0000
 year,2020,"code: found in the PDF, if in the XML",3,,3,1.0000,,,,3,,
 year,2020,"code: found in the XML, if in the PDF",3,,3,1.0000,,,,3,,
-year,2021,body_recall,200,,200,0.9892,0.9971,0.9742,0.9955,141,0.9739,0.9955
-year,2021,body_precision,198,,198,0.9690,0.9852,0.9554,0.9786,139,0.9550,0.9788
+year,2021,body_recall,200,,200,0.9892,0.9971,0.9743,0.9955,141,0.9739,0.9956
+year,2021,body_precision,198,,198,0.9691,0.9854,0.9554,0.9787,139,0.9550,0.9789
 year,2021,sentence_f1,198,,198,0.9899,1.0000,0.9739,0.9961,139,0.9737,0.9962
-year,2021,headings_found,200,,200,0.9502,1.0000,0.9346,0.9623,141,0.9324,0.9636
-year,2021,part_agreement,200,,200,0.9665,0.9912,0.9540,0.9757,141,0.9515,0.9770
-year,2021,methods_recall,189,,264432,0.9427,,0.8897,0.9711,132,0.8869,0.9719
-year,2021,methods_precision,190,,273910,0.9414,,0.9138,0.9606,133,0.9132,0.9609
+year,2021,headings_found,200,,200,0.9506,1.0000,0.9349,0.9627,141,0.9327,0.9639
+year,2021,part_agreement,200,,200,0.9665,0.9912,0.9540,0.9758,141,0.9515,0.9770
+year,2021,methods_recall,189,,264432,0.9428,,0.8898,0.9711,132,0.8869,0.9719
+year,2021,methods_precision,190,,273916,0.9415,,0.9138,0.9606,133,0.9133,0.9609
 year,2021,results_recall,182,,238729,0.9856,,0.9608,0.9948,125,0.9605,0.9948
-year,2021,results_precision,185,,285849,0.9067,,0.8616,0.9381,128,0.8621,0.9379
-year,2021,back_matter_recall,200,,50066,0.8465,,0.8167,0.8722,141,0.8143,0.8740
-year,2021,back_matter_precision,200,,71123,0.6035,,0.4103,0.7690,141,0.3829,0.7887
+year,2021,results_precision,185,,285849,0.9067,,0.8616,0.9382,128,0.8621,0.9379
+year,2021,back_matter_recall,200,,50066,0.8465,,0.8168,0.8722,141,0.8143,0.8740
+year,2021,back_matter_precision,200,,71123,0.6035,,0.4104,0.7691,141,0.3830,0.7888
 year,2021,tables_found,150,,485,1.0000,,0.9746,1.0000,112,0.9661,1.0000
 year,2021,cells_found,150,,34728,0.9705,,0.9543,0.9810,112,0.9549,0.9808
 year,2021,cells_placed,150,,34728,0.8544,,0.7958,0.8984,112,0.7968,0.8978
@@ -321,17 +321,17 @@ year,2021,"reporting: found in the PDF, if in the XML",8,,8,1.0000,,,,8,,
 year,2021,"reporting: found in the XML, if in the PDF",8,,8,1.0000,,,,8,,
 year,2021,"code: found in the PDF, if in the XML",7,,7,1.0000,,,,7,,
 year,2021,"code: found in the XML, if in the PDF",7,,7,1.0000,,,,7,,
-year,2022,body_recall,200,,200,0.9938,0.9971,0.9923,0.9950,150,0.9913,0.9956
-year,2022,body_precision,198,,198,0.9754,0.9872,0.9693,0.9802,148,0.9686,0.9807
+year,2022,body_recall,200,,200,0.9942,0.9973,0.9928,0.9954,150,0.9917,0.9960
+year,2022,body_precision,198,,198,0.9758,0.9879,0.9697,0.9807,148,0.9692,0.9811
 year,2022,sentence_f1,200,,200,0.9960,1.0000,0.9946,0.9970,150,0.9947,0.9970
-year,2022,headings_found,200,,200,0.9443,1.0000,0.9255,0.9585,150,0.9237,0.9595
-year,2022,part_agreement,200,,200,0.9490,0.9875,0.9294,0.9634,150,0.9251,0.9656
-year,2022,methods_recall,187,,224556,0.9755,,0.9596,0.9852,142,0.9570,0.9861
-year,2022,methods_precision,184,,241196,0.9326,,0.8869,0.9607,140,0.8772,0.9641
-year,2022,results_recall,179,,214557,0.9836,,0.9708,0.9908,135,0.9709,0.9908
-year,2022,results_precision,178,,257357,0.9185,,0.8844,0.9431,134,0.8837,0.9435
-year,2022,back_matter_recall,200,,54956,0.8180,,0.7793,0.8512,150,0.7770,0.8528
-year,2022,back_matter_precision,198,,61954,0.7110,,0.6446,0.7695,148,0.6359,0.7761
+year,2022,headings_found,200,,200,0.9488,1.0000,0.9304,0.9625,150,0.9284,0.9636
+year,2022,part_agreement,200,,200,0.9490,0.9875,0.9294,0.9635,150,0.9251,0.9656
+year,2022,methods_recall,187,,224556,0.9763,,0.9603,0.9859,142,0.9577,0.9868
+year,2022,methods_precision,184,,241194,0.9334,,0.8874,0.9614,140,0.8776,0.9648
+year,2022,results_recall,179,,214557,0.9840,,0.9710,0.9912,135,0.9712,0.9911
+year,2022,results_precision,178,,257348,0.9188,,0.8847,0.9435,134,0.8841,0.9438
+year,2022,back_matter_recall,200,,54956,0.8183,,0.7796,0.8515,150,0.7773,0.8531
+year,2022,back_matter_precision,198,,61954,0.7113,,0.6448,0.7697,148,0.6361,0.7764
 year,2022,tables_found,162,,559,0.9893,,0.9588,0.9973,121,0.9589,0.9973
 year,2022,cells_found,160,,35446,0.9427,,0.9093,0.9643,120,0.9094,0.9643
 year,2022,cells_placed,160,,35446,0.8224,,0.7801,0.8581,120,0.7780,0.8595
@@ -919,21 +919,21 @@ publisher,Oxford University Press,"reporting: found in the PDF, if in the XML",3
 publisher,Oxford University Press,"reporting: found in the XML, if in the PDF",3,,3,1.0000,,,,3,,
 publisher,Oxford University Press,"code: found in the PDF, if in the XML",2,,2,1.0000,,,,2,,
 publisher,Oxford University Press,"code: found in the XML, if in the PDF",2,,2,1.0000,,,,2,,
-publisher,Hindawi Publishing Corporation,body_recall,44,,44,0.9929,0.9970,0.9897,0.9951,26,0.9887,0.9955
-publisher,Hindawi Publishing Corporation,body_precision,44,,44,0.9567,0.9736,0.9312,0.9730,26,0.9401,0.9688
-publisher,Hindawi Publishing Corporation,sentence_f1,44,,44,0.9953,0.9955,0.9931,0.9968,26,0.9928,0.9969
-publisher,Hindawi Publishing Corporation,headings_found,44,,44,0.9331,1.0000,0.8904,0.9599,26,0.8902,0.9600
-publisher,Hindawi Publishing Corporation,part_agreement,44,,44,0.9927,0.9951,0.9898,0.9948,26,0.9904,0.9945
-publisher,Hindawi Publishing Corporation,methods_recall,41,,41840,0.9848,,0.9756,0.9906,25,,
-publisher,Hindawi Publishing Corporation,methods_precision,41,,42612,0.9649,,0.9385,0.9802,25,,
-publisher,Hindawi Publishing Corporation,results_recall,40,,36907,0.9934,,0.9885,0.9962,25,,
-publisher,Hindawi Publishing Corporation,results_precision,40,,40017,0.9132,,0.8548,0.9495,25,,
-publisher,Hindawi Publishing Corporation,back_matter_recall,44,,4755,0.8711,,0.8445,0.8936,26,,
-publisher,Hindawi Publishing Corporation,back_matter_precision,44,,4628,0.7959,,0.6442,0.8936,26,,
+publisher,Hindawi Publishing Corporation,body_recall,44,,44,0.9975,0.9978,0.9968,0.9981,26,0.9968,0.9981
+publisher,Hindawi Publishing Corporation,body_precision,44,,44,0.9615,0.9827,0.9340,0.9778,26,0.9466,0.9724
+publisher,Hindawi Publishing Corporation,sentence_f1,44,,44,0.9957,0.9957,0.9937,0.9970,26,0.9937,0.9970
+publisher,Hindawi Publishing Corporation,headings_found,44,,44,0.9759,1.0000,0.9608,0.9853,26,0.9623,0.9847
+publisher,Hindawi Publishing Corporation,part_agreement,44,,44,0.9929,0.9954,0.9898,0.9950,26,0.9903,0.9948
+publisher,Hindawi Publishing Corporation,methods_recall,41,,41840,0.9935,,0.9884,0.9964,25,,
+publisher,Hindawi Publishing Corporation,methods_precision,41,,42633,0.9733,,0.9441,0.9874,25,,
+publisher,Hindawi Publishing Corporation,results_recall,40,,36907,0.9980,,0.9941,0.9993,25,,
+publisher,Hindawi Publishing Corporation,results_precision,40,,40005,0.9179,,0.8563,0.9545,25,,
+publisher,Hindawi Publishing Corporation,back_matter_recall,44,,4755,0.8793,,0.8508,0.9030,26,,
+publisher,Hindawi Publishing Corporation,back_matter_precision,44,,4628,0.8041,,0.6489,0.9012,26,,
 publisher,Hindawi Publishing Corporation,tables_found,32,,108,1.0000,,0.8850,1.0000,23,0.8425,1.0000
-publisher,Hindawi Publishing Corporation,cells_found,32,,5397,0.9718,,0.9397,0.9871,23,,
-publisher,Hindawi Publishing Corporation,cells_placed,32,,5397,0.8850,,0.8143,0.9311,23,,
-publisher,Hindawi Publishing Corporation,grid_right,32,,108,0.8656,,0.7948,0.9146,23,0.7854,0.9190
+publisher,Hindawi Publishing Corporation,cells_found,32,,5397,0.9741,,0.9417,0.9887,23,,
+publisher,Hindawi Publishing Corporation,cells_placed,32,,5397,0.8873,,0.8158,0.9333,23,,
+publisher,Hindawi Publishing Corporation,grid_right,32,,108,0.8754,,0.7996,0.9252,23,0.7890,0.9296
 publisher,Hindawi Publishing Corporation,minus_lost,14,0,196,0.0000,,,,10,,
 publisher,Hindawi Publishing Corporation,coi: rate from XML,44,,44,1.0000,,0.9154,1.0000,26,0.8597,1.0000
 publisher,Hindawi Publishing Corporation,coi: rate from PDF,44,,44,1.0000,,0.9154,1.0000,26,0.8597,1.0000
@@ -1134,21 +1134,21 @@ publisher,SAGE Publishing,"reg: found in the PDF, if in the XML",1,,1,1.0000,,,,
 publisher,SAGE Publishing,"reg: found in the XML, if in the PDF",1,,1,1.0000,,,,1,,
 publisher,SAGE Publishing,"reporting: found in the PDF, if in the XML",6,,6,1.0000,,,,6,,
 publisher,SAGE Publishing,"reporting: found in the XML, if in the PDF",6,,6,1.0000,,,,6,,
-seen_journal,no,body_recall,946,,946,0.9898,0.9972,0.9851,0.9930,670,0.9850,0.9931
-seen_journal,no,body_precision,935,,935,0.9698,0.9865,0.9650,0.9741,661,0.9648,0.9742
-seen_journal,no,sentence_f1,940,,940,0.9908,1.0000,0.9868,0.9936,665,0.9867,0.9936
-seen_journal,no,headings_found,945,,945,0.9397,1.0000,0.9314,0.9470,669,0.9291,0.9488
+seen_journal,no,body_recall,946,,946,0.9900,0.9973,0.9852,0.9932,670,0.9852,0.9932
+seen_journal,no,body_precision,935,,935,0.9700,0.9871,0.9652,0.9743,661,0.9650,0.9744
+seen_journal,no,sentence_f1,940,,940,0.9908,1.0000,0.9868,0.9936,665,0.9868,0.9936
+seen_journal,no,headings_found,945,,945,0.9413,1.0000,0.9331,0.9485,669,0.9307,0.9503
 seen_journal,no,part_agreement,946,,946,0.9452,0.9854,0.9365,0.9528,670,0.9351,0.9538
-seen_journal,no,methods_recall,860,,1067652,0.9748,,0.9614,0.9836,608,0.9612,0.9837
-seen_journal,no,methods_precision,854,,1123323,0.9381,,0.9189,0.9530,604,0.9186,0.9532
-seen_journal,no,results_recall,838,,1034369,0.9856,,0.9781,0.9905,593,0.9779,0.9906
-seen_journal,no,results_precision,843,,1156378,0.9211,,0.9006,0.9376,596,0.8998,0.9381
-seen_journal,no,back_matter_recall,944,,209763,0.7415,,0.6764,0.7974,668,0.6643,0.8061
-seen_journal,no,back_matter_precision,906,,209418,0.7237,,0.6917,0.7536,639,0.6889,0.7560
+seen_journal,no,methods_recall,860,,1067652,0.9751,,0.9617,0.9838,608,0.9615,0.9839
+seen_journal,no,methods_precision,854,,1123337,0.9384,,0.9191,0.9533,604,0.9189,0.9534
+seen_journal,no,results_recall,838,,1034369,0.9857,,0.9783,0.9906,593,0.9780,0.9907
+seen_journal,no,results_precision,843,,1156366,0.9212,,0.9007,0.9378,596,0.9000,0.9383
+seen_journal,no,back_matter_recall,944,,209763,0.7416,,0.6766,0.7975,668,0.6644,0.8063
+seen_journal,no,back_matter_precision,906,,209418,0.7239,,0.6919,0.7538,639,0.6891,0.7561
 seen_journal,no,tables_found,668,,2180,0.9789,,0.9633,0.9880,498,0.9620,0.9884
-seen_journal,no,cells_found,655,,138319,0.9503,,0.9318,0.9640,491,0.9317,0.9640
-seen_journal,no,cells_placed,655,,138319,0.8235,,0.7927,0.8505,491,0.7921,0.8510
-seen_journal,no,grid_right,655,,2127,0.8369,,0.8151,0.8566,491,0.8119,0.8592
+seen_journal,no,cells_found,655,,138319,0.9504,,0.9319,0.9641,491,0.9318,0.9641
+seen_journal,no,cells_placed,655,,138319,0.8235,,0.7928,0.8506,491,0.7921,0.8511
+seen_journal,no,grid_right,655,,2127,0.8373,,0.8155,0.8570,491,0.8123,0.8596
 seen_journal,no,minus_lost,181,7,3820,0.0019,,,,159,,
 seen_journal,no,coi: rate from XML,946,,946,0.9119,,0.8926,0.9281,670,0.8895,0.9302
 seen_journal,no,coi: rate from PDF,946,,946,0.9061,,0.8861,0.9229,670,0.8830,0.9250
@@ -1180,17 +1180,17 @@ seen_journal,no,"reporting: found in the PDF, if in the XML",43,,43,1.0000,,0.91
 seen_journal,no,"reporting: found in the XML, if in the PDF",44,,44,0.9884,,0.9334,0.9981,41,0.9330,0.9981
 seen_journal,no,"code: found in the PDF, if in the XML",28,,28,1.0000,,0.8693,1.0000,25,0.8544,1.0000
 seen_journal,no,"code: found in the XML, if in the PDF",29,,29,0.9566,,0.7760,0.9929,26,0.7733,0.9930
-seen_journal,yes,body_recall,1054,,1054,0.9904,0.9966,0.9869,0.9929,251,0.9843,0.9941
+seen_journal,yes,body_recall,1054,,1054,0.9904,0.9966,0.9869,0.9929,251,0.9844,0.9941
 seen_journal,yes,body_precision,1052,,1052,0.9780,0.9864,0.9759,0.9800,250,0.9720,0.9828
 seen_journal,yes,sentence_f1,1052,,1052,0.9936,1.0000,0.9924,0.9946,250,0.9913,0.9953
-seen_journal,yes,headings_found,1054,,1054,0.9483,0.9706,0.9426,0.9534,251,0.9292,0.9625
+seen_journal,yes,headings_found,1054,,1054,0.9485,0.9718,0.9428,0.9536,251,0.9293,0.9626
 seen_journal,yes,part_agreement,1053,,1053,0.9665,0.9907,0.9609,0.9713,251,0.9552,0.9750
 seen_journal,yes,methods_recall,1006,,1309013,0.9732,,0.9634,0.9804,243,0.9598,0.9822
-seen_journal,yes,methods_precision,1004,,1347646,0.9607,,0.9504,0.9689,244,0.9433,0.9729
+seen_journal,yes,methods_precision,1004,,1347653,0.9607,,0.9504,0.9689,244,0.9433,0.9729
 seen_journal,yes,results_recall,969,,1441497,0.9871,,0.9812,0.9911,237,0.9805,0.9914
 seen_journal,yes,results_precision,975,,1697822,0.9268,,0.9145,0.9374,238,0.9135,0.9381
-seen_journal,yes,back_matter_recall,1054,,263327,0.8564,,0.8460,0.8663,251,0.8364,0.8744
-seen_journal,yes,back_matter_precision,1050,,354983,0.6396,,0.5839,0.6918,249,0.5448,0.7247
+seen_journal,yes,back_matter_recall,1054,,263327,0.8565,,0.8460,0.8663,251,0.8364,0.8744
+seen_journal,yes,back_matter_precision,1050,,354983,0.6396,,0.5840,0.6918,249,0.5448,0.7247
 seen_journal,yes,tables_found,780,,2508,0.9962,,0.9915,0.9983,220,0.9913,0.9983
 seen_journal,yes,cells_found,778,,177428,0.9727,,0.9639,0.9794,219,0.9627,0.9800
 seen_journal,yes,cells_placed,778,,177428,0.8446,,0.8219,0.8649,219,0.8101,0.8738
@@ -1226,21 +1226,21 @@ seen_journal,yes,"reporting: found in the PDF, if in the XML",73,,73,1.0000,,0.9
 seen_journal,yes,"reporting: found in the XML, if in the PDF",79,,79,0.9293,,0.8454,0.9693,51,0.8100,0.9759
 seen_journal,yes,"code: found in the PDF, if in the XML",50,,50,1.0000,,0.9253,1.0000,29,0.8736,1.0000
 seen_journal,yes,"code: found in the XML, if in the PDF",50,,50,1.0000,,0.9253,1.0000,29,0.8736,1.0000
-tagged,no,body_recall,1668,,1668,0.9899,0.9968,0.9868,0.9923,754,0.9857,0.9928
-tagged,no,body_precision,1659,,1659,0.9737,0.9858,0.9709,0.9762,747,0.9695,0.9773
+tagged,no,body_recall,1668,,1668,0.9900,0.9969,0.9869,0.9924,754,0.9858,0.9930
+tagged,no,body_precision,1659,,1659,0.9738,0.9859,0.9710,0.9763,747,0.9696,0.9774
 tagged,no,sentence_f1,1662,,1662,0.9927,1.0000,0.9909,0.9942,749,0.9904,0.9945
-tagged,no,headings_found,1667,,1667,0.9430,1.0000,0.9377,0.9479,753,0.9308,0.9532
+tagged,no,headings_found,1667,,1667,0.9440,1.0000,0.9388,0.9489,753,0.9318,0.9542
 tagged,no,part_agreement,1668,,1668,0.9604,0.9893,0.9554,0.9649,754,0.9528,0.9668
-tagged,no,methods_recall,1560,,2010315,0.9734,,0.9645,0.9801,700,0.9629,0.9811
-tagged,no,methods_precision,1555,,2097933,0.9492,,0.9379,0.9585,698,0.9355,0.9601
-tagged,no,results_recall,1518,,2123896,0.9862,,0.9812,0.9899,685,0.9808,0.9901
-tagged,no,results_precision,1527,,2473435,0.9259,,0.9161,0.9346,689,0.9155,0.9351
-tagged,no,back_matter_recall,1666,,416878,0.8055,,0.7694,0.8371,752,0.7598,0.8442
-tagged,no,back_matter_precision,1641,,492388,0.6744,,0.6308,0.7152,734,0.6030,0.7385
+tagged,no,methods_recall,1560,,2010315,0.9736,,0.9647,0.9803,700,0.9630,0.9812
+tagged,no,methods_precision,1555,,2097954,0.9493,,0.9381,0.9586,698,0.9356,0.9602
+tagged,no,results_recall,1518,,2123896,0.9863,,0.9813,0.9900,685,0.9809,0.9902
+tagged,no,results_precision,1527,,2473423,0.9259,,0.9161,0.9347,689,0.9156,0.9351
+tagged,no,back_matter_recall,1666,,416878,0.8056,,0.7695,0.8372,752,0.7599,0.8443
+tagged,no,back_matter_precision,1641,,492388,0.6745,,0.6309,0.7153,734,0.6031,0.7386
 tagged,no,tables_found,1202,,3829,0.9887,,0.9797,0.9937,594,0.9787,0.9940
 tagged,no,cells_found,1192,,255945,0.9691,,0.9641,0.9735,588,0.9636,0.9738
-tagged,no,cells_placed,1192,,255945,0.8306,,0.8118,0.8479,588,0.8079,0.8512
-tagged,no,grid_right,1192,,3778,0.8365,,0.8185,0.8530,588,0.8145,0.8563
+tagged,no,cells_placed,1192,,255945,0.8307,,0.8118,0.8480,588,0.8079,0.8512
+tagged,no,grid_right,1192,,3778,0.8367,,0.8188,0.8532,588,0.8148,0.8565
 tagged,no,minus_lost,362,9,7827,0.0011,,,,221,,
 tagged,no,coi: rate from XML,1668,,1668,0.9494,,0.9386,0.9584,754,0.9333,0.9618
 tagged,no,coi: rate from PDF,1668,,1668,0.9527,,0.9418,0.9616,754,0.9376,0.9643
@@ -1318,21 +1318,21 @@ tagged,yes,"reporting: found in the PDF, if in the XML",23,,23,1.0000,,0.8425,1.
 tagged,yes,"reporting: found in the XML, if in the PDF",23,,23,1.0000,,0.8425,1.0000,23,0.8425,1.0000
 tagged,yes,"code: found in the PDF, if in the XML",6,,6,1.0000,,,,5,,
 tagged,yes,"code: found in the XML, if in the PDF",6,,6,1.0000,,,,5,,
-article_type,research-article,body_recall,2000,,2000,0.9901,0.9969,0.9874,0.9923,921,0.9865,0.9928
-article_type,research-article,body_precision,1987,,1987,0.9742,0.9864,0.9717,0.9765,911,0.9706,0.9774
+article_type,research-article,body_recall,2000,,2000,0.9902,0.9970,0.9875,0.9923,921,0.9866,0.9929
+article_type,research-article,body_precision,1987,,1987,0.9743,0.9866,0.9718,0.9766,911,0.9707,0.9775
 article_type,research-article,sentence_f1,1992,,1992,0.9923,1.0000,0.9904,0.9938,915,0.9901,0.9940
-article_type,research-article,headings_found,1999,,1999,0.9442,1.0000,0.9394,0.9487,920,0.9339,0.9531
+article_type,research-article,headings_found,1999,,1999,0.9451,1.0000,0.9403,0.9495,920,0.9347,0.9539
 article_type,research-article,part_agreement,1999,,1999,0.9565,0.9886,0.9515,0.9610,921,0.9496,0.9625
-article_type,research-article,methods_recall,1866,,2376665,0.9739,,0.9663,0.9798,851,0.9649,0.9806
-article_type,research-article,methods_precision,1858,,2470969,0.9504,,0.9403,0.9589,848,0.9386,0.9600
-article_type,research-article,results_recall,1807,,2475866,0.9864,,0.9821,0.9897,830,0.9817,0.9899
-article_type,research-article,results_precision,1818,,2854200,0.9244,,0.9137,0.9340,834,0.9131,0.9344
-article_type,research-article,back_matter_recall,1998,,473090,0.8056,,0.7743,0.8334,919,0.7661,0.8398
-article_type,research-article,back_matter_precision,1956,,564401,0.6713,,0.6331,0.7075,888,0.6071,0.7298
+article_type,research-article,methods_recall,1866,,2376665,0.9740,,0.9664,0.9800,851,0.9650,0.9808
+article_type,research-article,methods_precision,1858,,2470990,0.9505,,0.9404,0.9590,848,0.9388,0.9601
+article_type,research-article,results_recall,1807,,2475866,0.9865,,0.9821,0.9898,830,0.9818,0.9900
+article_type,research-article,results_precision,1818,,2854188,0.9245,,0.9137,0.9340,834,0.9131,0.9345
+article_type,research-article,back_matter_recall,1998,,473090,0.8057,,0.7744,0.8335,919,0.7662,0.8398
+article_type,research-article,back_matter_precision,1956,,564401,0.6714,,0.6332,0.7075,888,0.6072,0.7298
 article_type,research-article,tables_found,1448,,4688,0.9882,,0.9808,0.9928,718,0.9799,0.9931
-article_type,research-article,cells_found,1433,,315747,0.9627,,0.9533,0.9703,710,0.9527,0.9707
-article_type,research-article,cells_placed,1433,,315747,0.8352,,0.8169,0.8520,710,0.8117,0.8563
-article_type,research-article,grid_right,1433,,4618,0.8451,,0.8294,0.8596,710,0.8259,0.8625
+article_type,research-article,cells_found,1433,,315747,0.9628,,0.9534,0.9703,710,0.9528,0.9707
+article_type,research-article,cells_placed,1433,,315747,0.8352,,0.8169,0.8521,710,0.8118,0.8563
+article_type,research-article,grid_right,1433,,4618,0.8453,,0.8296,0.8598,710,0.8261,0.8627
 article_type,research-article,minus_lost,430,10,8998,0.0011,,,,266,,
 article_type,research-article,coi: rate from XML,2000,,2000,0.9467,,0.9366,0.9553,921,0.9333,0.9576
 article_type,research-article,coi: rate from PDF,2000,,2000,0.9483,,0.9380,0.9570,921,0.9338,0.9598
@@ -1364,19 +1364,19 @@ article_type,research-article,"reporting: found in the PDF, if in the XML",116,,
 article_type,research-article,"reporting: found in the XML, if in the PDF",123,,123,0.9514,,0.8971,0.9777,92,0.8765,0.9818
 article_type,research-article,"code: found in the PDF, if in the XML",78,,78,1.0000,,0.9516,1.0000,54,0.9307,1.0000
 article_type,research-article,"code: found in the XML, if in the PDF",79,,79,0.9842,,0.9135,0.9973,55,0.9111,0.9974
-article_type,review-article,body_recall,300,,300,0.9958,0.9978,0.9949,0.9965,212,0.9949,0.9965
-article_type,review-article,body_precision,293,,293,0.9873,0.9942,0.9839,0.9900,208,0.9837,0.9901
+article_type,review-article,body_recall,300,,300,0.9958,0.9978,0.9950,0.9965,212,0.9949,0.9965
+article_type,review-article,body_precision,293,,293,0.9874,0.9942,0.9840,0.9901,208,0.9838,0.9902
 article_type,review-article,sentence_f1,299,,299,0.9952,1.0000,0.9930,0.9968,211,0.9929,0.9968
 article_type,review-article,headings_found,300,,300,0.9693,1.0000,0.9582,0.9775,212,0.9570,0.9782
 article_type,review-article,part_agreement,300,,300,0.9447,0.9922,0.9261,0.9589,212,0.9203,0.9620
-article_type,review-article,methods_recall,94,,110462,0.9304,,0.8541,0.9683,86,0.8529,0.9686
-article_type,review-article,methods_precision,96,,124239,0.8571,,0.7325,0.9292,85,0.7218,0.9327
-article_type,review-article,results_recall,63,,85257,0.9709,,0.9342,0.9874,59,0.9342,0.9874
-article_type,review-article,results_precision,64,,97726,0.8756,,0.7500,0.9429,58,0.6688,0.9608
-article_type,review-article,back_matter_recall,300,,49430,0.8433,,0.8034,0.8763,212,0.8004,0.8783
-article_type,review-article,back_matter_precision,296,,60898,0.6817,,0.6009,0.7529,208,0.5997,0.7538
+article_type,review-article,methods_recall,94,,110462,0.9306,,0.8542,0.9684,86,0.8530,0.9687
+article_type,review-article,methods_precision,96,,124239,0.8572,,0.7326,0.9293,85,0.7219,0.9328
+article_type,review-article,results_recall,63,,85257,0.9712,,0.9343,0.9877,59,0.9343,0.9877
+article_type,review-article,results_precision,64,,97726,0.8759,,0.7502,0.9432,58,0.6688,0.9611
+article_type,review-article,back_matter_recall,300,,49430,0.8433,,0.8035,0.8763,212,0.8005,0.8784
+article_type,review-article,back_matter_precision,296,,60898,0.6817,,0.6010,0.7529,208,0.5997,0.7538
 article_type,review-article,tables_found,201,,501,0.9877,,0.9661,0.9956,160,0.9658,0.9956
-article_type,review-article,cells_found,199,,38807,0.8803,,0.8393,0.9119,159,0.8370,0.9132
+article_type,review-article,cells_found,199,,38807,0.8805,,0.8394,0.9121,159,0.8372,0.9134
 article_type,review-article,cells_placed,199,,38807,0.7717,,0.7090,0.8243,159,0.7004,0.8302
 article_type,review-article,grid_right,199,,487,0.6074,,0.5483,0.6635,159,0.5444,0.6671
 article_type,review-article,minus_lost,40,23,375,0.0663,,,,39,,
@@ -1410,8 +1410,8 @@ article_type,review-article,"reporting: found in the PDF, if in the XML",38,,38,
 article_type,review-article,"reporting: found in the XML, if in the PDF",39,,39,0.9716,,0.8471,0.9953,36,0.8461,0.9953
 article_type,review-article,"code: found in the PDF, if in the XML",1,,1,1.0000,,,,1,,
 article_type,review-article,"code: found in the XML, if in the PDF",1,,1,1.0000,,,,1,,
-article_type,case-report,body_recall,300,,300,0.9939,0.9976,0.9925,0.9951,172,0.9914,0.9957
-article_type,case-report,body_precision,296,,296,0.9760,0.9837,0.9721,0.9793,169,0.9687,0.9816
+article_type,case-report,body_recall,300,,300,0.9941,0.9978,0.9926,0.9953,172,0.9916,0.9958
+article_type,case-report,body_precision,296,,296,0.9761,0.9841,0.9723,0.9794,169,0.9688,0.9817
 article_type,case-report,sentence_f1,296,,296,0.9913,1.0000,0.9850,0.9950,170,0.9868,0.9943
 article_type,case-report,headings_found,300,,300,0.9578,1.0000,0.9417,0.9696,172,0.9261,0.9763
 article_type,case-report,part_agreement,300,,300,0.8677,0.9591,0.8474,0.8856,172,0.8176,0.9056
@@ -1419,8 +1419,8 @@ article_type,case-report,methods_recall,78,,45411,0.1995,,0.1171,0.3190,41,,
 article_type,case-report,methods_precision,21,,13235,0.9757,,,,17,,
 article_type,case-report,results_recall,14,,5241,0.9943,,,,11,,
 article_type,case-report,results_precision,15,,9130,0.6179,,,,12,,
-article_type,case-report,back_matter_recall,300,,30883,0.7696,,0.7334,0.8021,172,0.7150,0.8164
-article_type,case-report,back_matter_precision,260,,31158,0.7532,,0.7021,0.7981,153,0.6736,0.8186
+article_type,case-report,back_matter_recall,300,,30883,0.7698,,0.7337,0.8024,172,0.7152,0.8167
+article_type,case-report,back_matter_precision,260,,31158,0.7535,,0.7023,0.7984,153,0.6738,0.8190
 article_type,case-report,tables_found,89,,135,0.9568,,0.8831,0.9848,65,0.8715,0.9863
 article_type,case-report,cells_found,86,,6146,0.9232,,0.8514,0.9619,63,0.8266,0.9681
 article_type,case-report,cells_placed,86,,6146,0.7090,,0.5751,0.8144,63,0.4243,0.8896
@@ -1538,44 +1538,44 @@ article_type,case-report,"reporting: found in the XML, if in the PDF",8,,8,1.000
 "tagged, signs lost","yes, yes",reporting: rate from PDF,13,,13,0.0000,,0.0000,0.2675,10,,
 "tagged, signs lost","yes, yes",reporting: PDF minus XML,13,,13,0.0000,,0.0000,0.0000,10,,
 "tagged, signs lost","yes, yes","coi: found in the PDF, if in the XML",13,,13,1.0000,,0.7325,1.0000,10,,
-"tagged, signs lost","no, no",body_recall,1510,,1510,0.9912,0.9970,0.9883,0.9934,707,0.9873,0.9939
-"tagged, signs lost","no, no",body_precision,1501,,1501,0.9759,0.9867,0.9734,0.9782,700,0.9720,0.9793
-"tagged, signs lost","no, no",sentence_f1,1504,,1504,0.9934,1.0000,0.9924,0.9942,702,0.9917,0.9948
-"tagged, signs lost","no, no",headings_found,1509,,1509,0.9444,1.0000,0.9389,0.9494,706,0.9318,0.9547
-"tagged, signs lost","no, no",part_agreement,1510,,1510,0.9610,0.9893,0.9557,0.9656,707,0.9541,0.9668
-"tagged, signs lost","no, no",methods_recall,1423,,1801588,0.9728,,0.9629,0.9801,657,0.9611,0.9811
-"tagged, signs lost","no, no",methods_precision,1418,,1866433,0.9532,,0.9413,0.9628,655,0.9404,0.9634
-"tagged, signs lost","no, no",results_recall,1384,,1893188,0.9881,,0.9840,0.9912,645,0.9839,0.9913
-"tagged, signs lost","no, no",results_precision,1392,,2204322,0.9260,,0.9153,0.9355,648,0.9144,0.9362
-"tagged, signs lost","no, no",back_matter_recall,1508,,374423,0.8030,,0.7632,0.8376,705,0.7531,0.8449
-"tagged, signs lost","no, no",back_matter_precision,1484,,443084,0.6704,,0.6229,0.7146,688,0.5959,0.7371
-"tagged, signs lost","no, no",tables_found,1086,,3393,0.9901,,0.9832,0.9942,552,0.9818,0.9946
-"tagged, signs lost","no, no",cells_found,1076,,230674,0.9703,,0.9652,0.9746,546,0.9649,0.9748
-"tagged, signs lost","no, no",cells_placed,1076,,230674,0.8326,,0.8131,0.8505,546,0.8104,0.8527
-"tagged, signs lost","no, no",grid_right,1076,,3350,0.8429,,0.8238,0.8602,546,0.8213,0.8623
-"tagged, signs lost","no, no",minus_lost,319,6,6911,0.0007,,,,200,,
-"tagged, signs lost","no, no",coi: rate from XML,1510,,1510,0.9520,,0.9408,0.9612,707,0.9354,0.9645
-"tagged, signs lost","no, no",coi: rate from PDF,1510,,1510,0.9567,,0.9455,0.9656,707,0.9419,0.9678
-"tagged, signs lost","no, no",coi: PDF minus XML,1510,,1510,0.0047,,0.0006,0.0087,707,-0.0082,0.0176
-"tagged, signs lost","no, no","coi: found in the XML, if in the PDF",1429,,1429,0.9923,,0.9883,0.9950,644,0.9652,0.9983
-"tagged, signs lost","no, no",fund: rate from XML,1510,,1510,0.7577,,0.7339,0.7800,707,0.7226,0.7897
-"tagged, signs lost","no, no",fund: rate from PDF,1510,,1510,0.7268,,0.7021,0.7501,707,0.6913,0.7595
-"tagged, signs lost","no, no",fund: PDF minus XML,1510,,1510,-0.0309,,-0.0410,-0.0209,707,-0.0424,-0.0195
-"tagged, signs lost","no, no","fund: found in the PDF, if in the XML",1151,,1151,0.9558,,0.9412,0.9669,559,0.9388,0.9683
-"tagged, signs lost","no, no","fund: found in the XML, if in the PDF",1107,,1107,0.9965,,0.9914,0.9986,536,0.9911,0.9986
-"tagged, signs lost","no, no",reg: rate from XML,1510,,1510,0.0671,,0.0546,0.0824,707,0.0513,0.0874
-"tagged, signs lost","no, no",reg: rate from PDF,1510,,1510,0.0671,,0.0546,0.0824,707,0.0513,0.0874
-"tagged, signs lost","no, no",reg: PDF minus XML,1510,,1510,0.0000,,0.0000,0.0000,707,0.0000,0.0000
-"tagged, signs lost","no, no",data: rate from XML,1510,,1510,0.3192,,0.2944,0.3450,707,0.2703,0.3723
-"tagged, signs lost","no, no",data: rate from PDF,1510,,1510,0.3302,,0.3052,0.3562,707,0.2816,0.3828
-"tagged, signs lost","no, no",data: PDF minus XML,1510,,1510,0.0111,,0.0048,0.0173,707,0.0009,0.0212
-"tagged, signs lost","no, no",code: rate from XML,1510,,1510,0.0467,,0.0362,0.0601,707,0.0333,0.0652
-"tagged, signs lost","no, no",code: rate from PDF,1510,,1510,0.0477,,0.0371,0.0611,707,0.0341,0.0662
-"tagged, signs lost","no, no",code: PDF minus XML,1510,,1510,0.0009,,-0.0009,0.0028,707,-0.0009,0.0028
-"tagged, signs lost","no, no",reporting: rate from XML,1510,,1510,0.0667,,0.0540,0.0821,707,0.0517,0.0856
-"tagged, signs lost","no, no",reporting: rate from PDF,1510,,1510,0.0708,,0.0577,0.0866,707,0.0554,0.0902
-"tagged, signs lost","no, no",reporting: PDF minus XML,1510,,1510,0.0042,,0.0006,0.0077,707,-0.0004,0.0088
-"tagged, signs lost","no, no","coi: found in the PDF, if in the XML",1413,,1413,0.9972,,0.9930,0.9989,647,0.9929,0.9989
+"tagged, signs lost","no, no",body_recall,1513,,1513,0.9913,0.9970,0.9884,0.9935,707,0.9874,0.9940
+"tagged, signs lost","no, no",body_precision,1504,,1504,0.9760,0.9869,0.9735,0.9783,700,0.9721,0.9794
+"tagged, signs lost","no, no",sentence_f1,1507,,1507,0.9934,1.0000,0.9924,0.9943,702,0.9917,0.9948
+"tagged, signs lost","no, no",headings_found,1512,,1512,0.9451,1.0000,0.9397,0.9501,706,0.9325,0.9555
+"tagged, signs lost","no, no",part_agreement,1513,,1513,0.9610,0.9893,0.9558,0.9657,707,0.9542,0.9669
+"tagged, signs lost","no, no",methods_recall,1426,,1805770,0.9730,,0.9631,0.9802,657,0.9613,0.9812
+"tagged, signs lost","no, no",methods_precision,1421,,1870661,0.9534,,0.9415,0.9629,655,0.9405,0.9635
+"tagged, signs lost","no, no",results_recall,1387,,1896665,0.9882,,0.9841,0.9913,645,0.9839,0.9914
+"tagged, signs lost","no, no",results_precision,1395,,2207806,0.9262,,0.9155,0.9356,648,0.9145,0.9364
+"tagged, signs lost","no, no",back_matter_recall,1511,,374826,0.8032,,0.7634,0.8378,705,0.7534,0.8451
+"tagged, signs lost","no, no",back_matter_precision,1487,,443619,0.6703,,0.6229,0.7145,688,0.5960,0.7370
+"tagged, signs lost","no, no",tables_found,1087,,3398,0.9901,,0.9832,0.9942,553,0.9818,0.9946
+"tagged, signs lost","no, no",cells_found,1077,,230929,0.9703,,0.9652,0.9747,547,0.9650,0.9749
+"tagged, signs lost","no, no",cells_placed,1077,,230929,0.8325,,0.8130,0.8503,547,0.8102,0.8525
+"tagged, signs lost","no, no",grid_right,1077,,3355,0.8433,,0.8243,0.8606,547,0.8217,0.8627
+"tagged, signs lost","no, no",minus_lost,320,6,6948,0.0007,,,,201,,
+"tagged, signs lost","no, no",coi: rate from XML,1513,,1513,0.9521,,0.9409,0.9613,707,0.9356,0.9646
+"tagged, signs lost","no, no",coi: rate from PDF,1513,,1513,0.9568,,0.9456,0.9657,707,0.9420,0.9679
+"tagged, signs lost","no, no",coi: PDF minus XML,1513,,1513,0.0047,,0.0006,0.0087,707,-0.0082,0.0175
+"tagged, signs lost","no, no","coi: found in the XML, if in the PDF",1432,,1432,0.9923,,0.9883,0.9950,644,0.9653,0.9983
+"tagged, signs lost","no, no",fund: rate from XML,1513,,1513,0.7582,,0.7345,0.7804,707,0.7231,0.7901
+"tagged, signs lost","no, no",fund: rate from PDF,1513,,1513,0.7273,,0.7027,0.7506,707,0.6920,0.7600
+"tagged, signs lost","no, no",fund: PDF minus XML,1513,,1513,-0.0309,,-0.0409,-0.0209,707,-0.0423,-0.0195
+"tagged, signs lost","no, no","fund: found in the PDF, if in the XML",1154,,1154,0.9559,,0.9414,0.9670,560,0.9390,0.9684
+"tagged, signs lost","no, no","fund: found in the XML, if in the PDF",1110,,1110,0.9965,,0.9915,0.9986,537,0.9911,0.9987
+"tagged, signs lost","no, no",reg: rate from XML,1513,,1513,0.0670,,0.0545,0.0822,707,0.0512,0.0872
+"tagged, signs lost","no, no",reg: rate from PDF,1513,,1513,0.0670,,0.0545,0.0822,707,0.0512,0.0872
+"tagged, signs lost","no, no",reg: PDF minus XML,1513,,1513,0.0000,,0.0000,0.0000,707,0.0000,0.0000
+"tagged, signs lost","no, no",data: rate from XML,1513,,1513,0.3185,,0.2938,0.3443,707,0.2698,0.3716
+"tagged, signs lost","no, no",data: rate from PDF,1513,,1513,0.3295,,0.3046,0.3555,707,0.2810,0.3821
+"tagged, signs lost","no, no",data: PDF minus XML,1513,,1513,0.0110,,0.0048,0.0173,707,0.0009,0.0211
+"tagged, signs lost","no, no",code: rate from XML,1513,,1513,0.0466,,0.0362,0.0599,707,0.0332,0.0651
+"tagged, signs lost","no, no",code: rate from PDF,1513,,1513,0.0476,,0.0370,0.0610,707,0.0341,0.0661
+"tagged, signs lost","no, no",code: PDF minus XML,1513,,1513,0.0009,,-0.0009,0.0028,707,-0.0009,0.0028
+"tagged, signs lost","no, no",reporting: rate from XML,1513,,1513,0.0665,,0.0539,0.0819,707,0.0516,0.0854
+"tagged, signs lost","no, no",reporting: rate from PDF,1513,,1513,0.0707,,0.0576,0.0865,707,0.0553,0.0900
+"tagged, signs lost","no, no",reporting: PDF minus XML,1513,,1513,0.0042,,0.0006,0.0077,707,-0.0004,0.0088
+"tagged, signs lost","no, no","coi: found in the PDF, if in the XML",1416,,1416,0.9972,,0.9930,0.9989,647,0.9929,0.9989
 "tagged, signs lost","no, no","data: found in the PDF, if in the XML",453,,453,0.9971,,0.9835,0.9995,213,0.9838,0.9995
 "tagged, signs lost","no, no","data: found in the XML, if in the PDF",469,,469,0.9637,,0.9411,0.9778,222,0.9199,0.9840
 "tagged, signs lost","no, no","reg: found in the PDF, if in the XML",94,,94,1.0000,,0.9597,1.0000,70,0.9462,1.0000
@@ -1584,44 +1584,44 @@ article_type,case-report,"reporting: found in the XML, if in the PDF",8,,8,1.000
 "tagged, signs lost","no, no","reporting: found in the XML, if in the PDF",93,,93,0.9412,,0.8696,0.9746,67,0.8402,0.9799
 "tagged, signs lost","no, no","code: found in the PDF, if in the XML",61,,61,1.0000,,0.9384,1.0000,42,0.9115,1.0000
 "tagged, signs lost","no, no","code: found in the XML, if in the PDF",62,,62,0.9803,,0.8930,0.9966,43,0.8898,0.9968
-"tagged, signs lost","no, yes",body_recall,158,,158,0.9768,0.9942,0.9549,0.9882,94,0.9531,0.9887
-"tagged, signs lost","no, yes",body_precision,158,,158,0.9517,0.9749,0.9323,0.9657,94,0.9299,0.9669
-"tagged, signs lost","no, yes",sentence_f1,158,,158,0.9859,1.0000,0.9603,0.9951,94,0.9597,0.9952
-"tagged, signs lost","no, yes",headings_found,158,,158,0.9295,0.9615,0.9076,0.9465,94,0.9006,0.9505
-"tagged, signs lost","no, yes",part_agreement,158,,158,0.9546,0.9892,0.9339,0.9691,94,0.9126,0.9769
-"tagged, signs lost","no, yes",methods_recall,137,,208727,0.9789,,0.9642,0.9877,87,0.9634,0.9879
-"tagged, signs lost","no, yes",methods_precision,137,,231500,0.9160,,0.8753,0.9443,87,0.8688,0.9473
-"tagged, signs lost","no, yes",results_recall,134,,230708,0.9694,,0.9273,0.9874,85,0.9145,0.9895
-"tagged, signs lost","no, yes",results_precision,135,,269113,0.9244,,0.9008,0.9428,86,0.9032,0.9413
-"tagged, signs lost","no, yes",back_matter_recall,158,,42455,0.8283,,0.7942,0.8577,94,0.7864,0.8633
-"tagged, signs lost","no, yes",back_matter_precision,157,,49304,0.7142,,0.6524,0.7688,93,0.6043,0.8034
-"tagged, signs lost","no, yes",tables_found,116,,436,0.9769,,0.8845,0.9957,76,0.8821,0.9958
-"tagged, signs lost","no, yes",cells_found,116,,25271,0.9577,,0.9306,0.9746,76,0.9289,0.9752
-"tagged, signs lost","no, yes",cells_placed,116,,25271,0.8109,,0.7317,0.8708,76,0.7237,0.8753
-"tagged, signs lost","no, yes",grid_right,116,,428,0.7826,,0.7214,0.8334,76,0.7151,0.8376
-"tagged, signs lost","no, yes",minus_lost,43,3,916,0.0046,,,,33,,
-"tagged, signs lost","no, yes",coi: rate from XML,158,,158,0.9237,,0.8752,0.9544,94,0.8620,0.9591
-"tagged, signs lost","no, yes",coi: rate from PDF,158,,158,0.9130,,0.8606,0.9470,94,0.8461,0.9525
-"tagged, signs lost","no, yes",coi: PDF minus XML,158,,158,-0.0107,,-0.0316,0.0102,94,-0.0322,0.0108
-"tagged, signs lost","no, yes","coi: found in the XML, if in the PDF",141,,141,0.9962,,0.9786,0.9994,81,0.9796,0.9993
-"tagged, signs lost","no, yes",fund: rate from XML,158,,158,0.8022,,0.7281,0.8600,94,0.7287,0.8596
-"tagged, signs lost","no, yes",fund: rate from PDF,158,,158,0.7743,,0.6977,0.8360,94,0.6949,0.8378
-"tagged, signs lost","no, yes",fund: PDF minus XML,158,,158,-0.0279,,-0.0649,0.0092,94,-0.0668,0.0110
-"tagged, signs lost","no, yes","fund: found in the PDF, if in the XML",127,,127,0.9505,,0.8932,0.9778,78,0.8919,0.9781
-"tagged, signs lost","no, yes","fund: found in the XML, if in the PDF",123,,123,0.9847,,0.9422,0.9961,75,0.9473,0.9957
-"tagged, signs lost","no, yes",reg: rate from XML,158,,158,0.0540,,0.0274,0.1036,94,0.0275,0.1032
-"tagged, signs lost","no, yes",reg: rate from PDF,158,,158,0.0540,,0.0274,0.1036,94,0.0275,0.1032
-"tagged, signs lost","no, yes",reg: PDF minus XML,158,,158,0.0000,,0.0000,0.0000,94,0.0000,0.0000
-"tagged, signs lost","no, yes",data: rate from XML,158,,158,0.3473,,0.2725,0.4304,94,0.2478,0.4621
-"tagged, signs lost","no, yes",data: rate from PDF,158,,158,0.3566,,0.2810,0.4400,94,0.2569,0.4703
-"tagged, signs lost","no, yes",data: PDF minus XML,158,,158,0.0093,,-0.0090,0.0276,94,-0.0093,0.0279
-"tagged, signs lost","no, yes",code: rate from XML,158,,158,0.0680,,0.0364,0.1236,94,0.0335,0.1331
-"tagged, signs lost","no, yes",code: rate from PDF,158,,158,0.0680,,0.0364,0.1236,94,0.0335,0.1331
-"tagged, signs lost","no, yes",code: PDF minus XML,158,,158,0.0000,,0.0000,0.0000,94,0.0000,0.0000
-"tagged, signs lost","no, yes",reporting: rate from XML,158,,158,0.0423,,0.0186,0.0931,94,0.0190,0.0912
-"tagged, signs lost","no, yes",reporting: rate from PDF,158,,158,0.0470,,0.0219,0.0980,94,0.0223,0.0964
-"tagged, signs lost","no, yes",reporting: PDF minus XML,158,,158,0.0048,,-0.0047,0.0142,94,-0.0048,0.0144
-"tagged, signs lost","no, yes","coi: found in the PDF, if in the XML",142,,142,0.9847,,0.9449,0.9959,83,0.9435,0.9960
+"tagged, signs lost","no, yes",body_recall,155,,155,0.9769,0.9942,0.9543,0.9884,92,0.9525,0.9889
+"tagged, signs lost","no, yes",body_precision,155,,155,0.9514,0.9752,0.9316,0.9657,92,0.9291,0.9669
+"tagged, signs lost","no, yes",sentence_f1,155,,155,0.9857,1.0000,0.9595,0.9950,92,0.9589,0.9951
+"tagged, signs lost","no, yes",headings_found,155,,155,0.9330,0.9655,0.9107,0.9500,92,0.9036,0.9539
+"tagged, signs lost","no, yes",part_agreement,155,,155,0.9537,0.9889,0.9326,0.9685,92,0.9110,0.9765
+"tagged, signs lost","no, yes",methods_recall,134,,204545,0.9794,,0.9641,0.9882,85,0.9633,0.9885
+"tagged, signs lost","no, yes",methods_precision,134,,227293,0.9154,,0.8738,0.9441,85,0.8671,0.9472
+"tagged, signs lost","no, yes",results_recall,131,,227231,0.9692,,0.9263,0.9875,83,0.9131,0.9895
+"tagged, signs lost","no, yes",results_precision,132,,265617,0.9237,,0.8997,0.9423,84,0.9022,0.9408
+"tagged, signs lost","no, yes",back_matter_recall,155,,42052,0.8277,,0.7932,0.8574,92,0.7853,0.8631
+"tagged, signs lost","no, yes",back_matter_precision,154,,48769,0.7158,,0.6537,0.7707,91,0.6044,0.8060
+"tagged, signs lost","no, yes",tables_found,115,,431,0.9767,,0.8836,0.9957,75,0.8812,0.9958
+"tagged, signs lost","no, yes",cells_found,115,,25016,0.9574,,0.9300,0.9744,75,0.9283,0.9751
+"tagged, signs lost","no, yes",cells_placed,115,,25016,0.8128,,0.7332,0.8728,75,0.7251,0.8773
+"tagged, signs lost","no, yes",grid_right,115,,423,0.7806,,0.7190,0.8319,75,0.7127,0.8362
+"tagged, signs lost","no, yes",minus_lost,42,3,879,0.0048,,,,32,,
+"tagged, signs lost","no, yes",coi: rate from XML,155,,155,0.9222,,0.8727,0.9534,92,0.8591,0.9583
+"tagged, signs lost","no, yes",coi: rate from PDF,155,,155,0.9112,,0.8578,0.9459,92,0.8428,0.9516
+"tagged, signs lost","no, yes",coi: PDF minus XML,155,,155,-0.0109,,-0.0323,0.0104,92,-0.0329,0.0111
+"tagged, signs lost","no, yes","coi: found in the XML, if in the PDF",138,,138,0.9962,,0.9781,0.9993,79,0.9792,0.9993
+"tagged, signs lost","no, yes",fund: rate from XML,155,,155,0.7981,,0.7227,0.8570,92,0.7234,0.8566
+"tagged, signs lost","no, yes",fund: rate from PDF,155,,155,0.7696,,0.6919,0.8325,92,0.6888,0.8345
+"tagged, signs lost","no, yes",fund: PDF minus XML,155,,155,-0.0284,,-0.0662,0.0093,92,-0.0682,0.0113
+"tagged, signs lost","no, yes","fund: found in the PDF, if in the XML",124,,124,0.9492,,0.8905,0.9772,76,0.8891,0.9776
+"tagged, signs lost","no, yes","fund: found in the XML, if in the PDF",120,,120,0.9843,,0.9407,0.9960,73,0.9460,0.9956
+"tagged, signs lost","no, yes",reg: rate from XML,155,,155,0.0551,,0.0280,0.1057,92,0.0281,0.1054
+"tagged, signs lost","no, yes",reg: rate from PDF,155,,155,0.0551,,0.0280,0.1057,92,0.0281,0.1054
+"tagged, signs lost","no, yes",reg: PDF minus XML,155,,155,0.0000,,0.0000,0.0000,92,0.0000,0.0000
+"tagged, signs lost","no, yes",data: rate from XML,155,,155,0.3544,,0.2784,0.4386,92,0.2532,0.4707
+"tagged, signs lost","no, yes",data: rate from PDF,155,,155,0.3639,,0.2871,0.4484,92,0.2625,0.4791
+"tagged, signs lost","no, yes",data: PDF minus XML,155,,155,0.0095,,-0.0092,0.0282,92,-0.0095,0.0285
+"tagged, signs lost","no, yes",code: rate from XML,155,,155,0.0694,,0.0372,0.1260,92,0.0342,0.1358
+"tagged, signs lost","no, yes",code: rate from PDF,155,,155,0.0694,,0.0372,0.1260,92,0.0342,0.1358
+"tagged, signs lost","no, yes",code: PDF minus XML,155,,155,0.0000,,0.0000,0.0000,92,0.0000,0.0000
+"tagged, signs lost","no, yes",reporting: rate from XML,155,,155,0.0431,,0.0190,0.0949,92,0.0194,0.0930
+"tagged, signs lost","no, yes",reporting: rate from PDF,155,,155,0.0480,,0.0224,0.1000,92,0.0228,0.0983
+"tagged, signs lost","no, yes",reporting: PDF minus XML,155,,155,0.0049,,-0.0048,0.0145,92,-0.0049,0.0147
+"tagged, signs lost","no, yes","coi: found in the PDF, if in the XML",139,,139,0.9844,,0.9437,0.9958,81,0.9422,0.9959
 "tagged, signs lost","no, yes","data: found in the PDF, if in the XML",53,,53,1.0000,,0.9294,1.0000,33,0.8883,1.0000
 "tagged, signs lost","no, yes","data: found in the XML, if in the PDF",54,,54,0.9739,,0.8612,0.9956,34,0.8542,0.9958
 "tagged, signs lost","no, yes","reg: found in the PDF, if in the XML",9,,9,1.0000,,,,9,,

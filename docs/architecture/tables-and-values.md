@@ -421,19 +421,33 @@ of the text and tables.
     stands over all the columns of the line after, up to these, when it is
     in their middle (`over_the_rest`), also over an odd number of them. Not
     a heading over the first column, that of the labels.
+    A heading with a rule under it that reaches the first column, and other
+    headings under the rule, stands over the most columns that it is in the
+    middle of (`widest_on_rule`: "Soil depth" over "0-10 | 10-20 | 20-30"),
+    when these have a heading under the rule and none over it. The rule tells
+    it from the first line of a heading in two lines. Not one at the left edge
+    of its own column.
+    When the first row of the body has two or more names and no value, and
+    names columns that the header does not ("N | M (SD) | N | M (SD)" under
+    "Men | Women"), the headings share out these columns, though the row stays
+    in the body (`names_in_body`).
+    A heading without another one under it also stands over the columns beside
+    it that no header row names, when it is in the middle of the cells of them
+    all and not of its own column (`over_unnamed`).
     A heading "95% CI" or "confidence interval" also stands over the next
     column when both hold values, no heading of its row or below names the
     next one, and the headings above stand over both or neither
     (`interval_columns`).
     Tried and left out: a heading over the middle one of three or five
-    columns as the heading of all (as often it belongs to that column alone);
-    a heading over two columns with no headings under it, by the
-    middle of their values (one table better, one worse); a heading in the
-    middle of columns without any heading; every heading over the next column of values without one; a
-    heading alone in the first column over a full rule in any line but the
-    first (the XML has it over one column as often as over all); two headings or more over a
-    rule that reaches the first column; and leaving out lines of the
-    header less than 0.8 heights below a heading.
+    columns as the heading of all without a rule under it (as often it
+    belongs to that column alone); a heading over two columns with no
+    headings under it, by the middle of their values (one table better, one
+    worse); a heading over the names of its own column in the middle of
+    others without any; every heading over the next column of values without
+    one; a heading alone in the first column over a full rule in any line
+    but the first (the XML has it over one column as often as over all); two
+    headings or more over a rule that reaches the first column; and leaving
+    out lines of the header less than 0.8 heights below a heading.
     Tried and left out: a single heading at the left edge of all columns
     (more tables worse than better); widening a heading over the core of its own
     column, or one at the left edge of its columns, without a repeat (as

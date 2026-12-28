@@ -26,7 +26,7 @@ import re
 
 if __package__:
     from .table_columns import (
-        _join, _lines, _size, _span, body_and_columns, boxed_columns, columns_of_body, cut_at_sides,
+        _join, _lines, _size, _span, body_and_columns, boxed_columns, columns_of_body, CORE_OFF, cut_at_sides,
         cut_at_wide_spaces, is_value)
     from .table_heads import (
         _heading_spans, band_edges, banded_header, bold_header, column_cores, header_rows,
@@ -34,7 +34,7 @@ if __package__:
     from .table_rows import _body_rows, _row_groups, _split_aligned, FULL_RULE, rows_of_values
 else:
     from table_columns import (
-        _join, _lines, _size, _span, body_and_columns, boxed_columns, columns_of_body, cut_at_sides,
+        _join, _lines, _size, _span, body_and_columns, boxed_columns, columns_of_body, CORE_OFF, cut_at_sides,
         cut_at_wide_spaces, is_value)
     from table_heads import (
         _heading_spans, band_edges, banded_header, bold_header, column_cores, header_rows,
@@ -117,6 +117,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
     cells = joined_headings(cells, [(max(p["top"] for p in row), min(p["bottom"] for p in row))
                                     for head, row in split if head], drawn.under_header, size)
     spans_to_next(cells, len(cols))
+    over_unnamed(cells, split, cols, cores, size)
     interval_columns(cells, len(cols))
     last_row = max(c["row"] for c in cells)
     for k, text in enumerate([p["text"] for p in taken + notes] + list(under), 1):
@@ -209,6 +210,34 @@ def _row_cells(r, row, is_header, spans, tall, size):
                         text=_join(p["text"] for p in ps),
                         **_looks(ps, size)))
     return out
+
+
+def over_unnamed(cells, split, cols, cores, size):
+    """A heading without another one under it also stands over the columns
+    beside it that no header row names, when it is in the middle of them
+    (between their cores, column_cores) and not of its own columns or at an
+    edge of these. Changes the cells."""
+    heads = [c for c in cells if c["role"] == "header"]
+    bare = set(range(2, len(cols) + 1)) - filled_columns(heads)
+    for c in heads:
+        first, last = c["col"], c["col"] + c["col_span"] - 1
+        a, b = first, last
+        while a - 1 in bare:
+            a -= 1
+        while b + 1 in bare:
+            b += 1
+        ps = [p for p in split[c["row"] - 1][1] if first <= _span(p, cols)[0] <= last]
+        under = any(d["row"] > c["row"] and d["col"] <= last and first < d["col"] + d["col_span"] for d in heads)
+        if first == 1 or under or not ps or not all(cores[a - 1:b]):
+            continue
+        left, right = min(p["left"] for p in ps), max(p["right"] for p in ps)
+
+        def off(j, k):
+            return abs(left + right - cores[j - 1][0] - cores[k - 1][1]) / 2 / size
+        own = min(off(first, last), abs(left - cores[first - 1][0]) / size, abs(right - cores[last - 1][1]) / size)
+        near, _, j, k = min((off(j, k), j - k, j, k) for j in range(a, first + 1) for k in range(last, b + 1))
+        if near <= CORE_OFF and own > max(CORE_OFF, 2 * near):
+            c["col"], c["col_span"] = j, k - j + 1
 
 
 def spans_to_next(cells, n):

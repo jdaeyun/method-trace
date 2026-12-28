@@ -22,6 +22,9 @@ Reading of PDFs (December 2026):
   row is joined to the row above when more of its cells go on than start. Before,
   rows with few cells were often left in the row above, and rows with cells of
   several lines were cut.
+- Tables: a heading over several columns gets all of them more often: over a rule
+  that crosses the whole table, over a first row of names ("N", "M (SD)") that
+  is in the body, and in the middle of columns without a name.
 - "Associated content", "Additional files" and "Supplementary files" are
   headings of the back matter, in XML too.
 

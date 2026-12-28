@@ -692,6 +692,16 @@ PROSE_LENGTH = 30       # characters of a line that is running text, not a label
 ORDINARY = re.compile(r"[A-Z][a-z]+(?:[ ,:;-]|$)")      # a word with a capital, no short form
 
 
+SMALL_HEADING = 0.8     # x the running text's letter height: a heading is not smaller
+INSIDE_QUOTE = re.compile(r"[.?!]\W|[\[\u2026]")     # a sentence ends inside, or words are left out
+
+
+def font_family(style):
+    """The name of a line's font without its weight ("Helvetica" of
+    "Helvetica-Bold")."""
+    return re.split(r"[-,.]", style["key"][0])[0] if style["key"] else ""
+
+
 def in_title_case(line):
     """Whether the words of a line start with capitals ("Use of Oral Care")."""
     words = re.findall(r"[^\W\d_]{4,}", line)[1:]
@@ -734,12 +744,16 @@ def spaced_heading(flat, styles, k):
     space over the first one (or it is the first of its column), and the
     running text after them. Unlike in heading_block, a line need not be
     filled (the edge of the column must show, though: lines set in the
-    middle may be two headings), and another heading may stand before."""
+    middle may be two headings), and another heading may stand before.
+    Letters smaller than the running text's (the box of another font may only
+    measure smaller) are those of a heading when the font is another one than
+    that of the text after it and no sentence ends inside: a quotation is
+    often set smaller too."""
     (page, line), st = flat[k], styles[k]
     size, body = st["size"] or 1, st["body"]
     larger = size > 1.03 * body
     if (page == 1 and not NUMBERED.match(line) or not (st["styled"] or larger and st["key"] is None)
-            or not heading_size(st) or not line[:1].isalnum() or small_start(line)):
+            or st["size"] < SMALL_HEADING * body or not line[:1].isalnum()):
         return 0
     end, apart = k + 1, 0       # apart: the widest distance between two of the lines
     while end < len(flat) and flat[end][0] == page:
@@ -760,6 +774,8 @@ def spaced_heading(flat, styles, k):
                     or prose_follows(flat, styles, end - 1) and not same_style(styles[end]["key"], st["key"]))
             or re.search(r"[.,;]$", text) or ADDRESS_NOTE.search(text)
             or any(s.get(n) for s in styles[k:end] for n in ("run_in", "rest", "sideways"))):
+        return 0
+    if not heading_size(st) and (font_family(st) == font_family(styles[end]) or INSIDE_QUOTE.search(text)):
         return 0
     signs = text.replace(" ", "")
     if (sum(c.isalpha() for c in signs) < HEADING_LETTERS * len(signs)

@@ -26,7 +26,16 @@ Reading of PDFs (December 2026):
   that crosses the whole table, over a first row of names ("N", "M (SD)") that
   is in the body, and in the middle of columns without a name.
 - "Associated content", "Additional files" and "Supplementary files" are
-  headings of the back matter, in XML too.
+  headings of the back matter, in XML too. "Author affiliations", "ORCID",
+  "Twitter", "Contributors" and a few more are so in the second half of a PDF.
+- Fewer lines are taken for headings that are none: the roles in a statement of
+  contributions ("Data curation"), what journals print on their pages ("Contents
+  lists available at ...", "Check for updates", "Open access" and the type of
+  the article on page 1), formulas, and parts of sentences or of table rows.
+  Before, such a line started a section, and "Funding acquisition: NAME" could
+  count as a statement on funding.
+- A heading over two to four lines is joined also when its letters are a little
+  smaller than the text, in another font.
 
 Other changes. Checked on papers used for development: with these alone, the
 text, the tables and the judgements are the same as with 0.5.0.

@@ -261,7 +261,15 @@ unknown before the first heading that sets a part (see `section_part`):
   in the abstract before its keywords, it changes nothing. In a body part it stands over the
   column beside the text (editors, citation, licence; Frontiers): that
   column is back matter to the end of the page, and the part it
-  interrupted goes on with page 2.
+  interrupted goes on with page 2. The row of the label is no heading
+  (`is_heading`). On a later page "Open access" is one: a statement at
+  the end of the paper.
+- Some names are the back matter's by their place only (`LATE_NAMES`,
+  `late_name`): "Author affiliations", "Article information", "ORCID",
+  "Twitter", "Contributors", "Author's note", "Financial support and
+  sponsorship", "Ethics committee approval", "Peer-review". They count in
+  the second half of the paper. Before it they stand over addresses and
+  dates on page 1, or name a subject of the text.
 - A back-matter statement with a run-in heading ("Funding: ...") in the
   first half of the paper starts the back matter only when it is set in
   letters smaller than the running text (`in_small_print`: the margin of
@@ -654,7 +662,10 @@ unknown before the first heading that sets a part (see `section_part`):
   first of its column. So, unlike in `heading_block`, a line need not be
   filled and another heading may stand right above. The lines are in one
   look that is not the running text's, or larger than it with a name in
-  italics; the text after them may be a little smaller and in another font
+  italics. They may be a little smaller than the running text, down to
+  `SMALL_HEADING` = 0.8 of it (fonts without serifs often are), in another
+  font family than the text after them and without the end of a sentence or
+  a "[" inside: indented quotations look like that. The text after them may be a little smaller and in another font
   (`prose_follows`). They are two headings when the first word of the next
   line would have fitted and starts like a heading of its own, or when the
   whole line would have fitted (`starts_anew`). On page 1 only with a
@@ -731,7 +742,15 @@ unknown before the first heading that sets a part (see `section_part`):
   row of its own, without a section. By what they say: an ORCID, web or
   e-mail address (`ADDRESS`), and the dates of the paper (`DATE_LINE`:
   "Received 12 December 2022"; the word needs a digit and a year or a
-  month after it). In a section named abbreviations, nomenclature or
+  month after it). What journals print (`JOURNAL_LINE`: "Contents lists
+  available at ...", "Check for updates", an ISSN, year, volume and pages,
+  "Figure 2 continued on next page"), and on page 1 the type of the
+  article (`ARTICLE_TYPE`: "Research Article"). A formula (`is_formula`: a
+  sign such as "=" and at most two words of four letters, or a number such
+  as "(3)" at the end and at most one; "(n = 40)" is taken out first). A
+  part of a sentence or of a table (`cut_from_text`): more brackets open
+  than close, a comma or a slash at the end, two sentences, or two numbers
+  at the end. In a section named abbreviations, nomenclature or
   glossary: a short form with its meaning ("HSL homoserine lactone"), and,
   if the section is not in the back matter, a line in the look of the
   running text. On page 1 before any part: everything above the
@@ -740,6 +759,11 @@ unknown before the first heading that sets a part (see `section_part`):
   When page 1 has neither heading, nothing is taken away. Limit: in a
   paper whose text starts in front of its abstract, the headings in
   between are lost (rare in the development papers).
+- The roles in the statement of contributions (`is_role`: "Data
+  curation:", "Acquisition of data:") are no headings: the statement goes
+  on in them, and a role stays in one row with its names. Only in the back
+  matter, in a section named contributions, contributors or CRediT; other
+  headings there ("Funding") start a section as elsewhere.
 - Notes of the title page inside the text of page 1
   (`title_page_notes`, `notes_to_title_page`): addresses, correspondence,
   dates and the licence stand at the foot of the page or beside the text,

@@ -40,7 +40,7 @@ if __package__:
         SIDEWAYS,
         statement_starts, table_letters, text_resumes, turn_box, upright)
     from .pdf_signs import BOLD
-    from .pdf_tags import cells_from_tags, NOTE_START, same_tagged_table, tagged_ids, tagged_tables
+    from .pdf_tags import cells_from_tags, same_tagged_table, starts_note, tagged_ids, tagged_tables
     from .section_names import common_part
     from .table_grid import build
     from .table_rows import FULL_RULE
@@ -55,7 +55,7 @@ else:
         SIDEWAYS,
         statement_starts, table_letters, text_resumes, turn_box, upright)
     from pdf_signs import BOLD
-    from pdf_tags import cells_from_tags, NOTE_START, same_tagged_table, tagged_ids, tagged_tables
+    from pdf_tags import cells_from_tags, same_tagged_table, starts_note, tagged_ids, tagged_tables
     from section_names import common_part
     from table_grid import build
     from table_rows import FULL_RULE
@@ -209,6 +209,7 @@ def char_bold(textpage, index):
 
 
 NOTE_SIZE = 0.94     # note lines are at most this share of the table's usual letter size
+MARK_RAISED = 0.15   # of a capital's height: a mark stands at least so much higher
 NOTE_MARK = 6        # letters: a mark set apart from its note ("a", "Note:") is no cell
 
 
@@ -252,6 +253,25 @@ def split_notes(lines, rules):
         return rows, order[own:]
     rows, notes = notes_by_look(rows, rules)
     return rows, notes + order[own:]
+
+
+def raised_mark(chars):
+    """True if a line starts with a small letter or a number that is set
+    higher than the capital after it: the mark of a note."""
+    first = [(ch, bottom, top) for ch, _, bottom, _, top, _ in chars if not ch.isspace()][:2]
+    if len(first) < 2:
+        return False
+    (mark, foot, _), (letter, bottom, top) = first
+    return mark in "abcdefgh123456789" and letter.isupper() and foot > bottom + MARK_RAISED * (top - bottom)
+
+
+def looks_like_note(line, over):
+    """True if a line starts as a note does (starts_note, raised_mark). Its
+    mark can be set as a line of its own: over, the line before it."""
+    if starts_note(line.text) or raised_mark(line.chars):
+        return True
+    return len(over.text) <= 2 and over.bottom < line.top and (
+        starts_note(over.text + " " + line.text) or raised_mark([*over.chars, *line.chars]))
 
 
 def notes_by_look(lines, rules):
@@ -298,7 +318,7 @@ def notes_by_look(lines, rules):
     # a note by its words, alone at the table's left edge
     for k in range(max(tail, RULED_LINES), cut):
         ln = order[k]
-        if (NOTE_START.match(ln.text) and ln.left <= left + 2 * usual
+        if (looks_like_note(ln, order[k - 1]) and ln.left <= left + 2 * usual
                 and not any(o is not ln and len(o.text) > NOTE_MARK
                             and o.bottom < (ln.top + ln.bottom) / 2 < o.top for o in order)):
             while k > RULED_LINES and len(order[k - 1].text) <= 2 and order[k - 1].bottom < ln.top:

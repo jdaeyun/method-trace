@@ -19,6 +19,9 @@ Reading of PDFs (December 2026):
   another order on even and odd pages, and all of them at the end of a page with
   more than three. Before, such a line could be the last row of a table or stand
   within a sentence that goes on to the next page.
+- Tables: a line under a table that starts with the mark of a note ("a Data were
+  ...", also a raised letter or number) is a note, without a line over it too.
+  Before, such notes were often the last row, and their words could join columns.
 - Tables: the table's own DOI, which PLOS prints under each table, is a note.
   Before, it was sometimes the last row or part of its name.
 - Tables: a cell that closes a bracket goes to the row in which the bracket

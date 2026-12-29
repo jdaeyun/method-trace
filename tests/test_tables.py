@@ -2055,6 +2055,39 @@ _cells = ("Noted by all", "North, South", "Value", "p value", "*", "Age, years",
 check("how a note starts", [bool(NOTE_START.match(text)) for text in _notes + _cells] == [True] * len(_notes) + [False] * len(_cells),
       [text for text in _notes + _cells if NOTE_START.match(text)])
 
+from pdf_tags import MARKED_NOTE  # noqa: E402
+_notes = ("a Data were", "a, b These", "a b c These", "* Data", "*1 Asked", "\u2020Halls", "\ufffd People", "\ufffdPeople")
+_cells = ("a hall", "A Hall", "o People", "mHealth", "aHall", "b. Halls", "1 Hall", "a HIV", "*", "*12 Halls", "ab Halls")
+check("... with a mark before a sentence", [text for text in _notes + _cells if MARKED_NOTE.match(text)] == list(_notes),
+      [text for text in _notes + _cells if MARKED_NOTE.match(text)])
+_got = tagged_rows(*_tagged_table, ["a Data were read twice."])
+check("... in a tagged table too", _got[-1] == ("note", "a Data were read twice."), _got)
+
+
+def raised_note(mark, text, *, up=3, size=5, own_line=False, left=50):
+    """The notes under a table whose last line starts with a small mark,
+    up points higher than the letters after it, or with it as a line of its own."""
+    small, line = text_line(mark, left, 620 + up + size, size), text_line(text, left + 3, 628, 8)
+    lines = [small, line] if own_line else [Line([*small.chars, *line.chars])]
+    return [ln.text for ln in split_notes(_rows5 + lines, [])[1]]
+
+
+_got = [raised_note(*what) for what in (("1", "Halls were read twice."), ("a", "HIV was not asked."), ("b", "One of the halls was read."))]
+check("a line under the table with a raised mark is a note",
+      _got == [["1Halls were read twice."], ["aHIV was not asked."], ["bOne of the halls was read."]], _got)
+_got = [raised_note(*what, own_line=True) for what in (("1", "Halls were read twice."), ("a", "Halls were read twice."))]
+check("... also with the mark as a line of its own", _got == [["1", "Halls were read twice."], ["a", "Halls were read twice."]], _got)
+_got = [raised_note("m", "Health in all of the halls"), raised_note("1", "Halls were read twice.", up=0),
+        raised_note("a", "Halls were read twice.", up=0), raised_note("1", "of the halls was read."),
+        raised_note("1", "Halls were read twice.", up=0, own_line=True), raised_note("1", "Halls were read twice.", left=120)]
+check("... not another letter, one that is not raised, one before a small letter, nor one away from the left edge", _got == [[]] * 6, _got)
+_got = noted(("\u2020", 50, 630), ("Halls of the town", 56, 628))
+check("... a sign as a line of its own needs not be raised", _got == ["\u2020", "Halls of the town"], _got)
+_got = noted(("* Halls of the town", 120, 632), ("and the river", 50, 626))
+check("... a longer line beside it is no mark", _got == [], _got)
+_got = noted(("a", 50, 640), ("Halls of the town", 50, 628))
+check("... nor is a short row over it", _got == [], _got)
+
 # December 2026: where a table ends. The lines between its rules
 from pdf_tables import are_cells, lines_between_rules  # noqa: E402
 

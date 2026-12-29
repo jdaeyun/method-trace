@@ -104,6 +104,8 @@ else:                           # run as a script: python src/export_json.py
     from pdf_places import add_places  # noqa: E402
     from version import __version__  # noqa: E402
 
+# PDF.js in viewer/pdfjs/, for pages of one file
+VIEWER_LIBRARY = ("pdf.min.js", "pdf.worker.min.js")
 FORMAT, SCHEMA_VERSION = "methodtrace-review", 4
 VALUE_FIELDS = ("relation", "value", "lower", "upper", "unit", "raw", "source", "page",
                 "part", "section", "sentence", "start", "end", "table", "table_caption",
@@ -295,7 +297,7 @@ def _results(text_rows, supp_rows, items):
     return results
 
 
-def _json_script(name, data):
+def json_script(name, data):
     # every "<" escaped, so neither "</script>" nor "<!--" in a paper's
     # text can end or change the script element (JSON reads \u003c as "<")
     text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
@@ -308,10 +310,10 @@ def html_page(data):
     page = VIEWER.read_text(encoding="utf-8")
     if "<script>" not in page:
         raise MethodTraceError(f"{VIEWER}: no <script> tag to put the data before")
-    block = _json_script("embedded-data", data)
+    block = json_script("embedded-data", data)
     if any(p.get("input_type") == "pdf" for p in data.get("papers", [])):
-        for name in ("pdf.min.js", "pdf.worker.min.js"):
-            block += _json_script(name, (VIEWER.parent / "pdfjs" / name).read_text(encoding="utf-8"))
+        for name in VIEWER_LIBRARY:
+            block += json_script(name, (VIEWER.parent / "pdfjs" / name).read_text(encoding="utf-8"))
     return page.replace("<script>", block + "<script>", 1)
 
 

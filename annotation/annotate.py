@@ -4,6 +4,7 @@ Usage:
     python annotation/annotate.py RECORDS.csv PAPER_OR_FOLDER [...] [--items ITEMS.yaml] [--annotator NAME]
     python annotation/annotate.py RECORDS.csv --from-batch RESULTS --sample N [--strata COLUMN ...]
     python annotation/annotate.py RECORDS.csv                 (go on with a file started before)
+    python annotation/annotate.py RECORDS.csv [...] --html PAGE.html   (a page for someone without Python)
 
 The page shows a paper and, beside it, the items with their definitions.
 Each answer is written to RECORDS.csv at once (records.py): one row per
@@ -17,7 +18,14 @@ looks for an item (tool_output and match of the items file): a judgement
 made after seeing that cannot measure the tool. So this is a page of its
 own and not a part of the viewer.
 
-It is a small web server of the Python standard library that answers only
+With --html the page is written to one file instead, for a person without
+Python: they open it, choose the folder with their copies of the papers
+and send back the CSV that the page saves. That CSV is the same kind of file
+as RECORDS.csv. The page holds no paper, and none of the answers that
+RECORDS.csv has, so that several people can judge the same papers without
+seeing each other's answers.
+
+Else it is a small web server of the Python standard library that answers only
 this computer (127.0.0.1), only for the address it prints, which has a
 random part. It gives out the papers of the file and the page, nothing
 else, and the page can ask nothing of any other address. Ctrl+C stops it.
@@ -42,7 +50,7 @@ if __package__:                 # installed: methodtrace.annotation.annotate
     from ..errors import MethodTraceError, reported
     from ..paths import items_file, items_for_output, items_label
     from ..version import __version__
-    from .records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS, RECORD_COLUMNS, NotSaved,
+    from .records import (CHOICES, CSV_COLUMNS, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS, RECORD_COLUMNS, NotSaved,
                           RecordsFile, check_sampling_options, next_commands, sampling_options,
                           write_sample)
 else:                           # python annotation/annotate.py
@@ -50,7 +58,7 @@ else:                           # python annotation/annotate.py
     from errors import MethodTraceError, reported  # noqa: E402
     from paths import items_file, items_for_output, items_label  # noqa: E402
     from version import __version__  # noqa: E402
-    from records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: E402
+    from records import (CHOICES, CSV_COLUMNS, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: E402
                          RECORD_COLUMNS, NotSaved, RecordsFile, check_sampling_options, next_commands,
                          sampling_options, write_sample)
 
@@ -65,6 +73,9 @@ FILES = {"": ("annotate.html", "text/html; charset=utf-8"),
 POLICY = ("default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; "
           "img-src data: blob:; font-src data: blob:; connect-src 'self'; base-uri 'none'; "
           "form-action 'none'; frame-ancestors 'none'")
+# the same for the page as one file
+FILE_POLICY = ("default-src 'none'; script-src blob: 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; "
+               "img-src data: blob:; font-src data: blob:; connect-src blob:; base-uri 'none'; form-action 'none'")
 MOST = 1_000_000                # bytes of one request to save
 
 
@@ -72,6 +83,37 @@ def load_items(path):
     """(items to judge, the whole file): those not retired."""
     spec = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     return [i for i in spec["items"] if i.get("status") != "retired"], spec
+
+
+def write_page(annotation, path):
+    """The page as one file, with the list of papers and the items in it."""
+    if __package__:
+        from ..export_json import VIEWER_LIBRARY, json_script
+    else:
+        from export_json import VIEWER_LIBRARY, json_script
+    data = dict(annotation.data(), records={}, annotator="", page_id=secrets.token_hex(8),
+                columns=CSV_COLUMNS, items_file=annotation.records.rows[0]["items_file"])
+    data["name"] = Path(path).stem + ".csv"
+    names = {r["paper_id"]: r for r in annotation.records.rows}
+    # only the name of a file: its folder is the business of this computer
+    data["papers"] = [{"id": pid, "file": Path(names[pid]["file"]).name, "file_sha256": sha256,
+                       "file_size": path.stat().st_size if path else None,
+                       "type": "pdf" if names[pid]["file"].lower().endswith(".pdf") else "xml"}
+                      for pid, path, sha256 in annotation.papers]
+    page = (VIEWER / "annotate.html").read_text(encoding="utf-8")
+    code = (VIEWER / "annotate.js").read_text(encoding="utf-8")
+    script, meta = '<script src="annotate.js"></script>', '<meta charset="utf-8">'
+    for part in (script, meta):
+        if page.count(part) != 1:
+            raise MethodTraceError(f"{VIEWER / 'annotate.html'}: {part} not found")
+    if "</script" in code.lower() or "<!--" in code:
+        raise MethodTraceError(f"{VIEWER / 'annotate.js'} cannot be put into a page")
+    blocks = json_script("embedded-data", data) + "".join(
+        json_script(name, (VIEWER / "pdfjs" / name).read_text(encoding="utf-8")) for name in VIEWER_LIBRARY)
+    page = page.replace(script, f"{blocks}<script>\n{code}</script>")
+    page = page.replace(meta, f'{meta}\n<meta http-equiv="Content-Security-Policy" content="{FILE_POLICY}">')
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(page, encoding="utf-8")
 
 
 def file_sha256(path):
@@ -338,6 +380,9 @@ def main(argv=None):
                                     "started before, its own)")
     ap.add_argument("--annotator", default="", metavar="NAME", help="who judges: written beside each answer")
     ap.add_argument("--folder", help="look here, by their names, for papers that have moved")
+    ap.add_argument("--html", metavar="PAGE.html",
+                    help="write the page to this file instead, for a person without Python. It has the list of "
+                         "papers and the items, not the papers and no answers")
     ap.add_argument("--port", type=int, default=0, help="port of the page (default: a free one)")
     ap.add_argument("--no-browser", action="store_true", help="only print the address of the page")
     sampling_options(ap)
@@ -346,6 +391,10 @@ def main(argv=None):
         ap.error(f"RECORDS must be a .csv file, not {args.records!r}")
     if args.folder and not Path(args.folder).is_dir():
         ap.error(f"--folder: no such folder: {args.folder}")
+    if args.html and not args.html.lower().endswith((".html", ".htm")):
+        ap.error(f"--html must be an .html file, not {args.html!r}")
+    if args.html and args.annotator:
+        ap.error("--annotator does not go with --html: the person writes their name on the page")
     check_sampling_options(ap, args)
     exists = Path(args.records).exists()
     if exists and (args.papers or args.from_batch):
@@ -354,6 +403,13 @@ def main(argv=None):
     if not exists and not (args.papers or args.from_batch):
         ap.error(f"{args.records} does not exist: give the papers, or --from-batch RESULTS --sample N")
     annotation = go_on(args) if exists else start(args)
+    if args.html:
+        write_page(annotation, args.html)
+        answers = sum(bool(r["reported"]) for r in annotation.records.rows)
+        print(f"Wrote {args.html}: {len(annotation.papers)} papers, {len(annotation.items)} items. The person who "
+              "judges needs this file and the papers. The CSV they send back goes to compare in place of "
+              f"{args.records}." + (f" The {answers} answers in {args.records} are not in it." if answers else ""))
+        return
     missing = [pid for pid, path, _ in annotation.papers if path is None]
     if missing:
         print(f"Warning: the files of {len(missing)} papers were not found ({', '.join(missing[:5])}"

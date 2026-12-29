@@ -10,7 +10,8 @@ versions.
 - New command `methodtrace annotate`: judge papers in the browser, with the paper beside the items
   and their definitions. Every answer is written at once to a CSV file, which `compare` reads like a
   workbook. It takes papers, or draws them from a batch run as `workbook` does. The page has nothing
-  of what the tool found. It needs Python on the computer of the person who judges.
+  of what the tool found. It can look for words in a PDF. `--html` writes the page to one file, for a
+  person without Python, who sends back a CSV.
   The workbook stays. (December 2026)
 - `compare` with a CSV file needs no openpyxl. `annotation_guide` of an items file can have
   `outside_methods: true`: ask whether an item is reported only outside the scope. (December 2026)

@@ -107,6 +107,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check("docling: the first cell of a heading row is a heading too", cells[4][2] == "header" and cells[6][3] == "Town",
           cells)
 
+    # Docling can give a row after the next one: the same cells in another order are the same table
+    mixed = json.loads(json.dumps(DOC))
+    boxes = mixed["tables"][0]["data"]["table_cells"]
+    boxes[:] = [boxes[n] for n in (0, 2, 3, 1)]
+    (tmp / "in/P1.json").write_text(json.dumps(mixed), encoding="utf-8")
+    check("docling: cells in another order make the same table", tools.docling(tmp / "in/P1.json")[1] == tables,
+          tools.docling(tmp / "in/P1.json")[1])
+
     make_pdf(tmp / "in/P2.pdf", [[INTRO], [METHODS]])
     tools.convert("text", tmp / "in", tmp / "plain")
     text, running, headings, _ = tools.read_text(tmp / "plain/sentences/P2.csv")

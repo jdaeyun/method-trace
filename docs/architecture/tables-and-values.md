@@ -296,8 +296,9 @@ of the text and tables.
     rows, from the lowest line of one to the first of the next; at least three
     rows). `lines_as_rows`: a line within a row that is as far below the line
     above as rows are from each other (`AS_FAR`, 0.97) is a row of its own when
-    a text starts in it under another text, with a capital, a digit or one of
-    `<>≤≥+` (`STARTS`), and none of its texts goes on from the line above.
+    a text starts in it under another text, with a capital, a digit, one of
+    `<>≤≥+`, a minus sign or dash before a number or alone, or a number like
+    ".05" (`STARTS`), and none of its texts goes on from the line above.
     In the column of one that starts, no text of the table may go on in a line
     this far down: there, the lines of one text are nearer to each other. Not
     with cells over several rows, nor in a list with running numbers.
@@ -310,6 +311,8 @@ of the text and tables.
     opens, up to `BRACKET_LINES` (3) rows above (`open_brackets`: "leaves
     (dried" over "in spring)"). The whole rows become one, unless both have
     a label or values in the same column: then only the cell goes up.
+    A cell that stands over rows still ends at the row it ended at
+    (`rows_left`).
     Tried and left out for rows: cutting at every label that starts with a
     capital when the labels of the table have no clear second lines (labels
     of several lines were cut); looking for texts that go on in all columns
@@ -433,9 +436,9 @@ of the text and tables.
     A heading with a rule under it that reaches the first column, and other
     headings under the rule, stands over the most columns that it is in the
     middle of (`widest_on_rule`: "Soil depth" over "0-10 | 10-20 | 20-30"),
-    when these have a heading under the rule and none over it. The rule tells
-    it from the first line of a heading in two lines. Not one at the left edge
-    of its own column.
+    when these have a heading under the rule and none of its own line over
+    them. The rule tells it from the first line of a heading in two lines. Not
+    one at the left edge of its own column.
     When the first row of the body has two or more names and no value, and
     names columns that the header does not ("N | M (SD) | N | M (SD)" under
     "Men | Women"), the headings share out these columns, though the row stays
@@ -664,7 +667,7 @@ of the text and tables.
 - Values (`src/values.py`): the tool takes numbers out and does no
   statistics. Profile key `values`: entries with name, pattern (or
   phrases, expanded by phrases.expand_phrases), parts (default all but
-  references), window (4 words), decimal_comma (false; without it,
+  references) and not_parts, window (4 words), decimal_comma (false; without it,
   "1,234" is 1234);
   matcher.load_profile checks them (`check_values`). batch writes
   values.csv (VALUE_COLUMNS) when the profile has values; run.run

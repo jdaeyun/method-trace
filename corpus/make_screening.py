@@ -30,6 +30,8 @@ from openpyxl.worksheet.datavalidation import DataValidation
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from xml_text import extract_sentences_xml  # noqa: E402
+sys.path.insert(0, str(ROOT / "corpus"))
+from fetch_aws import PMCID  # noqa: E402
 
 FONT = Font(name="Arial", size=10)
 BOLD = Font(name="Arial", size=10, bold=True)
@@ -229,8 +231,10 @@ def main(argv=None):
     with open(args.sample, newline="", encoding="utf-8-sig") as handle:
         rows = list(csv.DictReader(handle))
     for row in rows:
-        path = args.xml_folder / f"{row.get('pmcid', '')}.xml"
-        sentences = read_xml(path) if row.get("pmcid") and path.exists() else None
+        # only a PMC id names a file: anything else could leave the folder
+        pmcid = (row.get("pmcid") or "").strip().upper()
+        path = args.xml_folder / f"{pmcid}.xml"
+        sentences = read_xml(path) if PMCID.fullmatch(pmcid) and path.exists() else None
         row.update(hints_for(row, sentences, config["hints"]))
         row["auto_exclude"] = auto_exclude(row, sentences, config)
     build(rows, args.xml_folder, config, args.out)

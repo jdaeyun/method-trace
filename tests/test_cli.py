@@ -131,5 +131,15 @@ for _main, _args in ((_cli.main, ["run", "no_such_profile", "x.xml", "out.csv"])
     check(f"{_main.__module__}.main reports it as a message and exits",
           isinstance(_code, str) and "Profile not found: no_such_profile" in _code, _code)
 
+# a paper without Methods: only a profile that reads nothing else is left without text
+import tempfile as _tf  # noqa: E402
+with _tf.TemporaryDirectory() as _d:
+    _paper = Path(_d) / "letter.xml"
+    _paper.write_text("<article><body><sec><title>Results</title><p>The oaks were counted.</p></sec></body></article>", encoding="utf-8")
+    for _name, _want, _not in (("transparency", "Note: no Methods part found.", "were kept"),
+                               ("thematic_synthesis", "Only hits before the first heading", "Note: ")):
+        code, out = cli("run", _name, str(_paper), str(Path(_d) / "hits.csv"))
+        check(f"no Methods part, profile {_name}", code == 0 and _want in out and _not not in out, out)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

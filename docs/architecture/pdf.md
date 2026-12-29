@@ -745,7 +745,7 @@ unknown before the first heading that sets a part (see `section_part`):
   8 words) is a heading in the body of the paper when two other run-in
   headings are set like it.
 - A heading may start with a small letter in a name such as "mTOR" or
-  "dsDNA" (`small_start`), if the line has three words of three letters
+  "circRNA" (up to four small letters; `small_start`), if the line has three words of three letters
   or more (not a formula or a unit).
 - "Abstract:" after page 1 is the abstract's heading when no part has
   started (a title page stands before it).

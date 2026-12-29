@@ -202,5 +202,21 @@ for match, want in (({}, "Any tool (see Tools)."), ({"item": "NVivo"}, "`NVivo` 
 _lines = stage_lines({"stages": [{"id": "first"}, {"id": "s2", "name": "second"}]}, {}, "first")
 check("rule book of a stage without a name: found by its id", "- Matches (case ignored), any of:" in _lines, _lines)
 
+# the last chapters
+_items = [{"id": "t", "match": {"dimension": "tools"}}, {"id": "h", "match": {"dimension": "halls"}}]
+_profile = {"dimensions": {"tools": [{"name": "Lamp", "pattern": "lamp"}], "halls": [{"name": "Oak", "pattern": "oak"}]}}
+_lines = other_dimensions(_profile, {}, _items)
+check("an item for all tools does not list the tools a second time",
+      "### `halls`" in _lines and "### `tools`" not in _lines and "**Lamp**" not in _lines, _lines)
+check("no chapter Other dimensions without a dimension in it", other_dimensions(_profile, {}, _items[:1]) == [])
+with tempfile.TemporaryDirectory() as _d:
+    _bad = Path(_d) / "bad.yaml"
+    _bad.write_text("dimensions: [a", encoding="utf-8")
+    try:
+        _said = rulebook(_bad)
+    except MethodTraceError as error:
+        _said = str(error)
+check("a profile that is no YAML is refused with its file name", "bad.yaml" in _said, _said)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

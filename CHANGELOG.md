@@ -47,6 +47,12 @@ Reading of PDFs (December 2026):
 - In papers with run-in subheadings ("Sample. We asked ..."), a heading in the
   look of the part headings with a name the tool does not know starts a part of
   its own ("other").
+- Tables: a value that starts with a minus sign, a dash alone and a number like
+  ".05" can start a row, as other values do. A cell that stands over several rows
+  ends at the right one when rows below it are joined. A heading over columns
+  without a name gets the right ones when two header rows were joined, and one
+  over a rule is no longer held back by the headings under it.
+- A heading may start with a name of four small letters ("circRNA ...").
 - Tables over several pages: a page that shows fewer columns, because one is empty
   or has long texts, is read with the columns of the others where they fit.
 - New column `row_group` in tables.csv and values.csv, and in the JSON of
@@ -63,6 +69,9 @@ text, the tables and the judgements are the same as with 0.5.0.
   not a list of parts. Before, such a profile could stop a run with a Python
   error while papers were read. `ordinal_context` is needed only by stages with
   `ordinal_patterns`.
+- A pattern that is no text, and a list of patterns written as one text, are
+  refused as well. `not_parts` of an entry under `values` is now used; before,
+  it had no effect. A profile without `version` can be used.
 - A tool named twice in a sentence, both times with steps the tool cannot
   choose between: `use_candidates` has the steps of both. Before, those of the
   second were left out.
@@ -75,17 +84,22 @@ text, the tables and the judgements are the same as with 0.5.0.
   profile's `table_text` and `pdf_reading`. No bundled profile sets them.
 - `methodtrace rulebook` works with items that name a tool without a use, or all
   tools, and with stages without a name. `methodtrace workbook` works with items
-  without a group.
+  without a group. The rule book has no empty chapter and shows the tools once.
+- `methodtrace run`: the warning that a paper has no Methods part is for profiles
+  that read only the Methods; for others it is a note. `batch` counts "papers",
+  not "PDFs", with a note on their reading.
 - PDFs: a font's `/ToUnicode` table with spaces between its digits is read.
 - `methodtrace map`: an interval of a ratio whose denominator lies exactly at the
   edge of its own interval has its second end (`ppi._ratio_interval`).
 - `methodtrace profiles`, `map` and other commands that read no papers start
   faster: only the modules of the command are loaded.
 - The review page says that a file is not complete when items or evidence are
-  missing in it, instead of staying empty.
+  missing in it, instead of staying empty. It refuses a file with no items, and a
+  file that cannot be opened leaves nothing of the one before.
 - Scripts in `corpus/`: a download that was cut off is tried again, a file that
   does not exist is not, and the wait a server asks for is kept (new
-  `corpus/web.py`). Only PMC ids name files. draw_years.py takes no journal from the
+  `corpus/web.py`). Only PMC ids name files; they may be in small
+  letters. draw_years.py takes no journal from the
   text of an XML without a front.
 - `evaluation/speed.py`: the time no longer has the count of the pages (about a
   thousandth of a second per paper). other_tools.py refuses a run that is not given as NAME=RUN.

@@ -166,7 +166,16 @@ def _phrase_list(phrases):
 
 def _join(pattern, phrases):
     extra = phrases_regex(_phrase_list(phrases))
+    if pattern and not isinstance(pattern, str):
+        raise PhraseError(f"a pattern must be text (got {pattern!r})")
     return extra if not pattern else f"(?:{pattern})|(?:{extra})"
+
+
+def _with_phrases(patterns, phrases, key):
+    """The list of patterns with those of the phrases added."""
+    if patterns is not None and not isinstance(patterns, list):
+        raise PhraseError(f"{key} must be a list")
+    return (patterns or []) + [to_regex(p) for p in _phrase_list(phrases)]
 
 
 def expand_phrases(profile):
@@ -186,8 +195,8 @@ def expand_phrases(profile):
         for stage in profile.get("stages") or []:
             where = f"stage {stage.get('id', '?')}"
             if "phrases" in stage:
-                stage["exact_patterns"] = list(stage.get("exact_patterns") or []) + \
-                    [to_regex(p) for p in _phrase_list(stage.pop("phrases"))]
+                stage["exact_patterns"] = _with_phrases(stage.get("exact_patterns"), stage.pop("phrases"),
+                                                        "exact_patterns")
         for entry in profile.get("values") or []:
             where = f"values, {entry.get('name', '?')}"
             if "phrases" in entry:
@@ -196,8 +205,7 @@ def expand_phrases(profile):
             for use in profile.get(vocab) or []:
                 where = f"{vocab}, {use.get('id', '?')}"
                 if "phrases" in use:
-                    use["patterns"] = list(use.get("patterns") or []) + \
-                        [to_regex(p) for p in _phrase_list(use.pop("phrases"))]
+                    use["patterns"] = _with_phrases(use.get("patterns"), use.pop("phrases"), "patterns")
     except PhraseError as e:
         raise PhraseError(f"{where}: {e}") from None
     return profile

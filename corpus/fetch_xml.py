@@ -62,13 +62,15 @@ def open_access(pmcids, fetch=get_json):
 
 def download(url, tries=4):
     """Return (status, bytes or None)."""
+    missing = 0         # answers that say it has no full text
     for attempt in range(tries):
         try:
             return "saved", web.read(url, timeout=120)
         except urllib.error.HTTPError as error:
             # Europe PMC answers 404 (sometimes 500) when it has no full
             # text. Ask once more before saying so: a 404 can be passing.
-            if error.code in (404, 500) and attempt >= 1:
+            missing += error.code in (404, 500)
+            if missing > 1:
                 return "not_available", None
             if error.code not in (404, *web.PASSING) or attempt == tries - 1:
                 return f"error {error.code}", None

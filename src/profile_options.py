@@ -29,6 +29,8 @@ PDF_READING_ON = ("captionless_tables", "heading_numbers")
 # an entry's parts / not_parts and an item's match.parts
 PART_NAMES = ("title", "abstract", "keywords", "introduction", "methods", "results",
               "discussion", "back_matter", "references", "tables_figures", "other", "unknown")
+# parts whose reading makes a profile read more than the Methods
+READ_WHOLE = {"abstract", "introduction", "results", "discussion", "back_matter"}
 
 REQUIRED = object()
 
@@ -155,6 +157,14 @@ def patterns(profile):
             out += listed(where + "patterns", use["patterns"])
             out += [(where + key, use[key], False) for key in ("object_lead", "object_stop") if use.get(key)]
     return out
+
+
+def reads_only_methods(profile):
+    """Whether the profile keeps hits from the Methods and from no other
+    part of the text: without a Methods heading in the paper only the text
+    before the first heading is left."""
+    include = set(profile.get("include_parts") or [])
+    return "methods" in include and not include & READ_WHOLE
 
 
 def check_parts(entry, where):

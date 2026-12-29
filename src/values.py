@@ -300,9 +300,10 @@ def value_row(entry, v, text, **fields):
 
 
 def entry_parts(entry):
-    """True if the entry reads this part."""
-    parts = entry.get("parts")
-    return (lambda p: p in parts) if parts else (lambda p: p != "references")
+    """A function: whether the entry reads a part (its parts, else all but
+    the references; never its not_parts)."""
+    parts, never = entry.get("parts"), entry.get("not_parts") or []
+    return lambda p: (p in parts if parts else p != "references") and p not in never
 
 
 def extract_values(items, tables, profile, meta=None):
@@ -363,6 +364,8 @@ def check_values(profile, where="profile"):
     for entry in profile.get("values") or []:
         if not entry.get("name") or not entry.get("pattern"):
             raise ValueError(f"{where}: each entry in values needs a name and a pattern (or phrases)")
+        if not isinstance(entry["pattern"], str):
+            raise ValueError(f"{where}: values {entry['name']}: pattern must be text (got {entry['pattern']!r})")
         re.compile(entry["pattern"])
         window = entry.get("window", 4)
         # (True is an int in Python: refused too)

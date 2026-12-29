@@ -261,5 +261,15 @@ rows = extract_values([], [dict(table="Table 3", page=6, caption="Guests", cells
 got = [(r["row_group"], r["row_label"], r["value"]) for r in rows]
 check("a value of a table has the group of its row", got == [("Sex", "Male", "41"), ("", "Age", "42")], got)
 
+# parts and not_parts of an entry
+_said = "I2 = 40% in all."
+for _part, _rule, _want in (("results", {}, True), ("references", {}, False),
+                            ("results", {"not_parts": ["results"]}, False), ("methods", {"not_parts": ["results"]}, True),
+                            ("references", {"not_parts": ["results"]}, False),
+                            ("references", {"parts": ["references"]}, True), ("methods", {"parts": ["results"]}, False),
+                            ("results", {"parts": ["results", "methods"], "not_parts": ["results"]}, False)):
+    _got = values(_said, {"name": "I2", "pattern": I2, **_rule}, _part)
+    check(f"a value in {_part} with {_rule or 'no parts'}", [v[0] for v in _got] == (["40"] if _want else []), _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

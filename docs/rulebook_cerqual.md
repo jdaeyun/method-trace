@@ -492,8 +492,6 @@ Entry:
   - `\bcoherence\b`
 - Negation: none in this profile (`negation_pattern` never matches).
 
-## Other dimensions
-
 ## General rules
 
 These apply to every item.

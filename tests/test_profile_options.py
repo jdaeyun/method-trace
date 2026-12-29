@@ -6,8 +6,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from errors import MethodTraceError  # noqa: E402
-from matcher import load_profile  # noqa: E402
-from profile_options import SCOPE_RULES, check_options, scope_rule  # noqa: E402
+from matcher import load_profile, search  # noqa: E402
+from paper import Paper  # noqa: E402
+from profile_options import SCOPE_RULES, check_options, reads_only_methods, scope_rule  # noqa: E402
 from run import resolve_profile  # noqa: E402
 
 checks = []
@@ -174,12 +175,30 @@ for name, text, want in (
          "scope_rules.agent_breaks: not a valid pattern"),
         ("parts of a value as text", dict(GOOD, values=[{"name": "I2", "pattern": "I2", "parts": "results"}]),
          "values / I2: parts must be a non-empty list"),
+        ("a pattern of a value that is no text", dict(GOOD, values=[{"name": "I2", "pattern": 5}]),
+         "values I2: pattern must be text (got 5)"),
+        ("a pattern that is no text, with phrases", entry(pattern=5, phrases=["lamp"]), "Lamp: a pattern must be text (got 5)"),
+        ("patterns of a stage that are no list, with phrases",
+         dict(GOOD, stages=[{"id": "s", "exact_patterns": "step", "phrases": ["first step"]}]),
+         "stage s: exact_patterns must be a list"),
+        ("patterns of a use that are no list, with phrases",
+         dict(GOOD, tool_uses=[{"id": "u", "patterns": "step", "phrases": ["first step"]}]), "u: patterns must be a list"),
         ("a value that is no mapping", dict(GOOD, values=["I2"]), "values, entry 1")):
     said = message_of(text)
     check(f"{name} is refused when the profile is loaded", want in said, said)
 # words that are plain text, not patterns, may have any sign
 check("a clause delimiter and a negation break may be a bracket",
       message_of(dict(GOOD, scope_rules=dict(GOOD["scope_rules"], clause_delimiters=["("], negation_breaks=["("]))) == "")
+
+# a profile without a version
+_got = search(Paper(["The Lamp was lit."]), {k: v for k, v in GOOD.items() if k != "version"})
+check("a profile without a version gives hits, with an empty profile_version",
+      [(r["item"], r["profile_version"]) for r in _got] == [("Lamp", "")], _got)
+
+# which profiles are left with the text before the first heading
+for _parts, _want in ((["methods", "unknown"], True), (["methods"], True), (["methods", "results"], False),
+                      (["methods", "back_matter"], False), (["results"], False), (None, False)):
+    check(f"reads only the Methods: {_parts}", reads_only_methods({"include_parts": _parts}) is _want)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

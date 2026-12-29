@@ -256,3 +256,5 @@ A reason says one of these, and what it rests on:
   `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
 - `test_tables.py: ... also from the lines drawn on the page`: same meaning: a function that it calls or replaces moved from
   `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
+- `test_profile_options.py: f'{name} is refused when the profile is loaded'`: same meaning: four
+  cases were added to the list; the cases of before are unchanged.

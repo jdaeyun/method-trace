@@ -145,6 +145,18 @@ GitHub Actions runs the same tests on every pull request (Python
 3.9-3.13, the exact and the lowest dependency versions, and the
 installed command on Linux and Windows; macOS on main).
 
+The viewer has a test of its own, in a real browser and opened from a
+file, on made-up papers (`tests/viewer_files.py`). It needs Node and
+Playwright, so `run_all.py` leaves it out; GitHub Actions runs it in
+Chromium, Firefox and WebKit (Safari's engine, as Playwright builds it for
+Linux), and all three must pass:
+
+    npm install --no-save playwright
+    npx playwright install chromium firefox webkit
+    BROWSER=firefox node tests/viewer_browser.js
+
+A check says what the viewer promises, not how one browser does it.
+
 Search a text file with one sentence per line:
 
     python src/matcher.py config/profiles/thematic_synthesis.yaml sentences.txt hits.csv

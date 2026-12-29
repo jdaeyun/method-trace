@@ -360,8 +360,8 @@ files. Formulas, reasons and simulations:
   one of the same name with a warning; pages near the visible part are drawn, others
   taken away. The Content-Security-Policy lets no request leave the page. A file
   chosen is read when its paper is shown and kept nowhere. `tests/test_export.py` and
-  `tests/test_places.py` check the JSON and the embedded page, not the script:
-  look at the page in a browser after changing it, opened by double-click (file://).
+  `tests/test_places.py` check the JSON and the embedded page, `tests/viewer_browser.js`
+  the script in three browsers ([development.md](development.md)).
 
 ## Rule book
 

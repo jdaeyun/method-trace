@@ -18,6 +18,9 @@ corpus_data/
 CLAUDE.local.md
 docs/notes/
 
+# Playwright for tests/viewer_browser.js
+node_modules/
+
 # packaging (pip / pipx builds)
 build/
 dist/

@@ -121,7 +121,8 @@ only, as does the month of a change. A new module goes in the module table of
   and every pull request: Python 3.9-3.13, the lock versions, the lowest
   versions of requirements.txt, and the installed command on Linux,
   macOS and Windows (macOS only on main and on a manual run: its
-  runners are often too busy for pull requests). Keep requirements.txt lower bounds and the
+  runners are often too busy for pull requests), and the viewer in Chromium,
+  Firefox and WebKit (`tests/viewer_browser.js`; extend it when the viewer changes). Keep requirements.txt lower bounds and the
   "lowest versions" job in step. Test
   sentences are made up; the test PDF and XML are made at run time.
 - A failing test means: fix the code. Never change an expected value, an

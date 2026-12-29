@@ -219,5 +219,35 @@ from XML have no pages to show. Chinese, Japanese or Korean text can be
 missing on the page shown when the PDF does not hold its fonts; "New tab"
 opens the PDF in the browser's own reader. The pages are drawn with
 [PDF.js](https://mozilla.github.io/pdf.js/) (Apache License 2.0), which
-makes the HTML file about 1.4 MB larger. Tried in Chromium; not yet in
-Firefox and Safari.
+makes the HTML file about 1.4 MB larger. The viewer is tested in Chromium
+(Chrome, Edge), Firefox and WebKit, the engine of Safari; not in Safari
+itself.
+
+### Compare the tables with the PDF
+
+PDF tables are rebuilt from the places of their text, and some are read
+wrong. Before you use the numbers or the texts of a table, compare it with
+the page:
+
+    methodtrace batch transparency papers/ --tables --out results/
+    methodtrace export results/ --html review.html --tables
+
+The viewer then has a tab "Tables": each table as the tool read it, and with
+"Show in the PDF" the page beside it, with the table framed. Point at a cell
+to see which column heading, row group and row label it was given. "↻" turns
+the pages for tables printed sideways. The list can be cut down to the
+tables that the tool itself doubts (`table_check`). Do not rely on that
+alone: in our comparison with XML only 33% of the tables with a wrong grid
+had such a mark
+([pdf_vs_xml.md](pdf_vs_xml.md#compared-with-earlier-releases)).
+
+"Usable" and "needs correction", with a note, are for your own use of the
+tables. "Export table checks (CSV)" writes them with the table's name, page
+and place, the columns `paper_id`, `table`, `page`, `left`, `top`, `right`
+and `bottom` of [tables.csv](tables.md), so the tables to leave out or to
+correct can be found there. The tool does not change a table for them.
+
+A table that goes on on another page has an entry for each page. Tables read
+from XML are shown too, without a page. Tables whose text is a picture have
+no cells and are not listed. The file gets larger with the tables (about 0.1
+MB a paper), so for many papers export a part of them.

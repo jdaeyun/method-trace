@@ -116,6 +116,15 @@ table.values mark { background: var(--mark); color: inherit; border-radius: 3px;
 .page i { position: absolute; background: #fff3a0; mix-blend-mode: multiply; cursor: pointer; }
 .page i.negated { background: #fbd9a8; }
 .page i.now { background: #ffd21f; outline: 2px solid #c98a00; }
+.page i.table { background: none; outline: 2px solid #8fb3e8; outline-offset: 2px; }
+.page i.table.now { outline: 3px solid #1a5fb4; }
+.grid { overflow: auto; max-height: 70vh; border: 1px solid var(--line); border-radius: 6px; }
+.grid table { border-collapse: collapse; font-size: 12px; line-height: 1.35; }
+.grid td, .grid th { border: 1px solid var(--line); padding: 2px 6px; text-align: left; vertical-align: top;
+                     font-weight: normal; min-width: 1.5em; max-width: 26em; }
+.grid th { background: var(--not-bg); font-weight: 600; }
+.grid td.at, .grid th.at { outline: 2px solid var(--focus); outline-offset: -2px; }
+.cellinfo { min-height: 3em; margin: 4px 0; font-size: 12px; color: var(--muted); }
 main.withpdf { grid-template-columns: 220px minmax(320px, 1fr) minmax(380px, 1.15fr); }
 @media (max-width: 1080px) {
   main.withpdf { grid-template-columns: 220px 1fr; grid-template-rows: minmax(0, 9fr) minmax(0, 11fr); }
@@ -133,6 +142,7 @@ main.withpdf { grid-template-columns: 220px minmax(320px, 1fr) minmax(380px, 1.1
   <div class="tabs" role="tablist" aria-label="View">
     <button type="button" role="tab" id="tab-paper" aria-selected="true">By paper</button>
     <button type="button" role="tab" id="tab-item" aria-selected="false">By item</button>
+    <button type="button" role="tab" id="tab-table" aria-selected="false" hidden>Tables</button>
   </div>
   <input type="file" id="folder" webkitdirectory multiple hidden>
   <button type="button" id="pdfs" hidden title="Show the pages of the papers beside the evidence. The PDFs stay on this computer.">Choose the folder with the PDFs…</button>
@@ -157,6 +167,7 @@ main.withpdf { grid-template-columns: 220px minmax(320px, 1fr) minmax(380px, 1.1
       <button type="button" id="pdf-next" aria-label="Next page">›</button>
       <button type="button" id="pdf-out" aria-label="Smaller">−</button>
       <button type="button" id="pdf-in" aria-label="Larger">+</button>
+      <button type="button" id="pdf-turn" aria-label="Turn the pages" title="Turn the pages (tables printed sideways)">↻</button>
       <button type="button" id="pdf-tab" title="Open the PDF in the browser's own reader, to search or copy">New tab</button>
       <button type="button" id="pdf-close" aria-label="Close the PDF">×</button>
     </div>
@@ -166,7 +177,7 @@ main.withpdf { grid-template-columns: 220px minmax(320px, 1fr) minmax(380px, 1.1
 </main>
 <script>
 "use strict";
-const state = { data: null, view: "paper", paper: 0, item: 0, strict: false, show: "all",
+const state = { data: null, view: "paper", paper: 0, item: 0, table: 0, strict: false, show: "all", showTables: "all",
                 query: "", checks: {}, key: "" };
 const $ = (id) => document.getElementById(id);
 const NO_FILE = $("meta").textContent;
@@ -218,6 +229,10 @@ function loadText(text, name) {
     try { state.checks = JSON.parse(localStorage.getItem(state.key) || "{}"); }
     catch (err) { state.checks = {}; }
     state.paper = 0; state.item = 0;
+    state.withTables = data.papers.filter((p) => tablesOf(p).length);
+    state.table = 0;
+    $("tab-table").hidden = !state.withTables.length;
+    setView(state.withTables.length ? state.view : state.view === "table" ? "paper" : state.view);
     $("meta").textContent = `${name}: ${data.papers.length} papers, ${data.items.length} items · ` +
       `tool ${data.versions.tool}, profile ${data.versions.profile}, items ${data.versions.items}`;
     $("export").disabled = false;
@@ -239,6 +254,7 @@ function fail(msg) {
   state.data = null;
   $("side").replaceChildren();
   $("export").disabled = true;
+  $("tab-table").hidden = true;
   $("pdfs").hidden = true;
   closePdf();
   $("meta").textContent = NO_FILE;
@@ -248,7 +264,8 @@ function fail(msg) {
 // ---------- checks ----------
 // a check agrees or not with one result: strict results of tool items have
 // their own (keys saved before strict checks existed stay lenient / all)
-const checkKey = (paperId, r) => paperId + "\u0001" + r.item_id + (r.mode === "strict" ? "\u0001strict" : "");
+// ... and a table has its own
+const checkKey = (paperId, r) => r.cells ? [paperId, "table", r.id, r.label, r.page].join("\u0001") : paperId + "\u0001" + r.item_id + (r.mode === "strict" ? "\u0001strict" : "");
 function setCheck(paperId, r, field, value) {
   const k = checkKey(paperId, r);
   const c = state.checks[k] || {};
@@ -256,29 +273,51 @@ function setCheck(paperId, r, field, value) {
   if (!c.verdict && !c.note) delete state.checks[k]; else state.checks[k] = c;
   try { localStorage.setItem(state.key, JSON.stringify(state.checks)); } catch (err) { /* full */ }
 }
-$("export").addEventListener("click", () => {
+$("export").addEventListener("click", () => state.view === "table" ? exportTables() : exportChecks());
+function exportTables() {
+  const rows = [["paper_id", "table", "page", "left", "top", "right", "bottom", "table_check", "check", "note"]];
+  for (const p of state.withTables) for (const t of tablesOf(p)) {
+    const c = state.checks[checkKey(p.id, t)];
+    if (c) rows.push([p.id, t.label, t.page, ...(t.box || ["", "", "", ""]), t.check, c.verdict || "", c.note || ""]);
+  }
+  download(rows, "methodtrace_table_checks.csv");
+}
+function exportChecks() {
   const d = state.data, rows = [["paper_id", "item_id", "mode", "tool_found", "check", "note"]];
   for (const p of d.papers) for (const r of p.results) {
     const c = state.checks[checkKey(p.id, r)];
     if (!c) continue;
     rows.push([p.id, r.item_id, r.mode, r.found ? "yes" : "no", c.verdict || "", c.note || ""]);
   }
+  download(rows, "methodtrace_checks.csv");
+}
+function download(rows, name) {
   const csv = rows.map((r) => r.map((v) => /[",\r\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v)
     .join(",")).join("\n");
   const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
-  const a = el("a", { href: url, download: "methodtrace_checks.csv" });
+  const a = el("a", { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);   // after the download has started
-});
+}
 
 // ---------- tabs ----------
-for (const [id, view] of [["tab-paper", "paper"], ["tab-item", "item"]])
-  $(id).addEventListener("click", () => {
-    state.view = view;
-    $("tab-paper").setAttribute("aria-selected", view === "paper");
-    $("tab-item").setAttribute("aria-selected", view === "item");
-    if (state.data) render();
-  });
+const VIEWS = ["paper", "item", "table"];
+const paperShown = () => ({ paper: () => state.data.papers[state.paper], table: () => state.withTables[state.table] })[state.view]?.();
+function setView(view) {
+  state.view = view;
+  for (const v of VIEWS) $("tab-" + v).setAttribute("aria-selected", view === v);
+  $("export").textContent = view === "table" ? "Export table checks (CSV)" : "Export checks (CSV)";
+}
+for (const view of VIEWS) $("tab-" + view).addEventListener("click", () => {
+  setView(view);
+  if (!state.data) return;
+  render();
+  // the pane goes with what is shown on the left
+  const paper = paperShown() || pdf.paper;
+  if (!pdf.wanted || !paper || paper.input_type !== "pdf") closePdf();
+  else if (pdf.paper !== paper) showPdf(paper);
+  else if (pdf.pages.length) { layMarks(); goTo(); }
+});
 
 // ---------- helpers ----------
 function results(paper) {
@@ -346,7 +385,7 @@ function statusChip(r) {
 function checkBox(paper, r) {
   const c = state.checks[checkKey(paper.id, r)] || {};
   const wrap = el("div", { class: "check" }, el("span", { class: "how" }, "Your check:"));
-  for (const v of ["agree", "disagree", "unsure"]) {
+  for (const v of r.cells ? ["usable", "needs correction"] : ["agree", "disagree", "unsure"]) {
     const b = el("button", { type: "button", "aria-pressed": c.verdict === v }, v);
     b.addEventListener("click", () => {
       const now = (state.checks[checkKey(paper.id, r)] || {}).verdict === v ? "" : v;
@@ -356,7 +395,7 @@ function checkBox(paper, r) {
     });
     wrap.append(b);
   }
-  const t = el("textarea", { "aria-label": "Note", placeholder: "Note (what you read, where)" });
+  const t = el("textarea", { "aria-label": "Note", placeholder: r.cells ? "Note (what is wrong, where)" : "Note (what you read, where)" });
   t.value = c.note || "";
   t.addEventListener("input", () => setCheck(paper.id, r, "note", t.value));
   wrap.append(t);
@@ -366,6 +405,7 @@ function refreshCheckChip(wrap, verdict) {
   const chip = wrap.closest("details").querySelector(".chip.check");
   if (chip) chip.textContent = verdict ? "checked: " + verdict : "";
   if (chip) chip.hidden = !verdict;
+  if (state.view === "table") sideTables();
 }
 // Se, Sp and PPV of the item on an evaluation sample (batch --accuracy)
 function accuracyChip(item, r) {
@@ -417,7 +457,7 @@ function keep(paper, r) {
 }
 
 // ---------- views ----------
-function render() { state.view === "paper" ? renderPaper() : renderItem(); }
+function render() { ({ paper: renderPaper, item: renderItem, table: renderTables })[state.view](); }
 
 function sideList(entries, current, onPick) {
   const search = el("input", { type: "search", placeholder: "Filter…", "aria-label": "Filter the list",
@@ -497,9 +537,96 @@ function renderItem() {
   $("content").replaceChildren(...out);
 }
 
+// ---------- the tables as they were read ----------
+const tablesOf = (paper) => paper.tables || [];
+function sideTables() {
+  const done = (p) => tablesOf(p).filter((t) => (state.checks[checkKey(p.id, t)] || {}).verdict).length;
+  sideList(state.withTables.map((p, i) => ({ index: i, name: p.id, count: `${done(p)}/${tablesOf(p).length} checked` })),
+    state.table, (i) => {
+      state.table = i; render(); $("content").scrollTop = 0;
+      const p = state.withTables[i];
+      if (pdf.wanted && p.input_type === "pdf") showPdf(p, tablesOf(p)[0]); else closePdf();
+    });
+}
+function renderTables() {
+  sideTables();
+  const p = state.withTables[state.table];
+  const show = el("select", { "aria-label": "Show" },
+    ...[["all", "All tables"], ["doubt", "With a doubt of the tool"], ["unchecked", "Not checked yet"]]
+      .map(([v, t]) => el("option", { value: v, selected: state.showTables === v }, t)));
+  show.addEventListener("change", () => { state.showTables = show.value; renderTables(); });
+  const kept = tablesOf(p).filter((t) => state.showTables === "doubt" ? t.check :
+    state.showTables === "unchecked" ? !(state.checks[checkKey(p.id, t)] || {}).verdict : true);
+  $("content").replaceChildren(el("h2", {}, p.id),
+    el("div", { class: "paperinfo" }, p.file, p.input_type === "pdf" ? null : " · read from XML: its tables come with their cells, there are no pages to show"),
+    el("div", { class: "controls" }, el("label", {}, "Show ", show)),
+    ...(kept.length ? kept.map((t) => tableBlock(p, t, kept.length === 1)) : [el("p", { class: "empty" }, "No table to show with this filter.")]),
+    el("p", { class: "note" }, "The cells as the tool read them (tables.csv). Point at a cell to see which column heading and row label it was given. ",
+      "\"Your check\" is a note for your own use of the table, not a measure of the tool."));
+}
+function tableBlock(paper, t, open) {
+  const c = state.checks[checkKey(paper.id, t)] || {};
+  const info = el("p", { class: "cellinfo", "aria-live": "polite" });
+  const body = el("div", { class: "body" });
+  const det = el("details", { class: "item", "data-table": paper.id + "\u0001" + t.id },
+    el("summary", {}, el("span", { class: "label" }, t.label), t.page !== "" ? el("span", { class: "how" }, "p. " + t.page) : null,
+      t.check ? el("span", { class: "chip neg", title: "Why the tool doubts its reading" }, t.check) : null,
+      el("span", { class: "chip check", hidden: !c.verdict }, c.verdict ? "checked: " + c.verdict : "")), body);
+  // the cells are laid out when the table is opened
+  const fill = () => {
+    if (body.childNodes.length) return;
+    body.append(...[
+      el("div", { class: "where" }, t.caption === t.label ? null : t.caption,
+        paper.input_type === "pdf" && Number(t.page) ? el("button", { type: "button", class: "toPdf", onclick: () => showPdf(paper, t) }, "Show in the PDF") : null),
+      info, gridOf(t, info),
+      ...t.cells.filter((x) => x.role === "note").map((x) => el("p", { class: "how" }, x.text)),
+      checkBox(paper, t)]);
+  };
+  det.addEventListener("toggle", () => { if (det.open) fill(); });
+  if (open) { det.open = true; fill(); }      // not only with the event, which comes later
+  return det;
+}
+// Every cell is shown once: a cell over several columns or rows gives way
+// where another cell stands, and two in one place share it.
+function gridOf(t, info) {
+  const cells = t.cells.filter((x) => x.role !== "note"), at = new Map(), taken = new Set();
+  const key = (r, c) => r + ":" + c;
+  for (const x of cells) at.set(key(x.row, x.col), [...(at.get(key(x.row, x.col)) || []), x]);
+  const rows = Math.max(0, ...cells.map((x) => x.row)), cols = Math.max(0, ...cells.map((x) => x.col + x.col_span - 1));
+  const free = (r, c, own) => key(r, c) === own || (!at.has(key(r, c)) && !taken.has(key(r, c)));
+  const body = el("tbody");
+  for (let r = 1; r <= rows; r++) {
+    const tr = el("tr");
+    for (let c = 1; c <= cols; c++) {
+      if (taken.has(key(r, c))) continue;
+      const here = at.get(key(r, c));
+      if (!here) { tr.append(el("td")); continue; }
+      const x = here[0], own = key(r, c);
+      let wide = 1, tall = 1;
+      while (wide < x.col_span && free(r, c + wide, own)) wide++;
+      const rowFree = (n) => Array.from({ length: wide }, (_, k) => free(n, c + k, own)).every(Boolean);
+      while (tall < x.row_span && r + tall <= rows && rowFree(r + tall)) tall++;
+      for (let a = 0; a < tall; a++) for (let b = 0; b < wide; b++) taken.add(key(r + a, c + b));
+      const cell = el(x.role === "header" ? "th" : "td", { colspan: wide > 1 && wide, rowspan: tall > 1 && tall },
+        here.map((y) => y.text).join(" ¦ "));
+      const tell = () => {
+        for (const o of body.querySelectorAll(".at")) o.classList.remove("at");
+        cell.classList.add("at");
+        info.replaceChildren(...[["Column heading", x.header], ["Row group", x.row_group], ["Row label", x.row_label]]
+          .filter(([, v]) => v).flatMap(([k, v]) => [el("b", {}, k + ": "), v, el("br")]));
+      };
+      cell.addEventListener("mouseenter", tell);
+      cell.addEventListener("click", tell);
+      tr.append(cell);
+    }
+    body.append(tr);
+  }
+  return el("div", { class: "grid", tabindex: "0", "aria-label": t.label + " as it was read" }, el("table", {}, body));
+}
+
 // ---------- the PDF beside the evidence ----------
 // The PDFs a person chose: read when a paper is shown, never sent anywhere.
-const pdf = { files: [], hashes: new Map(), paper: null, doc: null, file: null, wanted: false, note: null, run: 0, zoom: 1, now: null, pages: [], seen: null };
+const pdf = { files: [], hashes: new Map(), paper: null, doc: null, file: null, wanted: false, note: null, run: 0, zoom: 1, turn: 0, now: null, pages: [], marks: [], seen: null };
 const isPdf = (f) => /\.pdf$/i.test(f.name);
 const say = (text, warn, ...more) => {
   $("pdf-status").className = "status" + (warn ? " warn" : "");
@@ -516,7 +643,7 @@ function choosePdfs(files) {
   pdf.hashes = new Map();
   if (!state.data) return;
   $("pdfs").textContent = `${pdf.files.length} PDFs chosen`;
-  const paper = pdf.paper || (state.view === "paper" && state.data.papers[state.paper]), now = pdf.now;
+  const paper = pdf.paper || paperShown(), now = pdf.now;
   closePdf();   // the paper shown may come from another file now
   if (paper && paper.input_type === "pdf") showPdf(paper, now);
 }
@@ -555,15 +682,15 @@ function closePdf() {
   pdf.run++;
   if (pdf.seen) pdf.seen.disconnect();
   if (pdf.doc) pdf.doc.loadingTask.destroy();
-  Object.assign(pdf, { paper: null, doc: null, file: null, now: null, pages: [], seen: null });
+  Object.assign(pdf, { paper: null, doc: null, file: null, turn: 0, now: null, pages: [], marks: [], seen: null });
   $("pages").replaceChildren();
   $("pdf").hidden = true;
   document.querySelector("main").classList.remove("withpdf");
 }
 $("pdf-close").addEventListener("click", () => { pdf.wanted = false; closePdf(); });
-// show a paper's PDF, at the place of an evidence sentence when one is given
+// show a paper's PDF, at the place of an evidence sentence or a table when one is given
 async function showPdf(paper, ev) {
-  if (pdf.paper === paper && pdf.doc) return goTo(ev);
+  if (pdf.paper === paper && pdf.pages.length) return goTo(ev);
   closePdf();
   const run = pdf.run, old = () => run !== pdf.run;
   Object.assign(pdf, { paper, now: ev || null, wanted: true });
@@ -589,41 +716,63 @@ async function showPdf(paper, ev) {
     Object.assign(pdf, { doc, file });
     pdf.note = same === false ? [`${file.name} has the right name but is not the file the tool read: marks may be in the wrong place.`, true] :
       [file.name + (same ? ": the file the tool read." : ": found by its name only.")];
-    layPages(paper, pages);
+    layPages(pages);
     goTo(ev);
   } catch (err) {
     if (!old()) say("This PDF cannot be shown: " + err.message, true);
   }
 }
-function layPages(paper, pages) {
+function layPages(pages) {
   const box = $("pages");
   pdf.seen = new IntersectionObserver((entries) => entries.forEach((e) => drawPage(pdf.pages[e.target.dataset.n - 1], e.isIntersecting)),
     { root: box, rootMargin: "600px 0px" });
   pdf.pages = pages.map((page, n) => ({ page, div: el("div", { class: "page", "data-n": n + 1 }), near: false }));
-  const counted = new Set(paper.results.flatMap((r) => r.evidence)), marks = new Map();
-  for (const r of paper.results) for (const id of [...r.evidence, ...r.negated_evidence]) {
-    for (const place of paper.evidence[id].places || []) for (const b of place.boxes) {
-      const key = place.page + ":" + b.join(), old = marks.get(key);
-      if (old) { old.ids.add(id); if (counted.has(id)) old.mark.className = ""; continue; }
-      const [l, t, rt, bt] = b.map((v) => 100 * v), at = pdf.pages[place.page - 1];
-      if (!at) continue;
-      const ids = new Set([id]), mark = el("i", { class: counted.has(id) ? "" : "negated",
-        style: `left:${l}%;top:${t}%;width:${rt - l}%;height:${bt - t}%`, onclick: () => toEvidence(paper, ids) });
-      marks.set(key, { mark, ids });
-      at.div.append(mark);
-    }
-  }
-  pdf.marks = [...marks.values()];
   box.replaceChildren(...pdf.pages.map((p) => p.div));
+  layMarks();
   sizePages();
   pdf.pages.forEach((p) => pdf.seen.observe(p.div));
 }
+// the marks of what is shown on the left: the evidence, or the tables
+const markKey = (x) => (x.cells ? "table" : "ev") + x.id;
+function layMarks() {
+  for (const m of pdf.marks) m.mark.remove();
+  pdf.marks = state.view === "table" ? tableMarks(pdf.paper) : evidenceMarks(pdf.paper);
+  pdf.marks.forEach(setMark);
+}
+// box: shares of the page as the PDF shows it; the pages may have been turned since
+function setMark({ mark, box: [l, t, r, b] }) {
+  const [x, y, x2, y2] = { 0: [l, t, r, b], 90: [1 - b, l, 1 - t, r], 180: [1 - r, 1 - b, 1 - l, 1 - t], 270: [t, 1 - r, b, 1 - l] }[pdf.turn];
+  Object.assign(mark.style, { left: 100 * x + "%", top: 100 * y + "%", width: 100 * (x2 - x) + "%", height: 100 * (y2 - y) + "%" });
+}
+function tableMarks(paper) {
+  return tablesOf(paper).filter((t) => t.box && pdf.pages[t.page - 1]).map((t) => {
+    const at = pdf.pages[t.page - 1], size = at.page.getViewport({ scale: 1 }), [l, top, r, b] = t.box;
+    const mark = el("i", { class: "table", title: t.label, onclick: () => toTable(paper, t) });
+    at.div.append(mark);
+    return { mark, keys: new Set([markKey(t)]), box: [l / size.width, top / size.height, r / size.width, b / size.height] };
+  });
+}
+function evidenceMarks(paper) {
+  const counted = new Set(paper.results.flatMap((r) => r.evidence)), marks = new Map();
+  for (const r of paper.results) for (const id of [...r.evidence, ...r.negated_evidence]) {
+    for (const place of paper.evidence[id].places || []) for (const b of place.boxes) {
+      const key = place.page + ":" + b.join(), old = marks.get(key), at = pdf.pages[place.page - 1];
+      if (old) { old.ids.add(id); old.keys.add("ev" + id); if (counted.has(id)) old.mark.className = ""; continue; }
+      if (!at) continue;
+      const ids = new Set([id]), mark = el("i", { class: counted.has(id) ? "" : "negated", onclick: () => toEvidence(paper, ids) });
+      marks.set(key, { mark, ids, keys: new Set(["ev" + id]), box: b });
+      at.div.append(mark);
+    }
+  }
+  return [...marks.values()];
+}
 // at zoom 1 the widest page fills the pane
 function sizePages() {
-  const box = $("pages"), widest = Math.max(...pdf.pages.map((p) => p.page.getViewport({ scale: 1 }).width));
+  const turned = (p, scale) => p.page.getViewport({ scale, rotation: (p.page.rotate + pdf.turn) % 360 });
+  const box = $("pages"), widest = Math.max(...pdf.pages.map((p) => turned(p, 1).width));
   const scale = pdf.zoom * Math.max(box.clientWidth - 22, 200) / widest;
   for (const p of pdf.pages) {
-    p.view = p.page.getViewport({ scale });
+    p.view = turned(p, scale);
     p.div.style.width = p.view.width + "px";
     p.div.style.height = p.view.height + "px";
     if (p.near) drawPage(p, true);
@@ -634,7 +783,7 @@ async function drawPage(p, near) {
   p.near = near;
   if (p.task) p.task.cancel();
   if (!near) { if (p.canvas) p.canvas.remove(); p.canvas = p.task = null; return; }
-  const sharp = Math.min(window.devicePixelRatio || 1, 2), view = p.page.getViewport({ scale: p.view.scale * sharp });
+  const sharp = Math.min(window.devicePixelRatio || 1, 2), view = p.view.clone({ scale: p.view.scale * sharp });
   const canvas = el("canvas", { width: Math.floor(view.width), height: Math.floor(view.height) });
   const task = p.task = p.page.render({ canvasContext: canvas.getContext("2d"), viewport: view });
   try { await task.promise; } catch (err) { return; }   // cancelled: drawn again, or far away now
@@ -647,11 +796,11 @@ async function drawPage(p, near) {
 function goTo(ev) {
   if (!pdf.pages.length) return;
   pdf.now = ev || null;
-  for (const m of pdf.marks) m.mark.classList.toggle("now", !!ev && m.ids.has(ev.id));
+  for (const m of pdf.marks) m.mark.classList.toggle("now", !!ev && m.keys.has(markKey(ev)));
   const now = $("pages").querySelector("i.now"), page = pdf.pages[(Number(ev && ev.page) || 1) - 1];
-  if (now) now.scrollIntoView({ block: "center", inline: "nearest" });
+  if (now) now.scrollIntoView({ block: now.offsetHeight < $("pages").clientHeight ? "center" : "start", inline: "nearest" });
   else if (page) page.div.scrollIntoView({ block: "start", inline: "nearest" });
-  if (ev && !now) say(`${pdf.file.name}: the place of this sentence on page ${ev.page} is not known, so it is not marked.`, true);
+  if (ev && !now) say(`${pdf.file.name}: the place of this ${ev.cells ? "table" : "sentence"} on page ${ev.page} is not known, so it is not marked.`, true);
   else say(...pdf.note);
 }
 // a click on a mark opens the evidence it belongs to
@@ -662,6 +811,14 @@ function toEvidence(paper, ids) {
   card.closest("details").open = true;
   card.scrollIntoView({ block: "center" });
   goTo(paper.evidence[Number(card.dataset.ev.split("\u0001")[1])]);
+}
+// ... or the table
+function toTable(paper, t) {
+  const block = () => [...document.querySelectorAll("details[data-table]")].find((d) => d.dataset.table === paper.id + "\u0001" + t.id);
+  if (!block()) { state.showTables = "all"; renderTables(); }   // left out by the filter
+  block().open = true;
+  block().scrollIntoView({ block: "start" });
+  goTo(t);
 }
 const pageNow = () => {
   const top = $("pages").getBoundingClientRect().top + $("pages").clientHeight / 3;
@@ -679,6 +836,14 @@ function zoom(by) {
   sizePages();
   box.scrollTop = p.offsetTop + at * p.offsetHeight;
 }
+$("pdf-turn").addEventListener("click", () => {
+  if (!pdf.pages.length) return;
+  const n = pageNow();
+  pdf.turn = (pdf.turn + 90) % 360;
+  pdf.marks.forEach(setMark);
+  sizePages();
+  if ($("pages").querySelector("i.now")) goTo(pdf.now); else pdf.pages[n - 1].div.scrollIntoView({ block: "start" });
+});
 $("pdf-in").addEventListener("click", () => zoom(1.25));
 $("pdf-out").addEventListener("click", () => zoom(0.8));
 let resized = 0;

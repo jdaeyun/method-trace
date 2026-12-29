@@ -1322,17 +1322,23 @@ class FloatFinder:
 
     # where they stand
 
+    def find_table_boxes(self):
+        """The box of each table (bbox: its lines with the rules around them,
+        as pdf_boxes.on_page gives it; None without lines)."""
+        for fl in self.floats:
+            if fl["kind"] == "table":
+                area = fl.pop("area", None)
+                fl["box"] = area if area and (is_grid(fl["cells"]) or len(fl["lines"]) > 1) else None
+                if fl["box"]:
+                    fl["box"] = self.with_rules(fl["box"], self.body or 10.0)
+                fl["bbox"] = on_page(self.sheet.page, fl["box"]) if fl["box"] else None
+
     def find_boxes(self):
-        """The box of each table and figure (bbox: the table's lines with the
-        rules around them, or the drawings; None if none was found) and of its
-        caption (caption_bbox), as pdf_boxes.on_page gives them."""
+        """The same for the figures and the tables without lines (the drawings;
+        None if none was found), and the box of each caption (caption_bbox).
+        After find_table_boxes."""
         page, size = self.sheet.page, self.body or 10.0
         tables = [f for f in self.floats if f["kind"] == "table"]
-        for fl in tables:
-            area = fl.pop("area", None)
-            fl["box"] = area if area and (is_grid(fl["cells"]) or len(fl["lines"]) > 1) else None
-            if fl["box"]:
-                fl["box"] = self.with_rules(fl["box"], size)
         bare = [f for f in self.floats if f.get("box") is None and "at" in f]
         if bare and self.sheet.shown:
             own = {k for f in self.floats if "at" in f for k in range(f["at"], f["end"])}
@@ -1476,8 +1482,9 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     print, above it, or (on a page turned sideways) by position; if one
     is left on a page with one table without a caption, they are one.
     errors: a list that gets the errors in making the cells of a table
-    (Sheet); such a table has the name of its error under "error". boxes:
-    also find where each of them stands (FloatFinder.find_boxes)."""
+    (Sheet); such a table has the name of its error under "error". A table
+    has its place under bbox (FloatFinder.find_table_boxes); boxes: the
+    figures and the captions too (find_boxes)."""
     finder = FloatFinder(Sheet(page, lines, chars, tagged), body, repeated, is_heading_text, below_table)
     finder.read_captions()
     finder.read_tables()
@@ -1486,6 +1493,7 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
         finder.read_ruled_tables(captionless)
         if to_page_end and not any(f.get("page_top") for f in finder.floats):
             finder.read_page_top()
+    finder.sheet.attempt(None, finder.find_table_boxes)
     if boxes:
         finder.sheet.attempt(None, finder.find_boxes)
     if errors is not None:

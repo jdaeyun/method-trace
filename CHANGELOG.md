@@ -35,7 +35,15 @@ versions.
   now, and the viewer page can send no requests. "Your check" is said to be
   a note for reading, not a measure of accuracy. The JSON has
   `schema_version` 4: `places`, `file_sha256` and `file_size` are new, and
-  `file` is the name without the folder. (December 2026)
+  `file` is the name without the folder. The viewer is tested in Chromium,
+  Firefox and WebKit. (December 2026)
+- The viewer shows the tables as they were read beside their page, with the
+  table framed, to compare them before use: `export --tables`, after `batch
+  --tables`. A note on each table ("usable", "needs correction") can be
+  exported as CSV. The pages can be turned, for tables printed sideways. In
+  the JSON each paper has `tables` (empty without the option). tables.csv
+  has four new columns at the end, `left`, `top`, `right` and `bottom`: the
+  place of the table on its page. (December 2026)
 
 ## 0.6.0 - 2026-12-29
 

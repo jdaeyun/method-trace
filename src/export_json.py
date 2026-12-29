@@ -3,7 +3,7 @@ browser viewer (viewer/index.html) or in other programs.
 
 Usage:
     python src/export_json.py BATCH_FOLDER --out review.json [--items ITEMS]
-    python src/export_json.py BATCH_FOLDER --html review.html [--pdfs FOLDER]
+    python src/export_json.py BATCH_FOLDER --html review.html [--pdfs FOLDER] [--tables]
 
 --html writes the viewer with the data inside it: one file that opens in
 a browser by itself (no server, nothing uploaded). When papers are PDFs, PDF.js
@@ -23,7 +23,7 @@ evidence with part "supplement" and the file name in section.
 
 The JSON (format "methodtrace-review", schema_version 4):
 
-    {"format": "methodtrace-review", "schema_version": 3,
+    {"format": "methodtrace-review", "schema_version": 4,
      "versions": {"tool": ..., "profile": ..., "items": ...},
      "items": [{"id", "label", "group", "reported_if", "not_if",
                 "person_decides", "modes": [{"mode", "column", "se", "sp",
@@ -44,6 +44,11 @@ The JSON (format "methodtrace-review", schema_version 4):
                              "part", "section", "sentence", "start",
                              "end", "table", "table_caption", "row",
                              "col", "row_group", "row_label"}],
+                 "tables": [{"id", "label", "page", "box": [left, top,
+                             right, bottom], "caption", "check",
+                             "cells": [{"row", "col", "row_span", "col_span",
+                                        "role", "header", "row_group",
+                                        "row_label", "text"}]}],
                  "results": [{"item_id", "mode", "column", "found",
                               "evidence": [ids],
                               "negated_evidence": [ids]}]}]}
@@ -60,10 +65,14 @@ papers.csv, or the file of this name in --pdfs FOLDER); without that file, or wh
 changed, there are none, and file_size (bytes) is null.
 values are the rows of values.csv for the paper (empty without it);
 numbers stay as the text values.csv has, and start / end are offsets
-in "sentence". se, sp and ppv are the text of item_accuracy.csv (empty
+in "sentence". tables ([] without --tables) are those of tables.csv (batch
+--tables); a table that goes on on another page has an entry for each part.
+box is the place on the page in points from the top left corner, null for XML;
+check is the column table_check. se, sp and ppv are the text of item_accuracy.csv (empty
 without --accuracy). Schema 1 had no values and no table, row, col;
 schemas 1 and 2 had a "tier" in place of se, sp and ppv, and in each
-result; 1 to 3 had no file_sha256, file_size and places, and the whole path in file.
+result; 1 to 3 had no file_sha256, file_size, places and tables, and the whole
+path in file.
 
 The JSON holds sentences from the papers: keep it out of public
 repositories unless the licences of the papers allow it.
@@ -109,6 +118,10 @@ VIEWER = next((p for p in (HERE / "viewer" / "index.html",
               HERE.parent / "viewer" / "index.html")
 
 
+CELL_FIELDS = ("row", "col", "row_span", "col_span", "role", "header", "row_group", "row_label", "text")
+BOX = ("left", "top", "right", "bottom")
+
+
 def read_csv(path):
     with open(path, encoding="utf-8-sig", newline="") as f:
         return list(csv.DictReader(f))
@@ -138,10 +151,11 @@ def is_true(value):
     return str(value).strip().lower() in ("true", "1", "yes")
 
 
-def export(folder, items_path=None, pdfs=None):
+def export(folder, items_path=None, pdfs=None, tables=False):
     """The review JSON of a batch output folder. items_path: the items
     file; None: the one the batch recorded in papers.csv, else the
-    default profile's. pdfs: a folder to look for the PDFs in."""
+    default profile's. pdfs: a folder to look for the PDFs in. tables:
+    also the tables of tables.csv."""
     folder = Path(folder)
     if items_path is None:
         items_path = items_for_output(None, folder / "papers.csv")[0]
@@ -153,6 +167,7 @@ def export(folder, items_path=None, pdfs=None):
         accuracy = {r["column"]: r for r in read_csv(folder / "item_accuracy.csv")}
     papers_csv = read_csv(folder / "papers.csv")
     values = _values_by_paper(folder)
+    tables_of = _tables_by_paper(folder) if tables else {}
     there = {}          # the PDFs in the folder pdfs, by name
     for path in sorted(Path(pdfs).rglob("*")) if pdfs else ():
         there.setdefault(path.name, []).append(path)
@@ -186,7 +201,7 @@ def export(folder, items_path=None, pdfs=None):
             "methods_words": int(p["methods_words"]) if str(p.get("methods_words", "")).isdigit()
             else None,
             "error": p.get("error", ""), "evidence": evidence, "results": results,
-            "values": values.get(pid, []),
+            "values": values.get(pid, []), "tables": tables_of.get(pid, []),
         })
     return {"format": FORMAT, "schema_version": SCHEMA_VERSION, "versions": versions,
             "items": out_items, "papers": out_papers}
@@ -200,6 +215,26 @@ def _values_by_paper(folder):
             values.setdefault(v["paper_id"], []).append(
                 dict({"name": v.get("item", "")}, **{k: v.get(k, "") for k in VALUE_FIELDS}))
     return values
+
+
+def _tables_by_paper(folder):
+    """{paper id: [table]} from tables.csv, a table for each part of one."""
+    if not (folder / "tables.csv").exists():
+        raise MethodTraceError(f"{folder} has no tables.csv: run batch with --tables.")
+    out, last = {}, None
+    with open(folder / "tables.csv", encoding="utf-8-sig", newline="") as f:
+        for c in csv.DictReader(f):
+            cell = {k: int(c[k]) if k in CELL_FIELDS[:4] else c[k] for k in CELL_FIELDS}
+            box = [float(c[k]) for k in BOX] if c.get(BOX[0]) else None
+            key = (c["paper_id"], c["table"], c["page"], box, c["caption"])
+            # the rows of a table count up: two tables without a label may be alike in all else
+            if key != last or cell["row"] < row:
+                found = out.setdefault(c["paper_id"], [])
+                found.append(dict(id=len(found), label=c["table"], page=c["page"], box=box,
+                                  caption=c["caption"], check=c.get("table_check", ""), cells=[]))
+            found[-1]["cells"].append(cell)
+            last, row = key, cell["row"]
+    return out
 
 
 def _paper_rows(folder, pid, items):
@@ -293,6 +328,9 @@ def main(argv=None):
                              "papers.csv, else items_transparency)")
     parser.add_argument("--pdfs", type=Path, metavar="FOLDER",
                         help="where the PDFs are now, if they are not where the batch read them (subfolders too)")
+    parser.add_argument("--tables", action="store_true",
+                        help="also the tables (tables.csv, written by batch --tables), to compare them with the PDF; "
+                             "for many papers the file gets large")
     args = parser.parse_args(argv)
     if args.pdfs and not args.pdfs.is_dir():
         parser.error(f"--pdfs: no folder {args.pdfs}")
@@ -300,7 +338,8 @@ def main(argv=None):
         sys.exit(f"{args.folder} has no papers.csv: give the output folder of a batch run.")
     if not args.out and not args.html:
         parser.error("give --out (JSON), --html (viewer with the data), or both")
-    data = export(args.folder, items_for_output(args.items, args.folder / "papers.csv")[0], args.pdfs)
+    data = export(args.folder, items_for_output(args.items, args.folder / "papers.csv")[0], args.pdfs,
+                  args.tables)
     for path in (args.out, args.html):
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -166,6 +166,13 @@ text, the tables and the judgements are the same as with 0.5.0.
   is guaranteed for finite samples, and with few journals, rates that differ much
   between them, a rare item and nearly all papers judged the coverage of the cluster
   interval can be as low as 0.80, lower than stated before. No number in the output changes.
+- `map --cluster`: the note warns of an interval that may be too narrow by the clusters
+  that have the rarer value (the item, or its absence): fewer than 5, counted as the
+  effective clusters times the rate. Before, it warned below 50 effective clusters,
+  also for common items, and not for rare items in more clusters. The numbers are the
+  same; below 10 effective clusters there is still no interval.
+- README: what is not read: formulas, LaTeX source and other files than PDF and JATS XML,
+  figures, and other languages than English. (December 2026)
 - `evaluation/tables_vs_xml.py`: the parts of a table that goes on on the same page
   are compared one by one; before, their rows were mixed.
 - `methodtrace map`: an interval of a ratio whose denominator lies exactly at the

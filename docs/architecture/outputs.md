@@ -305,7 +305,9 @@ the corpus scripts write store such text as text, not as a formula.
   and the t quantile of the effective number of
   clusters less 1 (`_t_quantile`, a series, so that no package is
   needed). Fewer than MIN_CLUSTERS (10) effective clusters: no interval;
-  fewer than FEW_CLUSTERS (50): a warning in the note (`cluster_note`). A paper with
+  a warning in the note (`cluster_note`) when the effective clusters times
+  the rate of the rarer value (yes or no) are fewer than MIN_RARE (5), in
+  either group for a difference. A paper with
   an empty value is a cluster of its own. Checked against the authors'
   package (ppi_py, not a dependency): the same but for how it centres the
   values, which matters in small samples only. cooccurrence_ppi.csv and

@@ -58,10 +58,12 @@ MIN_LABELLED = 10   # fewer judged papers in a group: no PPI rate
 # it is PSEUDO / (n x judged clusters), see ppi_cluster
 PSEUDO = 2
 # Clusters are counted as their effective number (see _effective): below
-# MIN_CLUSTERS no cluster-robust interval is given, below FEW_CLUSTERS it
-# is given with a warning (chosen by simulation, docs/statistics.md)
+# MIN_CLUSTERS no cluster-robust interval is given. It is given with a
+# warning where the rarer value (the item, or its absence) makes up fewer
+# than MIN_RARE of them: effective number x the smaller of rate and 1 -
+# rate (both chosen by simulation, docs/statistics.md)
 MIN_CLUSTERS = 10
-FEW_CLUSTERS = 50
+MIN_RARE = 5
 
 
 def _mean(xs):

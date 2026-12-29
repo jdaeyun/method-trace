@@ -282,3 +282,10 @@ A reason says one of these, and what it rests on:
   (CHANGELOG.md). It has a new name, and a new check asks for the right edge.
 - `test_tables.py: ... nor half a height off the left edge of its own column`:
   behaviour: the same rule; a new check has 0.75 heights, which is too far.
+- `test_map.py: --cluster: few clusters are named in the note`: behaviour: the note now
+  warns by the clusters with the rarer value, not below 50 clusters (CHANGELOG.md). Here
+  they are 6.7 of 20, enough. A new check with this name part has an item of every sixth
+  journal, which is warned of.
+- `test_map.py: --cluster: differences_ppi.csv has the cluster-robust difference`:
+  behaviour: the same rule: no warning here; the new check looks at the note of a
+  difference too.

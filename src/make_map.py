@@ -133,8 +133,8 @@ estimate by Cluster-Robust PPI++ (ppi.ppi_cluster; the cluster_ columns),
 for statements about the broader literature: its interval also covers
 which clusters happen to be in the table. For the rate among the mapped
 papers themselves, the ppi_ columns are enough. It needs many clusters
-(see ppi.MIN_CLUSTERS and FEW_CLUSTERS; the note says when there are
-few). A paper with an empty value is a cluster of its own. The
+(see ppi.MIN_CLUSTERS and MIN_RARE; the note says when there are few,
+or few with the rarer value). A paper with an empty value is a cluster of its own. The
 co-occurrence files do not use it.
 
 --dsl (with --reference): dsl_input.csv, one row per paper with the
@@ -170,7 +170,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            known_draw, load_accuracy, measures, not_corrected, pair_measures,
                            read_csv, wilson)
     from .map_svg import heatmap_svg
-    from .ppi import (FEW_CLUSTERS, MIN_CLUSTERS, MIN_LABELLED, dsl_rows, ppi_cluster,
+    from .ppi import (MIN_CLUSTERS, MIN_LABELLED, MIN_RARE, dsl_rows, ppi_cluster,
                       ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair,
                       ppi_stratified, split_clusters, split_pairs, split_values, tool_value)
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
@@ -182,7 +182,7 @@ else:                           # run as a script: python src/make_map.py
                           item_accuracy, known_draw, load_accuracy, measures, not_corrected,
                           pair_measures, read_csv, wilson)
     from map_svg import heatmap_svg  # noqa: E402
-    from ppi import (FEW_CLUSTERS, MIN_CLUSTERS, MIN_LABELLED, dsl_rows,  # noqa: E402
+    from ppi import (MIN_CLUSTERS, MIN_LABELLED, MIN_RARE, dsl_rows,  # noqa: E402
                      ppi_cluster, ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair,
                      ppi_stratified, split_clusters, split_pairs, split_values,
                      tool_value)
@@ -613,15 +613,20 @@ def cluster_estimate(pids, rows_by_id, column, reference, clusters, strata=None)
                         for _, ps in sorted(by_stratum.items())])
 
 
-def cluster_note(effective):
-    """What to say about a cluster-robust interval with this effective
-    number of clusters ("" when there are enough)."""
+def cluster_note(*estimates):
+    """What to say about the cluster-robust interval of a ppi_cluster
+    estimate, or of the difference of two ("" when there are enough
+    clusters, and enough of them for the rarer value: MIN_RARE)."""
+    effective = min(e["effective"] for e in estimates)
     if effective < MIN_CLUSTERS:
         return (f"no cluster_ interval: {effective:.0f} effective clusters, fewer than "
                 f"{MIN_CLUSTERS}")
-    if effective < FEW_CLUSTERS:
-        return (f"{effective:.0f} effective clusters, fewer than {FEW_CLUSTERS}: the cluster_ "
-                "interval may be too narrow")
+    # rounded: 0.1 of 50 clusters are 5, not 4.999999999999999
+    rare, of = min((round(e["effective"] * min(e["rate"], 1 - e["rate"]), 6), e["effective"])
+                   for e in estimates)
+    if rare < MIN_RARE:
+        return (f"the rarer value (yes or no) makes up {rare:.1f} of {of:.0f} effective "
+                f"clusters, fewer than {MIN_RARE}: the cluster_ interval may be too narrow")
     return ""
 
 
@@ -657,7 +662,7 @@ def ppi_differences(table, columns, groups, reference, strata=None, clusters=Non
                         d, low, high = ppi_cluster_difference(robust, by_cluster[0])
                         row.update(cluster_difference=fmt(d), cluster_ci_low=fmt(low),
                                    cluster_ci_high=fmt(high))
-                        few = cluster_note(min(robust["effective"], by_cluster[0]["effective"]))
+                        few = cluster_note(robust, by_cluster[0])
                         notes += [few] if few else []
                 else:
                     notes = [f"group {v}: {n}" for v, n in ((values[0][0], base_note),
@@ -721,7 +726,7 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
                                cluster_ci_low=fmt(robust["ci_low"]),
                                cluster_ci_high=fmt(robust["ci_high"]),
                                cluster_lambda=fmt(robust["lam"]))
-                    few = cluster_note(robust["effective"])
+                    few = cluster_note(robust)
                     notes += [few] if few else []
             if column in scored:
                 notes.append("the tool's values are " + SCORES_NOTE)

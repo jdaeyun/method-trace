@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from errors import MethodTraceError  # noqa: E402
 from table_columns import is_value  # noqa: E402
 from table_grid import build, continue_table  # noqa: E402
-from table_rows import centred_labels, centred_rows, pitched_rows  # noqa: E402
+from table_rows import aligned_rows, centred_labels, centred_rows, pitched_rows  # noqa: E402
 
 checks = []
 
@@ -1594,6 +1594,22 @@ def at_heights(*lines, xs=(50, 200, 300, 400), **more):
     return rows, {(c["row"] - first + 1, c["col"]): c["row_span"] for c in body if c["row_span"] > 1}
 
 
+def named(name, x, *others, head=("Name", "Tea", "Milk", "Bread")):
+    """The place of a text alone in a row, left edge x, in a table with other rows."""
+    rows = others or (("Hall", "good", "poor", "yes"), ("House", "poor", "good", "none"))
+    cells = build([piece(t, c, 720) for t, c in zip(head, (50, 200, 300, 400))] + [piece(name, x, 700)]
+                  + [piece(t, c, 685 - 15 * n) for n, line in enumerate(rows) for t, c in zip(line, (50, 200, 300, 400)) if t],
+                  rules=[(712, 1.0)])
+    return next((c["col"], c["col_span"]) for c in cells if c["text"] == name)
+
+
+# the table reaches from 50 to 420: its middle is 235
+check("a text alone in the middle of the table is the name of the rows under it", named("Towns", 225) == (1, 1), named("Towns", 225))
+check("... not one beside the middle", named("Towns", 210) == (2, 1), named("Towns", 210))
+check("... nor a number", named("12345", 225) == (2, 1), named("12345", 225))
+_got = named("Towns by the lake", 201, ("Hall", "good", "poor", "yes"), ("House", "poor", "good", "none"))
+check("... nor one set at the left edge of its column", _got == (2, 1), _got)
+
 # a column goes on after an empty line: another row
 _parts = [(0, ("", "open on", "old hall", "")), (10, ("", "weekdays", "by the lake", "")), (20, ("Halls", "", "with a", "yes")),
           (30, ("", "", "garden", "")), (40, ("", "closed in", "new hall", "")), (50, ("", "winter", "", ""))]
@@ -1711,6 +1727,114 @@ _lines4 = [(0, ("Hall", "1", "2", "")), (13, ("House", "3", "4", "")), (23, ("th
            (52, ("Shed", "7", "8", "")), (62, ("the villages", "", "", "")), (78, ("Barn", "9", "9", "")), (91, ("Mill", "9", "8", ""))]
 check("... nor a label further from the next row than the rows are: the heading of the rows after it",
       joined(pitched_rows, *_lines4) == alone(_lines4), joined(pitched_rows, *_lines4))
+
+# ... in a table of texts, a second line has a label and other cells often
+_texts4 = [(0, ("Hall of the", "Meetings of all", "Monday", "")), (10, ("old town", "readers and", "Tuesday", "with tea")),
+           (23, ("House", "Lessons", "Friday", "no tea")), (36, ("Garden by the", "Walks for old", "Sunday", "with a")),
+           (46, ("long wall", "and young", "Monday", "picnic")), (59, ("Shed", "Repairs", "Friday", "no tea"))]
+_got = joined(pitched_rows, *_texts4)
+check("a second line with a label and all cells belongs to the row when its texts go on",
+      _got == [["Hall of the", "old town", "Meetings of all", "readers and", "Monday", "Tuesday", "with tea"], ["House", "Lessons", "Friday", "no tea"],
+               ["Garden by the", "long wall", "Walks for old", "and young", "Sunday", "Monday", "with a", "picnic"],
+               ["Shed", "Repairs", "Friday", "no tea"]], _got)
+_lines4 = [(y, tuple(text[:1].upper() + text[1:] for text in line)) for y, line in _texts4]
+check("... not when most of them start with a capital",
+      joined(pitched_rows, *_lines4) == alone(_lines4), joined(pitched_rows, *_lines4))
+
+_lines4 = [(y, line[:3] + (("(9%)",) if n in (1, 4) else ("",))) for n, (y, line) in enumerate(_texts4)]
+check("... a number in brackets may stand in a column that the first line leaves empty",
+      len(joined(pitched_rows, *_lines4)) == 4, joined(pitched_rows, *_lines4))
+_lines4 = [(y, line[:3] + (("9",) if n in (1, 4) else ("",))) for n, (y, line) in enumerate(_texts4)]
+check("... another number may not", joined(pitched_rows, *_lines4) == alone(_lines4), joined(pitched_rows, *_lines4))
+
+# aligned_rows: all lines 10 apart, so only the places of the cells tell the rows
+_LONG = ("readers of the town", "who came to the old", "house by the river", "and to the garden", "in the years after", "the great flood")
+
+
+def cells_set(place, *sizes, starts=("Hall", "Many", "Some", "Most"), gaps={}):
+    """(lines, rows) of a table of texts. sizes: how many lines each cell of a
+    row has; place: "top" or "middle", where the cells stand; starts: their
+    first words; gaps: points more above a row."""
+    at, rows, y = {}, [], 0
+    for n, size in enumerate(sizes):
+        y += gaps.get(n, 0)
+        # a cell of one line is a whole text: one that ends in "of the" would go on in the next row
+        texts = [[start if lines == 1 else f"{start} of the" if k == 0 else _LONG[k % 6] for k in range(lines)] for start, lines in zip(starts, size)]
+        for c, cell in enumerate(texts):
+            above = 0 if place == "top" else 5 * (max(size) - len(cell))
+            for k, text in enumerate(cell):
+                at.setdefault(y + above + 10 * k, ["", "", "", ""])[c] = text
+        rows.append([text for cell in texts for text in cell])
+        y += 10 * max(size)
+    return [(y, tuple(at[y])) for y in sorted(at)], rows
+
+
+def aligned(lines):
+    return joined(aligned_rows, *lines)
+
+
+_SIZES = [(1, 4, 2, 3), (2, 3, 1, 2), (1, 2, 4, 1), (2, 4, 3, 1)]
+_lines, _rows = cells_set("top", *_SIZES)
+check("cells that start together, their lines as far apart as the rows: a text after an empty line starts a row",
+      aligned(_lines) == _rows, aligned(_lines))
+_lines, _rows = cells_set("middle", *_SIZES)
+check("cells around the middle of their row: the lines that have one middle are a row", aligned(_lines) == _rows, aligned(_lines))
+_lines, _rows = cells_set("top", (2, 2, 2, 2), *_SIZES)
+check("two rows without an empty line between them cannot be told apart", aligned(_lines) == [
+    [t for a, b in zip((_rows[0][:2], _rows[0][2:4], _rows[0][4:6], _rows[0][6:]), (_rows[1][:1], _rows[1][1:5], _rows[1][5:7], _rows[1][7:]))
+     for t in a + b]] + _rows[2:], aligned(_lines))
+_lines, _rows = cells_set("top", (2, 2, 2, 2), *_SIZES, gaps={1: 5})
+check("... but not with a wider space between them", aligned(_lines) == _rows, aligned(_lines))
+_lines, _rows = cells_set("top", *_SIZES[:2])
+check("not in a table with few cells shorter than their row", aligned(_lines) == alone(_lines), aligned(_lines))
+_lines, _rows = cells_set("top", *_SIZES)
+_more = [(y, line[:3] + (str(y),)) for y, line in _lines]
+check("... nor in one with many values", aligned(_more) == alone(_more), aligned(_more))
+_more = [(y, ("",) + line[1:]) for y, line in _lines]
+check("... nor in one whose rows have no label", aligned(_more) == alone(_more), aligned(_more))
+_lines, _rows = cells_set("middle", *_SIZES, *_SIZES)
+check("eight such rows", aligned(_lines) == _rows, aligned(_lines))
+_moved = {}
+for _y, _line in _lines:            # the third cell of four rows stands a line higher
+    _up = 10 * any(_top <= _y < _top + 70 for _top in (0, 150))
+    for _at, _texts in ((_y, _line[:2] + ("", _line[3])), (_y - _up, ("", "", _line[2], ""))):
+        _moved[_at] = tuple(a or b for a, b in zip(_moved.get(_at, ("",) * 4), _texts))
+_more = [(y, _moved[y]) for y in sorted(_moved) if any(_moved[y])]
+check("... nor when several cells are not set like the others", aligned(_more) == alone(_more), aligned(_more))
+
+_lines, _rows = cells_set("top", *_SIZES)
+_more = [(1.4 * y, line) for y, line in _lines]
+check("... nor when the lines are as far apart as rows are", aligned(_more) == alone(_more), aligned(_more))
+_more = [(y, tuple(text.capitalize() for text in line)) for y, line in _lines]
+check("... nor when most lines start with a capital", aligned(_more) == alone(_more), aligned(_more))
+_lines, _rows = cells_set("middle", *_SIZES)
+_got, _ = at_heights(*_lines)
+check("a whole table with cells around the middle of their row",
+      [" ".join(row).split() for row in _got] == [" ".join(row).split() for row in _rows], _got)
+_lines, _rows = cells_set("top", *_SIZES)
+
+
+def on_heights(*ends, over=()):
+    """_lines as rows that end at the heights ends, with a cell over all columns under those in over."""
+    out, start, down = [], 0, 0
+    for end in ends:
+        out.append([piece(t, x, 700 - y - down) for y, line in _lines if start <= y < end for t, (x, _) in zip(line, _cols4) if t])
+        if end in over:
+            out.append([dict(piece("Towns and villages by the lakes, one after the other", 50, 700 - end - down), right=390)])
+            down += 10
+        start = end
+    return out
+
+
+_got = aligned_rows(on_heights(*sorted({y + 10 for y, _ in _lines}), over=(40, 110)), _cols4, 8.0)
+check("a cell over several columns is a row of its own", [len(row) for row in _got] == [10, 1, 8, 8, 1, 10], [len(row) for row in _got])
+_two = on_heights(40, 70, 110, 150)
+for _p in _two[0]:
+    _p["text"] = _p["text"].capitalize()
+_got = aligned_rows(_two, _cols4, 8.0)
+check("rows found before are not cut where their cells start a new sentence", [len(row) for row in _got] == [10, 8, 8, 10], [len(row) for row in _got])
+_got = aligned_rows(on_heights(70, 110, 150), _cols4, 8.0)
+check("a table of three rows is left as it is", [len(row) for row in _got] == [18, 8, 10], [len(row) for row in _got])
 
 # centred_rows: labels of two lines, 6 above and 6 below their values
 _around = [(0, ("Hall", "1", "2", "3")), (12, ("House of", "", "", "")), (18, ("", "4", "5", "6")), (24, ("Old Town", "", "", "")),

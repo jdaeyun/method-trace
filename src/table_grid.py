@@ -57,6 +57,8 @@ LONG_TEXT = 12       # ... a text of more characters than this
 SMALL_STARTS = 0.6   # ... in a column where at most this share of the texts starts with a small letter
 OPEN_END = re.compile(r"[^\W\d_]$|[,-]$")
 REST = re.compile(r"[^\W\d_A-Z]{2}|[,;)]")
+MIDDLE = 1.0         # a name of rows this near (in text heights) to the middle of the table is set there
+SAME_PLACE = 0.3     # texts whose left edges or middles are this near (in text heights) are set alike
 DOUBT_ROWS = 0.5     # share of the rows with one cell, or in the header
 
 
@@ -127,6 +129,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
     cells = []
     for r, (is_header, row) in enumerate(split, 1):
         spans = (_heading_spans(split, r, cols, cores, drawn, size) if is_header
+                 else dict.fromkeys(map(id, row), (1, 1)) if _name_in_the_middle(row, split, cols, drawn, size)
                  else {id(p): _span(p, cols) for p in row})
         cells += _row_cells(r, row, is_header, spans, tall, size, cols[0][0])
     cells, now = joined_headings(cells, [(max(p["top"] for p in row), min(p["bottom"] for p in row))
@@ -215,6 +218,22 @@ def _first_rows(pieces, cols, drawn, size):
     if len(parts) < 2:
         return [(False, row) for row in parts]      # one row: no header
     return [(above(row) if first_rule is not None else n == 0, row) for n, row in enumerate(parts)]
+
+
+def _name_in_the_middle(row, split, cols, drawn, size):
+    """Whether a body row is the name of the rows under it, set in the
+    middle of the table: one text, whose middle is
+    that of the table (MIDDLE), and which is not set like the other cells of
+    its column, at their left edge or around their middle (SAME_PLACE)."""
+    left, right = min(p["left"] for p in row), max(p["right"] for p in row)
+    own = {_span(p, cols) for p in row}
+    if (len(own) > 1 or is_value(row[0]["text"])
+            or abs(left + right - drawn.left - drawn.right) / 2 > MIDDLE * size):
+        return False
+    others = [p for head, other in split if not head and len({_span(p, cols) for p in other}) > 1
+              for p in other if _span(p, cols) in own]
+    return sum(min(abs(p["left"] - left), abs(p["left"] + p["right"] - left - right) / 2) <= SAME_PLACE * size
+               for p in others) <= 0.1 * len(others)
 
 
 def _row_cells(r, row, is_header, spans, tall, size, left):

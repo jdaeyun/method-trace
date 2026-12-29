@@ -7,6 +7,14 @@ versions.
 
 ## Unreleased
 
+- PDF tables full of text, such as the tables of included studies or of findings in
+  reviews of qualitative research, keep their rows better. Before, a row whose cells have
+  different numbers of lines was often cut into several. Now lines nearer to each other than
+  the rows are joined also when most columns have a second line, if the texts go on. When all lines are
+  the same distance apart, the rows are found from how the cells are set: starting together
+  at the top, or around one middle. The name of a group of rows in the middle of the table
+  ("Quantitative studies") is a row label and stands in `row_group`; before, it was a cell of another
+  column. The rows of `tables.csv` can differ from 0.6.0. (December 2026)
 - The README is short now (from 1155 lines to about 200): what the tool does, a quick
   start from papers to rates, and a table of what to read for which task. The details have moved
   to new pages with nearly the same words: docs/batch.md, tables.md, rates.md, profiles.md,

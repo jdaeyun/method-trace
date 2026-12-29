@@ -19,6 +19,8 @@ Rows are then joined where the lines are of two distances, nearer in
 a cell than between rows (pitched_rows), where the lines of a cell lie
 around the line of the other cells (centred_rows), and where a line only goes on
 with the values or the cells above it (value_under_value, wrapped_cells).
+In a table of texts the rows are found from how their cells are set, when
+the distances do not show them (aligned_rows).
 A row is cut where a column goes on after an empty line
 (rows_with_holes). A label in the middle of several rows is one cell
 over them (centred_labels). The lines of a tall label that came into the
@@ -86,6 +88,15 @@ WRAP_GAP = 0.8       # a cell goes on in a line at most this many heights below
 AS_FAR = 0.97         # lines at least this share of the distance of rows apart are as far apart as rows
 MARK_LENGTH = 2        # a cell of so few letters is a mark (x, NR), not the start of a text
 BRACKET_LINES = 3       # a bracket closes at most this many rows further down
+# Rows found from how their cells are set (aligned_rows)
+LINE_OFF = 0.2       # pieces this many heights apart are on one line
+VALUE_CELLS = 0.2    # ... not in a table with more than this share of values
+BLOCK_LINES = 60     # a row has at most this many lines
+ONE_STEP = 1.3       # lines further apart than this (in line distances) have an empty line between them
+OFF_PLACE = 0.25     # a cell this far (in line distances) from the top or the middle of its row is not set there
+SHORT_CELLS = 8      # this many cells shorter than their rows show how the cells are set
+UNFIT = 0.05         # share of the cells that may not be set like the others
+FULL_ROWS = 0.75     # share of the rows that have a label and half of the columns
 
 
 def _row_groups(pieces, size, rules, cols=()):
@@ -471,16 +482,21 @@ def _label_only(row, cols):
 def _one_row(rows, cols, near, widest, size):
     """Whether rows near to each other can be the lines of one row. All
     its cells start in its first line, so the later ones have no new
-    column; none has a label and most of the other cells; a label does not
+    column, and none has a label and most of the other cells (unless more
+    of the texts go on from line to line than start, and no value but one
+    in brackets stands in the new column); a label does not
     start with a capital when its first word had room in the line above
     (widest: the right edge of the labels); no column leaves a line out;
     and no values stand under values."""
     def label(row):
         return [p for p in sorted(row, key=lambda p: p["left"]) if _span(p, cols)[0] == 1]
     first = {_span(p, cols)[0] for p in rows[0]}
+    texts = sum(_more_go_on(above, row, cols, size) for above, row in zip(rows, rows[1:])) > 0
     for above, row in zip(rows, rows[1:]):
         here, own = {_span(p, cols)[0] for p in row}, label(row)
-        if not here <= first or (own and 1 < len(here) >= 0.75 * len(first)):
+        new = [p for p in row if _span(p, cols)[0] not in first]
+        if (any(is_value(p["text"]) and not GOES_ON_START.match(p["text"]) for p in new) if texts else
+                new or (own and 1 < len(here) >= 0.75 * len(first))):
             return False
         before = label(above)
         if here == {1} and before:
@@ -1128,6 +1144,16 @@ def _continues(before, text):
                 and len(before) > MARK_LENGTH)
 
 
+def _more_go_on(above, row, cols, size):
+    """How many texts of a row go on from the row above, less those that start."""
+    more = 0
+    for col in {_span(p, cols) for p in row}:
+        before, text = (_text([p for p in r if _span(p, cols) == col], size) for r in (above, row))
+        if before:
+            more += 1 if _continues(before, text) else -1
+    return more
+
+
 def rows_that_go_on(rows, cols, size):
     """The body rows, with a row nearer to the row above than the rows of
     the table are from each other joined to it, when more of its texts go
@@ -1137,13 +1163,8 @@ def rows_that_go_on(rows, cols, size):
         return rows
     usual, out = AS_FAR * apart[len(apart) // 2], rows[:1]
     for row in rows[1:]:
-        more = 0        # the texts that go on, less those that start
-        if min(p["bottom"] for p in out[-1]) - max(p["bottom"] for p in row) < usual:
-            for col in {_span(p, cols) for p in row}:
-                before, text = (_text([p for p in r if _span(p, cols) == col], size) for r in (out[-1], row))
-                if before:
-                    more += 1 if _continues(before, text) else -1
-        if more > 0:
+        near = min(p["bottom"] for p in out[-1]) - max(p["bottom"] for p in row) < usual
+        if near and _more_go_on(out[-1], row, cols, size) > 0:
             out[-1] = out[-1] + row
         else:
             out.append(row)
@@ -1240,12 +1261,107 @@ def rows_left(tall, before, after):
     return out
 
 
+def aligned_rows(rows, cols, size):
+    """The body rows of a table of texts, found from how the cells of a row
+    are set: all start at its first line, or all stand around its middle.
+    A cell has no empty line. So the rows are the fewest blocks of lines in
+    which every column is one run of lines, set like the others; a text that
+    comes back in a column after an empty line starts a row, however near.
+    Not in a table with many values (VALUE_CELLS), with
+    too few cells that are shorter than their row (SHORT_CELLS), when more
+    than a few cells do not fit (UNFIT), or when too few of the blocks have a
+    label and half of the columns, or a cell over several (FULL_ROWS)."""
+    if len(rows) < 4 or len(cols) < 3:
+        return rows
+    lines = []
+    for p in sorted((p for row in rows for p in row), key=lambda p: -p["bottom"]):
+        if lines and lines[-1][0]["bottom"] - p["bottom"] <= LINE_OFF * size:
+            lines[-1].append(p)
+        else:
+            lines.append([p])
+    at, table = {id(p): k for k, row in enumerate(rows) for p in row}, []
+    for line in lines:
+        cells = {}
+        for p in line:
+            cells.setdefault(_span(p, cols)[0], []).append(p)
+        table.append(dict(y=line[0]["bottom"], cells={c: _text(ps, size) for c, ps in cells.items()},
+                          over=any(_span(p, cols)[1] > 1 for p in line), rows={at[id(p)] for p in line}))
+    texts = [text for line in table for text in line["cells"].values()]
+    if sum(is_value(text) for text in texts) > VALUE_CELLS * len(texts):
+        return rows
+    last, steps = {}, Counter()     # the distances between the lines of the columns
+    for line in table:
+        steps.update(round(last[c][0] - line["y"], 1) for c in line["cells"] if c in last)
+        # whether a text goes on (1) from the one above it in its column or starts (-1)
+        line["goes"] = {c: 1 if _continues(last[c][1], text) else -1 for c, text in line["cells"].items() if c in last}
+        last.update({c: (line["y"], text) for c, text in line["cells"].items()})
+    pitch = min(steps, key=lambda d: (-steps[d], d), default=0)
+    if not 0 < pitch <= CELL_PITCH * size:
+        return rows
+    at_top, around = (_fewest_blocks(table, top, pitch) for top in (True, False))
+    top = at_top[0] <= around[0]
+    _, blocks, unfit, short = at_top if top else around
+    full = cells = 0
+    for a, b in blocks:
+        held = {c for line in table[a:b] for c in line["cells"]}
+        named = table[a]["cells"].keys() if top else held
+        full += table[a]["over"] or (1 in named and 2 * len(named) >= len(cols))
+        cells += len(held)
+    if short < SHORT_CELLS or unfit > UNFIT * cells or full < FULL_ROWS * len(blocks):
+        return rows
+    return [[p for line in lines[a:b] for p in line] for a, b in blocks]
+
+
+def _fewest_blocks(table, top, pitch):
+    """(cost, blocks, unfit, short): the lines of a table (aligned_rows)
+    shared out to blocks (first line, end), as few as possible, in which the
+    cells start at the first line (top) or stand around the middle; unfit:
+    how many cells do not, or have an empty line; short: how many end before
+    the last line (top) or start after the first. In a block made of several
+    of the rows found so far, more texts go on from line to line than start."""
+    best = [(0, 0, 0, 0)] + [None] * len(table)      # by the lines used: (cost, unfit, short, start of the last block)
+    for a, first in enumerate(table):
+        if not best[a]:
+            continue
+        found, going, held = {}, 0, set()     # found: column: [height of its first line, of its last, empty lines]
+        for b in range(a, min(a + BLOCK_LINES, len(table))):
+            line, y = table[b], table[b]["y"]
+            for c in line["cells"]:
+                if c in found:
+                    going += line["goes"][c]
+                    found[c][1:] = y, found[c][2] + (found[c][1] - y > ONE_STEP * pitch)
+                else:
+                    found[c] = [y, y, 0]
+            held |= line["rows"]
+            if len(held) > 1 and going <= 0:
+                continue
+            unfit = short = 0
+            for start, end, holes in found.values():
+                off = first["y"] - start if top else abs(start + end - first["y"] - y) / 2
+                fits = off <= OFF_PLACE * pitch
+                unfit += holes + (not fits)
+                short += end > y + 0.5 if top else fits and start < first["y"] - 0.5
+            now = (best[a][0] + 1 + 2 * unfit, best[a][1] + unfit, best[a][2] + short, a)
+            if not best[b + 1] or now[0] < best[b + 1][0]:
+                best[b + 1] = now
+    if not best[-1]:
+        return float("inf"), [], 0, 0
+    blocks, end = [], len(table)
+    while end:
+        blocks.append((best[end][3], end))
+        end = best[end][3]
+    return best[-1][0], blocks[::-1], best[-1][1], best[-1][2]
+
+
 def _body_rows(body, cols, drawn, size):
     """(rows, tall): the body rows with the lines of a row put together and
     rows of their own cut apart, one rule after the other; tall: the rows
     that a cell stands over, by the id of its pieces."""
     body = ruled_rows(body, cols, drawn.under_header, drawn.edges, size)
-    body = value_under_value(pitched_rows(body, cols, size), cols, size)
+    pitched = pitched_rows(body, cols, size)
+    if len(pitched) == len(body):
+        pitched = aligned_rows(body, cols, size)
+    body = value_under_value(pitched, cols, size)
     body = wrapped_cells(wrapped_labels(body, cols, size), cols, size)
     body = rows_with_holes(centred_rows(body, cols, size), cols, size)
     body = whole_rows(body, cols, size)

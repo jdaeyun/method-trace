@@ -12,6 +12,11 @@ versions.
   to new pages with nearly the same words: docs/batch.md, tables.md, rates.md, profiles.md,
   pdf_reading.md and evaluation.md; running from the repository and checking a rule change
   are in docs/architecture/development.md. (December 2026)
+- docs/rates.md is rewritten: it follows the steps (choose the estimate, judge a sample,
+  compare, map), and the options, columns and output files are tables. The
+  width of the interval of phi is given for common and for rare items, not as one average.
+  The part on rates in docs/architecture/outputs.md no longer
+  repeats the formulas of docs/statistics.md. (December 2026)
 
 ## 0.6.0 - 2026-12-29
 

@@ -7,6 +7,32 @@ versions.
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-29
+
+The largest changes since 0.5.0, with what to change in your own work:
+
+- Tables of PDFs are read by more rules: tables turned sideways, tables over
+  several pages or side by side, headings over several columns or set up the
+  page, and rows with few cells. Sections, legends and running headers are found
+  better too. Sentences, parts and the rows of `tables.csv` can differ from
+  0.5.0. Read the papers of one study with one version.
+- New column `row_group` in tables.csv and values.csv: the names a row of a
+  table stands under ("Sex" for "Male"). Scripts that read columns by their
+  position need a look.
+- `methodtrace parse`: the JSON says where each table and figure of a PDF stands
+  on its page, for programs that look at pictures.
+- A profile that cannot be used is refused when it is loaded, with the file and
+  the place. `not_parts` under `values` now works; before, it had no effect.
+- `methodtrace map --cluster` warns by the clusters that have the rarer value.
+  The numbers are the same.
+- The rules of the bundled profiles are the same.
+
+How this release reads PDFs next to 0.5.0 is in
+[docs/pdf_vs_xml.md](docs/pdf_vs_xml.md). Accuracy of the judgements on new
+papers has not been measured yet.
+
+All changes:
+
 Reading of PDFs (December 2026):
 
 - The legend of a figure is read to its end more often: over a raised or
@@ -145,6 +171,12 @@ text, the tables and the judgements are the same as with 0.5.0.
 - PDFs: a table that could not be read at first, but then by its rules, no longer
   has the error of the first reading in `table_check`. The last lines of a reference
   list that goes on after a page with a figure are not taken for its legend.
+- PDFs: a table is no longer lost when a heading set up the page is drawn twice in
+  the same place (as some software does for bold letters). A table turned sideways of
+  which only a few rows were found gets the lines beside it, never small print lower on
+  the page. "(eTable 1 continues on next page)" is known as "(Table 1 ...)" is.
+- `row_group`: a label over several rows whose first row has no other cell is not taken
+  for the title of the rows below.
 - PDFs: a font's `/ToUnicode` table with spaces between its digits is read.
 - PDFs with drawings of thousands of parts, such as the points of a figure, are read
   faster.
@@ -174,7 +206,11 @@ text, the tables and the judgements are the same as with 0.5.0.
 - README: what is not read: formulas, LaTeX source and other files than PDF and JATS XML,
   figures, and other languages than English. (December 2026)
 - `evaluation/tables_vs_xml.py`: the parts of a table that goes on on the same page
-  are compared one by one; before, their rows were mixed.
+  are compared one by one; before, their rows were mixed. `other_tools.py`: the cells
+  of Docling are put in the order of the rows, which this needs.
+- docs/pdf_vs_xml.md and docs/pdf_tools.md give the results of this release on the
+  same papers; docs/pdf_vs_xml.md has those of 0.5.0, 0.4.0 and 0.3.0 beside them.
+  The advice on which tool suits which work follows the new results.
 - `methodtrace map`: an interval of a ratio whose denominator lies exactly at the
   edge of its own interval has its second end (`ppi._ratio_interval`).
 - `methodtrace profiles`, `map` and other commands that read no papers start

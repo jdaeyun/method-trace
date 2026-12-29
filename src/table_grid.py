@@ -518,6 +518,8 @@ def row_groups(cells):
     for c in cells:
         if c["role"] == "body" and c["col"] == 1 and c["text"]:
             labels[c["row"]] = (c["text"], c.get("indent", 0))
+            if any(r in filled for r in range(c["row"], c["row"] + c["row_span"])):
+                filled.add(c["row"])        # a label over several rows, with cells in a later one only
     # rows without a label but with a level in the second column and values:
     # the label over them ("Sex" over "Male") is theirs, no title of the later labels
     of_values = {c["row"] for c in cells if c["role"] == "body" and c["col"] > 2 and is_value(c["text"])}

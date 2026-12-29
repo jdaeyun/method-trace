@@ -196,7 +196,8 @@ def docling(path):
                 if len(top) == 1 and top[0]["col_span"] > 1 and CAPTION.match(top[0]["text"]):
                     caption = caption or top[0]["text"]
                     cells = [dict(c, row=c["row"] - 1) for c in cells if c["row"] > 1]
-                tables.append((caption, cells))
+                # the grid is read row by row; Docling does not always give the cells so
+                tables.append((caption, sorted(cells, key=lambda c: (c["row"], c["col"]))))
                 seen.update(c["$ref"] for c in it["captions"])
                 rows.extend(("tables_figures", False, item(c)[1]["text"]) for c in it["captions"])
             walk(it.get("children") or [])

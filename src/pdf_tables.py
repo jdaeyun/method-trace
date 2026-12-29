@@ -363,7 +363,9 @@ def upended_headings(lines, angle):
     headings side by side with no row of the table beside or above them
     but a heading that starts lower than they do."""
     turned = [(ln, turn_box((ln.left, ln.bottom, ln.right, ln.top), angle)) for ln in lines]
-    up = sorted((b[0], b, ln) for ln, b in turned if (ln.angle - angle) % 360 in SIDEWAYS and len(ln.text) > 1)
+    # the same text twice in one place (drawn twice to look bold) is one heading
+    once = {(b, ln.text): ln for ln, b in turned if (ln.angle - angle) % 360 in SIDEWAYS and len(ln.text) > 1}
+    up = [(b[0], b, ln) for (b, _), ln in sorted(once.items(), key=lambda item: item[0])]
     groups = []
     for x, b, ln in up:
         if groups and (x + b[2] - groups[-1][-1][1][0] - groups[-1][-1][1][2]) / 2 <= SAME_HEADING * ln.size:
@@ -513,7 +515,7 @@ def headings_over(lines, free, ks, top):
 
 
 # "(Table 1 continues on next page)": with the caption under its last part
-GOES_ON = re.compile(r"\(?(table \w+) continue[sd] on (?:the )?(?:next|following) page\)?", re.IGNORECASE)
+GOES_ON = re.compile(r"\(?(e?table\s+\w+) continue[sd] on (?:the )?(?:next|following) page\)?", re.IGNORECASE)
 
 
 def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=None,
@@ -1261,19 +1263,20 @@ class FloatFinder:
         block = sideways_block(self.lines, self.up, fl["at"], self.taken, self.repeated)
         if is_grid(grid) and len(block) <= len(rows):
             return rows, grid
-        around = (self.repeated, self.is_heading_text)
-        below = small_block(self.lines, fl["bottom"], self.taken, self.body, *around)
-        cells = self.sheet.block_grid(self.pick(below))
-        if is_grid(cells):
-            fl["lines"] += [ln.text for ln in self.pick(below)]
-            self.taken.update(below)
-            return rows + self.pick(below), cells
-        above = lines_above(self.lines, fl, self.taken, self.body, *around)
-        cells = self.sheet.block_grid(self.pick(above))
-        if is_grid(cells):
-            fl["lines"] = [ln.text for ln in self.pick(above)] + fl["lines"]
-            self.taken.update(above)
-            return self.pick(above), cells
+        if not is_grid(grid):
+            around = (self.repeated, self.is_heading_text)
+            below = small_block(self.lines, fl["bottom"], self.taken, self.body, *around)
+            cells = self.sheet.block_grid(self.pick(below))
+            if is_grid(cells):
+                fl["lines"] += [ln.text for ln in self.pick(below)]
+                self.taken.update(below)
+                return rows + self.pick(below), cells
+            above = lines_above(self.lines, fl, self.taken, self.body, *around)
+            cells = self.sheet.block_grid(self.pick(above))
+            if is_grid(cells):
+                fl["lines"] = [ln.text for ln in self.pick(above)] + fl["lines"]
+                self.taken.update(above)
+                return self.pick(above), cells
         own = [ln for ln in rows if not CONTINUES.fullmatch(ln.text.strip())]
         cells = self.sheet.block_grid(own + self.pick(block))
         if block and is_grid(cells):

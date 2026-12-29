@@ -156,10 +156,11 @@ def hidden_chars(page, chars):
     "invisible") has a colour and is kept too.
     chars: the page's pdf_doc.PageChars."""
     import pypdfium2.raw as raw
-    colour = [ctypes.c_uint() for _ in range(4)]
+    red, green, blue, alpha = colour = [ctypes.c_uint() for _ in range(4)]
 
     def unseen(ok):
-        return ok and (not colour[3].value or min(c.value for c in colour[:3]) >= FILL_WHITE)
+        return ok and (not alpha.value or red.value >= FILL_WHITE and green.value >= FILL_WHITE
+                       and blue.value >= FILL_WHITE)
 
     if not any(unseen(raw.FPDFPageObj_GetFillColor(obj, *colour))
                for obj in chars.texts):
@@ -343,7 +344,7 @@ def run_in_lines(textpage, chars, before, artifacts=(), body=None):
     out = []
     starts = before is None or bool(SENTENCE_END.search(before.text))
     if not starts and before.font and len(before.text) <= RUN_IN_CHARS:
-        last = next((c for c in reversed(chars) if c[0].isalpha() and c[5] >= 0), None)
+        last = first_letter(reversed(chars))
         # the line before is a heading, not the text of this line
         starts = bool(last) and SUBSET.sub("", char_font(textpage, last[5]) or "") != before.font
     pieces = split_run_in(textpage, chars, starts)
@@ -363,9 +364,9 @@ def run_in_lines(textpage, chars, before, artifacts=(), body=None):
         if not ln.of_caption and above and above.of_caption and same_size(above.size, ln.size):
             down = space_above(above, ln)
             ln.of_caption = down is not None and down <= NEXT_LINE * ln.size
-        letters = [c for c in ln.chars if c[0].strip()]
-        ln.artifact = (sum(c[5] in artifacts for c in letters) / len(letters)
-                       if letters and artifacts else 0.0)
+        if artifacts:
+            letters = [c[5] for c in ln.chars if c[0].strip()]
+            ln.artifact = sum(k in artifacts for k in letters) / len(letters) if letters else 0.0
         out.append(ln)
     return out
 
@@ -487,7 +488,7 @@ def split_jumps(textpage, chars):
     if len(marked) < 2:
         return [chars]
     angle = char_angle(textpage, chars[marked[len(marked) // 2]][5])
-    if angle not in SIDEWAYS and not any(c[0] == "\ufffe" for c in chars[:-1]):
+    if angle not in SIDEWAYS and "\ufffe" not in [c[0] for c in chars[:-1]]:
         return [chars]
     pieces, start, before, last = [], 0, None, None
     for k in marked:
@@ -524,6 +525,11 @@ LONG_RUN_IN_CHARS, LONG_RUN_IN_WORDS = 120, 15      # where a paragraph starts
 RUN_IN_NUMBER = r"(?:\d{1,2}(?:\.\d{1,2})*\.?\s*(?:\|\s*)?)?"      # "2.4. " before it
 
 
+def first_letter(chars):
+    """The first letter among the characters with a place in pdfium's list, or None."""
+    return next((c for c in chars if c[0].isalpha() and c[5] >= 0), None)
+
+
 def split_run_in(textpage, chars, starts=False):
     """The characters of one line, split after a run-in heading
     ("Data source. We used ...", "Methods: We searched ..."): the line
@@ -536,12 +542,13 @@ def split_run_in(textpage, chars, starts=False):
     the first change of font are a back-matter title without a stop
     (_back_matter_cut), or bold where a paragraph may start (_bold_cut). Only lines whose first and last letters differ
     in font are looked at."""
+    first, last = first_letter(chars), first_letter(reversed(chars))
+    if first is last or not first[0].isupper():
+        return [chars]
+    head_font = char_font(textpage, first[5])
+    if head_font is None or head_font == char_font(textpage, last[5]):
+        return [chars]
     letters = [k for k, c in enumerate(chars) if c[0].isalpha() and c[5] >= 0]
-    if len(letters) < 2 or not chars[letters[0]][0].isupper():
-        return [chars]
-    head_font = char_font(textpage, chars[letters[0]][5])
-    if head_font is None or head_font == char_font(textpage, chars[letters[-1]][5]):
-        return [chars]
     text = "".join(c[0] for c in chars)
     cut = (_stop_cut(textpage, chars, letters, head_font, text, starts)
            or _back_matter_cut(textpage, chars, letters, head_font, text)
@@ -744,17 +751,17 @@ def line_font(textpage, line):
     and small letters are not asked ("Expression of TGF-\u03b2" ends in a
     symbol font). The mark of a font's subset ("ABCDEF+") is left out:
     one PDF may hold the same font twice."""
-    letters = [c for c in line.chars if c[0].isalpha() and c[5] >= 0]
-    if not letters:
+    def ends(*chars):    # a font may have an empty name; None: no font
+        return [f and SUBSET.sub("", f) for f in (char_font(textpage, c[5]) for c in chars)]
+    start = first_letter(line.chars)
+    if not start:
         return None
-    def ends(chars):    # a font may have an empty name; None: no font
-        fonts = [char_font(textpage, c[5]) for c in (chars[0], chars[-1])]
-        return [f and SUBSET.sub("", f) for f in fonts]
-    first, last = ends(letters)
+    first, last = ends(start, first_letter(reversed(line.chars)))
     if first is not None and first != last:
+        letters = [c for c in line.chars if c[0].isalpha() and c[5] >= 0]
         plain = [c for c in letters if c[0].isascii() and c[4] - c[2] > PLAIN_LETTER * line.size]
         if plain and len(plain) < len(letters):
-            first, last = ends(plain)
+            first, last = ends(plain[0], plain[-1])
     return first if first is not None and first == last else None
 
 

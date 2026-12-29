@@ -191,7 +191,7 @@ LIGATURE = re.compile("(?<=[A-Za-z])[%s]|[%s](?=[a-z])" % (("".join(LIGATURES),)
 
 def spell_ligatures(text):
     """LIGATURES beside a letter, spelled out."""
-    if text.isascii():
+    if text.isascii() or not any(ch in text for ch in LIGATURES):
         return text
     return LIGATURE.sub(lambda m: LIGATURES[m.group()], text)
 
@@ -288,21 +288,24 @@ def resolve_breaks(line, vocab):
     return line
 
 
+BRACKET_PAIRS = {"()": re.compile(r"[()]"), "[]": re.compile(r"[\[\]]")}
+
+
 def in_open_bracket(segment):
     """True if segment ends inside a parenthesis or square bracket
     opened at most 120 characters before its end ("(QSR International
     Pty Ltd. Version 12)", "[e.g. Smith et al. 2020]"). The limit keeps
     a bracket that is never closed from joining many sentences. (v0.38)"""
-    for opening, closing in ("()", "[]"):
+    for (opening, _), either in BRACKET_PAIRS.items():
         if opening not in segment:
             continue
         depth, last_open = 0, -1
-        for idx, ch in enumerate(segment):
-            if ch == opening:
+        for m in either.finditer(segment):
+            if m.group() == opening:
                 if depth == 0:
-                    last_open = idx
+                    last_open = m.start()
                 depth += 1
-            elif ch == closing and depth > 0:
+            elif depth > 0:
                 depth -= 1
         if depth > 0 and (len(segment) - last_open) <= 120:
             return True

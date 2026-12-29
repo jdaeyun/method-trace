@@ -302,6 +302,12 @@ check("no split inside brackets after 'Ltd.'",
 
 # 0.1.0 (external review, December 2026)
 from pdf_sections import section_part  # noqa: E402
+from sentences import in_open_bracket  # noqa: E402
+
+for _text, _open in (("a (b (c) d", True), ("a (b (c) d)", False), ("a) (b", True), ("a) b", False), ("a [b (c)", True),
+                     ("a [b] (c]", True), ("(" + "a" * 119, True), ("(" + "a" * 120, False), ("(" + "a (b) " * 30, False)):
+    check(f"in an open bracket: {_text[:12]!r}, {len(_text)} characters", in_open_bracket(_text) == _open)
+
 check("numbered question is not a heading", numbered_heading("2. What helps people stay?", 1) is None)
 check("numbered common heading after a long list resets the count",
       numbered_heading("3 | RESULTS", 7) == ([3], "RESULTS"))

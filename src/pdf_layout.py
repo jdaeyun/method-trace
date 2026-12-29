@@ -318,8 +318,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         all_lines = drop_line_numbers(doc, [doc.lines(n) for n in range(len(doc))])
         body = body_size(all_lines)
         # the headings of a table over many pages turned sideways are no running header
-        repeated = repeated_of([["" if turned_page(lines) and ln.angle in SIDEWAYS else ln.text for ln in lines]
-                                for lines in all_lines],
+        repeated = repeated_of([["" if turned and ln.angle in SIDEWAYS else ln.text for ln in lines]
+                                for lines, turned in zip(all_lines, map(turned_page, all_lines))],
                                [[ln.bottom for ln in lines] for lines in all_lines])
         font = body_font(all_lines, body) if body else None
         use_artifacts = 0 < artifact_share(all_lines) <= ARTIFACT_DOC

@@ -440,8 +440,11 @@ def table_cells(lines, page_rules, textpage=None, page_fills=(), close=True, sid
     top = max(p["top"] for p in pieces)
     bottom = min(p["bottom"] for p in pieces)
     width = max(right - left, 1.0)
+    # the rule over the headings too, up to a letter's height above them:
+    # it tells a first heading from the rest of the caption (caption_lines)
+    over = top + max(2.0, median(ln.size for ln in lines))
     ys = [(y, (min(b, right) - max(a, left)) / width, a, b) for a, y, b in page_rules
-          if bottom - 2 <= y <= top + 2 and min(b, right) - max(a, left) >= 0.3 * width]
+          if bottom - 2 <= y <= over and min(b, right) - max(a, left) >= 0.3 * width]
     # shorter ones too: a rule under a heading over some columns
     ys += [(y, 0.0, a, b) for a, y, b in page_rules
            if bottom - 2 <= y <= top + 2 and 0 < min(b, right) - max(a, left) < 0.3 * width]

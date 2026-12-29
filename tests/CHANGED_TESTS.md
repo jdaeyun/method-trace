@@ -277,3 +277,8 @@ A reason says one of these, and what it rests on:
   `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
 - `test_profile_options.py: f'{name} is refused when the profile is loaded'`: same meaning: four
   cases were added to the list; the cases of before are unchanged.
+- `test_tables.py: ... nor at an edge of it`: behaviour: a heading at the left
+  edge of its column now stands over the columns right of it that have no name
+  (CHANGELOG.md). It has a new name, and a new check asks for the right edge.
+- `test_tables.py: ... nor half a height off the left edge of its own column`:
+  behaviour: the same rule; a new check has 0.75 heights, which is too far.

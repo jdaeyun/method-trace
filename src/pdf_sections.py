@@ -751,7 +751,8 @@ class SectionReader:
 
     def sentence_ended(self):
         """No sentence of the lines above goes on in this line."""
-        return not self.buffer or bool(ENDS_SENTENCE.search(self.buffer))
+        last = self.buffer[-1:]     # after a letter none ends: no need to search a long text
+        return not last or not last.isalpha() and bool(ENDS_SENTENCE.search(self.buffer))
 
     def text_finished(self):
         return FINISHED.search(self.buffer.rstrip() or ".")

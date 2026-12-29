@@ -467,7 +467,11 @@ of the text and tables.
     in the body (`names_in_body`).
     A heading without another one under it also stands over the columns beside
     it that no header row names, when it is in the middle of the cells of them
-    all and not of its own column (`over_unnamed`).
+    all and not of its own column (`over_unnamed`). One at the left edge of its
+    column, and not in the middle of it, stands over those right of it up to
+    the next one with a name: "Adjusted p" over two columns of values. One in
+    the middle of its own column says nothing about the next: that can be
+    another column of labels.
     A heading that goes on in the next line of the same header row stands
     over the columns of its last line (`goes_on_below`: "Label claim" over
     "(mg) per day"): one text under it and none beside it over that text, the
@@ -512,7 +516,9 @@ of the text and tables.
       or more columns, or the table's number and one piece, or
       "(continued)" ("Fortsetzung"), and also a short last line of it
       over a full rule. They become notes. A line under a full rule is not
-      the caption's: the rule ends it. The headings must follow, not a numbered row
+      the caption's: the rule ends it. This rule may lie up to a letter's
+      height above the line; it is used for nothing else (as the rule over
+      the first row it would join rows of a table). The headings must follow, not a numbered row
       ("i. | Find the unit", "15 | Women valued ...").
     - `bold_lines`: the header's first lines are bold and the next one
       has no bold piece and a piece in the first column: the header ends

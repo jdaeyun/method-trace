@@ -116,7 +116,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
         known = boxed if boxed != found else None
     cols = known or found
     drawn = _Drawn(pieces, body_pieces, rules, fills, sides, cols, size)
-    split, taken = header_rows(_first_rows(body_pieces, cols, drawn, size), cols, drawn.under_header, size)
+    split, taken = header_rows(_first_rows(body_pieces, cols, drawn, size), cols, drawn.over + drawn.under_header, size)
     more = None if known else columns_of_body(split, cols, size, drawn.width)
     if more:
         return build(pieces, rules, under, fills, cols=more, sides=sides)
@@ -147,16 +147,20 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
 
 class _Drawn:
     """The rules and coloured bands of a table (build), sorted by their use.
-    left, right, width: of the table; rules: as given; share: (y, share of
-    the width) of all rules; spanning: (y, left, right) of the rules under
-    some columns; under_header: the rules that may lie under the header;
+    left, right, width: of the table; over: the rules above its first line
+    (only header_rows asks for them); rules: the others, as given; share:
+    (y, share of the width) of these; spanning: (y, left, right) of those
+    under some columns; under_header: the rules that may lie under the header;
     edges: the y positions of the edges of its coloured bands (fills)."""
 
     def __init__(self, pieces, body_pieces, rules, fills, sides, cols, size):
         self.left = min(p["left"] for p in pieces)
         self.right = max(p["right"] for p in pieces)
         self.width = max(self.right - self.left, 1.0)
-        self.rules, self.sides = rules, sides
+        top = max(p["top"] for p in pieces) + 2
+        self.over = [r for r in rules if r[0] > top]
+        self.rules, self.sides = [r for r in rules if r[0] <= top], sides
+        rules = self.rules
         self.share = [(r[0], (r[3] - r[2]) / self.width if len(r) > 3 else r[1]) for r in rules]
         self.spanning = [(r[0], r[2], r[3]) for r in rules if len(r) > 2 and len(cols) > 2
                          and (r[2] >= cols[0][1] - 1 or r[1] < FULL_RULE) and r[3] - r[2] > 0]
@@ -276,9 +280,10 @@ def over_unnamed(cells, split, cols, cores, size):
     """A heading without another one under it also stands over the columns
     beside it that no header row names, when it is in the middle of them
     (between their cores, column_cores) and not of its own columns or at an
-    edge of these. Changes the cells."""
+    edge of these. One set at the left edge of its columns, and not in the
+    middle of them, stands over those right of it. Changes the cells."""
     heads = [c for c in cells if c["role"] == "header"]
-    bare = set(range(2, len(cols) + 1)) - filled_columns(heads)
+    bare, at_left = set(range(2, len(cols) + 1)) - filled_columns(heads), []
     for c in heads:
         first, last = c["col"], c["col"] + c["col_span"] - 1
         a, b = first, last
@@ -299,6 +304,11 @@ def over_unnamed(cells, split, cols, cores, size):
         if near <= CORE_OFF and own > max(CORE_OFF, 2 * near):
             c["col"], c["col_span"] = j, k - j + 1
             bare -= set(range(j, k + 1))
+        elif b > last and off(first, last) > CORE_OFF and abs(left - cores[first - 1][0]) / size <= CORE_OFF:
+            at_left.append(c)       # and not in the middle of its own
+    for c in at_left:       # after those in the middle, which show more
+        while c["col"] + c["col_span"] in bare:
+            c["col_span"] += 1
 
 
 def spans_to_next(cells, n):

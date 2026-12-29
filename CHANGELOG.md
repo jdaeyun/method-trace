@@ -47,6 +47,11 @@ Reading of PDFs (December 2026):
 - Tables: a heading over others with no rule between is in a header row of its own.
   Before, both were in one row and lay over each other. The headings beside them
   reach over both rows (`row_span`).
+- Tables: a line over the headings ("Number of patients") under the first rule of a
+  table is a heading when the rule is a few points away too. Before, it was taken
+  for the rest of the caption and stood at the end of the table as a note.
+- Tables: a heading at the left edge of its column stands over the columns right
+  of it that have no heading. Before, only one in the middle of them did.
 - Tables: a heading of one column in two lines beside a heading of one line is not
   taken for a heading over both columns. A second row of names in bold under a
   rule is part of the header, also over columns of words.
@@ -143,6 +148,12 @@ text, the tables and the judgements are the same as with 0.5.0.
 - PDFs: a font's `/ToUnicode` table with spaces between its digits is read.
 - PDFs with drawings of thousands of parts, such as the points of a figure, are read
   faster.
+- PDFs are read in about 6% less time, with the same output: the characters of a line
+  are gone through fewer times.
+- `docs/statistics.md`: the term 2 / n^2 of the PPI++ interval follows the idea of the
+  interval of Bonett and Price (2012), not of Agresti and Min (2005), which adds
+  half as much. New: how far the term also covers the estimated lambda. No number
+  changes.
 - `evaluation/tables_vs_xml.py`: the parts of a table that goes on on the same page
   are compared one by one; before, their rows were mixed.
 - `methodtrace map`: an interval of a ratio whose denominator lies exactly at the

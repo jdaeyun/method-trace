@@ -70,7 +70,7 @@ MISREAD = {
     "MT2SYS": {"!": "\u2192"},
     "MinionMathSymbols": {"\ufffd": "="},
     "MathematicalPi-One": _PI, "Universal-GreekwithMathPi": _PI, "AdvP586B": _PI, "AdvPS586B": _PI,
-    "AdvP7DED": _PI, "AdvPS7DED": _PI, "AdvPS7DA6": _PI, "AdvPS3D56D5": _PI, "AdvP80675": _PI,
+    "AdvP7DED": _PI, "AdvPS7DED": _PI, "AdvP7DA6": _PI, "AdvPS7DA6": _PI, "AdvPS3D56D5": _PI, "AdvP80675": _PI,
     "AdvOT8817665d": _PI, "MathematicalPi-Four": {"3": "\u00d7"},
     # "0.8e1.2" is a range, "(n [ 21)" and "(n U 200)" are sizes of groups
     "AdvPS44A44B": {"e": "\u2013", "d": "\u2014", "$": "\u00b7", "D": "+"},

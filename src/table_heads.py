@@ -67,6 +67,7 @@ PART_OF_VALUE = re.compile(r"[(%.]")     # in a value, not in a year or a class 
 HEADING_GOES_ON = re.compile(r"[(\[]|[Nn]\s*=|(?!p\b)[a-z]{2,}")
 HEADING_GAP = 0.8    # ... at most this many heights below it
 SHARE_OFF = 0.2      # headings that share out the columns under them stand this near (share of the width) to the middle
+CLOSE = 0.3          # a heading beside another starts at least this far above its foot (in heights)
 ONE_MIDDLE = 0.2     # the lines of one heading have their middles this near (in heights)
 LEFT_OFF = 1.5       # ... or this near (in heights) to the left edge of the first of them
 
@@ -116,9 +117,10 @@ def ruled_span(piece, line, below, cols, rules, size):
 
 
 def _under_rule(piece, later, rules, size):
-    """The first line of the header under the rule below a heading, when
+    """The first two lines of the header under the rule below a heading, when
     a line of other headings lies between them ("Year" beside "Incidence"
-    over "Men | Women"). later: the pieces of the header under its line."""
+    over "Men | Women"), or the next line has one heading alone, over
+    some of the columns. later: the pieces of the header under its line."""
     def middle(q):
         return (q["left"] + q["right"]) / 2
     over = [r for r in rules if r[0] <= piece["bottom"] + OVERLAP * size and r[1] <= middle(piece) <= r[2]]
@@ -126,7 +128,7 @@ def _under_rule(piece, later, rules, size):
         return []
     y, a, b = max(over)
     lines = _lines([q for q in later if q["top"] <= y + OVERLAP * size and a <= middle(q) <= b], size)
-    return lines[0] if lines else []
+    return [q for line in lines[:2] for q in line]
 
 
 def banded_header(lines, fills, cols, rules, size):
@@ -297,6 +299,16 @@ def first_values(split, cols, size):
     return None
 
 
+def bold_names(split, n, cols):
+    """Whether row n, the first one under the header, names three or more
+    columns in bold ("Author | Year | Country" under "Study details"),
+    while no row under it has two cells in bold."""
+    def at(row):
+        return {_span(p, cols)[0] for p in row}
+    return (len(at(split[n][1])) > 2 and all(p.get("bold") for p in split[n][1])
+            and not any(len(at([p for p in row if p.get("bold")])) > 1 for _, row in split[n + 1:]))
+
+
 def is_header_row(split, n, cols):
     """Whether row n, the first one under the header, is a header row too
     ("n | %" under "Men | Women", with a rule between them): no values in
@@ -336,6 +348,8 @@ def is_header_row(split, n, cols):
     first = {c for c, _ in head}
     if 1 in first and 1 in at and len(first) == len(cols) and all(k == 1 or c == 1 for c, k in head):
         return False
+    if bold_names(split, n, cols):
+        return True
     values_seen = False
     for _, later in split[n + 1:]:      # a row like it under rows of values: both are group rows
         if any(is_value(p["text"]) or VALUE_START.match(p["text"].strip()) for p in later):
@@ -762,6 +776,7 @@ def over_table(line, below, left, right, rules, size, first=False, after=()):
         return False
     p, floor = line[0], max(q["top"] for q in below)
 
+
     def off(q):
         return abs(q["left"] + q["right"] - left - right) / 2
     if after and len(below) == 1 and max(off(p), off(below[0])) <= CORE * size and over_table(
@@ -877,6 +892,13 @@ def _heading_span(p, line, below, later, own, centred, cols, drawn, size):
     ruled = any(share >= RULED_SHARE and _between(y, line, below, size) for y, share in drawn.share)
     wide = (repeated_span(p, line, below, cols, size, ruled)
             or repeated_span(p, line, later, cols, size))
-    if wide and wide[1] > own[1]:
+    if wide and wide[1] > own[1] and not beside(p, line + below + later, wide, cols, size):
         return wide
     return centred.get(id(p), own)
+
+
+def beside(p, others, wide, cols, size):
+    """Whether a heading of one of the columns wide stands beside p, not
+    under it: "95% CI", halfway between the lines "Low" and "dose"."""
+    return any(wide[0] <= _span(q, cols)[0] < wide[0] + wide[1] and q is not p
+               and q["top"] > p["bottom"] + CLOSE * size for q in others)

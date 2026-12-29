@@ -30,17 +30,17 @@ if __package__:
         _join, _lines, _size, _span, body_and_columns, boxed_columns, columns_of_body, CORE_OFF, cut_at_sides,
         cut_at_wide_spaces, is_value)
     from .table_heads import (
-        _heading_spans, band_edges, banded_header, bold_header, column_cores, header_rows,
+        _heading_spans, band_edges, banded_header, bold_header, column_cores, HEADING_GOES_ON, header_rows,
         joined_headings, more_header_rows, VALUE_START)
-    from .table_rows import _body_rows, _row_groups, _split_aligned, FULL_RULE, rows_of_values
+    from .table_rows import _body_rows, _row_groups, _split_aligned, FULL_RULE, group_titles_off, rows_of_values
 else:
     from table_columns import (
         _join, _lines, _size, _span, body_and_columns, boxed_columns, columns_of_body, CORE_OFF, cut_at_sides,
         cut_at_wide_spaces, is_value)
     from table_heads import (
-        _heading_spans, band_edges, banded_header, bold_header, column_cores, header_rows,
+        _heading_spans, band_edges, banded_header, bold_header, column_cores, HEADING_GOES_ON, header_rows,
         joined_headings, more_header_rows, VALUE_START)
-    from table_rows import _body_rows, _row_groups, _split_aligned, FULL_RULE, rows_of_values
+    from table_rows import _body_rows, _row_groups, _split_aligned, FULL_RULE, group_titles_off, rows_of_values
 
 
 HEADER_STEP = 2      # lines of headings between two rules of the header
@@ -135,6 +135,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
     heads = [(True, [p for k, (_, row) in zip(now, split) if k == r for p in row]) for r in sorted(set(now))]
     over_unnamed(cells, heads, cols, cores, size)
     interval_columns(cells, len(cols))
+    cells = stacked_headings(cells)
     last_row = max(c["row"] for c in cells)
     for k, text in enumerate([p["text"] for p in taken + notes] + list(under), 1):
         cells.append(dict(row=last_row + k, col=1, col_span=len(cols), row_span=1, role="note", text=text))
@@ -205,7 +206,7 @@ def _first_rows(pieces, cols, drawn, size):
         if above(row):
             parts.append(row)       # the header, kept whole
         else:
-            parts += [r for part in _split_aligned(row, cols, size)
+            parts += [r for titled in group_titles_off(row, cols, size) for part in _split_aligned(titled, cols, size)
                       for r in rows_of_values(part, cols, size)]
     if len(parts) < 2:
         return [(False, row) for row in parts]      # one row: no header
@@ -229,8 +230,45 @@ def _row_cells(r, row, is_header, spans, tall, size, left):
         indent = round((min(p["left"] for p in ps) - left) / size, 1) if col == 1 else 0
         out.append(dict(row=r, col=col, indent=indent, col_span=span, row_span=max(tall.get(id(p), 1) for p in ps),
                         role="header" if is_header else "body",
-                        text=_join(p["text"] for p in ps),
+                        text=_join(p["text"] for p in ps), top=max(p["top"] for p in ps),
                         **_looks(ps, size)))
+    return out
+
+
+def stacked_headings(cells):
+    """The cells, without their key top, with each header row in which a
+    heading lies over another one ("Dose" over "Low | High", no rule
+    between them) cut into rows: a heading goes to the row under the
+    headings it stands below, and reaches down to the next heading under
+    it or to the last of these rows. One alone under another that only goes
+    on with it ("(n = 45)" under "Dose") is joined to it."""
+    def meet(c, d):
+        return c["col"] < d["col"] + d["col_span"] and d["col"] < c["col"] + c["col_span"]
+    rows, out, more = {}, [], 0
+    for c in cells:
+        rows.setdefault(c["row"], []).append(c)
+    for _, row in sorted(rows.items()):
+        level = {}
+        if row[0]["role"] == "header":
+            row.sort(key=lambda c: -c["top"])
+            for c in row[1:]:
+                over = [d for d in row if d is not c and meet(c, d)]
+                if len(over) == 1 and HEADING_GOES_ON.match(c["text"]) and over[0]["top"] > c["top"] and not any(
+                        d is not c and d is not over[0] and meet(d, over[0]) for d in row):
+                    over[0]["text"] += " " + c["text"]
+                    row = [d for d in row if d is not c]
+            for c in row:
+                level[id(c)] = max((level[id(d)] + 1 for d in row if id(d) in level and meet(c, d)), default=0)
+        depth = max(level.values(), default=0) + 1
+        for c in row:
+            c["row"] += more
+            c.pop("top")
+            if depth > 1:
+                n = level[id(c)]
+                c["row"] += n
+                c["row_span"] = min((level[id(d)] for d in row if meet(c, d) and level[id(d)] > n), default=depth) - n
+        out += sorted(row, key=lambda c: (c["row"], c["col"]))
+        more += depth - 1
     return out
 
 

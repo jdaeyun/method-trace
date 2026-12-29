@@ -203,12 +203,16 @@ of the text and tables.
     heading is the only one of its line over the rule and two or more
     headings stand under it; without these two conditions as many
     tables were worse as better. (Adding up short rules at one height
-    was tried and left out.) A heading over several columns also stands
+    was tried and left out.) When a line of other headings lies between,
+    the first two lines under the rule count (`_under_rule`: "p value"
+    alone, over three names of its own). A heading over several columns also stands
     over the columns right of it without a heading of their own
     (`spans_to_next`). "95%" over "CI", "No (n = 41)" and, while most
     columns have no heading yet, "Dose 3" are headings and not values
     (`is_header_row`); "Case 1" over the rule with "Case 2" under it is a
-    row (`first_values`). Without such
+    row (`first_values`). A row under the header whose cells are all bold
+    is headings too, also over words, when it names three columns or more
+    and no later row has two bold cells (`bold_names`). Without such
     a rule, the leading rows whose pieces are all bold (`bold_header`:
     the second and later with pieces in >= 2 columns, and a row that is
     not all bold after them; one such row is kept whole, so a heading
@@ -384,6 +388,11 @@ of the text and tables.
     other. Not a row such as "n (%)" (`SMALL_ROW`). Tried and left out:
     joining rows with a label by the distance as well (it also joined
     rows that are two).
+    The title of a group of rows can stand as near to the row under it as
+    the lines of a cell. It is a row of its own (`group_titles_off`) when it
+    is alone on its line and bold, and the next line, not bold, has a cell
+    beside its label. Inside a row that next line needs two: in a table of
+    texts a bold label stands beside a long text.
     A row that still holds values under values is cut once more at its
     own lines of values (`rows_of_values`): beside a line with seven
     values, one with two did not count as a row. In a table of two
@@ -398,7 +407,9 @@ of the text and tables.
     A heading without a short rule under it stands over several columns
     when the headings under it repeat (`repeated_span`): "n | %" under
     "Men" and under "Women". There must be one heading over each repeat,
-    in its middle or at its left edge. With a rule between the two lines
+    in its middle or at its left edge, and no heading of these columns
+    may stand beside it (`beside`: "95% CI", set halfway between the two
+    lines "Low" and "dose", is not under "Low"). With a rule between the two lines
     (`RULED_SHARE`, 60% of the table's width) it is enough that each heading
     stands as far from the left end of its columns as the others
     (`one_in_each`); without a rule the next line may go on with them.
@@ -466,6 +477,12 @@ of the text and tables.
     column when both hold values, no heading of its row or below names the
     next one, and the headings above stand over both or neither
     (`interval_columns`).
+    Last, a header row in which a heading lies over another one, because no
+    rule lies between their lines, is cut into rows (`stacked_headings`): each
+    heading goes to the row under those it stands below, and its `row_span`
+    reaches down to the next heading under it or to the last of these rows
+    ("Name" beside "Tea" over "Low | High"). A line alone under one heading
+    that only goes on with it (`HEADING_GOES_ON`) is joined to it.
     Tried and left out: a first row of the body with numbers in names ("Guests
     (120)", "p1") as a second header row (no table better, one worse);
     a heading over the middle one of three or five
@@ -476,7 +493,8 @@ of the text and tables.
     others without any; every heading over the next column of values without
     one; a heading alone in the first column over a full rule in any line
     but the first (the XML has it over one column as often as over all); two
-    headings or more over a rule that reaches the first column; and leaving
+    headings or more over a rule that reaches the first column, also when
+    each starts at the left edge of a name and every column has one; and leaving
     out lines of the header less than 0.8 heights below a heading.
     Tried and left out: a single heading at the left edge of all columns
     (more tables worse than better); widening a heading over the core of its own

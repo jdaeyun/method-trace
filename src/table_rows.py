@@ -280,6 +280,22 @@ def _split_aligned(row, cols, size):
     return [row]
 
 
+def group_titles_off(row, cols, size):
+    """A row with the bold title of a group of rows in it ("Heart disease"
+    over "Doe (3) | UK | 25"), cut over and under each: the title stands
+    alone and in bold, and the next line, not in bold, has a cell beside its
+    label (inside the row two: there a label in bold may stand beside a
+    long text)."""
+    lines, cuts = _lines(row, size), {0}
+    for k, (line, after) in enumerate(zip(lines, lines[1:])):
+        label = min(after, key=lambda p: p["left"])
+        if (len(line) == 1 and line[0].get("bold") and _span(line[0], cols)[0] == 1
+                and len(after) > (k > 0) + 1 and not label.get("bold", True)):
+            cuts |= {k, k + 1}
+    ends = sorted(cuts) + [len(lines)]
+    return [[p for line in lines[a:b] for p in line] for a, b in zip(ends, ends[1:])]
+
+
 def rows_of_values(row, cols, size):
     """A row in which values stand under values (several_values) that do
     not go on with them, cut once more at its lines of values: a line

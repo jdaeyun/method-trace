@@ -1,0 +1,3 @@
+# for website/build.py only; not needed by MethodTrace
+markdown-it-py==4.0.0
+mdurl==0.1.2

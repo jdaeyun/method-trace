@@ -72,7 +72,7 @@ aside .count.done { color: var(--done); }
 .bar b { margin-right: auto; overflow-wrap: anywhere; }
 #status { margin: 0; padding: 4px 10px; font-size: 12px; color: var(--muted); }
 #status:empty { display: none; }
-#status.warn { color: var(--warn); background: var(--warn-bg); }
+#status.warn, p.warn:not(:empty) { color: var(--warn); background: var(--warn-bg); }
 #pages { flex: 1; overflow: auto; padding: 10px; }
 .page { position: relative; margin: 0 auto 12px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
 .page i { position: absolute; background: #fff3a0; mix-blend-mode: multiply; }

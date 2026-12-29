@@ -17,8 +17,7 @@ const el = (tag, attrs = {}, ...kids) => {
 // ---------- where the papers and the answers are ----------
 // The rest of the page knows only these three: another place (a page that
 // needs no Python) needs other three.
-const embedded = $("embedded-data");
-const source = embedded ? onePage(JSON.parse(embedded.textContent)) : {
+const server = {
   async load() { return reply(await fetch("data")); },
   // {data, same: the file is the one the records were started with, open: opens it by itself}
   async paper(n) {
@@ -36,14 +35,14 @@ async function reply(r) {
   return got;
 }
 
-// The page as one file (methodtrace annotate --html): the papers are in a
+// The page without a server: one file with its task (methodtrace annotate
+// --html), or on the web site, where a task file is opened. The papers are in a
 // folder the person chooses, the answers in this browser until they are
 // saved as a CSV of the same kind as the server writes (annotation/records.py).
 function onePage(data) {
   const told = (text, button) => Object.assign(new Error(text), { told: true, button });
-  const key = (what) => `methodtrace-annotation:${data.page_id}:${what}`, rowKey = (paper, item) => `row\u0001${paper}\u0001${item}`;
-  const keep = (what, value) => { try { localStorage.setItem(key(what), value); return true; } catch (err) { return false; } };
-  const kept = (what) => { try { return localStorage.getItem(key(what)); } catch (err) { return null; } };
+  const key = (what) => `${data.page_id}:${what}`, rowKey = (paper, item) => `row\u0001${paper}\u0001${item}`;
+  const keep = (what, value) => browserKeep(key(what), value), kept = (what) => browserKept(key(what));
   const FILLED = data.columns.slice(data.columns.indexOf("reported"), data.columns.indexOf("annotator"));
   const rows = new Map(), hashes = new Map();        // rows: what is answered, {values, annotator, saved_at, at}
   let files = null, last = Number(kept("csv")) || 0;
@@ -175,6 +174,48 @@ function onePage(data) {
   };
 }
 
+const browserKeep = (what, value) => { try { localStorage.setItem("methodtrace-annotation:" + what, value); return true; } catch (err) { return false; } };
+const browserKept = (what) => { try { return localStorage.getItem("methodtrace-annotation:" + what); } catch (err) { return null; } };
+
+// ---------- the task file ----------
+const TASK_VERSION = 1;
+function checkTask(data, name) {
+  const list = (x, ...fields) => Array.isArray(x) && x.length > 0 && x.every((i) => i && fields.every((f) => typeof i[f] === "string"));
+  if (!data || data.format !== "methodtrace-annotation" || !/^[0-9a-f]{16}$/.test(data.page_id)) throw new Error(`${name} is not a task file of methodtrace annotate.`);
+  if (data.schema_version > TASK_VERSION) throw new Error(`${name} was made by a newer MethodTrace than this page. Ask for the page of the same release (methodtrace annotate --html).`);
+  if (!list(data.papers, "id", "file", "file_sha256") || !list(data.items, "id", "label", "reported_if") || !Array.isArray(data.columns)
+    || !data.items.every((i) => Array.isArray(i.fields)) || !data.choices || !Array.isArray(data.choices.reported) || !Array.isArray(data.notes) || !data.help)
+    throw new Error(`${name} is not complete.`);
+  return Object.assign(data, { records: {}, annotator: "" });
+}
+const tasksKept = () => { try { return JSON.parse(browserKept("tasks")) || []; } catch (err) { return []; } };
+// a page without a task: open one, or go on with one opened before in this browser
+function askTask() {
+  const wrong = el("p", { class: "warn", role: "alert" });
+  const use = (text, name) => {
+    let data;
+    try { data = JSON.parse(text); } catch (err) { data = null; }
+    try { checkTask(data, name); } catch (err) { return void wrong.replaceChildren(err.message); }
+    browserKeep(data.page_id + ":task", text);
+    browserKeep("tasks", JSON.stringify([{ id: data.page_id, name }, ...tasksKept().filter((t) => t.id !== data.page_id)]));
+    begin(onePage(data));
+  };
+  const input = el("input", { type: "file", id: "task", accept: ".json,application/json", hidden: true, onchange: async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (file) use(await file.text(), file.name);
+  } });
+  const old = tasksKept().filter((t) => browserKept(t.id + ":task"));
+  $("items").replaceChildren(el("h2", {}, "Judge papers for MethodTrace"),
+    el("p", {}, "Open the task file (.json) you were given: the list of papers, and what to look for in them."), input,
+    el("button", { type: "button", onclick: () => input.click() }, "Open the task file…"), wrong,
+    ...(old.length ? [el("h3", {}, "Opened before in this browser"), ...old.map((t) => el("p", {}, el("button", { type: "button", "data-task": t.id,
+      onclick: () => use(browserKept(t.id + ":task"), t.name) }, "Go on with " + t.name)))] : []),
+    el("p", { class: "guide" }, "The task, the papers and your answers stay on this computer: this page sends nothing. When you are done, save the CSV and send it back yourself."));
+  $("name").textContent = "";
+  $("tab").hidden = true;
+}
+
 // ---------- the answers ----------
 const state = { data: null, paper: 0, item: 0 };        // paper, item: the numbers of those shown
 const paperNow = () => state.data.papers[state.paper];
@@ -227,7 +268,7 @@ function listPapers() {
       p.id, el("span", { class: "count" + (got === all ? " done" : "") }, got === all ? "done" : `${got}/${all}`)));
   }));
   const done = state.data.papers.filter((p) => answered(p.id) === all).length;
-  $("meta").textContent = `${done} of ${state.data.papers.length} papers done` + (state.data.annotator && !embedded ? ` · ${state.data.annotator}` : "");
+  $("meta").textContent = `${done} of ${state.data.papers.length} papers done` + (state.data.annotator && !source.saved ? ` · ${state.data.annotator}` : "");
 }
 
 function showPaper(n) {
@@ -567,10 +608,18 @@ function readXml(text) {
   return box;
 }
 
-source.load().then((data) => {
-  state.data = data;
-  document.title = data.name + " – MethodTrace annotation";
-  const open = data.papers.findIndex((p) => answered(p.id) < data.items.length);
-  showPaper(Math.max(0, open));
-  tell(source.saved ? source.saved() : `Every answer is saved in ${data.name} at once`);
-}).catch((err) => tell("The records cannot be read: " + err.message, el("button", { type: "button", onclick: () => location.reload() }, "Try again")));
+let source = null;
+function begin(from) {
+  source = from;
+  source.load().then((data) => {
+    state.data = data;
+    document.title = data.name + " – MethodTrace annotation";
+    const open = data.papers.findIndex((p) => answered(p.id) < data.items.length);
+    showPaper(Math.max(0, open));
+    tell(source.saved ? source.saved() : `Every answer is saved in ${data.name} at once`);
+  }).catch((err) => tell("The records cannot be read: " + err.message, el("button", { type: "button", onclick: () => location.reload() }, "Try again")));
+}
+const embedded = $("embedded-data"), given = embedded && JSON.parse(embedded.textContent);
+if (!embedded) begin(server);
+else if (given) begin(onePage(given));
+else askTask();

@@ -45,6 +45,15 @@ checked.
   repository, `publish.yml` and the environment (`pypi`, `testpypi`)
   as the trusted publisher. The README links use full GitHub
   addresses, so they also work on the PyPI page.
+- Web site (`website/build.py`, `.github/workflows/pages.yml`): the README and the pages of docs/ (not
+  docs/architecture/), the annotation page without a task and the viewer, on GitHub Pages. The
+  texts are not copied: the build turns them into HTML by GitHub's rules (markdown-it-py), sets the
+  formulas with KaTeX and points links to other files at the files of the release on GitHub. It stops
+  at a link or an anchor that leads nowhere, a formula that cannot be read, or a page of docs/ that is
+  not in its list `PAGES`; `tests/test_website.py` (a job of its own in GitHub Actions) builds it for every
+  pull request. The pages have no script and ask nothing of other sites. Published after
+  `publish.yml` ended well for a release, from the tag of the latest release; a manual run can
+  build another tag or branch. markdown-it-py and KaTeX are not needed by MethodTrace.
 - Errors (`src/errors.py`): a library function that meets wrong input
   (a missing file, a profile that does not load, options that cannot go
   together) raises `MethodTraceError`, a ValueError, so code that calls

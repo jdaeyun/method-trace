@@ -18,6 +18,7 @@ A reason says one of these, and what it rests on:
 - **same meaning**: renamed, moved into a helper, stricter.
 
 ## Unreleased
+- `test_annotate.py: only these parts`: behaviour: the data of a page without the server has `schema_version`, so that a page can refuse a task that is newer than itself (docs/rates.md, `--task`).
 - `compare.py: read_records`: same meaning: the rows of a workbook are read as before, in `record_rows`; a CSV of `methodtrace annotate` can be given too (CHANGELOG.md).
 - `compare.py: main`: same meaning: a help text, and a CSV that is not such a file is refused with a message; the counting is unchanged.
 - `test_profile_options.py: f'{name} is refused when the profile is loaded'`: same meaning: two

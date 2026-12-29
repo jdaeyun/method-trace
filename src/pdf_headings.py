@@ -491,6 +491,7 @@ def nested_looks(flat, styles):
 
 
 LEVEL_PARTS = 2         # parts whose headings show the look of the upper level, with LOWER_HEADINGS
+RUN_IN_PARTS = {"introduction", "methods", "results", "discussion"}      # where run-in headings are subheadings
 LOWER_HEADINGS = 3      # headings in another look that show that the levels differ
 
 
@@ -499,7 +500,9 @@ def top_level_look(flat, styles, part_lines):
     PART_STYLE_PARTS parts, of LEVEL_PARTS), if its subheadings are set in
     another one: then a heading in this look with a name we do not know
     ("Related work") is a part of its own. None if the paper does not tell
-    its levels apart, or numbers its headings."""
+    its levels apart, or numbers its headings. Run-in headings ("Sample. We
+    asked ...") are a lower level too, if the headings under Methods,
+    Results and Discussion are not in the look of the parts."""
     ks = sorted(k for ks in (part_lines or part_heading_lines(flat, styles, LEVEL_PARTS)).values() for k in ks)
     looks = [heading_look(flat[k][1], styles[k]) for k in ks]
     look = max(looks, key=lambda a: sum(same_look(a, b) for b in looks), default=None)
@@ -508,6 +511,19 @@ def top_level_look(flat, styles, part_lines):
     lower = sum(k > ks[0] and not same_look(heading_look(flat[k][1], st), look)
                 and not common_part(flat[k][1]) and stands_alone(flat, styles, k)
                 for k, st in enumerate(styles) if st["styled"])
+    if lower >= LOWER_HEADINGS:
+        return look
+    part = None
+    for k in range(ks[0], len(flat)):
+        line, st = flat[k][1], styles[k]
+        name = common_part(line.rstrip(".: "))
+        if st.get("run_in"):
+            lower += not name and part in RUN_IN_PARTS
+        elif st["styled"] and same_look(heading_look(line, st), look):
+            if name:
+                part = name
+            elif part in ("methods", "results", "discussion") and stands_alone(flat, styles, k):
+                return None
     return look if lower >= LOWER_HEADINGS else None
 
 

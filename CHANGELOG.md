@@ -36,6 +36,23 @@ Reading of PDFs (December 2026):
   count as a statement on funding.
 - A heading over two to four lines is joined also when its letters are a little
   smaller than the text, in another font.
+- A reference list printed before the Methods (journals of the Nature family), also
+  without a heading, is references, and the Methods after it are methods. Before,
+  a list without a heading was part of the Introduction or the Discussion.
+- A sentence that small print interrupts at the foot of a column (a footnote,
+  the licence, the note of a table) is whole; the small print has rows of its own.
+- The legend of a figure alone on its page is read to the end of the page in
+  whatever letters, and on the pages after it. The letters of panels and scale
+  bars beside a photograph are the figure's.
+- In papers with run-in subheadings ("Sample. We asked ..."), a heading in the
+  look of the part headings with a name the tool does not know starts a part of
+  its own ("other").
+- Tables over several pages: a page that shows fewer columns, because one is empty
+  or has long texts, is read with the columns of the others where they fit.
+- New column `row_group` in tables.csv and values.csv, and in the JSON of
+  `methodtrace parse` and `methodtrace export`: the names a row of a table
+  stands under ("Sex" for "Male"), for XML and PDF. Row labels, matching and
+  judgements do not use it.
 
 Other changes. Checked on papers used for development: with these alone, the
 text, the tables and the judgements are the same as with 0.5.0.

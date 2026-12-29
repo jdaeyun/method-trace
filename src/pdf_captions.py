@@ -30,6 +30,7 @@ CAPTION_START = re.compile(
 MAX_CAPTION_LINES = 12
 MAX_LEGEND_LINES = 60     # of a figure, in letters smaller than the running text
 LEGEND_GAP = 1.0          # its lines stand at most this many text heights apart
+LONE_GAP = 0.6            # ... and those of a figure alone on its page
 
 # Captions CAPTION_START leaves out: a title after a dash or in quotes
 # ("Table 1 - Characteristics", "Table 2 \u2018Experience\u2019 items"), or one
@@ -310,6 +311,25 @@ def legend_end(lines, k, j, body, text=""):
         if not same_size(size, body):
             j = end
     return end if j < end and is_legend(" ".join([text] + [ln.text for ln in lines[k:end]])) else j
+
+
+def lone_legend(lines, k, end, repeated):
+    """Index after the last line of the legend of a figure that has its page
+    to itself, as in a manuscript with its figures at the end: all lines
+    under the caption (lines[k:end]), in whatever letters, when they follow
+    closely, down to the last one of the page but for running heads
+    (repeated). `end` when the page holds anything else."""
+    own = [i for i, ln in enumerate(lines) if not repeated(ln.text)]
+    if not own or own[0] < k:
+        return end
+    last = end
+    while last < len(lines) and last in own:
+        before, ln = lines[last - 1], lines[last]
+        if not rest_of_line(before, ln) and (
+                CAPTION_START.match(ln.text) or not -ln.size <= before.bottom - ln.top <= LONE_GAP * ln.size):
+            break
+        last += 1
+    return last if last > own[-1] else end
 
 
 def next_column(lines, k, end, size, body):

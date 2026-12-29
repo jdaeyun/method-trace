@@ -457,13 +457,15 @@ The output folder gets:
   do not count in `window`), the text as written, source (text / table), page, part,
   section, the sentence (or the cell as "row label | heading: text")
   with the value's offsets, and for tables the table, caption, row,
-  column and row label. Which analysis a value belongs to is not
+  column, row group and row label. Which analysis a value belongs to is not
   guessed: use these columns as clues. `run.py --values FILE` does the
   same for one paper. No bundled profile has values.
 - `tables.csv` (with `--tables`): one row per table cell of every
   paper: table label, page, row, column, spans, role (`header`, `body`,
   `note`), the column heading (header cells over the column, joined
-  with " / "), the row label (the first-column cell of the row; when it
+  with " / "), the row group (the names the row stands under: "Sex" for the
+  indented "Male"; a clue, since not every table shows where a group ends), the
+  row label (the first-column cell of the row; when it
   is empty and two or more other cells are not, that of the row above,
   unless that row is a label alone), the
   cell text and the caption. Nothing in it is judged or counted: it is

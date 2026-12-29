@@ -2,6 +2,7 @@
 (table_grid), the XML reader's cells, and tables.csv. All tables are
 made up."""
 import csv
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -4017,6 +4018,171 @@ _got = _heads([("Town", 50), ("Men", 185), ("Women", 305)], ("Homes", "Kind", "R
 check("headings over a first row of names that stays in the body", _got == ["Men", "Men", "Women", "Women"], _got)
 _got = _heads([("Town", 50), ("Women", 238), ("All", 330)], (), [(710, 1.0, 50, 350), (696, 1.0, 50, 350)])
 check("a heading in the middle of columns that nothing names", _got == ["", "Women", "Women", "All"], _got)
+
+# The group a row stands under: indented labels, and titles of a block
+from table_grid import common_columns, fitted_columns, row_groups  # noqa: E402
+
+
+def _under(*rows):
+    """{row label: row_group} of rows (label, indent, value)."""
+    cells = [dict(cell(r, 1, label), indent=indent) for r, (label, indent, _) in enumerate(rows, 1)]
+    cells += [cell(r, 2, value) for r, (_, _, value) in enumerate(rows, 1) if value]
+    return {c["row_label"]: c["row_group"] for c in label_cells(cells) if c["col"] == 2}
+
+
+def _group_case(name, rows, want):
+    got = _under(*rows)
+    check(name, got == want, got)
+
+
+_group_case("indented labels stand under the one above them", [("Sex", 0, ""), ("Male", 1, "42"), ("Female", 1, "41"), ("Age", 0, "35")],
+            {"Male": "Sex", "Female": "Sex", "Age": ""})
+_group_case("... also when that row has values", [("Visits", 0, "83"), ("Alone", 1, "42"), ("Age", 0, "35")],
+            {"Visits": "", "Alone": "Visits", "Age": ""})
+_group_case("... and over two steps", [("Town", 0, ""), ("Sex", 1, ""), ("Male", 2, "42"), ("Trees", 1, "7"), ("Age", 0, "35")],
+            {"Male": "Town / Sex", "Trees": "Town", "Age": ""})
+_group_case("a difference of less than half a letter is no indent", [("Halls", 0, "9"), ("Oaks", 0.3, "42"), ("Elms", 0, "41")],
+            {"Halls": "", "Oaks": "", "Elms": ""})
+_group_case("a row with a label alone is the title of those below, up to the next",
+            [("Sex", 0, ""), ("Male", 0, "42"), ("Female", 0, "41"), ("Work", 0, ""), ("Baker", 0, "35")],
+            {"Male": "Sex", "Female": "Sex", "Baker": "Work"})
+_group_case("... and stays over indented groups", [("Guests", 0, ""), ("Sex", 0, "83"), ("Male", 1, "42"), ("Age", 0, "35")],
+            {"Sex": "Guests", "Male": "Guests / Sex", "Age": "Guests"})
+_group_case("... and ends an indented group", [("Sex", 0, "83"), ("Male", 1, "42"), ("Work", 0, ""), ("Baker", 0, "35")],
+            {"Sex": "", "Male": "Sex", "Baker": "Work"})
+for _level in ("Never (ref.)", "Never (RC)", "Never, reference", "Never [reference group]", "Ref", "<40", "\u226440a", "Never (Ref)*"):
+    _group_case(f"the level that others are compared with is no title: {_level}",
+                [("Visits", 0, ""), (_level, 0, ""), ("Often", 0, "35")], {"Often": "Visits"})
+for _title in ("Dependent variable (ref. no visit)", "Model 1", "Preference", "Visits before 2019"):
+    _group_case(f"... but this is one: {_title}", [("Visits", 0, ""), (_title, 0, ""), ("Often", 0, "35")], {"Often": _title})
+_made = label_cells([dict(cell(1, 1, "Sex"), indent=0), dict(cell(2, 1, "Male"), indent=1), cell(2, 2, "Oaks"), cell(2, 3, "42"),
+                     cell(3, 2, "Elms"), cell(3, 3, "41")])
+_got = [(c["row_label"], c["row_group"]) for c in _made if c["col"] == 3]
+check("a row that takes the label above takes its group too", _got == [("Male", "Sex")] * 2, _got)
+_got = [c["row_group"] for c in label_cells([cell(1, 1, "Item", "header"), cell(1, 2, "Rate", "header"), cell(2, 1, "Sex"), cell(3, 1, "Male"),
+                                             cell(3, 2, "42"), cell(4, 1, "A note", "note")])]
+check("cells of the header and notes have no group", _got == ["", "", "", "Sex", "Sex", ""], _got)
+check("no body rows: no groups", row_groups([cell(1, 1, "Item", "header")]) == {})
+
+_pieces = [piece("Item", 50, 700), piece("Rate", 150, 700)]
+for k, (_text, _shift, _value) in enumerate((("Sex", 0, None), ("Male", 8, "42"), ("Female", 8, "41"), ("Age", 0, "35"))):
+    _pieces += [piece(_text, 50 + _shift, 680 - 12 * k)] + ([piece(_value, 150, 680 - 12 * k)] if _value else [])
+_got = {c["row_label"]: c["row_group"] for c in build(_pieces, rules=[(696, 1.0)]) if c["col"] == 2 and c["role"] == "body"}
+check("the indent of a label in a PDF table", _got == {"Male": "Sex", "Female": "Sex", "Age": ""}, _got)
+
+
+def _xml_groups(rows, label_columns=1):
+    """{row label: row_group} of an XML table with these rows."""
+    text = re.sub(r"<tbody>.*</tbody>", lambda m: "<tbody>" + rows + "</tbody>", XML, flags=re.S)
+    text = text.replace('<th rowspan="2">', f'<th rowspan="2" colspan="{label_columns}">')
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "made_up.xml"
+        path.write_text(text, encoding="utf-8")
+        return {c["row_label"]: c["row_group"] for c in table_cells_xml_of(path) if c["role"] == "body" and c["col"] == 2}
+
+
+_want_groups = {"Sex": "", "Male": "Sex", "Age": ""}
+for _name, _cell in (("fixed spaces", "<td>\n &#160;&#8195;Male</td>"), ("its style", '<td style="padding-left: 10px">Male</td>'),
+                     ("the style of its text", '<td><p style="text-indent:1em">Male</p></td>')):
+    _got = _xml_groups("<tr><td>Sex</td><td>83</td></tr><tr>" + _cell + "<td>42</td></tr><tr><td>\n   Age</td><td>35</td></tr>")
+    check(f"the indent of a label in XML: {_name}", _got == _want_groups, _got)
+_got = _xml_groups('<tr><td colspan="2">Sex</td><td>83</td></tr><tr><td/><td>Male</td><td>42</td></tr><tr><td colspan="2">Age</td><td>35</td></tr>', label_columns=2)
+check("... a column that is empty but for the upper labels", _got == _want_groups, _got)
+
+
+# A table over two pages of which the second shows fewer columns
+def _part(rows, xs=(50, 150, 200, 250), y=700):
+    return build([piece(text, x, y - 12 * r) for r, row in enumerate(rows) for text, x in zip(row, xs) if text], rules=[(y - 4, 1.0)])
+
+
+_heads_of = ("Town", "Oaks", "Elms", "Firs")
+_one = _part([_heads_of, ("Ayton", "11", "12", "13"), ("Beford", "21", "22", "23"), ("Cewick", "31", "32", "33")])
+_width = lambda cells: max(c["col"] + c["col_span"] - 1 for c in cells)  # noqa: E731
+_long = _part([("Town", "Trees", "", "Firs"), ("Deham", "all oaks of the town", "", "43"), ("Eastby", "every oak of it", "", "53")])
+check("the parts as each page shows them", [_width(p) for p in (_one, _long)] == [4, 3], [_width(p) for p in (_one, _long)])
+_got = common_columns([_one, _long])
+check("a text that lies across two columns of the other part: each keeps its own", _got[0] is _one and _got[1] is _long, _got)
+_less = build([piece(text, x, 700 - 12 * r) for r, row in enumerate([("Deham", "41", "", "43"), ("Eastby", "51", "", "53")])
+               for text, x in zip(row, (80, 180, 230, 280)) if text])
+check("a part with an empty column shows three", _width(_less) == 3, _width(_less))
+for _name, _order in (("first", 0), ("last", 1)):
+    _parts = [_one, _less] if _order == 0 else [_less, _one]
+    _got = {c["text"]: c["col"] for c in common_columns(_parts)[1 - _order] if c["col"] > 1}
+    check(f"... with those of the wider part, which stands {_name}, it has four", _got == {"41": 2, "43": 4, "51": 2, "53": 4}, _got)
+_got = common_columns([_one, [cell(1, 1, "Deham"), cell(1, 2, "41")], []])
+check("cells that were not made from positions stay as they are", _got[1:] == [[cell(1, 1, "Deham"), cell(1, 2, "41")], []], _got[1:])
+check("... and nothing else is there", common_columns([[], []]) == [[], []])
+
+
+class _Body:
+    """What fitted_columns reads of a table."""
+    size = 10.0
+
+    def __init__(self, *spans):
+        self.body = [dict(left=a, right=b) for a, b in spans]
+
+
+_cols = [(0, 40), (100, 120), (150, 170)]
+_got = fitted_columns(_cols, _Body((30, 60), (128, 155), (182, 195)))
+check("columns moved to the start of the part, as wide as what stands in them", _got == [(30, 60), (128, 155), (182, 195)], _got)
+_got = fitted_columns(_cols, _Body((0, 30), (155, 165)))
+check("... or as they were where nothing stands", _got == [(0, 30), (100, 120), (155, 165)], _got)
+_got = fitted_columns(_cols, _Body((0, 60), (100, 135), (150, 165)))
+check("a text that reaches into the gap from the left", _got == [(0, 60), (100, 135), (150, 165)], _got)
+_got = fitted_columns(_cols, _Body((0, 30), (90, 118), (140, 165)))
+check("... or from the right", _got == [(0, 30), (90, 118), (140, 165)], _got)
+_got = fitted_columns(_cols, _Body((0, 30), (110, 160)))
+check("... but not one across it", _got is None, _got)
+
+
+# ... and in the outputs: tables.csv, values.csv, the JSON of a paper
+from parse import parse_paper  # noqa: E402
+
+_XML_IN = XML.replace("<td>1.2</td><td>25%</td></tr>", '<td>1.2</td><td>25%</td></tr>\n<tr><td>&#160;&#160;Night</td><td>1.3</td><td>20%</td></tr>')
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "made_up.xml"
+    path.write_text(_XML_IN, encoding="utf-8")
+    batch("thematic_synthesis", [path], Path(tmp) / "out", log=None, tables_too=True)
+    with open(Path(tmp) / "out" / "tables.csv", encoding="utf-8-sig") as f:
+        _got = {r["text"]: (r["row_group"], r["row_label"]) for r in csv.DictReader(f)}
+    _want = {"25%": ("", "Pain"), "20%": ("Pain", "Night"), "12%": ("", "Mood")}
+    check("tables.csv has the group of a row", {k: _got.get(k) for k in _want} == _want, _got)
+    _got = {c["text"]: (c["row_group"], c["row_label"]) for c in parse_paper(path)["tables"][0]["cells"]}
+    check("the JSON of a paper has it", {k: _got.get(k) for k in _want} == _want, _got)
+
+_said = ["The halls were counted in the spring by two people of the town.", "They wrote the numbers of the trees down in a book of the library.",
+         "The next part tells what the guests thought of the trees and halls."]
+_two_pages = [[("text", 72, 760, 10, "Results"), ("text", 72, 740, 10, _said[0]), ("text", 72, 690, 9, "Table 1. Made-up halls")]
+              + ruled(680, [("Ayton", "11", "12"), ("Beford", "21", "22"), ("Cewick", "31", "32")], ("Town", "Oaks", "Elms")),
+              [("text", 72, 780, 9, "Table 1. (continued)")]
+              + ruled(770, [("Deham", "", "42"), ("Eastby", "", "52")], ("", "", ""))
+              + [("text", 72, 700 - 14 * i, 10, t) for i, t in enumerate(_said)]]
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "two_pages.pdf"
+    make_layout_pdf(pdf, _two_pages)
+    _tables = []
+    extract_sentences(pdf, tables=_tables)
+    _got = [(t["page"], c["col"], c["header"]) for t in _tables for c in t["cells"] if c["text"] in ("32", "42", "52")]
+check("a second page with an empty column has the columns and the headings of the first",
+      _got == [(1, 3, "Elms"), (2, 3, "Elms"), (2, 3, "Elms")], [(t["table"], t["cells"]) for t in _tables])
+
+_m = tagged_page.index(marked(6, 72, 665, "Beta study"))
+_indented = tagged_page[:_m] + [marked(6, 81, 665, "Beta study")] + tagged_page[_m + 1:]
+with tempfile.TemporaryDirectory() as tmp:
+    pdf = Path(tmp) / "tagged.pdf"
+    make_layout_pdf(pdf, [_indented], tables={0: [tag_rows]})
+    _tables = []
+    extract_sentences(pdf, tables=_tables)
+    _got = {c["row_label"]: c["row_group"] for c in _tables[0]["cells"] if c["col"] == 2 and c["role"] == "body"}
+check("the indent of a label in a tagged table", _got == {"Alpha study": "", "Beta study": "Alpha study", "Gamma study": ""}, _got)
+
+_group_case("from two steps in, back to the edge", [("Town", 0, ""), ("Sex", 1, ""), ("Male", 2, "42"), ("Age", 0, "35")], {"Male": "Town / Sex", "Age": ""})
+_group_case("a title among indented rows ends their group", [("Town", 0, "83"), ("Male", 1, "42"), ("Work", 1, ""), ("Baker", 1, "35")],
+            {"Town": "", "Male": "Town", "Baker": "Work"})
+_group_case("... and the word alone is no mark of such a level", [("Visits", 0, ""), ("Cost of the reference", 0, ""), ("Often", 0, "35")],
+            {"Often": "Cost of the reference"})
+_got = _xml_groups("<tr><td>Sex</td><td>83</td></tr><tr><td>&#8195;Male</td><td>42</td></tr><tr><td>Age</td><td>35</td></tr>")
+check("one wide space is an indent in XML", _got == _want_groups, _got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

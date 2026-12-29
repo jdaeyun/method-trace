@@ -16,7 +16,8 @@ body, note), its text, the column heading (header cells over the
 column, top to bottom, joined with " / ") and the row label (the text
 in the first column of the row). A row with two or more cells but none
 in the first column takes the label of the row above it, unless that
-row has nothing but a label (a group row).
+row has nothing but a label (a group row). The row group: the names the
+row stands under ("Sex" over an indented "Male"; row_groups).
 
 table_doubts names the signs in a finished table that its grid is wrong.
 
@@ -46,6 +47,7 @@ HEADER_STEP = 2      # lines of headings between two rules of the header
 
 # A heading over the two limits of an interval
 INTERVAL = re.compile(r"\bCIs?\b|\bconfidence interval", re.I)
+GROUP_INDENT = 0.4   # x the letter height: a label that starts this much further right is indented
 CELL_GAP = 1.0       # a space this many heights wide inside a cell: two columns read as one?
 LABEL_LINES = 6      # a row label of this many lines: several rows read as one?
 DOUBT_CELLS = 0.02   # ... in at least this share of the table's body cells
@@ -76,6 +78,13 @@ def interval_columns(cells, n):
             c["col_span"] = 2
 
 
+class Grid(list):
+    """The cells of a table made from positions (build), with what they were
+    made of: cols, body (the pieces of its rows), size, and again(cols), the
+    same table with other columns."""
+    cols = body = size = again = None
+
+
 def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
     """Cells of a table. pieces: dicts with text, left, bottom, right, top
     (PDF points, y upwards); rules: horizontal rules over the table, as
@@ -84,7 +93,8 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
     rule under it (ruled_span); fills: coloured boxes behind the table, as
     (left, bottom, right, top, colour); cols: the columns, when they are
     known (columns_of_body); sides: vertical lines, as (x, bottom, top).
-    Returns a list of cell dicts (see the module docstring)."""
+    Returns the cell dicts (see the module docstring) as a Grid."""
+    given, given_rules = pieces, rules
     pieces = [p for p in pieces if p["text"].strip()]
     if not pieces:
         return []
@@ -113,7 +123,7 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
     for r, (is_header, row) in enumerate(split, 1):
         spans = (_heading_spans(split, r, cols, cores, drawn, size) if is_header
                  else {id(p): _span(p, cols) for p in row})
-        cells += _row_cells(r, row, is_header, spans, tall, size)
+        cells += _row_cells(r, row, is_header, spans, tall, size, cols[0][0])
     cells = joined_headings(cells, [(max(p["top"] for p in row), min(p["bottom"] for p in row))
                                     for head, row in split if head], drawn.under_header, size)
     spans_to_next(cells, len(cols))
@@ -122,7 +132,10 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
     last_row = max(c["row"] for c in cells)
     for k, text in enumerate([p["text"] for p in taken + notes] + list(under), 1):
         cells.append(dict(row=last_row + k, col=1, col_span=len(cols), row_span=1, role="note", text=text))
-    return label_cells(join_indent(name_row(cells)))
+    out = Grid(label_cells(join_indent(name_row(cells))))
+    out.cols, out.body, out.size = cols, body_pieces, size
+    out.again = lambda other: build(given, given_rules, under, fills, other, sides)
+    return out
 
 
 class _Drawn:
@@ -193,8 +206,10 @@ def _first_rows(pieces, cols, drawn, size):
     return [(above(row) if first_rule is not None else n == 0, row) for n, row in enumerate(parts)]
 
 
-def _row_cells(r, row, is_header, spans, tall, size):
-    """The cells of one row: the pieces with the same place are one cell."""
+def _row_cells(r, row, is_header, spans, tall, size, left):
+    """The cells of one row: the pieces with the same place are one cell.
+    left: of the table; indent: how far from there a row label starts, in
+    text heights."""
     by_cell = {}
     for p in row:
         by_cell.setdefault(spans[id(p)], []).append(p)
@@ -205,7 +220,8 @@ def _row_cells(r, row, is_header, spans, tall, size):
         # lines top to bottom, each left to right (a capital or a
         # superscript raises a piece's top a little)
         ps = [p for line in _lines(ps, size) for p in sorted(line, key=lambda p: p["left"])]
-        out.append(dict(row=r, col=col, col_span=span, row_span=max(tall.get(id(p), 1) for p in ps),
+        indent = round((min(p["left"] for p in ps) - left) / size, 1) if col == 1 else 0
+        out.append(dict(row=r, col=col, indent=indent, col_span=span, row_span=max(tall.get(id(p), 1) for p in ps),
                         role="header" if is_header else "body",
                         text=_join(p["text"] for p in ps),
                         **_looks(ps, size)))
@@ -347,7 +363,7 @@ def join_indent(cells):
                 or 2 * sum(is_value(c["text"]) for c in second) > len(second) and not labels_with_ages(second, cells)
                 or not any(c["col"] > 2 for c in cells)):
             return cells
-        cells = [dict(c, col=c["col"] - 1) if c["col"] > 1 else dict(c, col_span=max(1, c["col_span"] - 1))
+        cells = [dict(c, col=c["col"] - 1, indent=c.get("indent", 0) + (c["col"] == 2)) if c["col"] > 1 else dict(c, col_span=max(1, c["col_span"] - 1))
                  for c in cells]
 
 
@@ -385,12 +401,14 @@ def label_cells(cells):
             filled.setdefault(c["row"], set()).add(c["col"])
             if c["col"] == 2:
                 second[c["row"]] = c
-    last = ""
+    groups = row_groups(cells)
+    last, above = "", 0
     for r in sorted(filled):
         if labels.get(r):
-            last = labels[r] if len(filled[r]) > 1 else ""
+            last, above = labels[r] if len(filled[r]) > 1 else "", r
         elif last and len(filled[r]) >= 2:
             labels[r] = last
+            groups[r] = groups.get(above, "")
         elif len(filled[r]) >= 2 and r in second and not is_value(second[r]["text"]):
             labels[r] = second[r]["text"]
             second[r] = None    # the label itself has none
@@ -398,9 +416,43 @@ def label_cells(cells):
     for c in cells:
         c["header"] = "" if c["role"] == "note" else " / ".join(headings.get(c["col"], []))
         c["row_label"] = labels.get(c["row"], "") if c["role"] == "body" else ""
+        c["row_group"] = groups.get(c["row"], "")
     for c in of_itself:
         c["row_label"] = ""
     return cells
+
+
+# the level that others are compared with: its row is often empty
+# ("Never (ref)", "<40")
+REFERENCE_LEVEL = re.compile(r"^[^A-Za-z]*\d[^A-Za-z]*[a-z]?$|(?:^|[(\[,:]\s*)(?:ref|reference|referent|rc)\.?(?:\s(?:group|category|level))?[)\]]?\W{0,3}$", re.I)
+
+
+def row_groups(cells):
+    """{row: the names it stands under}, of the body rows of a table, joined
+    with " / ". A row label stands under the last one above it that starts
+    further left ("Sex" over the indented "Male" and "Female"), and under
+    the last title of a block: a row with nothing but a label, and no
+    indented row below it. The level that others are compared with
+    ("Never (ref)", "<40") is no title."""
+    labels = {}
+    filled = {c["row"] for c in cells if c["role"] == "body" and c["col"] > 1 and c["text"]}
+    for c in cells:
+        if c["role"] == "body" and c["col"] == 1 and c["text"]:
+            labels[c["row"]] = (c["text"], c.get("indent", 0))
+    order = sorted(labels)
+    out, over, title = {}, [], ""
+    for r, below in zip(order, order[1:] + [None]):
+        text, indent = labels[r]
+        opens = below is not None and labels[below][1] > indent + GROUP_INDENT
+        if r not in filled and not opens and not REFERENCE_LEVEL.search(text):
+            title, over = text, []
+            continue
+        while over and over[-1][1] >= indent - GROUP_INDENT:
+            over.pop()
+        out[r] = " / ".join([title] * bool(title) + [name for name, _ in over])
+        if opens:
+            over.append((text, indent))
+    return out
 
 
 def tagged_header(cells):
@@ -440,6 +492,43 @@ def tagged_header(cells):
     return label_cells(join_indent(name_row(cells)))
 
 
+def fitted_columns(cols, part):
+    """The columns cols of another part of the same table, moved to the
+    place of this one (a Grid, whose table may start further left or right on
+    its page), or None when they do not fit: a piece of this part lies
+    across the gap between two of them, at both of its ends."""
+    move = min(p["left"] for p in part.body) - cols[0][0]
+    cols = [(a + move, b + move) for a, b in cols]
+    edges = [float("-inf")]
+    for (_, end), (start, _) in zip(cols, cols[1:]):
+        free = [x for x in (start - 0.1 * part.size, end + 0.1 * part.size)
+                if not any(p["left"] < x < p["right"] for p in part.body)]
+        if not free:
+            return None
+        edges.append(free[0])
+    out = []
+    for col, low, high in zip(cols, edges, edges[1:] + [float("inf")]):
+        held = [p for p in part.body if p["left"] >= low and p["right"] <= high]
+        out.append((min(p["left"] for p in held), max(p["right"] for p in held)) if held else col)
+    return out
+
+
+def common_columns(parts):
+    """The parts of a table that goes on over several pages, with the same
+    columns: each page shows them anew, and two columns look like one where
+    a page has long texts in them. The parts with fewer columns are built
+    again with those of the part with the most, where they fit
+    (fitted_columns)."""
+    grids = [p for p in parts if isinstance(p, Grid) and p.cols]
+    most = max(grids, key=lambda p: len(p.cols), default=None)
+    out = []
+    for part in parts:
+        cols = (fitted_columns(most.cols, part)
+                if isinstance(part, Grid) and part.cols and len(part.cols) < len(most.cols) else None)
+        out.append(part.again(cols) if cols else part)
+    return out
+
+
 def continue_table(first, cells):
     """Cells of a later part of a table (a page with "Table 2
     (continued)") given the cells of its first part. If the later part
@@ -465,12 +554,11 @@ def continue_table(first, cells):
 
 
 def cell_units(cells):
-    """The texts a profile with `table_text: cells` matches in a table
-   , so that an item and its value
-    are seen together even when they sit in different cells: each header
-    row as one text (cells joined with " | "); each body cell as "row
-    label | column heading: text" (parts left out when empty); a
-    first-column cell only when the rest of its row is empty (a group
+    """The texts a profile with `table_text: cells` matches in a table, so
+    that an item and its value are seen together even when they sit in
+    different cells: each header row as one text (cells joined with
+    " | "); each body cell as "row label | column heading: text" (parts
+    left out when empty); a first-column cell only when the rest of its row is empty (a group
     row such as "Primary outcomes", or a table of one column), since
     otherwise it is the label of the other cells; each note. Dicts with
     text, row, col (0 for a header row) and role, in reading order."""

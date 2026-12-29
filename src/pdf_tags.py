@@ -6,6 +6,7 @@ import ctypes
 import re
 from collections import Counter
 from itertools import takewhile
+from statistics import median
 
 if __package__:
     from .pdf_lines import join_lines, turn_box
@@ -207,12 +208,14 @@ def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
             rows[renum[c["row"]]].append((n, c))
     head = _tagged_head(rows, texts, grid)
     place = _tagged_columns(rows, extent)
+    left, size = min((a for a, _ in extent.values()), default=0), median(ln.size for ln in lines) or 1
     out, single = [], set()     # single: the cells over one column, by the tags or on the page
     for r in rows:
         for n, c in rows[r]:
             col, span = place.get(n, (c["col"], c["col_span"]))
             out.append(dict(row=r, col=col, col_span=span, row_span=c["row_span"],
                             role="header" if r in head else "body",
+                            indent=round((extent[n][0] - left) / size, 1) if n in extent else 0,
                             text=join_lines(texts.get(n, []))))
             if 1 in (c["col_span"], span):
                 single.add(id(out[-1]))

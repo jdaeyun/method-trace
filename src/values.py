@@ -57,7 +57,7 @@ else:
 VALUE_COLUMNS = ["paper_id", "item", "relation", "value", "lower", "upper", "unit", "raw",
                  "source",
                  "page", "part", "section", "sentence_no", "start", "end", "sentence",
-                 "table", "table_caption", "row", "col", "row_label", "file_sha256",
+                 "table", "table_caption", "row", "col", "row_group", "row_label", "file_sha256",
                  "tool_version", "profile_version", "table_check"]
 
 MINUS = "\u2212"
@@ -352,7 +352,8 @@ def extract_values(items, tables, profile, meta=None):
                                           part="tables_figures", section=t["table"],
                                           table=t["table"], table_caption=t["caption"],
                                           row=c["row"], col=c["col"],
-                                          row_label=c["row_label"], table_check=t.get("check", "")))
+                                          row_group=c.get("row_group", ""), row_label=c["row_label"],
+                                          table_check=t.get("check", "")))
     return [{k: dict(r, **meta).get(k, "") for k in VALUE_COLUMNS} for r in rows]
 
 

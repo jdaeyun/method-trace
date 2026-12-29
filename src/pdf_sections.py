@@ -338,25 +338,27 @@ _YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
 LIST_ENTRIES = 5       # fewer entries than this: not a reference list
 ENTRY_LINES = 15       # an entry has at most this many lines
 YEARS_SHARE = 0.7      # the share of the entries that name a year
+EARLY_ENTRIES = 10     # the same for a list before a part of the body (hypotheses with citations)
+AFTER_LIST = 200       # lines between two entries, or a list and the next part (affiliations, a publisher's note)
 
 
-def reference_list_start(flat, after):
-    """The index of the first entry of a reference list without a heading
-    the reader knows (Wiley prints none; "Referencias"): entries numbered
-    1, 2, 3, ... of which most name a year, after the line `after`. A
-    number may be missing (a label lost by the reader). None if there is
-    no such list."""
+def reference_entries(flat, after, before=None, numbered_from=1, apart=ENTRY_LINES):
+    """The entries [(index, number), ...] of a reference list without a
+    heading the reader knows (Wiley prints none; "Referencias"): numbered
+    1, 2, 3, ... (or on from another number), of which most name a year,
+    between the lines `after` and `before`. A number may be missing (a label
+    lost by the reader). An empty list if there is no such list."""
     starts = [(k, int(next(filter(None, m.groups())))) for k, (_, line) in enumerate(flat)
-              if k > after for m in [_LIST_ENTRY.match(line)] if m]
+              if k > after and (before is None or k < before) for m in [_LIST_ENTRY.match(line)] if m]
     for first, (k, number) in enumerate(starts):
-        if number != 1:
+        if number != numbered_from:
             continue
-        chain = [(k, 1)]
+        chain = [(k, number)]
         for j, n in starts[first + 1:]:
-            if j - chain[-1][0] > 2 * ENTRY_LINES:
+            if j - chain[-1][0] > 2 * apart:
                 break
             step = n - chain[-1][1]
-            if step in (1, 2) and j - chain[-1][0] <= step * ENTRY_LINES:
+            if step in (1, 2) and j - chain[-1][0] <= step * (apart if len(chain) >= 3 else ENTRY_LINES):
                 chain.append((j, n))
         if len(chain) < LIST_ENTRIES:
             continue
@@ -364,8 +366,63 @@ def reference_list_start(flat, after):
         dated = sum(any(_YEAR.search(line) for _, line in flat[j:end])
                     for (j, _), end in zip(chain, ends))
         if dated >= YEARS_SHARE * len(chain):
-            return k
-    return None
+            return chain
+    return []
+
+
+def reference_list_start(flat, after, numbered_from=1):
+    """The index of the first entry of such a list, or None."""
+    entries = reference_entries(flat, after, numbered_from=numbered_from)
+    return entries[0][0] if entries else None
+
+
+def early_references(flat):
+    """The reference lists that are printed before a part of the body the
+    paper has not had: {index of the first line: (index of the heading of
+    that part, last number)}. Nature prints its Methods after the list; a
+    paper in two languages has a list after each text."""
+    out, after, seen = {}, 0, set()
+    for k, (_, line) in enumerate(flat):
+        part = common_part(line.strip())
+        if part not in BODY_PARTS:
+            continue
+        title = max((j for j in range(after, k) if REFERENCE_TITLES.match(unspace_heading(flat[j][1]))), default=after)
+        entries = reference_entries(flat, title, k, apart=AFTER_LIST) if part not in seen else []
+        seen.add(part)
+        if len(entries) >= (LIST_ENTRIES if title > after else EARLY_ENTRIES):
+            out[title if title > after else entries[0][0]] = (k, entries[-1][1])
+        after = k
+    return out
+
+
+SENTENCE_LINE = 25     # characters of a line that a sentence fills
+SMALL_PIECE = 12       # characters of a piece of small print; less is a sign of a formula
+
+
+def small_print_between(flat, styles):
+    """The pieces of small print that stand inside a sentence, as {first
+    line: line after the last one}. A footnote, the licence, a table's note
+    or the running head of a short paper stands at the foot of a column,
+    and the sentence above it goes on at the top of the next one. Known by
+    the lines around it: one in the size of the running text that does not
+    end a sentence, and one that starts a column with a small letter."""
+    out, k = {}, 1
+    while k < len(flat):
+        end = k
+        while end < len(flat) and in_small_print(styles[end]) and flat[end][0] == flat[k][0]:
+            end += 1
+        if end == k or end == len(flat):
+            k = end + 1
+            continue
+        (page, before), (next_page, after) = flat[k - 1], flat[end]
+        if (page == flat[k][0] and not in_small_print(styles[end]) and not styles[k - 1]["styled"]
+                and len(before) >= SENTENCE_LINE and len(after) >= SENTENCE_LINE
+                and not ENDS_SENTENCE.search(before) and after[:1].islower()
+                and (next_page != page or styles[end].get("above") is None)
+                and sum(len(line) for _, line in flat[k:end]) >= SMALL_PIECE):
+            out[k] = end
+        k = end
+    return out
 
 
 def back_matter_after_references(line):
@@ -432,11 +489,17 @@ _REFERENCE_PAGE = re.compile(r"^\[?\d{1,3}[.\])]\s*[A-Z]|\bdoi\b|PubMed|\bet al\
 
 
 def legend_pages(flat, floats):
-    """{page: label} of the pages with a figure and no entry of a
-    reference list: after the list, their text is the figure's legend."""
+    """{page: (label, page of the figure)} of the pages with a figure, or
+    after one, and no entry of a reference list: after the list, their text
+    is the legend of the figure."""
     figures = {f["page"]: f["label"] for f in floats if f["kind"] == "figure" and f["label"]}
-    listed = Counter(page for page, line in flat if page in figures and _REFERENCE_PAGE.search(line))
-    return {page: label for page, label in figures.items() if listed[page] < 3}
+    listed = Counter(page for page, line in flat if _REFERENCE_PAGE.search(line))
+    out, last = {}, None
+    for page in sorted({page for page, _ in flat} | set(figures)):
+        last = page if page in figures else last
+        if last is not None and listed[page] < 3:
+            out[page] = (figures[last], last)
+    return out
 
 
 # A part name after a number that does not fit the count ("7. Discussion"),
@@ -567,7 +630,14 @@ class SectionReader:
         self.run_in_keys = [st["key"] for st in flat_styles if st.get("run_in") and st["styled"]]
         self.top_look = top_level_look(flat, flat_styles, self.part_lines)
         self.last_body, self.last_refs = last_headings(flat)
+        self.early_refs = early_references(flat)
+        self.small_pieces = small_print_between(flat, flat_styles)
+        self.held = None            # the sentence that such a piece interrupts, with its part and section
+        self.early_end = None       # the heading that ends such a list, and what goes on after it
         self.unheaded_refs = reference_list_start(flat, self.last_body)
+        for _, number in self.early_refs.values():
+            if self.unheaded_refs is None:      # the list after the Methods goes on counting
+                self.unheaded_refs = reference_list_start(flat, self.last_body, number + 1)
         if self.unheaded_refs is not None and (
                 self.unheaded_refs < self.last_refs           # the heading of the list comes later
                 or (flat[self.unheaded_refs][0] == 1 and n_pages > 1)):   # so does the text
@@ -583,6 +653,7 @@ class SectionReader:
         self.block = None           # page 1 before any part: (letter size, running-text size) of the buffer
         self.in_references = self.after_references = False
         self.refs_page = None       # the page where the reference list started
+        self.legend_page = 0        # the page of the figure whose legend was read last, after that list
         self.top = None             # number of the last numbered top-level section
         self.list_top = None        # number of the last item of a numbered list of subsections
         self.opener = None          # how the heading of the introduction is set
@@ -606,7 +677,26 @@ class SectionReader:
 
     def read_line(self, i):
         page, line = self.flat[i]
+        if self.held and i == self.held[0]:
+            self.flush()
+            _, self.part, self.section, self.buffer, self.marks, self.buffer_marker = self.held
+            self.held = self.aside = None
+        if i in self.small_pieces and self.buffer and not (page == 1 and self.part == "unknown"):
+            self.held = (self.small_pieces[i], self.part, self.section, self.buffer, self.marks, self.buffer_marker)
+            self.buffer, self.marks = "", []
         alone = False       # a line set like a heading that is none: a row of its own
+        if self.early_end and i == self.early_end[0]:
+            self.flush()
+            self.in_references = False
+            _, self.part, self.section = self.early_end
+            self.early_end = self.refs_page = None
+        if i in self.early_refs:
+            self.early_end = (self.early_refs[i][0], self.part, self.section)
+            self.start_references(page, line)
+            if REFERENCE_TITLES.match(unspace_heading(line)):
+                self.buffer, self.marks = "", []
+                self.add_heading(page)
+            return
         if self.in_references:
             if self.leaves_references(i):
                 return
@@ -619,7 +709,7 @@ class SectionReader:
             # a reference list without a heading we know
             self.resume = None
             return self.start_references(page, line)
-        else:
+        elif not self.held or self.statement_in_small_print(i):
             done, alone = self.read_heading(i)
             if done:
                 return
@@ -692,6 +782,20 @@ class SectionReader:
         self.in_references, self.part, self.section = True, "references", "References"
         self.buffer, self.marks = line, [(0, page)]
 
+    def statement_in_small_print(self, i):
+        """Whether line i of a piece of small print inside a sentence is the
+        heading of a statement ("Funding"). Not after the name of a part of
+        the body, or after more such names under it: "Limitations" /
+        "Conflicts of interest" / "Funding" are the words of a chart or a
+        checklist."""
+        def named(k):
+            return common_part(self.flat[k][1].rstrip(".:\u2014 "))
+        if named(i) != "back_matter":
+            return False
+        while i > 0 and named(i) == "back_matter":
+            i -= 1
+        return named(i) not in BODY_PARTS
+
     def leaves_references(self, i):
         """A line after the heading of the references: whether it starts
         another part and is dealt with. Else it is an entry, or the text of a
@@ -719,10 +823,11 @@ class SectionReader:
             return True
         if self.refs_page is None:
             self.refs_page = page
-        if page in self.legends and page > self.refs_page and self.part != "tables_figures":
+        label, shown_on = self.legends.get(page, ("", 0))
+        if shown_on > self.refs_page and (self.part != "tables_figures" or self.legend_page < shown_on):
             # the legend under a figure printed after the reference list
             self.flush()
-            self.part, self.section = "tables_figures", self.legends[page]
+            self.part, self.section, self.legend_page = "tables_figures", label, shown_on
         elif CAPTION.match(line):
             # Tables and figures printed after the reference list
             self.flush()

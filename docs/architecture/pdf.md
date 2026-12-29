@@ -251,12 +251,30 @@ unknown before the first heading that sets a part (see `section_part`):
   starts an entry ("1.", "Li YT, Chang WH.").
 - A reference list without a heading the reader knows (Wiley prints
   none; "Referencias"; a sign before the word) starts at its first entry
-  (`reference_list_start`): after the last common heading of a body
+  (`reference_entries`): after the last common heading of a body
   part, at least `LIST_ENTRIES` (5) entries numbered 1, 2, 3, ... ("[1]",
   "(1)", "1."; one number at a time may be missing), at most
   `ENTRY_LINES` (15) lines each, of which `YEARS_SHARE` (70%) name a
   year. Not if a heading of the list comes later, nor on page 1 of a
   longer PDF (a letter may print its references there and go on).
+- A reference list may stand before a part of the body (`early_references`):
+  journals of the Nature family print the Methods after it, and a paper in
+  two languages has a list after each text. Such a list, with its heading or
+  with at least `EARLY_ENTRIES` (10) numbered entries (five may be statements
+  with citations), ends at the heading of a part that the paper has not had.
+  The part before it goes on after that heading, and a second list, which
+  goes on counting (the references of the Methods), is a reference list too.
+  A note of the publisher may stand between its entries (`AFTER_LIST`).
+- Small print inside a sentence (`small_print_between`): a footnote, the
+  licence, a table's note or a running head at the foot of a column, when the
+  line above it does not end a sentence and the one that starts the next
+  column goes on with a small letter. The sentence is held and goes on after
+  the small print, which gets rows of its own. In it only the names of the back
+  matter are headings (`statement_in_small_print`), and not
+  those that follow "Limitations" or another name of a part of the body: these
+  are the words of a chart or a checklist. Not a piece of less than `SMALL_PIECE` letters (part of
+  a formula), nor before the first part on page 1. Footnotes with a mark
+  ("1", "*") need no rule of their own: they are such small print.
 - "Open access" on page 1 (`OPEN_ACCESS`) is a label. Before any part, or
   in the abstract before its keywords, it changes nothing. In a body part it stands over the
   column beside the text (editors, citation, licence; Frontiers): that
@@ -346,7 +364,10 @@ unknown before the first heading that sets a part (see `section_part`):
   when the legend stopped within a sentence and the running text before
   did not, or when the next panel starts there. Tried and left out: set
   phrases of legends that are left in the running text (few, and running
-  text has those with stars too), and the mark "(continued)".
+  text has those with stars too), and the mark "(continued)". A figure that has its
+  page to itself (`lone_legend`, manuscripts with their figures at the end):
+  all lines under the caption are its legend, in whatever letters, when they
+  follow closely (`LONE_GAP`) down to the last line but for running heads.
   Table = lines after a table caption in reading order
   until the running text resumes (two prose lines, a prose line that
   ends a sentence, "...:" + prose), a common heading of running-text
@@ -418,7 +439,9 @@ unknown before the first heading that sets a part (see `section_part`):
   `AROUND_DRAWING` (3) of their heights outside it, the names of axes and
   panels (`letters_around`; not a common heading; only for a drawing with
   text inside: with the others, such as pictures and logos, headings
-  were lost). Blocks (cells): a gap > 1 height and > 2.5 x the
+  were lost). The letters of panels ("A", "(b)", "C D") and the length of a
+  scale bar ("50 μm") are taken in any size and around any drawing, also a
+  photograph (`PICTURE_MARK`). Blocks (cells): a gap > 1 height and > 2.5 x the
   line's smallest space, or > 3 heights (justified text is one
   block). Running headers are never taken, nor is a whole number alone on
   one of the first or last 3 lines of the page (the page number); inside
@@ -701,7 +724,10 @@ unknown before the first heading that sets a part (see `section_part`):
   `LOWER_HEADINGS`), a heading in it with a name we do not know ("Related
   towns") starts a part of its own ("other") and does not stay in the
   part before. A paper with fewer than three part headings in one style
-  shows its look with two (`LEVEL_PARTS`).
+  shows its look with two (`LEVEL_PARTS`). Run-in headings in the body
+  ("Sample. We asked ...") count as subheadings too, unless a heading we do
+  not know stands under Methods, Results or Discussion in the look of the
+  parts: then that look does not tell the levels apart.
 - Part headings with a colon on lines of their own ("Results:",
   `drop_colons`), only if no part heading of the paper goes without and
   they stand on more than one page (else they are the labels of an
@@ -1046,8 +1072,8 @@ about as many papers better as worse).
   text goes on after it. "Keywords: ..." among them starts the keywords
   (`KEYWORDS_LINE`), and a list of abbreviations on page 1 ends where the
   running text goes on.
-- Pages with a figure and no reference after the reference list
-  (`legend_pages`): their text is the figure's legend.
+- Pages with a figure and no reference after the reference list, and such
+  pages after one (`legend_pages`): their text is the figure's legend.
 - The end of the abstract (`end_abstract`): when no heading after it has
   a known name, the abstract would go on into the paper. It ends at the
   first heading after its keywords, or, when it reaches a third page

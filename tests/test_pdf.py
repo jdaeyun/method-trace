@@ -3026,5 +3026,259 @@ check("... also over a line in several fonts", _got == 2, _got)
 _got = spaced_heading(*spaced(("a. visits to the hall", *_two[0][1:]), _two[1], *_roman), 0)
 check("a heading over two lines may start with a small letter", _got == 2, _got)
 
+# Run-in headings ("Sample. We asked ...") show that the large headings are the parts
+from pdf_headings import part_heading_lines, top_level_look  # noqa: E402
+
+_LARGE, _SMALL, _PLAIN = ("Bold", 14.0), ("Bold", 10.0), ("Roman", 10.0)
+
+
+def _levels(*lines):
+    """top_level_look of lines: (text, "large" / "small" / "run-in" / ""), three to a page."""
+    flat, styles = [], []
+    for text, kind in lines:
+        flat.append((1 + len(flat) // 3, text))
+        key = {"large": _LARGE, "small": _SMALL}.get(kind, _PLAIN)
+        styles.append(dict(key=key, size=key[1], body=10.0, styled=kind in ("large", "small"), firm=True, room=200, lead=None,
+                           run_in=kind == "run-in"))
+    return top_level_look(flat, styles, part_heading_lines(flat, styles))
+
+
+_line = ("People were asked about the library.", "")
+_runs = [("Guests. We asked all of them.", "run-in"), ("Halls. We saw four.", "run-in"), ("Trees. We counted them.", "run-in")]
+_paper = lambda runs, *more: [("Introduction", "large"), _line, _line, ("Methods", "large"), *runs, *more, ("Results", "large"), _line, _line,  # noqa: E731
+                              ("Discussion", "large"), _line, _line]
+check("three run-in headings are a lower level", _levels(*_paper(_runs)) == (_LARGE, False), _levels(*_paper(_runs)))
+check("... two are not enough", _levels(*_paper(_runs[:2] + [_line])) is None)
+check("... and smaller headings count with them",
+      _levels(*_paper(_runs[:2] + [("Trees of the town", "small"), _line])) == (_LARGE, False))
+check("... but not one with the name of a part", _levels(*_paper(_runs[:2] + [("Results.", "run-in")])) is None)
+_got = _levels(*_paper([_line] * 3)[:-2], *_runs)
+check("... also under Discussion", _got == (_LARGE, False), _got)
+_got = _levels(*_paper([_line] * 3)[:-2], *[("Funding", "large"), *_runs])
+check("... nor what is under another heading than those of the body", _got is None, _got)
+_got = _levels(*_paper(_runs + [("Paths of the guests", "large"), _line]))
+check("... nor when a heading in the look of the parts stands under Methods", _got is None, _got)
+_got = _levels(("Introduction", "large"), _line, ("Halls of the past", "large"), _line, *_paper(_runs)[3:])
+check("... under Introduction it may be a part", _got == (_LARGE, False), _got)
+_got = _levels(("Introduction", "large"), _line, _line, ("Halls of the past", "large"), _line, _line, *_paper(_runs)[3:])
+check("... also in the middle of a page", _got == (_LARGE, False), _got)
+_got = _levels(*_paper(_runs + [("Halls", "large"), _line]))
+check("... under Methods, one word may be a label", _got == (_LARGE, False), _got)
+
+
+def _run_ins(*names):
+    """Paragraphs with a run-in heading in bold letters on their first line."""
+    out = []
+    for k, name in enumerate(names):
+        out += [("text", 72, 740 - 42 * k, 10, name, "bold"), ("text", 120, 740 - 42 * k, 10, "We asked the people of the town and wrote it down in")]
+        out += [("text", 72, 726 - 42 * k, 10, "a book, and later we counted the pages of the book again.")]
+    return out
+
+
+_starts = [page(("A made-up title", 16), _text, ("Introduction", 12, "bold"), _text),
+           page(_text, ("Halls of the past", 14, "bold"), _text), page(("Methods", 14, "bold"), y=770)]
+_ends = page(("Results", 14, "bold"), _text, ("Discussion", 14, "bold"), _text)
+for _names, _want in ((("Guests.", "Halls.", "Trees."), "other"), (("Guests.", "Halls."), "introduction")):
+    _rows = read(*_starts[:2], _starts[2] + _run_ins(*_names), _ends)
+    _got = parts(_rows).get("Halls of the past")
+    check(f"a heading we do not know, in a paper with {len(_names)} run-in headings", _got == _want, parts(_rows))
+
+# A reference list before the Methods (Nature), or after the first of two texts
+from pdf_sections import early_references, legend_pages, reference_entries, small_print_between  # noqa: E402
+
+
+def _entry(k):
+    return f"{k}. Doe, A. & Roe, B. Made-up J. {k}, 12 ({1980 + k})."
+
+
+_lines = lambda *lines: [(1, text) for text in lines]  # noqa: E731
+_list = [_entry(k) for k in range(1, 13)]
+_flat = _lines("Introduction", "Text.", *_list, "Methods", "Text.")
+check("a list without a heading before a part of the body", early_references(_flat) == {2: (14, 12)}, early_references(_flat))
+_flat = _lines("Introduction", "Text.", *_list, *["A line of the publisher."] * 35, _entry(13), "Methods", "Text.")
+check("... to its last entry, also after a note of the publisher", early_references(_flat) == {2: (50, 13)}, early_references(_flat))
+_flat = _lines("Introduction", "Text.", "References", *_list[:5], "Methods", "Text.")
+check("... with its heading, five entries are enough", early_references(_flat) == {2: (8, 5)}, early_references(_flat))
+_flat = _lines("Introduction", "Text.", *_list[:9], "Methods", "Text.")
+check("... without one, nine are not (statements with citations)", early_references(_flat) == {}, early_references(_flat))
+_flat = _lines("Methods", "Text.", "Introduction", "Text.", *_list, "Methods", "Text.")
+check("... nor a list before a part that the paper has had", early_references(_flat) == {}, early_references(_flat))
+_flat = _lines("Introduction", "Text.", *_list, "Funding", "Text.")
+check("... nor one before the back matter", early_references(_flat) == {}, early_references(_flat))
+_flat = _lines(*_list, *["A line of the publisher."] * 35, *[_entry(k) for k in range(13, 16)])
+check("entries of a list may be further apart when asked for",
+      [len(reference_entries(_flat, -1, apart=n)) for n in (15, 40)] == [12, 15],
+      [len(reference_entries(_flat, -1, apart=n)) for n in (15, 40)])
+_flat = _lines(*_list[:2], *["A line of the publisher."] * 35, *_list[2:])
+check("... once three of them stand together", reference_entries(_flat, -1, apart=40) == [], reference_entries(_flat, -1, apart=40))
+_flat = _lines(*[_entry(k) for k in range(13, 20)])
+check("a list that goes on counting", (reference_entries(_flat, -1), len(reference_entries(_flat, -1, numbered_from=13))) == ([], 7),
+      reference_entries(_flat, -1, numbered_from=13))
+check("... only up to the line asked for", reference_entries(_flat, -1, before=4, numbered_from=13) == [], reference_entries(_flat, -1, 4, 13))
+
+_guests = (["The keepers were asked in the spring about the visitors, and the", "answers were written down."], 10)
+_early = [page(("Introduction", 12, "bold"), _text), page((_list, 8), y=760), page(("Methods", 12, "bold"), _guests),
+          page(("Discussion", 12, "bold"), _text), page(([_entry(k) for k in range(13, 20)], 8))]
+_part_of = lambda rows, words: [r["part"] for r in rows if words in r["sentence"]]  # noqa: E731
+_rows = read(*_early)
+check("such a list is references, and the Methods after it are methods",
+      set(_part_of(_rows, "Made-up J. 5,") + _part_of(_rows, "Made-up J. 15,")) == {"references"}
+      and _part_of(_rows, "The keepers") == ["methods"], [(r["part"], r["sentence"][:40]) for r in _rows])
+_rows = read(_early[0], page(("References", 12, "bold"), (_list[:6], 8)), *_early[2:4])
+check("... also with a heading", _part_of(_rows, "Made-up J. 5,") == ["references"] and _part_of(_rows, "The keepers") == ["methods"]
+      and [r["is_heading"] for r in _rows if r["sentence"] == "References"] == [True], [(r["part"], r["sentence"][:40]) for r in _rows])
+
+# Small print inside a sentence
+_FULL, _LITTLE = dict(size=10.0, body=10.0, styled=False), dict(size=8.0, body=10.0, styled=False)
+_top = dict(_FULL, above=None)
+_before, _after = "The keepers were asked about the visitors who", "came to the library after the fair in the town."
+
+
+def _between(first=(1, _before, _FULL), pieces=((1, "1 The library of the old town.", _LITTLE),), last=(1, _after, _top)):
+    rows = [first, *pieces, last]
+    return small_print_between([(p, t) for p, t, _ in rows], [st for _, _, st in rows])
+
+
+check("a footnote inside a sentence", _between() == {1: 2}, _between())
+_got = _between(pieces=((1, "1 The library of", _LITTLE), (1, "the old town.", _LITTLE)), last=(2, _after, _top))
+check("... of two lines, before the next page", _got == {1: 3}, _got)
+_got = _between(last=(2, _after, dict(_FULL, above=3.0)))
+check("... which may have a running head", _got == {1: 2}, _got)
+for _name, _changed in (
+        ("that goes on over the page", dict(pieces=((1, "1 The library of the old town", _LITTLE), (2, "and of the new one, closed on Sundays.", _LITTLE)),
+                                            last=(2, _after, _top))),
+        ("on the next page only", dict(pieces=((2, "1 The library of the old town.", _LITTLE),), last=(2, _after, _top))),
+        ("after a heading", dict(first=(1, _before, dict(_FULL, styled=True)))),
+        ("after a short line", dict(first=(1, "asked about", _FULL))),
+        ("before a short line", dict(last=(1, "came to the fair.", _top))),
+        ("after a sentence that ended", dict(first=(1, "The keepers were asked about the visitors.", _FULL))),
+        ("before a capital letter", dict(last=(1, "They came to the library after the fair.", _top))),
+        ("in the middle of a column", dict(last=(1, _after, dict(_FULL, above=3.0)))),
+        ("of a few letters (a formula)", dict(pieces=((1, "i = 1", _LITTLE),)))):
+    check(f"... not {_name}", _between(**_changed) == {}, _between(**_changed))
+_got = small_print_between([(1, _before), (1, "1 The library of the old town.")], [_FULL, _LITTLE])
+check("... nor at the end of the paper", _got == {}, _got)
+
+_foot = [("text", 72, 60, 7, "1 The library of the old town, closed on Sundays.")]
+_rows = read(page(("Introduction", 12, "bold"), _text), page(("Methods", 12, "bold"), _guests, ([_before], 10)) + _foot,
+             page(([_after], 10), _text))
+_got = [r["sentence"] for r in _rows if "asked about" in r["sentence"] or "closed on" in r["sentence"]]
+check("in a paper the sentence is whole, and the footnote is after or before it",
+      sorted(_got) == ["1 The library of the old town, closed on Sundays.", _before + " " + _after], _got)
+_rows = read(page(("Introduction", 12, "bold"), _text), page(("Methods", 12, "bold"), _guests, ([_before], 10))
+             + [("text", 72, 60, 7, "Funding: The study was paid for by the town.")], page(([_after], 10), _text))
+_got = [(r["part"], r["sentence"]) for r in _rows if "asked about" in r["sentence"] or "paid for" in r["sentence"]]
+check("... a statement there keeps its part, and the sentence its own",
+      sorted(p for p, _ in _got) == ["back_matter", "methods"] and ("methods", _before + " " + _after) in _got, _got)
+
+# Pages after a figure whose legend goes on
+_floats = [dict(kind="figure", page=3, label="Figure 1"), dict(kind="table", page=5, label="Table 1"), dict(kind="figure", page=6, label=None)]
+_flat = [(1, "Text."), (2, "Text."), (3, "Text."), (4, "Text."), (5, "Text."), (6, "Text.")]
+_got = legend_pages(_flat, _floats)
+check("the pages of a figure and after it", _got == {k: ("Figure 1", 3) for k in (3, 4, 5, 6)}, _got)
+_got = legend_pages(_flat + [(4, _entry(k)) for k in (1, 2, 3)], _floats)
+check("... but not one with entries of a reference list", _got == {k: ("Figure 1", 3) for k in (3, 5, 6)}, _got)
+_got = legend_pages(_flat, _floats + [dict(kind="figure", page=5, label="Figure 2")])
+check("... each of the last figure", _got == {3: ("Figure 1", 3), 4: ("Figure 1", 3), 5: ("Figure 2", 5), 6: ("Figure 2", 5)}, _got)
+
+# The legend of a figure that has its page to itself
+from pdf_captions import lone_legend  # noqa: E402
+
+_page = [at("Figure 1. The town in spring.", 700, 10.0), at("The oaks were counted by two of us.", 688, 12.0),
+         at("Elms were not.", 674, 12.0), at("Doe et al. Page 4", 30, 8.0)]
+
+
+def _lone(lines, k=0, end=1):
+    return lone_legend(lines, k, end, _heads)
+
+
+check("all lines under the caption are its legend, in other letters too", _lone(_page) == 3, _lone(_page))
+_got = _lone([_words] + _page, 1, 2)
+check("... not when there is text over it", _got == 2, _got)
+check("... with a running head over it", _lone([_page[3]] + _page, 1, 2) == 4, _lone([_page[3]] + _page, 1, 2))
+_got = _lone(_page[:2] + [at("Elms were not.", 640, 12.0)])
+check("... nor when a line stands further below", _got == 1, _got)
+_got = _lone(_page[:2] + [at("Figure 2. The town in autumn.", 674, 12.0)])
+check("... nor with another caption", _got == 1, _got)
+_got = _lone(_page[:2] + [at("Elms were not.", 740, 12.0)])
+check("... nor when the next line stands above", _got == 1, _got)
+_got = _lone(_page[:1] + [at("The oaks were counted", 688, 12.0), at("by two", 688, 12.0, x=190), at("of us.", 674, 12.0)])
+check("... with a line in two pieces", _got == 4, _got)
+check("a page of running heads only", lone_legend(_page[3:], 0, 1, _heads) == 1)
+
+# Letters of panels and scale bars beside a photograph (no text inside)
+for _mark, _size in (("B", 7), ("(b)", 10), ("C D", 12), ("A.", 10), ("50 nm", 10), ("0.5 mm", 7)):
+    _got = _around(("text", 82, 610, _size, _mark), inside=())
+    check(f"the letter of a panel or a scale bar beside a photograph: {_mark}", _got == ["tables_figures"], _got)
+for _other in ("Oak", "b", "50", "50 mmol", "A and B"):
+    _got = _around(("text", 82, 610, 7, _other), inside=())
+    check(f"... but not {_other}", _got != ["tables_figures"], _got)
+_got = _around(("text", 82, 700, 10, "B"), inside=())
+check("... nor far from it", _got != ["tables_figures"], _got)
+_got = _around(("text", 82, 610, 10, "B"))
+check("... and in the size of the text beside a drawing with text", _got == ["tables_figures"], _got)
+
+# ... more cases of the rules above, in whole papers
+_start = page(("Introduction", 12, "bold"), _text)
+_said = lambda rows, *words: [(r["part"], r["sentence"]) for r in rows if any(w in r["sentence"] for w in words)]  # noqa: E731
+_small_foot = lambda *lines: [("text", 72, 60 - 10 * k, 7, *line) for k, line in enumerate(lines)]  # noqa: E731
+_whole = _before + " " + _after
+
+_rows = read(_start, page(("Methods", 12, "bold"), _guests, ([_before], 10)) + _small_foot(("Halls and trees", "bold"), ("The library of the old town.",)),
+             page(([_after], 10), _text))
+_got = [(r["part"], r["sentence"]) for r in _rows if r["is_heading"]]
+check("a bold line in small print inside a sentence is no heading", _got == [("introduction", "Introduction"), ("methods", "Methods")], _got)
+check("... and the sentence is whole", ("methods", _whole) in _said(_rows, "asked about"), _said(_rows, "asked about"))
+_rows = read(_start, page(("Methods", 12, "bold"), _guests, ([_before], 10)) + _small_foot(("Funding", "bold"), ("The study was paid for by the town.",)),
+             page(([_after], 10), _text))
+_got = _said(_rows, "asked about", "paid for")
+check("... but Funding is one there", sorted(_got) == [("back_matter", "The study was paid for by the town."), ("methods", _whole)], _got)
+_rows = read(_start, page(_text), page(("Methods", 12, "bold"), _guests, ([_before], 10)) + _small_foot(("Discussion",), ("Limitations",), ("Conflicts of interest",), ("Funding",), ("reports with this item",)),
+             page(([_after], 10), _text), page(("Results", 12, "bold"), _text))
+_got = [p for p, _ in _said(_rows, "Funding", "reports with", "asked about")]
+check("... not among the names of parts in a chart", set(_got) == {"methods"}, _said(_rows, "Funding", "reports with", "asked about"))
+_note = "Correspondence to: J. Doe, The Library, Old Town (doe@example.org)."
+_rows = read(page(("Introduction", 12, "bold"), _guests, ([_before], 10)) + _small_foot((_note,)),
+             page(([_after[:-1] + ", and", "they asked for longer hours in the evening."], 10), _text), page(_text, _text))
+_got = _said(_rows, "asked about", "longer hours")
+check("a note of the first page ends where the sentence goes on",
+      _got == [("introduction", _whole[:-1] + ", and they asked for longer hours in the evening.")], _got)
+_rows = read(page(("A made-up title", 16), _guests, (["Most of them were happy to answer, and some asked for more."], 10), ([_before], 10))
+             + _small_foot(("1 The library of the old town, closed on Sundays.",)),
+             page(([_after, "All of this took place in one year, before the new hall was opened."], 10)), page(("Methods", 12, "bold"), _text))
+_got = [p for p, _ in _said(_rows, "in the spring", "happy to answer", "took place")]
+check("on the title page, text before any part does not become an abstract by it", _got == ["introduction"] * 3, _said(_rows, "e"))
+_cut = ["6. Doe, A. & Roe, B. The people of the town and the", "library of the old town. Made-up J. 6, 12 (1986)."]
+_rows = read(_start, page((["12 The Library of the Old Town, printed in 2024"], 6), y=60) + page(("References", 12, "bold"), (_list[:5], 10), ([_cut[0]], 10)),
+             page(([_cut[1]], 10), (_list[6:], 10)))
+_got = _said(_rows, "The people of the town and")
+check("... and a reference is whole too", _got == [("references", "Doe, A. & Roe, B. The people of the town and the library of the old town.")], _got)
+
+_late = [_entry(13), _entry(14)]
+_rows = read(_early[0], page((_list, 8), y=760) + page(("Publisher's note", 8, "bold"), (["The library is neutral on maps of the town."], 8), y=500),
+             _early[2], page(("Funding", 12, "bold"), (["The study was paid for by the town."], 10), (_late, 8)))
+_got = _said(_rows, "Made-up J. 13,", "Made-up J. 14,", "paid for")
+check("two entries after the statements belong to the early list", [p for p, _ in _got] == ["back_matter", "references", "references"], _got)
+_photo = [("rect", 100, 400, 200, 100)] + page((["Figure 1. The town in spring."], 10), y=380)
+_rows = read(*_early[:2], page(("Methods", 12, "bold"), _guests) + _photo, _early[3], page(("References", 12, "bold"), (_late, 8)))
+_got = _said(_rows, "Made-up J. 13,", "Made-up J. 14,")
+check("a figure between two reference lists does not end the second", [p for p, _ in _got] == ["references"] * 2, _got)
+
+_plates = [page((["The oaks were counted by two of us, in the spring and in the", "summer of the same year."], 10)) + [("rect", 72, 400, 300, 200)]
+           + page((["Figure 1. The town in spring."], 10), y=380),
+           page((["The elms were counted later."], 10)) + [("rect", 72, 400, 300, 200)] + page((["Figure 2. The town in autumn."], 10), y=380)]
+_rows = read(_start, page(("References", 12, "bold"), (_list, 8)), *_plates)
+_got = [(r["part"], r["section"], r["sentence"]) for r in _rows if "counted" in r["sentence"]]
+check("text over the figures after the reference list: whole, each with its figure",
+      _got == [("tables_figures", "Figure 1. The town in spring.", "The oaks were counted by two of us, in the spring and in the summer of the same year."),
+               ("tables_figures", "Figure 2. The town in autumn.", "The elms were counted later.")], _got)
+
+_first = at("The oaks were counted, with 10", 688, 10.0)
+_got = _lone(_page[:1] + [_first, at("2", 696, 6.0, x=_first.right + 1), at("trees in each of the streets.", 688, 10.0, x=_first.right + 7),
+             at("Elms were not.", 676, 10.0)])
+check("a raised number does not end the legend of a figure alone on its page", _got == 5, _got)
+_got = _lone(_page[:3] + [at("Doe et al. Page 4", 662, 12.0)])
+check("... and a running head close under it is not in it", _got == 3, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

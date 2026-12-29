@@ -31,7 +31,7 @@ from itertools import groupby
 
 if __package__:
     from .pdf_captions import (
-        caption_end, caption_label, CAPTION_START, caption_to_rule, is_caption)
+        caption_end, caption_label, CAPTION_START, caption_to_rule, is_caption, lone_legend)
     from .pdf_doc import page_objects
     from .pdf_lines import (
         apart, char_font, FILL_WHITE, GAP, heading_over_text, inside, is_prose,
@@ -43,7 +43,8 @@ if __package__:
     from .table_grid import build
     from .table_rows import FULL_RULE
 else:
-    from pdf_captions import caption_end, caption_label, CAPTION_START, caption_to_rule, is_caption
+    from pdf_captions import (
+        caption_end, caption_label, CAPTION_START, caption_to_rule, is_caption, lone_legend)
     from pdf_doc import page_objects
     from pdf_lines import (
         apart, char_font, FILL_WHITE, GAP, heading_over_text, inside, is_prose,
@@ -62,6 +63,9 @@ BOX_START = re.compile(r"^(Box|BOX)\s*\d+\b")
 TABLE_GAP = 0.6     # inside a table, a gap wider than this many heights splits cells
 TEXT_BOX_LINES = 3  # a drawing with this many lines of running text is a text box
 MIN_DRAWING = 30    # points: smaller drawings (icons, rules) are not figures
+# "A", "(b)", "C D" and "50 \u03bcm" beside a photograph
+PICTURE_MARK = re.compile(r"\(?[A-Z]['\u2019]?[).]?(?: \(?[A-Z]['\u2019]?[).]?)*|\([a-z]\)(?: \([a-z]\))*"
+                          r"|\d+(?:\.\d+)? ?(?:[\u00b5\u03bcn]m|mm|cm)")
 AROUND_DRAWING = 3  # small letters at most this many of their heights outside a drawing belong to it
 PAGE_SHARE = 0.8    # a drawing that covers this share of the page is a background
 
@@ -932,6 +936,8 @@ class FloatFinder:
 
     def end_of_caption(self, k, kind):
         end = caption_end(self.up, k, self.body)
+        if kind == "figure":
+            return lone_legend(self.up, k, end, self.repeated)
         if kind == "table":
             angle = self.up[k].angle
             rules = self.sheet.drawn[0]
@@ -1069,7 +1075,7 @@ class FloatFinder:
             within = [k for k, ln in enumerate(self.lines)
                       if k not in self.taken and not self.repeated(ln.text) and inside(ln, box)]
             texts = [ln.text for ln in self.pick(within)]
-            if (not within or sum(is_prose(ln, self.body) for ln in self.pick(within)) >= TEXT_BOX_LINES
+            if (sum(is_prose(ln, self.body) for ln in self.pick(within)) >= TEXT_BOX_LINES
                     or any(BOX_START.match(text) for text in texts)):
                 continue
             centre = (box[1] + box[3]) / 2
@@ -1080,14 +1086,17 @@ class FloatFinder:
 
     def letters_around(self, box, within):
         """The names of axes and panels just outside a drawing: short lines
-        smaller than the running text, no common heading. Only for a drawing
-        with text inside: a drawing without any is also a picture or a logo."""
+        smaller than the running text, no common heading. A drawing without
+        any text inside may be a photograph, but also a logo: only the letters
+        of its panels and the length of a scale bar (PICTURE_MARK), which are
+        taken in any size."""
         def near(ln):
             room = AROUND_DRAWING * ln.size
             return (box[0] - room <= (ln.left + ln.right) / 2 <= box[2] + room
                     and box[1] - room <= (ln.bottom + ln.top) / 2 <= box[3] + room)
         return [k for k, ln in enumerate(self.lines)
-                if ln.size < PROSE_SIZE * self.body and len(ln.text) < PROSE_LENGTH and near(ln)
+                if (PICTURE_MARK.fullmatch(ln.text)
+                    or within and ln.size < PROSE_SIZE * self.body and len(ln.text) < PROSE_LENGTH) and near(ln)
                 and k not in self.taken and k not in within and not self.repeated(ln.text)
                 and not self.is_heading_text(ln.text)]
 

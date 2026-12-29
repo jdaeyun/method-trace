@@ -53,7 +53,7 @@ computer avoids the second question.
 | `sections` | in the order of the text: `part`, `heading` (empty if there is none), `sentences` |
 | `sections[].sentences` | `id` (`s1`, `s2` ... through the whole paper), `page` (null for XML), `text` |
 | `tables` | `id` (`t1` ...), `label`, `page`, `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `cells` |
-| `tables[].cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_label`, `text` |
+| `tables[].cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_group` (the names the row stands under: "Sex" for "Male"), `row_label`, `text` |
 | `figures` | `id` (`f1` ...), `label`, `page`, `caption` |
 | `references` | the entries of the reference list as text |
 

@@ -150,7 +150,7 @@ the corpus scripts write store such text as text, not as a formula.
   that read values from tables, e.g. I² in a meta-analysis or the
   protocol table of a target trial emulation) writes tables.csv: one
   row per cell (run.TABLE_COLUMNS: table label, page, row, col, spans,
-  role header / body / note, column heading, row label, text, caption,
+  role header / body / note, column heading, row group, row label, text, caption,
   file_sha256, tool_version, table_check). Nothing is judged or counted; matching
   and hits are unchanged (checked: every hits file identical on the
   818 check-set papers). `run.py --tables FILE` for one paper.

@@ -18,6 +18,9 @@ A reason says one of these, and what it rests on:
 - **same meaning**: renamed, moved into a helper, stricter.
 
 ## Unreleased
+- `test_export.py: values.csv rows go to their paper`: same meaning: the made-up
+  value of a table has a row group too, for the new check on it; what this check asks
+  for is as before.
 - `tables_vs_xml.py: load`: same meaning: the file is opened as the csv module asks
   (`newline=""`), so a line break inside a cell stays as it is written; line breaks
   do not count in the comparison, and no measure is different.

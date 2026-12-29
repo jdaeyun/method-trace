@@ -41,7 +41,16 @@ of the text and tables.
     (a group row): the first cell of a group stands for its rows, with
     a rowspan or without (many XML tables leave the cells empty). Under a
     group row, a text in the second column that is no value is the label
-    of the cells after it. Taking the label above for PDFs only was tried
+    of the cells after it. The names that a row stands under are in
+    `row_group` (`row_groups`; "Sex" for "Male"; joined with " / "), apart from
+    the row label, so that nothing that reads the label changes. They are the
+    labels above it that start further left (`GROUP_INDENT`; from the
+    positions in a PDF, from fixed spaces, the style of the cell or an empty
+    first column in XML), and the last title: a row with a label alone and no
+    indented row below it. The level that others are compared with
+    ("Never (ref)", "<40": `REFERENCE_LEVEL`) often has no values and is no
+    title. A title holds until the next one: a table that indents nothing does
+    not show where a block ends. Taking the label above for PDFs only was tried
     and left out: as many tables better as worse, because the XML left
     the label empty.
   - PDF (`pdf_tables.table_cells` -> `table_grid.build`): pdfium gives a
@@ -570,8 +579,12 @@ of the text and tables.
     left out: joining the cells of a header row whose columns overlap
     (the XML keeps a heading over two columns and the line under it
     as separate cells), columns from the rows under the header rule
-    only, and a continued part read with the first part's columns
-    (as many tables worse as better). A later part ("Table 2 (continued)") without its own header
+    only, and all parts of a table over several pages read with the columns of the
+    first (more tables worse than better). The parts are read with the
+    columns of the part that has the most instead (`common_columns`): a page
+    with an empty column, or with long texts in two, shows fewer. Only where
+    they fit: no text of the part may lie across the gap between two of them
+    (`fitted_columns`). A later part ("Table 2 (continued)") without its own header
     gets the first part's header if the column count matches
     (`continue_table`). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 131 of 131 tables; XML body cells

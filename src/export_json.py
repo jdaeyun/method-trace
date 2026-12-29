@@ -37,7 +37,7 @@ The JSON (format "methodtrace-review", schema_version 3):
                              "upper", "unit", "raw", "source", "page",
                              "part", "section", "sentence", "start",
                              "end", "table", "table_caption", "row",
-                             "col", "row_label"}],
+                             "col", "row_group", "row_label"}],
                  "results": [{"item_id", "mode", "column", "found",
                               "evidence": [ids],
                               "negated_evidence": [ids]}]}]}
@@ -84,7 +84,7 @@ else:                           # run as a script: python src/export_json.py
 FORMAT, SCHEMA_VERSION = "methodtrace-review", 3
 VALUE_FIELDS = ("relation", "value", "lower", "upper", "unit", "raw", "source", "page",
                 "part", "section", "sentence", "start", "end", "table", "table_caption",
-                "row", "col", "row_label")
+                "row", "col", "row_group", "row_label")
 # the browser viewer: viewer/ next to src/ (repository), or
 # methodtrace/viewer/ (installed with pipx / pip)
 # the installed folder first (methodtrace/viewer/), as in paths.py:

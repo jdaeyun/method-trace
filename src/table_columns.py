@@ -18,6 +18,7 @@ headings (columns_of_body).
 Vertical lines drawn between the columns show them (boxed_columns), and
 the columns over which a heading stands (boxed_spans).
 """
+import functools
 import re
 
 
@@ -370,6 +371,7 @@ def only_values(row, cols):
             and all(is_value(p["text"]) for p in row if _span(p, cols)[0] > 1))
 
 
+@functools.lru_cache(maxsize=10000)
 def is_value(text):
     """Whether a piece is a value: numbers and signs, with one word
     before the number ("Week 12") or a few letters ("12 kg"), or a mark

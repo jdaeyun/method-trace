@@ -53,7 +53,7 @@ MIN_LABELLED = 10   # fewer judged papers in a group: no PPI rate
 # Added to the variance as PSEUDO / n^2: about what two more judged
 # papers would add, one where only the reference and one where only the
 # tool has the item (each adds 1 / n^2 at lam = 1; the idea of the
-# Agresti-Min interval for paired proportions). Of order 1 / n^2 against
+# Bonett-Price interval for paired proportions). Of order 1 / n^2 against
 # a variance of order 1 / n, so large samples are unchanged. With clusters
 # it is PSEUDO / (n x judged clusters), see ppi_cluster
 PSEUDO = 2

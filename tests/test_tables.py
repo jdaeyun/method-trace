@@ -4083,7 +4083,9 @@ check("... over as many as it is in the middle of", _got == [(2, 4)], _got)
 _got = _unnamed((190, 250, 3, 1, 1))
 check("... not one in the middle of its own column", _got == [(3, 1)], _got)
 _got = _unnamed((210, 290, 3, 1, 1))
-check("... nor at an edge of it", _got == [(3, 1)], _got)
+check("... one at the left edge of it stands over the columns right of it", _got == [(3, 4)], _got)
+_got = _unnamed((150, 230, 3, 1, 1))
+check("... one at the right edge of it stays there", _got == [(3, 1)], _got)
 _got = _unnamed((222, 262, 3, 1, 1))
 check("... nor away from the middle of all", _got == [(3, 1)], _got)
 _got = _unnamed((240, 260, 3, 1, 1), (270, 290, 4, 1, 1))
@@ -4107,7 +4109,13 @@ check("... not one that stands beside the column it was given", _got == [(3, 1)]
 _got = _unnamed((230, 257, 3, 1, 1))
 check("... nor 0.8 heights off the middle", _got == [(3, 1)], _got)
 _got = _unnamed((214, 286, 3, 1, 1))
-check("... nor half a height off the left edge of its own column", _got == [(3, 1)], _got)
+check("... half a height off the left edge of its own column is at the edge", _got == [(3, 4)], _got)
+_got = _unnamed((216, 292, 3, 1, 1))
+check("... 0.75 heights off is not", _got == [(3, 1)], _got)
+_got = _unnamed((210, 290, 3, 1, 1), (330, 350, 5, 1, 2))
+check("... and it ends before a column with a name", _got == [(3, 2), (5, 1)], _got)
+_got = _unnamed((210, 270, 3, 1, 1), (292, 332, 5, 1, 1))
+check("... or before one that a heading in the middle takes", _got == [(3, 1), (4, 2)], _got)
 _got = _unnamed((216.4, 275.6, 3, 1, 1))
 check("... nor when it is not much nearer to the middle than to that edge", _got == [(3, 1)], _got)
 _got = _unnamed((170, 226, 3, 1, 1), (270, 290, 4, 1, 1), cores=[(50, 90), (166, 170)] + _COLS[2:])
@@ -4740,6 +4748,42 @@ _got = _stack((1, 1, 700, "Name"), (2, 2, 710, "Tea"), (2, 1, 700, "(n = 45)"))
 check("... a line alone under one that goes on with it is joined to it", _got[:2] == [(1, 1, 1, 1, "Name"), (1, 2, 2, 1, "Tea (n = 45)")] and len(_got) == 3, _got)
 _got = _stack((1, 1, 700, "Name"), (2, 1, 700, "Tea"), (3, 1, 690, "Milk"))
 check("... and headings side by side stay in one row", {h[0] for h in _got[:3]} == {1} and _got[3][0] == 2, _got)
+
+# a rule a little above the first line of a table tells its heading from the rest of the caption
+from pdf_tables import table_cells  # noqa: E402
+
+_lines = [text_line("Trees counted in both of the two old woods", 50, 720, 10)] + [
+    text_line(t, x, 704, 10) for t, x in (("Tree", 50), ("North", 200), ("South", 300), ("East", 400))] + [
+    text_line(t, x, 684 - 14 * k, 10) for k in range(4) for t, x in ((f"Kind {'ABCD'[k]}", 50), (f"1{k}.5", 200), (f"2{k}.5", 300), (f"3{k}.5", 400))]
+
+
+def _first(above):
+    """The role of the first line when a rule lies so many points above it."""
+    cells = table_cells(_lines, [(48, 690, 422, 690.4), (48, 720 + above, 422, 720.4 + above)])
+    return next(c["role"] for c in cells if c["text"].startswith("Trees counted"))
+
+
+check("a rule up to a letter's height above the first line: this line is a heading, not the rest of the caption",
+      [_first(k) for k in (0, 5, 8)] == ["header"] * 3, [_first(k) for k in (0, 5, 8)])
+check("... a rule further up is that of the page or over the caption", _first(20) == "note", _first(20))
+
+# but it is no rule of the table's rows: with it five rules, one for each row
+_pieces = [piece("Theme", 50, 330), piece("Taste", 50, 316), piece("Price", 50, 246), piece("What is cheap", 130, 170),
+           piece("What the shop has", 130, 108), piece("Place", 50, 86)]
+_rules = [(y, 1.0, 50, 290) for y in (96, 202, 257, 327)]
+_got = [[c["text"] for c in build(_pieces, rules=r) if c["row"] == 4] for r in (_rules, _rules + [(341, 1.0, 50, 290)])]
+check("... and it is not counted with the rules between the rows", _got == [["What is cheap"]] * 2, _got)
+
+# a heading set at the left of its columns
+def _left_set(x, at=(200, 260, 340)):
+    """The columns of the heading at x over the column at 200; the one at 260 has no heading."""
+    rows = [[("Tree", 50, 700), ("Size", x, 700), ("South", at[2], 700)]]
+    rows += [[(t, a, 684 - 12 * k) for t, a in zip((f"Kind {'ABCDE'[k]}", f"from 1{k}.5", f"to 2{k}.5", f"3{k}.5"), (50, *at))] for k in range(5)]
+    return [h[1:] for h in heads_of(rows, [(697, 1.0, 50, 360)]) if h[0] == "Size"]
+
+
+check("a heading at the left edge of its column stands over the next one too, which has none", _left_set(200) == [(2, 2)], _left_set(200))
+check("... not one in the middle of its column", _left_set(210) == [(2, 1)], _left_set(210))
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

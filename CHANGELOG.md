@@ -57,6 +57,12 @@ Reading of PDFs (December 2026):
 Other changes. Checked on papers used for development: with these alone, the
 text, the tables and the judgements are the same as with 0.5.0.
 
+- `methodtrace parse`: the JSON says where each table and figure of a PDF stands
+  (`bbox`, `caption_bbox`, and `pages` with the size of each page), so that
+  another program, such as a model that reads pictures, can look at just these parts
+  of the page ([docs/parsed_papers.md](docs/parsed_papers.md#where-tables-and-figures-stand)).
+  A figure whose drawing is not found has null. The other commands do not look for
+  boxes, and their output and speed are the same.
 - A profile that cannot be used is refused when it is loaded, with the file and
   the place: broken YAML, a list where a mapping belongs, an entry without a
   name, a missing key, a pattern that is not valid, `parts` of a value that is

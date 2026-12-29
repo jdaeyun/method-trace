@@ -11,6 +11,7 @@ references and footnotes are smaller).
 import re
 
 if __package__:
+    from .pdf_boxes import page_size
     from .pdf_captions import legend_open, legend_rest
     from .pdf_doc import opened
     from .pdf_lines import (
@@ -18,6 +19,7 @@ if __package__:
         PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
     from .pdf_tables import captions_below, find_floats, is_grid
 else:
+    from pdf_boxes import page_size
     from pdf_captions import legend_open, legend_rest
     from pdf_doc import opened
     from pdf_lines import (
@@ -236,7 +238,7 @@ def page_legend(legend, text, lines, taken, found, body, repeated):
 
 
 def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_order=False,
-                superscripts=False, errors=None):
+                superscripts=False, errors=None, boxes=None):
     """Pages of a PDF without their tables and figures.
 
     repeated_of(pages_lines) gives a function text -> True for running
@@ -258,7 +260,9 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
     errors: a list that gets (page number, error) for each error in finding
     the tables of a page or making their cells. The paper is read all the
     same: a page whose tables cannot be looked for keeps their text in the
-    running text."""
+    running text. boxes: a list that gets the size of each page (page_size);
+    the floats then have the place of each (pdf_tables.FloatFinder.find_boxes)
+    under bbox and caption_bbox."""
     with opened(path) as doc:
         pages = [doc.page(n) for n in range(len(doc))]
         all_lines = drop_line_numbers(doc, [doc.lines(n) for n in range(len(doc))])
@@ -270,6 +274,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         begun = []      # the parts of a table without a caption that the page before ends with
         last = None     # the last table or figure of the page before
         legend = None   # (figure, last line) of a legend that may go on on the next page
+        if boxes is not None:
+            boxes += [page_size(n, page) for n, page in enumerate(pages, 1)]
         text_end = ""   # the last line of the running text so far
         kept = []       # the lines of the page before that are running text
         below_table = bool(body and captions_below(all_lines, body, repeated, is_heading_text))
@@ -285,7 +291,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                 if body:
                     taken, found = find_floats(page, lines, body, repeated, is_heading_text, captionless,
                                                n, doc.chars(n - 1), doc.tagged, continuation, to_page_end,
-                                               below_table, faults)
+                                               below_table, faults, boxes is not None)
             except Exception as e:                       # noqa: BLE001
                 faults = [e]
             if errors is not None:

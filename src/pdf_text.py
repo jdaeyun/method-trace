@@ -54,7 +54,7 @@ def file_sha256(path):
 
 
 def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
-                      quality=None):
+                      quality=None, boxes=None):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     part is the top-level part of the paper (introduction, methods, ...),
     "other" for a numbered section that is not one of these, or "unknown"
@@ -71,13 +71,17 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
     text checks (pdf_quality.text_quality) under "text", or the error
     of that check under "error"; and under "table_errors" the errors in
     finding tables or making their cells (pdf_layout.read_layout), if any.
-    Without quality these give a warning.
+    Without quality these give a warning. boxes: if a dict, it gets the
+    size of each page under "pages" (pdf_boxes.page_size) and under "floats"
+    where each table and figure stands: {its number among them ("float" of
+    its rows and its table): (its box, that of its caption)}, None for one
+    that was not found.
 
     The PDF is opened once (pdf_doc.PdfDoc): the layout, outline, links
     and text checks share its pages and lines."""
     with PdfDoc(path) as doc:
         errors = []
-        out = _extract_sentences(doc, tables, table_text, pdf_reading, errors)
+        out = _extract_sentences(doc, tables, table_text, pdf_reading, errors, boxes)
         if errors:
             report_table_errors(errors, path, quality)
         if quality is not None:
@@ -88,9 +92,13 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
     return out
 
 
-def _extract_sentences(path, tables, table_text, pdf_reading, errors):
+def _extract_sentences(path, tables, table_text, pdf_reading, errors, boxes=None):
     """extract_sentences for path, a file or an open pdf_doc.PdfDoc."""
-    pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading, errors)
+    sizes = None if boxes is None else []
+    pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading, errors, sizes)
+    if boxes is not None:
+        boxes.update(pages=sizes, floats={number: (fl.get("bbox"), fl.get("caption_bbox"))
+                                          for number, fl in enumerate(floats, 1)})
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
     flat, flat_styles = flat_lines(pages, repeated, styles, vocab)
@@ -215,11 +223,11 @@ def table_rows(floats, vocab, errors=None):
     return out
 
 
-def read_pages_and_floats(path, pdf_reading=None, errors=None):
+def read_pages_and_floats(path, pdf_reading=None, errors=None, boxes=None):
     """The text of each page without its tables and figures (pdf_layout),
     the tables and figures, and the running headers and footers.
     pdf_reading: the profile's PDF reading options (see profile_options.PDF_READING).
-    errors: see pdf_layout.read_layout."""
+    errors, boxes: see pdf_layout.read_layout."""
     found = {}
 
     def repeated_of(split):
@@ -236,7 +244,7 @@ def read_pages_and_floats(path, pdf_reading=None, errors=None):
                                         captionless=reading_option(pdf_reading, "captionless_tables"),
                                         reading_order=reading_option(pdf_reading, "reading_order"),
                                         superscripts=reading_option(pdf_reading, "superscripts"),
-                                        errors=errors)
+                                        errors=errors, boxes=boxes)
     return texts, floats, found["set"], styles
 
 

@@ -685,7 +685,8 @@ licences allow.
 
 `parse` writes the text of each paper by part and section, with its
 tables, as JSON or as Markdown (from version 0.5.0). It needs no profile
-and judges nothing.
+and judges nothing. For a PDF the JSON also says where each table and figure
+stands on its page, so that a program that looks at pictures can cut them out.
 Every sentence has an id (`s41`), so that a program can check whether the
 evidence that an LLM gives is in the paper. A paper without a Methods part
 is named on the screen, and its file says so (`methods_found`), instead of

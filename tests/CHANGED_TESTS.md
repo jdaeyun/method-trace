@@ -18,6 +18,12 @@ A reason says one of these, and what it rests on:
 - **same meaning**: renamed, moved into a helper, stricter.
 
 ## Unreleased
+- `test_parse.py: figures and references`: behaviour: a figure has `bbox` and
+  `caption_bbox` too, null for XML, which has no pages (docs/parsed_papers.md).
+- `make_pdf.py: make_layout_pdf`: same meaning: two new options for made-up pages
+  (`page_keys`, `form`); without them a page is as before but for one more space in it.
+- `test_cli.py: all modules import as a package`: behaviour: there is a new module,
+  `pdf_boxes`, and the check lists every module.
 - `test_export.py: values.csv rows go to their paper`: same meaning: the made-up
   value of a table has a row group too, for the new check on it; what this check asks
   for is as before.

@@ -30,12 +30,14 @@ from functools import cached_property
 from itertools import groupby
 
 if __package__:
+    from .pdf_boxes import drawings_of, line_box, on_page, shapes, turned, union, with_labels
     from .pdf_captions import (
         caption_end, caption_label, CAPTION_START, caption_to_rule, is_caption, lone_legend)
     from .pdf_doc import page_objects
     from .pdf_lines import (
         apart, char_font, FILL_WHITE, GAP, heading_over_text, inside, is_prose,
-        is_section_heading, join_lines, Line, OVERLAP, PROSE_LENGTH, PROSE_SIZE, SIDEWAYS,
+        is_section_heading, join_lines, Line, OVERLAP, PROSE_LENGTH, PROSE_SIZE, same_size,
+        SIDEWAYS,
         statement_starts, table_letters, text_resumes, turn_box, upright)
     from .pdf_signs import BOLD
     from .pdf_tags import cells_from_tags, NOTE_START, same_tagged_table, tagged_ids, tagged_tables
@@ -43,12 +45,14 @@ if __package__:
     from .table_grid import build
     from .table_rows import FULL_RULE
 else:
+    from pdf_boxes import drawings_of, line_box, on_page, shapes, turned, union, with_labels
     from pdf_captions import (
         caption_end, caption_label, CAPTION_START, caption_to_rule, is_caption, lone_legend)
     from pdf_doc import page_objects
     from pdf_lines import (
         apart, char_font, FILL_WHITE, GAP, heading_over_text, inside, is_prose,
-        is_section_heading, join_lines, Line, OVERLAP, PROSE_LENGTH, PROSE_SIZE, SIDEWAYS,
+        is_section_heading, join_lines, Line, OVERLAP, PROSE_LENGTH, PROSE_SIZE, same_size,
+        SIDEWAYS,
         statement_starts, table_letters, text_resumes, turn_box, upright)
     from pdf_signs import BOLD
     from pdf_tags import cells_from_tags, NOTE_START, same_tagged_table, tagged_ids, tagged_tables
@@ -62,6 +66,9 @@ else:
 BOX_START = re.compile(r"^(Box|BOX)\s*\d+\b")
 TABLE_GAP = 0.6     # inside a table, a gap wider than this many heights splits cells
 TEXT_BOX_LINES = 3  # a drawing with this many lines of running text is a text box
+TEXT_BOX_SHARE = 0.25   # ... and one that such lines cover this much of (find_boxes)
+PAGE_OF_TEXT = 6    # on a page with so many lines of running text, a line of
+LABEL_WIDTH = 0.6   # ... less than this share of their usual width may be a label of a figure
 MIN_DRAWING = 30    # points: smaller drawings (icons, rules) are not figures
 # "A", "(b)", "C D" and "50 \u03bcm" beside a photograph
 PICTURE_MARK = re.compile(r"\(?[A-Z]['\u2019]?[).]?(?: \(?[A-Z]['\u2019]?[).]?)*|\([a-z]\)(?: \([a-z]\))*"
@@ -73,7 +80,6 @@ PAGE_SHARE = 0.8    # a drawing that covers this share of the page is a backgrou
 def drawings(page):
     """Boxes (left, bottom, right, top) of the drawings and pictures of a
     page, joined when they touch."""
-    width, height = page.get_size()
     boxes = []
     import pypdfium2.raw as raw
     box = [ctypes.c_float() for _ in range(4)]
@@ -86,6 +92,12 @@ def drawings(page):
         if right - left < 1 and top - bottom < 1:
             continue
         boxes.append([left, bottom, right, top])
+    return joined_drawings(boxes, *page.get_size())
+
+
+def joined_drawings(boxes, width, height):
+    """The boxes, joined when they touch, without small ones and those that
+    cover the page (width, height)."""
     merged = True
     while merged:
         merged = False
@@ -865,6 +877,16 @@ class Sheet:
         return rules_and_fills(self.page)
 
     @cached_property
+    def drawings(self):
+        """Boxes of the larger drawings and pictures of the page (drawings)."""
+        return drawings(self.page)
+
+    @cached_property
+    def shown(self):
+        """The same as they are seen on the page (pdf_boxes.shapes)."""
+        return joined_drawings(shapes(self.page, PAGE_SHARE), *self.page.get_size())
+
+    @cached_property
     def tags(self):
         """(tagged tables of the page, marked-content id of each character)."""
         tables = self.attempt([], tagged_tables, self.page) if self.tagged else []
@@ -902,6 +924,7 @@ class FloatFinder:
         self.body, self.repeated, self.is_heading_text = body, repeated, is_heading_text
         self.below_table = below_table
         self.taken, self.floats = set(), []
+        self.in_figures = set()     # the lines of taken that are text in or beside a drawing
 
     def pick(self, ks):
         return [self.lines[k] for k in ks]
@@ -1026,6 +1049,7 @@ class FloatFinder:
             rows, grid = self.find_grid(fl, fl.pop("table_lines"))
             fl["cells"] = self.sheet.better_grid(rows, grid)
             fl.update(self.error_since(before))
+            fl["area"] = union(line_box(ln) for ln in rows)
             fl["low"] = min([fl["bottom"]] + [ln.bottom for ln in rows])
             fl["reach"] = max([fl["right"]] + [ln.right for ln in rows])
         for fl, k in released:
@@ -1071,7 +1095,7 @@ class FloatFinder:
     def read_figures(self):
         """Give each drawing's text to the nearest figure, unless it is running text."""
         figures = [f for f in self.floats if f["kind"] == "figure"]
-        for box in drawings(self.sheet.page) if figures else ():
+        for box in self.sheet.drawings if figures else ():
             within = [k for k, ln in enumerate(self.lines)
                       if k not in self.taken and not self.repeated(ln.text) and inside(ln, box)]
             texts = [ln.text for ln in self.pick(within)]
@@ -1083,6 +1107,7 @@ class FloatFinder:
             around = self.letters_around(box, within)
             fl["lines"].extend(texts + [ln.text for ln in self.pick(around)])
             self.taken.update(within + around)
+            self.in_figures.update(within + around)
 
     def letters_around(self, box, within):
         """The names of axes and panels just outside a drawing: short lines
@@ -1100,6 +1125,76 @@ class FloatFinder:
                 and k not in self.taken and k not in within and not self.repeated(ln.text)
                 and not self.is_heading_text(ln.text)]
 
+    # where they stand
+
+    def find_boxes(self):
+        """The box of each table and figure (bbox: the table's lines with the
+        rules around them, or the drawings; None if none was found) and of its
+        caption (caption_bbox), as pdf_boxes.on_page gives them."""
+        page, size = self.sheet.page, self.body or 10.0
+        tables = [f for f in self.floats if f["kind"] == "table"]
+        for fl in tables:
+            area = fl.pop("area", None)
+            fl["box"] = area if area and (is_grid(fl["cells"]) or len(fl["lines"]) > 1) else None
+            if fl["box"]:
+                fl["box"] = self.with_rules(fl["box"], size)
+        bare = [f for f in self.floats if f.get("box") is None and "at" in f]
+        if bare and self.sheet.shown:
+            own = {k for f in self.floats if "at" in f for k in range(f["at"], f["end"])}
+            text = [ln for k, ln in enumerate(self.lines) if k not in self.taken and k not in own
+                    and not self.repeated(ln.text)]
+            boxes = [b for b in self.sheet.shown if not self.is_text_box(b)]
+            running = self.running_text([ln for ln in text if not any(inside(ln, b) for b in boxes)])
+            held = {id(ln) for ln in running}
+            labels = self.pick(self.in_figures) + [ln for ln in text if id(ln) not in held]
+            # (a table without a caption may be read from a chart)
+            others = [line_box(ln) for ln in running] + [f["box"] for f in tables if f["box"] and "at" in f]
+            others += [self.caption_box(f) for f in self.floats if "at" in f and f not in bare]
+            angle = self.lines[bare[0]["at"]].angle
+            groups = drawings_of(turned([self.caption_box(f) for f in bare], angle), turned(boxes, angle),
+                                 turned(others, angle), size, all(f["kind"] == "table" for f in bare))
+            for fl, group in zip(bare, groups):
+                if group:
+                    fl["box"] = with_labels(union(boxes[n] for n in group), labels, others)
+        for fl in self.floats:
+            box = fl.pop("box", None)
+            fl["bbox"] = on_page(page, box) if box else None
+            fl["caption_bbox"] = on_page(page, self.caption_box(fl)) if "at" in fl else None
+
+    def running_text(self, lines):
+        """Those of the lines that are running text: headings, long lines
+        nearly as wide as the others of the page, and shorter ones that go on
+        above or below them. The names of axes and panels are none."""
+        prose = [ln for ln in lines if is_prose(ln, self.body)]
+        widths = sorted(ln.right - ln.left for ln in prose)
+        wide = LABEL_WIDTH * widths[len(widths) // 2] if len(widths) >= PAGE_OF_TEXT else 0
+        found = [ln for ln in prose if ln.right - ln.left >= wide]
+        rest = [ln for ln in lines if ln.right - ln.left < wide or not is_prose(ln, self.body)]
+        for ln in found:        # grows on the way
+            on = [o for o in rest if same_size(o.size, ln.size) and abs(o.left - ln.left) <= 2 * ln.size
+                  and max(o.bottom - ln.top, ln.bottom - o.top) <= 0.8 * ln.size]
+            found += on
+            rest = [o for o in rest if o not in on]
+        return found + [ln for ln in rest if self.is_heading_text(ln.text)]
+
+    def caption_box(self, fl):
+        return union(line_box(ln) for ln in self.lines[fl["at"]:fl["end"]])
+
+    def with_rules(self, box, size):
+        """The box of a table with the rules above, under and in it."""
+        near = [(a, y, c, y) for a, y, c in joined_rules(self.sheet.drawn[0])
+                if box[1] - size <= y <= box[3] + size and min(c, box[2]) - max(a, box[0]) > (c - a) / 2]
+        return union([box] + near)
+
+    def is_text_box(self, box):
+        """Whether a drawing is the frame or the ground of running text: its
+        long lines cover much of it. Those of a flow chart do not."""
+        within = [ln for k, ln in enumerate(self.lines) if k not in self.taken and inside(ln, box)]
+        prose = [ln for ln in within if is_prose(ln, self.body)]
+        return (len(prose) >= TEXT_BOX_LINES and any(BOX_START.match(ln.text) for ln in within)
+                or sum((ln.right - ln.left) * ln.size for ln in prose)
+                > TEXT_BOX_SHARE * (box[2] - box[0]) * (box[3] - box[1]))
+
     # tables without a caption
 
     def read_ruled_tables(self, captionless):
@@ -1116,6 +1211,7 @@ class FloatFinder:
             fl["cells"] = cells
             fl.update(error)
             fl["lines"] += [ln.text for ln in self.pick(ks)]
+            fl["area"] = union(line_box(ln) for ln in self.pick(ks))
             fl["low"] = min([fl["low"]] + [ln.bottom for ln in self.pick(ks)])
             fl["reach"] = max([fl["reach"]] + [ln.right for ln in self.pick(ks)])
             self.taken.update(ks)
@@ -1149,13 +1245,14 @@ class FloatFinder:
         self.taken.update(ks)
         bottom = min(ln.bottom for ln in rows)
         return {"kind": "table", "label": None, "caption": "", "lines": [ln.text for ln in rows],
+                "area": union(line_box(ln) for ln in rows),
                 "cells": cells, "top": max(ln.top for ln in rows), "bottom": bottom, "low": bottom,
                 "reach": max(ln.right for ln in rows), "page_top": page_top, **error}
 
 
 def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
                 page_number=0, chars=None, tagged=False, continuation=False, to_page_end=False,
-                below_table=False, errors=None):
+                below_table=False, errors=None, boxes=False):
     """Tables and figures of one page.
 
     lines: Line objects; repeated(text) is True for a running header or
@@ -1172,7 +1269,8 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
     print, above it, or (on a page turned sideways) by position; if one
     is left on a page with one table without a caption, they are one.
     errors: a list that gets the errors in making the cells of a table
-    (Sheet); such a table has the name of its error under "error"."""
+    (Sheet); such a table has the name of its error under "error". boxes:
+    also find where each of them stands (FloatFinder.find_boxes)."""
     finder = FloatFinder(Sheet(page, lines, chars, tagged), body, repeated, is_heading_text, below_table)
     finder.read_captions()
     finder.read_tables()
@@ -1181,6 +1279,8 @@ def find_floats(page, lines, body, repeated, is_heading_text, captionless=False,
         finder.read_ruled_tables(captionless)
         if to_page_end and not any(f.get("page_top") for f in finder.floats):
             finder.read_page_top()
+    if boxes:
+        finder.sheet.attempt(None, finder.find_boxes)
     if errors is not None:
         errors += finder.sheet.errors
     return finder.taken, finder.floats

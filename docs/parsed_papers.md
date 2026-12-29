@@ -50,23 +50,62 @@ computer avoids the second question.
 | `methods_found` | whether the paper has a Methods part (with any `--parts`) |
 | `parts` | the parts asked for, or `all` |
 | `reading` | `status`: `ok`, `note` (see `notes`) or, for XML, `not checked` |
+| `pages` | for a PDF `page` (from 1), `width` and `height` in points, of every page; empty for XML |
 | `sections` | in the order of the text: `part`, `heading` (empty if there is none), `sentences` |
 | `sections[].sentences` | `id` (`s1`, `s2` ... through the whole paper), `page` (null for XML), `text` |
-| `tables` | `id` (`t1` ...), `label`, `page`, `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `cells` |
+| `tables` | `id` (`t1` ...), `label`, `page`, `bbox`, `caption_bbox` ([where it stands](#where-tables-and-figures-stand)), `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `cells` |
 | `tables[].cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_group` (the names the row stands under: "Sex" for "Male"), `row_label`, `text` |
-| `figures` | `id` (`f1` ...), `label`, `page`, `caption` |
+| `figures` | `id` (`f1` ...), `label`, `page`, `bbox`, `caption_bbox`, `caption` |
 | `references` | the entries of the reference list as text |
 
 The ids do not depend on `--parts` or `--format`, but they do on the version
 of the tool. Paragraphs are not marked: the readers do not keep where they
 end. How well PDFs are read is in [pdf_vs_xml.md](pdf_vs_xml.md).
 
+### Where tables and figures stand
+
+For programs that look at the page itself, such as a model that reads
+pictures: with `bbox` they need to look only at the tables and figures, or
+only at the tables whose `check` names a doubt.
+
+`bbox` is `[left, top, right, bottom]` in points (1/72 inch) from the top left
+corner of the page as a viewer shows it, turned and cut as the PDF says.
+`caption_bbox` is that of the caption. Both are on `page`.
+
+```python
+import json
+import pypdfium2                    # comes with MethodTrace; the pictures also need Pillow
+
+paper = json.load(open("paper.json", encoding="utf-8"))
+pdf = pypdfium2.PdfDocument("paper.pdf")
+zoom = 200 / 72                     # 200 dots per inch
+for x in paper["tables"] + paper["figures"]:
+    if x["bbox"]:
+        left, top, right, bottom = x["bbox"]
+        picture = pdf[x["page"] - 1].render(scale=zoom).to_pil()
+        # 5 points more on each side
+        picture.crop([round(v * zoom) for v in (left - 5, top - 5, right + 5, bottom + 5)]).save(f"{x['id']}.png")
+```
+
+- **A table**: around the lines that the tool read as the table, with its notes
+  and the rules above and under it. If the tool took too much or too little for
+  the table, so does the box.
+- **A figure**: around the drawings and pictures next to the caption, with the
+  names of axes and panels beside them.
+- **null**: XML has no pages. In a PDF the tool found no drawing that surely
+  belongs to the caption, for example because the figure is on another page; it
+  does not guess. `page` is then the page of the caption. A table without a caption has no
+  `caption_bbox`.
+- A box may be a little too large (a drawing in the file can reach further than
+  what can be seen of it) or, in a figure of many panels, miss one. Leave a margin,
+  and look at some of the pictures before you use them.
+
 ### Markdown
 
 The same content to read: a heading for each section with its part, each
 sentence after its id, and the tables as Markdown tables. The header rows of
 a table are one line ("Keepers / Night"), and a row label over several rows is
-repeated in each.
+repeated in each. Pages and boxes are in the JSON only.
 
     ## 2.1 Interviews (methods)
 

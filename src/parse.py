@@ -17,12 +17,16 @@ JSON, one file per paper (docs/parsed_papers.md describes each field):
      "paper_id": "smith2024", "file_sha256": "...", "tool_version": "...",
      "input_type": "pdf", "methods_found": true, "parts": "all",
      "reading": {"status": "ok", "notes": []},
+     "pages": [{"page": 1, "width": 595.3, "height": 841.9}],
      "sections": [{"part": "methods", "heading": "2.1 Interviews",
                    "sentences": [{"id": "s41", "page": 3,
                                   "text": "Two authors coded the interviews."}]}],
-     "tables": [{"id": "t1", "label": "Table 1", "page": 4, "caption": "...",
+     "tables": [{"id": "t1", "label": "Table 1", "page": 4,
+                 "bbox": [56.7, 98.2, 290.4, 310.0],
+                 "caption_bbox": [56.7, 80.1, 201.5, 90.3], "caption": "...",
                  "notes": "...", "check": "", "cells": [{"row": 1, ...}]}],
-     "figures": [{"id": "f1", "label": "Figure 1", "page": 5, "caption": "..."}],
+     "figures": [{"id": "f1", "label": "Figure 1", "page": 5, "bbox": null,
+                  "caption_bbox": [306.1, 402.7, 540.2, 433.0], "caption": "..."}],
      "references": ["..."]}
 
 Markdown has the same content to read: a heading per section, each
@@ -95,11 +99,15 @@ def _sections(records):
     return out
 
 
-def _floats(records, tables):
+def _floats(records, tables, boxes=None):
     """(tables, figures) from the reader's tables and the records of the
     part tables_figures: captions, notes, and the text of the others.
     They belong together by the readers' number (float), not by the label:
-    the parts of a continued table share one, and a table may have none."""
+    the parts of a continued table share one, and a table may have none.
+    boxes: {that number: (box, box of the caption)} (run.read_paper)."""
+    def place(number):
+        bbox, caption_bbox = (boxes or {}).get(number, (None, None))
+        return dict(bbox=bbox, caption_bbox=caption_bbox)
     texts, labels, pages, rows = {}, {}, {}, {}
     for x in records:
         label = x["table"] if x.get("in_table") else x["section"]
@@ -120,7 +128,8 @@ def _floats(records, tables):
         notes += [c["text"] for c in t["cells"] if c["role"] == "note"
                   and _words(c["text"]) not in _words(" ".join(notes))]
         cells = [c for c in table_csv_rows([t], "") if c["role"] != "note"]
-        out.append(dict(label=t["table"], page=t["page"] or None, caption=t["caption"],
+        out.append(dict(label=t["table"], page=t["page"] or None, **place(t.get("float")),
+                        caption=t["caption"],
                         notes=" ".join(notes),
                         check=t.get("check") or ("" if cells else "no cells"),
                         cells=[{k: c[k] for k in CELL_KEYS} for c in cells]))
@@ -128,10 +137,11 @@ def _floats(records, tables):
         label = labels[key]
         if key in rows or TABLE_LABEL.match(label):
             # a table without cells (a picture): its text, if any, as notes
-            out.append(dict(label=label, page=pages[key], caption=" ".join(sentences),
+            out.append(dict(label=label, page=pages[key], **place(key), caption=" ".join(sentences),
                             notes=" ".join(rows.get(key, [])), check="no cells", cells=[]))
         else:
-            figures.append(dict(label=label, page=pages[key], caption=" ".join(sentences)))
+            figures.append(dict(label=label, page=pages[key], **place(key),
+                                caption=" ".join(sentences)))
     return ([dict(id=f"t{k}", **t) for k, t in enumerate(out, 1)],
             [dict(id=f"f{k}", **f) for k, f in enumerate(figures, 1)])
 
@@ -148,8 +158,8 @@ def parse_paper(path, parts=None, paper_id=None):
         from .pdf_text import file_sha256
     else:
         from pdf_text import file_sha256
-    tables, checks = [], {}
-    records = read_paper(path, tables=tables, quality=checks)
+    tables, checks, boxes = [], {}, {}
+    records = read_paper(path, tables=tables, quality=checks, boxes=boxes)
     if not records:
         raise MethodTraceError("no text found (a scanned PDF, or XML without body text)")
     reading = quality(path, is_pdf, "", tables, True, checks)
@@ -157,7 +167,7 @@ def parse_paper(path, parts=None, paper_id=None):
     for x in records:
         (floats if x["part"] == "tables_figures" else
          references if x["part"] == "references" else text).append(x)
-    all_tables, figures = _floats(floats, tables)
+    all_tables, figures = _floats(floats, tables, boxes.get("floats"))
     return dict(
         format="methodtrace-paper", schema_version=1, paper_id=paper_id or path.stem,
         file_sha256=file_sha256(path), tool_version=__version__,
@@ -166,6 +176,7 @@ def parse_paper(path, parts=None, paper_id=None):
         parts=[p for p in PARTS if p in keep] if parts else "all",
         reading=dict(status=reading["reading"] or "not checked",
                      notes=[x for x in reading["reading_notes"].split("; ") if x]),
+        pages=boxes.get("pages", []),
         sections=[s for s in _sections(text) if s["part"] in keep],
         tables=all_tables if "tables" in keep else [],
         figures=figures if "figures" in keep else [],

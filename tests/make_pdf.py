@@ -41,7 +41,7 @@ def _write(path, objects, kids):
         f.write(out)
 
 
-def make_layout_pdf(path, pages, dests=None, tagged=False, tables=None):
+def make_layout_pdf(path, pages, dests=None, tagged=False, tables=None, page_keys="", form=None):
     """A PDF with text placed at given points and rectangles drawn, in
     the given order (pdfium reads text in this order). Each page is a
     list of ("text", x, y, size, string) and ("rect", x, y, width,
@@ -55,7 +55,10 @@ def make_layout_pdf(path, pages, dests=None, tagged=False, tables=None):
     [table, ...]}, each table a list of rows, each row a list of (tag,
     mcid), tag "TH" or "TD": a structure tree of those tables (the text
     of a cell is marked in the page with "/TD <</MCID n>> BDC ... EMC",
-    given as "raw"; mcids of a page count from 0); implies tagged."""
+    given as "raw"; mcids of a page count from 0); implies tagged.
+    page_keys: entries added to each page ("/Rotate 90"). form: the
+    content stream of a form, a page within the page, that a page shows
+    with ("raw", "q 1 0 0 1 x y cm /Fm Do Q")."""
     tagged = tagged or bool(tables)
     mark_info = " /MarkInfo << /Marked true >>" if tagged else ""
     objects = [f"<< /Type /Catalog /Pages 2 0 R{mark_info} >>", None,
@@ -64,6 +67,9 @@ def make_layout_pdf(path, pages, dests=None, tagged=False, tables=None):
     page_ids = [6 + 2 * k for k in range(len(pages))]   # content, page, content, page ...
     annots_later = []
     kids = []
+    inner = ""
+    if form is not None:        # after the pages and their links
+        inner = f" /XObject << /Fm {5 + 2 * len(pages) + sum(op[0] == 'link' for ops in pages for op in ops)} 0 R >>"
     for n, ops in enumerate(pages):
         body, links = [], []
         for op in ops:
@@ -88,13 +94,16 @@ def make_layout_pdf(path, pages, dests=None, tagged=False, tables=None):
             annots = " /Annots [" + " ".join(f"{first + k} 0 R" for k in range(len(links))) + "]"
             annots_later += links
         parents = f" /StructParents {n}" if tables and n in tables else ""
-        objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
-                       f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R"
+        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] {page_keys} "
+                       f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >>{inner} >> /Contents {content_id} 0 R"
                        f"{annots}{parents} >>")
         kids.append(f"{len(objects)} 0 R")
     for left, bottom, right, top, name in annots_later:
         objects.append(f"<< /Type /Annot /Subtype /Link /Rect [{left} {bottom} {right} {top}] "
                        f"/Border [0 0 0] /Dest ({_escape(name)}) >>")
+    if form is not None:
+        objects.append(f"<< /Type /XObject /Subtype /Form /BBox [0 0 612 842] /Length {len(form.encode('latin-1'))} "
+                       f">>\nstream\n{form}\nendstream")
     if dests:
         names = []
         for name in sorted(dests):

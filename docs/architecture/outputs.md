@@ -192,6 +192,10 @@ the corpus scripts write store such text as text, not as a formula.
   are the cells with the role `note` (PDF); a
   caption without cells is a table when its label is one of a table ("Table 1",
   "eTable 1", "Extended Data Table 1"; `TABLE_LABEL`), else a figure.
+- `pages`, `bbox` and `caption_bbox` come from the `boxes` of
+  `run.read_paper`, a dict that only `parse` gives: batch and run do not look
+  for boxes ([pdf.md](pdf.md#where-they-stand-srcpdf_boxespy)). The schema version is still 1:
+  fields were added, none changed.
 - Sentence ids count through the running text of the whole paper before
   `--parts` is applied, so they are the same in every output of one version.
 - Nothing is left empty without a word: a paper without a Methods part has

@@ -91,14 +91,17 @@ XML_SUFFIXES = {".xml", ".nxml"}
 
 
 
-def read_paper(path, tables=None, table_text="rows", pdf_reading=None, quality=None):
+def read_paper(path, tables=None, table_text="rows", pdf_reading=None, quality=None,
+               boxes=None):
     """Sentences of a paper: JATS XML by file name ending, PDF otherwise.
     If tables is a list, the paper's tables (with their cells) are added
     to it. table_text: how tables become sentences, "rows" or "cells"
     (profile key `table_text`; see table_grid.cell_units). pdf_reading:
     the profile's PDF reading options (PDF_READING; ignored for XML).
     quality: a dict that gets a PDF's text checks and the errors in
-    reading tables (pdf_text.extract_sentences; for XML only the latter)."""
+    reading tables (pdf_text.extract_sentences; for XML only the latter).
+    boxes: a dict that gets where a PDF's tables and figures stand on their
+    pages (extract_sentences; for XML it stays empty)."""
     if table_text not in TABLE_TEXT:
         raise ValueError(f"table_text must be one of {', '.join(TABLE_TEXT)}, not {table_text!r}")
     if Path(path).suffix.lower() in XML_SUFFIXES:
@@ -109,7 +112,7 @@ def read_paper(path, tables=None, table_text="rows", pdf_reading=None, quality=N
     else:
         from pdf_text import extract_sentences
     return extract_sentences(path, tables=tables, table_text=table_text,
-                             pdf_reading=pdf_reading, quality=quality)
+                             pdf_reading=pdf_reading, quality=quality, boxes=boxes)
 
 
 TABLE_COLUMNS = ["paper_id", "table", "page", "row", "col", "row_span", "col_span",

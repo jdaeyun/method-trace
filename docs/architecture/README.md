@@ -42,6 +42,7 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/pdf_lines.py` | character boxes -> lines with their size, font and place | [pdf.md](pdf.md) |
 | `src/pdf_captions.py` | captions of tables and figures | [pdf.md](pdf.md) |
 | `src/pdf_tables.py` | where the tables and figures of a page are (`find_floats`) | [pdf.md](pdf.md) |
+| `src/pdf_boxes.py` | where tables and figures stand on the page, for `parse` | [pdf.md](pdf.md) |
 | `src/pdf_tags.py` | tables from the tags of a tagged PDF | [tables-and-values.md](tables-and-values.md) |
 | `src/pdf_links.py` | citations from a PDF's internal links (opt-in) | [pdf.md](pdf.md) |
 | `src/xml_text.py` | JATS XML -> sentences (`XmlReader`) | [xml.md](xml.md) |
@@ -70,7 +71,7 @@ Corpus scripts, packaging, evaluation and tests:
 - The modules that read PDFs import each other in one direction only, from
   the text of lines up to the whole paper: section_names, sentences;
   pdf_lines, pdf_captions, table_columns, table_rows, table_heads,
-  table_grid, pdf_tags, pdf_tables, pdf_layout; pdf_headings, pdf_front,
+  table_grid, pdf_tags, pdf_boxes, pdf_tables, pdf_layout; pdf_headings, pdf_front,
   pdf_sections; pdf_text. (pdf_doc imports pdf_lines inside
   `PdfDoc.lines`.) xml_text uses the modules without pdfium: XML files are
   read without pypdfium2.

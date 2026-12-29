@@ -141,7 +141,7 @@ with tempfile.TemporaryDirectory() as d:
           p["tables"][1:])
     check("figures and references",
           p["figures"] == [{"id": "f1", "label": "Figure 1", "page": None,
-                            "caption": "Plan of the halls."}]
+                            "bbox": None, "caption_bbox": None, "caption": "Plan of the halls."}]
           and p["references"] == ["Doe J. Halls of the north. 2019."],
           (p["figures"], p["references"]))
 

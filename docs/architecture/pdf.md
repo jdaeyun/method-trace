@@ -615,6 +615,36 @@ unknown before the first heading that sets a part (see `section_part`):
   page is kept. The letters of a page without white text are not looked
   at, which keeps this fast.
 
+### Where they stand (`src/pdf_boxes.py`)
+
+Only with `boxes` (`methodtrace parse`), after everything else on the page has
+been read: `FloatFinder.find_boxes` changes no text, no table and no judgement.
+An error in it is one of the page's table errors, and its boxes are None.
+
+- A table with cells: the lines that `find_grid` used, and the rules in them and
+  up to one line above and under them (`with_rules`).
+- A figure, and a table without lines (a picture): `drawings_of`. Drawings here
+  are what can be seen on the page (`shapes`): forms, the pages within the page
+  that many publishers use for a figure or for the whole page, are looked into, and
+  paths without a colour or in white are left out. (`drawings`, which gives
+  a figure its text, uses the objects of the page as they are.) They are joined when
+  they touch; the frame or the ground of running text is none
+  (`is_text_box`: long lines cover more than a quarter of it).
+- The nearest drawing over the caption with nothing but empty space between
+  them, or under it when more captions of the page have theirs there. Then, for
+  the captions left: the other side, beside, and the first side with the drawing
+  shifted sideways. A drawing around the caption is over it.
+- What stands between: running text, tables, other captions. `running_text`
+  tells it from the words of a figure: lines nearly as wide as the page's others,
+  and the shorter lines that go on above or under them.
+- Then the other panels, each within three times the size of the text, or ten
+  times when it has at least a tenth of the area of the largest one (`panel`), as
+  long as the box around them holds nothing else.
+- Then the names of axes and panels around it (`with_labels`), in the same way.
+- `on_page` turns pdfium's points (from the bottom left corner of the
+  sheet) into points from the top left corner of the page as shown, with
+  `FPDF_PageToDevice`, so `/Rotate` and `/CropBox` are right.
+
 ## Headings by font and the outline
 
 - Headings by font (pdf_lines `line_style`): each line's font

@@ -27,7 +27,6 @@ Keep filled-in workbooks out of the repository: they hold your judgements
 and notes about papers. The folder annotation_data/ is ignored by Git.
 """
 import argparse
-import csv
 import sys
 from pathlib import Path
 
@@ -40,47 +39,24 @@ HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.make_workbook
     from ..errors import reported
     from ..paths import bundled_items, items_for_output, resolve_items
+    from .records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: F401
+                          RECORD_COLUMNS, check_sampling_options, next_commands,
+                          record_columns, sampling_options, write_sample)
 else:                           # python annotation/make_workbook.py
     sys.path.insert(0, str(HERE.parent / "src"))
     from errors import reported  # noqa: E402
     from paths import bundled_items, items_for_output, resolve_items  # noqa: E402
+    sys.path.insert(0, str(HERE))
+    from records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: E402,F401
+                         RECORD_COLUMNS, check_sampling_options, next_commands,
+                         record_columns, sampling_options, write_sample)
+
 FONT = Font(name="Arial", size=10)
 BOLD = Font(name="Arial", size=10, bold=True)
 TITLE = Font(name="Arial", size=12, bold=True)
 FILL_INPUT = PatternFill("solid", fgColor="FFF2CC")   # cells to fill in
 FILL_HEAD = PatternFill("solid", fgColor="D9E1F2")
 WRAP = Alignment(wrap_text=True, vertical="top")
-
-RECORD_COLUMNS = [
-    # (header, width, filled by the annotator)
-    ("paper_id", 24, False),
-    ("item_id", 26, False),
-    ("label", 44, False),
-    ("status", 9, False),
-    ("reported", 11, True),
-    ("tool_names", 20, True),
-    ("use_basis", 11, True),
-    ("page", 7, True),
-    ("section", 22, True),
-    ("evidence_note", 40, True),
-    ("comment", 30, True),
-    # checking items at the analysis stage only: which step was checked
-    ("analysis_step", 18, True),
-    # yes when the item is reported only outside the Methods heading
-    ("outside_methods", 16, True),
-]
-# columns that belong to some items only: {column: test on the items}
-ITEM_COLUMNS = {
-    "tool_names": lambda items: any(i.get("group") == "tools" for i in items),
-    "use_basis": lambda items: any(i.get("group") == "tools" for i in items),
-    "analysis_step": lambda items: any(i["id"].startswith("check_analysis") for i in items),
-}
-DEFAULT_SCOPE = ("Only the Methods section, and figures and tables that it cites. Ignore "
-                 "the abstract, introduction, results, discussion and references.")
-DEFAULT_NA = "e.g. an item about a step that the study design does not have"
-ANALYSIS_STEPS = ["coding", "descriptive_themes", "analytical_themes", "confidence",
-                  "several", "not_stated"]
-
 
 DEFAULT_NAME = "items_transparency.yaml"
 PAPER_SUFFIXES = (".pdf", ".xml", ".nxml")
@@ -100,13 +76,6 @@ def items_file(name):
 def paper_id(name):
     """"paper.pdf" or "folder/paper.nxml" -> "paper" (as run.py names it)."""
     return Path(name).stem if name.lower().endswith(PAPER_SUFFIXES) else name
-
-
-def record_columns(items):
-    """The Records columns for these items (RECORD_COLUMNS without the
-    columns that no item needs)."""
-    return [c for c in RECORD_COLUMNS
-            if c[0] not in ITEM_COLUMNS or ITEM_COLUMNS[c[0]](items)]
 
 
 def header(ws, names, widths):
@@ -165,22 +134,7 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
         ("annotator", "In the Papers sheet: the person who made the judgements in this file. "
                       "Keep judgements by an LLM (or another person) in a separate file, "
                       "made blind, so that the files can be compared."),
-        ("tool_names", "For tool items: the software named, e.g. NVivo 12. "
-                       "Several: separate with ; (semicolon)."),
-        ("use_basis", "Tool items only (except tool_use_unspecified): stated = the "
-                      "sentence that names the tool also names the step; context = only "
-                      "the heading or the sentences around it show the step. Do not "
-                      "guess: if you would have to guess, use tool_use_unspecified."),
-        ("analysis_step", "check_analysis_* items with yes only: which step was "
-                          "checked. coding (stage 1), descriptive_themes (stage 2), "
-                          "analytical_themes (stage 3), confidence (CERQual or similar), "
-                          "several (say which in the comment), not_stated (the paper "
-                          "does not say which step)."),
-        ("outside_methods", "yes when the item is reported only outside the Methods "
-                            "heading (e.g. described only under Results, or "
-                            "only in the abstract). Then reported = no: the scope is the "
-                            "section headed Methods. This lets us "
-                            "count what the scope leaves out."),
+        *HELP.items(),
         ("page, section", "Where you found it: PDF page number (if you read a PDF) and "
                           "the nearest heading."),
         ("evidence_note", "A few words on why. This file may hold text from papers: "
@@ -266,10 +220,10 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
             wr.add_data_validation(dv)
             dv.add(f"{letter(name)}2:{letter(name)}{max(last_record, 2)}")
 
-    dropdown("reported", ["yes", "no", "unclear", "n/a"])
-    dropdown("use_basis", ["stated", "context"])
-    dropdown("analysis_step", ANALYSIS_STEPS)
-    dropdown("outside_methods", ["yes"])
+    dropdown("reported", CHOICES["reported"])
+    dropdown("use_basis", CHOICES["use_basis"])
+    dropdown("analysis_step", CHOICES["analysis_step"])
+    dropdown("outside_methods", CHOICES["outside_methods"])
     wr.auto_filter.ref = f"A1:{letter(names[-1])}{last_record}"
 
     # --- Summary ---
@@ -317,14 +271,6 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
     return last_record - 1
 
 
-def write_sample(path, rows):
-    """The list of a drawn sample (sampling.SAMPLE_COLUMNS)."""
-    with open(path, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
-
-
 def sampled_workbook(args):
     """workbook --from-batch: draw the papers, write the workbook and the
     list of the sample, and say how to go on."""
@@ -345,19 +291,8 @@ def sampled_workbook(args):
     write_sample(listing, rows)
     for line in warnings:
         print("Warning: " + line, file=sys.stderr)
-    reference = out.with_name(out.stem + "_reference.csv")
-    same_items = f" --items {args.items}" if args.items else ""
-    strata = ""
-    if args.strata:
-        strata = f" --papers {args.papers_file or results / 'papers.csv'} --strata {args.strata}"
-        if args.id_column != "paper_id":
-            strata += f" --id-column {args.id_column}"
     print(f"{design}\nWrote {out}: {len(rows)} papers, {n} rows to fill; {listing}: the list "
-          "of the papers and their files.\nWhen it is filled in:\n"
-          f"  methodtrace compare {out} {results / 'hits'}/*.csv --papers "
-          f"{results / 'papers.csv'}{same_items} --reference-table {reference}\n"
-          f"  methodtrace map {results / 'paper_item_table.csv'} --out map/ --reference "
-          f"{reference}{strata}{same_items}")
+          "of the papers and their files.\nWhen it is filled in:\n" + next_commands(out, args))
 
 
 @reported
@@ -374,37 +309,14 @@ def main(argv=None):
                     help="items file: a YAML file or a bundled name, e.g. items_ts "
                          "(default: items_transparency; with --from-batch the one the batch "
                          "used)")
-    ap.add_argument("--from-batch", metavar="RESULTS",
-                    help="draw the papers at random from this output folder of a batch run "
-                         "(the papers it could read), for map --reference")
-    ap.add_argument("--sample", type=int, metavar="N",
-                    help="with --from-batch: how many papers; with --strata, how many from "
-                         "each stratum")
-    ap.add_argument("--strata", metavar="COLUMN",
-                    help="with --from-batch: draw N papers from each value of this column, "
-                         "e.g. year (then give map the same --strata)")
-    ap.add_argument("--papers", dest="papers_file", metavar="PAPERS.csv",
-                    help="with --strata: the CSV with that column (default: the run's "
-                         "papers.csv)")
-    ap.add_argument("--id-column", default="paper_id",
-                    help="the column of --papers with the paper id (default: %(default)s)")
-    ap.add_argument("--seed", type=int, default=2010,
-                    help="with --from-batch: seed of the draw; the same seed gives the same "
-                         "papers (default: %(default)s)")
+    sampling_options(ap)
     args = ap.parse_args(argv)
     if not args.out.lower().endswith(".xlsx"):
         ap.error(f"OUT must be an .xlsx file, not {args.out!r}")
+    check_sampling_options(ap, args)
     if args.from_batch:
-        if args.papers:
-            ap.error("give papers or --from-batch, not both")
-        if args.sample is None:
-            ap.error("--from-batch needs --sample N")
-        if args.papers_file and not args.strata:
-            ap.error("--papers goes with --strata")
         sampled_workbook(args)
         return
-    if args.sample is not None or args.strata or args.papers_file:
-        ap.error("--sample, --strata and --papers need --from-batch")
     if not args.papers:
         ap.error("give the papers, or --from-batch RESULTS --sample N")
     args.items = items_file(args.items or HERE / DEFAULT_NAME)

@@ -24,13 +24,13 @@ checked.
   `methodtrace`, config/profiles/ to methodtrace.profiles and
   annotation/ to methodtrace.annotation (the items files as data) and
   viewer/ to methodtrace.viewer (index.html, which `methodtrace export
-  --html` fills, and PDF.js in pdfjs/ with its licence). Modules
+  --html` fills, annotate.html and annotate.js, which `methodtrace annotate` gives out, and PDF.js in pdfjs/ with its licence). Modules
   import relatively when `__package__` is set, plainly as scripts, so
   both ways keep working (a script puts its own folder on sys.path
   before its first plain import, so `python -I src/run.py` works too);
   `tests/test_cli.py` imports every module as a package, without src/
   on sys.path, and checks that its list names every module. `src/cli.py` is the `methodtrace` command (run, batch, parse, map,
-  export, rulebook, phrase, profiles, items; workbook, upgrade-workbook, compare need openpyxl, extra
+  export, rulebook, phrase, profiles, items, annotate, compare; workbook, upgrade-workbook and compare with a workbook need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
 - Publishing (`.github/workflows/publish.yml`): a published GitHub
   release builds the sdist and wheel, checks them with `twine check`,
@@ -154,6 +154,9 @@ Linux), and all three must pass:
     npm install --no-save playwright
     npx playwright install chromium firefox webkit
     BROWSER=firefox node tests/viewer_browser.js
+    BROWSER=firefox node tests/annotate_browser.js
+
+The second is for the page of `methodtrace annotate`, with its server.
 
 A check says what the viewer promises, not how one browser does it.
 

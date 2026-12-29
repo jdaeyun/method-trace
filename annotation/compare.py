@@ -1,4 +1,5 @@
 """Compare a filled reference-standard workbook with the tool's hits.
+STANDARD is the workbook, or the CSV file of `methodtrace annotate`.
 
 Usage:
     python annotation/compare.py STANDARD.xlsx HITS.csv [HITS.csv ...] [--out DISAGREEMENTS.csv]
@@ -54,7 +55,6 @@ from collections import Counter
 from pathlib import Path
 
 import yaml
-from openpyxl import load_workbook
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.compare
@@ -89,15 +89,30 @@ def missing_use_basis(records, items):
             if item in tool_items and rec.get("reported") == "yes" and not rec.get("use_basis")]
 
 
-def read_records(path, warnings=None):
-    """{(paper id, item id): record dict} from the Records sheet. reported
-    and use_basis are tidied (case, spaces); values that are not allowed
-    are added to warnings and treated as empty."""
+def record_rows(path):
+    """(row number, record dict) of the Records sheet of a workbook, or of
+    the CSV of `methodtrace annotate`."""
+    if str(path).lower().endswith(".csv"):
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            rows = csv.DictReader(f)
+            if not {"paper_id", "item_id", "reported"} <= set(rows.fieldnames or []):
+                raise MethodTraceError(f"{path}: no columns paper_id, item_id and reported: give the "
+                                       "workbook or the file of methodtrace annotate")
+            yield from enumerate(rows, 2)
+        return
+    from openpyxl import load_workbook      # not needed for a CSV
     ws = load_workbook(path, data_only=True)["Records"]
     header = [c.value for c in ws[1]]
-    out = {}
     for n, row in enumerate(ws.iter_rows(min_row=2, values_only=True), 2):
-        rec = dict(zip(header, row))
+        yield n, dict(zip(header, row))
+
+
+def read_records(path, warnings=None):
+    """{(paper id, item id): record dict} from record_rows. reported and
+    use_basis are tidied (case, spaces); values that are not allowed are
+    added to warnings and treated as empty."""
+    out = {}
+    for n, rec in record_rows(path):
         if not (rec.get("paper_id") and rec.get("item_id")):
             continue
         for key in ("reported", "use_basis"):
@@ -460,7 +475,7 @@ def pair_errors(records, hits, items, keep_negated=False, supplements=None, stri
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Compare a filled workbook with hits.csv files.")
-    ap.add_argument("workbook")
+    ap.add_argument("workbook", help="the filled workbook (.xlsx), or the CSV of methodtrace annotate")
     ap.add_argument("hits", nargs="+")
     ap.add_argument("--items",
                     help="items file: a YAML file or a bundled name, e.g. items_ts "
@@ -509,7 +524,10 @@ def main(argv=None):
         sys.exit(str(e))
     items = yaml.safe_load(Path(args.items).read_text(encoding="utf-8"))["items"]
     warnings = []
-    records = read_records(args.workbook, warnings)
+    try:
+        records = read_records(args.workbook, warnings)
+    except MethodTraceError as e:
+        sys.exit(str(e))
     warnings += missing_use_basis(records, items)
     papers = sorted({p for p, _ in records})
     run = run_ids(args.papers) if args.papers else ()

@@ -1,0 +1,290 @@
+"""Checks for `methodtrace annotate`: its file of records, its server and
+what the page is given. The page itself: tests/annotate_browser.js."""
+import contextlib
+import csv
+import http.client
+import io
+import json
+import sys
+import tempfile
+import threading
+import urllib.parse
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "annotation"), str(ROOT / "tests")]
+import annotate  # noqa: E402
+import batch  # noqa: E402
+import compare  # noqa: E402
+from make_pdf import make_pdf  # noqa: E402
+from records import NotSaved, RecordsFile  # noqa: E402
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append(bool(ok))
+    if not ok:
+        print(f"NG {name} {detail}")
+
+
+def read(path):
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def run(main, *args):
+    """(what it printed, its exit message or None)"""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        try:
+            main([str(a) for a in args])
+        except SystemExit as e:
+            return out.getvalue(), str(e.code)
+    return out.getvalue(), None
+
+
+def options(records, papers=(), **more):
+    """The options of the command, as start and go_on take them."""
+    given = dict(records=str(records), papers=[str(p) for p in papers], items=None, annotator="", folder=None,
+                 from_batch=None, sample=None, strata=None, papers_file=None, id_column="paper_id", seed=2010)
+    return type("Options", (), {**given, **more})()
+
+
+def refused(call, *args, **kwargs):
+    """The message of the error, or None."""
+    try:
+        call(*args, **kwargs)
+    except ValueError as e:         # MethodTraceError and NotSaved are ValueErrors
+        return str(e)
+    return None
+
+
+ITEMS = [i for i in yaml.safe_load((ROOT / "annotation/items_transparency.yaml").read_text(encoding="utf-8"))["items"]
+         if i.get("status") != "retired"]
+IDS = [i["id"] for i in ITEMS]
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    papers = tmp / "papers"
+    papers.mkdir()
+    make_pdf(papers / "tea.pdf", [["We drank tea."], ["Competing interests", "None declared."]])
+    (papers / "cup.xml").write_text("<article><body><sec><title>Funding</title><p>The Cup Fund paid.</p></sec></body>"
+                                    "</article>", encoding="utf-8")
+
+    # --- a new file ---
+    book = tmp / "judged" / "tea.csv"
+    job = annotate.start(options(book, [papers], annotator="AB"))
+    rows = read(book)
+    check("a new file has a row for each paper and item", [(r["paper_id"], r["item_id"]) for r in rows]
+          == [(p, i) for p in ("cup", "tea") for i in IDS], rows[:1])
+    check("the file of a paper is named as seen from the records", rows[-1]["file"] == "../papers/tea.pdf", rows[-1])
+    check("the items file and its version are noted", rows[0]["items_file"] == "items_transparency"
+          and rows[0]["items_version"] != "", rows[0])
+    before = book.read_bytes()
+    check("an existing file is not started again",
+          "exists already" in (refused(annotate.start, options(book, [papers])) or "") and book.read_bytes() == before)
+    out, stop = run(annotate.main, book, papers, "--no-browser")
+    check("papers for an existing file are refused", stop == "2" and "exists already" in out, out)
+    out, stop = run(annotate.main, tmp / "none.csv", "--no-browser")
+    check("a new file needs papers", stop == "2" and "does not exist" in out, out)
+    out, stop = run(annotate.main, tmp / "judged.xlsx", papers, "--no-browser")
+    check("the records must be a CSV file", stop == "2" and "must be a .csv" in out, out)
+
+    # --- what the page is given ---
+    data = job.data()
+    check("the page has the definitions", [(i["id"], i["reported_if"], i["not_if"]) for i in data["items"]]
+          == [(i["id"], i["reported_if"], i["not_if"]) for i in ITEMS])
+    check("the page is not told how the tool looks for an item", all(set(i) == {
+        "id", "label", "reported_if", "not_if", "status", "group", "fields"} for i in data["items"]), data["items"][0])
+    check("the page has only these parts", set(data) == {
+        "format", "tool_version", "name", "annotator", "items_version", "choices", "scope", "na", "methods_only", "help", "notes",
+        "items", "papers", "records"}, sorted(data))
+    check("a paper is its name and its kind", data["papers"] == [
+        {"id": "cup", "type": "xml", "file": "cup.xml"}, {"id": "tea", "type": "pdf", "file": "tea.pdf"}], data["papers"])
+    ts = annotate.start(options(tmp / "ts.csv", [papers], items="items_ts")).data()
+    fields = {i["id"]: i["fields"] for i in ts["items"]}
+    check("tool items ask for the tool and the basis", fields["tool_screening"] == ["tool_names", "use_basis"], fields)
+    check("a tool without a known use has no basis to give", fields["tool_use_unspecified"] == ["tool_names"], fields)
+    check("checking of the analysis asks for the step", fields["check_analysis_independent"] == ["analysis_step"], fields)
+    check("other items ask for nothing more", fields["registration"] == [], fields)
+    check("the mark for outside the Methods is only for a scope of the Methods",
+          (ts["methods_only"], data["methods_only"]) == (True, False))
+
+    check("only the columns that are asked for are explained", (list(ts["help"]), list(data["help"]))
+          == (["tool_names", "use_basis", "analysis_step", "outside_methods"], []), (ts["help"], data["help"]))
+
+    # --- the server ---
+    server, url = annotate.make_server(job)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    at = urllib.parse.urlsplit(url)
+    check("the server listens on this computer only", server.server_address[0] == "127.0.0.1", server.server_address)
+    other, other_url = annotate.make_server(job)
+    other.server_close()
+    check("the address has a long random part", len(at.path.strip("/")) >= 32
+          and other_url.split("/")[3] != at.path.strip("/"), url)
+
+    def ask(path, body=None, start=at.path, **headers):
+        """(status, headers, content) of a request for start + path"""
+        link = http.client.HTTPConnection("127.0.0.1", at.port, timeout=10)
+        if body is not None:
+            headers.setdefault("Content-Type", "application/json")
+            body = body if isinstance(body, bytes) else json.dumps(body).encode()
+        link.request("GET" if body is None else "POST", start + path, body, headers)
+        r = link.getresponse()
+        got = r.status, dict(r.getheaders()), r.read()
+        link.close()
+        return got
+
+    def save(values, paper="tea", item="coi", **headers):
+        return ask("save", dict(paper=paper, item=item, values=values), **headers)
+
+    status, headers, content = ask("")
+    check("the page is given out", status == 200 and b"MethodTrace annotation" in content, status)
+    policy = headers.get("Content-Security-Policy", "")
+    check("the page can ask only this server", "default-src 'none'" in policy and "connect-src 'self'" in policy
+          and "script-src 'self';" in policy and "http" not in policy, policy)
+    check("its scripts are there", [ask(n)[0] for n in ("annotate.js", "pdf.min.js", "pdf.worker.min.js")] == [200] * 3)
+    status, _, content = ask("data")
+    check("the page gets the data", status == 200 and json.loads(content) == json.loads(json.dumps(job.data())), status)
+    status, headers, content = ask("paper/1")
+    check("a PDF is given out as it is", status == 200 and content == (papers / "tea.pdf").read_bytes()
+          and headers["Content-Type"] == "application/pdf" and headers["X-Same-File"] == "yes", headers)
+    status, headers, _ = ask("paper/0")
+    check("an XML file is given out as text", status == 200 and headers["Content-Type"].startswith("text/plain")
+          and headers["X-Content-Type-Options"] == "nosniff", headers)
+    odd = ["paper/2", "paper/-1", "paper/", "paper/x", "paper/1/../../judged/tea.csv", "../annotate.py", "index.html", "tea.csv",
+           "paper/%31", "paper/%C2%B2"]
+    check("nothing else is given out", [ask(p)[0] for p in odd] == [404] * len(odd), [ask(p)[0] for p in odd])
+
+    # requests that are not from the page
+    token = at.path.strip("/")
+    wrong = [dict(start="/"), dict(start=f"/{token[:-1]}/"), dict(start=f"/{token}"),
+             dict(Host="evil.example"), dict(Host=f"evil.example:{at.port}"), dict(Origin="https://evil.example"),
+             dict(Origin="null")]
+    check("a request that is not from the page reads nothing", [ask("data", **w)[0] for w in wrong] == [404] * len(wrong),
+          [ask("data", **w)[0] for w in wrong])
+    before = book.read_bytes()
+    got = [save({"reported": "no"}, **w)[0] for w in wrong + [{"Content-Type": "text/plain"}]]
+    check("a request that is not from the page saves nothing", got == [404] * len(got) and book.read_bytes() == before, got)
+    check("the page's own Origin is accepted", ask("data", Origin=f"http://127.0.0.1:{at.port}")[0] == 200)
+
+    # --- saving ---
+    status, _, _ = save({"reported": "yes", "page": "2"})
+    row = {r["item_id"]: r for r in read(book) if r["paper_id"] == "tea"}["coi"]
+    check("an answer is in the file at once", status == 200 and (row["reported"], row["page"]) == ("yes", "2"), row)
+    check("with who gave it and when", row["annotator"] == "AB" and len(row["saved_at"]) == 20
+          and row["saved_at"].endswith("Z"), row)
+    save({"evidence_note": " two\nlines,\twith \"quotes\" "})
+    after = read(book)
+    row = {r["item_id"]: r for r in after if r["paper_id"] == "tea"}["coi"]
+    check("a later change keeps the rest of the answer", (row["reported"], row["page"], row["evidence_note"])
+          == ("yes", "2", 'two lines, with "quotes"'), row)
+    check("no other row changed", [r for r in after if (r["paper_id"], r["item_id"]) != ("tea", "coi")]
+          == [r for r in rows if (r["paper_id"], r["item_id"]) != ("tea", "coi")])
+    check("the page gets the answers back", job.data()["records"] == {"tea": {"coi": {
+        "reported": "yes", "page": "2", "evidence_note": 'two lines, with "quotes"'}}}, job.data()["records"])
+    before = book.read_bytes()
+    bad = [save({"reported": "maybe"}), save({"use_basis": "guess"}), save({"paper_id": "x"}), save({"saved_at": "x"}),
+           save({"page": 2}), save({"comment": "x" * 20001}), save({"reported": "yes"}, paper="none"),
+           save({"reported": "yes"}, item="none"), save({"reported": "yes"}, item=["coi"]), ask("save", ["coi"]), ask("save", b"{")]
+    check("what is not an answer is refused", [b[0] for b in bad] == [409] * 10 + [400], [b[0] for b in bad])
+    check("a refused answer changes nothing", book.read_bytes() == before)
+    check("the reason is given", "maybe" in json.loads(bad[0][2])["error"], bad[0][2])
+    check("a request that is too long is not read", ask("save", b"{}", **{"Content-Length": "2000000"})[0] == 413)
+
+    # many answers at the same time
+    todo = [(p, i) for p in ("cup", "tea") for i in IDS]
+    threads = [threading.Thread(target=save, args=({"reported": "no", "comment": f"{p} {i}"}, p, i)) for p, i in todo]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    check("answers given at the same time are all saved", [(r["reported"], r["comment"]) for r in read(book)]
+          == [("no", f"{p} {i}") for p, i in todo], read(book)[:2])
+    check("no half-written file stays", sorted(p.name for p in book.parent.iterdir()) == ["tea.csv"])
+
+    # a file that cannot be written: the answer is not lost in silence
+    beside = book.with_name("tea.csv.part")
+    beside.mkdir()
+    before = book.read_bytes()
+    status, _, content = save({"reported": "yes"})
+    check("an answer that cannot be written is reported", status == 409 and "cannot be written" in json.loads(content)["error"],
+          content)
+    check("and is not shown as saved", book.read_bytes() == before
+          and job.data()["records"]["tea"]["coi"]["reported"] == "no", job.data()["records"]["tea"]["coi"])
+    beside.rmdir()
+    check("the next try saves it", save({"reported": "yes"})[0] == 200
+          and [r["reported"] for r in read(book) if (r["paper_id"], r["item_id"]) == ("tea", "coi")] == ["yes"])
+
+    # a paper changed or gone since the start
+    (papers / "cup.xml").write_text("<article/>", encoding="utf-8")
+    check("a changed paper is marked", ask("paper/0")[1]["X-Same-File"] == "no")
+    (papers / "tea.pdf").rename(tmp / "tea.pdf")
+    check("a paper that is gone is reported", ask("paper/1")[0] == 404)
+    book.write_bytes(book.read_bytes() + b"\r\n")
+    status, _, content = save({"reported": "no"})
+    check("a file changed by another program is not overwritten", status == 409 and book.read_bytes().endswith(b"\r\n\r\n")
+          and "changed by another program" in json.loads(content)["error"], content)
+    server.shutdown()
+    server.server_close()
+
+    # --- going on ---
+    again = annotate.go_on(options(book))
+    check("a file is gone on with", again.data()["records"]["tea"]["coi"]["reported"] == "yes"
+          and [p["type"] for p in again.data()["papers"]] == ["xml", None], again.data()["papers"])
+    check("a paper that moved is found in --folder",
+          [p["type"] for p in annotate.go_on(options(book, folder=str(tmp))).data()["papers"]] == ["xml", "pdf"])
+    check("another items file is refused", "are not those of the items file"
+          in (refused(annotate.go_on, options(book, items="items_ts")) or ""))
+    (tmp / "other.csv").write_text("paper_id,item_id,reported\na,coi,yes\n", encoding="utf-8")
+    check("a CSV of another kind is refused", "not a file of methodtrace annotate"
+          in (refused(RecordsFile, tmp / "other.csv") or ""))
+    (tmp / "twice.csv").write_bytes(book.read_bytes().rstrip(b"\r\n") + b"\r\n" + book.read_bytes().split(b"\r\n")[1] + b"\r\n")
+    check("the same paper and item twice is refused", "two rows" in (refused(RecordsFile, tmp / "twice.csv") or ""))
+    try:
+        RecordsFile(book).save("tea", "label", {"reported": "no"}, "", "")
+        check("an unknown item is not saved", False)
+    except NotSaved as e:
+        check("an unknown item is not saved", "no such paper and item" in str(e), e)
+
+    # --- a drawn sample, and compare ---
+    papers2, results = tmp / "more", tmp / "results"
+    papers2.mkdir()
+    for k in range(6):
+        body = "<title>Competing interests</title><p>None declared.</p>" if k % 2 else "<title>Results</title><p>Tea.</p>"
+        (papers2 / f"p{k}.xml").write_text(f"<article><body><sec>{body}</sec></body></article>", encoding="utf-8")
+    run(batch.main, "transparency", papers2, "--out", results)
+    drawn = tmp / "drawn.csv"
+    given = options(drawn, from_batch=str(results), sample=4)
+    with contextlib.redirect_stdout(io.StringIO()) as said, contextlib.redirect_stderr(io.StringIO()):
+        job = annotate.start(given)
+    sample = read(tmp / "drawn_sample.csv")
+    check("the papers drawn are in the order of the sample", [p["id"] for p in job.data()["papers"]]
+          == [r["paper_id"] for r in sample] and len(sample) == 4, sample)
+    check("the commands for afterwards are printed", f"methodtrace compare {drawn} " in said.getvalue()
+          and "--reference " in said.getvalue(), said.getvalue())
+    hits = [h["sentence"] for p in (results / "hits").glob("*.csv") for h in read(p)]
+    got = job.data()
+    check("nothing of the results is in what the page gets", "None declared." in hits and got["records"] == {}
+          and "None declared" not in json.dumps(got)
+          and all(set(p) == {"id", "type", "file"} for p in got["papers"]), got["papers"])
+    for pid in [r["paper_id"] for r in sample]:
+        job.save({"paper": pid, "item": "coi", "values": {"reported": "yes" if int(pid[1]) % 2 else "no"}})
+    reference = tmp / "reference.csv"
+    out, stop = run(compare.main, drawn, *sorted((results / "hits").glob("*.csv")), "--papers", results / "papers.csv",
+                    "--reference-table", reference)
+    truth = {r["paper_id"]: str(int(r["paper_id"][1]) % 2) for r in sample}
+    odd_ones = sum(v == "1" for v in truth.values())
+    check("compare reads the file", stop is None and f"coi,all,4,{odd_ones},0,0,{4 - odd_ones},1.00,1.00" in out, out)
+    check("and makes the reference table from it", {r["paper_id"]: r["coi"] for r in read(reference)} == truth, read(reference))
+    out, stop = run(compare.main, tmp / "drawn_sample.csv", *sorted((results / "hits").glob("*.csv")))
+    check("compare refuses another CSV", "no columns" in (stop or ""), (out, stop))
+    (papers2 / f"{sample[0]['paper_id']}.xml").unlink()
+    given = options(tmp / "gone.csv", from_batch=str(results), sample=4)
+    check("a drawn paper that is gone stops it before anything is written",
+          "not where the batch read them" in (refused(annotate.start, given) or "")
+          and not (tmp / "gone_sample.csv").exists() and not (tmp / "gone.csv").exists())
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

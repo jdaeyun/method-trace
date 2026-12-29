@@ -71,6 +71,13 @@ for m in modules:
     except Exception as e:  # noqa: BLE001
         failed.append(f"{m}: {e}")
 check("all modules import as a package", not failed, failed)
+failed = []
+for m in ("annotate", "records"):       # they need no openpyxl
+    try:
+        importlib.import_module(f"methodtrace.annotation.{m}")
+    except Exception as e:  # noqa: BLE001
+        failed.append(f"{m}: {e}")
+check("the annotation page imports as a package", not failed, failed)
 try:
     import openpyxl  # noqa: F401
     have_openpyxl = True
@@ -92,6 +99,9 @@ with tempfile.TemporaryDirectory() as folder:
     make_pdf(Path(folder) / "supplement.pdf", [["The halls were counted twice."]])
     _got = sys.modules["methodtrace.supplements"].pdf_paragraphs(Path(folder) / "supplement.pdf")
 check("a PDF supplement is read in the package", [p.strip() for p in _got] == ["The halls were counted twice."], _got)
+_got = sys.modules["methodtrace.annotation.annotate"].named_papers([str(ROOT / "examples" / "papers")])
+check("annotate finds papers in the package", [p for p, _ in _got] == sorted(
+    p.stem for p in (ROOT / "examples" / "papers").glob("*.xml")), _got)
 run_mod = sys.modules.get("methodtrace.run")
 check("bundled profile found by name in package mode",
       run_mod is not None

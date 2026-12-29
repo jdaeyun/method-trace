@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MethodTrace annotation</title>
+<!--
+  MethodTrace annotation page (MIT licence), given out by `methodtrace
+  annotate` (annotation/annotate.py): a paper and, beside it, the items to
+  judge. It never holds what the tool found; the viewer (index.html) does.
+  The code is in annotate.js; PDFs are shown with PDF.js (pdfjs/, Apache
+  License 2.0).
+-->
+<style>
+:root {
+  --bg: #ffffff; --panel: #f6f7f9; --line: #dfe2e6; --text: #1a1a1a; --muted: #5f6670;
+  --accent: #1b64be; --on-accent: #ffffff; --soft: #eef0f2; --warn: #8a5300; --warn-bg: #fdf0d8; --done: #1d7a35;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17191c; --panel: #1f2226; --line: #33373d; --text: #eceef0; --muted: #a2a8b0;
+    --accent: #6aabf1; --on-accent: #10161d; --soft: #2a2e33; --warn: #f2b35c; --warn-bg: #3d2f17; --done: #7fd193;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; color: var(--text); background: var(--bg);
+       font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 14px;
+         border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 15px; margin: 0; }
+header .meta { color: var(--muted); font-size: 12px; }
+#saved { margin-left: auto; font-size: 12px; color: var(--muted); }
+#saved.warn { color: var(--warn); background: var(--warn-bg); padding: 4px 8px; border-radius: 6px; font-size: 13px; }
+button, input, select, textarea { font: inherit; color: inherit; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 170px minmax(330px, 5fr) minmax(380px, 7fr);
+       grid-template-rows: minmax(0, 1fr); }
+aside { border-right: 1px solid var(--line); padding: 8px; overflow-y: auto; }
+aside ol { list-style: none; margin: 0; padding: 0; }
+aside button { width: 100%; border: none; text-align: left; display: flex; justify-content: space-between; gap: 6px;
+               padding: 4px 7px; overflow-wrap: anywhere; }
+aside button[aria-current=true] { background: var(--soft); font-weight: 600; }
+aside .count { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+aside .count.done { color: var(--done); }
+#items { padding: 10px 14px 60px; overflow-y: auto; min-width: 0; }
+#items h2 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+#items h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 4px; }
+.guide { font-size: 13px; margin: 6px 0; color: var(--muted); }
+.guide p { margin: 4px 0; }
+.item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.item.now { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.item h4 { font-size: 14px; margin: 0; }
+.item .def { font-size: 13px; color: var(--muted); margin: 3px 0; }
+.item .def b { color: var(--text); font-weight: 600; }
+.answer { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.answer button { min-width: 54px; }
+.answer button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.more { display: grid; grid-template-columns: max-content 1fr; gap: 5px 8px; margin-top: 8px; font-size: 13px; align-items: center; }
+.more input:not([type=checkbox]), .more textarea { width: 100%; padding: 3px 7px; }
+.more textarea { min-height: 30px; height: 46px; resize: vertical; }
+.more .pageof { display: flex; gap: 6px; }
+.more .pageof input { width: 70px; }
+.more input[type=checkbox] { justify-self: start; }
+#next { margin-top: 14px; }
+#paper { border-left: 1px solid var(--line); min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.bar b { margin-right: auto; overflow-wrap: anywhere; }
+#status { margin: 0; padding: 4px 10px; font-size: 12px; color: var(--muted); }
+#status:empty { display: none; }
+#status.warn { color: var(--warn); background: var(--warn-bg); }
+#pages { flex: 1; overflow: auto; padding: 10px; }
+.page { position: relative; margin: 0 auto 12px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.page canvas { display: block; width: 100%; height: 100%; }
+.xml { max-width: 760px; margin: 0 auto; background: var(--bg); padding: 14px 24px; border: 1px solid var(--line); }
+.xml table { border-collapse: collapse; font-size: 12px; }
+.xml td, .xml th { border: 1px solid var(--line); padding: 2px 6px; text-align: left; vertical-align: top; }
+.xml .wide { overflow-x: auto; }
+.xml .part { margin: 6px 0; }
+kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MethodTrace annotation</h1>
+  <span class="meta" id="meta"></span>
+  <span id="saved" role="status"></span>
+</header>
+<main>
+  <aside aria-label="Papers"><ol id="papers"></ol></aside>
+  <section id="items" aria-label="Items"></section>
+  <section id="paper" aria-label="Paper">
+    <div class="bar">
+      <b id="name"></b>
+      <span id="tools" hidden>
+        <button type="button" id="back" aria-label="Page before">‹</button>
+        <span id="at"></span>
+        <button type="button" id="on" aria-label="Next page">›</button>
+        <button type="button" id="out" aria-label="Smaller">−</button>
+        <button type="button" id="in" aria-label="Larger">+</button>
+        <button type="button" id="turn" aria-label="Turn the pages" title="Turn the pages (tables printed sideways)">↻</button>
+      </span>
+      <button type="button" id="tab" title="Open the paper in a tab of its own, to search or copy">New tab</button>
+    </div>
+    <p id="status" role="status"></p>
+    <div id="pages" tabindex="0" aria-label="Pages"></div>
+  </section>
+</main>
+<script src="pdf.min.js"></script>
+<script src="annotate.js"></script>
+</body>
+</html>

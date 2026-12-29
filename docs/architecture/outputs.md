@@ -439,5 +439,27 @@ files. Formulas, reasons and simulations:
   the recorded one (paths.items_for_output). compare.py leaves out the
   hits files of papers in `--papers` that are not in the workbook; any
   other file it cannot link stops it.
+- `annotation/annotate.py` (`methodtrace annotate`) is the same work in the
+  browser, on the page viewer/annotate.html (annotate.js). Its file is a CSV
+  (`annotation/records.py`, `RecordsFile`): the columns of the Records sheet, then annotator, saved_at,
+  file, file_sha256, items_file and items_version. records.py also has
+  what the workbook and the page share (columns, choices, the options that
+  draw a sample) and needs no openpyxl. compare.py takes a path that ends in .csv as this file.
+- The page is apart from the viewer (index.html), and not a view of it, because a person who has
+  seen the tool's results cannot give a reference standard: `Annotation.data`
+  is all it gets, with no result, and without `tool_output` and `match` of the items.
+- Each change is written at once: the whole file to `NAME.part`, which then takes its
+  place. A file that was changed since it was last read or written (SHA-256) is not
+  overwritten. The page keeps what could not be saved, says so, and sends the newest
+  answer of each item again on "Try again".
+- The server (http.server) listens on 127.0.0.1 and answers only requests with
+  the random part of its address, its own Host and, if there is one, its own Origin:
+  another web page open in the same browser can neither read nor write. A paper is asked for by
+  its number, never by a path. The page's CSP lets it ask only this server; PDF.js runs
+  with `isEvalSupported: false`, and only the text of an XML file is taken over.
+- In annotate.js only `source` (load, paper, save) knows the server, so the page can be
+  given another place for the papers and the answers.
+- `outside_methods: true` in `annotation_guide` (or no `scope`) makes the page ask, after "no",
+  whether the item is reported only outside the Methods.
 - `annotation/upgrade_workbook.py` copies
   the filled cells by column name into the new workbook's columns.

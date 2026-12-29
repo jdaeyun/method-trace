@@ -1,0 +1,231 @@
+"""What a record of the reference standard holds, for the workbook
+(make_workbook.py) and for the annotation page (annotate.py), and the CSV
+file of the page. Needs no openpyxl.
+
+The CSV has one row per paper and item, with the columns of the workbook's
+Records sheet and, for each row, who judged it and when, the file that was
+read (seen from the folder of the CSV, with its SHA-256) and the items file.
+"""
+import csv
+import hashlib
+import io
+import os
+import sys
+from pathlib import Path
+
+if __package__:                 # installed: methodtrace.annotation.records
+    from ..errors import MethodTraceError
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+    from errors import MethodTraceError  # noqa: E402
+
+RECORD_COLUMNS = [
+    # (header, width, filled by the annotator)
+    ("paper_id", 24, False),
+    ("item_id", 26, False),
+    ("label", 44, False),
+    ("status", 9, False),
+    ("reported", 11, True),
+    ("tool_names", 20, True),
+    ("use_basis", 11, True),
+    ("page", 7, True),
+    ("section", 22, True),
+    ("evidence_note", 40, True),
+    ("comment", 30, True),
+    # checking items at the analysis stage only: which step was checked
+    ("analysis_step", 18, True),
+    # yes when the item is reported only outside the Methods heading
+    ("outside_methods", 16, True),
+]
+# columns that belong to some items only: {column: test on the items}
+ITEM_COLUMNS = {
+    "tool_names": lambda items: any(i.get("group") == "tools" for i in items),
+    "use_basis": lambda items: any(i.get("group") == "tools" for i in items),
+    "analysis_step": lambda items: any(i["id"].startswith("check_analysis") for i in items),
+}
+DEFAULT_SCOPE = ("Only the Methods section, and figures and tables that it cites. Ignore "
+                 "the abstract, introduction, results, discussion and references.")
+DEFAULT_NA = "e.g. an item about a step that the study design does not have"
+ANALYSIS_STEPS = ["coding", "descriptive_themes", "analytical_themes", "confidence",
+                  "several", "not_stated"]
+# the values a column can have, besides empty; the other columns are free text
+CHOICES = {"reported": ["yes", "no", "unclear", "n/a"], "use_basis": ["stated", "context"],
+           "analysis_step": ANALYSIS_STEPS, "outside_methods": ["yes"]}
+CSV_ONLY = ["annotator", "saved_at", "file", "file_sha256", "items_file", "items_version"]
+CSV_COLUMNS = [c[0] for c in RECORD_COLUMNS] + CSV_ONLY
+# what to write in a column, for the workbook and the page
+HELP = {
+    "tool_names": "For tool items: the software named, e.g. NVivo 12. Several: separate with ; "
+        "(semicolon).",
+    "use_basis": "Tool items only (except tool_use_unspecified): stated = the sentence that "
+        "names the tool also names the step; context = only the heading or the "
+        "sentences around it show the step. Do not guess: if you would have to guess, "
+        "use tool_use_unspecified.",
+    "analysis_step": "check_analysis_* items with yes only: which step was checked. coding (stage "
+        "1), descriptive_themes (stage 2), analytical_themes (stage 3), confidence "
+        "(CERQual or similar), several (say which in the comment), not_stated (the "
+        "paper does not say which step).",
+    "outside_methods": "yes when the item is reported only outside the Methods heading (e.g. described"
+        " only under Results, or only in the abstract). Then reported = no: the scope "
+        "is the section headed Methods. This lets us count what the scope leaves out.",
+}
+LONGEST = 20000     # characters of one free text: a slip, not a note, is longer
+
+
+def record_columns(items):
+    """The Records columns for these items (RECORD_COLUMNS without the
+    columns that no item needs)."""
+    return [c for c in RECORD_COLUMNS
+            if c[0] not in ITEM_COLUMNS or ITEM_COLUMNS[c[0]](items)]
+
+
+def write_sample(path, rows):
+    """The list of a drawn sample (sampling.SAMPLE_COLUMNS)."""
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def next_commands(out, args):
+    """The compare and map commands for a sample drawn with --from-batch,
+    for the options of `workbook` and `annotate`."""
+    out, results = Path(out), Path(args.from_batch)
+    reference = out.with_name(out.stem + "_reference.csv")
+    same_items = f" --items {args.items}" if args.items else ""
+    strata = ""
+    if args.strata:
+        strata = f" --papers {args.papers_file or results / 'papers.csv'} --strata {args.strata}"
+        if args.id_column != "paper_id":
+            strata += f" --id-column {args.id_column}"
+    return (f"  methodtrace compare {out} {results / 'hits'}/*.csv --papers "
+            f"{results / 'papers.csv'}{same_items} --reference-table {reference}\n"
+            f"  methodtrace map {results / 'paper_item_table.csv'} --out map/ --reference "
+            f"{reference}{strata}{same_items}")
+
+
+def sampling_options(ap):
+    """The options that draw the papers from a batch run, for `workbook`
+    and `annotate`."""
+    ap.add_argument("--from-batch", metavar="RESULTS",
+                    help="draw the papers at random from this output folder of a batch run "
+                         "(the papers it could read), for map --reference")
+    ap.add_argument("--sample", type=int, metavar="N",
+                    help="with --from-batch: how many papers; with --strata, how many from "
+                         "each stratum")
+    ap.add_argument("--strata", metavar="COLUMN",
+                    help="with --from-batch: draw N papers from each value of this column, "
+                         "e.g. year (then give map the same --strata)")
+    ap.add_argument("--papers", dest="papers_file", metavar="PAPERS.csv",
+                    help="with --strata: the CSV with that column (default: the run's "
+                         "papers.csv)")
+    ap.add_argument("--id-column", default="paper_id",
+                    help="the column of --papers with the paper id (default: %(default)s)")
+    ap.add_argument("--seed", type=int, default=2010,
+                    help="with --from-batch: seed of the draw; the same seed gives the same "
+                         "papers (default: %(default)s)")
+
+
+def check_sampling_options(ap, args):
+    """Stops when these options do not go together."""
+    if args.from_batch:
+        if args.papers:
+            ap.error("give papers or --from-batch, not both")
+        if args.sample is None:
+            ap.error("--from-batch needs --sample N")
+        if args.papers_file and not args.strata:
+            ap.error("--papers goes with --strata")
+    elif args.sample is not None or args.strata or args.papers_file:
+        ap.error("--sample, --strata and --papers need --from-batch")
+
+
+class NotSaved(MethodTraceError):
+    """A judgement that could not be written, with the reason."""
+
+
+class RecordsFile:
+    """The CSV of the annotation page. Every change is written at once: to
+    a file beside it that then takes its place, so that a crash leaves the
+    old or the new file, never half of one."""
+
+    def __init__(self, path, rows=None):
+        """rows: those of a new file, which must not exist; None: read it."""
+        self.path = Path(path)
+        self.seen = None        # SHA-256 of the file as it was last read or written
+        if rows is None:
+            self.rows = self._read()
+        else:
+            self.rows = [{c: r.get(c, "") for c in CSV_COLUMNS} for r in rows]
+            if self.path.exists():
+                raise MethodTraceError(f"{self.path} exists already and may hold judgements.")
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._write()
+        self.at = {(r["paper_id"], r["item_id"]): r for r in self.rows}
+        if len(self.at) != len(self.rows):
+            raise MethodTraceError(f"{self.path}: two rows for the same paper and item")
+
+    def _read(self):
+        data = self.path.read_bytes()
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise MethodTraceError(f"{self.path} is not a UTF-8 file (saved from Excel? use "
+                                   "\"CSV UTF-8\")") from None
+        rows = csv.DictReader(io.StringIO(text, newline=""))
+        missing = [c for c in CSV_COLUMNS if c not in (rows.fieldnames or [])]
+        if missing:
+            raise MethodTraceError(f"{self.path} is not a file of methodtrace annotate (no column "
+                                   f"{', '.join(missing)})")
+        self.seen = hashlib.sha256(data).hexdigest()
+        return [{c: r[c] or "" for c in CSV_COLUMNS} for r in rows]
+
+    def _write(self):
+        out = io.StringIO(newline="")
+        w = csv.DictWriter(out, fieldnames=CSV_COLUMNS)
+        w.writeheader()
+        w.writerows(self.rows)
+        data = out.getvalue().encode("utf-8-sig")
+        beside = self.path.with_name(self.path.name + ".part")
+        with open(beside, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(beside, self.path)
+        self.seen = hashlib.sha256(data).hexdigest()
+
+    def save(self, paper_id, item_id, values, annotator, when):
+        """Put values ({column: text}) into the row of this paper and item
+        and write the file. NotSaved, with the row as before, if a value is
+        not allowed or the file cannot be written or was changed by
+        another program."""
+        row = self.at.get((paper_id, item_id))
+        if row is None:
+            raise NotSaved(f"no such paper and item: {paper_id}, {item_id}")
+        new = {c: tidy_value(c, v) for c, v in values.items()}
+        try:
+            if hashlib.sha256(self.path.read_bytes()).hexdigest() != self.seen:
+                raise NotSaved(f"{self.path.name} was changed by another program. Stop methodtrace "
+                               "annotate and start it again to go on from the changed file.")
+            before = dict(row)
+            row.update(new, annotator=annotator or row["annotator"], saved_at=when)
+            try:
+                self._write()
+            except OSError:
+                row.update(before)
+                raise
+        except OSError as e:
+            raise NotSaved(f"{self.path.name} cannot be written ({e.strerror or type(e).__name__}). "
+                           "Is it open in another program, such as Excel?") from None
+
+
+def tidy_value(column, value):
+    """A value as it is saved; NotSaved when the column cannot have it."""
+    if column not in [c for c, _, fill in RECORD_COLUMNS if fill]:
+        raise NotSaved(f"{column} is not a column to fill in")
+    if not isinstance(value, str) or len(value) > LONGEST:
+        raise NotSaved(f"{column}: not a text of at most {LONGEST} characters")
+    # one line, without control characters: it is one cell of a table
+    value = " ".join("".join(ch if ch.isprintable() else " " for ch in value).split())
+    if column in CHOICES and value and value not in CHOICES[column]:
+        raise NotSaved(f"{column} is {value!r}, not one of {', '.join(CHOICES[column])}")
+    return value

@@ -28,6 +28,7 @@ import re
 from collections import Counter
 from functools import cached_property
 from itertools import groupby
+from statistics import median
 
 if __package__:
     from .pdf_boxes import drawings_of, line_box, on_page, shapes, turned, union, with_labels
@@ -351,15 +352,54 @@ def words(chars):
     return out
 
 
-def table_cells(lines, page_rules, textpage=None, page_fills=(), close=True):
+UPENDED = 3         # so many headings set up or down stand side by side over a table
+SAME_HEADING = 1.25 # lines of one of them are at most so far apart (times the letter size)
+
+
+def upended_headings(lines, angle):
+    """Headings that run up or down over the columns of a table whose lines
+    run at angle, as pieces (see table_cells): each in one line at the
+    foot of the headings, as wide as it stands. Only UPENDED or more
+    headings side by side with no row of the table beside or above them
+    but a heading that starts lower than they do."""
+    turned = [(ln, turn_box((ln.left, ln.bottom, ln.right, ln.top), angle)) for ln in lines]
+    up = sorted((b[0], b, ln) for ln, b in turned if (ln.angle - angle) % 360 in SIDEWAYS and len(ln.text) > 1)
+    groups = []
+    for x, b, ln in up:
+        if groups and (x + b[2] - groups[-1][-1][1][0] - groups[-1][-1][1][2]) / 2 <= SAME_HEADING * ln.size:
+            groups[-1].append((ln, b))
+        else:
+            groups.append([(ln, b)])
+    if len(groups) < UPENDED:
+        return []
+    foot = min(b[1] for _, b, _ in up)
+    size = min(ln.size for _, _, ln in up)
+    rows = [b for ln, b in turned if ln.angle == angle]
+    if len({round(b[1]) for b in rows if b[3] <= foot + size}) < 2:
+        return []
+    out = []
+    for group in groups:
+        if (group[0][0].angle - angle) % 360 == 90:     # it runs down: the first line is the right one
+            group = group[::-1]
+        out.append(dict(text=join_lines([ln.text for ln, _ in group]), left=min(b[0] for _, b in group),
+                        bottom=foot, right=max(b[2] for _, b in group), top=foot + size))
+    return out
+
+
+def table_cells(lines, page_rules, textpage=None, page_fills=(), close=True, side=None):
     """Rows and columns of a table from its lines (table_grid). A table
     whose lines run up or down the page (a landscape table) is turned
     first, with its rules. close: look for columns set close to each other
-    too (table_columns.cut_at_wide_spaces); not to tell whether lines are a table."""
+    too (table_columns.cut_at_wide_spaces); not to tell whether lines are a table.
+    side: the angle of its caption."""
     angles = Counter(ln.angle for ln in lines)
     angle = angles.most_common(1)[0][0] if angles else 0
+    if side is not None and (upended_headings(lines, side)
+                             or side in SIDEWAYS and sum(ln.angle == side for ln in lines) > 1):
+        angle = side        # a footer turned the other way can be a line for every letter
     # lines turned another way are not the table's (a page footer on a
-    # page turned sideways)
+    # page turned sideways), but for headings set up or down over the columns
+    upended = upended_headings(lines, angle)
     lines = [ln for ln in lines if ln.angle == angle]
     if angle:
         turned = []
@@ -394,6 +434,7 @@ def table_cells(lines, page_rules, textpage=None, page_fills=(), close=True):
             pieces.append(piece)
     if not pieces:
         return []
+    pieces += upended
     left = min(p["left"] for p in pieces)
     right = max(p["right"] for p in pieces)
     top = max(p["top"] for p in pieces)
@@ -456,6 +497,22 @@ def part_heading_line(line, body):
     return line.size > 1.1 * body and common_part(line.text) in ("methods", "results", "discussion")
 
 
+def headings_over(lines, free, ks, top):
+    """The lines (of free) right over the top rule of a table without a
+    caption, when its first row stands over that rule: in the letters of the
+    lines ks of the table, in two pieces or more side by side."""
+    size = median(lines[k].size for k in ks) if ks else 0
+    over = [k for k in free if ks and top < (lines[k].top + lines[k].bottom) / 2 < top + 1.5 * size]
+    if (not over or any(abs(lines[k].size - size) > 0.1 * size for k in over)
+            or sum(lines[k].blocks for k in over) < 2):
+        return []
+    return over
+
+
+# "(Table 1 continues on next page)": with the caption under its last part
+GOES_ON = re.compile(r"\(?(table \w+) continue[sd] on (?:the )?(?:next|following) page\)?", re.IGNORECASE)
+
+
 def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=None,
                  page_fills=()):
     """Tables without a caption on the page, found by their rules: two or
@@ -478,6 +535,9 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
     ends it, and so does an empty gap. Returns a list of (line indices, cells); the label is set by
     read_layout (a table continued from an earlier page, or none)."""
     free = [k for k, ln in enumerate(lines) if k not in taken and not repeated(ln.text)]
+    # numbers that stand on page after page show no table (the numbers at the
+    # axes of figures do too), but they are cells of one that is there
+    numbers = [k for k, ln in enumerate(lines) if k not in taken and repeated(ln.text) and number_cell(lines, k)]
     if len(free) < RULED_LINES:
         return []
     left = min(lines[k].left for k in free)
@@ -485,10 +545,14 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
     page_rules = rules_and_fills(page)[0] if page_rules is None else page_rules
     wide = sorted((r for r in joined_rules(page_rules) if r[2] - r[0] >= RULED_WIDTH * (right - left)),
                   key=lambda r: -r[1])
+    # "(Table 1 continues on next page)" is the end of a table, as a rule is
+    ends = [[left, lines[k].bottom - 1, right] for k in free if GOES_ON.fullmatch(lines[k].text.strip())]
+    wide += ends
+    wide.sort(key=lambda r: -r[1])
     if len(wide) < 2:
         return []
 
-    def between(top, bottom):
+    def between(top, bottom, free=free):
         return [k for k in free if bottom < (lines[k].top + lines[k].bottom) / 2 < top]
 
     out, i = [], 0
@@ -505,6 +569,8 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
             j += 1
         if j > i:
             ks = between(wide[i][1], wide[j][1])
+            if wide[j] in ends:
+                ks = headings_over(lines, free, ks, wide[i][1]) + ks
             prose = sum(is_prose(lines[k], body) for k in ks)
             refs = sum(bool(REFERENCE_LINE.search(lines[k].text)) for k in ks)
             small = sum(lines[k].size < PROSE_SIZE * body for k in ks)
@@ -524,6 +590,7 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
                 if len(cols) >= 2 and len(body_rows) >= 2 and not text_columns:
                     if any(part_heading_line(lines[k], body) for k in ks):
                         ks = [k for k in ks if not part_heading_line(lines[k], body)]
+                    ks = sorted(ks + between(wide[i][1], wide[j][1], numbers))
                     out.append((ks, table_cells([lines[k] for k in ks], page_rules, textpage, page_fills)))
         i = max(j, i + 1)
     return out
@@ -589,6 +656,28 @@ def release_lines(lines, tables, taken):
             fl["table_lines"] = keep
             fl["lines"] = [ln.text for ln in keep]
     return out
+
+
+def lines_beside(lines, tables):
+    """Two tables side by side, in the columns of a page, whose captions
+    come one after the other in the file, or the second one last: the
+    first has the lines of both and the second none. The lines under the
+    caption of the second go to it, when no line of the first lies in both columns."""
+    for fl in tables:
+        for o in tables:
+            if fl["table_lines"] or o is fl or lines[fl["at"]].angle or lines[o["at"]].angle:
+                continue
+            left, right = sorted((fl, o), key=lambda f: f["left"])
+            size = lines[fl["at"]].size
+            edge = right["left"] - size
+            if left["right"] > edge or any(ln.left < edge < ln.right for ln in o["table_lines"]):
+                continue
+            own = [ln for ln in o["table_lines"] if (ln.left >= edge) == (fl is right) and ln.top <= fl["bottom"] + size]
+            rest = [ln for ln in o["table_lines"] if ln not in own]
+            if not own:
+                continue
+            fl["table_lines"], o["table_lines"] = own, rest
+            fl["lines"], o["lines"] = [ln.text for ln in own], [ln.text for ln in rest]
 
 
 def lines_by_place(lines, up, tables, taken, body):
@@ -917,7 +1006,7 @@ def captions_below(all_lines, body, repeated, is_heading_text):
 
 
 # "(Continued)", "(Continues)", "Continued on the next page": no part of the table
-CONTINUES = re.compile(r"\(?continue[sd]\b.{0,20}\)?|\(?(to be )?cont\.?\)?", re.IGNORECASE)
+CONTINUES = re.compile(r"\(?(?:table \S+ )?continue[sd]\b.{0,20}\)?|\(?(to be )?cont\.?\)?", re.IGNORECASE)
 
 
 def sideways_block(lines, up, at, taken, repeated):
@@ -933,6 +1022,17 @@ def sideways_block(lines, up, at, taken, repeated):
               default=float("-inf"))
     return [k for k, m in middle.items() if low < m < caption.bottom
             and k not in taken and not repeated(lines[k].text)]
+
+
+def sideways_page(lines, up, taken, repeated):
+    """The lines (indices) of a page turned sideways: those of a table that
+    goes on over it, when most lines of the page run up or down and none of
+    them is a caption. up: the lines turned (upright)."""
+    free = [k for k, ln in enumerate(lines) if not repeated(ln.text)]
+    side = Counter(lines[k].angle for k in free).most_common(1)[0][0] if free else 0
+    if side not in SIDEWAYS or any(CAPTION_START.match(up[k].text) for k in free if lines[k].angle == side):
+        return []
+    return [k for k in free if lines[k].angle == side and k not in taken]
 
 
 class Sheet:
@@ -984,10 +1084,10 @@ class Sheet:
     def tag_ids(self):
         return tagged_ids(*self.tags, self.lines)
 
-    def grid(self, lines):
-        """The cells of the lines of a table."""
+    def grid(self, lines, side=None):
+        """The cells of the lines of a table. side: see table_cells."""
         rules, fills = self.drawn
-        return self.attempt([], table_cells, lines, rules, self.textpage, fills)
+        return self.attempt([], table_cells, lines, rules, self.textpage, fills, side=side)
 
     def block_grid(self, lines):
         """The cells of lines that may be a table, or []."""
@@ -1129,6 +1229,7 @@ class FloatFinder:
         if not tables:
             return
         released = release_lines(self.lines, [f for f in tables if not f.get("own_side")], self.taken)
+        lines_beside(self.lines, tables)
         lines_by_place(self.lines, self.up, tables, self.taken, self.body)
         lines_between_rules(self.lines, self.up, tables, self.taken, self.body, self.repeated,
                             joined_rules(self.sheet.drawn[0]))
@@ -1153,8 +1254,9 @@ class FloatFinder:
         """(lines, cells) of a table: its own lines or, when they make no
         grid, with those in small print below them, those above the caption,
         or (on a page turned sideways) those beside it."""
-        grid = self.sheet.grid(rows)
-        if is_grid(grid):
+        grid = self.sheet.grid(rows, self.lines[fl["at"]].angle)
+        block = sideways_block(self.lines, self.up, fl["at"], self.taken, self.repeated)
+        if is_grid(grid) and len(block) <= len(rows):
             return rows, grid
         around = (self.repeated, self.is_heading_text)
         below = small_block(self.lines, fl["bottom"], self.taken, self.body, *around)
@@ -1169,7 +1271,6 @@ class FloatFinder:
             fl["lines"] = [ln.text for ln in self.pick(above)] + fl["lines"]
             self.taken.update(above)
             return self.pick(above), cells
-        block = sideways_block(self.lines, self.up, fl["at"], self.taken, self.repeated)
         own = [ln for ln in rows if not CONTINUES.fullmatch(ln.text.strip())]
         cells = self.sheet.block_grid(own + self.pick(block))
         if block and is_grid(cells):
@@ -1325,8 +1426,9 @@ class FloatFinder:
 
     def read_page_top(self):
         """The rest of a table that filled the page before: a block in small
-        print at the top of this page."""
-        ks = small_block(self.lines, float("inf"), self.taken, self.body, self.repeated, self.is_heading_text)
+        print at the top of this page, or a page turned sideways."""
+        ks = (sideways_page(self.lines, self.up, self.taken, self.repeated)
+              or small_block(self.lines, float("inf"), self.taken, self.body, self.repeated, self.is_heading_text))
         cells = self.sheet.block_grid(self.pick(ks))
         if is_grid(cells):
             cells, error = self.later_grid(ks, cells)

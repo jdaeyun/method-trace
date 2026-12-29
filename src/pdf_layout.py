@@ -17,7 +17,7 @@ if __package__:
     from .pdf_lines import (
         beside, body_font, body_size, drop_line_numbers, is_prose, join_lines, line_room, line_style,
         PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
-    from .pdf_tables import captions_below, find_floats, is_grid
+    from .pdf_tables import captions_below, find_floats, GOES_ON, is_grid
 else:
     from pdf_boxes import page_size
     from pdf_captions import legend_open, legend_rest
@@ -25,7 +25,7 @@ else:
     from pdf_lines import (
         beside, body_font, body_size, drop_line_numbers, is_prose, join_lines, line_room, line_style,
         PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
-    from pdf_tables import captions_below, find_floats, is_grid
+    from pdf_tables import captions_below, find_floats, GOES_ON, is_grid
 
 
 # "Table 2", "TABLE A1" at the start of a table's label (for continuations)
@@ -233,6 +233,11 @@ def text_after(fl, kept, body, is_heading_text):
                for ln in kept)
 
 
+def turned_page(lines):
+    """Whether most lines of a page run up or down it."""
+    return 2 * sum(ln.angle in SIDEWAYS for ln in lines) > len(lines)
+
+
 NO_CAPTION = "Table (no caption, page {})"
 
 
@@ -248,6 +253,20 @@ def caption_of(found, taken, lines, repeated):
         return None
     over = [ln for k, ln in enumerate(lines) if k not in taken and ln.bottom > fl["top"] and not repeated(ln.text)]
     return None if over else fl
+
+
+def name_parts(floats):
+    """Give a table without a caption that ends with "(Table 1 continues on
+    next page)" the label and caption of that table, which follow on a later page."""
+    for k, fl in enumerate(floats):
+        ends = [m for m in map(GOES_ON.fullmatch, map(str.strip, fl["lines"][-3:])) if m]
+        if ends and fl["label"] == NO_CAPTION.format(fl["page"]):
+            name = ends[-1].group(1).lower()
+            for later in floats[k + 1:]:
+                m = CONTINUED_FROM.match(later["label"])
+                if later["kind"] == "table" and m and m.group(1).lower() == name:
+                    fl["label"], fl["caption"] = later["label"], later["caption"]
+                    break
 
 
 def page_legend(legend, text, lines, taken, found, body, repeated):
@@ -298,7 +317,9 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         pages = [doc.page(n) for n in range(len(doc))]
         all_lines = drop_line_numbers(doc, [doc.lines(n) for n in range(len(doc))])
         body = body_size(all_lines)
-        repeated = repeated_of([[ln.text for ln in lines] for lines in all_lines],
+        # the headings of a table over many pages turned sideways are no running header
+        repeated = repeated_of([["" if turned_page(lines) and ln.angle in SIDEWAYS else ln.text for ln in lines]
+                                for lines in all_lines],
                                [[ln.bottom for ln in lines] for lines in all_lines])
         font = body_font(all_lines, body) if body else None
         use_artifacts = 0 < artifact_share(all_lines) <= ARTIFACT_DOC
@@ -378,4 +399,5 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             # the last of the page; one that continues a table stands at the top
             last = next((fl for fl in found[::-1] if not (fl["label"] or "").endswith(RULED_CONTINUED)),
                         found[-1] if found else None)
+        name_parts(floats)
         return texts, floats, styles

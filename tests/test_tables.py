@@ -4427,5 +4427,319 @@ _got = _heading_spans([(True, _row), (True, _names), (False, _line(668, *[("1.25
 check("... among the headings of a table: over two columns, as its second line",
       [_got[id(p)] for p in _row] == [(3, 2), (3, 2), (5, 2), (7, 2), (9, 2)], [_got[id(p)] for p in _row])
 
+# Tables turned sideways, headings set up the page, and tables that go on (December 2026)
+from pdf_layout import name_parts, turned_page  # noqa: E402
+from pdf_tables import (  # noqa: E402
+    GOES_ON, headings_over, lines_beside, ruled_tables, sideways_page, table_cells, upended_headings)
+
+
+def _upright(text, x, y, angle=270, size=8):
+    """A line set up the page (angle 270) or down it (90): x its left side, y its foot (its top when it runs down)."""
+    step = 4 if angle == 270 else -4
+    ln = Line([(c, x, min(y + step * k, y + step * (k + 1)), x + size, max(y + step * k, y + step * (k + 1)), -1)
+               for k, c in enumerate(text)])
+    ln.angle, ln.size = angle, size
+    return ln
+
+
+_towns_rows = [text_line(text, x, 690 - 12 * k, 8) for k, name in enumerate(("Ayton", "Beford", "Cewick", "Deham"))
+               for text, x in ((name, 50), (f"{k}1", 152), (f"{k}2", 202), (f"{k}3", 252))]
+for _angle in (270, 90):
+    _foot = 700 if _angle == 270 else 760
+    _set_up = [_upright(text, x, _foot, _angle) for text, x in (("Oaks in all", 150), ("Elms", 200), ("Old", 250), ("firs", 259))]
+    _want = {150: "Oaks in all", 200: "Elms", 250: "Old firs" if _angle == 270 else "firs Old"}
+    _got = {round(p["left"]): p["text"] for p in upended_headings(_set_up + _towns_rows, 0)}
+    check(f"headings set {'up' if _angle == 270 else 'down'} the page, one of them in two lines", _got == _want, _got)
+    _got = {c["text"]: c["header"] for c in table_cells(_set_up + _towns_rows, [(50, 698, 270, 698.5)]) if c["text"] in ("01", "12", "33")}
+    check("... are the headings of the columns under them", _got == {"01": _want[150], "12": _want[200], "33": _want[250]}, _got)
+_got = [upended_headings(lines, 0) for lines in (_set_up[:2] + _towns_rows, _set_up + _towns_rows[:4])]
+check("... not two alone, nor over one row", _got == [[], []], _got)
+_low = [_upright(text, x, 600, 270) for text, x in (("Oaks", 150), ("Elms", 200), ("Firs", 250))]
+check("... nor beside the rows", upended_headings(_low + _towns_rows, 0) == [], upended_headings(_low + _towns_rows, 0))
+_long = [_upright(text, x + 9 * k, 700) for x in (150, 200, 250) for k, text in enumerate(("Trees", "of the", "town"))]
+_got = [c["text"] for c in table_cells(_long + _towns_rows[:8], [], side=0)]
+check("... of more lines than the rows have: the caption says that the rows run across the page",
+      [t for t in _got if t[0] in "AB0"] == ["Ayton", "01", "02", "03", "Beford"], _got)
+
+_turned_rows = [_upright(text, 80 + 12 * k, y) for k, row in enumerate((("Town", "Oaks", "Elms"), ("Ayton", "11", "12"), ("Beford", "21", "22")))
+                for text, y in zip(row, (60, 160, 260))]
+_footer = [text_line(c, 300 + 6 * k, 40, 8) for k, c in enumerate("DOWNLOADED")]
+_got = [[c["text"] for c in table_cells(_turned_rows + _footer, [], side=side)] for side in (270, None)]
+check("the caption says which way a table is turned, when more lines run the other way",
+      _got[0] == ["Town", "Oaks", "Elms", "Ayton", "11", "12", "Beford", "21", "22"] and "Ayton" not in _got[1], _got)
+_got = [c["text"] for c in table_cells(_turned_rows[:1] + _footer, [], side=270)]
+check("... not when one line only runs its way", "Town" not in _got and _got, _got)
+
+_no = lambda text: False  # noqa: E731
+_side = [*_turned_rows, text_line("Journal of Small Homes", 50, 800, 8)]
+_up = [upright(ln) for ln in _side]
+check("a page turned sideways without a caption is a table that goes on", sideways_page(_side, _up, {0}, _no) == list(range(1, 9)))
+_named = [_upright("Table 4. Trees of the towns", 66, 60), *_side]
+check("... not with a caption on it", sideways_page(_named, [upright(ln) for ln in _named], set(), _no) == [])
+check("... nor when most lines run across the page", sideways_page(_side[7:] + _towns_rows, [upright(ln) for ln in _side[7:] + _towns_rows], set(), _no) == [])
+check("a page is turned when more than half of its lines are", [turned_page(p) for p in (_side, _side[8:], _towns_rows)] == [True, False, False])
+
+check("words at the end of a table that goes on", [bool(GOES_ON.fullmatch(t)) for t in (
+    "(Table 1 continues on next page)", "Table 2 continued on the following page", "Table 1 continues on page 5", "(continues on next page)")]
+    == [True, True, False, False])
+check("... and at the start of its next part", [bool(CONTINUES.fullmatch(t)) for t in ("Table 2 continued", "(Table 2 continues)", "(continued)")]
+      == [True, True, True])
+_part = [dict(kind="table", page=n, label=label, caption=caption, lines=lines) for n, label, caption, lines in (
+    (4, "Table (no caption, page 4)", "", ["Ayton 11", "(Table 1 continues on next page)"]),
+    (5, "Table 2: Halls", "Table 2: Halls", []), (6, "Table 1: Trees", "Table 1: Trees of the towns", ["Beford 21"]))]
+name_parts(_part)
+check("a part without a caption that says which table goes on has the name of that table",
+      [(f["label"], f["caption"]) for f in _part][0] == ("Table 1: Trees", "Table 1: Trees of the towns"), _part)
+_part[0].update(label="Table (no caption, page 4)", caption="", lines=["Ayton 11", "(Table 3 continues on next page)"])
+name_parts(_part)
+check("... not of another one", _part[0]["label"] == "Table (no caption, page 4)", _part)
+
+
+def _ruled(end="", over=(), size=8.0, repeated=_no):
+    """The first column of the tables without a caption on a page: a rule
+    over the table, one under its first row and, when end is empty, one under the last."""
+    lines = [text_line(text, x, 712, s) for text, x, s in over]
+    lines += [text_line(text, x, 694 - 12 * k, size) for k, name in enumerate(("Town", "Ayton", "Beford", "Cewick", "Deham"))
+              for text, x in ((name, 50), (f"{k}1", 200), (f"{k}7", 350))]
+    lines += [text_line(end, 50, 632, size)] if end else []
+    rules = [(50, 698, 400, 698.5), (50, 683, 400, 683.5)] + ([] if end else [(50, 634, 400, 634.5)])
+    found = ruled_tables(None, lines, 10.0, set(), repeated, page_rules=rules)
+    return [[c["text"] for c in cells if c["col"] == 1] for _, cells in found]
+
+
+_towns5 = ["Town", "Ayton", "Beford", "Cewick", "Deham"]
+_got = [_ruled(), _ruled("(Table 1 continues on next page)"), _ruled("The trees are old.")]
+check("the words that a table goes on end it as a rule does", _got == [[_towns5], [_towns5], []], _got)
+_over = [("Place", 50, 8.0), ("Oaks", 200, 8.0), ("Elms", 350, 8.0)]
+_next = "(Table 1 continues on next page)"
+_got = [_ruled(_next, _over), _ruled(_next, _over[:1]), _ruled(_next, [(t, x, 10.0) for t, x, _ in _over])]
+check("a row of headings right over the top rule is part of a table that goes on, not one piece or larger letters",
+      _got == [[["Place", *_towns5]], [_towns5], [_towns5]], _got)
+_got = [_ruled(_next, _over, size=10.0), _ruled(over=_over)]
+check("... nor over a table in letters as large as the text, or one that says nothing of the kind", _got == [[_towns5], [_towns5]], _got)
+
+
+def _numbered(*rows):
+    """The cells of the tables on a page with two rules, where the numbers 5 and 7 stand on page after page."""
+    lines = [text_line("Journal of Trees", 50, 760, 8)] + [text_line("The trees are old.", 50, 748 - 10 * k, 8) for k in range(2)]
+    lines += [text_line(t, x, 694 - 12 * k, 8) for k, row in enumerate(rows) for t, x in zip(row, (50, 200, 350)) if t]
+    lines += [text_line("The halls are old too.", 50, 600 - 10 * k, 8) for k in range(3)]
+    found = ruled_tables(None, lines, 10.0, set(), lambda t: t in ("5", "7"),
+                         page_rules=[(50, 706, 400, 706.5), (50, 683, 400, 683.5), (50, 694 - 12 * len(rows) + 6, 400, 694.5 - 12 * len(rows) + 6)])
+    return [[[c["text"] for c in cells if c["row"] == r + 1] for r in range(len(rows))] for _, cells in found]
+
+
+_numbers = [("Town", "Oaks", "Elms"), ("Ayton", "5", "12"), ("Beford", "14", "7"), ("Cewick", "16", "5")]
+_got = _numbered(*_numbers)
+check("a number in a table is a cell, also when it stands on page after page", _got == [[list(row) for row in _numbers]], _got)
+_got = _numbered(("", "7", "5"), ("Year", "5", "7"), ("", "7", "5"), ("", "5", "7"))
+check("... but such numbers do not make a table", _got == [], _got)
+
+
+def _two_captions(*wide):
+    """(texts of the first table, of the second) in two columns, all lines given to the first."""
+    lines = [text_line("Table 2 Trees", 50, 700, 9), text_line("Table 2 Continued", 320, 700, 9)]
+    lines += [text_line(f"{side} {k}", x, 684 - 12 * k, 8) for side, x in (("left", 50), ("right", 322)) for k in range(3)]
+    lines += [text_line(*w) for w in wide]
+    tables = [dict(at=k, end=k + 1, left=lines[k].left, right=lines[k].right, bottom=691, table_lines=lines[2:] if not k else [], lines=[]) for k in (0, 1)]
+    lines_beside(lines, tables)
+    return [[ln.text for ln in t["table_lines"]] for t in tables]
+
+
+_got = _two_captions()
+check("two parts of a table side by side: each caption has the lines under it",
+      _got == [["left 0", "left 1", "left 2"], ["right 0", "right 1", "right 2"]], _got)
+_got = _two_captions(("a line of many words that lies in both of the columns of the page, from the left to the right", 50, 620, 8))
+check("... not when a line lies in both columns", _got[1] == [], _got)
+_got = _two_captions(("above", 330, 760, 8))
+check("... a line above the second caption is not its", _got[1] == ["right 0", "right 1", "right 2"] and "above" in _got[0], _got)
+
+# ... in a paper: a table over four pages turned sideways, with its caption on the first of them only
+
+
+def _sideways(*rows, caption=""):
+    """A page turned sideways: a caption and rows of texts, all running up the page."""
+    texts = ([(caption, 60, 60, 10)] if caption else []) + [
+        (text, 84 + 14 * k, y, 8) for k, row in enumerate(rows) for text, y in zip(row, (60, 260, 460)) if text]
+    return [("raw", f"BT /F1 {size} Tf 0 1 -1 0 {x} {y} Tm ({text}) Tj ET") for text, x, y, size in texts]
+
+
+_town_rows = [[(f"{name} {'abcd'[n]}", f"{n}{k}.5", f"{n}{k}.7") for k, name in enumerate(_towns)] for n in range(4)]
+_pages = [_sideways(("Town", "Oaks in all", "Elms"), *rows, caption="" if n else "Table 1. Trees of the towns") for n, rows in enumerate(_town_rows)]
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "t.pdf", [PROSE, *_pages, PROSE])
+    _tables = []
+    _rows = extract_sentences(Path(tmp) / "t.pdf", tables=_tables)
+_got = [(t["page"], [c["text"] for c in t["cells"] if c["col"] == 1 and c["role"] == "body"]) for t in _tables]
+check("a table goes on over pages turned sideways that have no caption",
+      _got == [(n + 2, [row[0] for row in rows]) for n, rows in enumerate(_town_rows)], _got)
+_got = {(c["header"], t["table"][:7]) for t in _tables for c in t["cells"] if c["role"] == "body" and c["col"] == 2}
+check("... under the headings that stand on each of them, which are no running header", _got == {("Oaks in all", "Table 1")}, _got)
+_got = {r["part"] for r in _rows if "Oaks" in r["sentence"] or " c 2" in r["sentence"]}
+check("... and all of it is a table in the sentences too", _got == {"tables_figures"}, _got)
+
+
+def _tables_of(*pages):
+    """(page, label, text of each cell) of the tables of a paper with these pages between two pages of text."""
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "t.pdf", [PROSE, *pages, PROSE])
+        tables = []
+        extract_sentences(Path(tmp) / "t.pdf", tables=tables)
+    return [(t["page"], t["table"][:7], [c["text"] for c in t["cells"]]) for t in tables]
+
+
+_page = _sideways(("Town", "Oaks", "Elms"), *_town_rows[0], caption="Table 1. Trees of the towns")
+_got = [[c for c in cells if c[-2:] == " a"] for _, _, cells in _tables_of(_page[1:-6] + _page[:1] + _page[-6:])]
+check("a table turned sideways has all its rows, also when most come before the caption in the file", _got == [[f"{name} a" for name in _towns]], _got)
+_set_up = [("raw", f"BT /F1 8 Tf 0 1 -1 0 {x + 9 * k} 660 Tm ({text}) Tj ET") for x in (204, 304, 404) for k, text in enumerate(("Trees", "of the", "town"))]
+_page = [("text", 60, 710, 8, "Table 1. Trees of the towns"), *_set_up,
+         *(("text", x, 640 - 14 * k, 8, text) for k, row in enumerate(_town_rows[0][:4]) for x, text in zip((60, 200, 300, 400), (*row, "7")))]
+_got = [[c for c in cells if c[-2:] == " a" or "Trees" in c] for _, _, cells in _tables_of(_page)]
+check("a table with more lines in its headings, set up the page, than in its rows",
+      _got == [["Trees of the town"] * 3 + [f"{name} a" for name in _towns[:4]]], _got)
+
+# in letters as large as the text of the paper the lines turned sideways alone show the next part
+_large = [[("raw", op[1].replace("/F1 8 Tf", "/F1 10 Tf")) for op in page] for page in _pages[:2]]
+_got = _tables_of(*_large)
+check("... also in letters as large as the running text", [(p, name, "Ayton" in c or "North b" in c or "North a" in c) for p, name, c in _got]
+      == [(2, "Table 1", True), (3, "Table 1", True)], _got)
+
+# the parts of a table side by side in the two columns of a page, the second caption last in the file
+
+
+def _half(x, letter):
+    """The rows of one part, at x."""
+    rows = [("Town", "Oaks", "Elms")] + [(f"{name} {letter}", f"{k}1.4", f"{k}2.8") for k, name in enumerate(_towns)]
+    return [("text", x + dx, 690 - 14 * k, 8, text) for k, row in enumerate(rows) for text, dx in zip(row, (0, 90, 160))]
+
+
+_page = [("text", 60, 710, 8, "Table 1. Trees of the towns"), *_half(60, "a"), *_half(330, "b"), ("text", 330, 710, 8, "Table 1. Continued")]
+_got = [[c for c in cells if c[-2:] in (" a", " b")] for _, _, cells in _tables_of(_page)]
+check("two parts of a table side by side in a paper have their own rows",
+      _got == [[f"{name} {letter}" for name in _towns] for letter in "ab"], _got)
+
+# a table with its caption under the last part, on the next page
+_part1 = [("text", x, 700 - 14 * k, 8, t) for k, row in enumerate([("Town", "Oaks", "Elms"), *_town_rows[0]]) for x, t in zip((60, 220, 380), row)]
+_part2 = [("text", x, 700 - 14 * k, 8, t) for k, row in enumerate([("Town", "Oaks", "Elms"), *_town_rows[1]]) for x, t in zip((60, 220, 380), row)]
+_ends = [("text", 300, 616, 8, "(Table 1 continues on next page)")]
+_rules_at = lambda *ys: [("rect", 60, y, 400, 0) for y in ys]  # noqa: E731
+_got = _tables_of(_part1 + _ends + _rules_at(712, 695), PROSE,
+                  _part2 + _rules_at(712, 695, 634) + [("text", 60, 618, 8, "Table 1: Trees of the towns")])
+check("the part before the page with the caption has the name of the table, also with a page of text between them",
+      [(p, name) for p, name, _ in _got] == [(2, "Table 1"), (4, "Table 1")], _got)
+
+# A rule under a heading: the headings under it
+from table_heads import _under_rule  # noqa: E402
+_below = [piece("p value", 200, 688), *(piece(t, x, 676) for t, x in (("Oaks", 150), ("Elms", 220), ("Firs", 290))), piece("old", 150, 664)]
+_got = [p["text"] for p in _under_rule(piece("Trees", 215, 710), _below, [(705, 140, 330)], 8.0)]
+check("the headings under a rule are in the first two lines", _got == ["p value", "Oaks", "Elms", "Firs"], _got)
+
+# The title of a group of rows in bold, near the row under it
+from table_rows import group_titles_off  # noqa: E402
+_three = [(50, 90), (150, 180), (250, 280)]
+
+
+def _titled(*lines):
+    """The first text of each row that group_titles_off makes of lines (bold, texts), 12 points apart."""
+    row = [dict(piece(text, x, 700 - 12 * k), bold=bold) for k, (bold, texts) in enumerate(lines)
+           for text, x in zip(texts, (50, 150, 250)) if text]
+    return [[p["text"] for p in part] for part in group_titles_off(row, _three, 8.0)]
+
+
+_ay, _be = (False, ("Ayton", "11", "12")), (False, ("Beford", "21", "22"))
+_got = _titled((True, ("North",)), _ay, (False, ("", "more", "")))
+check("a title in bold over a row is a row", _got == [["North"], ["Ayton", "11", "12", "more"]], _got)
+_got = _titled(_ay, (True, ("South",)), _be)
+check("... also between two rows", _got == [["Ayton", "11", "12"], ["South"], ["Beford", "21", "22"]], _got)
+_got = [_titled((bold, ("North", *beside)), (under, texts)) for bold, beside, under, texts in (
+    (False, (), False, _ay[1]), (True, ("10",), False, _ay[1]), (True, (), True, _ay[1]), (True, (), False, ("goes on",)))]
+check("... not without bold, with a cell beside it, over more in bold, or over the rest of its cell", [len(g) for g in _got] == [1, 1, 1, 1], _got)
+_got = _titled(_ay, (True, ("South",)), (False, ("of the river", "21")))
+check("... nor inside a row over a line of two cells: a long text may stand beside a label in bold", len(_got) == 1, _got)
+# rows of two lines, 20 points apart, with a title 9 points over the third
+_lines3 = [("Town", 50, 700, 1), ("Oaks", 150, 700, 1), ("Elms", 250, 700, 1)]
+for _y, _name, _n in ((680, "Ayton", 1), (660, "Beford", 2), (631, "Cewick", 3), (611, "Deham", 4)):
+    _lines3 += [(_name, 50, _y, 0), (f"small town {_n}", 150, _y, 0), ("by the river", 250, _y, 0), ("of the north", 150, _y - 9, 0)]
+_lines3.append(("South", 50, 640, 1))
+_got = [[c["text"] for c in build([dict(piece(t, x, y), bold=bool(b)) for t, x, y, b in _lines3]) if c["col"] == 1]]
+check("... in a whole table", _got == [["Town", "Ayton", "Beford", "South", "Cewick", "Deham"]], _got)
+
+# Two rows of headings: which columns a heading of the upper one stands over
+def _heads_of(*items, rules=(), bold=(), rows=4, at=(50, 150, 250, 350, 450)):
+    """[(row, column, columns, text)] of the headings over a table; items: (text, middle or left edge "<x", y)."""
+    pieces = []
+    for text, x, y in items:
+        left = float(x[1:]) if isinstance(x, str) else x - 2 * len(text)
+        pieces.append(dict(piece(text, left, y), bold=text in bold))
+    pieces += [dict(piece(f"Ward {k}" if x == at[0] else f"{k}.{c}0", x, 676 - 14 * k), bold=False)
+               for k in range(rows) for c, x in enumerate(at)]
+    return [(c["row"], c["col"], c["col_span"], c["text"]) for c in build(pieces, rules=list(rules)) if c["role"] == "header"]
+
+
+_base = [("Name", "<50", 698)]
+_low_high = [("Low", 158, 706), ("dose", 158, 698), ("95% CI", 258, 702), ("High", 358, 706), ("dose", 358, 698), ("95% CI", 458, 702)]
+_got = _heads_of(*_base, *_low_high, rules=[(686, 1.0, 50, 480)])
+check("a heading beside the middle of one in two lines is under none of them",
+      not any(span > 1 for _, _, span, _ in _got) and any(text.startswith("95% CI") for *_, text in _got), _got)
+_got = _heads_of(*_base, ("Low dose", 208, 708), ("High dose", 408, 708), ("Mean", 158, 698), ("SD", 258, 698), ("Mean", 358, 698), ("SD", 458, 698),
+                 rules=[(686, 1.0, 50, 480)])
+check("... headings under a line of others are",
+      [(1, 2, 2, "Low dose"), (1, 4, 2, "High dose")] == [h for h in _got if h[2] > 1], _got)
+check("headings over others in one part of the header, without a rule between, are in two rows",
+      _got == [(1, 1, 1, "Name"), (1, 2, 2, "Low dose"), (1, 4, 2, "High dose"), (2, 2, 1, "Mean"), (2, 3, 1, "SD"), (2, 4, 1, "Mean"), (2, 5, 1, "SD")], _got)
+
+_got = _heads_of(("Hours of sleep in all", 308, 724), ("P", 358, 710), *[(t, x, 698) for t, x in (("Name", "<50"), ("All", 158), ("Men", 258), ("Women", 358), ("Rest", 458))],
+                 rules=[(720, 0.7, 145, 480), (706, 0.5, 245, 480), (692, 1.0, 50, 480)])
+check("a heading over a rule stands over the columns of the rule, also with one heading alone in the next line",
+      next(h for h in _got if h[3].startswith("Hours"))[1:3] == (2, 4), _got)
+
+_names = [("Author", "<50"), ("Year", "<150"), ("Place", "<250"), ("Kind", "<350"), ("Outcome", "<450")]
+
+
+def _words(second_bold, later=()):
+    """The roles of the second and third row: words in each cell, a rule under the first row."""
+    rows = [[("Study", 50), ("Design", 350)], [(t, int(x[1:])) for t, x in _names]]
+    rows += [[(f"{w} {k}", x) for w, x in zip(("Doe", "spring", "town", "survey", "sleep"), (50, 150, 250, 350, 450))] for k in "abcd"]
+    pieces = [dict(piece(t, x, 708 - 18 * k), bold=k == 0 or k == 1 and second_bold or k in later) for k, row in enumerate(rows) for t, x in row]
+    roles = {}
+    for c in build(pieces, rules=[(702, 1.0, 50, 480)]):
+        roles.setdefault(c["row"], c["role"])
+    return roles[2], roles[3]
+
+
+check("names in bold under the first rule are headings, over words too", _words(True) == ("header", "body"), _words(True))
+_pair = [dict(piece(t, x, 708 - 18 * k), bold=k < 2) for k, row in enumerate(
+    [("Study", "", "Design"), ("Doe", "", "survey"), *((n, "spring", k) for n, k in (("Roe", "trial"), ("Poe", "survey"), ("Moe", "trial")))])
+         for t, x in zip(row, (50, 200, 350)) if t]
+_got = [c["role"] for c in build(_pair, rules=[(702, 1.0, 50, 480)]) if c["text"] in ("Study", "Doe", "Roe")]
+check("... two in bold are not", _got == ["header", "body", "body"], _got)
+check("... not without bold, or when a later row is in bold too", [_words(False), _words(True, (4,))] == [("body", "body")] * 2,
+      (_words(False), _words(True, (4,))))
+
+from table_grid import stacked_headings  # noqa: E402
+
+
+def _stack(*cells):
+    """stacked_headings of one header row (column, columns, top, text) and a body row."""
+    row = [dict(row=1, col=c, col_span=n, row_span=1, role="header", text=t, top=top) for c, n, top, t in cells]
+    got = stacked_headings(row + [dict(row=2, col=1, col_span=1, row_span=1, role="body", text="Ayton", top=600)])
+    return [(c["row"], c["col"], c["col_span"], c["row_span"], c["text"]) for c in got]
+
+
+_got = _stack((1, 1, 700, "Name"), (2, 2, 710, "Tea"), (2, 1, 700, "Low"), (3, 1, 700, "High"), (4, 1, 705, "P"))
+check("a heading over others in its row: one row above theirs, and those beside it reach over both",
+      _got == [(1, 1, 1, 2, "Name"), (1, 2, 2, 1, "Tea"), (1, 4, 1, 2, "P"), (2, 2, 1, 1, "Low"), (2, 3, 1, 1, "High"), (3, 1, 1, 1, "Ayton")], _got)
+_got = _stack((2, 3, 720, "Drinks"), (2, 2, 710, "Tea"), (2, 1, 700, "Low"), (3, 1, 700, "High"), (4, 1, 700, "Milk"))
+check("... three rows of them", [h[:2] + h[3:] for h in _got] == [
+    (1, 2, 1, "Drinks"), (2, 2, 1, "Tea"), (2, 4, 2, "Milk"), (3, 2, 1, "Low"), (3, 3, 1, "High"), (4, 1, 1, "Ayton")], _got)
+_got = _stack((2, 2, 710, "Tea"), (2, 1, 700, "low"), (3, 1, 700, "high"))
+check("... in small letters too, when more than one stands under it", [h[4] for h in _got] == ["Tea", "low", "high", "Ayton"], _got)
+_got = _stack((1, 1, 720, "Name"), (2, 1, 710, "tea"), (2, 1, 700, "Low"))
+check("... and one that stands over another does not go on with it", [(h[0], h[4]) for h in _got] == [(1, "Name"), (1, "tea"), (2, "Low"), (3, "Ayton")], _got)
+_got = _stack((1, 1, 700, "Name"), (2, 2, 710, "Tea"), (2, 1, 700, "(n = 45)"))
+check("... a line alone under one that goes on with it is joined to it", _got[:2] == [(1, 1, 1, 1, "Name"), (1, 2, 2, 1, "Tea (n = 45)")] and len(_got) == 3, _got)
+_got = _stack((1, 1, 700, "Name"), (2, 1, 700, "Tea"), (3, 1, 690, "Milk"))
+check("... and headings side by side stay in one row", {h[0] for h in _got[:3]} == {1} and _got[3][0] == 2, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

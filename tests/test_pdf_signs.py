@@ -148,6 +148,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("an equals sign that its font gives as a bracket", got == ["[n = 45]"], got)
     got = in_font("AdvP586B", ("F1", "12 is "), ("F2", "2"), ("F1", "5, "), ("F2", "1"), ("F1", "3 or "), ("F2", "#"), ("F1", " 9"))
     check("signs at the places of Mathematical Pi One", got == ["12 is \u22125, +3 or \u2264 9"], got)
+    got = in_font("AdvP7DA6", ("F1", "12 is "), ("F2", "2"), ("F1", "5, not 2"))
+    check("... in each font of this kind, and a 2 of the text stays", got == ["12 is \u22125, not 2"], got)
     got = in_font("AdvMacMthSyN", ("F1", "K "), ("F2", "["), ("F1", "Na"), ("F2", "\x02"), ("F1", " up"), names="2 /C138 91 /onehalf")
     check("a closing bracket by its glyph name", got == ["K [Na] up"], got)
     # Greek letters that their font gives as Latin ones; Helvetica's own stay

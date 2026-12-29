@@ -34,6 +34,25 @@ Reading of PDFs (December 2026):
 - Tables: a heading over several columns gets all of them more often: over a rule
   that crosses the whole table, over a first row of names ("N", "M (SD)") that
   is in the body, and in the middle of columns without a name.
+- Tables turned sideways are read better: all pages of a long one, also those
+  without a caption; the direction of the rows when more lines of the page run
+  another way; and headings that run up or down over the columns, in tables that
+  are not turned too. Before, only the first pages of some were tables, and such
+  headings were missing.
+- Tables: a table that ends with "(Table 1 continues on next page)" and has its
+  caption under the last part, as in the Lancet journals, is one table with that
+  name, with the row of headings over its top rule.
+- Tables: two parts of a table side by side in the columns of a page have their
+  own rows. Before, the first one had the rows of both.
+- Tables: a heading over others with no rule between is in a header row of its own.
+  Before, both were in one row and lay over each other. The headings beside them
+  reach over both rows (`row_span`).
+- Tables: a heading of one column in two lines beside a heading of one line is not
+  taken for a heading over both columns. A second row of names in bold under a
+  rule is part of the header, also over columns of words.
+- Tables: the title of a group of rows in bold is a row of its own when it stands as
+  near to the next row as the lines of a cell.
+- One more font whose minus sign was read as "2" is known.
 - "Associated content", "Additional files" and "Supplementary files" are
   headings of the back matter, in XML too. "Author affiliations", "ORCID",
   "Twitter", "Contributors" and a few more are so in the second half of a PDF.

@@ -420,7 +420,10 @@ unknown before the first heading that sets a part (see `section_part`):
   line of the caption is its end; a line above the caption goes to the
   table above when it lies in it or right under it (its notes), is left
   out when it is a running head (small, with nothing above it), and else
-  goes back to the running text. Then the rules of the page show rows
+  goes back to the running text. Before that, a table whose caption stands
+  beside another one, in the next column of the page, gets the lines under
+  it when the other one has them all (`lines_beside`: "Table 2" and "Table
+  2. Continued"), unless a line lies in both columns. Then the rules of the page show rows
   that were left out (`lines_between_rules`): in many papers the letters
   of a table are about as large as the running text, and a row of text
   looks like the text that goes on. The rules of one table have the same
@@ -493,10 +496,17 @@ unknown before the first heading that sets a part (see `section_part`):
   text look at the lines in that frame. A sideways table is not ended by
   a line that looks like running text or a numbered heading, and no
   sideways line is a heading or starts the back matter (a PRISMA
-  checklist has a row "Funding"). Tried and left out for sideways tables:
-  taking the lines between their rules (`lines_between_rules`), tables
-  without a caption (`ruled_tables`), and headings turned another way
-  than the table: none put a cell more in its place.
+  checklist has a row "Funding"). The lines of a table run the way most of
+  them do, or as its caption when two or more do: a footer turned the other
+  way can be one line for each letter. Headings set up or down over the
+  columns (`upended_headings`: `UPENDED`, 3, or more side by side, over two
+  rows or more) are read as one line at the foot of the headings, each with its
+  lines at most `SAME_HEADING` (1.25) letter sizes apart joined. On a page
+  with most lines turned (`turned_page`), no turned line is a running header:
+  the headings of a long table stand on each of its pages. Tried and left
+  out for sideways tables: taking the lines between their rules
+  (`lines_between_rules`) and tables without a caption (`ruled_tables`):
+  neither put a cell more in its place.
 - Run-in headings (pdf_lines `split_run_in`): a line
   that starts with a capital, has "." or ":" within 60 characters
   and after at most 6 words, with the letters before it in one font
@@ -920,7 +930,16 @@ about as many papers better as worse).
   "Table (no caption, page N)". Other tables may stand under the
   continued part, but not a figure: what stands over the caption of a
   figure may be the figure. A table with its caption under it ends there
-  and is not continued.
+  and is not continued. "(Table 1 continues on next page)" (`GOES_ON`) ends a
+  table as a rule does, and names a part without a caption: it gets the label
+  and the caption of that table from a later page (`name_parts`; the Lancet
+  journals print the caption under the last part). In such a
+  part a row of headings right over the top rule belongs to the table
+  (`headings_over`) when it is in letters of the same size and has two pieces or
+  more; for all tables this took references and labels over the rules of other
+  things. A number alone inside the page that repeats from page to page
+  (`number_cell`) is a cell of a table found without it, but does not make one:
+  the numbers at the axes of a figure repeat too.
 - A table over several pages with its caption under the last part
   (Cureus, Scientific Reports): the parts before have no caption. When a
   page ends with such a part and the next page starts with rows and their
@@ -956,7 +975,10 @@ about as many papers better as worse).
 - Tables on a page turned sideways (`sideways_block`): the caption can
   be the last line of the page in the file. When a sideways caption has
   no table, all lines that run the same way and lie below it, seen along
-  the text, are its table, up to the next caption. "(Continued)" and
+  the text, are its table, up to the next caption; also when it has rows
+  that make a grid but fewer lines than these. A page with most lines turned
+  and no caption among them is the next part of the table before it
+  (`sideways_page`). "(Continued)" and
   "(Continued on the next page)" (`CONTINUES`) are no cells.
 - Numbered headings for the whole paper
   (`pdf_reading.heading_numbers`, `numbered_chain`): candidates = numbered lines (`chain_candidate`: the

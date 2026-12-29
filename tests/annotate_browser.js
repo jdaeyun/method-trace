@@ -1,5 +1,5 @@
 // The annotation page in a real browser, with the server of `methodtrace
-// annotate` behind it. Run as viewer_browser.js:
+// annotate` behind it, and as one file (--html). Run as viewer_browser.js:
 //
 //     BROWSER=firefox node tests/annotate_browser.js
 //
@@ -8,6 +8,7 @@
 "use strict";
 const { execFileSync, spawn } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path");
+const { pathToFileURL } = require("url");
 const playwright = require("playwright");
 
 const BROWSER = process.env.BROWSER || "chromium";
@@ -24,9 +25,9 @@ const check = (name, ok, detail) => {
   console.log((ok ? "ok  " : "NG  ") + name + (ok ? "" : "\n    " + JSON.stringify(detail)));
 };
 // the rows of the file as Python reads them: {"paper item": row}
-const saved = () => JSON.parse(execFileSync(PYTHON, ["-c",
+const saved = (file = RECORDS) => JSON.parse(execFileSync(PYTHON, ["-c",
   "import csv, json, sys\nprint(json.dumps({r['paper_id'] + ' ' + r['item_id']: r for r in csv.DictReader(open(sys.argv[1], encoding='utf-8-sig', newline=''))}))",
-  RECORDS], { encoding: "utf8" }));
+  file], { encoding: "utf8" }));
 // start `methodtrace annotate`; its address
 const start = (...more) => new Promise((done, failedTo) => {
   server = spawn(PYTHON, [path.join(ROOT, "src", "cli.py"), "annotate", RECORDS, "--no-browser", ...more]);
@@ -38,13 +39,19 @@ const start = (...more) => new Promise((done, failedTo) => {
   });
   server.on("exit", () => failedTo(new Error("the server ended: " + said)));
 });
+const running = () => server && server.exitCode === null && server.signalCode === null;
 const stop = () => new Promise((done) => { server.removeAllListeners("exit"); server.on("exit", done); server.kill(); });
 
 async function main() {
   execFileSync(PYTHON, [path.join(ROOT, "tests", "viewer_files.py"), path.join(DIR, "files")], { stdio: ["ignore", "ignore", "inherit"] });
+  // a word broken at a line end, and a text printed sideways
+  execFileSync(PYTHON, ["-c", `import sys; sys.path.insert(0, sys.argv[1]); from make_pdf import make_layout_pdf
+make_layout_pdf(sys.argv[2], [[("text", 72, 700, 12, "The first page.")], [("text", 72, 700, 12, "We used one measure-"), ("text", 72, 684, 12, "ment of non-profit tea,"),
+    ("text", 72, 668, 12, "and a second measurement."), ("raw", "BT /F1 12 Tf 0 1 -1 0 400 200 Tm (Sideways kettle) Tj ET")]])`,
+    path.join(ROOT, "tests"), path.join(DIR, "files", "papers", "words.pdf")]);
   const browser = await playwright[BROWSER].launch();
   console.log(BROWSER, browser.version());
-  try { await look(browser); } finally { await browser.close(); if (server.exitCode === null) await stop(); }
+  try { await look(browser); await alone(browser); } finally { await browser.close(); if (running()) await stop(); }
 }
 
 async function look(browser) {
@@ -66,7 +73,7 @@ async function look(browser) {
   };
 
   await page.waitForSelector(".item");
-  check("the page lists the papers and the items", await page.locator("#papers li").count() === 4
+  check("the page lists the papers and the items", await page.locator("#papers li").count() === 5
     && await page.locator(".item").count() === await page.evaluate(() => state.data.items.length), await text("#papers"));
   check("each item has its definition", (await item("coi").textContent()).includes("Reported if: The paper has a statement on competing"), await item("coi").textContent());
 
@@ -98,6 +105,44 @@ async function look(browser) {
   await item("fund").locator('[data-answer="no"]').click();
   await done();
   check("the same answer again takes it back", saved()["one fund"].reported === "", saved()["one fund"]);
+
+  // find: the pages are pictures, so the page has its own
+  await pick("words");
+  await page.keyboard.press("Control+f");
+  await page.keyboard.type("Measurement  of nonprofit");
+  const found = (what) => page.waitForFunction((t) => document.getElementById("found").textContent === t, what);
+  await found("1 / 1");
+  check("a word broken at a line end is found, with other hyphens and spaces", await page.locator(".page i.now").count() === 2 && await text("#at") === "2 / 2", await text("#at"));
+  await page.fill("#find", "measurement");
+  await found("1 / 2");
+  await page.press("#find", "Enter");
+  await found("2 / 2");
+  await page.press("#find", "Enter");
+  await found("1 / 2");
+  check("Enter goes to the next place and round again", await page.locator(".page i").count() === 3, await page.locator(".page i").count());
+  await page.fill("#find", "kettle");
+  await found("1 / 1");
+  // dark points of the page under the mark, and beside it where the page is empty
+  const inks = () => page.evaluate(() => {
+    const div = document.querySelectorAll(".page")[1], c = div.querySelector("canvas"), i = div.querySelector("i.now");
+    const [l, t, w, h] = ["left", "top", "width", "height"].map((k) => parseFloat(i.style[k]) / 100);
+    const dark = (x, y) => {
+      const d = c.getContext("2d").getImageData(x * c.width, y * c.height, w * c.width, h * c.height).data;
+      let n = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 128 && d[k] < 128) n++;
+      return n;
+    };
+    return [dark(l, t) > 20, w < h ? dark(l + 2 * w, t) : dark(l, t + 2 * h), w < h];
+  });
+  const drawn = () => page.waitForFunction(() => { const p = shown.pages[1]; return p.canvas && !p.task && Math.abs(p.canvas.width / p.canvas.height - p.view.width / p.view.height) < 0.01; });
+  await drawn();
+  const before0 = await inks();
+  await page.click("#turn");
+  await drawn();
+  check("the mark is on the words, also when they or the pages are turned", JSON.stringify([before0, await inks()]) === "[[true,0,true],[true,0,false]]", [before0, await inks()]);
+  await page.fill("#find", "coffee");
+  await found("not found");
+  check("what is not there is said to be not found", await page.locator(".page i").count() === 0);
 
   await pick("four");
   check("an XML paper is shown as text", (await page.locator(".xml h3").allTextContents()).join() === "Competing interests,Results"
@@ -163,12 +208,108 @@ async function look(browser) {
   check("started again, the answers are there", await item("coi").locator('[data-answer="yes"]').getAttribute("aria-pressed") === "true"
     && await page.inputValue("#reg-comment") === "no yes 1 / 2n", await item("reg").textContent());
 
+  await stop();
   check("nothing was asked of another address", sent.every((s) => s === home), [...new Set(sent)]);
   check("no errors on the page", errors.length === 0, errors);
 }
 
+// the page as one file: no server, no Python for the person who judges
+async function alone(browser) {
+  const made = path.join(DIR, "set.html"), cli = path.join(ROOT, "src", "cli.py");
+  execFileSync(PYTHON, [cli, "annotate", RECORDS, "--html", made]);       // RECORDS has answers by now
+  const sent = [], errors = [];
+  const open = async () => {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 800 }, acceptDownloads: true });
+    context.setDefaultTimeout(10000);
+    const page = await context.newPage();
+    page.on("request", (r) => { if (!/^(file|blob|data):/.test(r.url())) sent.push(r.url()); });
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    await page.goto(pathToFileURL(made).href);
+    await page.waitForSelector(".item");
+    return page;
+  };
+  const answer = (page, item, value) => page.click(`.item[data-item="${item}"] [data-answer="${value}"]`);
+  const pressed = (page) => page.locator('[data-answer][aria-pressed="true"]').count();
+  const pick = async (page, name) => {
+    await page.click(`#papers button:has-text("${name}")`);
+    await page.waitForFunction(() => !/Opening/.test(document.getElementById("status").textContent));
+  };
+  const status = (page) => page.textContent("#status");
+  const csv = async (page) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#write")]);
+    await file.saveAs(path.join(DIR, file.suggestedFilename()));
+    return path.join(DIR, file.suggestedFilename());
+  };
+
+  const page = await open();
+  await pick(page, "one");
+  check("one file: it has none of the answers of the records", await pressed(page) === 0, await pressed(page));
+  check("one file: it asks for the papers", /Choose the folder that holds one\.pdf/.test(await status(page)), await status(page));
+  await page.setInputFiles("#folder", path.join(DIR, "files", "papers"));
+  await page.waitForSelector(".page canvas");
+  await page.click("#on");
+  await page.waitForFunction(() => document.getElementById("at").textContent === "2 / 2");
+  await answer(page, "coi", "yes");
+  await page.fill("#coi-comment", 'says "none",\nin two lines');
+  await answer(page, "fund", "no");
+  await page.click("#write");
+  check("one file: a name is asked for before the CSV", /name or initials/.test(await page.textContent("#saved")), await page.textContent("#saved"));
+  await page.fill("#who", "CD");
+  const back = await csv(page), row = saved(back)["one coi"];
+  check("one file: the CSV has the answers", path.basename(back) === "set_CD.csv" && row.reported === "yes" && row.page === "2"
+    && row.comment === 'says "none", in two lines' && row.annotator === "CD", row);
+  check("one file: and an empty row for each other item", Object.values(saved(back)).filter((r) => r.reported).length === 2
+    && Object.keys(saved(back)).join() === Object.keys(saved()).join(), Object.keys(saved(back)));
+
+  await page.reload();
+  await page.waitForSelector(".item");
+  await pick(page, "one");
+  check("one file: opened again, the answers and the name are there", await pressed(page) === 2 && await page.inputValue("#who") === "CD"
+    && await page.inputValue("#coi-comment") === 'says "none", in two lines', await pressed(page));
+
+  // the papers of someone else: another name, other contents, or not there
+  await page.setInputFiles("#folder", path.join(DIR, "files", "other"));
+  await page.waitForSelector(".page canvas");
+  check("one file: the same paper is found under another name", await status(page) === "", await status(page));
+  await pick(page, "two");
+  check("one file: another version of a paper is marked", /not the one/.test(await status(page)), await status(page));
+  await pick(page, "three");
+  check("one file: a paper that is not there is told", /three\.pdf is not among the 2 papers/.test(await status(page)), await status(page));
+
+  // on another computer: the CSV brings the answers back, but not over newer ones
+  const other = await open();
+  await pick(other, "one");
+  check("one file: another browser knows nothing of them", await pressed(other) === 0, await pressed(other));
+  await other.waitForTimeout(1100);         // times are in seconds
+  await answer(other, "coi", "unclear");
+  await other.setInputFiles("#csv", back);
+  await other.waitForFunction(() => /answers taken/.test(document.getElementById("saved").textContent));
+  check("one file: a CSV is taken over, the newer answer stays", /^1 answers taken/.test(await other.textContent("#saved"))
+    && await other.locator('.item[data-item="coi"] [data-answer="unclear"]').getAttribute("aria-pressed") === "true"
+    && await other.locator('.item[data-item="fund"] [data-answer="no"]').getAttribute("aria-pressed") === "true", await other.textContent("#saved"));
+  await other.setInputFiles("#csv", { name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2\n") });
+  await other.waitForFunction(() => /not a CSV saved by this page/.test(document.getElementById("saved").textContent));
+  check("one file: another CSV is refused", await pressed(other) === 2, await pressed(other));
+  const again = saved(await csv(other));
+  check("one file: the next CSV has both", again["one coi"].reported === "unclear" && again["one fund"].reported === "no"
+    && again["one fund"].annotator === "CD", [again["one coi"], again["one fund"]]);
+
+  await pick(page, "one");
+  await page.setInputFiles("#csv", path.join(DIR, "set_CD.csv"));
+  await page.waitForFunction(() => /answers taken/.test(document.getElementById("saved").textContent));
+  check("one file: a newer answer of a CSV takes the place of an older one", /^1 answers taken/.test(await page.textContent("#saved"))
+    && await page.locator('.item[data-item="coi"] [data-answer="unclear"]').getAttribute("aria-pressed") === "true", await page.textContent("#saved"));
+
+  // the CSV sent back is a file of records like that of the server
+  execFileSync(PYTHON, [cli, "annotate", back, "--folder", path.join(DIR, "files", "papers"), "--html", path.join(DIR, "again.html")]);
+  check("one file: nothing was asked for on the network", sent.length === 0, sent);
+  check("one file: no errors on the page", errors.length === 0, errors);
+}
+
+process.exitCode = 1;       // unless it comes to its end: a promise nobody keeps would end it without a word
 main().catch((err) => { console.log("NG  stopped: " + err.message); failed++; }).finally(() => {
-  if (server && server.exitCode === null) server.kill();
+  if (running()) server.kill();
   fs.rmSync(DIR, { recursive: true, force: true });
   console.log(`${passed}/${passed + failed} passed`);
   process.exit(failed ? 1 : 0);

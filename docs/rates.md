@@ -102,7 +102,8 @@ shows each paper beside the items with their definitions:
   filled in, if the field is empty. Correct it if the evidence is elsewhere.
 - Keys: `y`, `n`, `u`, `a` (n/a) answer the item with the blue frame; `j` and `k` go to the next
   and the previous item.
-- To search in a PDF, open it with "New tab".
+- "Find in the paper" (Ctrl+F) looks for words in a PDF, also for words broken at a line end.
+  It finds nothing in a scan without text.
 
 The page has nothing of what the tool found, nor how the tool looks for an item.
 It is for judging; to look at the tool's results use the
@@ -115,11 +116,35 @@ It is for judging; to look at the tool's results use the
 | `--annotator NAME` | written beside each answer. For a second person use another file |
 | `--folder FOLDER` | look here for papers that have moved since the start |
 | `--no-browser`, `--port N` | only print the address; use this port |
+| `--html PAGE.html` | a page for someone without Python ([below](#someone-without-python)) |
 
 The page comes from a small server that answers only your own computer, at the address
 it prints. The papers stay where they are, and the page can send nothing elsewhere. If another program
 changes the file, or holds it open (Excel does on Windows), the page says that
 the answer is not saved. Close the other program and try again; after a change, start `annotate` again.
+
+### Someone without Python
+
+`--html` writes the same page to one file:
+
+    methodtrace annotate annotation_data/sample.csv --from-batch results/ --sample 100 --html judge.html
+
+1. Give the person `judge.html` and the papers. The papers are not in the file: share
+   only those you may share, or let the person get their own copies.
+2. They open the file in a browser, write their name or initials, choose the folder
+   with the papers and judge. Papers are found by their contents (SHA-256), whatever their
+   name. Else the paper with the right name is shown, with a warning that it is another file.
+3. They press "Save CSV" and send you the file, for example `judge_AB.csv`.
+4. Give it to `compare` in place of a workbook.
+
+The answers are kept in that browser until then. A browser can forget them (private windows
+do), so save the CSV now and then. "Open CSV..." goes on from one, also on another computer; of two
+answers to the same item it keeps the newer. The folder has to be chosen again each time the page is opened.
+
+`sample.csv` stays empty: it is the list of the papers and items. To have a second
+person judge the same papers, write a page from it again (`methodtrace annotate
+annotation_data/sample.csv --html judge2.html`). A page never has the answers of the file it is made from,
+so the two do not see each other's.
 
 ## From the workbook to reference values
 

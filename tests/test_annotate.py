@@ -286,5 +286,34 @@ with tempfile.TemporaryDirectory() as tmp:
           "not where the batch read them" in (refused(annotate.start, given) or "")
           and not (tmp / "gone_sample.csv").exists() and not (tmp / "gone.csv").exists())
 
+    # --- the page as one file ---
+    (papers / "tea.pdf").write_bytes((tmp / "tea.pdf").read_bytes())
+    made = tmp / "pages" / "ask.html"
+    before = book.read_bytes()
+    out, stop = run(annotate.main, book, "--html", made)
+    page = made.read_text(encoding="utf-8")
+    inside = json.loads(page.split('id="embedded-data" type="application/json">', 1)[1].split("</script>", 1)[0])
+    check("--html writes the page and ends", stop is None and "2 papers, 6 items" in out and f"answers in {book} are not in it" in out, (out, stop))
+    check("it has the items and the papers", inside["items"] == json.loads(json.dumps(data["items"]))
+          and [(p["id"], p["type"], p["file"], p["file_size"]) for p in inside["papers"]]
+          == [("cup", "xml", "cup.xml", 10), ("tea", "pdf", "tea.pdf", len((tmp / "tea.pdf").read_bytes()))], inside["papers"])
+    check("no answers, nobody's name and no comments", inside["records"] == {} and inside["annotator"] == ""
+          and "cup fund" not in page and book.read_bytes() == before)
+    check("only these parts", set(inside) == set(data) | {"page_id", "columns", "items_file"} and all(
+        set(p) == {"id", "type", "file", "file_sha256", "file_size"} for p in inside["papers"]), sorted(inside))
+    check("nothing about the folders of this computer", str(tmp) not in page and "../papers" not in page)
+    policy = page.split('http-equiv="Content-Security-Policy" content="', 1)[1].split('"', 1)[0]
+    check("the page can send no request", "default-src 'none'" in policy and "connect-src blob:;" in policy
+          and "http" not in policy and "form-action 'none'" in policy, policy)
+    check("PDF.js and the code are in it", "src=" not in page.split("<body>")[1].split("<script")[1].split(">")[0]
+          and '<script src="' not in page and 'id="pdf.min.js"' in page and 'id="pdf.worker.min.js"' in page)
+    run(annotate.main, book, "--html", tmp / "second.html")
+    check("each page keeps its answers under a name of its own",
+          inside["page_id"] not in (tmp / "second.html").read_text(encoding="utf-8"))
+    out, stop = run(annotate.main, book, "--html", tmp / "page.csv")
+    check("--html must be an HTML file", stop == "2" and "must be an .html" in out, out)
+    out, stop = run(annotate.main, book, "--html", tmp / "page.html", "--annotator", "AB")
+    check("--annotator does not go with --html", stop == "2" and "does not go with --html" in out, out)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

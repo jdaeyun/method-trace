@@ -457,8 +457,15 @@ files. Formulas, reasons and simulations:
   another web page open in the same browser can neither read nor write. A paper is asked for by
   its number, never by a path. The page's CSP lets it ask only this server; PDF.js runs
   with `isEvalSupported: false`, and only the text of an XML file is taken over.
-- In annotate.js only `source` (load, paper, save) knows the server, so the page can be
-  given another place for the papers and the answers.
+- In annotate.js only `source` (load, paper, save) knows where the papers and answers are: the server,
+  or `onePage` for `--html`. `write_page` puts the code, PDF.js and the list of papers and items into
+  annotate.html, with a CSP that lets no request out. It leaves out answers, annotators and folders.
+  The page keeps each answer in localStorage under its own `page_id` and writes a CSV with the columns of
+  records.py, which `annotate` and `compare` read. A CSV that is opened gives the answers that are
+  newer (`saved_at`) than those of the page.
+- Find in a PDF: the text of the pages as PDF.js gives it, in lower case, without hyphens and
+  with each space or line end as one space. The marks are placed by the share of the characters in their piece of
+  text, so in a wide letter they can be a little off.
 - `outside_methods: true` in `annotation_guide` (or no `scope`) makes the page ask, after "no",
   whether the item is reported only outside the Methods.
 - `annotation/upgrade_workbook.py` copies

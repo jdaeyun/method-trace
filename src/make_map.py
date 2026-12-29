@@ -125,7 +125,7 @@ reference is unclear or n/a count as not judged (judged_no_value).
 Which estimate: the raw rate to explore; PPI++ (--reference) when a
 random sample of the mapped papers is judged; Rogan-Gladen (--accuracy)
 when it is not, and Se / Sp come from a separate evaluation sample; DSL
-for regressions on a judged sample (see the README).
+for regressions on a judged sample (see docs/rates.md).
 
 --cluster COLUMN (e.g. journal): papers with the same value in this column
 resemble each other. rates_ppi.csv and differences_ppi.csv get a second

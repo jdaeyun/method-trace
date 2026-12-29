@@ -123,6 +123,64 @@ checked.
   and consistency. The test PDF is made at run time by
   `tests/make_pdf.py`, so no PDF is stored in the repository.
 
+## Run from the repository
+
+    python -m pip install -r requirements.txt
+
+Tested with Python 3.9.25, 3.10.20, 3.11.18, 3.12.3 and 3.13.18 on Linux
+(all tests pass), with the lowest versions in `requirements.txt` (PyYAML
+6.0.1, openpyxl 3.1.0, pypdfium2 5.0.0, pypdf 5.0.0) and with current ones. pypdfium2
+4.x is not supported (it marks hyphens at line ends differently). To
+repeat our development runs exactly, install the versions in
+`requirements-lock.txt` instead.
+
+Run the tests:
+
+    python tests/run_all.py
+
+`run_all.py` runs every `tests/test_*.py` file (each can also be run on
+its own). `test_consistency.py` checks that every `match` in
+each `annotation/items*.yaml` names an item or use that is in its profile.
+GitHub Actions runs the same tests on every pull request (Python
+3.9-3.13, the exact and the lowest dependency versions, and the
+installed command on Linux and Windows; macOS on main).
+
+Search a text file with one sentence per line:
+
+    python src/matcher.py config/profiles/thematic_synthesis.yaml sentences.txt hits.csv
+
+The test sentences were written by us. The test PDF and the test XML are
+made-up papers, made when the tests run. Please do not add papers, or text
+copied from papers, to this repository.
+
+## Check a rule change on your check sets
+
+`evaluation/` repeats the checks used to develop the rules: run the tool
+on every check set, compare the annotated sets with their workbooks, and
+list what changed between two runs. Copy `evaluation/sets.example.yaml`
+next to your papers and workbooks (outside the repository) and fill in
+the paths; then:
+
+    python evaluation/run_sets.py my_sets.yaml --out runs/before
+    (change a rule)
+    python evaluation/run_sets.py my_sets.yaml --out runs/after
+    python evaluation/diff_runs.py runs/before runs/after --rows
+    python evaluation/pdf_vs_xml.py runs/after my_sets.yaml
+
+A set may name a `supplements` folder (one folder per paper id, as for
+`batch --supplements`): the batch then reads the supplements, and
+compare.py counts the supplement hits of items with `supplements:
+true` (a PRISMA or ENTREQ checklist or a PRISMA flow diagram given as
+a file), as the reference standard does.
+`run_sets.py` writes, for each set, the batch output and (for annotated
+sets) compare.py's results and disagreements, plus `summary.csv` and
+`run_info.json` (versions, git commit, the sets file and its SHA-256).
+`diff_runs.py` lists every paper x item cell that changed, with the
+disagreement with the reference standard before and after (FP, FN, "-"
+for agreement), and with `--rows` the hit rows whose use, use basis or
+negation changed. Keep a change only if it removes errors on the
+annotated sets and the changes on unannotated sets read as correct.
+
 ## Changing a test
 
 A test is a goal, written before or beside the code. It is not moved to

@@ -2,7 +2,7 @@
 
 How MethodTrace is built. The aims, principles and working rules are
 in [CLAUDE.md](../../CLAUDE.md); how to use the tool is in the
-[README](../../README.md).
+[README](../../README.md), which names a page of `docs/` for each task.
 
 ## From a paper to the map
 

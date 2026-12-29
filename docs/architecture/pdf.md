@@ -140,7 +140,15 @@ parts and sections in `src/pdf_sections.py`, and words and sentence ends in
   headers are caught. A caption's label alone on its line ("FIGURE 1",
   "Table 2 (continued)"; `BARE_LABEL`) is not such a line. The lines are
   compared without a page number at either end (`_norm`), which stands
-  on the left on even pages and on the right on odd ones.
+  on the left on even pages and on the right on odd ones, and, with
+  `SHUFFLED` (4) words or more, also without their order (`words_of`): "Doe
+  et al. | Journal 2020" and "Journal 2020 | Doe et al." are one footer.
+  Such lines are looked for among the first and last `EDGE_LINES` (3) lines
+  of each page. A page with more footers has them all found from its end:
+  the last line above the footers known so far is one too when it repeats in
+  the same way and stands at the same height (`SAME_PLACE`: 2 points) on
+  those pages, as the last row of a table does not (`repeated_lines`,
+  `footers`).
 - `BREAK` is written as the escape "\ufffe" in the source, so an editor
   cannot silently change the character.
 - Each line is tidied before lines are joined (sentences `_tidy`, also

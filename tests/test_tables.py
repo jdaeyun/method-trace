@@ -1986,6 +1986,36 @@ _got = noted((_note, 50, 628), ("a longer word", 200, 628), ("Note. All halls we
 check("... not the row above the notes that starts like one", _got == ["Note. All halls were asked.", "The halls were open to all."], _got)
 _got = noted(("a", 50, 624), (_note, 56, 621))
 check("... with its mark, set as a line of its own over it", _got == ["a", _note], _got)
+_own = "https://doi.org/10.1234/journal.0001.t002"
+_got = noted((_own, 50, 628))
+check("the DOI of the table under it is a note", _got == [_own], _got)
+_got = noted((_own, 50, 628), ("The halls were open to all.", 50, 616))
+check("... and what follows it", _got == [_own, "The halls were open to all."], _got)
+_got = noted((_note, 50, 640), (_own, 50, 628))
+check("... and the note over it", _got == [_note, _own], _got)
+
+
+def ruled_doi(rules, *extra):
+    """The notes of three rows of two lines each, extra lines (text, top)
+    and the table's DOI at 610, with lines across the table at rules."""
+    rows = [text_line(text, 50, y, 8) for text, y in (
+        ("Town People", 712), ("North many people of", 696), ("the old town", 687), ("South few people of", 671), ("the new town", 662))]
+    return [ln.text for ln in split_notes(rows + [text_line(text, 50, y, 8) for text, y in extra] + [text_line(_own, 50, 610, 8)],
+                                          [(48, y, 300) for y in rules])[1]]
+
+
+_last = ("All of them live", 646), ("in the two towns", 637)
+_got = ruled_doi((715, 700, 675, 650, 625), *_last)
+check("... with a line under each row, the last row is no note", _got == [_own], _got)
+_got = ruled_doi((715, 700, 650, 625), *_last)
+check("... with lines at the top, under the headings and at the end, the lines under the last one but one are notes",
+      _got == [text for text, _ in _last] + [_own], _got)
+_got = ruled_doi((715, 700, 687, 675, 650), *_last)
+check("... the lines under the last of many lines are notes", _got == [text for text, _ in _last] + [_own], _got)
+_got = ruled_doi((715, 700, 687, 675, 662, 650, 636, 600), *_last)
+check("... the DOI under single lines with a line under each, itself with one, is a note", _got == [_own], _got)
+_got = [noted((text, 50, 628)) for text in ("https://doi.org/10.1234/journal.0001", "Halls https://doi.org/10.1234/journal.0001.t002")]
+check("... not another DOI, nor one after a row's name", _got == [[], []], _got)
 _got = [[c["text"] for c in table_cells(_rows5 + [text_line(text, x, 628, 8) for text, x in extra], []) if c["row"] > 6]
         for extra in ((("Continued", 200),), (("Lake", 50), ("Continued", 200)))]
 check("a line \"Continued\" is left out, a cell \"Continued\" is kept", _got == [[], ["Lake", "Continued"]], _got)

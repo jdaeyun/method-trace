@@ -230,8 +230,8 @@ def read_pages_and_floats(path, pdf_reading=None, errors=None, boxes=None):
     errors, boxes: see pdf_layout.read_layout."""
     found = {}
 
-    def repeated_of(split):
-        found["set"] = repeated_lines(split)
+    def repeated_of(split, heights):
+        found["set"] = repeated_lines(split, heights)
         return repeated_test(found["set"])
 
     def heading_text(text):

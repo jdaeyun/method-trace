@@ -1621,6 +1621,54 @@ check("a running head is one, with the page number on either side",
 check("rows of numbers are not", repeated_lines([[f"{n} > 0.{n} {n + 1} {n}", "a"] for n in range(8)])
       == {"# > #.# # #", "a"}, repeated_lines([[f"{n} > 0.{n} {n + 1} {n}", "a"] for n in range(8)]))
 
+# December 2026: footers with the words in another order on even pages, and
+# more footers than the last three lines of a page
+
+def turned(left, right):
+    """Which of nine pages have a running footer: the words of left and right,
+    turned round on odd pages; the first page and the last two have none."""
+    split = [[f"Text {'abcdefghi'[n]}{k}." for k in range(4)] + ([f"{n} | {left} | {right}" if n % 2 else f"{right} | {left} | {n}"] if 0 < n < 7 else [])
+             for n in range(9)]
+    found = repeated_test(repeated_lines(split))
+    return [n for n, lines in enumerate(split) if found(lines[-1])]
+
+
+_got = turned("Doe et al.", "Journal of Small Homes")
+check("a footer with its words in another order on even pages is one", _got == [1, 2, 3, 4, 5, 6], _got)
+_got = turned("Doe", "Homes")
+check("... not a line of few words", _got == [], _got)
+
+
+def feet(row_height, last="All 12 14", n_pages=6):
+    """The footers of pages with text, a last row of a table (row_height:
+    how high it stands on page n) and five footers, the last three in EDGE_LINES."""
+    split = [[f"The town of {'abcdefgh'[n]} is old.", f"Halls {'abcdefgh'[n]} are open.", f"Rooms {'abcdefgh'[n]} too.",
+              last, "The homes of the north", "Home studies", "Doe et al.", str(n + 1), "Printed by hand"] for n in range(n_pages)]
+    return repeated_lines(split, [[700, 688, 676, row_height(n), 50, 40, 30, 20, 10] for n in range(n_pages)])
+
+
+_five = {"the homes of the north", "home studies", "doe et al.", "#", "printed by hand"}
+_got = feet(lambda n: 600 - 40 * n)
+check("five footers under each other are found, the rows of tables over them are not", _got == _five, _got)
+_got = feet(lambda n: 64)
+check("... a line at the same height on all pages is one of them", _got == _five | {"all # #"}, _got)
+_got = feet(lambda n: 64, last="Table 2 (continued)")
+check("... but no label of a table", _got == _five, _got)
+_feet = ["The homes of the north", "Home studies", "Doe et al.", "Printed by hand", "All rights kept"]
+_got = [r["sentence"] for r in read(*(
+    page(*((f"The {what} of town {letter} is open to all who live there.", 10) for what in ("hall", "school", "garden", "library")))
+    + page(*((text, 8) for text in _feet), y=100) for letter in "ABCDEF")) if any(text in r["sentence"] for text in _feet)]
+check("... in a file too", _got == [], _got)
+from pdf_sections import page_lines  # noqa: E402
+_page = ["The town is old.", "Rooms too.", "The homes of the north", "Home studies", "Doe et al.", "4", "Printed by hand"]
+_got = page_lines(["\n".join(_page)], repeated=_five)
+check("all footers under the text are dropped", _got == [["The town is old.", "Rooms too."]], _got)
+_got = page_lines(["\n".join(["Halls.", "Rooms.", "Homes.", "Home studies"] + _page)], repeated=_five)
+check("... a line like one within the text is not", _got == [["Halls.", "Rooms.", "Homes.", "Home studies", "The town is old.", "Rooms too."]], _got)
+_got = page_lines(["\n".join(["The town is old.", "Rooms too.", "Halls."] + ["Home studies", "Doe et al."] * 3)], repeated=_five)
+check("... nor lines that come again and again",
+      _got == [["The town is old.", "Rooms too.", "Halls.", "Home studies", "Doe et al.", "Home studies"]], _got)
+
 from pdf_front import INTERESTS_NOTE, KEYWORDS_LINE  # noqa: E402
 from sentences import repeated_lines  # noqa: E402
 from pdf_tables import is_statement  # noqa: E402

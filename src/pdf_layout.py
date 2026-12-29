@@ -241,8 +241,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                 superscripts=False, errors=None, boxes=None):
     """Pages of a PDF without their tables and figures.
 
-    repeated_of(pages_lines) gives a function text -> True for running
-    headers and footers, from the raw lines of all pages.
+    repeated_of(pages_lines, heights) gives a function text -> True for running
+    headers and footers, from the raw lines of all pages and their bottoms.
     Returns (texts, floats, styles): the text of each page (lines joined
     with newlines, tables and figures left out), the floats with their
     page number (from 1), and for each page the style of each of its
@@ -267,7 +267,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         pages = [doc.page(n) for n in range(len(doc))]
         all_lines = drop_line_numbers(doc, [doc.lines(n) for n in range(len(doc))])
         body = body_size(all_lines)
-        repeated = repeated_of([[ln.text for ln in lines] for lines in all_lines])
+        repeated = repeated_of([[ln.text for ln in lines] for lines in all_lines],
+                               [[ln.bottom for ln in lines] for lines in all_lines])
         font = body_font(all_lines, body) if body else None
         use_artifacts = 0 < artifact_share(all_lines) <= ARTIFACT_DOC
         texts, floats, styles = [], [], []

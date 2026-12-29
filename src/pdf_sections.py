@@ -16,8 +16,8 @@ if __package__:
     from .section_names import (
         common_part, mend_spacing, METHODS_LIKE, REFERENCE_TITLES, top_level_part, unspace_heading)
     from .sentences import (
-        _norm, _tidy, BREAK, common_heading, EDGE_LINES, ENDS_SENTENCE, heading_part, join_break,
-        normalise_hyphens, repeated_lines, resolve_breaks, split_sentences)
+        _norm, _tidy, BREAK, common_heading, EDGE_LINES, ENDS_SENTENCE, footers, heading_part, join_break,
+        normalise_hyphens, repeated_lines, repeated_test, resolve_breaks, split_sentences)
 else:
     from pdf_front import (
         FOOT_NOTE, INTERESTS_NOTE, KEYWORDS_LINE, SIZED_LINE, text_after_abstract, title_page_end)
@@ -30,8 +30,8 @@ else:
     from section_names import (
         common_part, mend_spacing, METHODS_LIKE, REFERENCE_TITLES, top_level_part, unspace_heading)
     from sentences import (
-        _norm, _tidy, BREAK, common_heading, EDGE_LINES, ENDS_SENTENCE, heading_part, join_break,
-        normalise_hyphens, repeated_lines, resolve_breaks, split_sentences)
+        _norm, _tidy, BREAK, common_heading, EDGE_LINES, ENDS_SENTENCE, footers, heading_part, join_break,
+        normalise_hyphens, repeated_lines, repeated_test, resolve_breaks, split_sentences)
 
 
 # Parts that a back-matter heading ("Ethics approval", "Abbreviations")
@@ -55,7 +55,8 @@ def page_lines(pages, repeated=None, styles=None):
     """Split pages into lines. Drop page numbers and lines that repeat on
     many pages (running headers and footers), and rules drawn with
     characters (DRAWN_RULE). Only the first and last
-    EDGE_LINES lines of each page are counted and dropped: in a short paper
+    EDGE_LINES lines of each page (and more at its end, when only such lines
+    follow: repeated_lines) are counted and dropped: in a short paper
     a table column or a heading word ("Methods") may repeat in the body
     text, and must stay. repeated: the set of repeated lines, if it was
     found before (from the pages before tables and figures were taken
@@ -70,7 +71,8 @@ def page_lines(pages, repeated=None, styles=None):
     for n, lines in enumerate(split):
         keep, keep_styles = [], []
         filled = [k for k, ln in enumerate(lines) if ln]
-        edges = set(filled[:EDGE_LINES] + filled[-EDGE_LINES:])
+        end = max(EDGE_LINES, footers([lines[k] for k in filled], repeated_test(repeated)))
+        edges = set(filled[:EDGE_LINES] + filled[-end:])
         for k, ln in enumerate(lines):
             # pdfium can glue a footer to a line that ends with a hyphen:
             # "duration of patient<BREAK>Roland et al. Page 9"

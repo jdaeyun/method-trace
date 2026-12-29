@@ -365,7 +365,7 @@ def join_indent(cells):
                 or 2 * sum(is_value(c["text"]) for c in second) > len(second) and not labels_with_ages(second, cells)
                 or not any(c["col"] > 2 for c in cells)):
             return cells
-        cells = [dict(c, col=c["col"] - 1, indent=c.get("indent", 0) + (c["col"] == 2)) if c["col"] > 1 else dict(c, col_span=max(1, c["col_span"] - 1))
+        cells = [dict(c, col=c["col"] - 1, indent=c.get("indent", 0) + 1) if c["col"] > 1 else dict(c, col_span=max(1, c["col_span"] - 1))
                  for c in cells]
 
 
@@ -388,11 +388,12 @@ def label_cells(cells):
         for col in range(c["col"], c["col"] + c["col_span"]):
             if c["text"] and c["text"] not in headings.get(col, []):
                 headings.setdefault(col, []).append(c["text"])
-    labels = {}
+    labels, beside = {}, {}     # beside: the first row of the label
     for c in cells:
         if c["role"] == "body" and c["col"] == 1:
             for r in range(c["row"], c["row"] + c["row_span"]):
                 labels[r] = c["text"]
+                beside[r] = c["row"]
     # a row with cells but none in the first column belongs to the label
     # above it (its first cell stands for several rows), unless that is
     # a group row (a label alone): then a text in the second column is the
@@ -408,11 +409,14 @@ def label_cells(cells):
     for r in sorted(filled):
         if labels.get(r):
             last, above = labels[r] if len(filled[r]) > 1 else "", r
+            if beside[r] in groups:
+                groups[r] = groups[beside[r]]
         elif last and len(filled[r]) >= 2:
             labels[r] = last
             groups[r] = groups.get(above, "")
         elif len(filled[r]) >= 2 and r in second and not is_value(second[r]["text"]):
             labels[r] = second[r]["text"]
+            groups[r] = " / ".join(filter(None, (groups.get(above), labels.get(above))))
             second[r] = None    # the label itself has none
     of_itself = [c for c in cells if second.get(c["row"], c) is None and c["col"] == 2]
     for c in cells:
@@ -441,6 +445,13 @@ def row_groups(cells):
     for c in cells:
         if c["role"] == "body" and c["col"] == 1 and c["text"]:
             labels[c["row"]] = (c["text"], c.get("indent", 0))
+    # rows without a label but with a level in the second column and values:
+    # the label over them ("Sex" over "Male") is theirs, no title of the later labels
+    of_values = {c["row"] for c in cells if c["role"] == "body" and c["col"] > 2 and is_value(c["text"])}
+    levels = {c["row"] for c in cells if c["role"] == "body" and c["col"] == 2 and c["text"] and not is_value(c["text"])
+              and c["row"] in of_values and c["row"] not in labels}
+    rows = sorted(filled | labels.keys())
+    filled |= {r for r, below in zip(rows, rows[1:]) if below in levels}
     order = sorted(labels)
     out, over, title = {}, [], ""
     for r, below in zip(order, order[1:] + [None]):

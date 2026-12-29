@@ -178,6 +178,8 @@ for name, text, want in (
         ("a pattern of a value that is no text", dict(GOOD, values=[{"name": "I2", "pattern": 5}]),
          "values I2: pattern must be text (got 5)"),
         ("a pattern that is no text, with phrases", entry(pattern=5, phrases=["lamp"]), "Lamp: a pattern must be text (got 5)"),
+        ("a pattern that is false, with phrases", entry(pattern=False, phrases=["lamp"]), "Lamp: a pattern must be text (got False)"),
+        ("an empty list as a pattern, with phrases", entry(pattern=[], phrases=["lamp"]), "Lamp: a pattern must be text (got [])"),
         ("patterns of a stage that are no list, with phrases",
          dict(GOOD, stages=[{"id": "s", "exact_patterns": "step", "phrases": ["first step"]}]),
          "stage s: exact_patterns must be a list"),

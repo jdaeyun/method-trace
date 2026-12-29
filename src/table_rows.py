@@ -1220,7 +1220,7 @@ def rows_left(tall, before, after):
         for p in row:
             if id(p) in tall:
                 last = before[min(k + tall[id(p)], len(before)) - 1]
-                out[id(p)] = max(at[id(q)] for q in last) - at[id(p)] + 1
+                out[id(p)] = max(1, max(at[id(q)] for q in last) - at[id(p)] + 1)
     return out
 
 
@@ -1239,9 +1239,10 @@ def _body_rows(body, cols, drawn, size):
         body, tall = centred_labels(body, cols, size)
     if not tall:
         body = off_line_cells(body, cols, size)
+    whole = body
     body = open_numbers(labels_over_rows(body, cols, size), cols, size)
     body = short_labels(full_lines(body, cols, size), cols, size)
     if not tall:
         body = lines_as_rows(body, cols, size)
-    whole = open_brackets(rows_that_go_on(body, cols, size), cols, size)
-    return whole, rows_left(tall, body, whole)
+    body = open_brackets(rows_that_go_on(body, cols, size), cols, size)
+    return body, rows_left(tall, whole, body)

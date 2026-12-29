@@ -18,6 +18,9 @@ A reason says one of these, and what it rests on:
 - **same meaning**: renamed, moved into a helper, stricter.
 
 ## Unreleased
+- `test_profile_options.py: f'{name} is refused when the profile is loaded'`: same meaning: two
+  cases (a pattern that is `false`, and one that is an empty list) were added to the list; the
+  others are unchanged.
 - `test_parse.py: figures and references`: behaviour: a figure has `bbox` and
   `caption_bbox` too, null for XML, which has no pages (docs/parsed_papers.md).
 - `make_pdf.py: make_layout_pdf`: same meaning: two new options for made-up pages

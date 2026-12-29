@@ -119,9 +119,10 @@ def edge(lines):
 def words_of(norm):
     """The words of a normalised line without the numbers alone, sorted:
     "Doe et al. | Halls 2020" and "Halls 2020 | Doe et al." are the same line,
-    on odd and even pages. For a line of few words, the line."""
+    on odd and even pages. For a line of few words, or of numbers only, the line."""
     words = norm.split()
-    return " ".join(sorted(w for w in words if w != "#")) if len(words) >= SHUFFLED else norm
+    named = sorted(w for w in words if w != "#")
+    return " ".join(named) if named and len(words) >= SHUFFLED else norm
 
 
 def repeated_lines(split, heights=None):

@@ -181,6 +181,14 @@ with tempfile.TemporaryDirectory() as tmp:
     book = rulebook(prof, ROOT / "annotation" / "items_ts.yaml")
     check("the rule book lists the values", "## Values taken out" in book and "### I2" in book)
 
+    from rulebook import value_lines  # noqa: E402
+    got = [[line for line in value_lines({"values": [dict(name="I2", pattern="I2", **parts)]}, {}) if "arts" in line]
+           for parts in ({}, dict(not_parts=["discussion", "abstract"]), dict(parts=["results"], not_parts=["abstract"]))]
+    check("... with the parts that are left out",
+          got == [["- Parts: all but `references`"],
+                  ["- Parts: all but `references`", "- Never in the parts: `discussion`, `abstract`"],
+                  ["- Parts: `results`", "- Never in the parts: `abstract`"]], got)
+
     bad = Path(tmp) / "bad.yaml"
     bad.write_text(Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")
                    + "\nvalues:\n  - name: I2\n", encoding="utf-8")

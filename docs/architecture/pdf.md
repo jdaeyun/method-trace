@@ -141,7 +141,7 @@ parts and sections in `src/pdf_sections.py`, and words and sentence ends in
   "Table 2 (continued)"; `BARE_LABEL`) is not such a line. The lines are
   compared without a page number at either end (`_norm`), which stands
   on the left on even pages and on the right on odd ones, and, with
-  `SHUFFLED` (4) words or more, also without their order (`words_of`): "Doe
+  `SHUFFLED` (4) words or more that are not all numbers, also without their order (`words_of`): "Doe
   et al. | Journal 2020" and "Journal 2020 | Doe et al." are one footer.
   Such lines are looked for among the first and last `EDGE_LINES` (3) lines
   of each page. A page with more footers has them all found from its end:
@@ -272,7 +272,8 @@ unknown before the first heading that sets a part (see `section_part`):
   with citations), ends at the heading of a part that the paper has not had.
   The part before it goes on after that heading, and a second list, which
   goes on counting (the references of the Methods), is a reference list too.
-  A note of the publisher may stand between its entries (`AFTER_LIST`).
+  A note of the publisher may stand between its entries (`AFTER_LIST`). A name of
+  a part in small letters ("introduction") is the end of a cited title.
 - Small print inside a sentence (`small_print_between`): a footnote, the
   licence, a table's note or a running head at the foot of a column, when the
   line above it does not end a sentence and the one that starts the next
@@ -630,7 +631,8 @@ been read: `FloatFinder.find_boxes` changes no text, no table and no judgement.
 An error in it is one of the page's table errors, and its boxes are None.
 
 - A table with cells: the lines that `find_grid` used, and the rules in them and
-  up to one line above and under them (`with_rules`).
+  up to one line above and under them (`with_rules`; in a table whose text runs up
+  or down the page, those beside it on the page).
 - A figure, and a table without lines (a picture): `drawings_of`. Drawings here
   are what can be seen on the page (`shapes`): forms, the pages within the page
   that many publishers use for a figure or for the whole page, are looked into, and
@@ -641,14 +643,18 @@ An error in it is one of the page's table errors, and its boxes are None.
 - The nearest drawing over the caption with nothing but empty space between
   them, or under it when more captions of the page have theirs there. Then, for
   the captions left: the other side, beside, and the first side with the drawing
-  shifted sideways. A drawing around the caption is over it.
+  shifted sideways. A drawing around the caption is over it. Of two captions
+  with the same drawing the nearer one has it, and a caption that has one takes
+  no other. "Over" is seen from the caption: upright captions and those that run up or
+  down the page are done one after the other.
 - What stands between: running text, tables, other captions. `running_text`
   tells it from the words of a figure: lines nearly as wide as the page's others,
   and the shorter lines that go on above or under them.
 - Then the other panels, each within three times the size of the text, or ten
   times when it has at least a tenth of the area of the largest one (`panel`), as
   long as the box around them holds nothing else.
-- Then the names of axes and panels around it (`with_labels`), in the same way.
+- Then the names of axes and panels around it (`with_labels`), in the same way: not
+  across a caption, its own included.
 - `on_page` turns pdfium's points (from the bottom left corner of the
   sheet) into points from the top left corner of the page as shown, with
   `FPDF_PageToDevice`, so `/Rotate` and `/CropBox` are right.
@@ -1111,7 +1117,9 @@ about as many papers better as worse).
   (`KEYWORDS_LINE`), and a list of abbreviations on page 1 ends where the
   running text goes on.
 - Pages with a figure and no reference after the reference list, and such
-  pages after one (`legend_pages`): their text is the figure's legend.
+  pages after one (`legend_pages`): their text is the figure's legend. Up to
+  two lines may look like references. When the list goes on after the
+  figure, a page with a numbered entry is the end of the list.
 - The end of the abstract (`end_abstract`): when no heading after it has
   a known name, the abstract would go on into the paper. It ends at the
   first heading after its keywords, or, when it reaches a third page

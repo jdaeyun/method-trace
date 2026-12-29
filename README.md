@@ -442,7 +442,7 @@ The output folder gets:
   no statistics). Each entry in the profile's `values` names a value
   (`name`), how it is written (`pattern` or `phrases`, e.g. I², I2,
   I-squared), the parts to read (`parts`; default all but the
-  references), the words allowed between the name and the number
+  references) or to leave out (`not_parts`), the words allowed between the name and the number
   (`window`, 4) and whether "75,3" is a decimal (`decimal_comma`;
   without it, "1,234" is read as 1234). In the text, a value is the
   first number after the name in the same clause ("I2 = 75%", "I2 of 80%"), with an interval right after it

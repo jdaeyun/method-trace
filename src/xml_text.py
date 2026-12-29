@@ -354,19 +354,22 @@ def first_rows_as_header(cells):
 
 # spaces that are written on purpose, unlike those of the file's layout
 FIXED_SPACES = re.compile(r"[ \t\r\n]*((?:[\u00a0\u2000-\u200a\u3000][ \t\r\n]*)+)")
-PADDING = re.compile(r"(?:padding-left|margin-left|text-indent)\s*:\s*(\d+(?:\.\d+)?)\s*(px|pt|em|%)?")
+PADDING = re.compile(r"(?:padding-left|margin-left|text-indent)\s*:\s*(-?\d*\.?\d+)\s*(px|pt|r?em|%)?", re.I)
 
 
 def cell_indent(cell):
     """How far the text of a table cell is indented: by fixed spaces before
-    it or by its style (padding-left, text-indent). The unit is about the
-    height of the letters; only what is further right counts."""
+    it or by its style (padding-left, text-indent; also that of the elements
+    its text starts in). The unit is about the height of the letters. A
+    first line that hangs out to the left of the others takes its part off."""
     m = FIXED_SPACES.match("".join(cell.itertext()))
     indent = 0.5 * sum(ch not in " \t\r\n" for ch in m.group(1)) if m else 0
-    for el in [cell, *cell]:
+    el = cell
+    while el is not None:
         for size, unit in PADDING.findall(el.get("style") or ""):
-            indent += float(size) / (1 if unit == "em" else 10)
-    return indent
+            indent += float(size) / (1 if unit.lower().endswith("em") else 10)
+        el = None if (el.text or "").strip() else next(iter(el), None)
+    return max(indent, 0)
 
 
 def table_cells_xml(wrap):

@@ -1635,6 +1635,11 @@ def turned(left, right):
 
 _got = turned("Doe et al.", "Journal of Small Homes")
 check("a footer with its words in another order on even pages is one", _got == [1, 2, 3, 4, 5, 6], _got)
+_split = [["The halls are open.", f"{'abcdefg'[n]} text", *(["1 2 3 4"] if n < 4 else ["5 6 7 8 9"])] for n in range(7)]
+_got = repeated_lines(_split)
+check("... rows of four and of five numbers are not the same line", _got == {"the halls are open.", "# # # #", "# # # # #"}, _got)
+_got = repeated_lines([[f"{'abcdefg'[n]} text", *(["1 2 3 4"] if n < 2 else ["5 6 7 8 9"] if n < 4 else [])] for n in range(7)])
+check("... and do not add up to a footer", _got == set(), _got)
 _got = turned("Doe", "Homes")
 check("... not a line of few words", _got == [], _got)
 
@@ -3162,6 +3167,8 @@ _flat = _lines("Introduction", "Text.", *_list[:9], "Methods", "Text.")
 check("... without one, nine are not (statements with citations)", early_references(_flat) == {}, early_references(_flat))
 _flat = _lines("Methods", "Text.", "Introduction", "Text.", *_list, "Methods", "Text.")
 check("... nor a list before a part that the paper has had", early_references(_flat) == {}, early_references(_flat))
+_flat = _lines("Methods", "Text.", *_list, "introduction", _entry(13))
+check("... nor one with the end of a cited title in it, in small letters", early_references(_flat) == {}, early_references(_flat))
 _flat = _lines("Introduction", "Text.", *_list, "Funding", "Text.")
 check("... nor one before the back matter", early_references(_flat) == {}, early_references(_flat))
 _flat = _lines(*_list, *["A line of the publisher."] * 35, *[_entry(k) for k in range(13, 16)])
@@ -3239,6 +3246,13 @@ _got = legend_pages(_flat + [(4, _entry(k)) for k in (1, 2, 3)], _floats)
 check("... but not one with entries of a reference list", _got == {k: ("Figure 1", 3) for k in (3, 5, 6)}, _got)
 _got = legend_pages(_flat, _floats + [dict(kind="figure", page=5, label="Figure 2")])
 check("... each of the last figure", _got == {3: ("Figure 1", 3), 4: ("Figure 1", 3), 5: ("Figure 2", 5), 6: ("Figure 2", 5)}, _got)
+_flat = [(1, "Text."), *((2, _entry(k)) for k in range(1, 9)), (3, _entry(9)), (3, _entry(10))]
+_got = legend_pages(_flat, [dict(kind="figure", page=2, label="Figure 1")])
+check("... nor the last page of a list that goes on after the figure", _got == {}, _got)
+_got = legend_pages(_flat[:-2] + [(3, "The lamps were lit (Doe et al.)."), (4, _entry(9))], [dict(kind="figure", page=2, label="Figure 1")])
+check("... but a page without an entry", _got == {3: ("Figure 1", 2)}, _got)
+_got = legend_pages([(1, "Text."), (2, "1. The hall."), (2, "Text.")], [dict(kind="figure", page=2, label="Figure 1")])
+check("... and one that only looks like one, when there is no list", _got == {2: ("Figure 1", 2)}, _got)
 
 # The legend of a figure that has its page to itself
 from pdf_captions import lone_legend  # noqa: E402

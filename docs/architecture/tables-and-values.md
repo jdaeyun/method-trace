@@ -46,10 +46,13 @@ of the text and tables.
     the row label, so that nothing that reads the label changes. They are the
     labels above it that start further left (`GROUP_INDENT`; from the
     positions in a PDF, from fixed spaces, the style of the cell or an empty
-    first column in XML), and the last title: a row with a label alone and no
+    first columns in XML: one step for each), and the last title: a row with a label alone and no
     indented row below it. The level that others are compared with
     ("Never (ref)", "<40": `REFERENCE_LEVEL`) often has no values and is no
-    title. A title holds until the next one: a table that indents nothing does
+    title. Nor is a label over rows that have no label but a level in the second
+    column and values ("Sex", under it and further right "Male"): it is the name of
+    these rows only, which stand under it and its own title. All rows
+    beside a label over several rows have its names. A title holds until the next one: a table that indents nothing does
     not show where a block ends. Taking the label above for PDFs only was tried
     and left out: as many tables better as worse, because the XML left
     the label empty.

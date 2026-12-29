@@ -66,7 +66,8 @@ Reading of PDFs (December 2026):
   or has long texts, is read with the columns of the others where they fit.
 - New column `row_group` in tables.csv and values.csv, and in the JSON of
   `methodtrace parse` and `methodtrace export`: the names a row of a table
-  stands under ("Sex" for "Male"), for XML and PDF. Row labels, matching and
+  stands under ("Sex" for "Male"), for XML and PDF, also when the table writes
+  the levels in a second or third column. Row labels, matching and
   judgements do not use it.
 
 Other changes. Checked on papers used for development: with these alone, the
@@ -76,17 +77,17 @@ text, the tables and the judgements are the same as with 0.5.0.
   (`bbox`, `caption_bbox`, and `pages` with the size of each page), so that
   another program, such as a model that reads pictures, can look at just these parts
   of the page ([docs/parsed_papers.md](docs/parsed_papers.md#where-tables-and-figures-stand)).
-  A figure whose drawing is not found has null. The other commands do not look for
-  boxes, and their output and speed are the same.
+  A figure whose drawing is not found has null. The other commands, and `parse`
+  with Markdown as output, do not look for boxes; their output and speed are the same.
 - A profile that cannot be used is refused when it is loaded, with the file and
   the place: broken YAML, a list where a mapping belongs, an entry without a
   name, a missing key, a pattern that is not valid, `parts` of a value that is
   not a list of parts. Before, such a profile could stop a run with a Python
   error while papers were read. `ordinal_context` is needed only by stages with
   `ordinal_patterns`.
-- A pattern that is no text, and a list of patterns written as one text, are
+- A pattern that is no text (also `false` or an empty list), and a list of patterns written as one text, are
   refused as well. `not_parts` of an entry under `values` is now used; before,
-  it had no effect. A profile without `version` can be used.
+  it had no effect; the rule book names them too. A profile without `version` can be used.
 - A tool named twice in a sentence, both times with steps the tool cannot
   choose between: `use_candidates` has the steps of both. Before, those of the
   second were left out.
@@ -103,6 +104,9 @@ text, the tables and the judgements are the same as with 0.5.0.
 - `methodtrace run`: the warning that a paper has no Methods part is for profiles
   that read only the Methods; for others it is a note. `batch` counts "papers",
   not "PDFs", with a note on their reading.
+- PDFs: a table that could not be read at first, but then by its rules, no longer
+  has the error of the first reading in `table_check`. The last lines of a reference
+  list that goes on after a page with a figure are not taken for its legend.
 - PDFs: a font's `/ToUnicode` table with spaces between its digits is read.
 - `methodtrace map`: an interval of a ratio whose denominator lies exactly at the
   edge of its own interval has its second end (`ppi._ratio_interval`).

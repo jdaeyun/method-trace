@@ -69,6 +69,7 @@ annotation_guide:
   scope: Only the part that says how the review was done (usually Methods), and
     figures and tables that this part cites. Ignore the abstract, introduction,
     results, discussion, references and tables of included studies.
+  outside_methods: true   # ask whether an item is reported only outside the scope
   notes:
   - label: Authors' contributions
     text: "Checking items (check_*) only: the Authors' contributions section (or

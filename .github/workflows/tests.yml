@@ -144,6 +144,9 @@ jobs:
       - run: node tests/viewer_browser.js
         env:
           BROWSER: ${{ matrix.browser }}
+      - run: node tests/annotate_browser.js
+        env:
+          BROWSER: ${{ matrix.browser }}
 
   # CITATION.cff is valid (Zenodo reads it for each release)
   citation:

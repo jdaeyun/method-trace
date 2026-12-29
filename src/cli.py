@@ -11,6 +11,8 @@
     methodtrace workbook OUT.xlsx PAPER [PAPER ...]   (reference standard)
     methodtrace workbook OUT.xlsx --from-batch RESULTS --sample N [--strata COLUMN]
     methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]
+    methodtrace annotate RECORDS.csv PAPER [PAPER ...]   (the same in the browser, beside the paper)
+    methodtrace annotate RECORDS.csv --from-batch RESULTS --sample N   (then: annotate RECORDS.csv)
     methodtrace compare WORKBOOK.xlsx HITS.csv [...] [--out D.csv] [--results R.csv]
     methodtrace profiles        (list the bundled profiles)
     methodtrace items           (list the bundled items files)
@@ -41,8 +43,9 @@ else:                                   # python src/cli.py
 # the module of each command: only the one that is used is imported
 COMMANDS = {"run": "run", "batch": "batch", "parse": "parse", "map": "make_map",
             "export": "export_json", "rulebook": "rulebook", "phrase": "phrases"}
-# annotation scripts (they need openpyxl, so they are imported only when used)
-ANNOTATION = {"compare": ("compare", lambda m, a: m.main(a)),
+# annotation scripts (imported only when used; those for workbooks need openpyxl)
+ANNOTATION = {"annotate": ("annotate", lambda m, a: m.main(a)),
+              "compare": ("compare", lambda m, a: m.main(a)),
               "workbook": ("make_workbook", lambda m, a: m.main(a)),
               "upgrade-workbook": ("upgrade_workbook", lambda m, a: m.main(a))}
 
@@ -52,12 +55,18 @@ def command_module(name):
 
 
 def annotation_module(name):
+    if __package__:
+        return importlib.import_module(f"{__package__}.annotation.{name}")
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "annotation"))
+    return importlib.import_module(name)
+
+
+@contextlib.contextmanager
+def _openpyxl_named():
+    """Says how to install openpyxl when a workbook needs it."""
     try:
-        if __package__:
-            return importlib.import_module(f"{__package__}.annotation.{name}")
-        from pathlib import Path
-        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "annotation"))
-        return importlib.import_module(name)
+        yield
     except ModuleNotFoundError as e:
         if e.name == "openpyxl":
             sys.exit("This command needs openpyxl: pip install openpyxl "
@@ -94,12 +103,12 @@ def main(argv=None):
         return
     if argv[0] in ANNOTATION:
         module, call = ANNOTATION[argv[0]]
-        with _program_name(f"methodtrace {argv[0]}", argv[1:]):
+        with _openpyxl_named(), _program_name(f"methodtrace {argv[0]}", argv[1:]):
             call(annotation_module(module), argv[1:])
         return
     if argv[0] not in COMMANDS:
         sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, parse, map, export, rulebook, "
-                 "phrase, workbook, upgrade-workbook, compare, profiles, items (methodtrace --help).")
+                 "phrase, workbook, upgrade-workbook, annotate, compare, profiles, items (methodtrace --help).")
     with _program_name(f"methodtrace {argv[0]}", argv[1:]):
         command_module(COMMANDS[argv[0]]).main(argv[1:])
 

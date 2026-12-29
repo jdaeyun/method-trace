@@ -18,6 +18,8 @@ A reason says one of these, and what it rests on:
 - **same meaning**: renamed, moved into a helper, stricter.
 
 ## Unreleased
+- `compare.py: read_records`: same meaning: the rows of a workbook are read as before, in `record_rows`; a CSV of `methodtrace annotate` can be given too (CHANGELOG.md).
+- `compare.py: main`: same meaning: a help text, and a CSV that is not such a file is refused with a message; the counting is unchanged.
 - `test_profile_options.py: f'{name} is refused when the profile is loaded'`: same meaning: two
   cases (a pattern that is `false`, and one that is an empty list) were added to the list; the
   others are unchanged.

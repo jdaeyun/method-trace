@@ -7,6 +7,13 @@ versions.
 
 ## Unreleased
 
+- New command `methodtrace annotate`: judge papers in the browser, with the paper beside the items
+  and their definitions. Every answer is written at once to a CSV file, which `compare` reads like a
+  workbook. It takes papers, or draws them from a batch run as `workbook` does. The page has nothing
+  of what the tool found. It needs Python on the computer of the person who judges.
+  The workbook stays. (December 2026)
+- `compare` with a CSV file needs no openpyxl. `annotation_guide` of an items file can have
+  `outside_methods: true`: ask whether an item is reported only outside the scope. (December 2026)
 - docs/pdf_tools.md compares PyMuPDF4LLM 2.3 too, on the same 200 papers and with the same
   measures. It was added after the results of the others were known; their values have not
   changed. `evaluation/other_tools.py convert pymupdf4llm` reads its JSON. PyMuPDF4LLM is not

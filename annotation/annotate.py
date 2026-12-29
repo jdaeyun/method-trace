@@ -1,0 +1,380 @@
+"""Judge papers in the browser, beside the paper, without the tool's results.
+
+Usage:
+    python annotation/annotate.py RECORDS.csv PAPER_OR_FOLDER [...] [--items ITEMS.yaml] [--annotator NAME]
+    python annotation/annotate.py RECORDS.csv --from-batch RESULTS --sample N [--strata COLUMN ...]
+    python annotation/annotate.py RECORDS.csv                 (go on with a file started before)
+
+The page shows a paper and, beside it, the items with their definitions.
+Each answer is written to RECORDS.csv at once (records.py): one row per
+paper and item, with the columns of the workbook. `compare` reads it as it
+reads a workbook. Papers are PDF or JATS XML; with --from-batch they are
+drawn as `workbook --from-batch` draws them, and RECORDS_sample.csv lists
+them.
+
+The page is given nothing of what the tool found, and not how the tool
+looks for an item (tool_output and match of the items file): a judgement
+made after seeing that cannot measure the tool. So this is a page of its
+own and not a part of the viewer.
+
+It is a small web server of the Python standard library that answers only
+this computer (127.0.0.1), only for the address it prints, which has a
+random part. It gives out the papers of the file and the page, nothing
+else, and the page can ask nothing of any other address. Ctrl+C stops it.
+"""
+import argparse
+import datetime
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import sys
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+if __package__:                 # installed: methodtrace.annotation.annotate
+    from ..errors import MethodTraceError, reported
+    from ..paths import items_file, items_for_output, items_label
+    from ..version import __version__
+    from .records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS, RECORD_COLUMNS, NotSaved,
+                          RecordsFile, check_sampling_options, next_commands, sampling_options,
+                          write_sample)
+else:                           # python annotation/annotate.py
+    sys.path[:0] = [str(HERE.parent / "src"), str(HERE)]
+    from errors import MethodTraceError, reported  # noqa: E402
+    from paths import items_file, items_for_output, items_label  # noqa: E402
+    from version import __version__  # noqa: E402
+    from records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: E402
+                         RECORD_COLUMNS, NotSaved, RecordsFile, check_sampling_options, next_commands,
+                         sampling_options, write_sample)
+
+DEFAULT_ITEMS = "items_transparency"
+VIEWER = HERE.parent / "viewer"         # installed and in the repository
+# what the server gives out besides the papers: {address: (file, type)}
+FILES = {"": ("annotate.html", "text/html; charset=utf-8"),
+         "annotate.js": ("annotate.js", "text/javascript; charset=utf-8"),
+         "pdf.min.js": ("pdfjs/pdf.min.js", "text/javascript; charset=utf-8"),
+         "pdf.worker.min.js": ("pdfjs/pdf.worker.min.js", "text/javascript; charset=utf-8")}
+# no request can leave the page, also if a crafted PDF ran code in it
+POLICY = ("default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; "
+          "img-src data: blob:; font-src data: blob:; connect-src 'self'; base-uri 'none'; "
+          "form-action 'none'; frame-ancestors 'none'")
+MOST = 1_000_000                # bytes of one request to save
+
+
+def load_items(path):
+    """(items to judge, the whole file): those not retired."""
+    spec = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    return [i for i in spec["items"] if i.get("status") != "retired"], spec
+
+
+def file_sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def seen_from(folder, path):
+    """path as it is reached from folder (absolute on another drive)."""
+    try:
+        return Path(os.path.relpath(Path(path).resolve(), Path(folder).resolve())).as_posix()
+    except ValueError:
+        return Path(path).resolve().as_posix()
+
+
+def new_rows(papers, items, out, items_name, version):
+    """The empty rows of a new file. papers: [(paper id, path)] in the
+    order to judge them."""
+    rows = []
+    for pid, path in papers:
+        about = dict(file=seen_from(Path(out).parent, path), file_sha256=file_sha256(path),
+                     items_file=items_name, items_version=version)
+        rows += [dict(paper_id=pid, item_id=i["id"], label=i["label"], status=i.get("status", ""), **about)
+                 for i in items]
+    return rows
+
+
+class Annotation:
+    """A file of records with its items and papers: what the page is given
+    (data), what it can save, and where the papers are."""
+
+    def __init__(self, records, items, spec, annotator="", folder=None):
+        self.records, self.annotator, self.lock = records, annotator, threading.Lock()
+        self.items, self.spec = items, spec
+        first = {}
+        for r in records.rows:
+            first.setdefault(r["paper_id"], r)
+        self.papers = [(pid, self._path(r, folder), r["file_sha256"]) for pid, r in first.items()]
+
+    def _path(self, row, folder):
+        """The file of a paper: where it was, or by its name in folder."""
+        places = [self.records.path.parent / row["file"]]
+        if folder:
+            places.append(Path(folder) / Path(row["file"]).name)
+        return next((p for p in places if p.is_file()), None)
+
+    def data(self):
+        """What the page shows. The items without tool_output and match."""
+        guide = self.spec.get("annotation_guide") or {}
+        titles = self.spec.get("group_titles") or {}
+        def fields(item):
+            return [c for c, test in ITEM_COLUMNS.items() if test([item])
+                    and not (c == "use_basis" and item["id"] == "tool_use_unspecified")]
+        methods_only = bool(guide.get("outside_methods", not guide.get("scope")))
+        asked = {c for i in self.items for c in fields(i)} | ({"outside_methods"} if methods_only else set())
+        return {
+            "format": "methodtrace-annotation", "tool_version": __version__,
+            "name": self.records.path.name, "annotator": self.annotator,
+            "items_version": str(self.spec.get("version", "")), "choices": CHOICES,
+            "scope": guide.get("scope") or DEFAULT_SCOPE, "na": guide.get("na_example") or DEFAULT_NA,
+            # whether an item found only outside the Methods is worth a mark
+            "methods_only": methods_only, "help": {c: text for c, text in HELP.items() if c in asked},
+            "notes": [{"label": n["label"], "text": n["text"]} for n in guide.get("notes") or []],
+            "items": [dict({k: i.get(k, "") for k in ("id", "label", "reported_if", "not_if", "status")},
+                           group=titles.get(i.get("group"), i.get("group") or ""), fields=fields(i))
+                      for i in self.items],
+            "papers": [{"id": pid, "type": None if path is None else
+                        "pdf" if path.suffix.lower() == ".pdf" else "xml", "file": path.name if path else ""}
+                       for pid, path, _ in self.papers],
+            "records": self.answers(),
+        }
+
+    def answers(self):
+        """{paper: {item: {column: value}}} of what is filled in."""
+        out = {}
+        for r in self.records.rows:
+            filled = {c: r[c] for c, _, fill in RECORD_COLUMNS if fill and r[c]}
+            if filled:
+                out.setdefault(r["paper_id"], {})[r["item_id"]] = filled
+        return out
+
+    def save(self, request):
+        """Write one answer: {"paper", "item", "values"}."""
+        if not (isinstance(request, dict) and isinstance(request.get("values"), dict)
+                and isinstance(request.get("paper"), str) and isinstance(request.get("item"), str)):
+            raise NotSaved("not a judgement")
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with self.lock:
+            self.records.save(request["paper"], request["item"], request["values"], self.annotator, now)
+
+    def paper(self, number):
+        """(bytes, same as at the start) of the paper with this number."""
+        _, path, sha256 = self.papers[number]
+        data = path.read_bytes()
+        return data, hashlib.sha256(data).hexdigest() == sha256
+
+
+def handler(annotation, token):
+    """The request handler class for this file of records."""
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        timeout = 60
+
+        def log_message(self, *args):
+            pass                # the terminal shows the address, not each request
+
+        def address(self):
+            """The part of the address after the random one, or None for a
+            request that is not from the page: another address of this
+            computer (Host), another site (Origin), or without the token."""
+            port = self.server.server_address[1]
+            hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            origin = self.headers.get("Origin")
+            _, _, rest = self.path.partition("/")
+            given, slash, rest = rest.partition("/")
+            if (self.headers.get("Host") not in hosts or (origin and origin not in {f"http://{h}" for h in hosts})
+                    or not slash or not hmac.compare_digest(given.encode(), token.encode())):
+                return None
+            return rest
+
+        def answer(self, status, body, kind="application/json", headers=()):
+            if not isinstance(body, bytes):
+                body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            for k, v in [("Content-Type", kind), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"),
+                         ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), *headers]:
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def refuse(self, status, text):
+            self.close_connection = True
+            self.answer(status, {"error": text}, headers=[("Connection", "close")])
+
+        def do_GET(self):
+            what = self.address()
+            if what in FILES:
+                name, kind = FILES[what]
+                policy = [("Content-Security-Policy", POLICY)] if kind.startswith("text/html") else []
+                return self.answer(200, (VIEWER / name).read_bytes(), kind, policy)
+            if what == "data":
+                with annotation.lock:
+                    return self.answer(200, annotation.data())
+            number = what[len("paper/"):] if what and what.startswith("paper/") else ""
+            if number.isascii() and number.isdigit() and int(number) < len(annotation.papers):
+                path = annotation.papers[int(number)][1]
+                if path is None:
+                    return self.refuse(404, "The file of this paper was not found.")
+                try:
+                    data, same = annotation.paper(int(number))
+                except OSError as e:
+                    return self.refuse(404, f"The file cannot be read ({e.strerror}).")
+                # XML as text: the browser is not to open it as a page of its own
+                kind = "application/pdf" if path.suffix.lower() == ".pdf" else "text/plain; charset=utf-8"
+                return self.answer(200, data, kind, [("X-Same-File", "yes" if same else "no")])
+            self.refuse(404, "Not found.")
+
+        def do_POST(self):
+            what = self.address()
+            length = self.headers.get("Content-Length") or ""
+            if what != "save" or self.headers.get("Content-Type") != "application/json":
+                return self.refuse(404, "Not found.")
+            if not (length.isascii() and length.isdigit()) or int(length) > MOST:
+                return self.refuse(413, "Too large.")
+            try:
+                annotation.save(json.loads(self.rfile.read(int(length))))
+            except NotSaved as e:
+                return self.answer(409, {"error": str(e)})
+            except ValueError:
+                return self.answer(400, {"error": "not a judgement"})
+            self.answer(200, {"saved": True})
+    return Handler
+
+
+def make_server(annotation, port=0):
+    """(server, its address in the browser)"""
+    token = secrets.token_urlsafe(24)
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler(annotation, token))
+    server.daemon_threads = True
+    return server, f"http://127.0.0.1:{server.server_address[1]}/{token}/"
+
+
+def named_papers(names):
+    """[(paper id, path)] of files and folders, as batch reads them."""
+    if __package__:
+        from ..batch import find_papers, paper_ids
+    else:
+        from batch import find_papers, paper_ids
+    found = find_papers(names)
+    if not found:
+        raise MethodTraceError(f"No PDF or XML files in: {', '.join(names)}")
+    ids = paper_ids(found)
+    return [(ids[p], p) for p in found]
+
+
+def drawn_papers(args):
+    """[(paper id, path)] drawn from a batch run; writes the list."""
+    if __package__:
+        from ..sampling import draw_sample
+    else:
+        from sampling import draw_sample
+    out = Path(args.records)
+    listing = out.with_name(out.stem + "_sample.csv")
+    if listing.exists():
+        raise MethodTraceError(f"{listing} exists already: give another name.")
+    rows, design, warnings = draw_sample(Path(args.from_batch), args.sample, args.seed, args.strata,
+                                         args.papers_file, args.id_column)
+    gone = [r["paper_id"] for r in rows if not Path(r["file"]).is_file()]
+    if gone:
+        raise MethodTraceError(f"{len(gone)} of the {len(rows)} papers drawn are not where the batch read them "
+                               f"({', '.join(gone[:5])}{' ...' if len(gone) > 5 else ''}). Start in the folder "
+                               "in which the batch was started.")
+    for line in warnings:
+        print("Warning: " + line, file=sys.stderr)
+    listing.parent.mkdir(parents=True, exist_ok=True)
+    write_sample(listing, rows)
+    print(f"{design}\nWrote {listing}: the list of the papers. When all are judged:\n{next_commands(out, args)}")
+    return [(r["paper_id"], Path(r["file"])) for r in rows]
+
+
+def start(args):
+    """The Annotation of a new file of records."""
+    if args.from_batch:
+        papers = drawn_papers(args)
+        path = items_for_output(args.items, Path(args.from_batch) / "papers.csv",
+                                items_file(DEFAULT_ITEMS))[0]
+    else:
+        papers, path = named_papers(args.papers), items_file(args.items or DEFAULT_ITEMS)
+    items, spec = load_items(path)
+    rows = new_rows(papers, items, args.records, items_label(path), str(spec.get("version", "")))
+    return Annotation(RecordsFile(args.records, rows), items, spec, args.annotator, args.folder)
+
+
+def go_on(args):
+    """The Annotation of a file started before, with its items."""
+    records = RecordsFile(args.records)
+    if not records.rows:
+        raise MethodTraceError(f"{args.records} has no rows.")
+    used = records.rows[0]
+    items, spec = load_items(items_file(args.items or used["items_file"]))
+    want, have = {r["item_id"] for r in records.rows}, {i["id"] for i in items}
+    if want != have:
+        raise MethodTraceError(
+            f"The items of {args.records} are not those of the items file {args.items or used['items_file']} "
+            f"(only in the records: {', '.join(sorted(want - have)) or 'none'}; only in the items file: "
+            f"{', '.join(sorted(have - want)) or 'none'}). Give the items file it was started with (--items).")
+    if used["items_version"] != str(spec.get("version", "")):
+        print(f"Warning: the records were started with version {used['items_version']} of the items file, this is "
+              f"{spec.get('version')}: a definition may have changed.", file=sys.stderr)
+    return Annotation(records, items, spec, args.annotator, args.folder)
+
+
+@reported
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog="methodtrace annotate",
+        description="Judge papers in the browser, beside the paper, without the tool's results. Each answer is "
+                    "written to RECORDS.csv at once; compare reads that file like a workbook.")
+    ap.add_argument("records", help="the file of the judgements (.csv). If it exists, go on with it: give "
+                                    "no papers then")
+    ap.add_argument("papers", nargs="*", help="for a new file: papers (.pdf, .xml, .nxml) or folders with them; "
+                                              "or --from-batch and --sample")
+    ap.add_argument("--items", help="items file: a YAML file or a bundled name, e.g. items_ts (default: "
+                                    f"{DEFAULT_ITEMS}; with --from-batch the one the batch used; for a file "
+                                    "started before, its own)")
+    ap.add_argument("--annotator", default="", metavar="NAME", help="who judges: written beside each answer")
+    ap.add_argument("--folder", help="look here, by their names, for papers that have moved")
+    ap.add_argument("--port", type=int, default=0, help="port of the page (default: a free one)")
+    ap.add_argument("--no-browser", action="store_true", help="only print the address of the page")
+    sampling_options(ap)
+    args = ap.parse_args(argv)
+    if not args.records.lower().endswith(".csv"):
+        ap.error(f"RECORDS must be a .csv file, not {args.records!r}")
+    if args.folder and not Path(args.folder).is_dir():
+        ap.error(f"--folder: no such folder: {args.folder}")
+    check_sampling_options(ap, args)
+    exists = Path(args.records).exists()
+    if exists and (args.papers or args.from_batch):
+        ap.error(f"{args.records} exists already and may hold judgements. To go on with it, give no papers; "
+                 "to start again, give another name.")
+    if not exists and not (args.papers or args.from_batch):
+        ap.error(f"{args.records} does not exist: give the papers, or --from-batch RESULTS --sample N")
+    annotation = go_on(args) if exists else start(args)
+    missing = [pid for pid, path, _ in annotation.papers if path is None]
+    if missing:
+        print(f"Warning: the files of {len(missing)} papers were not found ({', '.join(missing[:5])}"
+              f"{' ...' if len(missing) > 5 else ''}). Give the folder they are in now with --folder.",
+              file=sys.stderr)
+    try:
+        server, url = make_server(annotation, args.port)
+    except OSError as e:
+        raise MethodTraceError(f"Port {args.port} cannot be used ({e.strerror}): give another --port.") from None
+    print(f"{len(annotation.papers)} papers, {len(annotation.items)} items. The page (only on this computer):\n  "
+          f"{url}\nEvery answer is saved in {args.records} at once. Press Ctrl+C here to stop.", flush=True)
+    if not args.no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    print(f"\nStopped. To go on: methodtrace annotate {args.records}")
+
+
+if __name__ == "__main__":
+    main()

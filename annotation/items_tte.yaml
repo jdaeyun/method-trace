@@ -19,6 +19,7 @@ annotation_guide:
     such as a table that sets out the target trial protocol (a supplementary table
     counts when the Methods point to it). Ignore the abstract, introduction,
     results, discussion and references.
+  outside_methods: true   # ask whether an item is reported only outside the scope
   notes:
   - label: Availability section
     text: "code_or_data_available only: a data or code availability section (or

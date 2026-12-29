@@ -87,6 +87,40 @@ Papers the batch could not read are not drawn; they are in no estimate.
 of being drawn (`sample_prob`). The workbook says how they were drawn, for your
 Methods section. A workbook that exists already is not overwritten.
 
+### In the browser, beside the paper
+
+`annotate` is another way to do the same. It takes the options of `workbook` above and
+shows each paper beside the items with their definitions:
+
+    methodtrace annotate annotation_data/judged.csv --from-batch results/ --sample 100 --annotator AB
+
+- Every answer is written to `judged.csv` at once. `compare` reads this file
+  in place of a workbook. It needs no openpyxl.
+- Stop with Ctrl+C. To go on, give the file alone: `methodtrace annotate annotation_data/judged.csv`.
+  The page opens at the first paper that is not done.
+- With "yes", the page number (for XML, the heading) at which you are reading is
+  filled in, if the field is empty. Correct it if the evidence is elsewhere.
+- Keys: `y`, `n`, `u`, `a` (n/a) answer the item with the blue frame; `j` and `k` go to the next
+  and the previous item.
+- To search in a PDF, open it with "New tab".
+
+The page has nothing of what the tool found, nor how the tool looks for an item.
+It is for judging; to look at the tool's results use the
+[viewer](batch.md).
+
+| Option | Use |
+|---|---|
+| papers or folders in place of `--from-batch` | judge papers you name |
+| `--items items_ts` | the items of another profile (with `--from-batch`: the ones the batch used) |
+| `--annotator NAME` | written beside each answer. For a second person use another file |
+| `--folder FOLDER` | look here for papers that have moved since the start |
+| `--no-browser`, `--port N` | only print the address; use this port |
+
+The page comes from a small server that answers only your own computer, at the address
+it prints. The papers stay where they are, and the page can send nothing elsewhere. If another program
+changes the file, or holds it open (Excel does on Windows), the page says that
+the answer is not saved. Close the other program and try again; after a change, start `annotate` again.
+
 ## From the workbook to reference values
 
     methodtrace compare annotation_data/judged.xlsx results/hits/*.csv \
@@ -317,6 +351,7 @@ It has the items of `annotation/items_transparency.yaml`. For another profile gi
     methodtrace compare annotation_data/standard.xlsx results/hits/*.csv --papers results/papers.csv \
         --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
 
+The file can also be the CSV of [`annotate`](#in-the-browser-beside-the-paper).
 This prints true and false positives and negatives, recall and precision for each
 item (tool items twice: lenient and strict). The hits files are linked by their name
 or a `paper_id` that ends in the paper id. "Yes " or "YES" in the workbook count as

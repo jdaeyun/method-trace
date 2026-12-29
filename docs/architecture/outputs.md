@@ -352,8 +352,9 @@ files. Formulas, reasons and simulations:
   called with `isEvalSupported: false` (CVE-2024-4367, fixed in 4.2).
   `export --html` puts both files into the page as JSON strings when a paper
   is a PDF; `viewer/index.html` by itself loads them from the folder.
-  Each PDF has a worker of its own, which ends when it is closed. One worker for
-  all (`workerPort`) failed when papers were changed quickly: an error, or a PDF that never appeared.
+  All PDFs share one `PDFWorker`, given to `getDocument`. Not through
+  `GlobalWorkerOptions.workerPort`: it is then destroyed with each PDF, and when papers
+  were changed quickly the next one gave an error or never appeared.
 - `viewer/index.html`: the browser viewer (one static file,
   MIT; packaged as methodtrace.viewer with PDF.js). By paper / by item,
   definitions, evidence with marks and context, Se / Sp / PPV, a person's check

@@ -24,7 +24,7 @@ if __package__:
     from .sentences import (
         _tidy, BREAK, normalise_hyphens, NUMBERED, repeated_lines, repeated_test, resolve_breaks,
         split_sentences, Vocabulary)
-    from .table_grid import TABLE_FAULT, cell_units, continue_table, table_doubts
+    from .table_grid import TABLE_FAULT, cell_units, common_columns, continue_table, table_doubts
 else:
     from citations import numbered_entries
     from pdf_doc import PdfDoc
@@ -42,7 +42,7 @@ else:
     from sentences import (
         _tidy, BREAK, normalise_hyphens, NUMBERED, repeated_lines, repeated_test, resolve_breaks,
         split_sentences, Vocabulary)
-    from table_grid import TABLE_FAULT, cell_units, continue_table, table_doubts
+    from table_grid import TABLE_FAULT, cell_units, common_columns, continue_table, table_doubts
 
 
 def file_sha256(path):
@@ -177,18 +177,29 @@ def table_rows(floats, vocab, errors=None):
             if errors is not None:
                 errors.append((page, e))
             return default, type(e).__name__
+
+    def number_of(fl):
+        m = TABLE_NUMBER_LABEL.match(fl["label"])
+        return m.group(1) if m else None
+    grids = {}        # table number -> the places of its parts among the floats
+    for number, fl in enumerate(floats, 1):
+        if fl["kind"] == "table" and number_of(fl):
+            grids.setdefault(number_of(fl), []).append(number)
+    same = {}         # place among the floats -> cells, for tables in parts
+    for places in grids.values():
+        if len(places) > 1:
+            parts = [floats[n - 1].get("cells", []) for n in places]
+            same.update(zip(places, attempt(floats[places[0] - 1]["page"], parts, common_columns, parts)[0]))
     out = []
     first_parts = {}  # table number -> cells of its first part
     for number, fl in enumerate(floats, 1):
         if fl["kind"] != "table":
             continue
         cells = []
-        for c in fl.get("cells", []):
+        for c in same.get(number, fl.get("cells", [])):
             cells.append(dict(c, text=tidy(c["text"]), header=tidy(c["header"]),
-                              row_label=tidy(c["row_label"])))
-        m = TABLE_NUMBER_LABEL.match(fl["label"])
-        key = m.group(1) if m else None
-        fault = ""
+                              row_label=tidy(c["row_label"]), row_group=tidy(c.get("row_group", ""))))
+        key, fault = number_of(fl), ""
         if key in first_parts:
             cells, fault = attempt(fl["page"], cells, continue_table, first_parts[key], cells)
         elif key:

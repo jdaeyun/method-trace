@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     raw="< 50%", source="text", part="methods", section="Synthesis",
                     sentence="Heterogeneity was low (I2 < 50%).", start="26", end="31"),
                dict(paper_id="example_c", item="I2", value="87", unit="%", raw="87%",
-                    source="table", table="Table 2", row="4", col="3", row_label="Gamma",
+                    source="table", table="Table 2", row="4", col="3", row_group="Letters", row_label="Gamma",
                     sentence="Gamma | I2: 87%", start="12", end="15")]
     with open(tmp / "out" / "values.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=VALUE_COLUMNS)
@@ -154,6 +154,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a table value keeps its table, row, column and row label",
           (vc.get("table"), vc.get("row"), vc.get("col"), vc.get("row_label")) ==
           ("Table 2", "4", "3", "Gamma"), vc)
+    check("... and its group", vc.get("row_group") == "Letters", vc)
     page = (tmp / "new" / "r.html").read_text(encoding="utf-8")
     check("viewer page carries the data",
           '<script id="embedded-data" type="application/json">' in page

@@ -352,6 +352,23 @@ def first_rows_as_header(cells):
     return [dict(c, role="header") if c["row"] <= order[at] else c for c in cells]
 
 
+# spaces that are written on purpose, unlike those of the file's layout
+FIXED_SPACES = re.compile(r"[ \t\r\n]*((?:[\u00a0\u2000-\u200a\u3000][ \t\r\n]*)+)")
+PADDING = re.compile(r"(?:padding-left|margin-left|text-indent)\s*:\s*(\d+(?:\.\d+)?)\s*(px|pt|em|%)?")
+
+
+def cell_indent(cell):
+    """How far the text of a table cell is indented: by fixed spaces before
+    it or by its style (padding-left, text-indent). The unit is about the
+    height of the letters; only what is further right counts."""
+    m = FIXED_SPACES.match("".join(cell.itertext()))
+    indent = 0.5 * sum(ch not in " \t\r\n" for ch in m.group(1)) if m else 0
+    for el in [cell, *cell]:
+        for size, unit in PADDING.findall(el.get("style") or ""):
+            indent += float(size) / (1 if unit == "em" else 10)
+    return indent
+
+
 def table_cells_xml(wrap):
     """Cells of the tables in a <table-wrap>, as in table_grid: row and
     column (from 1, over the whole table), spans, role (header: rows in
@@ -390,7 +407,7 @@ def table_cells_xml(wrap):
                 text = normalise_hyphens(text_of(c, skip=set()))
                 if text:
                     part_cells.append(dict(row=row_base + r, col=col, col_span=cspan,
-                                           row_span=rspan,
+                                           row_span=rspan, indent=cell_indent(c),
                                            role="header" if header else "body", text=text))
                 col += cspan
         if not any(c["role"] == "header" for c in part_cells):

@@ -265,7 +265,7 @@ function valuesBlock(values) {
   const head = ["Name", "Value", "Interval", "Unit", "Where", "Text"];
   const rows = values.map((v) => {
     const where = v.source === "table"
-      ? [v.table, v.row_label || (v.row ? "row " + v.row : ""), v.col ? "column " + v.col : ""]
+      ? [v.table, [v.row_group, v.row_label].filter(Boolean).join(" / ") || (v.row ? "row " + v.row : ""), v.col ? "column " + v.col : ""]
       : [v.part, v.section];
     if (v.page !== "" && v.page != null) where.push("p. " + v.page);
     const s = Number(v.start), e = Number(v.end);

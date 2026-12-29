@@ -95,7 +95,7 @@ MEANS = ["text_found", "text_in_xml", "in_order", "headings_found", "headings_ri
 TABLES = ["tables_found", "tables_right", "cells_found", "cells_found_signs", "cells_right", "cells_placed",
           "grid_right"]
 CELL_COLUMNS = ["paper_id", "table", "page", "row", "col", "row_span", "col_span", "role",
-                "header", "row_label", "text", "caption", "table_check"]
+                "header", "row_group", "row_label", "text", "caption", "table_check"]
 WORD = re.compile(r"[^\W_]+")
 CAPTION = re.compile(r"\s*T\s?A\s?B\s?L\s?E\s*[A-Z]?\d", re.I)     # also "TA B L E 1"
 SAME = str.maketrans({"\u2206": "\u0394"})       # the increment sign and Delta look the same

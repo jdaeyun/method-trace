@@ -254,5 +254,12 @@ check("the % of \"95% CI\" is not the unit of the value",
       and [_unit(t) for t in ("75% (95% CI 60-85)", "75 (95% CI 60%-85%)", "75 (95% CI 60-85%)",
                               "0 to 85%", "48%; 95% CI 20-70")] == ["%"] * 5)
 
+
+# The group of a row goes with its value
+rows = extract_values([], [dict(table="Table 3", page=6, caption="Guests", cells=[
+    dict(cell(2, 2, "I2 = 41%", label="Male"), row_group="Sex"), dict(cell(3, 2, "I2 = 42%", label="Age"), row_group="")])], PROFILE)
+got = [(r["row_group"], r["row_label"], r["value"]) for r in rows]
+check("a value of a table has the group of its row", got == [("Sex", "Male", "41"), ("", "Age", "42")], got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

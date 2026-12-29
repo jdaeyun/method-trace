@@ -64,7 +64,7 @@ TEXT_PARTS = ["title", "abstract", "keywords", "introduction", "methods", "resul
               "back_matter", "other", "unknown"]
 PARTS = TEXT_PARTS + ["tables", "figures", "references"]
 FORMATS = {".json": "json", ".md": "md", ".markdown": "md"}
-CELL_KEYS = ["row", "col", "row_span", "col_span", "role", "header", "row_label", "text"]
+CELL_KEYS = ["row", "col", "row_span", "col_span", "role", "header", "row_group", "row_label", "text"]
 PAPER_COLUMNS = ["paper_id", "file", "output", "input_type", "methods_found", "sentences",
                  "tables", "reading", "reading_notes", "error", "file_sha256", "tool_version"]
 TABLE_LABEL = re.compile(r"\W*((supplement\w*|extended data|additional|appendix|s\d+)\s+)*e?-?tab",

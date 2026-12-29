@@ -187,7 +187,22 @@ Kim & Steele (2026) write the rate as $`\theta = \Pr(f = 1)\Pr(y = 1 \mid f = 1)
 | Beta(1, 1) priors | 0.93 | in 35 | 0.50 (rate 0.02, $`n = 10`$) |
 | Beta(0.5, 0.5) priors | 0.86 | in 8 | 0.84 (rate 0.02, $`n = 10`$) |
 
-The narrower intervals miss the rate of rare items when few papers are judged, since the prior pulls it towards a half; with Beta(0.5, 0.5) priors and 50 papers or more, coverage was 0.93 or higher. It also needs random draws, and strata, clusters and pairs of items would each need a model of their own. So it is not used.
+The narrower intervals miss the rate of rare items when few papers are judged.
+
+- *Why the prior matters*: priors that look neutral for each share are not neutral for $`\theta`$. When both conditional shares are near 0, Beta(1, 1) priors give $`\theta`$ a density that rises in proportion to $`\theta`$, so they say that rates near 0 are unlikely and pull the estimate up; with Beta(0.5, 0.5) priors the density is about flat there.
+- *Coverage*: it was also computed over all possible samples, without random numbers, for many unjudged papers, in 390 settings drawn at random (rates 0.015 to 0.985; $`Se`$ 0.5 to 1, $`Sp`$ 0.7 to 1). It was under 0.93 in 167 settings with Beta(1, 1) and in 31 with Beta(0.5, 0.5), all of these with 10 or 20 judged papers (lowest 0.84); in the 170 settings with 50 or 100 the lowest was 0.933. With `ppi_mean` the lowest was 0.945.
+- *What would be gained*: from 50 judged papers on, Beta(0.5, 0.5) priors are a sound choice, and the interval is narrower, but by less than 2 percentage points on each side with 50 judged papers and less than 1 with 100 (rates 0.05 to 0.5; $`Se`$ / $`Sp`$ 0.95 / 0.98 and 0.80 / 0.95). Mean half-widths with 0.95 / 0.98:
+
+  | Rate | 50 judged: `ppi_mean` | Beta(0.5, 0.5) | 100 judged: `ppi_mean` | Beta(0.5, 0.5) |
+  |---|---|---|---|---|
+  | 0.05 | 0.052 | 0.040 | 0.036 | 0.026 |
+  | 0.1 | 0.066 | 0.047 | 0.039 | 0.031 |
+  | 0.3 | 0.072 | 0.057 | 0.043 | 0.037 |
+  | 0.5 | 0.074 | 0.061 | 0.045 | 0.040 |
+
+- *What would be lost*: the coverage with few judged papers, and one method for everything. Strata, clusters, scores and pairs of items would each need a model, and a check, of their own.
+
+So it is not used. A Bayesian model could do more where PPI++ gives no rate: with only a few judged papers in each of many years or journals, a hierarchical model could let the groups borrow from each other. This was not tried.
 
 ### Tried and left out: the variance of the judged papers in $`\hat{\lambda}`$
 With the variance of the tool's values from the judged papers alone in place of that from all papers, $`\hat{\lambda}`$ is the coefficient of the regression estimate of Cochran (1977, chapter 7), without bias for $`0/1`$ values as long as the judged papers have both values of the tool. It was compared with the $`\hat{\lambda}`$ of PPI++, both with the term $`2/n^2`$, in 720 settings computed over all possible samples, without random numbers ($`n`$ 20 to 160; many unjudged papers; rates 0.02 to 0.98; good and poor tools), and on simulated scores, strata and pairs of items:

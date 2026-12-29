@@ -17,6 +17,8 @@ versions.
   width of the interval of phi is given for common and for rare items, not as one average.
   The part on rates in docs/architecture/outputs.md no longer
   repeats the formulas of docs/statistics.md. (December 2026)
+- docs/statistics.md says more on why the rates are not estimated with a Bayesian model: what
+  the priors do to rare items, and how much narrower the interval would be. (December 2026)
 
 ## 0.6.0 - 2026-12-29
 

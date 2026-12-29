@@ -25,6 +25,16 @@ NOTE_START = re.compile(
     r"|p[\s-]*values?\s+(?:are|is|were|was|from|calculated|obtained)\b"
     r"|[*\u2020\u2021\u00a7\u00b6#]+\s*[^\W\d_].{12,}"
     r"|(?-i:(?=[\w-]*[A-Z][\w-]*[A-Z])[A-Za-z][\w%/&+-]{1,9})\s*(?:[,:=]|indicates?\b|denotes?\b)\s*[a-z][\w' -]{5,})", re.I)
+# ... or by its mark: a sign (also one the font does not name) or a small letter
+# before a sentence ("a Data are ...", "a, b These ...", "*1 Asked ...")
+MARKED_NOTE = re.compile(
+    "(?:[*\u2020\u2021\u00a7\u00b6#\ufffd]+\\s?\\d?\\s?|[a-h](?:,?\\s[a-h])*\\s)(?=[A-Z][a-z])")
+
+
+def starts_note(text):
+    """True if a line of a table starts as a note under it does."""
+    return bool(NOTE_START.match(text) or MARKED_NOTE.match(text))
+
 
 # Tables from the structure tree of a tagged PDF (Table > TR > TH / TD):
 # used for a captioned table when the tagged table holds TAG_COVER of its
@@ -353,7 +363,7 @@ def _tagged_notes(cells, n_rows, below):
     first = n_rows + 1
     while first - 1 > 2 and len(alone.get(first - 1, [])) == 1 and alone[first - 1][0]["role"] == "body":
         first -= 1
-    first = next((r for r in range(first, n_rows + 1) if NOTE_START.match(alone[r][0]["text"])), None)
+    first = next((r for r in range(first, n_rows + 1) if starts_note(alone[r][0]["text"])), None)
     if first:
         cells = [c for c in cells if c["row"] < first] + [
             dict(alone[r][0], col=1, col_span=width, row_span=1, role="note") for r in range(first, n_rows + 1)]

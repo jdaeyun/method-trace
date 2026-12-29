@@ -85,7 +85,10 @@ of the text and tables.
     that starts as a note does (`NOTE_START`: "Note.", "Abbreviations",
     "Values are mean", "* P <", "CI, confidence interval") and stands
     alone at the left edge of the table is the first note also without a
-    rule or smaller letters. The table's own DOI alone on its line
+    rule or smaller letters. So is one that starts with the mark of a note: a
+    sign or a letter from a to h before a capitalised word (`MARKED_NOTE`: "a Data were",
+    "a, b These", "*1 Asked"; not "o", a bullet), or a small letter or a
+    number set higher than the capital after it (`raised_mark`). The table's own DOI alone on its line
     (`OWN_DOI`: "https://doi.org/....t002", as PLOS prints it under each table)
     ends the rows: it and all under it are notes, and the notes over it are
     looked for without it (with it in a table with a rule under each row,
@@ -606,7 +609,7 @@ of the text and tables.
     marked-content id, `PageChars.mcids`; of several, the one with the
     most letters: some files tag the heading row as a table of its own);
     else the grid from positions is used. The last rows of one cell each,
-    from one that starts as a note does (`NOTE_START`), are notes. A cell's text = its letters in the order of the lines.
+    from one that starts as a note does (`starts_note`), are notes. A cell's text = its letters in the order of the lines.
     Rows without text are left out. Header rows = those in THead; else
     the leading rows of TH cells only; else the leading rows whose
     texts are header cells of the grid from positions; else the first

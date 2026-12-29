@@ -315,7 +315,9 @@ files. Formulas, reasons and simulations:
 ## Export and viewer
 
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
-  one JSON file (format `methodtrace-review`, `schema_version` 3: se,
+  one JSON file (format `methodtrace-review`, `schema_version` 4: 4 added
+  file_sha256, file_size and places, and has the file's name without its folder, which
+  can hold a person's name; 3 has se,
   sp and ppv on each mode of an item, where 1 and 2 had tiers; 1 had no
   values and no table / row / col on evidence; layout in its docstring) and / or, with --html, the viewer with the data
   inside (`<script id="embedded-data" type="application/json">`, every "<"
@@ -325,16 +327,42 @@ files. Formulas, reasons and simulations:
   (negated_evidence). spans = offsets of the `match` texts in the
   sentence. A change to the layout needs a new schema_version, and the
   viewer must refuse versions it does not know.
-- `viewer/index.html`: the browser viewer (one static file, no
-  libraries, MIT; packaged as methodtrace.viewer). By paper / by item,
+- `src/pdf_places.py`: where the evidence sentences of a paper stand in its
+  PDF, for the marks in the viewer. The hits have the page of a sentence,
+  not its place, and the sentence is made of tidied lines. So it is looked
+  for by its letters and digits alone (`letters`): in one piece (`_whole`;
+  where the words stand on the page more than once, whole words first, then
+  the place with the same `NEAR` letters before and after), else in pieces
+  of `PIECE` letters or more, one after the other, on this page and the next
+  (`_pieces`; when `ENOUGH`, 60%, of the letters are found). A place has a
+  box for each line, as shares of the page as it is shown
+  (`pdf_boxes.on_page`: turned and cut), so the viewer needs no units. Text
+  outside the visible page has no place. The file is opened only when its
+  SHA-256 is the one that the batch wrote (`add_places`). It takes about
+  0.07 seconds a paper.
+- `viewer/pdfjs/`: PDF.js 3.11.174 (npm `pdfjs-dist`, `build/`; Apache
+  License 2.0), unchanged: `tests/test_places.py` has the SHA-256 of the
+  files. Not a newer version: 4 and later have only ES modules, whose worker
+  does not start in a page opened from a file. `getDocument` is always
+  called with `isEvalSupported: false` (CVE-2024-4367, fixed in 4.2).
+  `export --html` puts both files into the page as JSON strings when a paper
+  is a PDF; `viewer/index.html` by itself loads them from the folder.
+- `viewer/index.html`: the browser viewer (one static file,
+  MIT; packaged as methodtrace.viewer with PDF.js). By paper / by item,
   definitions, evidence with marks and context, Se / Sp / PPV, a person's check
   per paper and item (localStorage, exported as CSV). Text from the
   JSON is put in with textContent only (never innerHTML): it comes from
   papers. Choosing the same file again reloads it; a paper that could
   not be read says so, not "No Methods heading found" (worded for any
   profile: only one that reads the Methods alone then reads the text
-  before the first heading). `tests/test_export.py` checks the JSON and the embedded page;
-  look at the page in a browser after changing it.
+  before the first heading). The PDF pane: the person chooses the files, `findPdf`
+  takes the one with the SHA-256 in the JSON (by name first, then those of the same size), else
+  one of the same name with a warning; pages near the visible part are drawn, others
+  taken away. The Content-Security-Policy lets no request leave the page. A file
+  chosen is read when its paper is shown and kept nowhere. `tests/test_export.py` and
+  `tests/test_places.py` check the JSON and the embedded page, not the script:
+  look at the page in a browser after changing it, opened by double-click (file://).
+
 ## Rule book
 
 - `src/rulebook.py` (`methodtrace rulebook`): profile + its items file

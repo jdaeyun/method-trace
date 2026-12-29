@@ -3,10 +3,14 @@ browser viewer (viewer/index.html) or in other programs.
 
 Usage:
     python src/export_json.py BATCH_FOLDER --out review.json [--items ITEMS]
-    python src/export_json.py BATCH_FOLDER --html review.html
+    python src/export_json.py BATCH_FOLDER --html review.html [--pdfs FOLDER]
 
 --html writes the viewer with the data inside it: one file that opens in
-a browser by itself (no server, nothing uploaded).
+a browser by itself (no server, nothing uploaded). When papers are PDFs, PDF.js
+(viewer/pdfjs/) is in it too: a person chooses the folder with the PDFs, and
+the viewer shows the page with the evidence sentence marked. The PDFs
+are not in the file. Someone else sees the same with their own copies of the
+PDFs, found by their SHA-256.
 
 BATCH_FOLDER is the output folder of src/batch.py (papers.csv,
 item_accuracy.csv, hits/, and values.csv when the profile takes values
@@ -17,20 +21,22 @@ and each judgement points to the hit rows behind it. Items with
 --supplements) rows with supplement_cue "yes", as the batch does; those rows are added to the
 evidence with part "supplement" and the file name in section.
 
-The JSON (format "methodtrace-review", schema_version 3):
+The JSON (format "methodtrace-review", schema_version 4):
 
     {"format": "methodtrace-review", "schema_version": 3,
      "versions": {"tool": ..., "profile": ..., "items": ...},
      "items": [{"id", "label", "group", "reported_if", "not_if",
                 "person_decides", "modes": [{"mode", "column", "se", "sp",
                                           "ppv"}]}],
-     "papers": [{"id", "file", "input_type", "methods_found",
+     "papers": [{"id", "file", "file_sha256", "file_size", "input_type", "methods_found",
                  "methods_words", "error",
                  "evidence": [{"id", "dimension", "item", "match",
                                "spans": [[start, end], ...], "use",
                                "use_basis", "use_rule", "rule",
                                "negation_suspected", "part", "section",
-                               "page", "table", "row", "col",
+                               "page", "places": [{"page", "boxes":
+                               [[left, top, right, bottom], ...]}],
+                               "table", "row", "col",
                                "context_before", "sentence",
                                "context_after"}],
                  "values": [{"name", "relation", "value", "lower",
@@ -46,12 +52,18 @@ spans are character offsets of the matched words in "sentence" (end not
 included). negated_evidence lists rows that match the item but were not
 counted because a negation was suspected; a person may want to read them.
 table, row and col say where a hit from a table is (empty for text).
+file is the name of the paper's file, without its folder. places say where the
+sentence stands in the PDF, a box for each line, as shares (0 to 1) of the
+width and height of the page (src/pdf_places.py); [] when it was not found or the
+paper is no PDF. They are looked for in the file that the batch read (its path in
+papers.csv, or the file of this name in --pdfs FOLDER); without that file, or when it has
+changed, there are none, and file_size (bytes) is null.
 values are the rows of values.csv for the paper (empty without it);
 numbers stay as the text values.csv has, and start / end are offsets
 in "sentence". se, sp and ppv are the text of item_accuracy.csv (empty
 without --accuracy). Schema 1 had no values and no table, row, col;
 schemas 1 and 2 had a "tier" in place of se, sp and ppv, and in each
-result.
+result; 1 to 3 had no file_sha256, file_size and places, and the whole path in file.
 
 The JSON holds sentences from the papers: keep it out of public
 repositories unless the licences of the papers allow it.
@@ -71,6 +83,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.export_jso
     from .paths import items_for_output
     from .judge import (column_name, counts_supplements, found_rows, found_with_supplements,
                         judged_items, modes, supplement_item, supplement_rows)
+    from .pdf_places import add_places
     from .version import __version__
 else:                           # run as a script: python src/export_json.py
     sys.path.insert(0, str(HERE))
@@ -79,9 +92,10 @@ else:                           # run as a script: python src/export_json.py
     from judge import (column_name, counts_supplements, found_rows,  # noqa: E402
                        found_with_supplements, judged_items, modes, supplement_item,
                        supplement_rows)
+    from pdf_places import add_places  # noqa: E402
     from version import __version__  # noqa: E402
 
-FORMAT, SCHEMA_VERSION = "methodtrace-review", 3
+FORMAT, SCHEMA_VERSION = "methodtrace-review", 4
 VALUE_FIELDS = ("relation", "value", "lower", "upper", "unit", "raw", "source", "page",
                 "part", "section", "sentence", "start", "end", "table", "table_caption",
                 "row", "col", "row_group", "row_label")
@@ -124,10 +138,10 @@ def is_true(value):
     return str(value).strip().lower() in ("true", "1", "yes")
 
 
-def export(folder, items_path=None):
+def export(folder, items_path=None, pdfs=None):
     """The review JSON of a batch output folder. items_path: the items
     file; None: the one the batch recorded in papers.csv, else the
-    default profile's."""
+    default profile's. pdfs: a folder to look for the PDFs in."""
     folder = Path(folder)
     if items_path is None:
         items_path = items_for_output(None, folder / "papers.csv")[0]
@@ -139,6 +153,9 @@ def export(folder, items_path=None):
         accuracy = {r["column"]: r for r in read_csv(folder / "item_accuracy.csv")}
     papers_csv = read_csv(folder / "papers.csv")
     values = _values_by_paper(folder)
+    there = {}          # the PDFs in the folder pdfs, by name
+    for path in sorted(Path(pdfs).rglob("*")) if pdfs else ():
+        there.setdefault(path.name, []).append(path)
     versions = {"tool": papers_csv[0]["tool_version"] if papers_csv else __version__,
                 "profile": papers_csv[0].get("profile_version", "") if papers_csv else "",
                 "items": str(items_file.get("version", ""))}
@@ -156,9 +173,15 @@ def export(folder, items_path=None):
         pid = p["paper_id"]
         text_rows, supp_rows = _paper_rows(folder, pid, items)
         evidence = _evidence(text_rows + supp_rows)
+        name = re.split(r"[/\\]", p.get("file", ""))[-1]
+        sha256, size = p.get("file_sha256", ""), None
+        if p.get("input_type") == "pdf":
+            pdf = add_places([p["file"], *there.get(name, [])], sha256, evidence[:len(text_rows)])
+            size = pdf.stat().st_size if pdf else None
         results = [] if p.get("error") else _results(text_rows, supp_rows, items)
         out_papers.append({
-            "id": pid, "file": p.get("file", ""), "input_type": p.get("input_type", ""),
+            "id": pid, "file": name, "file_sha256": sha256,
+            "file_size": size, "input_type": p.get("input_type", ""),
             "methods_found": p.get("methods_found", "") == "yes",
             "methods_words": int(p["methods_words"]) if str(p.get("methods_words", "")).isdigit()
             else None,
@@ -209,7 +232,7 @@ def _evidence(rows):
             "use_rule": r.get("use_rule", ""), "rule": r.get("rule", ""),
             "negation_suspected": is_true(r.get("negation_suspected")),
             "part": r.get("part", ""), "section": r.get("section", ""),
-            "page": r.get("page", ""), "table": r.get("table", ""),
+            "page": r.get("page", ""), "places": [], "table": r.get("table", ""),
             "row": r.get("row", ""), "col": r.get("col", ""),
             "context_before": r.get("context_before", ""),
             "sentence": r.get("sentence", ""), "context_after": r.get("context_after", ""),
@@ -237,15 +260,23 @@ def _results(text_rows, supp_rows, items):
     return results
 
 
-def html_page(data):
-    """The viewer page with the data in a <script type="application/json">."""
-    page = VIEWER.read_text(encoding="utf-8")
+def _json_script(name, data):
     # every "<" escaped, so neither "</script>" nor "<!--" in a paper's
     # text can end or change the script element (JSON reads \u003c as "<")
     text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    return f'<script id="{name}" type="application/json">{text}</script>\n'
+
+
+def html_page(data):
+    """The viewer page with the data in a <script type="application/json">,
+    and PDF.js in others when there are PDFs to show."""
+    page = VIEWER.read_text(encoding="utf-8")
     if "<script>" not in page:
         raise MethodTraceError(f"{VIEWER}: no <script> tag to put the data before")
-    block = f'<script id="embedded-data" type="application/json">{text}</script>\n'
+    block = _json_script("embedded-data", data)
+    if any(p.get("input_type") == "pdf" for p in data.get("papers", [])):
+        for name in ("pdf.min.js", "pdf.worker.min.js"):
+            block += _json_script(name, (VIEWER.parent / "pdfjs" / name).read_text(encoding="utf-8"))
     return page.replace("<script>", block + "<script>", 1)
 
 
@@ -260,12 +291,16 @@ def main(argv=None):
                         help="items file of the batch run: a YAML file or a bundled name "
                              "(e.g. items_ts; default: the one the batch recorded in "
                              "papers.csv, else items_transparency)")
+    parser.add_argument("--pdfs", type=Path, metavar="FOLDER",
+                        help="where the PDFs are now, if they are not where the batch read them (subfolders too)")
     args = parser.parse_args(argv)
+    if args.pdfs and not args.pdfs.is_dir():
+        parser.error(f"--pdfs: no folder {args.pdfs}")
     if not (args.folder / "papers.csv").exists():
         sys.exit(f"{args.folder} has no papers.csv: give the output folder of a batch run.")
     if not args.out and not args.html:
         parser.error("give --out (JSON), --html (viewer with the data), or both")
-    data = export(args.folder, items_for_output(args.items, args.folder / "papers.csv")[0])
+    data = export(args.folder, items_for_output(args.items, args.folder / "papers.csv")[0], args.pdfs)
     for path in (args.out, args.html):
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -276,6 +311,10 @@ def main(argv=None):
         args.html.write_text(html_page(data), encoding="utf-8")
     written = " and ".join(str(p) for p in (args.out, args.html) if p)
     print(f"{len(data['papers'])} papers, {len(data['items'])} items -> {written}")
+    lost = [p["id"] for p in data["papers"] if p["input_type"] == "pdf" and p["file_size"] is None]
+    if lost:
+        print(f"Warning: {len(lost)} PDFs are not where the batch read them, or have changed ({', '.join(lost[:5])}"
+              f"{', ...' if len(lost) > 5 else ''}): their evidence has no marks in the viewer. Say where they are with --pdfs FOLDER.")
     return 0
 
 

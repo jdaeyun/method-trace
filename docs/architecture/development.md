@@ -24,7 +24,7 @@ checked.
   `methodtrace`, config/profiles/ to methodtrace.profiles and
   annotation/ to methodtrace.annotation (the items files as data) and
   viewer/ to methodtrace.viewer (index.html, which `methodtrace export
-  --html` fills). Modules
+  --html` fills, and PDF.js in pdfjs/ with its licence). Modules
   import relatively when `__package__` is set, plainly as scripts, so
   both ways keep working (a script puts its own folder on sys.path
   before its first plain import, so `python -I src/run.py` works too);

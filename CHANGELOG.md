@@ -27,6 +27,15 @@ versions.
   repeats the formulas of docs/statistics.md. (December 2026)
 - docs/statistics.md says more on why the rates are not estimated with a Bayesian model: what
   the priors do to rare items, and how much narrower the interval would be. (December 2026)
+- The browser viewer shows the evidence in the PDF: choose the folder with
+  the PDFs, and the page stands beside the sentence, with the sentence
+  marked. The HTML file holds no PDFs; someone else sees the same with their
+  own copies, found by their SHA-256. New option `export --pdfs FOLDER` for
+  PDFs that have moved. PDF.js (Apache License 2.0) is part of the package
+  now, and the viewer page can send no requests. "Your check" is said to be
+  a note for reading, not a measure of accuracy. The JSON has
+  `schema_version` 4: `places`, `file_sha256` and `file_size` are new, and
+  `file` is the name without the folder. (December 2026)
 
 ## 0.6.0 - 2026-12-29
 

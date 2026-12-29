@@ -31,7 +31,7 @@ an aid for code review.
 |---|---|---|
 | **Read** | `parse` | The text of PDF and XML papers by part and section, with tables, as JSON or Markdown |
 | **Find** | `run`, `batch` | For each paper and item 1 / 0, with the evidence sentences and their context; the default items are transparency statements (competing interests, funding, registration, data and code sharing, reporting guidelines) |
-| **Look** | `export` | One HTML page to read the evidence in and to record your own checks |
+| **Look** | `export` | One HTML page to read the evidence in, beside the marked pages of your PDFs, and to note your own checks |
 | **Estimate** | `workbook`, `compare`, `map` | A random sample to judge, and from it corrected rates, differences between groups and co-occurrence, with intervals |
 
 What is particular to it:
@@ -194,4 +194,5 @@ profile version, which every output row records (`tool_version`,
 
 ## License
 
-MIT
+MIT. The browser viewer comes with [PDF.js](https://mozilla.github.io/pdf.js/) (Mozilla, Apache License 2.0;
+[viewer/pdfjs/LICENSE](https://github.com/jdaeyun/method-trace/blob/main/viewer/pdfjs/LICENSE)).

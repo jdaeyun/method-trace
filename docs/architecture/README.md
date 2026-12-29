@@ -63,7 +63,7 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/ppi.py` | prediction-powered rates, DSL input | [outputs.md](outputs.md) |
 | `src/sampling.py` | random sample of a batch run to judge by hand | [outputs.md](outputs.md) |
 | `src/map_svg.py` | heat maps of co-occurrence | [outputs.md](outputs.md) |
-| `src/export_json.py`, `viewer/index.html` | JSON export and browser viewer | [outputs.md](outputs.md) |
+| `src/export_json.py`, `src/pdf_places.py`, `viewer/` | JSON export, places of the evidence in the PDF, browser viewer | [outputs.md](outputs.md) |
 | `src/rulebook.py` | the rule book for people | [outputs.md](outputs.md) |
 | `src/cli.py`, `src/paths.py`, `src/version.py`, `src/errors.py` | the `methodtrace` command, bundled files, version, errors for wrong input | [development.md](development.md) |
 

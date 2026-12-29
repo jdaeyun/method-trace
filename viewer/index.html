@@ -11,7 +11,12 @@
   read them closely and record their own check. Everything runs in the
   browser: the file is not uploaded anywhere. Checks are kept in this
   browser (localStorage) until exported as CSV.
+  A person can choose the folder with the PDFs of the papers; the pages are
+  then shown with PDF.js (pdfjs/, Apache License 2.0) beside the evidence,
+  with its sentences marked.
 -->
+<!-- no request can leave the page, also if a crafted PDF ran code in it -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: blob: 'unsafe-inline'; worker-src 'self' file: blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; connect-src blob:; object-src blob:; base-uri 'none'; form-action 'none'">
 <style>
 :root {
   --bg: #ffffff; --panel: #f6f7f9; --line: #dfe2e6; --text: #1a1a1a; --muted: #5f6670;
@@ -28,7 +33,7 @@
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
        color: var(--text); background: var(--bg); }
 header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 16px;
          border-bottom: 1px solid var(--line); background: var(--panel); }
@@ -41,16 +46,16 @@ button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .tabs button[aria-selected=true] { background: var(--accent); color: #fff; border-color: var(--accent); }
-main { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 54px); }
-aside { border-right: 1px solid var(--line); padding: 10px; overflow-y: auto;
-        max-height: calc(100vh - 54px); position: sticky; top: 0; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px 1fr; grid-template-rows: minmax(0, 1fr); }
+aside { border-right: 1px solid var(--line); padding: 10px; overflow-y: auto; }
 aside input[type=search] { width: 100%; margin-bottom: 8px; }
 aside ul { list-style: none; margin: 0; padding: 0; }
 aside li button { width: 100%; text-align: left; border: none; border-radius: 6px;
                   padding: 6px 8px; display: flex; justify-content: space-between; gap: 8px; }
 aside li button[aria-current=true] { background: var(--not-bg); font-weight: 600; }
 aside li .count { color: var(--muted); font-size: 12px; white-space: nowrap; }
-section.content { padding: 14px 20px 60px; max-width: 980px; }
+section.content { padding: 14px 20px 60px; overflow-y: auto; min-width: 0; }
+section.content > * { max-width: 940px; }
 .drop { margin: 40px auto; max-width: 560px; border: 2px dashed var(--line); border-radius: 10px;
         padding: 30px; text-align: center; color: var(--muted); }
 .drop.over { border-color: var(--accent); }
@@ -96,7 +101,28 @@ table.values mark { background: var(--mark); color: inherit; border-radius: 3px;
 .check textarea { flex: 1 1 260px; min-height: 30px; font-size: 13px; }
 .empty { color: var(--muted); font-style: italic; }
 .note { font-size: 12px; color: var(--muted); margin-top: 30px; }
-@media (max-width: 760px) { main { grid-template-columns: 1fr; } aside { position: static; max-height: 40vh; } }
+.toPdf { font-size: 12px; padding: 0 8px; margin-left: 8px; }
+.pdf { border-left: 1px solid var(--line); min-height: 0; display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
+.pdf .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px;
+            border-bottom: 1px solid var(--line); font-size: 13px; }
+.pdf .bar b { margin-right: auto; overflow-wrap: anywhere; }
+.pdf .bar button { padding: 2px 9px; }
+.pdf .status { margin: 0; padding: 4px 10px; font-size: 12px; color: var(--muted); }
+.pdf .status.warn { color: var(--warn); background: var(--warn-bg); }
+.pdf .status button { margin-left: 6px; }
+.pages { flex: 1; overflow: auto; padding: 10px; }
+.page { position: relative; margin: 0 auto 12px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.page canvas { display: block; width: 100%; height: 100%; }
+.page i { position: absolute; background: #fff3a0; mix-blend-mode: multiply; cursor: pointer; }
+.page i.negated { background: #fbd9a8; }
+.page i.now { background: #ffd21f; outline: 2px solid #c98a00; }
+main.withpdf { grid-template-columns: 220px minmax(320px, 1fr) minmax(380px, 1.15fr); }
+@media (max-width: 1080px) {
+  main.withpdf { grid-template-columns: 220px 1fr; grid-template-rows: minmax(0, 9fr) minmax(0, 11fr); }
+  .pdf { grid-column: 1 / -1; border-left: none; border-top: 2px solid var(--line); }
+}
+@media (max-width: 760px) { main, main.withpdf { grid-template-columns: 170px 1fr; } }
+@media print { body, main { display: block; height: auto; } aside, .pdf { display: none; } section.content { overflow: visible; } }
 </style>
 </head>
 <body>
@@ -108,7 +134,9 @@ table.values mark { background: var(--mark); color: inherit; border-radius: 3px;
     <button type="button" role="tab" id="tab-paper" aria-selected="true">By paper</button>
     <button type="button" role="tab" id="tab-item" aria-selected="false">By item</button>
   </div>
-  <button type="button" id="export" disabled>Export checks (CSV)</button>
+  <input type="file" id="folder" webkitdirectory multiple hidden>
+  <button type="button" id="pdfs" hidden title="Show the pages of the papers beside the evidence. The PDFs stay on this computer.">Choose the folder with the PDFs…</button>
+  <button type="button" id="export" disabled title="Your own notes on these papers. MethodTrace does not read them: its accuracy is measured with the workbook, judged without seeing the tool's results.">Export checks (CSV)</button>
   <span class="meta" id="meta">No file open. The file stays in this browser; nothing is uploaded.</span>
 </header>
 <main>
@@ -120,6 +148,20 @@ table.values mark { background: var(--mark); color: inherit; border-radius: 3px;
       <p>The tool's results are a starting point for close reading: each one shows the
         sentences it is based on. Record your own check under each item.</p>
     </div>
+  </section>
+  <section class="pdf" id="pdf" aria-label="PDF" hidden>
+    <div class="bar">
+      <b id="pdf-name"></b>
+      <button type="button" id="pdf-back" aria-label="Page before">‹</button>
+      <span id="pdf-page"></span>
+      <button type="button" id="pdf-next" aria-label="Next page">›</button>
+      <button type="button" id="pdf-out" aria-label="Smaller">−</button>
+      <button type="button" id="pdf-in" aria-label="Larger">+</button>
+      <button type="button" id="pdf-tab" title="Open the PDF in the browser's own reader, to search or copy">New tab</button>
+      <button type="button" id="pdf-close" aria-label="Close the PDF">×</button>
+    </div>
+    <p class="status" id="pdf-status" role="status"></p>
+    <div class="pages" id="pages" tabindex="0" aria-label="Pages"></div>
   </section>
 </main>
 <script>
@@ -152,7 +194,9 @@ document.addEventListener("dragover", (e) => { e.preventDefault(); drop && drop.
 document.addEventListener("dragleave", () => drop && drop.classList.remove("over"));
 document.addEventListener("drop", (e) => {
   e.preventDefault();
-  if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]);
+  const files = [...e.dataTransfer.files], json = files.find((f) => /\.json$/i.test(f.name));
+  if (files.some(isPdf)) choosePdfs(files);
+  if (json || (files[0] && !files.some(isPdf))) load(json || files[0]);
 });
 
 function load(file) { file.text().then((text) => loadText(text, file.name)); }
@@ -161,8 +205,8 @@ function loadText(text, name) {
     let data;
     try { data = JSON.parse(text); } catch (err) { return fail("This file is not JSON."); }
     if (!data || data.format !== "methodtrace-review") return fail("This JSON was not written by methodtrace export.");
-    // schema 1: no values, no table / row / col; 2: both
-    if (![1, 2, 3].includes(data.schema_version)) return fail(data.schema_version > 3 ?
+    // schema 1: no values, no table / row / col; 1 to 3: no places in the PDF
+    if (![1, 2, 3, 4].includes(data.schema_version)) return fail(data.schema_version > 4 ?
       "This file is from a newer MethodTrace (schema " + data.schema_version + "). Update the viewer." :
       "This file has no schema version this viewer knows.");
     if (!Array.isArray(data.papers) || !data.papers.length) return fail("This file has no papers.");
@@ -177,6 +221,8 @@ function loadText(text, name) {
     $("meta").textContent = `${name}: ${data.papers.length} papers, ${data.items.length} items · ` +
       `tool ${data.versions.tool}, profile ${data.versions.profile}, items ${data.versions.items}`;
     $("export").disabled = false;
+    $("pdfs").hidden = !data.papers.some((p) => p.input_type === "pdf");
+    closePdf();
     render();
   }
 }
@@ -193,6 +239,8 @@ function fail(msg) {
   state.data = null;
   $("side").replaceChildren();
   $("export").disabled = true;
+  $("pdfs").hidden = true;
+  closePdf();
   $("meta").textContent = NO_FILE;
   $("content").replaceChildren(el("p", { class: "empty" }, msg));
 }
@@ -253,15 +301,17 @@ function marked(sentence, spans) {
   frag.append(sentence.slice(last));
   return frag;
 }
-function evidenceCard(ev, kind) {
+function evidenceCard(paper, ev, kind) {
   const where = [ev.part, ev.section, ev.page !== "" && ev.page != null ? "p. " + ev.page : "",
                  ev.row ? "row " + ev.row : "", ev.col ? "column " + ev.col : ""]
     .filter(Boolean).join(" · ");
   const how = [ev.item && "matched: " + ev.item,
                ev.use && "use: " + ev.use + (ev.use_basis ? " (" + ev.use_basis + ")" : ""),
                ev.negation_suspected && "negation suspected: not counted"].filter(Boolean).join(" · ");
-  return el("div", { class: "ev " + kind },
-    el("div", { class: "where" }, where),
+  const page = ev.part !== "supplement" && paper.input_type === "pdf" && Number(ev.page);
+  return el("div", { class: "ev " + kind, "data-ev": paper.id + "\u0001" + ev.id },
+    el("div", { class: "where" }, where,
+      page ? el("button", { type: "button", class: "toPdf", onclick: () => showPdf(paper, ev) }, "Show in the PDF") : null),
     el("div", {},
       ev.context_before ? el("span", { class: "ctx" }, ev.context_before + " ") : null,
       el("span", {}, marked(ev.sentence, ev.spans)),
@@ -329,8 +379,8 @@ function accuracyChip(item, r) {
 function itemBlock(paper, r, withPaperTitle) {
   const item = state.itemsById[r.item_id];
   const c = state.checks[checkKey(paper.id, r)] || {};
-  const evs = r.evidence.map((i) => evidenceCard(paper.evidence[i], "counted"))
-    .concat(r.negated_evidence.map((i) => evidenceCard(paper.evidence[i], "negated")));
+  const evs = r.evidence.map((i) => evidenceCard(paper, paper.evidence[i], "counted"))
+    .concat(r.negated_evidence.map((i) => evidenceCard(paper, paper.evidence[i], "negated")));
   const det = el("details", { class: "item" },
     el("summary", {},
       el("span", { class: "label" }, withPaperTitle ? paper.id : item.label),
@@ -391,13 +441,18 @@ function renderPaper() {
   const d = state.data;
   sideList(d.papers.map((p, i) => ({ index: i, name: p.id,
     count: p.error ? "not read" : results(p).filter((r) => r.found).length + " found" })),
-    state.paper, (i) => { state.paper = i; render(); });
+    state.paper, (i) => {
+      state.paper = i; render(); $("content").scrollTop = 0;
+      if (pdf.wanted && d.papers[i].input_type === "pdf") showPdf(d.papers[i]); else closePdf();
+    });
   const p = d.papers[state.paper];
   const info = el("div", { class: "paperinfo" }, p.file, " · ",
     p.error ? el("span", { class: "warn" }, "Not read") :
     p.methods_found ? `Methods found (${p.methods_words ?? "?"} words)` :
       el("span", { class: "warn" }, "No Methods heading found (a profile that reads only the Methods then reads the text before the first heading)"));
   const out = [el("h2", {}, p.id), info];
+  if (p.input_type === "pdf")
+    info.append(" · ", el("button", { type: "button", class: "toPdf", onclick: () => showPdf(p) }, "Read the PDF"));
   if (p.error) {
     out.push(el("p", { class: "warn" }, "Not read: " + p.error));
   } else {
@@ -414,7 +469,8 @@ function renderPaper() {
     if (p.values && p.values.length) out.push(el("h3", {}, "values taken out"), valuesBlock(p.values));
   }
   out.push(el("p", { class: "note" }, "Found = the tool found matching sentences. Whether an item may be ",
-    "counted as reported without a person's check depends on its accuracy (Se, Sp, PPV) measured on new papers."));
+    "counted as reported without a person's check depends on its accuracy (Se, Sp, PPV) measured on new papers. ",
+    "\"Your check\" is a note for yourself, made after seeing the tool's result: it does not count towards that accuracy."));
   $("content").replaceChildren(...out);
 }
 
@@ -440,6 +496,199 @@ function renderItem() {
   if (!n) out.push(el("p", { class: "empty" }, "No paper to show with this filter."));
   $("content").replaceChildren(...out);
 }
+
+// ---------- the PDF beside the evidence ----------
+// The PDFs a person chose: read when a paper is shown, never sent anywhere.
+const pdf = { files: [], hashes: new Map(), paper: null, doc: null, file: null, wanted: false, note: null, run: 0, zoom: 1, now: null, pages: [], seen: null };
+const isPdf = (f) => /\.pdf$/i.test(f.name);
+const say = (text, warn, ...more) => {
+  $("pdf-status").className = "status" + (warn ? " warn" : "");
+  $("pdf-status").replaceChildren(text, ...more);
+};
+$("pdfs").addEventListener("click", () => $("folder").click());
+$("folder").addEventListener("change", (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (files.length) choosePdfs(files);
+});
+function choosePdfs(files) {
+  pdf.files = files.filter(isPdf);
+  pdf.hashes = new Map();
+  if (!state.data) return;
+  $("pdfs").textContent = `${pdf.files.length} PDFs chosen`;
+  const paper = pdf.paper || (state.view === "paper" && state.data.papers[state.paper]), now = pdf.now;
+  closePdf();   // the paper shown may come from another file now
+  if (paper && paper.input_type === "pdf") showPdf(paper, now);
+}
+async function sha256(file) {
+  if (!pdf.hashes.has(file))
+    pdf.hashes.set(file, crypto.subtle.digest("SHA-256", await file.arrayBuffer())
+      .then((d) => [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("")));
+  return pdf.hashes.get(file);
+}
+// the paper's PDF among the chosen files: [file, the file the tool read (true / false / null: not known)].
+// By its SHA-256, whatever its name; else by its name.
+async function findPdf(paper) {
+  const name = paper.file.split(/[\/\\]/).pop().toLowerCase();
+  const named = pdf.files.filter((f) => f.name.toLowerCase() === name);
+  if (!paper.file_sha256 || !window.crypto || !crypto.subtle) return [named[0], null];
+  const others = pdf.files.filter((f) => !named.includes(f) && (!paper.file_size || f.size === paper.file_size));
+  for (const f of [...named, ...others]) if (await sha256(f) === paper.file_sha256) return [f, true];
+  return [named[0], false];
+}
+let library = null;
+function pdfLibrary() {
+  // PDF.js inside the page (methodtrace export --html), or beside viewer/index.html
+  const inside = (id) => document.getElementById(id) &&
+    URL.createObjectURL(new Blob([JSON.parse(document.getElementById(id).textContent)], { type: "text/javascript" }));
+  return library = library || new Promise((done, failed) => {
+    const worker = inside("pdf.worker.min.js");
+    document.head.append(el("script", { src: inside("pdf.min.js") || "pdfjs/pdf.min.js", onerror: () => failed(new Error("PDF.js is not there")),
+      onload: () => {
+        if (worker) pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(worker);
+        else pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs/pdf.worker.min.js", document.baseURI).href;
+        done(pdfjsLib);
+      } }));
+  });
+}
+function closePdf() {
+  pdf.run++;
+  if (pdf.seen) pdf.seen.disconnect();
+  if (pdf.doc) pdf.doc.loadingTask.destroy();
+  Object.assign(pdf, { paper: null, doc: null, file: null, now: null, pages: [], seen: null });
+  $("pages").replaceChildren();
+  $("pdf").hidden = true;
+  document.querySelector("main").classList.remove("withpdf");
+}
+$("pdf-close").addEventListener("click", () => { pdf.wanted = false; closePdf(); });
+// show a paper's PDF, at the place of an evidence sentence when one is given
+async function showPdf(paper, ev) {
+  if (pdf.paper === paper && pdf.doc) return goTo(ev);
+  closePdf();
+  const run = pdf.run, old = () => run !== pdf.run;
+  Object.assign(pdf, { paper, now: ev || null, wanted: true });
+  $("pdf").hidden = false;
+  document.querySelector("main").classList.add("withpdf");
+  $("pdf-name").textContent = paper.id;
+  $("pdf-page").textContent = "";
+  const choose = () => el("button", { type: "button", onclick: () => $("folder").click() }, "Choose the folder…");
+  if (!pdf.files.length)
+    return say(`Choose the folder that holds ${paper.file}. The PDFs stay on this computer.`, false, choose());
+  say("Looking for the PDF…");
+  try {
+    const [file, same] = await findPdf(paper);
+    if (old()) return;
+    if (!file) return say(`${paper.file} is not among the ${pdf.files.length} PDFs chosen, nor the same file under another name.`, true, choose());
+    const lib = await pdfLibrary(), data = await file.arrayBuffer();
+    if (old()) return;
+    // isEvalSupported false: a font in a crafted PDF cannot run code (CVE-2024-4367)
+    const doc = await lib.getDocument({ data, isEvalSupported: false }).promise;
+    if (old()) return doc.loadingTask.destroy();
+    const pages = await Promise.all(Array.from({ length: doc.numPages }, (_, n) => doc.getPage(n + 1)));
+    if (old()) return doc.loadingTask.destroy();
+    Object.assign(pdf, { doc, file });
+    pdf.note = same === false ? [`${file.name} has the right name but is not the file the tool read: marks may be in the wrong place.`, true] :
+      [file.name + (same ? ": the file the tool read." : ": found by its name only.")];
+    layPages(paper, pages);
+    goTo(ev);
+  } catch (err) {
+    if (!old()) say("This PDF cannot be shown: " + err.message, true);
+  }
+}
+function layPages(paper, pages) {
+  const box = $("pages");
+  pdf.seen = new IntersectionObserver((entries) => entries.forEach((e) => drawPage(pdf.pages[e.target.dataset.n - 1], e.isIntersecting)),
+    { root: box, rootMargin: "600px 0px" });
+  pdf.pages = pages.map((page, n) => ({ page, div: el("div", { class: "page", "data-n": n + 1 }), near: false }));
+  const counted = new Set(paper.results.flatMap((r) => r.evidence)), marks = new Map();
+  for (const r of paper.results) for (const id of [...r.evidence, ...r.negated_evidence]) {
+    for (const place of paper.evidence[id].places || []) for (const b of place.boxes) {
+      const key = place.page + ":" + b.join(), old = marks.get(key);
+      if (old) { old.ids.add(id); if (counted.has(id)) old.mark.className = ""; continue; }
+      const [l, t, rt, bt] = b.map((v) => 100 * v), at = pdf.pages[place.page - 1];
+      if (!at) continue;
+      const ids = new Set([id]), mark = el("i", { class: counted.has(id) ? "" : "negated",
+        style: `left:${l}%;top:${t}%;width:${rt - l}%;height:${bt - t}%`, onclick: () => toEvidence(paper, ids) });
+      marks.set(key, { mark, ids });
+      at.div.append(mark);
+    }
+  }
+  pdf.marks = [...marks.values()];
+  box.replaceChildren(...pdf.pages.map((p) => p.div));
+  sizePages();
+  pdf.pages.forEach((p) => pdf.seen.observe(p.div));
+}
+// at zoom 1 the widest page fills the pane
+function sizePages() {
+  const box = $("pages"), widest = Math.max(...pdf.pages.map((p) => p.page.getViewport({ scale: 1 }).width));
+  const scale = pdf.zoom * Math.max(box.clientWidth - 22, 200) / widest;
+  for (const p of pdf.pages) {
+    p.view = p.page.getViewport({ scale });
+    p.div.style.width = p.view.width + "px";
+    p.div.style.height = p.view.height + "px";
+    if (p.near) drawPage(p, true);
+  }
+}
+async function drawPage(p, near) {
+  if (!p) return;
+  p.near = near;
+  if (p.task) p.task.cancel();
+  if (!near) { if (p.canvas) p.canvas.remove(); p.canvas = p.task = null; return; }
+  const sharp = Math.min(window.devicePixelRatio || 1, 2), view = p.page.getViewport({ scale: p.view.scale * sharp });
+  const canvas = el("canvas", { width: Math.floor(view.width), height: Math.floor(view.height) });
+  const task = p.task = p.page.render({ canvasContext: canvas.getContext("2d"), viewport: view });
+  try { await task.promise; } catch (err) { return; }   // cancelled: drawn again, or far away now
+  if (p.task !== task) return;
+  if (p.canvas) p.canvas.remove();
+  p.canvas = canvas;
+  p.task = null;
+  p.div.prepend(canvas);
+}
+function goTo(ev) {
+  if (!pdf.pages.length) return;
+  pdf.now = ev || null;
+  for (const m of pdf.marks) m.mark.classList.toggle("now", !!ev && m.ids.has(ev.id));
+  const now = $("pages").querySelector("i.now"), page = pdf.pages[(Number(ev && ev.page) || 1) - 1];
+  if (now) now.scrollIntoView({ block: "center", inline: "nearest" });
+  else if (page) page.div.scrollIntoView({ block: "start", inline: "nearest" });
+  if (ev && !now) say(`${pdf.file.name}: the place of this sentence on page ${ev.page} is not known, so it is not marked.`, true);
+  else say(...pdf.note);
+}
+// a click on a mark opens the evidence it belongs to
+function toEvidence(paper, ids) {
+  const cards = [...document.querySelectorAll(".ev")].filter((c) => [...ids].some((id) => c.dataset.ev === paper.id + "\u0001" + id));
+  if (!cards.length) return;
+  const card = cards.find((c) => c.closest("details").open) || cards[0];
+  card.closest("details").open = true;
+  card.scrollIntoView({ block: "center" });
+  goTo(paper.evidence[Number(card.dataset.ev.split("\u0001")[1])]);
+}
+const pageNow = () => {
+  const top = $("pages").getBoundingClientRect().top + $("pages").clientHeight / 3;
+  return pdf.pages.findIndex((p) => p.div.getBoundingClientRect().bottom > top) + 1 || pdf.pages.length;
+};
+const turn = (by) => { const p = pdf.pages[pageNow() - 1 + by]; if (p) p.div.scrollIntoView({ block: "start" }); };
+$("pages").addEventListener("scroll", () => { if (pdf.pages.length) $("pdf-page").textContent = `${pageNow()} / ${pdf.pages.length}`; });
+$("pdf-back").addEventListener("click", () => turn(-1));
+$("pdf-next").addEventListener("click", () => turn(1));
+function zoom(by) {
+  if (!pdf.pages.length) return;
+  const n = pageNow(), box = $("pages"), p = pdf.pages[n - 1].div;
+  const at = (box.scrollTop - p.offsetTop) / p.offsetHeight;
+  pdf.zoom = Math.min(4, Math.max(0.5, pdf.zoom * by));
+  sizePages();
+  box.scrollTop = p.offsetTop + at * p.offsetHeight;
+}
+$("pdf-in").addEventListener("click", () => zoom(1.25));
+$("pdf-out").addEventListener("click", () => zoom(0.8));
+let resized = 0;
+window.addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => zoom(1), 200); });
+$("pdf-tab").addEventListener("click", () => {
+  if (!pdf.file) return;
+  const url = URL.createObjectURL(pdf.file);
+  window.open(url + "#page=" + pageNow(), "_blank");
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+});
 
 // a file written by `methodtrace export --html` carries its data
 const embedded = document.getElementById("embedded-data");

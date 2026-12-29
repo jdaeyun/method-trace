@@ -175,7 +175,26 @@ async function look(browser) {
   await page.click("#tab-paper");
   await pick("one");
   await settled();
-  check("back at the evidence, the sentences are marked again", await page.locator(".page i").count() > 0 && await page.locator(".page i.table").count() === 0);
+  check("back at the evidence, the sentences are marked again", await page.locator(".page i").count() > 0 && await page.locator(".page i.table").count() === 0,
+    await status());
+
+  // papers changed while a PDF is being opened or closed: the last one is shown
+  const shown = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms)), text = () => document.getElementById("pdf-status").textContent;
+    const pick = (name) => [...document.querySelectorAll("aside li button")].find((b) => b.textContent.startsWith(name)).click();
+    const ends = [];
+    for (let k = 0; k < 24; k++) {
+      pick("three");
+      await wait(3 * (k % 8));
+      pick("two");
+      await wait(2 * (k % 5));
+      pick("one");
+      for (let n = 0; n < 400 && /Looking for/.test(text()); n++) await wait(5);
+      ends.push(text() + " " + document.querySelectorAll(".page").length);
+    }
+    return [...new Set(ends)];
+  });
+  check("papers changed quickly: the last one is shown", shown.length === 1 && shown[0] === "one.pdf: the file the tool read. 2", shown);
 
   // the viewer by itself, with PDF.js beside it
   const alone = await open(path.join(ROOT, "viewer", "index.html"));

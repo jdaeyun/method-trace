@@ -626,7 +626,7 @@ function gridOf(t, info) {
 
 // ---------- the PDF beside the evidence ----------
 // The PDFs a person chose: read when a paper is shown, never sent anywhere.
-const pdf = { files: [], hashes: new Map(), paper: null, doc: null, file: null, wanted: false, note: null, run: 0, zoom: 1, turn: 0, now: null, pages: [], marks: [], seen: null };
+const pdf = { files: [], hashes: new Map(), paper: null, close: null, file: null, wanted: false, note: null, run: 0, zoom: 1, turn: 0, now: null, pages: [], marks: [], seen: null };
 const isPdf = (f) => /\.pdf$/i.test(f.name);
 const say = (text, warn, ...more) => {
   $("pdf-status").className = "status" + (warn ? " warn" : "");
@@ -672,17 +672,16 @@ function pdfLibrary() {
     const worker = inside("pdf.worker.min.js");
     document.head.append(el("script", { src: inside("pdf.min.js") || "pdfjs/pdf.min.js", onerror: () => failed(new Error("PDF.js is not there")),
       onload: () => {
-        if (worker) pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(worker);
-        else pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs/pdf.worker.min.js", document.baseURI).href;
-        done(pdfjsLib);
+        if (!worker) pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs/pdf.worker.min.js", document.baseURI).href;
+        done([pdfjsLib, worker]);
       } }));
   });
 }
 function closePdf() {
   pdf.run++;
   if (pdf.seen) pdf.seen.disconnect();
-  if (pdf.doc) pdf.doc.loadingTask.destroy();
-  Object.assign(pdf, { paper: null, doc: null, file: null, turn: 0, now: null, pages: [], marks: [], seen: null });
+  if (pdf.close) pdf.close();
+  Object.assign(pdf, { paper: null, close: null, file: null, turn: 0, now: null, pages: [], marks: [], seen: null });
   $("pages").replaceChildren();
   $("pdf").hidden = true;
   document.querySelector("main").classList.remove("withpdf");
@@ -706,14 +705,20 @@ async function showPdf(paper, ev) {
     const [file, same] = await findPdf(paper);
     if (old()) return;
     if (!file) return say(`${paper.file} is not among the ${pdf.files.length} PDFs chosen, nor the same file under another name.`, true, choose());
-    const lib = await pdfLibrary(), data = await file.arrayBuffer();
+    const [lib, script] = await pdfLibrary(), data = await file.arrayBuffer();
     if (old()) return;
+    // Each PDF has a worker of its own, which ends with it. With one for all, a paper
+    // opened while the one before was being closed got an error or the other's answers.
+    const port = script && new Worker(script);
     // isEvalSupported false: a font in a crafted PDF cannot run code (CVE-2024-4367)
-    const doc = await lib.getDocument({ data, isEvalSupported: false }).promise;
-    if (old()) return doc.loadingTask.destroy();
+    const task = lib.getDocument({ data, isEvalSupported: false, ...(port && { worker: new lib.PDFWorker({ port }) }) });
+    pdf.close = () => Promise.race([task.destroy().catch(() => {}), new Promise((done) => setTimeout(done, 2000))])
+      .then(() => port && port.terminate());
+    const doc = await task.promise;
+    if (old()) return;
     const pages = await Promise.all(Array.from({ length: doc.numPages }, (_, n) => doc.getPage(n + 1)));
-    if (old()) return doc.loadingTask.destroy();
-    Object.assign(pdf, { doc, file });
+    if (old()) return;
+    pdf.file = file;
     pdf.note = same === false ? [`${file.name} has the right name but is not the file the tool read: marks may be in the wrong place.`, true] :
       [file.name + (same ? ": the file the tool read." : ": found by its name only.")];
     layPages(pages);

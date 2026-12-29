@@ -7,6 +7,12 @@ versions.
 
 ## Unreleased
 
+- The README is short now (from 1155 lines to about 200): what the tool does, a quick
+  start from papers to rates, and a table of what to read for which task. The details have moved
+  to new pages with nearly the same words: docs/batch.md, tables.md, rates.md, profiles.md,
+  pdf_reading.md and evaluation.md; running from the repository and checking a rule change
+  are in docs/architecture/development.md. (December 2026)
+
 ## 0.6.0 - 2026-12-29
 
 The largest changes since 0.5.0, with what to change in your own work:

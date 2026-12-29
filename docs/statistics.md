@@ -2,7 +2,7 @@
 
 This document sets out the estimators, intervals and assumption checks implemented in `src/accuracy.py`, `src/ppi.py`, `src/make_map.py` and `annotation/compare.py`. For each method it separates the standard formula from the finite-sample adjustments made in MethodTrace, and states the assumptions under which the numbers hold.
 
-For a simulation check of the PPI++ intervals on a development sample, see [ppi_coverage.md](ppi_coverage.md). For file formats and command-line options, see [architecture/outputs.md](architecture/outputs.md).
+For a simulation check of the PPI++ intervals on a development sample, see [ppi_coverage.md](ppi_coverage.md). For the commands and which estimate to report, see [rates.md](rates.md); for file formats and how the code works, [architecture/outputs.md](architecture/outputs.md).
 
 ---
 

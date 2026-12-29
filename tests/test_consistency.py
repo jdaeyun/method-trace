@@ -106,5 +106,28 @@ checks.append(ok)
 print(("ok  " if ok else "NG  ") + "links to files of the repository lead to files in git"
       + ("" if ok else "\n    " + "\n    ".join(missing or ["no link found"])))
 
+# A link to a heading ("rates.md#which-one") leads to a heading of that page.
+def headings(page):
+    """The addresses GitHub gives the headings of a page."""
+    text = re.sub(r"^```.*?^```", "", page.read_text(encoding="utf-8"), flags=re.M | re.S)
+    names = (re.sub(r"\]\([^)]*\)", "", name).strip().lower() for name in re.findall(r"^#+ (.+)$", text, re.M))
+    return {re.sub(r"[^\w\- ]", "", name).replace(" ", "-") for name in names}
+
+
+missing, links = [], 0
+for page in sorted(path for path in known if path.suffix == ".md" and path.exists()):
+    for link, name in re.findall(r"\]\(\s*([^)\s#]*)#([^)\s]+)", CODE.sub("", page.read_text(encoding="utf-8"))):
+        own = OWN.match(link)
+        if not own and re.match(r"[a-z]+:", link):
+            continue
+        links += 1
+        target = ROOT / unquote(link[own.end():]) if own else page.parent / unquote(link) if link else page
+        if not target.exists() or name not in headings(target):
+            missing.append(f"{page.relative_to(ROOT)}: {link}#{name}")
+ok = links > 0 and not missing
+checks.append(ok)
+print(("ok  " if ok else "NG  ") + "links to a heading lead to a heading of that page"
+      + ("" if ok else "\n    " + "\n    ".join(missing or ["no link found"])))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

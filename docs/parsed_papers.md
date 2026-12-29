@@ -15,7 +15,8 @@ MethodTrace itself contains no LLM and calls none.
     methodtrace parse paper.pdf --out paper.json
     methodtrace parse papers/ --out parsed/ --parts methods --format md --jobs 4
 
-The papers (PDF or JATS XML) are read as `methodtrace batch` reads them.
+`parse` (from version 0.5.0) needs no profile and judges nothing. The papers (PDF
+or JATS XML) are read as `methodtrace batch` reads them.
 For one paper `--out` is a file ending in `.json` or `.md`; for several, or a
 folder, it is a folder with one file per paper and `papers.csv`.
 

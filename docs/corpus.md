@@ -46,7 +46,7 @@ article; IDS.txt has one PMC id per line):
 
 Read the text of the figures (OCR), table images and supplementary files
 of one article folder (for checking; the batch reads supplements with
-`--supplements`, see "Supplementary files" in the [README](../README.md)). This needs two outside programs, run as separate
+`--supplements`, see [Supplementary files](batch.md#supplementary-files)). This needs two outside programs, run as separate
 processes and not part of MethodTrace: LibreOffice (for .doc, .ppt,
 .pps, .xls, .rtf, .odt) and Tesseract (for images). The OCR text is rough: use it to find
 where something is reported, not as exact text.

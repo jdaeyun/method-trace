@@ -154,6 +154,18 @@ text, the tables and the judgements are the same as with 0.5.0.
   interval of Bonett and Price (2012), not of Agresti and Min (2005), which adds
   half as much. New: how far the term also covers the estimated lambda. No number
   changes.
+- `docs/statistics.md`: where the parts of the PPI++ intervals for strata and clusters
+  stand in the literature on survey sampling: the one lambda of all strata and the
+  combined regression estimate (Cochran, 1977), the small-sample terms and Kish's
+  effective sample size and design effect, clusters of different size (Bell and
+  McCaffrey, 2002), the shares of the strata as estimates (Binder, 1981). It says
+  where the term for clusters is too small, and why the lambda of PPI++ is kept and
+  not that of a regression estimate. For co-occurrence: what the matrix of the
+  small-sample term stands for and what it ensures, and the source of the interval for
+  ratios (Fieller, 1954). New limits: the 2 of the term is for 95% intervals, nothing
+  is guaranteed for finite samples, and with few journals, rates that differ much
+  between them, a rare item and nearly all papers judged the coverage of the cluster
+  interval can be as low as 0.80, lower than stated before. No number in the output changes.
 - `evaluation/tables_vs_xml.py`: the parts of a table that goes on on the same page
   are compared one by one; before, their rows were mixed.
 - `methodtrace map`: an interval of a ratio whose denominator lies exactly at the

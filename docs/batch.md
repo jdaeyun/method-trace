@@ -172,17 +172,52 @@ one the batch recorded (or `--items`;
 
     methodtrace export results/ --out review.json --html review.html
 
-The viewer (`viewer/index.html`, one file, no libraries) shows, by paper
+The viewer (`viewer/index.html`) shows, by paper
 or by item, the tool's judgement, the item's definition, and the
 sentences behind it with the matched words marked and the sentences
 before and after. Rows not counted because a negation was suspected are
 shown apart. A person can record a check (agree, disagree, unsure, a
 note) for each paper and item; checks stay in that browser and are
-exported as CSV. `viewer/index.html` also opens a JSON file written with
+exported as CSV. They are notes for reading, made after seeing the tool's
+result: no command reads them, and they are no measure of the tool's
+accuracy. For that, judge a sample without seeing the results
+([rates.md](rates.md#judge-a-random-sample)). `viewer/index.html` also opens a JSON file written with
 `--out`. When the batch folder has `values.csv`, each paper's values
 are in the JSON too, and the viewer shows them in a table under the
-items ("values taken out"). The JSON (format `methodtrace-review`,
-`schema_version` 3; 1 and 2 had tiers in place of Se, Sp and PPV) is
+items ("values taken out"). The JSON (format `methodtrace-review`, `schema_version` 4) is
 described in `src/export_json.py`; other programs can read it too. Both
 files hold sentences from the papers: share them only as the papers'
 licences allow.
+
+### See the evidence in the PDF
+
+For papers read from PDFs, the page can be shown beside the evidence:
+
+1. Choose the folder with the PDFs (button at the top, or drop the PDFs on
+   the page). They are read in the browser and not uploaded.
+2. "Show in the PDF" at a sentence goes to its page, with the sentence
+   marked. Pale marks are the other evidence sentences of the paper; a click
+   on one goes to its evidence. "Read the PDF" opens the paper at its first
+   page, also when nothing was found.
+
+The page file does not hold the PDFs, only where the sentences stand in
+them. **Someone else** who gets the file sees the same with their own copies
+of the PDFs, whatever their names: they are found by their SHA-256. A PDF
+with the right name but other contents (another version, or one with the
+date of the download printed on it) is shown with a warning, since the marks
+may be in the wrong place.
+
+The places are looked for when `export` runs, in the PDFs the batch read. If
+they have moved, or `export` runs in another folder, say where they are:
+
+    methodtrace export results/ --html review.html --pdfs papers/
+
+A sentence that is not found again on its page is shown without a mark (and
+the page says so), as is text that is in the PDF but outside the visible
+page. The browser forgets the folder when the page is closed. Papers read
+from XML have no pages to show. Chinese, Japanese or Korean text can be
+missing on the page shown when the PDF does not hold its fonts; "New tab"
+opens the PDF in the browser's own reader. The pages are drawn with
+[PDF.js](https://mozilla.github.io/pdf.js/) (Apache License 2.0), which
+makes the HTML file about 1.4 MB larger. Tried in Chromium; not yet in
+Firefox and Safari.

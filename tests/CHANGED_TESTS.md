@@ -289,3 +289,7 @@ A reason says one of these, and what it rests on:
 - `test_map.py: --cluster: differences_ppi.csv has the cluster-robust difference`:
   behaviour: the same rule: no warning here; the new check looks at the note of a
   difference too.
+- `test_export.py: format and schema version`: behaviour: the JSON has the places of the evidence
+  in the PDF, so its version is 4 (CHANGELOG.md).
+- `test_cli.py: all modules import as a package`: behaviour: the list of modules has the new
+  one, `pdf_places` (docs/architecture/outputs.md); the others are unchanged.

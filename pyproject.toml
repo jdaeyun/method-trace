@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Rule-based tool that finds where papers report their methods (default profile: transparency)"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "viewer/pdfjs/LICENSE"]
 authors = [{ name = "Dae Yun Jeong" }]
 requires-python = ">=3.9"
 # Lowest versions tested; see requirements.txt (and requirements-lock.txt for
@@ -47,7 +47,7 @@ packages = ["methodtrace", "methodtrace.profiles", "methodtrace.annotation",
 [tool.setuptools.package-data]
 "methodtrace.profiles" = ["*.yaml"]
 "methodtrace.annotation" = ["items*.yaml"]
-"methodtrace.viewer" = ["index.html"]
+"methodtrace.viewer" = ["index.html", "pdfjs/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "methodtrace.version.__version__" }

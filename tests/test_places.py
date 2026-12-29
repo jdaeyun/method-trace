@@ -1,0 +1,200 @@
+"""Test src/pdf_places.py (where evidence sentences stand in a PDF) and
+what export_json.py and the viewer do with it, on made-up PDFs."""
+import csv
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests")]
+from export_json import SCHEMA_VERSION, html_page  # noqa: E402
+from make_pdf import make_layout_pdf  # noqa: E402
+from pdf_doc import PdfDoc  # noqa: E402
+from pdf_places import Finder, add_places, letters  # noqa: E402
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    ok = bool(ok)
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+def run(*args, cwd=None):
+    r = subprocess.run([sys.executable] + [str(a) for a in args], capture_output=True, cwd=cwd,
+                       text=True, encoding="utf-8", errors="replace",
+                       env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    return r.returncode, r.stdout + r.stderr
+
+
+def text(x, y, words):
+    return ("text", x, y, 10, words)
+
+
+def marked(place, x, y, width=612, height=842):
+    """The boxes of a place that the point x, y (from the bottom left, as in a PDF) is in."""
+    return [b for b in place["boxes"] if b[0] <= x / width <= b[2] and b[1] <= 1 - y / height <= b[3]]
+
+
+def look(ops, sentence, page=1, before="", after="", **more):
+    """Finder.places of a sentence in a PDF with these pages."""
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "p.pdf", ops, **more)
+        with PdfDoc(Path(tmp) / "p.pdf") as doc:
+            return Finder(doc).places(sentence, page, before, after)
+
+
+check("letters: small, without accents and marks, joined letters apart",
+      letters("Caf\u00e9 \ufb01ve-2.")[0] == "cafefive2", letters("Caf\u00e9 \ufb01ve-2."))
+
+# one sentence in two lines, the first with others, a word cut at the line end
+_two = [text(72, 700, "We looked at tea. The codes were made by two of the re-"), text(72, 686, "searchers in one room. They had cake.")]
+_got = look([_two], "The codes were made by two of the researchers in one room.")
+check("a sentence in two lines has a box for each", len(_got) == 1 and _got[0]["page"] == 1 and len(_got[0]["boxes"]) == 2, _got)
+check("... on its words, not on those before and after",
+      len(marked(_got[0], 200, 703)) == 1 and len(marked(_got[0], 100, 689)) == 1
+      and not marked(_got[0], 100, 703) and not marked(_got[0], 230, 689), _got)
+check("... as shares of the page", all(0 < b[0] < b[2] < 1 and 0 < b[1] < b[3] < 1 for b in _got[0]["boxes"]), _got)
+
+_got = look([[text(72, 700, "The codes were"), text(330, 700, "made by two people.")]], "The codes were made by two people.")
+check("a sentence that goes on in the next column, at the same height: two boxes",
+      len(_got[0]["boxes"]) == 2 and not marked(_got[0], 250, 703), _got)
+_got = look([[text(72, 700, "The codes were"), text(144, 686, "made by two people.")]], "The codes were made by two people.")
+check("... and in a line that starts under the end of the one before",
+      len(_got[0]["boxes"]) == 2 and not marked(_got[0], 200, 703), _got)
+
+# a footnote stands within the sentence, and its last words are on the page before it too
+_got = look([[text(72, 760, "made by two people in the hall"), text(72, 700, "The codes of all the letters were"),
+              text(72, 600, "1 The hall is old."), text(72, 500, "made by two people in the hall.")]],
+            "The codes of all the letters were made by two people in the hall.")
+check("a sentence in pieces: the later ones follow the first", len(_got) == 1 and marked(_got[0], 100, 703)
+      and marked(_got[0], 100, 503) and not marked(_got[0], 100, 763) and not marked(_got[0], 100, 603), _got)
+
+# the same words three times on a page
+_three = [[text(72, 700, "Contents"), text(72, 686, "Funding"), text(72, 600, "Fundings are listed here."),
+           text(72, 500, "Tea was free."), text(72, 486, "Funding"), text(72, 472, "The town paid for the cups.")]]
+_got = look(_three, "Funding", before="Tea was free.", after="The town paid for the cups.")
+check("words that stand there more than once: the place with the same text around it",
+      len(_got) == 1 and len(_got[0]["boxes"]) == 1 and marked(_got[0], 80, 489), _got)
+_got = look([_three[0][2:3] + _three[0][4:5]], "Funding")
+check("... and not within a longer word", marked(_got[0], 80, 489) and not marked(_got[0], 80, 603), _got)
+_got = look([[text(72, 700, "Funding"), text(72, 500, "Funding")]], "Funding")
+check("... else the first", marked(_got[0], 80, 703) and not marked(_got[0], 80, 503), _got)
+
+# a sentence that goes on in the next page, under a page header
+_pages = [[text(72, 700, "All of the letters were read by two people who had"), text(72, 60, "A note at the foot of the page.")],
+          [text(72, 800, "Journal of made-up tea studies"), text(72, 700, "never met before that day. Then they went home.")]]
+_got = look(_pages, "All of the letters were read by two people who had never met before that day.")
+check("a sentence over two pages has a place on each", [p["page"] for p in _got] == [1, 2], _got)
+check("... without the foot of one and the head of the other",
+      marked(_got[0], 100, 703) and marked(_got[1], 100, 703) and not marked(_got[0], 100, 63)
+      and not marked(_got[1], 100, 803) and not marked(_got[1], 250, 703), _got)
+check("a sentence that is not there has no place",
+      look(_pages, "A quite different sentence about something else entirely.") == [])
+check("... nor one of which only a few words are there",
+      look(_pages, "All of the letters were burnt in the yard behind the old house on the hill last winter.") == [])
+check("a page that the PDF does not have", look(_pages, "All of the letters", page=9) == [])
+check("a sentence without letters", look(_pages, "...") == [])
+
+# a turned page is shown as wide as it was high: 842 by 612
+_got = look([[text(72, 700, "The codes were made here.")]], "The codes were made here.", page_keys="/Rotate 90")
+check("on a turned page the box stands where the text is shown",
+      len(_got[0]["boxes"]) == 1 and _got[0]["boxes"][0][3] - _got[0]["boxes"][0][1] > 0.15
+      and marked(_got[0], 703, 612 - 80, 842, 612), _got)
+_got = look([[text(72, 700, "The codes were made here.")]], "The codes were made here.", page_keys="/CropBox [50 400 350 800]")
+check("a page cut at its edges: shares of what is shown", marked(_got[0], 80 - 50, 703 - 400, 300, 400), _got)
+_got = look([[text(72, 700, "The codes were made here.")]], "The codes were made here.", page_keys="/CropBox [300 100 600 800]")
+check("text outside the page as it is shown has no place", _got == [], _got)
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "in" / "deep").mkdir(parents=True)
+    pdf = tmp / "in" / "deep" / "one.pdf"
+    said = "The authors declare no competing interests."
+    make_layout_pdf(pdf, [[("text", 72, 700, 14, "Methods"), text(72, 680, "We drank tea with ten people in one town."),
+                           ("text", 72, 640, 14, "Competing interests"), text(72, 620, said)]])
+    sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
+    (tmp / "in" / "two.xml").write_text(
+        "<article><body><sec><title>Competing interests</title><p>None declared.</p></sec></body></article>", encoding="utf-8")
+    entry = dict(sentence=said, page="1", context_before="", context_after="")
+    check("add_places: the first path with this very file",
+          add_places([tmp / "gone.pdf", tmp / "in" / "two.xml", pdf], sha, [entry]) == pdf and len(entry["places"]) == 1, entry)
+    check("... none when the file is another now", add_places([pdf], "0" * 64, [entry]) is None)
+
+    cli = ROOT / "src" / "cli.py"
+    code, out = run(cli, "batch", "transparency", "in", "--recursive", "--out", "out", cwd=tmp)
+    code, out = run(cli, "export", "out", "--out", "r.json", "--html", "r.html", cwd=tmp)
+    data = json.loads((tmp / "r.json").read_text(encoding="utf-8")) if code == 0 else {}
+    papers = {p["id"]: p for p in data.get("papers", [])}
+    check("export: a PDF and an XML paper", sorted(papers) == ["one", "two"] and "Warning" not in out, out)
+    evidence = {e["sentence"]: e for e in papers["one"]["evidence"]}
+    check("the evidence of the PDF has its place",
+          said in evidence and evidence[said]["places"][0]["page"] == 1 and marked(evidence[said]["places"][0], 100, 623), evidence)
+    check("... that of the XML none", papers["two"]["evidence"] and all(e["places"] == [] for e in papers["two"]["evidence"]))
+    check("the file is given by its name, SHA-256 and size, not its folder",
+          (papers["one"]["file"], papers["one"]["file_sha256"], papers["one"]["file_size"]) == ("one.pdf", sha, pdf.stat().st_size)
+          and papers["two"]["file"] == "two.xml" and "deep" not in (tmp / "r.json").read_text(encoding="utf-8"), papers["one"])
+    page = (tmp / "r.html").read_text(encoding="utf-8")
+    inside = dict(re.findall(r'<script id="([^"]+)" type="application/json">(.*?)</script>', page))
+    js = {name: (ROOT / "viewer" / "pdfjs" / name).read_text(encoding="utf-8") for name in ("pdf.min.js", "pdf.worker.min.js")}
+    check("the page holds the data and PDF.js, unchanged",
+          json.loads(inside["embedded-data"]) == data and all(json.loads(inside[name]) == code for name, code in js.items()))
+    check("... but not the PDF.js of a run without PDFs",
+          "pdf.worker.min.js\" type" not in html_page({"papers": [papers["two"]]}))
+
+    # a row of a supplement has a page of the supplement, not of the paper
+    make_layout_pdf(tmp / "three.pdf", [[("text", 72, 700, 14, "Methods"),
+                                         text(72, 680, "S1 Table. PRISMA 2020 checklist of the review.")]])
+    code, out = run(cli, "batch", "thematic_synthesis", "three.pdf", "--out", "out3", cwd=tmp)
+    with open(tmp / "out3" / "hits" / "three.csv", encoding="utf-8-sig", newline="") as f:
+        rows = [dict(r, file="s1.pdf", supplement_cue="yes", part="supplement") for r in csv.DictReader(f)]
+    (tmp / "out3" / "supplement_hits").mkdir()
+    with open(tmp / "out3" / "supplement_hits" / "three.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    code, out = run(cli, "export", "out3", "--out", "s.json", cwd=tmp)
+    kinds = {(e["part"] == "supplement", bool(e["places"]))
+             for e in json.loads((tmp / "s.json").read_text(encoding="utf-8"))["papers"][0]["evidence"]}
+    check("evidence of a supplement has no place in the paper", kinds == {(False, True), (True, False)}, (kinds, out))
+
+    # the folder of the papers was moved
+    (tmp / "in").rename(tmp / "moved")
+    code, out = run(cli, "export", "out", "--out", "gone.json", cwd=tmp)
+    gone = json.loads((tmp / "gone.json").read_text(encoding="utf-8"))["papers"]
+    check("a PDF that is not there any more: exported without places, with a warning",
+          code == 0 and "Warning: 1 PDFs" in out and "(one)" in out and "--pdfs" in out
+          and all(e["places"] == [] for p in gone for e in p["evidence"])
+          and [p["file_size"] for p in gone if p["id"] == "one"] == [None], out)
+    code, out = run(cli, "export", "out", "--out", "moved.json", "--pdfs", "moved", cwd=tmp)
+    check("... --pdfs says where it is, in a subfolder too",
+          code == 0 and "Warning" not in out and json.loads((tmp / "moved.json").read_text(encoding="utf-8")) == data, out)
+    code, out = run(cli, "export", "out", "--out", "x.json", "--pdfs", "nowhere", cwd=tmp)
+    check("... a folder that does not exist is refused", code != 0 and "nowhere" in out, out)
+    with open(tmp / "out" / "papers.csv", encoding="utf-8-sig") as f:
+        check("the hash is the one that the batch wrote", sha in {r["file_sha256"] for r in csv.DictReader(f)})
+
+viewer = (ROOT / "viewer" / "index.html").read_text(encoding="utf-8")
+check("the viewer reads this schema version", f"[1, 2, 3, {SCHEMA_VERSION}].includes(data.schema_version)" in viewer)
+policy = re.search(r'Content-Security-Policy" content="([^"]+)"', viewer).group(1)
+check("the viewer page may send nothing", "default-src 'none'" in policy and "connect-src blob:;" in policy
+      and "form-action 'none'" in policy and "http" not in policy and "*" not in policy, policy)
+check("fonts of a PDF run no code (CVE-2024-4367)",
+      viewer.count("getDocument(") == viewer.count("isEvalSupported: false }") == 1)
+# PDF.js as published (npm, pdfjs-dist 3.11.174, build/): see docs/architecture/outputs.md
+published = {"pdf.min.js": "5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946",
+             "pdf.worker.min.js": "feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b",
+             "LICENSE": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"}
+# (git may write other line ends on Windows)
+there = {name: hashlib.sha256((ROOT / "viewer" / "pdfjs" / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+         for name in published}
+check("PDF.js is the published one, with its licence", there == published, there)
+
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

@@ -194,6 +194,37 @@ def xy_order(lines):
     return head + cut(flat) + foot + turned
 
 
+RIGHT_FIRST = 0.9       # share of the text pairs of two columns in which the right one comes first
+COLUMN_LINES = 8        # so many lines in each column
+OVER_MIDDLE = 3.0       # points: a line of one column reaches at most this far over the middle
+ACROSS = 0.1            # ... and at most this share of the page's lines across both
+
+
+def right_first(lines):
+    """Whether the file has the right column of the page before the left one
+    (some tagged PDFs do on single pages): of each line of the left column
+    with each one of the right column, weighted by their letters,
+    RIGHT_FIRST are the wrong way round. Only on a page that has two columns
+    and little else: a title page or one with formulas has its own order."""
+    flat = [ln for ln in lines if not ln.angle]
+    if not flat:
+        return False
+    middle = (min(ln.left for ln in flat) + max(ln.right for ln in flat)) / 2
+    sides = [(ln.right <= middle + OVER_MIDDLE, len(ln.text)) for ln in flat
+             if ln.right <= middle + OVER_MIDDLE or ln.left >= middle - OVER_MIDDLE]
+    of_left = [n for at_left, n in sides if at_left]
+    of_right = [n for at_left, n in sides if not at_left]
+    if min(len(of_left), len(of_right)) < COLUMN_LINES or len(flat) - len(sides) > ACROSS * len(flat):
+        return False
+    right_so_far = turned = 0
+    for at_left, n in sides:
+        if at_left:
+            turned += right_so_far * n
+        else:
+            right_so_far += n
+    return turned >= RIGHT_FIRST * sum(of_left) * sum(of_right)
+
+
 def text_after(fl, kept, body, is_heading_text):
     """Whether running text or a heading ("References") comes after the
     table fl on its page: below it, or in a column to its right. kept:
@@ -302,7 +333,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             if body and use_artifacts:
                 kept = drop_artifacts(kept, body)
             kept = drop_margin_notes(kept, body) if body else kept
-            if reading_order:
+            if reading_order or right_first(kept):
                 kept = xy_order(kept)
             text_end = next((ln.text for ln in reversed(kept) if not repeated(ln.text)), text_end)
             texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))

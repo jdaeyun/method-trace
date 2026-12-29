@@ -545,6 +545,7 @@ CONTRIBUTIONS = re.compile(r"\bcontribut|\bCRediT\b", re.I)
 
 # A formula on a line of its own: a sign of one, or its number at the end
 # ("E = m + c (3)"), and hardly a word. "Adults (n = 40)" is a name.
+SIGN_LAST = re.compile(r"\s[+\u00d7\u2212<>\u2264\u2265]$")
 FORMULA_SIGN = re.compile(r"[=\u2190\u2208\u2211\u222b\u223c\u2248\u2264\u2265]")
 FORMULA_NUMBER = re.compile(r"\(\d{1,3}\)$")
 GROUP_SIZE = re.compile(r"\(\s*n\s*=\s*[\d,. ]+\)", re.I)
@@ -590,6 +591,8 @@ def is_formula(line):
     """Whether a line is a formula."""
     line = GROUP_SIZE.sub("", line).strip()
     words = len(LONG_WORD.findall(line))
+    if SIGN_LAST.search(line) or re.search(r"[()+]", line) and not re.search(r"[^\W\d_]{3}", line):
+        return True         # "P(t) +", "C P(t)"
     return words <= 2 and bool(FORMULA_SIGN.search(line)) or words <= 1 and bool(FORMULA_NUMBER.search(line))
 
 

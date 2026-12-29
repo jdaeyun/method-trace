@@ -33,6 +33,16 @@ A reason says one of these, and what it rests on:
 - `tables_vs_xml.py: load`: same meaning: the file is opened as the csv module asks
   (`newline=""`), so a line break inside a cell stays as it is written; line breaks
   do not count in the comparison, and no measure is different.
+- `tables_vs_xml.py: neighbours`: wrong test: the rows of each part of a table are counted
+  from 1, so for two parts on one page row 1 of both was taken as one row, and right
+  tables counted as wrong. The parts are now apart. Found by looking at such
+  tables on their pages; the new check uses pairs counted by hand.
+- `test_pdf.py: f'a formula is no heading: {_line}'`: same meaning: four cases were added
+  to the list; the others are unchanged.
+- `test_pdf.py: f'... but this may be one: {_line}'`: same meaning: four cases were added
+  to the list; the others are unchanged.
+- `test_tables.py: between`: same meaning: a new option `again` for the new checks; without
+  it the helper does what it did.
 - `test_corpus.py: OpenAlex: a read that times out is tried again`: same meaning: the
   retries moved from `sample_openalex` to `web` (CHANGELOG.md). Only the module that
   the test replaces functions in is different.

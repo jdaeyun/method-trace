@@ -71,15 +71,19 @@ def load(path):
 
 def neighbours(cells):
     """The pairs of neighbouring cells of a table (notes and empty cells
-    left out), counted; the parts of a table on several pages apart."""
+    left out), counted; the parts of a table ("Table 3" and "Table 3
+    (continued)") apart, also on one page: the rows of each start at 1."""
     lines = defaultdict(list)
+    part = last = 0
     for c in cells:
+        page, row, col = c.get("page"), int(c.get("row") or 0), int(c.get("col") or 0)
+        part += row < last
+        last = row
         if c["role"] != "note" and norm(c["text"]):
-            page, row, col = c.get("page"), int(c.get("row") or 0), int(c.get("col") or 0)
-            lines["row", page, row].append((col, norm(c["text"])))
-            lines["col", page, col].append((row, norm(c["text"])))
+            lines["row", page, part, row].append((col, norm(c["text"])))
+            lines["col", page, part, col].append((row, norm(c["text"])))
     pairs = Counter()
-    for (kind, _, _), line in lines.items():
+    for (kind, *_), line in lines.items():
         texts = [text for _, text in sorted(line, key=lambda x: x[0])]
         pairs.update((kind, a, b) for a, b in zip(texts, texts[1:]))
     return pairs

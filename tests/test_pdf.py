@@ -762,6 +762,24 @@ got = [ln.text for ln in xy_order(page)]
 check("xy_order: footer stored first goes last, header first",
       got[0] == "Running head" and got[-1] == "Page 7 of 12", got)
 
+# A page whose right column the file has first (without the option reading_order)
+from pdf_layout import right_first  # noqa: E402
+_col = lambda x, n, word: [text_line(f"{word} line {k} of the text", x, 700 - 14 * k) for k in range(n)]  # noqa: E731
+_left, _right = _col(72, 10, "Left"), _col(320, 10, "Right")
+_over = [text_line("A line of the text that stands across both of the columns of this made-up page", 72, 500 - 14 * k) for k in range(4)]
+check("the right column first in the file", [right_first(_right + _left), right_first(_left + _right)] == [True, False])
+check("... with one line of the left column before it, or three",
+      [right_first(_left[:n] + _right + _left[n:]) for n in (1, 3)] == [True, False])
+check("... two lines across the page may stand under them, not four",
+      [right_first(_right + _left + _over[:n]) for n in (2, 4)] == [True, False])
+check("... not with seven lines in a column", [right_first(_right[:n] + _left) for n in (8, 7)] == [True, False])
+check("... nor on an empty page", right_first([]) is False)
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "p.pdf", [[("text", x, 700 - 14 * k, 9, f"{word} line {k} goes on with the words of the text")
+                                           for x, word in ((320, "Right"), (72, "Left")) for k in range(10)]])
+    _got = [ln.split()[0] for ln in read_pages_and_floats(Path(tmp) / "p.pdf")[0][0].split("\n")]
+check("... such a page is read left column first", _got == ["Left"] * 10 + ["Right"] * 10, _got)
+
 # Run-in headings: a bold "Data sources." at the start of a line of
 # running text is split off as a heading; a bold "Table 2." is not
 def run_in(x, y, head, text):
@@ -1393,6 +1411,10 @@ try:
           texts(split_jumps(TextPage(0), _glued)) == ["searched for quali\ufffe", "Table 2 Studies"])
     _next = boxes("searched for quali\ufffe", 60, 100) + boxes("tative studies", 60, 88)
     check("... but not before the next line", len(split_jumps(TextPage(0), _next)) == 1)
+    for _below, _want in ((73, 2), (77, 1)):
+        _far = boxes("searched for quali\ufffe", 60, 100) + boxes("Table 2 Studies", 60, _below)
+        check(f"... text {100 - _below - 10} points below a line of 10 points: {_want} lines",
+              len(split_jumps(TextPage(0), _far)) == _want, texts(split_jumps(TextPage(0), _far)))
 finally:
     pdf_lines.char_angle = _angle
 _ln = Line(boxes("Study one", 60, 480, size=8.0, angle=270))
@@ -1919,6 +1941,11 @@ check("further names of the parts, when they are the whole heading",
           "Glossary", "Background and aims")]
       == ["methods"] * 4 + ["results"] + ["discussion"] * 3 + ["back_matter", "introduction"],
       [common_part(_name) for _name in ("Experimental procedures", "General discussion", "Glossary")])
+check("notes at the end and funding under other names are back matter",
+      [common_part(_name) for _name in ("Endnotes", "End notes 1", "Funding support", "Funding support and author disclosures")]
+      == ["back_matter"] * 4)
+check("... not a program or the text of a paper",
+      [common_part(_name) for _name in ("EndNote", "Funding support for halls")] == [None] * 2)
 check("... not as the start of another heading",
       [common_part(_name) for _name in ("Experimental groups of mice", "Glossary terms used by nurses",
                                         "Study limitations of earlier work")] == [None] * 3)
@@ -2998,9 +3025,11 @@ check("the type of an article is no heading on page 1", [none(x, 1) for x in _ty
 check("... but may be one later", [none(x) for x in _types] == [False] * 5)
 check("... and other titles on page 1 too", [none(x, 1) for x in ("Research questions", "Original reading", "Report on visits")] == [False] * 3)
 
-for _line in ("R = a + b", "Rate of reading = N / T", "X \u2264 Y", "\u2211 x (12)", "N (7)", "R visit (3)"):
+for _line in ("R = a + b", "Rate of reading = N / T", "X \u2264 Y", "\u2211 x (12)", "N (7)", "R visit (3)",
+              "Ab C(t)", "C(t) +", "Visits (t) \u2212", "2 + b"):
     check(f"a formula is no heading: {_line}", none(_line) is True)
-for _line in ("Adults (n = 40)", "Halls in towns (N = 1,250)", "Reading time = visits", "Visit halls (3)", "Visits (3) in winter"):
+for _line in ("Adults (n = 40)", "Halls in towns (N = 1,250)", "Reading time = visits", "Visit halls (3)", "Visits (3) in winter",
+              "Halls (UK)", "Aim (b)", "Visits + halls", "Ab C"):
     check(f"... but this may be one: {_line}", none(_line) is False)
 
 for _line in ("The visits to the hall (both early", "Visits to the hall,", "Visits to the hall and/", "Oaks, elms \u00b7", "Satisfied 12 40.5", "Stage 2 1.40 (1.10\u20131.80)",
@@ -3128,6 +3157,21 @@ _got = _levels(("Introduction", "large"), _line, _line, ("Halls of the past", "l
 check("... also in the middle of a page", _got == (_LARGE, False), _got)
 _got = _levels(*_paper(_runs + [("Halls", "large"), _line]))
 check("... under Methods, one word may be a label", _got == (_LARGE, False), _got)
+# ... a paper with chapters by topic between its Methods and its Conclusion
+_topics = [(f"{x} of the town", "large") for x in ("Halls", "Trees", "Books", "Paths")]
+_essay = lambda topics, end="Conclusion", first="Methods", more=(): _levels(  # noqa: E731
+    ("Introduction", "large"), _line, _line, (first, "large"), _line, _line,
+    *[x for t in topics for x in (t, _line, _line)], *more, (end, "large"), _line, _line)
+_got = [_essay(_topics[:3]), _essay(_topics[:2])]
+check("three headings we do not know between Methods and Conclusion are chapters", _got == [(_LARGE, False), None], _got)
+_got = [_essay(_topics, more=[("Our findings", "")]), _essay(_topics[:3] + [("Results", "large")]), _essay(_topics, end="Discussion")]
+check("... not in a paper with a heading for its results or its discussion", _got == [None] * 3, _got)
+_got = [_essay(_topics, end="Ethics and reading"), _essay(_topics, first="Background")]
+check("... nor without a conclusion (a protocol) or without methods", _got == [None] * 2, _got)
+_got = _essay(_topics, first="Sources and methods")
+check("... the methods may have another name", _got == (_LARGE, False), _got)
+_got = _essay([*_topics[:2], ("and of the villages", "large")])
+check("... the second line of a heading is not one more", _got is None, _got)
 
 
 def _run_ins(*names):

@@ -137,7 +137,11 @@ the corpus scripts write store such text as text, not as a formula.
   rows; a row label of six lines (`LABEL_LINES`) in 2% of the body
   cells; more than half of the columns without a heading, in a table of
   four columns or more with a header (`DOUBT_COLUMNS`); two or more
-  header rows that are half of the rows. reading_tagged
+  header rows that are half of the rows; two or more texts that go on in
+  the row below, in 5% of the body cells (`texts_going_on`: a text of more
+  than 12 characters without an end over one that starts with a small letter
+  or a closing sign, not in a column where most texts start with a small
+  letter, such as a list of terms). reading_tagged
   (yes / no) says whether the PDF calls itself tagged; it is no reason.
   Half of a
   paper's tables, two or more, are a reason ("doubtful tables"), under

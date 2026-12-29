@@ -96,6 +96,9 @@ for x in paper["tables"] + paper["figures"]:
   belongs to the caption, for example because the figure is on another page; it
   does not guess. `page` is then the page of the caption. A table without a caption has no
   `caption_bbox`.
+- The caption can be inside: where a journal draws a frame around a figure and
+  its caption, or sets the caption within the drawing, `bbox` contains
+  `caption_bbox`. For the picture alone, cut the caption's box away.
 - A box may be a little too large (a drawing in the file can reach further than
   what can be seen of it) or, in a figure of many panels, miss one. Leave a margin,
   and look at some of the pictures before you use them.

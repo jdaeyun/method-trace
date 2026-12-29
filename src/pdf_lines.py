@@ -471,7 +471,7 @@ def split_turns(textpage, chars):
 
 
 SIDEWAYS = (90, 270)   # the angles of text that runs up or down the page
-JUMP = 2.0    # text this many heights below a line-end hyphen is not its next line
+JUMP = 1.5    # text this many heights below a line-end hyphen is not its next line
 
 
 def split_jumps(textpage, chars):

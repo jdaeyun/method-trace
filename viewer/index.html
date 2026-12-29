@@ -711,7 +711,7 @@ async function showPdf(paper, ev) {
     // opened while the one before was being closed got an error or the other's answers.
     const port = script && new Worker(script);
     // isEvalSupported false: a font in a crafted PDF cannot run code (CVE-2024-4367)
-    const task = lib.getDocument({ data, isEvalSupported: false, ...(port && { worker: new lib.PDFWorker({ port }) }) });
+    const task = lib.getDocument({ data, ...(port && { worker: new lib.PDFWorker({ port }) }), isEvalSupported: false });
     pdf.close = () => Promise.race([task.destroy().catch(() => {}), new Promise((done) => setTimeout(done, 2000))])
       .then(() => port && port.terminate());
     const doc = await task.promise;

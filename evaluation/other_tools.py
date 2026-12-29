@@ -1,6 +1,6 @@
 """MethodTrace and other PDF readers against the XML of the same papers.
 
-    python evaluation/other_tools.py convert grobid|docling|text FOLDER OUT
+    python evaluation/other_tools.py convert grobid|docling|pymupdf4llm|text FOLDER OUT
     python evaluation/other_tools.py compare SAMPLE.csv XML_RUN NAME=RUN [NAME=RUN ...] --out FOLDER [--jobs 4]
 
 convert writes the output of another tool in the form of a batch run, so
@@ -8,6 +8,7 @@ that all are measured by the same code: OUT/sentences/PAPER.csv (part,
 is_heading, sentence: one row per paragraph) and OUT/tables.csv. FOLDER has
 - grobid: PAPER.xml, the TEI of processFulltextDocument;
 - docling: PAPER.json, DoclingDocument.export_to_dict();
+- pymupdf4llm: PAPER.json, pymupdf4llm.to_json();
 - text: PAPER.pdf, read here with pypdfium2 page by page: every character
   in the order of the file, no headings and no tables.
 The tool's own headings, paragraphs and cells are taken as they are. part is
@@ -49,7 +50,7 @@ references and tables_figures.
   together). And the shares are over the cells and tables of ALL numbered
   tables of the XML: a tool must not gain by missing a difficult table.
   cells_placed needs to know which cells are headings of a column; GROBID
-  does not say. Texts of cells are compared with their digits, but without
+  and PyMuPDF4LLM do not say. Texts of cells are compared with their digits, but without
   spaces and signs ("1.23" is "123");
 - cells_found_signs: cells_found with the decimal point, minus, plus-minus and
   the signs for less and more kept;
@@ -206,6 +207,26 @@ def docling(path):
     return rows, tables
 
 
+def pymupdf4llm(path):
+    """The same of PyMuPDF4LLM's JSON, box after box in its order."""
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    rows, tables = [], []
+    apart = {"caption", "footnote", "page-header", "page-footer", "picture"}
+    for page in doc["pages"]:
+        for box in page["boxes"]:
+            kind = box["boxclass"]
+            if box["table"]:
+                cells = [cell(r, c, text, page=page["page_number"])
+                         for r, row in enumerate(box["table"]["extract"], 1)
+                         for c, text in enumerate(row, 1) if (text or "").strip()]
+                rows.extend(("tables_figures", False, c["text"]) for c in cells)
+                tables.append(("", cells))
+                continue
+            text = " ".join("".join(span["text"] for span in line["spans"]) for line in box["textlines"] or [])
+            rows.append(("tables_figures" if kind in apart else "other", kind in ("title", "section-header"), text))
+    return rows, tables
+
+
 def plain(path):
     """The text of a PDF as pypdfium2 gives it, a row for each page."""
     import pypdfium2 as pdfium
@@ -217,7 +238,8 @@ def plain(path):
     return rows, []
 
 
-READERS = {"grobid": (grobid, "*.xml"), "docling": (docling, "*.json"), "text": (plain, "*.pdf")}
+READERS = {"grobid": (grobid, "*.xml"), "docling": (docling, "*.json"),
+           "pymupdf4llm": (pymupdf4llm, "*.json"), "text": (plain, "*.pdf")}
 
 
 def convert(kind, folder, out):

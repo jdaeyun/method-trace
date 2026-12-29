@@ -7,6 +7,10 @@ versions.
 
 ## Unreleased
 
+- docs/pdf_tools.md compares PyMuPDF4LLM 2.3 too, on the same 200 papers and with the same
+  measures. It was added after the results of the others were known; their values have not
+  changed. `evaluation/other_tools.py convert pymupdf4llm` reads its JSON. PyMuPDF4LLM is not
+  part of MethodTrace and nothing of it is used (AGPL). (December 2026)
 - PDF tables full of text, such as the tables of included studies or of findings in
   reviews of qualitative research, keep their rows better. Before, a row whose cells have
   different numbers of lines was often cut into several. Now lines nearer to each other than

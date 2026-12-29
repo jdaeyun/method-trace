@@ -24,7 +24,8 @@ by rules only (no machine learning):
 The rules were written by comparing the PDF and the XML of the same
 papers, and measured on others. All of them, with what was tried and left
 out: [architecture/pdf.md](architecture/pdf.md).
-How the result compares with GROBID and Docling, and when to use those:
+How the result compares with GROBID, Docling and PyMuPDF4LLM, and when to use
+those:
 [pdf_tools.md](pdf_tools.md).
 
 ## Known limits

@@ -1,5 +1,5 @@
-"""Tests for evaluation/other_tools.py with made-up output of GROBID and
-Docling and made-up runs."""
+"""Tests for evaluation/other_tools.py with made-up output of GROBID, Docling
+and PyMuPDF4LLM and made-up runs."""
 import contextlib
 import csv
 import io
@@ -120,6 +120,44 @@ with tempfile.TemporaryDirectory() as tmp:
     text, running, headings, _ = tools.read_text(tmp / "plain/sentences/P2.csv")
     check("text: every page, no headings", text == tools.letters(INTRO + METHODS) and all(running) and headings == {},
           (text, headings))
+
+
+# --- PyMuPDF4LLM -----------------------------------------------------------------------
+def part(kind, *lines, table=None):
+    """A box of its JSON; a line is the texts of its spans."""
+    return dict(boxclass=kind, table=table and dict(extract=table),
+                textlines=[dict(spans=[dict(text=t) for t in line]) for line in lines] or None)
+
+
+PAGES = dict(pages=[
+    dict(page_number=1, boxes=[part("page-header", ["Town news"]), part("title", ["Reading in ", "winter"]),
+                               part("section-header", ["1. Introduction"]),
+                               part("text", ["Little is known ", "about towns"], ["and their books."])]),
+    dict(page_number=2, boxes=[part("caption", ["Table 1. Books"]),
+                               part("table", table=[["Town", "Books"], ["North", None], ["South\nend", "12"]]),
+                               part("list-item", ["one room"]), part("picture"), part("page-footer", ["2"])])])
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "in").mkdir()
+    (tmp / "in/P1.json").write_text(json.dumps(PAGES), encoding="utf-8")
+    rows, tables = tools.pymupdf4llm(tmp / "in/P1.json")
+    check("pymupdf4llm: titles are headings; captions, page headers and footers are apart",
+          rows == [("tables_figures", False, "Town news"), ("other", True, "Reading in winter"),
+                   ("other", True, "1. Introduction"), ("other", False, "Little is known about towns and their books."),
+                   ("tables_figures", False, "Table 1. Books"), ("tables_figures", False, "Town"),
+                   ("tables_figures", False, "Books"), ("tables_figures", False, "North"),
+                   ("tables_figures", False, "South end"), ("tables_figures", False, "12"),
+                   ("other", False, "one room"), ("tables_figures", False, ""), ("tables_figures", False, "2")], rows)
+    check("pymupdf4llm: cells by row and column, lines of one joined, none for an empty one, no heading cells",
+          [(c["row"], c["col"], c["text"], c["role"], c["page"]) for c in tables[0][1]]
+          == [(1, 1, "Town", "body", 2), (1, 2, "Books", "body", 2), (2, 1, "North", "body", 2),
+              (3, 1, "South end", "body", 2), (3, 2, "12", "body", 2)] and len(tables) == 1, tables)
+    tools.convert("pymupdf4llm", tmp / "in", tmp / "run")
+    with open(tmp / "run/tables.csv", encoding="utf-8-sig", newline="") as f:
+        check("convert pymupdf4llm: its cells in the form of a batch run",
+              [(c["paper_id"], c["table"], c["row"], c["col"]) for c in csv.DictReader(f)]
+              == [("P1", "no. 1", r, c) for r, c in (("1", "1"), ("1", "2"), ("2", "1"), ("3", "1"), ("3", "2"))])
 
 # --- the measures ----------------------------------------------------------------------
 check("letters alone are compared", tools.letters("SpO 2 (95%), x\u00b2: \ufb01ne-") == "spoxfine")

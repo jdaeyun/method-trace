@@ -2890,7 +2890,7 @@ _rows = read(page(("Introduction", 12, "bold"), _text, (["The keepers were asked
 _got = [r["part"] for r in _rows if "after the fair" in r["sentence"]]
 check("... but not running text that goes on after the page of the figure", _got == ["introduction"], _got)
 
-_columns = page(("Introduction", 12, "bold")) + [("text", x, 730 - 14 * i, 8, t) for x, column in (
+_columns = page(("Introduction", 12, "bold")) + [("text", x, 730 - 11 * i, 8, t) for x, column in (
     (312, RIGHT[:2] + ["The keepers were asked about the visitors who"]), (72, LEFT[:2] + ["Left three: then it ends."])) for i, t in enumerate(column)]
 with tempfile.TemporaryDirectory() as tmp:
     make_layout_pdf(Path(tmp) / "p.pdf", [_columns, _legend_pages[0], page((["came to the library after the fair in the"], 10), _text)])

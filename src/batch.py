@@ -94,6 +94,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .pdf_quality import READING_COLUMNS, reading_row, table_error_note
     from .paths import items_label
     from .pdf_text import file_sha256
+    from .profile_options import reads_only_methods
     from .run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,
                       table_csv_rows)
     from .supplements import search_supplements, supplement_folder, write_supplement_hits
@@ -109,6 +110,7 @@ else:                           # run as a script: python src/batch.py
     from pdf_quality import READING_COLUMNS, reading_row, table_error_note  # noqa: E402
     from paths import items_label  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
+    from profile_options import reads_only_methods  # noqa: E402
     from run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,  # noqa: E402
                      table_csv_rows)
     from supplements import (search_supplements, supplement_folder,  # noqa: E402
@@ -122,8 +124,6 @@ PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
                  "methods_words", "hits", "error", "all_parts", "tool_version",
                  "profile_version", "items_version", "items_file", "file_sha256",
                  "supplement_files", "supplement_sentences", "supplement_not_read"] + READING_COLUMNS
-# parts whose reading makes a profile read more than the Methods
-READ_WHOLE = {"abstract", "introduction", "results", "discussion", "back_matter"}
 NOTES_COLUMNS = ["paper_id", "file", "input_type", "error"] + READING_COLUMNS
 ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "hit_rows", "evidence",
                 "in_supplement", "supplement_evidence",
@@ -600,16 +600,12 @@ def main(argv=None):
     errors = sum(bool(r["error"]) for r in paper_rows)
     no_methods = sum(r["methods_found"] == "no" and not r["error"] for r in paper_rows)
     noted = sum(r["reading"] == "note" and not r["error"] for r in paper_rows)
-    # a profile that reads the Methods (and not the rest of the paper)
-    # gets its hits only from the text before the first heading when no
-    # Methods heading is found; for one that reads the whole paper the
-    # count is for information only
-    include = set(load_profile(resolve_profile(args.profile)).get("include_parts") or [])
-    methods_only = "methods" in include and not include & READ_WHOLE
+    # (for a profile that reads the whole paper the count is for information only)
+    methods_only = reads_only_methods(load_profile(resolve_profile(args.profile)))
     print(f"{len(paper_rows)} papers, {errors} not read, {no_methods} without a Methods "
           + ("part (check these: their hits come only from the part before the first "
              "heading), " if methods_only else "heading, ")
-          + f"{noted} PDFs with a note on their reading (reading_notes.csv). "
+          + f"{noted} papers with a note on their reading (reading_notes.csv). "
           + (f"{sum(r['supplement_not_read'] != 'no supplement folder' for r in paper_rows)} "
              f"papers with a supplement folder. " if args.supplements else "")
           + f"Output in {args.out}.")

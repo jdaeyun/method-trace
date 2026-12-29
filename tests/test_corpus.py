@@ -428,6 +428,10 @@ download = lambda: fetch_xml.download("https://example.org")  # noqa: E731
 check("fetch_xml: a download that was cut off is tried again", answers(download, cut, b"abc") == (("saved", b"abc"), [1], 0))
 check("fetch_xml: a 404 is asked once more", answers(download, refused(404), refused(404), b"") ==
       (("not_available", None), [1], 1))
+check("fetch_xml: a 404 after another error is asked once more too",
+      answers(download, refused(429), refused(404), b"abc") == (("saved", b"abc"), [1, 2], 0))
+check("fetch_xml: two answers that there is no text are enough", answers(download, refused(500), refused(429), refused(404), b"") ==
+      (("not_available", None), [1, 2], 1))
 check("fetch_xml: the last error is named", answers(download, *[refused(503)] * 4)[0] == ("error 503", None))
 got, _, _ = answers(lambda: fetch_xml.get_json("https://example.org"), cut, cut, cut, cut)
 check("fetch_xml: a search that fails ends with a message", "Europe PMC search failed" in str(got), got)
@@ -449,6 +453,21 @@ with tempfile.TemporaryDirectory() as d:
         said = read_stage1(Path(d) / "s.xlsx")
     except SystemExit as error:
         said = str(error)
+    book.active["A2"] = " pmc5 "
+    book.save(Path(d) / "s.xlsx")
+    _ids = [r["pmcid"] for r in read_stage1(Path(d) / "s.xlsx")]
+    # stage 1: the XML of a paper is found by its id, whatever its case, and never outside the folder
+    import make_screening  # noqa: E402
+    (Path(d) / "xml").mkdir()
+    for _name in ("xml/PMC7.xml", "PMC8.xml"):
+        (Path(d) / _name).write_text("<article><body><sec><title>Methods</title><p>The oaks were counted.</p></sec></body></article>",
+                                     encoding="utf-8")
+    (Path(d) / "sample.csv").write_text("pmcid,title\npmc7,A\n../PMC8,B\n,C\n", encoding="utf-8")
+    make_screening.main([str(Path(d) / "sample.csv"), str(Path(d) / "xml"), str(Path(d) / "out.xlsx")])
+    _sheet = list(load_workbook(Path(d) / "out.xlsx")["Screening"].iter_rows(values_only=True))
+    _full = [r[_sheet[0].index("full_text")] for r in _sheet[1:]]
+check("full-text screening: ids in capitals, as the files are named", _ids == ["PMC5"], _ids)
+check("screening: full text by the PMC id only", _full == ["yes", "no", "no"], _full)
 check("full-text screening: an id that would leave the folder is refused", "not a PMC id: '../PMC5'" in said, said)
 no_front = b"<article xml:lang='en' article-type='x'><body><journal-title>Cited</journal-title></body></article>"
 got = draw_years.check(dict(xml=no_front, pdf_key="a.pdf"), {})

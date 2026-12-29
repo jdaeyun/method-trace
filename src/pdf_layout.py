@@ -295,9 +295,9 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             if body and use_artifacts:
                 kept = drop_artifacts(kept, body)
             kept = drop_margin_notes(kept, body) if body else kept
-            text_end = next((ln.text for ln in reversed(kept) if not repeated(ln.text)), text_end)
             if reading_order:
                 kept = xy_order(kept)
+            text_end = next((ln.text for ln in reversed(kept) if not repeated(ln.text)), text_end)
             texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))
             page_styles = [dict(line_style(ln, body, font), run_in=ln.run_in_head,
                                 rest=ln.run_in_rest, sideways=ln.angle in SIDEWAYS,

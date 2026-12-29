@@ -4184,5 +4184,62 @@ _group_case("... and the word alone is no mark of such a level", [("Visits", 0, 
 _got = _xml_groups("<tr><td>Sex</td><td>83</td></tr><tr><td>&#8195;Male</td><td>42</td></tr><tr><td>Age</td><td>35</td></tr>")
 check("one wide space is an indent in XML", _got == _want_groups, _got)
 
+# Headings and rows of a table that rules one after the other change (review 22)
+_got = _unnamed((182, 198, 2, 1, 1), (242, 262, 4, 1, 1))
+check("a column without a name goes to one heading only", _got == [(2, 2), (4, 1)], _got)
+_both = [at(230, 270, "Soil depth"), at(210, 230, "Loam", y=684), at(270, 290, "Clay", y=684)]
+_got = widest_on_rule(_both[:1], [_both[1:]], _COLS, dict(zip(map(id, _both), [(3, 1), (3, 1), (4, 1)])), ((697, 1.0, 50, 410),), 8.0)
+check("a heading over a rule may stand over the columns of names under it in its own row", list(_got.values()) == [(3, 2)], _got)
+
+
+def _centre(x, text, y):
+    return piece(text, x - 2 * len(text), y)
+
+
+_joined = [piece("Hall", 50, 720)] + [_centre(x, text, y) for x, y, text in (
+    (160, 720, "Tea"), (280, 720, "Milk"), (160, 708, "(n = 4)"), (280, 708, "(n = 5)"),
+    (160, 690, "Cups"), (250, 690, "Jugs"), (340, 690, "Pots"), (400, 690, "Pans"))]
+for _k in range(5):
+    _joined += [piece(f"Place {_k}", 50, 670 - 14 * _k)] + [_centre(x, f"{_k}.{x // 60}", 670 - 14 * _k) for x in (160, 220, 280, 340, 400)]
+_got = [(c["row"], c["col"], c["col_span"], c["text"]) for c in build(_joined, rules=[(684, 1.0)]) if c["role"] == "header"]
+check("a heading between two columns stands over both, also under two rows of headings that were joined",
+      (1, 2, 1, "Tea (n = 4)") in _got and (2, 3, 2, "Jugs") in _got and (2, 2, 1, "Cups") in _got, _got)
+
+for _value in ("-0.4", "\u2212 3.1", "\u2013", ".05"):
+    _got = _placed(lines_as_rows, *_TREES, [(540, "Fir", "small", "18"), (520, "Yew", None, _value)])
+    check(f"a line with the value {_value} is a row of its own", _got[3:] == [["Fir", "small", "18"], ["Yew", _value]], _got)
+_got = _placed(lines_as_rows, *_TREES, [(540, "Fir", "small", "18"), (520, "Yew", "- by the lake", None)])
+check("... not a dash before words", _got[3:] == [["Fir", "small", "18", "Yew", "- by the lake"]], _got)
+
+from table_rows import rows_left  # noqa: E402
+_r = [[piece(f"{c}{k}", 50 + 100 * c, 700 - 10 * k) for c in range(2)] for k in range(5)]
+_tall = {id(_r[0][0]): 3, id(_r[3][0]): 2, id(_r[4][1]): 1}
+_got = lambda after: list(rows_left(_tall, _r, after).values())  # noqa: E731
+check("a cell over three rows stands over three when nothing is joined", _got(_r) == [3, 2, 1], _got(_r))
+_after = [_r[0], _r[1] + _r[2], _r[3], _r[4]]
+check("... over two when two of them become one row", _got(_after) == [2, 2, 1], _got(_after))
+_after = [_r[0], _r[1], _r[2], _r[3] + _r[4]]
+check("... and the others as before", _got(_after) == [3, 1, 1], _got(_after))
+_after = [_r[0], _r[1], _r[2] + _r[3], _r[4]]
+check("... to the end of the row that its last row is in", _got(_after) == [3, 2, 1], _got(_after))
+_tall = {id(_r[3][0]): 9}
+check("... at most to the end of the table", _got(_r) == [2], _got(_r))
+# ... in a whole table: names in the middle of blocks between rules, and two rows that the last rules join
+from unittest import mock  # noqa: E402
+import table_rows  # noqa: E402
+_blocks = [piece(text, x, 700) for text, x in zip(("Hall", "Drink", "Cups"), (50, 200, 300))]
+_lines_drawn = [(696, 1.0, 50, 330)]
+for _k in range(9):
+    _blocks += [piece(f"Drink {_k}", 200, 684 - 14 * _k), piece(f"{_k}.5", 300, 684 - 14 * _k)]
+    _lines_drawn.append((680 - 14 * _k, *((1.0, 50, 330) if _k % 3 == 2 else (0.5, 200, 330))))
+    if _k % 3 == 1:
+        _blocks.append(piece(f"Hall {_k // 3 + 1}", 50, 684 - 14 * _k))
+_labels = lambda cells: {c["text"]: c["row_label"] for c in cells if c["role"] == "body" and c["col"] == 2}  # noqa: E731
+_got = _labels(build(_blocks, rules=_lines_drawn))
+check("a name in the middle of a block is the label of its rows", list(_got.values()) == ["Hall 1"] * 3 + ["Hall 2"] * 3 + ["Hall 3"] * 3, _got)
+with mock.patch.object(table_rows, "rows_that_go_on", lambda rows, cols, size: rows[:4] + [rows[4] + rows[5]] + rows[6:]):
+    _got = [(c["text"], c["row_span"]) for c in build(_blocks, rules=_lines_drawn) if c["role"] == "body" and c["col"] == 1]
+check("... and stands over the rows that are left when two of them became one", _got == [("Hall 1", 3), ("Hall 2", 2), ("Hall 3", 3)], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

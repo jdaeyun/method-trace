@@ -38,9 +38,9 @@ FINISHED = re.compile(r"[.!?][\"')\]’”]*" + SUPERSCRIPT + r"$")
 # lines: not a heading (is_heading)
 AWARD = re.compile(r"\b[A-Z][A-Z\d]{0,4}\d{5,}\b|\b\d{7,}\b|\backnowledges?\b")
 
-# A first word that is written so everywhere ("mTOR", "dsDNA"), in a line
+# A first word that is written so everywhere ("mTOR", "circRNA"), in a line
 # of three words or more (not a formula or a unit)
-NAME_START = re.compile(r"[a-z]{1,3}[A-Z][\w-]*\s")
+NAME_START = re.compile(r"[a-z]{1,4}[A-Z][\w-]*\s")
 
 
 def small_start(line):

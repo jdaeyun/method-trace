@@ -127,6 +127,7 @@ table.values mark { background: var(--mark); color: inherit; border-radius: 3px;
 const state = { data: null, view: "paper", paper: 0, item: 0, strict: false, show: "all",
                 query: "", checks: {}, key: "" };
 const $ = (id) => document.getElementById(id);
+const NO_FILE = $("meta").textContent;
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -159,7 +160,7 @@ function loadText(text, name) {
   {
     let data;
     try { data = JSON.parse(text); } catch (err) { return fail("This file is not JSON."); }
-    if (data.format !== "methodtrace-review") return fail("This JSON was not written by methodtrace export.");
+    if (!data || data.format !== "methodtrace-review") return fail("This JSON was not written by methodtrace export.");
     // schema 1: no values, no table / row / col; 2: both
     if (![1, 2, 3].includes(data.schema_version)) return fail(data.schema_version > 3 ?
       "This file is from a newer MethodTrace (schema " + data.schema_version + "). Update the viewer." :
@@ -181,13 +182,20 @@ function loadText(text, name) {
 }
 // everything the page reads without asking: items, versions, and evidence that is there
 function complete(data) {
-  if (!Array.isArray(data.items) || !data.versions) return false;
+  if (!Array.isArray(data.items) || !data.items.length || !data.versions) return false;
   const ids = new Set(data.items.map((i) => i && Array.isArray(i.modes) ? i.id : undefined));
   const known = (p, list) => Array.isArray(list) && list.every((k) => p.evidence[k]);
   return !ids.has(undefined) && data.papers.every((p) => p && Array.isArray(p.evidence) && Array.isArray(p.results) &&
     p.results.every((r) => r && ids.has(r.item_id) && known(p, r.evidence) && known(p, r.negated_evidence)));
 }
-function fail(msg) { $("content").replaceChildren(el("p", { class: "empty" }, msg)); }
+// the page is as at the start: nothing of a file opened before stays
+function fail(msg) {
+  state.data = null;
+  $("side").replaceChildren();
+  $("export").disabled = true;
+  $("meta").textContent = NO_FILE;
+  $("content").replaceChildren(el("p", { class: "empty" }, msg));
+}
 
 // ---------- checks ----------
 // a check agrees or not with one result: strict results of tool items have

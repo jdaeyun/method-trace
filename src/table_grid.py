@@ -124,10 +124,11 @@ def build(pieces, rules=(), under=(), fills=(), cols=None, sides=()):
         spans = (_heading_spans(split, r, cols, cores, drawn, size) if is_header
                  else {id(p): _span(p, cols) for p in row})
         cells += _row_cells(r, row, is_header, spans, tall, size, cols[0][0])
-    cells = joined_headings(cells, [(max(p["top"] for p in row), min(p["bottom"] for p in row))
+    cells, now = joined_headings(cells, [(max(p["top"] for p in row), min(p["bottom"] for p in row))
                                     for head, row in split if head], drawn.under_header, size)
     spans_to_next(cells, len(cols))
-    over_unnamed(cells, split, cols, cores, size)
+    heads = [(True, [p for k, (_, row) in zip(now, split) if k == r for p in row]) for r in sorted(set(now))]
+    over_unnamed(cells, heads, cols, cores, size)
     interval_columns(cells, len(cols))
     last_row = max(c["row"] for c in cells)
     for k, text in enumerate([p["text"] for p in taken + notes] + list(under), 1):
@@ -254,6 +255,7 @@ def over_unnamed(cells, split, cols, cores, size):
         near, _, j, k = min((off(j, k), j - k, j, k) for j in range(a, first + 1) for k in range(last, b + 1))
         if near <= CORE_OFF and own > max(CORE_OFF, 2 * near):
             c["col"], c["col_span"] = j, k - j + 1
+            bare -= set(range(j, k + 1))
 
 
 def spans_to_next(cells, n):

@@ -69,7 +69,7 @@ PLUS_MINUS = re.compile(r"\u00b1$|^\W?\s?[\d.]+$")
 
 # A word with a capital, not an abbreviation: a new label
 CAPITAL = re.compile(r"[A-Z](?![A-Z])")
-STARTS = re.compile(r"[A-Z\d<>\u2264\u2265+]")      # the start of a label or a value
+STARTS = re.compile(r"[A-Z\d<>\u2264\u2265+]|[-\u2212\u2013\u2014](?:\s?[\d.]|$)|\.\d")      # the start of a label or a value
 FEW_COLUMNS = 4      # columns of a table whose rows may hold several full lines of text
 LABEL_ROOM = 0.5     # letter heights that are left beside a word that had room on a line
 OPEN_NUMBER = re.compile(rf"(?:^|\s){_NUMBER}{_MARKS}\s?(?:\u00b1|[(\[]\s?(?:95\s?%\s?CI[:,]?\s?)?(?:{_NUMBER}(?:{_TO})?)?)$")
@@ -1211,6 +1211,19 @@ def open_brackets(rows, cols, size):
     return rows
 
 
+def rows_left(tall, before, after):
+    """tall (the rows that a cell stands over, by the id of its pieces),
+    once rows of the table (before) were put together (after)."""
+    at = {id(p): k for k, row in enumerate(after) for p in row}
+    out = {}
+    for k, row in enumerate(before):
+        for p in row:
+            if id(p) in tall:
+                last = before[min(k + tall[id(p)], len(before)) - 1]
+                out[id(p)] = max(at[id(q)] for q in last) - at[id(p)] + 1
+    return out
+
+
 def _body_rows(body, cols, drawn, size):
     """(rows, tall): the body rows with the lines of a row put together and
     rows of their own cut apart, one rule after the other; tall: the rows
@@ -1230,4 +1243,5 @@ def _body_rows(body, cols, drawn, size):
     body = short_labels(full_lines(body, cols, size), cols, size)
     if not tall:
         body = lines_as_rows(body, cols, size)
-    return open_brackets(rows_that_go_on(body, cols, size), cols, size), tall
+    whole = open_brackets(rows_that_go_on(body, cols, size), cols, size)
+    return whole, rows_left(tall, body, whole)

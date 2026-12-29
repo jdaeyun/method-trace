@@ -1776,6 +1776,8 @@ def small_heads(*heads):
 check("a heading may start with a name such as mTOR",
       small_heads("mTOR use in the two towns", "dsDNA of the old letters") == ["mTOR use in the two towns", "dsDNA of the old letters"],
       small_heads("mTOR use in the two towns", "dsDNA of the old letters"))
+check("... or a name with four small letters", small_heads("circRNA of the old letters") == ["circRNA of the old letters"],
+      small_heads("circRNA of the old letters"))
 check("... not with a formula, a unit or a small word",
       small_heads("yE x dE + uOAR", "mL/mg of water in the town", "of the people in the town") == [],
       small_heads("yE x dE + uOAR", "mL/mg of water in the town", "of the people in the town"))
@@ -2887,6 +2889,15 @@ _rows = read(page(("Introduction", 12, "bold"), _text, (["The keepers were asked
              page((["came to the library after the fair in the"], 10), _text))
 _got = [r["part"] for r in _rows if "after the fair" in r["sentence"]]
 check("... but not running text that goes on after the page of the figure", _got == ["introduction"], _got)
+
+_columns = page(("Introduction", 12, "bold")) + [("text", x, 730 - 11 * i, 8, t) for x, column in (
+    (312, RIGHT[:2] + ["The keepers were asked about the visitors who"]), (72, LEFT[:2] + ["Left three: then it ends."])) for i, t in enumerate(column)]
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "p.pdf", [_columns, _legend_pages[0], page((["came to the library after the fair in the"], 10), _text)])
+    _rows = extract_sentences(Path(tmp) / "p.pdf", pdf_reading={"reading_order": True})
+_got = [r["part"] for r in _rows if "after the fair" in r["sentence"]]
+check("... where the end of the text is that of the reading order (the last column, not the last line of the file)",
+      _got == ["introduction"], _got)
 
 # small letters around a drawing of 200 x 100 points
 _drawing = [("rect", 100, 560, 200, 100)] + page(("Figure 1. Guests of the library", 8), y=520) + page((BODY, 10), y=480)

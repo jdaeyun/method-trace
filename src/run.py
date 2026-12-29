@@ -27,6 +27,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.run
     from .paths import DEFAULT_ITEMS, PROFILE_FOLDERS, bundled_items, bundled_profiles, resolve_items
     from .judge import match_problems
     from .pdf_text import file_sha256
+    from .profile_options import reads_only_methods
     from .values import extract_values, write_values
     from .version import __version__
     from .xml_text import extract_sentences_xml
@@ -42,6 +43,7 @@ else:                           # run as a script: python src/run.py
                        resolve_items)
     from judge import match_problems  # noqa: E402
     from pdf_text import file_sha256  # noqa: E402
+    from profile_options import reads_only_methods  # noqa: E402
     from values import extract_values, write_values  # noqa: E402
     from version import __version__  # noqa: E402
     from xml_text import extract_sentences_xml  # noqa: E402
@@ -227,9 +229,12 @@ def main(argv=None):
               "an XML file may have no body text.")
     elif not args.all_parts and not any(x["part"] == "methods" for x in items):
         # In a PDF the title page is always "unknown", so test for methods
-        print("Warning: no Methods part found (check the part column with "
-              "--sentences, or use --all-parts). Only hits before the first "
-              "heading (part unknown) were kept.")
+        if reads_only_methods(load_profile(resolve_profile(args.profile))):
+            print("Warning: no Methods part found (check the part column with "
+                  "--sentences, or use --all-parts). Only hits before the first "
+                  "heading (part unknown) were kept.")
+        else:
+            print("Note: no Methods part found. The other parts the profile reads were searched.")
 
 
 if __name__ == "__main__":

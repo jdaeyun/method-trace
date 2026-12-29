@@ -180,10 +180,11 @@ def joined_headings(cells, at, rules, size):
     above it joined to them ("(n = 45)" under "Control"): all cells of
     both rows are in single columns, at least half of those under a
     heading start like the rest of one, the lines are near and no rule
-    lies between them. at: the top and the bottom of each header row."""
+    lies between them. at: the top and the bottom of each header row.
+    Second, the row number that each header row has now."""
     n = max((c["row"] for c in cells if c["role"] == "header"), default=0)
     if n < 2:
-        return cells
+        return cells, list(range(1, n + 1))
     rows = {r: {c["col"]: c for c in cells if c["row"] == r} for r in range(1, n + 1)}
     single = {r: all(c["col_span"] == 1 for c in cells if c["row"] == r) for r in rows}
     into, gone = {}, set()
@@ -208,7 +209,7 @@ def joined_headings(cells, at, rules, size):
     out = [c for c in cells if id(c) not in gone]
     for c in out:
         c["row"] = number[c["row"]]
-    return sorted(out, key=lambda c: (c["row"], c["col"]))
+    return sorted(out, key=lambda c: (c["row"], c["col"])), [number[into.get(r, r)] for r in range(1, n + 1)]
 
 
 def numbered(row, cols):
@@ -670,7 +671,7 @@ def widest_on_rule(line, below, cols, now, rules, size):
     headings under the rule ("Soil depth" over "0-10 | 10-20 | 20-30"),
     when a heading stands in the middle of more columns than it has so
     far: the most columns next to it that have a heading under the rule
-    and none over it. Not one at the left edge of its own column. below:
+    and none of this line over it. Not one at the left edge of its own column. below:
     the lines of the header under this one; now: {id(heading): (first
     column, number of columns)} so far; rules: (y, share, left, right)."""
     if not below:
@@ -685,7 +686,8 @@ def widest_on_rule(line, below, cols, now, rules, size):
                 or not any(len(r) > 3 and low <= r[0] <= high and r[2] <= cols[0][1] and p["right"] <= r[3]
                            for r in rules)):
             continue
-        spans = {**now, **found}
+        # the headings beside it (now has the lines under this one too)
+        spans = {id(q): found.get(id(q), now[id(q)]) for q in line}
         free = named - {1} - {k for q, (a, n) in spans.items() if q != id(p) for k in range(a, a + n)}
         a = b = col
         while a - 1 in free:

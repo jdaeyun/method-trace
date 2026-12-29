@@ -192,7 +192,7 @@ def hit_row(paper, i, profile, sec, **fields):
     row.update(context_before=" ".join(sentences[max(0, i - 2):i]),
                sentence=sentences[i],
                context_after=" ".join(sentences[i + 1:i + 3]),
-               tool_version=__version__, profile_version=profile["version"], **fields)
+               tool_version=__version__, profile_version=profile.get("version", ""), **fields)
     return row
 
 

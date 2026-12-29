@@ -442,13 +442,16 @@ def tool_lines(profile, notes):
 
 
 def other_dimensions(profile, notes, items):
-    """Dimensions whose items are judged all together (no item names)."""
+    """Dimensions whose items are judged all together (no item names). The
+    tools have a chapter of their own (tool_lines)."""
     whole = []
     for i in items:
         match = i.get("match") or {}
-        if (match and not match.get("item") and not match.get("use")
+        if (match and not match.get("item") and not match.get("use") and match.get("dimension") != "tools"
                 and i.get("status") != "retired" and match.get("dimension") not in whole):
             whole.append(match.get("dimension"))
+    if not whole:
+        return []
     out = ["## Other dimensions", ""]
     for dimension in whole:
         out += [f"### {code(dimension)}", ""]
@@ -499,11 +502,12 @@ def cited_floats_text(profile):
 def rulebook(profile_path, items_path=None):
     """The rule book of a profile with its items file (the one given, else
     the one the profile names; see run.choose_items)."""
+    # load_profile first: it says what is wrong with a file that cannot be used
+    items_path = choose_items(items_path, load_profile(profile_path),
+                              f"the profile {Path(profile_path).stem}")
     text = Path(profile_path).read_text(encoding="utf-8")
     profile = yaml.safe_load(text)
     notes = profile_notes(text)
-    items_path = choose_items(items_path, load_profile(profile_path),
-                              f"the profile {Path(profile_path).stem}")
     with open(items_path, encoding="utf-8") as f:
         items_file = yaml.safe_load(f)
     items = items_file["items"]

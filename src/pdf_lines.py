@@ -167,7 +167,7 @@ def hidden_chars(page, chars):
         return set()        # most pages: what is drawn need not be known
     drawn = []
     mode, stroke, width = ctypes.c_int(), ctypes.c_int(), ctypes.c_float()
-    left, bottom, right, top = box = [ctypes.c_float() for _ in range(4)]
+    left, bottom, right, top = [ctypes.c_float() for _ in range(4)]
     forms = [(raw.FPDFPage_CountObjects(page.raw), raw.FPDFPage_GetObject, page.raw, ())]
     while forms:
         count, get, holder, matrices = forms.pop()

@@ -907,6 +907,7 @@ _up = [upright(ln) for ln in _lines]
 check("a sideways table is found by its place under the caption",
       sideways_block(_lines, _up, 3, {3}, lambda t: False) == [0, 1, 2],
       sideways_block(_lines, _up, 3, {3}, lambda t: False))
+
 check("words that a table goes on are no cell", [bool(CONTINUES.fullmatch(t)) for t in (
     "(Continued)", "(Continues)", "(Continued to the next page)", "Continued care of the old at home")]
     == [True, True, True, False])
@@ -4186,6 +4187,10 @@ check("a row that takes the label above takes its group too", _got == [("Male", 
 _got = [c["row_group"] for c in label_cells([cell(1, 1, "Item", "header"), cell(1, 2, "Rate", "header"), cell(2, 1, "Sex"), cell(3, 1, "Male"),
                                              cell(3, 2, "42"), cell(4, 1, "A note", "note")])]
 check("cells of the header and notes have no group", _got == ["", "", "", "Sex", "Sex", ""], _got)
+_made = label_cells([dict(cell(1, 1, "Age"), row_span=2), cell(1, 2, ""), cell(2, 2, "41"), cell(3, 1, "Sex"), cell(3, 2, "42")])
+_got = [(c["row_label"], c["row_group"]) for c in _made if c["col"] == 2 and c["text"]]
+check("a label over two rows with a value in the second one only is no title of the rows below",
+      _got == [("Age", ""), ("Sex", "")], _got)
 check("no body rows: no groups", row_groups([cell(1, 1, "Item", "header")]) == {})
 
 _pieces = [piece("Item", 50, 700), piece("Rate", 150, 700)]
@@ -4462,6 +4467,8 @@ for _angle in (270, 90):
     check("... are the headings of the columns under them", _got == {"01": _want[150], "12": _want[200], "33": _want[250]}, _got)
 _got = [upended_headings(lines, 0) for lines in (_set_up[:2] + _towns_rows, _set_up + _towns_rows[:4])]
 check("... not two alone, nor over one row", _got == [[], []], _got)
+_got = [p["text"] for p in upended_headings(_set_up[:3] + [_upright("Elms", 200, _foot, _angle)] + _towns_rows, 0)]
+check("... one drawn twice in the same place is there once", _got == ["Oaks in all", "Elms", "Old"], _got)
 _low = [_upright(text, x, 600, 270) for text, x in (("Oaks", 150), ("Elms", 200), ("Firs", 250))]
 check("... nor beside the rows", upended_headings(_low + _towns_rows, 0) == [], upended_headings(_low + _towns_rows, 0))
 _long = [_upright(text, x + 9 * k, 700) for x in (150, 200, 250) for k, text in enumerate(("Trees", "of the", "town"))]
@@ -4487,9 +4494,30 @@ check("... not with a caption on it", sideways_page(_named, [upright(ln) for ln 
 check("... nor when most lines run across the page", sideways_page(_side[7:] + _towns_rows, [upright(ln) for ln in _side[7:] + _towns_rows], set(), _no) == [])
 check("a page is turned when more than half of its lines are", [turned_page(p) for p in (_side, _side[8:], _towns_rows)] == [True, False, False])
 
+
+class _Finder(pdf_tables.FloatFinder):
+    """A page with a table turned sideways, the caption last. The grid of
+    its own rows is good or not; the lines of small print below are always one."""
+    def __init__(self, good):
+        cells = [cell(r, c, "5") for r in (1, 2, 3) for c in (1, 2)]
+        super().__init__(SimpleNamespace(lines=_page_lines, grid=lambda rows, side: cells if good else [],
+                                         block_grid=lambda rows: cells if rows else []), 10.0, _no, _no, False)
+        self.taken = {0, 3}
+
+
+_page_lines = [_upright(text, x, 60) for text, x in (("Town Homes", 80), ("Alpha 12", 92), ("Beta 14", 104), ("Table 2. Homes", 60))]
+_got = []
+with mock.patch.object(pdf_tables, "small_block", lambda *args, **kw: [2]):
+    for _good in (True, False):
+        _found = _Finder(_good).find_grid(dict(at=3, bottom=60, top=68, left=60, right=68, label="Table 2. Homes", lines=[]), _page_lines[:1])
+        _got.append([ln.text for ln in _found[0]])
+check("a table turned sideways with more lines beside it than it has gets those, not small print lower on the page",
+      _got == [["Town Homes", "Alpha 12", "Beta 14"], ["Town Homes", "Beta 14"]], _got)
+
 check("words at the end of a table that goes on", [bool(GOES_ON.fullmatch(t)) for t in (
     "(Table 1 continues on next page)", "Table 2 continued on the following page", "Table 1 continues on page 5", "(continues on next page)")]
     == [True, True, False, False])
+check("... also of a table of the online part, with two spaces", bool(GOES_ON.fullmatch("(eTable  1 continues on next page)")))
 check("... and at the start of its next part", [bool(CONTINUES.fullmatch(t)) for t in ("Table 2 continued", "(Table 2 continues)", "(continued)")]
       == [True, True, True])
 _part = [dict(kind="table", page=n, label=label, caption=caption, lines=lines) for n, label, caption, lines in (
@@ -4501,6 +4529,12 @@ check("a part without a caption that says which table goes on has the name of th
 _part[0].update(label="Table (no caption, page 4)", caption="", lines=["Ayton 11", "(Table 3 continues on next page)"])
 name_parts(_part)
 check("... not of another one", _part[0]["label"] == "Table (no caption, page 4)", _part)
+_part[0].update(lines=["Ayton 11", "(eTable  1 continues on next page)"])
+name_parts(_part)
+check("... Table 1 is not eTable 1", _part[0]["label"] == "Table (no caption, page 4)", _part)
+_part[2].update(label="eTable 1: Trees")
+name_parts(_part)
+check("... eTable 1 is, however many spaces there are", _part[0]["label"] == "eTable 1: Trees", _part)
 
 
 def _ruled(end="", over=(), size=8.0, repeated=_no):

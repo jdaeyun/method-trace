@@ -261,10 +261,10 @@ def name_parts(floats):
     for k, fl in enumerate(floats):
         ends = [m for m in map(GOES_ON.fullmatch, map(str.strip, fl["lines"][-3:])) if m]
         if ends and fl["label"] == NO_CAPTION.format(fl["page"]):
-            name = ends[-1].group(1).lower()
+            name = "".join(ends[-1].group(1).lower().split())
             for later in floats[k + 1:]:
                 m = CONTINUED_FROM.match(later["label"])
-                if later["kind"] == "table" and m and m.group(1).lower() == name:
+                if later["kind"] == "table" and m and "".join(m.group(1).lower().split()) == name:
                     fl["label"], fl["caption"] = later["label"], later["caption"]
                     break
 

@@ -145,6 +145,12 @@ text, the tables and the judgements are the same as with 0.5.0.
 - PDFs: a table that could not be read at first, but then by its rules, no longer
   has the error of the first reading in `table_check`. The last lines of a reference
   list that goes on after a page with a figure are not taken for its legend.
+- PDFs: a table is no longer lost when a heading set up the page is drawn twice in
+  the same place (as some software does for bold letters). A table turned sideways of
+  which only a few rows were found gets the lines beside it, never small print lower on
+  the page. "(eTable 1 continues on next page)" is known as "(Table 1 ...)" is.
+- `row_group`: a label over several rows whose first row has no other cell is not taken
+  for the title of the rows below.
 - PDFs: a font's `/ToUnicode` table with spaces between its digits is read.
 - PDFs with drawings of thousands of parts, such as the points of a figure, are read
   faster.

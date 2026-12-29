@@ -501,7 +501,8 @@ unknown before the first heading that sets a part (see `section_part`):
   way can be one line for each letter. Headings set up or down over the
   columns (`upended_headings`: `UPENDED`, 3, or more side by side, over two
   rows or more) are read as one line at the foot of the headings, each with its
-  lines at most `SAME_HEADING` (1.25) letter sizes apart joined. On a page
+  lines at most `SAME_HEADING` (1.25) letter sizes apart joined. The same text
+  twice in one place (drawn twice to look bold) counts once. On a page
   with most lines turned (`turned_page`), no turned line is a running header:
   the headings of a long table stand on each of its pages. Tried and left
   out for sideways tables: taking the lines between their rules
@@ -930,7 +931,7 @@ about as many papers better as worse).
   "Table (no caption, page N)". Other tables may stand under the
   continued part, but not a figure: what stands over the caption of a
   figure may be the figure. A table with its caption under it ends there
-  and is not continued. "(Table 1 continues on next page)" (`GOES_ON`) ends a
+  and is not continued. "(Table 1 continues on next page)" (`GOES_ON`; also "eTable 1") ends a
   table as a rule does, and names a part without a caption: it gets the label
   and the caption of that table from a later page (`name_parts`; the Lancet
   journals print the caption under the last part). In such a
@@ -976,7 +977,8 @@ about as many papers better as worse).
   be the last line of the page in the file. When a sideways caption has
   no table, all lines that run the same way and lie below it, seen along
   the text, are its table, up to the next caption; also when it has rows
-  that make a grid but fewer lines than these. A page with most lines turned
+  that make a grid but fewer lines than these (then small print below the
+  caption and rows above it are not tried first). A page with most lines turned
   and no caption among them is the next part of the table before it
   (`sideways_page`). "(Continued)" and
   "(Continued on the next page)" (`CONTINUES`) are no cells.

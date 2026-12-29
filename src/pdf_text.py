@@ -217,7 +217,7 @@ def table_rows(floats, vocab, errors=None):
         if fault and not cells:
             doubts = []                  # "no grid" says nothing more
         out.append(dict(table=tidy(fl["label"]), page=fl["page"],
-                        caption=tidy(fl["caption"]), cells=cells,
+                        caption=tidy(fl["caption"]), cells=cells, bbox=fl.get("bbox"),
                         check="; ".join(([TABLE_FAULT.format(fault)] if fault else []) + doubts),
                         float=number))
     return out

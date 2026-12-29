@@ -155,7 +155,8 @@ the corpus scripts write store such text as text, not as a formula.
   protocol table of a target trial emulation) writes tables.csv: one
   row per cell (run.TABLE_COLUMNS: table label, page, row, col, spans,
   role header / body / note, column heading, row group, row label, text, caption,
-  file_sha256, tool_version, table_check). Nothing is judged or counted; matching
+  file_sha256, tool_version, table_check, and left, top, right, bottom: the
+  box of the whole table on its page, empty for XML). Nothing is judged or counted; matching
   and hits are unchanged (checked: every hits file identical on the
   818 check-set papers). `run.py --tables FILE` for one paper.
   batch writes tables.csv and values.csv paper by paper (flushed after
@@ -316,7 +317,7 @@ files. Formulas, reasons and simulations:
 
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
   one JSON file (format `methodtrace-review`, `schema_version` 4: 4 added
-  file_sha256, file_size and places, and has the file's name without its folder, which
+  file_sha256, file_size, places and tables, and has the file's name without its folder, which
   can hold a person's name; 3 has se,
   sp and ppv on each mode of an item, where 1 and 2 had tiers; 1 had no
   values and no table / row / col on evidence; layout in its docstring) and / or, with --html, the viewer with the data
@@ -340,6 +341,10 @@ files. Formulas, reasons and simulations:
   outside the visible page has no place. The file is opened only when its
   SHA-256 is the one that the batch wrote (`add_places`). It takes about
   0.07 seconds a paper.
+  With `--tables` each paper has the tables of tables.csv (`_tables_by_paper`;
+  opt-in, since they make the file several times larger). A new table starts
+  where the paper, name, page, box or caption changes, or where the row number
+  goes back: tables without a caption can have the same name on one page.
 - `viewer/pdfjs/`: PDF.js 3.11.174 (npm `pdfjs-dist`, `build/`; Apache
   License 2.0), unchanged: `tests/test_places.py` has the SHA-256 of the
   files. Not a newer version: 4 and later have only ES modules, whose worker
@@ -347,6 +352,9 @@ files. Formulas, reasons and simulations:
   called with `isEvalSupported: false` (CVE-2024-4367, fixed in 4.2).
   `export --html` puts both files into the page as JSON strings when a paper
   is a PDF; `viewer/index.html` by itself loads them from the folder.
+  All PDFs share one `PDFWorker`, given to `getDocument`. Not through
+  `GlobalWorkerOptions.workerPort`: it is then destroyed with each PDF, and when papers
+  were changed quickly the next one gave an error or never appeared.
 - `viewer/index.html`: the browser viewer (one static file,
   MIT; packaged as methodtrace.viewer with PDF.js). By paper / by item,
   definitions, evidence with marks and context, Se / Sp / PPV, a person's check
@@ -359,7 +367,13 @@ files. Formulas, reasons and simulations:
   takes the one with the SHA-256 in the JSON (by name first, then those of the same size), else
   one of the same name with a warning; pages near the visible part are drawn, others
   taken away. The Content-Security-Policy lets no request leave the page. A file
-  chosen is read when its paper is shown and kept nowhere. `tests/test_export.py` and
+  chosen is read when its paper is shown and kept nowhere. The tab "Tables" is there
+  when the JSON has tables: `gridOf` lays the cells out by row, column and span, and
+  shows every cell even where spans overlap (a wrong reading must be seen, not
+  hidden). The notes on tables are kept beside the others, under the paper, the
+  table's number, name and page, and exported as a file of their own. The marks
+  in the PDF are those of the view on the left (`layMarks`): sentences or tables. They are kept as shares
+  of the page as the PDF shows it and turned with it (`setMark`). `tests/test_export.py` and
   `tests/test_places.py` check the JSON and the embedded page, `tests/viewer_browser.js`
   the script in three browsers ([development.md](development.md)).
 

@@ -180,6 +180,59 @@ with tempfile.TemporaryDirectory() as tmp:
     with open(tmp / "out" / "papers.csv", encoding="utf-8-sig") as f:
         check("the hash is the one that the batch wrote", sha in {r["file_sha256"] for r in csv.DictReader(f)})
 
+# the tables, for comparing them with the page
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "in").mkdir()
+    cells = [("Drink", "Cups"), ("Black tea", "120"), ("Green tea", "45"), ("Water", "17")]
+
+    def drawn(top):
+        return ([("rect", 72, top - y, 300, 0) for y in (8, 26, 80)]
+                + [text(76 + 150 * col, top - 20 - 18 * row, t) for row, r in enumerate(cells) for col, t in enumerate(r)])
+    def prose(top):
+        return [text(72, top - 14 * k, "We asked ten people in one town what they had to drink on the day before, and wrote it down.")
+                for k in range(3)]
+    # two tables without a caption on page 2: they have the same name
+    make_layout_pdf(tmp / "in" / "one.pdf", [prose(780), [*prose(800), *drawn(740), *prose(620), *drawn(560), *prose(440)]])
+    (tmp / "in" / "two.xml").write_text(
+        "<article><body><sec><title>Results</title><table-wrap><label>Table 1</label><table><tr><th>Drink</th></tr>"
+        "<tr><td>Tea</td></tr></table></table-wrap></sec></body></article>", encoding="utf-8")
+    code, out = run(cli, "batch", "transparency", "in", "--tables", "--out", "out", cwd=tmp)
+    with open(tmp / "out" / "tables.csv", encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    boxes = [tuple(r[k] for k in ("left", "top", "right", "bottom")) for r in rows if r["paper_id"] == "one"]
+    # drawn from 72 to 372 points; the upper rule 8 points under the given height, the lower one 80; the page is 842 high
+    want = [(72, 842 - top + 8, 372, 842 - top + 80) for top in (740, 560)]
+    check("tables.csv has the box of the table for each cell",
+          len(boxes) == 16 and all(abs(float(a) - b) <= 1.5 for box, w in zip(boxes, [want[0]] * 8 + [want[1]] * 8)
+                                   for a, b in zip(box, w)), boxes)
+    check("... none for XML", {r[k] for r in rows if r["paper_id"] == "two" for k in ("left", "top", "right", "bottom")} == {""})
+    code, out = run(cli, "export", "out", "--out", "t.json", "--tables", cwd=tmp)
+    found = {p["id"]: p["tables"] for p in json.loads((tmp / "t.json").read_text(encoding="utf-8"))["papers"]}
+    check("export --tables: two tables with one name are two", [len(t["cells"]) for t in found["one"]] == [8, 8]
+          and [t["id"] for t in found["one"]] == [0, 1] and [t["page"] for t in found["one"]] == ["2", "2"]
+          and len({t["label"] for t in found["one"]}) == 1, found["one"])
+    last = found["one"][0]["cells"][-1]
+    check("... a cell has its place, heading and row label", last == dict(
+        row=4, col=2, row_span=1, col_span=1, role="body", header="Cups", row_group="", row_label="Water", text="17"), last)
+    check("... the box as numbers, null for XML", all(isinstance(v, float) for v in found["one"][1]["box"])
+          and found["two"][0]["box"] is None and len(found["two"][0]["cells"]) == 2, found["two"])
+    code, out = run(cli, "export", "out", "--out", "n.json", cwd=tmp)
+    check("without --tables there are none",
+          all(p["tables"] == [] for p in json.loads((tmp / "n.json").read_text(encoding="utf-8"))["papers"]))
+    # tables.csv of an earlier version has no boxes
+    with open(tmp / "out" / "tables.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, [k for k in rows[0] if k not in ("left", "top", "right", "bottom")], extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    code, out = run(cli, "export", "out", "--out", "old.json", "--tables", cwd=tmp)
+    old = {p["id"]: p["tables"] for p in json.loads((tmp / "old.json").read_text(encoding="utf-8"))["papers"]}
+    check("tables.csv without boxes (before 0.7.0): the same tables, no place",
+          [(len(t["cells"]), t["box"]) for t in old["one"]] == [(8, None), (8, None)], out)
+    (tmp / "out" / "tables.csv").unlink()
+    code, out = run(cli, "export", "out", "--out", "x.json", "--tables", cwd=tmp)
+    check("--tables without tables.csv says how to get it", code != 0 and "batch with --tables" in out and "Traceback" not in out, out)
+
 viewer = (ROOT / "viewer" / "index.html").read_text(encoding="utf-8")
 check("the viewer reads this schema version", f"[1, 2, 3, {SCHEMA_VERSION}].includes(data.schema_version)" in viewer)
 policy = re.search(r'Content-Security-Policy" content="([^"]+)"', viewer).group(1)

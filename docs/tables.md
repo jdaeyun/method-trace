@@ -26,6 +26,11 @@ the others. It is a hint, not a guarantee: two thirds of the
 wrongly read tables have no mark ([pdf_vs_xml.md](pdf_vs_xml.md)).
 `run.py --tables CELLS.csv` does the same for one paper.
 
+`left`, `top`, `right` and `bottom` say where the table stands on its page:
+the box of the whole table, the same for each of its cells, in points (1/72
+inch) from the top left corner of the page as it is shown. They are empty for XML. To
+compare tables with their pages, use the [viewer](batch.md#compare-the-tables-with-the-pdf).
+
 How well PDF tables are rebuilt was compared with the XML of the same
 papers, on 2000 research articles that no rule was written with
 ([pdf_vs_xml.md](pdf_vs_xml.md)): 99% of the tables were found; of the XML body

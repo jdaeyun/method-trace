@@ -293,3 +293,7 @@ A reason says one of these, and what it rests on:
   in the PDF, so its version is 4 (CHANGELOG.md).
 - `test_cli.py: all modules import as a package`: behaviour: the list of modules has the new
   one, `pdf_places` (docs/architecture/outputs.md); the others are unchanged.
+- `viewer_files.py: paper`: behaviour: the viewer shows tables too (CHANGELOG.md), so the
+  second page can have one below its text; without `below` the page is as before.
+- `viewer_files.py: main`: behaviour: the made-up papers have tables, one of them printed
+  sideways, and batch and export are run with `--tables`; what the papers had stays.

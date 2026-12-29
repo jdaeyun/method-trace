@@ -130,6 +130,72 @@ async function look(browser) {
   const csv = fs.readFileSync(await download.path(), "utf8");
   check("the notes are exported", /one,\w+,\w+,yes,agree,"read, page 2"/.test(csv), csv);
 
+  // the tables as they were read, beside the page
+  await page.setInputFiles("#folder", at("papers"));
+  await page.click("#tab-table");
+  await pick("one");
+  const table = page.locator("details.item[open]");
+  await table.locator(".grid").waitFor();
+  const texts = (await table.locator(".grid tr").evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent))));
+  check("a table is laid out as it was read", JSON.stringify(texts) === JSON.stringify([["Drink", "Cups", "Mean (SD)"],
+    ["Black tea", "120", "3.1 (0.4)"], ["Green tea", "45", "2.6 (0.3)"], ["Water", "17", "1.9 (0.2)"]]), texts);
+  await table.locator('td:text-is("45")').click();
+  check("a cell tells its column heading and row label", /Column heading: Cups.*Row label: Green tea/.test(await table.locator(".cellinfo").textContent()),
+    await table.locator(".cellinfo").textContent());
+  await table.locator(".toPdf").click();
+  await settled();
+  await page.waitForSelector(".page:nth-child(2) canvas");
+  const frame = () => page.locator(".page i.table.now").evaluate((e) => {
+    const m = e.getBoundingClientRect(), p = e.parentNode.getBoundingClientRect();
+    return { page: Number(e.parentNode.dataset.n), box: [(m.left - p.left) / p.width, (m.top - p.top) / p.height, (m.right - p.left) / p.width, (m.bottom - p.top) / p.height] };
+  });
+  // as drawn: 72 to 372 of 612 points wide, from the upper rule at 392 to the lower one at 320 of 842
+  const near = (got, want) => got.every((v, k) => Math.abs(v - want[k]) < 0.015);
+  let got = await frame();
+  check("the table is framed in the PDF", got.page === 2 && near(got.box, [72 / 612, 1 - 392 / 842, 372 / 612, 1 - 320 / 842]), got);
+  check("... and only tables are marked", await page.locator(".page i:not(.table)").count() === 0);
+
+  await pick("three");
+  await settled();
+  got = await frame();
+  check("a table printed sideways is framed", got.page === 3 && near(got.box, [108 / 612, 1 - 500 / 842, 180 / 612, 1 - 200 / 842]), got);
+  await page.click("#pdf-turn");
+  got = await frame();
+  check("the pages can be turned, and the frame with them", near(got.box, [200 / 842, 108 / 612, 500 / 842, 180 / 612])
+    && await page.$eval(".page", (e) => e.offsetWidth > e.offsetHeight), got);
+  await table.locator('.check button:text-is("needs correction")').click();
+  await table.locator("textarea").fill("row 2");
+  check("the list counts the tables checked", (await page.textContent('aside li button:has-text("three") .count')) === "1/1 checked");
+  const [tables] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
+  const checks = fs.readFileSync(await tables.path(), "utf8").split("\n");
+  check("the notes on the tables are exported, with their place", checks.length === 2 && /^three,Table 1[^,]*,3,[\d.]+,[\d.]+,[\d.]+,[\d.]+,.*,needs correction,row 2$/.test(checks[1]), checks);
+  await pick("four");
+  check("a table read from XML is shown without a PDF", await page.isHidden("#pdf") && await table.locator(".grid td").count() === 2
+    && await page.locator(".toPdf").count() === 0);
+  await page.click("#tab-paper");
+  await pick("one");
+  await settled();
+  check("back at the evidence, the sentences are marked again", await page.locator(".page i").count() > 0 && await page.locator(".page i.table").count() === 0,
+    await status());
+
+  // papers changed while a PDF is being opened or closed: the last one is shown
+  const shown = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms)), text = () => document.getElementById("pdf-status").textContent;
+    const pick = (name) => [...document.querySelectorAll("aside li button")].find((b) => b.textContent.startsWith(name)).click();
+    const ends = [];
+    for (let k = 0; k < 24; k++) {
+      pick("three");
+      await wait(3 * (k % 8));
+      pick("two");
+      await wait(2 * (k % 5));
+      pick("one");
+      for (let n = 0; n < 400 && /Looking for/.test(text()); n++) await wait(5);
+      ends.push(text() + " " + document.querySelectorAll(".page").length);
+    }
+    return [...new Set(ends)];
+  });
+  check("papers changed quickly: the last one is shown", shown.length === 1 && shown[0] === "one.pdf: the file the tool read. 2", shown);
+
   // the viewer by itself, with PDF.js beside it
   const alone = await open(path.join(ROOT, "viewer", "index.html"));
   await alone.setInputFiles("#file", at("review.json"));

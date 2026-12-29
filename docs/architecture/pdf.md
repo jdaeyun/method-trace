@@ -644,9 +644,12 @@ unknown before the first heading that sets a part (see `section_part`):
 
 ### Where they stand (`src/pdf_boxes.py`)
 
-Only with `boxes` (`methodtrace parse`), after everything else on the page has
-been read: `FloatFinder.find_boxes` changes no text, no table and no judgement.
-An error in it is one of the page's table errors, and its boxes are None.
+After everything else on the page has been read, so they change no text, no
+table and no judgement. The box of a table with cells is always found
+(`FloatFinder.find_table_boxes`: it goes into tables.csv). The rest, figures,
+tables without lines and captions, only with `boxes` (`methodtrace parse`;
+`FloatFinder.find_boxes`), since looking through the drawings takes time.
+An error in either is one of the page's table errors, and its boxes are None.
 
 - A table with cells: the lines that `find_grid` used, and the rules in them and
   up to one line above and under them (`with_rules`; in a table whose text runs up

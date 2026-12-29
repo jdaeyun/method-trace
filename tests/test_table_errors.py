@@ -233,5 +233,23 @@ with tempfile.TemporaryDirectory() as tmp:
           [(papers[s]["reading"], "reading tables (TypeError" in papers[s]["reading_notes"]) for s in (".pdf", ".xml")]
           == [("note", True), ("note", True)], papers)
 
+# a caption whose table could not be read at first, and then was by its rules
+class Finder(pdf_tables.FloatFinder):
+    def __init__(self, second):
+        cells = [dict(row=r, col=c, row_span=1, col_span=1, role="body", text="5") for r in (1, 2, 3) for c in (1, 2)]
+        lines = [mock.Mock(text="5 5", left=50, right=90, bottom=700 - 12 * k, top=708 - 12 * k) for k in range(3)]
+        self.lines, self.taken, self.body, self.repeated = lines, set(), 10, lambda text: False
+        self.floats = [dict(kind="table", cells=[], error="TypeError", lines=["Table 1"], low=720, reach=90)]
+        self.sheet = mock.Mock(attempt=lambda *args: [([0, 1, 2], cells)], drawn=([], []))
+        self.later_grid = lambda ks, cells: (cells, second)
+
+
+for _second in ({}, {"error": "ValueError"}):
+    finder = Finder(_second)
+    finder.read_ruled_tables(False)
+    fl = finder.floats[0]
+    check(f"a table that was read after an error keeps only the errors of that reading: {_second}",
+          len(fl["cells"]) == 6 and {k: v for k, v in fl.items() if k == "error"} == _second, fl)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

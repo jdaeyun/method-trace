@@ -4151,6 +4151,38 @@ for _name, _cell in (("fixed spaces", "<td>\n &#160;&#8195;Male</td>"), ("its st
     check(f"the indent of a label in XML: {_name}", _got == _want_groups, _got)
 _got = _xml_groups('<tr><td colspan="2">Sex</td><td>83</td></tr><tr><td/><td>Male</td><td>42</td></tr><tr><td colspan="2">Age</td><td>35</td></tr>', label_columns=2)
 check("... a column that is empty but for the upper labels", _got == _want_groups, _got)
+_got = [_xml_groups(f"<tr><td>Sex</td><td>83</td></tr><tr>{_cell}<td>42</td></tr>")["Male"] for _cell in (
+    '<td style="PADDING-LEFT: 2em">Male</td>', '<td style="padding-left:1rem">Male</td>', '<td style="padding-left:.8em">Male</td>',
+    '<td><p><span style="padding-left:2em">Male</span></p></td>', '<td style="padding-left:2em;text-indent:-1em">Male</td>')]
+check("... also in capitals, in other units, in the inner elements and with a first line that hangs out", _got == ["Sex"] * 5, _got)
+_got = [_xml_groups(f"<tr><td>Sex</td><td>83</td></tr><tr>{_cell}<td>42</td></tr>").popitem()[1] for _cell in (
+    '<td style="padding-left:1em;text-indent:-1em">Male</td>', '<td style="text-indent:-1em">Male</td>',
+    '<td>Male<sup style="padding-left:2em">a</sup></td>', '<td><p>Male</p><p style="padding-left:2em"/></td>')]
+check("... not when the first line starts at the left, nor by the style of what follows its text", _got == [""] * 4, _got)
+_got = _xml_groups('<tr><td style="text-indent:-1em">Sex</td><td>83</td></tr><tr><td>Male</td><td>42</td></tr>')
+check("... a label that hangs out is not further left than the others", _got == {"Sex": "", "Male": ""}, _got)
+
+# Labels in three columns, and labels beside several rows
+_levels = [[(1, "Item", 3), (4, "Rate")], [(1, "People")], [(2, "Sex")], [(3, "Male"), (4, "42")], [(3, "Female"), (4, "41")],
+           [(2, "Age"), (4, "35")]]
+_got = {c["row_label"]: c["row_group"] for c in label_cells(join_indent(_grid(*_levels))) if c["text"] in ("42", "41", "35")}
+check("labels indented by one and by two columns", _got == {"Male": "People / Sex", "Female": "People / Sex", "Age": "People"}, _got)
+_rows = _grid([(1, "Item"), (2, "Level"), (3, "Rate")], [(1, "People")], [(1, "Sex"), (2, "Male"), (3, "42")], [(2, "Female"), (3, "41")])
+next(c for c in _rows if c["text"] == "Sex")["row_span"] = 2
+_got = [(c["row_label"], c["row_group"]) for c in label_cells(_rows) if c["text"] in ("42", "41")]
+check("a label beside two rows: both stand under the title over it", _got == [("Sex", "People")] * 2, _got)
+_rows = _grid([(1, "Item"), (2, "Level"), (3, "Rate")], [(1, "Sex")], [(2, "Male"), (3, "42")], [(2, "Female"), (3, "41")])
+_got = [(c["row_label"], c["row_group"]) for c in label_cells(_rows) if c["text"] in ("Male", "42", "41")]
+check("labels in the second column stand under the title in the first", _got == [("", "Sex"), ("Male", "Sex"), ("Female", "Sex")], _got)
+_block = [(1, "Item"), (2, "Level"), (3, "Rate")], [(1, "People")], [(1, "Sex")]
+_after = lambda *rows: [(c["row_label"], c["row_group"]) for c in label_cells(_grid(*_block, *rows)) if c["col"] == 3 and c["row"] > 1]  # noqa: E731
+_got = _after([(2, "Male"), (3, "42")], [(1, "Weight"), (2, "in kg"), (3, "70")])
+check("... which is no title of the labels after them: they stand under the one before", _got == [("Male", "People / Sex"), ("Weight", "People")], _got)
+_got = [_after(row, [(1, "Weight"), (2, "in kg"), (3, "70")])[-1] for row in ([(2, "Mean"), (3, "Median")], [(2, "20-30"), (3, "42")])]
+check("... it is one when the row under it has no level, or no values (headings)", _got == [("Weight", "Sex")] * 2, _got)
+_rows = _grid([(1, "Item"), (2, "Level"), (3, "Rate")], [(2, "Male"), (3, "42")])
+_got = [(c["row_label"], c["row_group"]) for c in label_cells(_rows) if c["text"] == "42"]
+check("... under nothing without one", _got == [("Male", "")], _got)
 
 
 # A table over two pages of which the second shows fewer columns
@@ -4285,6 +4317,9 @@ _after = [_r[0], _r[1], _r[2], _r[3] + _r[4]]
 check("... and the others as before", _got(_after) == [3, 1, 1], _got(_after))
 _after = [_r[0], _r[1], _r[2] + _r[3], _r[4]]
 check("... to the end of the row that its last row is in", _got(_after) == [3, 2, 1], _got(_after))
+_got = _got([_r[0], _r[1], _r[2], _r[4], _r[3]])
+check("... at least over its own row, when the last one moves up", _got == [3, 1, 1], _got)
+_got = lambda after: list(rows_left(_tall, _r, after).values())  # noqa: E731
 _tall = {id(_r[3][0]): 9}
 check("... at most to the end of the table", _got(_r) == [2], _got(_r))
 # ... in a whole table: names in the middle of blocks between rules, and two rows that the last rules join

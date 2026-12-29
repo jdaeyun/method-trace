@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 import pdf_tables  # noqa: E402
 from make_pdf import make_layout_pdf  # noqa: E402
-from parse import markdown, parse_paper  # noqa: E402
+from parse import markdown, parse_paper, parse_to  # noqa: E402
 from pdf_boxes import drawings_of, moved, times  # noqa: E402
 from run import read_paper  # noqa: E402
 
@@ -165,6 +165,8 @@ check("a table that is a picture: no cells, and the box of the picture",
 body = [(0, 0, 200, 50)]
 check("a caption that the file has twice in one place: both have the drawing",
       drawings_of([(0, 80, 100, 90), (1, 81, 99, 89)], [(0, 100, 100, 200)], body, 10) == [[0], [0]])
+got = drawings_of([(0, 80, 30, 90), (1, 81, 99, 91)], [(0, 100, 100, 200)], body, 10)
+check("... also when one of the two is only the label", got == [[0], [0]], got)
 check("a drawing goes to one caption only",
       drawings_of([(0, 80, 100, 90), (110, 80, 200, 90)], [(0, 95, 200, 200)], [], 10) == [[0], []])
 check("one drawing over and one under a single caption: the one over it",
@@ -172,6 +174,36 @@ check("one drawing over and one under a single caption: the one over it",
 check("... or under it, for a table",
       drawings_of([(0, 180, 100, 190)], [(0, 230, 100, 300), (0, 70, 100, 140)],
                   [], 10, True)[0][0] == 1)
+
+# (two captions side by side; the first has its drawing over it, and touches that of the second, under both)
+got = drawings_of([(0, 300, 100, 310), (110, 300, 210, 310)], [(0, 320, 100, 420), (40, 200, 210, 280)], [], 10)
+check("a caption that has its drawing takes none from the next caption", got == [[0], [1]], got)
+got = drawings_of([(0, 80, 100, 90), (110, 84, 200, 94)], [(0, 95, 200, 200)], [], 10)
+check("of two captions under one drawing the nearer one has it", got == [[], [0]], got)
+
+# --- captions between ---
+got = figures([PLAN, ("text", 100, 485, 8, "Figure 1. Plan of the halls."), ("text", 100, 468, 12, "A")] + BODY)[0]
+check("a letter under the caption is not in the box of the figure over it", near(got["bbox"], PLAN_BOX), got)
+
+
+# --- a page with tables and figures turned sideways ---
+def up(x, y, size, text):
+    """Text that runs up the page from (x, y)."""
+    return ("raw", f"BT /F1 {size} Tf 0 1 -1 0 {x} {y} Tm ({text}) Tj ET")
+
+
+# (the lines of the table stand at x = 125 to 200, its rules at 112, 131 and 206)
+side = [up(105, 100, 9, "Table 1. Keepers by hall.")] + [("rect", x, 95, 0.1, 300) for x in (112, 131, 206)]
+for k, row in enumerate((("Hall", "Keepers", "Lamps"), ("North", "12", "30"), ("South", "13", "31"), ("East", "14", "32"), ("West", "15", "33"))):
+    side += [up(125 + 18 * k + (k > 0) * 3, y, 9, text) for y, text in zip((100, 220, 320), row)]
+tab = paper([side + prose(300, 700, 30, 7)])["tables"][0]
+check("a table that runs up the page: with the rules beside it on the page",
+      len(tab["cells"]) == 15 and near(tab["bbox"], [112, 842 - 395, 206, 842 - 95]), tab)
+got = paper([[("rect", 100, 560, 200, 150), ("text", 100, 545, 8, "Figure 1. Plan of the halls."), ("rect", 191, 100, 100, 200),
+              up(306, 100, 8, "Figure 2. Doors of the halls."), ("rect", 72, 100, 100, 200), up(187, 100, 8, "Figure 3. Lamps of the halls.")] + prose(330, 700, 20, 7)])["figures"]
+check("figures upright and turned on one page: each has its own drawing",
+      [near(f["bbox"], b) for f, b in zip(sorted(got, key=lambda f: f["label"]), ([100, 132, 300, 282], [191, 542, 291, 742],
+                                                                                 [72, 542, 172, 742]))] == [True] * 3, got)
 
 # --- what does not depend on the boxes ---
 with tempfile.TemporaryDirectory() as d:
@@ -200,6 +232,15 @@ with tempfile.TemporaryDirectory() as d:
     finally:
         pdf_tables.FloatFinder.find_boxes = kept
     check("boxes are looked for only when asked for", not notes.get("table_errors"), notes)
+    pdf_tables.FloatFinder.find_boxes = lambda self: 1 / 0
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            rows = [parse_to(f, "a", Path(d) / f"a.{form}", form) for form in ("md", "json")]
+    finally:
+        pdf_tables.FloatFinder.find_boxes = kept
+    check("Markdown does without them: an error in finding them is not in its notes",
+          ["ZeroDivisionError" in row["reading_notes"] for row in rows] == [False, True]
+          and "ZeroDivisionError" not in (Path(d) / "a.md").read_text(encoding="utf-8"), rows)
     check("Markdown has no boxes", "192" not in markdown(whole) and "Plan of the halls" in markdown(whole))
     x = Path(d) / "a.xml"
     x.write_text("<article><body><sec><title>Methods</title><p>We counted.</p><fig><label>Figure 1</label>"

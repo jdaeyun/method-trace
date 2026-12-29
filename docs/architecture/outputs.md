@@ -193,8 +193,8 @@ the corpus scripts write store such text as text, not as a formula.
   caption without cells is a table when its label is one of a table ("Table 1",
   "eTable 1", "Extended Data Table 1"; `TABLE_LABEL`), else a figure.
 - `pages`, `bbox` and `caption_bbox` come from the `boxes` of
-  `run.read_paper`, a dict that only `parse` gives: batch and run do not look
-  for boxes ([pdf.md](pdf.md#where-they-stand-srcpdf_boxespy)). The schema version is still 1:
+  `run.read_paper`, a dict that only `parse` with JSON as output gives: batch,
+  run and Markdown do not look for boxes ([pdf.md](pdf.md#where-they-stand-srcpdf_boxespy)). The schema version is still 1:
   fields were added, none changed.
 - Sentence ids count through the running text of the whole paper before
   `--parts` is applied, so they are the same in every output of one version.
@@ -391,7 +391,9 @@ the corpus scripts write store such text as text, not as a formula.
   split inside it. The word lists are tool_uses and those named in
   use_vocabularies; "Other dimensions" lists each dimension once and
   leaves out retired items. A profile without tools or without use words
-  outside the items gets no "Tools" or "Other use words" section. Group
+  outside the items gets no "Tools" or "Other use words" section, and one
+  whose items all name an entry or a use gets no "Other dimensions" (the tools
+  are in their own section, never there). Group
   headings come from the items file's `group_titles`, else from
   GROUP_TITLES. A single phrase written as a string is shown whole.
   tests/test_rulebook.py fails if a rule book in docs/ is not up to

@@ -1,5 +1,6 @@
 """Where the tables and figures of a PDF stand: for programs that look at
-the page itself (docs/parsed_papers.md, "Boxes").
+the page itself (docs/parsed_papers.md, "Where tables and
+figures stand").
 
 FloatFinder (pdf_tables) finds the captions and the lines of the tables.
 Here a figure, and a table without lines (a picture), gets the drawings
@@ -87,22 +88,27 @@ def drawings_of(captions, drawings, others, size, below_first=False):
     def own(d, k):
         return free(d, k) and not any(centre_in(d, o) for o in others)
 
-    def found(side, used, shift=0):
-        """{drawing: caption}, each caption's nearest one on this side."""
+    def found(side, of, shift=0):
+        """{drawing: caption}, the nearest one on this side of each caption,
+        for those that of does not have yet. Two with the same drawing: the
+        nearer one has it."""
         out = {}
         for k, caption in enumerate(captions):
-            gaps = [(gap, n) for n, d in enumerate(drawings) if n not in used
+            if k in of.values():
+                continue
+            gaps = [(gap, n) for n, d in enumerate(drawings) if n not in of
                     for gap in [between(caption, d, side, shift)] if gap and free(gap, k) and own(d, k)]
             b = 0 if side == "beside" else 1
             gaps = [(gap[b + 2] - gap[b], n) for gap, n in gaps if gap[b + 2] - gap[b] >= -CAPTION_EDGE * size]
             if gaps:
-                out.setdefault(min(gaps)[1], k)
-        return out
-    over, under = found("over", ()), found("under", ())
+                gap, n = min(gaps)
+                out[n] = min(out.get(n, (gap, k)), (gap, k))
+        return {n: k for n, (_, k) in out.items()}
+    over, under = found("over", {}), found("under", {})
     first, second = ("under", "over") if len(under) + below_first > len(over) else ("over", "under")
     of = over if first == "over" else under
     for side, shift in ((second, 0), ("beside", 0), (first, NEAR * size)):
-        of.update({n: k for n, k in found(side, set(of), shift).items() if k not in of.values()})
+        of.update(found(side, of, shift))
     groups = [[n for n in of if of[n] == k] for k in range(len(captions))]
     grown = True
     while grown:            # the other panels
@@ -117,7 +123,7 @@ def drawings_of(captions, drawings, others, size, below_first=False):
                         group.append(n)
                         box, grown = whole, True
     # a caption that the file has twice in one place
-    return [group or next((g for c, g in zip(captions, groups) if g and centre_in(c, caption)), [])
+    return [group or next((g for c, g in zip(captions, groups) if g and (centre_in(c, caption) or centre_in(caption, c))), [])
             for caption, group in zip(captions, groups)]
 
 

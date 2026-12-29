@@ -375,6 +375,8 @@ def value_lines(profile, notes):
         out += phrases_block(entry.get("phrases"), notes, ("values", n, "phrases"), "  ")
         out += [f"- Parts: {', '.join(code(p) for p in entry['parts'])}"
                 if entry.get("parts") else "- Parts: all but `references`",
+                *([f"- Never in the parts: {', '.join(code(p) for p in entry['not_parts'])}"]
+                  if entry.get("not_parts") else []),
                 f"- Words allowed between the name and the number: {entry.get('window', 4)}",
                 "- Decimal comma (\"75,3\"): " + ("read" if entry.get("decimal_comma") else
                                                      "not read"), ""]

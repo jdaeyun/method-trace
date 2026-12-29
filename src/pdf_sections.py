@@ -386,7 +386,7 @@ def early_references(flat):
     out, after, seen = {}, 0, set()
     for k, (_, line) in enumerate(flat):
         part = common_part(line.strip())
-        if part not in BODY_PARTS:
+        if part not in BODY_PARTS or line.strip()[:1].islower():    # "introduction", the end of a cited title
             continue
         title = max((j for j in range(after, k) if REFERENCE_TITLES.match(unspace_heading(flat[j][1]))), default=after)
         entries = reference_entries(flat, title, k, apart=AFTER_LIST) if part not in seen else []
@@ -493,13 +493,18 @@ _REFERENCE_PAGE = re.compile(r"^\[?\d{1,3}[.\])]\s*[A-Z]|\bdoi\b|PubMed|\bet al\
 def legend_pages(flat, floats):
     """{page: (label, page of the figure)} of the pages with a figure, or
     after one, and no entry of a reference list: after the list, their text
-    is the legend of the figure."""
+    is the legend of the figure. One or two lines may look like entries, but
+    not be numbered ones when the list goes on after the figure."""
     figures = {f["page"]: f["label"] for f in floats if f["kind"] == "figure" and f["label"]}
     listed = Counter(page for page, line in flat if _REFERENCE_PAGE.search(line))
-    out, last = {}, None
+    numbered = {page for page, line in flat if _LIST_ENTRY.match(line)}
+    out, last, goes_on = {}, None, False
     for page in sorted({page for page, _ in flat} | set(figures)):
-        last = page if page in figures else last
-        if last is not None and listed[page] < 3:
+        if page in figures:
+            last, goes_on = page, False
+        if listed[page] > 2:
+            goes_on = page in numbered
+        elif last is not None and not (goes_on and page in numbered):
             out[page] = (figures[last], last)
     return out
 

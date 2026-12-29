@@ -1203,13 +1203,17 @@ class FloatFinder:
             labels = self.pick(self.in_figures) + [ln for ln in text if id(ln) not in held]
             # (a table without a caption may be read from a chart)
             others = [line_box(ln) for ln in running] + [f["box"] for f in tables if f["box"] and "at" in f]
-            others += [self.caption_box(f) for f in self.floats if "at" in f and f not in bare]
-            angle = self.lines[bare[0]["at"]].angle
-            groups = drawings_of(turned([self.caption_box(f) for f in bare], angle), turned(boxes, angle),
-                                 turned(others, angle), size, all(f["kind"] == "table" for f in bare))
-            for fl, group in zip(bare, groups):
-                if group:
-                    fl["box"] = with_labels(union(boxes[n] for n in group), labels, others)
+            captions = [self.caption_box(f) for f in self.floats if "at" in f]
+            for angle in dict.fromkeys(self.lines[f["at"]].angle for f in bare):
+                mine = [f for f in bare if self.lines[f["at"]].angle == angle]
+                own = [self.caption_box(f) for f in mine]
+                rest = others + [c for c in captions if c not in own]
+                groups = drawings_of(turned(own, angle), turned(boxes, angle), turned(rest, angle), size,
+                                     all(f["kind"] == "table" for f in mine))
+                for fl, group in zip(mine, groups):
+                    if group:
+                        fl["box"] = with_labels(union(boxes[n] for n in group), labels, others + captions)
+                boxes = [b for n, b in enumerate(boxes) if not any(n in group for group in groups)]
         for fl in self.floats:
             box = fl.pop("box", None)
             fl["bbox"] = on_page(page, box) if box else None
@@ -1235,10 +1239,16 @@ class FloatFinder:
         return union(line_box(ln) for ln in self.lines[fl["at"]:fl["end"]])
 
     def with_rules(self, box, size):
-        """The box of a table with the rules above, under and in it."""
-        near = [(a, y, c, y) for a, y, c in joined_rules(self.sheet.drawn[0])
+        """The box of a table with the rules above, under and in it (beside
+        it on the page when its text runs up or down)."""
+        angles = [ln.angle for ln in self.lines if inside(ln, box)]
+        angle = max(SIDEWAYS, key=angles.count)
+        if 2 * angles.count(angle) <= len(angles):
+            angle = 0
+        box = turn_box(box, angle)
+        near = [(a, y, c, y) for a, y, c in joined_rules(turned(self.sheet.drawn[0], angle))
                 if box[1] - size <= y <= box[3] + size and min(c, box[2]) - max(a, box[0]) > (c - a) / 2]
-        return union([box] + near)
+        return turn_box(union([box] + near), 360 - angle)
 
     def is_text_box(self, box):
         """Whether a drawing is the frame or the ground of running text: its
@@ -1263,6 +1273,7 @@ class FloatFinder:
             # one caption without a table and one table without a caption
             (ks, cells, error), fl = ruled.pop(), bare[0]
             fl["cells"] = cells
+            fl.pop("error", None)       # of the reading without them
             fl.update(error)
             fl["lines"] += [ln.text for ln in self.pick(ks)]
             fl["area"] = union(line_box(ln) for ln in self.pick(ks))

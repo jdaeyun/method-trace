@@ -166,7 +166,7 @@ def _phrase_list(phrases):
 
 def _join(pattern, phrases):
     extra = phrases_regex(_phrase_list(phrases))
-    if pattern and not isinstance(pattern, str):
+    if pattern is not None and not isinstance(pattern, str):
         raise PhraseError(f"a pattern must be text (got {pattern!r})")
     return extra if not pattern else f"(?:{pattern})|(?:{extra})"
 

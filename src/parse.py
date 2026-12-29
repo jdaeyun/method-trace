@@ -146,9 +146,10 @@ def _floats(records, tables, boxes=None):
             [dict(id=f"f{k}", **f) for k, f in enumerate(figures, 1)])
 
 
-def parse_paper(path, parts=None, paper_id=None):
+def parse_paper(path, parts=None, paper_id=None, places=True):
     """The paper as a dict (the JSON at the top of this file). parts: the
-    names of PARTS to keep, None for all; the ids do not depend on it. A
+    names of PARTS to keep, None for all; the ids do not depend on it.
+    places: look for where the tables and figures of a PDF stand. A
     file that cannot be read raises the reader's error, one without any
     text a MethodTraceError."""
     path = Path(path)
@@ -159,7 +160,7 @@ def parse_paper(path, parts=None, paper_id=None):
     else:
         from pdf_text import file_sha256
     tables, checks, boxes = [], {}, {}
-    records = read_paper(path, tables=tables, quality=checks, boxes=boxes)
+    records = read_paper(path, tables=tables, quality=checks, boxes=boxes if places else None)
     if not records:
         raise MethodTraceError("no text found (a scanned PDF, or XML without body text)")
     reading = quality(path, is_pdf, "", tables, True, checks)
@@ -253,7 +254,7 @@ def parse_to(path, pid, target, form, parts=None):
                input_type="xml" if path.suffix.lower() in XML_SUFFIXES else "pdf",
                tool_version=__version__)
     try:
-        paper = parse_paper(path, parts, pid)
+        paper = parse_paper(path, parts, pid, places=form != "md")
     except Exception as e:                       # noqa: BLE001
         text = str(e) if isinstance(e, MethodTraceError) else reading_error(e)[0]
         return dict(row, error=text, reading="note", reading_notes=f"not read: {text}")

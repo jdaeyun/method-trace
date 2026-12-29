@@ -41,7 +41,12 @@ of the text and tables.
     (a group row): the first cell of a group stands for its rows, with
     a rowspan or without (many XML tables leave the cells empty). Under a
     group row, a text in the second column that is no value is the label
-    of the cells after it. The names that a row stands under are in
+    of the cells after it. In a PDF, the name of a group can stand in the
+    middle of the table, over another column than the first; it is put into
+    the first (`_name_in_the_middle`): a text alone in its row, no value,
+    within `MIDDLE` (one text height) of the middle of the table, and not
+    set at the left edge or the middle of its column as the other cells are.
+    The names that a row stands under are in
     `row_group` (`row_groups`; "Sex" for "Male"; joined with " / "), apart from
     the row label, so that nothing that reads the label changes. They are the
     labels above it that start further left (`GROUP_INDENT`; from the
@@ -248,13 +253,36 @@ of the text and tables.
     start at the top: every cell has its first line in the first line of
     the row. So near lines are one row only (`_one_row`) when a later line
     has no column that the first one leaves empty, and does not have a
-    label together with most of the other cells; when no column leaves a
+    label together with most of the other cells (in a table of texts both
+    are common: where more texts go on from line to line than start, by
+    `_continues`, only a number that is not in brackets may not stand in
+    such a new column); when no column leaves a
     line out; when no values stand under values; and when a label with a
     capital had no room for its first word in the line above. A label
     alone, further from the next line than rows usually are, is the
     heading of the rows after it. When more than `RULED_MULTI` (10%) of
     the joined rows fail, nothing is joined: then it is the group headings
     that stand nearer to one side.
+    When that joins nothing, how the cells are set can still tell the rows
+    of a table of texts (`aligned_rows`; three columns or more, at most
+    `VALUE_CELLS`, 20%, values), also where all lines are the same distance
+    apart. The cells of a row all start at its first line, or all stand
+    around its middle, and no cell has an empty line. So the rows are the
+    fewest blocks of lines in which every column is one run of lines, set
+    like the others (`_fewest_blocks`, by dynamic programming; each cell that
+    does not fit costs as much as two blocks). A text that comes back in a column after an
+    empty line thus starts a row. In a block of several of the rows found so
+    far, more texts must go on from line to line than start. The kind of
+    setting that costs less counts, and only when `SHORT_CELLS` (8) cells are shorter than
+    their rows, at most `UNFIT` (5%) of the cells do not fit, and
+    `FULL_ROWS` (75%) of the blocks have a label and half of the columns or a
+    cell over several columns. Two rows whose cells all have the same number
+    of lines cannot be told apart this way.
+    Tried and left out: cells that all end at the last line of their row
+    (one table of the development papers), and not cutting a row after an
+    empty line when its other texts go on (as many tables were worse as better), and
+    not running `off_line_cells` on the rows of `aligned_rows` (no table of
+    the development papers gained cells).
     Cells set in the middle of their row (`centred_rows`): the core of a
     row is the line of its cells of one line, and the lines of the other
     cells lie around it, with their middle on the core (a label of two

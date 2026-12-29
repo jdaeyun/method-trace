@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from errors import MethodTraceError  # noqa: E402
 from accuracy import (ACCURACY_COLUMNS, accuracy_of, corrected,  # noqa: E402
                       combined_interval, item_accuracy, not_corrected, wilson)
-from make_map import cooccurrence, item_columns, make_map  # noqa: E402
+from make_map import cluster_note, cooccurrence, item_columns, make_map  # noqa: E402
 
 checks = []
 
@@ -1112,16 +1112,15 @@ with tempfile.TemporaryDirectory() as _d:
           _all["cluster_rate"] != "" and _all["cluster_lambda"] != ""
           and float(_all["cluster_ci_high"]) - float(_all["cluster_ci_low"])
           > float(_all["ppi_ci_high"]) - float(_all["ppi_ci_low"]), _all)
-    check("--cluster: few clusters are named in the note",
-          "20 effective clusters, fewer than 50" in _all["note"]
-          and "may be too narrow" in _all["note"], _all["note"])
+    # a third of 20 effective clusters has the item: 6.7
+    check("--cluster: enough clusters for the rarer value: no warning",
+          "effective clusters" not in _all["note"] and _all["cluster_ci_low"] != "", _all["note"])
     _diff = _read("differences_ppi.csv")[0]
     # the journals' two papers are alike, so the years do not differ
     check("--cluster: differences_ppi.csv has the cluster-robust difference",
           close(float(_diff["cluster_difference"]), 0, 0.03)
           and float(_diff["cluster_ci_high"]) - float(_diff["cluster_ci_low"])
-          < float(_diff["ci_high"]) - float(_diff["ci_low"])
-          and "20 effective clusters" in _diff["note"], _diff)
+          < float(_diff["ci_high"]) - float(_diff["ci_low"]), _diff)
     _cluster_map(reference_path=_d / "ref.csv", by=["year"], cluster_column="big")
     _all, _diff = _read("rates_ppi.csv")[0], _read("differences_ppi.csv")[0]
     check("--cluster: too few clusters: no interval, and the note says so",
@@ -1137,6 +1136,16 @@ with tempfile.TemporaryDirectory() as _d:
           _all["strata"] == "2" and _all["clusters"] == "31" and _all["cluster_ci_low"] != ""
           and close(float(_all["cluster_rate"]),
                     (4 + 50 * (1 / 3 - float(_all["cluster_lambda"]) / 30)) / 60, 2e-4), _all)
+    # an item of every sixth journal: 0.2 of the 20 judged ones, 0.1 of the others
+    for _name, _n in (("t.csv", 60), ("ref.csv", 40)):
+        (_d / _name).write_text("paper_id,item\n" + "".join(
+            f"{p},{int(k // 2 % 6 == 0)}\n" for k, p in enumerate(_ids[:_n])))
+    _cluster_map(reference_path=_d / "ref.csv", by=["year"], cluster_column="journal")
+    _all, _diff = _read("rates_ppi.csv")[0], _read("differences_ppi.csv")[0]
+    check("--cluster: few clusters with the rarer value are named in the note",
+          f"makes up {20 * float(_all['cluster_rate']):.1f} of 20 effective clusters, fewer than 5: "
+          "the cluster_ interval may be too narrow" in _all["note"]
+          and "effective clusters, fewer than 5" in _diff["note"], (_all, _diff))
     _cluster_map(reference_path=_d / "ref.csv", by=["year"])
     check("without --cluster the cluster_ columns are empty",
           all(v == "" for r in _read("rates_ppi.csv") + _read("differences_ppi.csv")
@@ -1149,6 +1158,23 @@ with tempfile.TemporaryDirectory() as _d:
             check(f"refused: {_text}", False)
         except MethodTraceError as _e:
             check(f"refused: {_text}", _text in str(_e), str(_e))
+
+# the warning: effective clusters x the rarer of yes and no, under 5
+def _few(*pairs):
+    return cluster_note(*(dict(effective=g, rate=p) for g, p in pairs))
+
+
+check("cluster_note: many clusters, but a rare item",
+      "makes up 3.0 of 100 effective clusters" in _few((100, 0.03)), _few((100, 0.03)))
+check("cluster_note: an item in nearly all papers is the same",
+      _few((100, 0.97)) == _few((100, 0.03)), _few((100, 0.97)))
+check("cluster_note: 12 clusters and a rate of one half: no warning", _few((12, 0.5)) == "")
+check("cluster_note: exactly 5 are enough", [_few((50, 0.1)), _few((50, 0.9))] == ["", ""])
+check("cluster_note: a difference: the group with fewer counts",
+      "makes up 2.0 of 40 effective" in _few((60, 0.5), (40, 0.05))
+      and _few((60, 0.5), (40, 0.05)) == _few((40, 0.05), (60, 0.5)))
+check("cluster_note: fewer than 10 clusters in one group: no interval",
+      _few((60, 0.5), (9, 0.5)) == "no cluster_ interval: 9 effective clusters, fewer than 10")
 
 # --- scores from 0 to 1 as the tool's values (an LLM's probability of "yes",
 # the share of "yes" in several runs); the reference stays 0 / 1

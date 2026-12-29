@@ -66,7 +66,18 @@ What is particular to it:
 - **Contain an LLM.** Rules miss unusual wording and do not understand
   context, where an LLM may do better; the two have not been compared.
   The answers of an LLM can be used with it (next section).
-- **Contain OCR.** Scanned PDFs, and text in pictures, are not read.
+- **Contain OCR.** Scanned PDFs, and text in pictures (also a table given
+  as a picture), are not read. Of a figure only the caption is read.
+- **Read formulas.** The text of papers written in LaTeX, such as the PDFs of
+  arXiv, is read like any other, but fractions, sums and other formulas come
+  out as characters in a wrong order. From XML, formulas within a sentence are
+  read as plain text ("I2 > 50"), and those on a line of their own are left out.
+- **Read other files than PDF and JATS XML** (the XML of PubMed Central) as
+  papers. LaTeX source (`.tex`), Word and HTML files, e-books and other XML
+  (such as TEI) are not read, nor PDFs that need a password. Word, Excel and
+  PowerPoint files are read only as supplements.
+- **Read languages other than English.** The section names and the rules
+  are English.
 
 It is also not made for papers without the usual sections (essays,
 commentaries, books): their parts are guessed badly.
@@ -858,10 +869,10 @@ Papers of one journal resemble each other, so for the broader literature
 that interval is too narrow. `--cluster journal` (a column of `--papers`
 or of the table) adds a rate with a wider interval that allows for it,
 in the `cluster_` columns (Cluster-Robust PPI++, Broska & Howes 2026).
-It needs many journals: the note warns below 50 effective ones (a
-journal with many papers counts for more than its share), and below 10
-there is no interval. For the rate among the papers in the table, use
-the `ppi_` columns.
+It needs enough journals: below 10 effective ones (a journal with many
+papers counts for more than its share) there is no interval, and the note
+warns when too few of them have the item, or lack it. For the rate among
+the papers in the table, use the `ppi_` columns.
 With `--reference` and `--by`, `differences_ppi.csv` gives each group's
 PPI++ rate minus the first group's, with a 95% interval: compare periods
 with it, not by whether two rate intervals overlap. Each group is

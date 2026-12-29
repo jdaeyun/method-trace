@@ -4,6 +4,7 @@ Used for PDFs and for XML. Standard library only.
 """
 import functools
 import re
+import statistics
 import unicodedata
 from collections import Counter
 
@@ -106,6 +107,8 @@ def _norm(line):
 # as _norm gives it: the same on every page, but no running header
 BARE_LABEL = re.compile(r"(?:e?table|e?figure|fig\.?)\s*#\s*[.:|]?(?:\s*\(?cont(?:inued|\.)?\)?)?")
 EDGE_LINES = 3   # lines at the top and the bottom of a page that may be headers
+SAME_PLACE = 2.0    # points: a footer stands at one height on all pages, but for this
+SHUFFLED = 4     # words: so many, in another order, are the same footer
 
 
 def edge(lines):
@@ -113,9 +116,20 @@ def edge(lines):
     return filled[:EDGE_LINES] + filled[-EDGE_LINES:]
 
 
-def repeated_lines(split):
+def words_of(norm):
+    """The words of a normalised line without the numbers alone, sorted:
+    "Doe et al. | Halls 2020" and "Halls 2020 | Doe et al." are the same line,
+    on odd and even pages. For a line of few words, the line."""
+    words = norm.split()
+    return " ".join(sorted(w for w in words if w != "#")) if len(words) >= SHUFFLED else norm
+
+
+def repeated_lines(split, heights=None):
     """Normalised lines that repeat at the top or bottom of many pages
-    (running headers and footers). split: the lines of each page."""
+    (running headers and footers). split: the lines of each page. heights:
+    how high each line stands; with them, more lines than EDGE_LINES can be
+    footers, when only footers follow on the page and they stand at the same
+    height on all pages (the last rows of tables do not)."""
     if len(split) < 3:
         return set()
 
@@ -123,13 +137,41 @@ def repeated_lines(split):
         # the whole line, and any text after a break mark (a glued footer)
         yield ln
         yield from ln.split(BREAK)[1:]
-    counts = Counter(n for lines in split
-                     for n in {_norm(c) for ln in edge(lines) for c in candidates(ln)})
+    norms = [{_norm(c) for ln in edge(lines) for c in candidates(ln)} for lines in split]
+    counts = Counter(w for page in norms for w in {words_of(n) for n in page})
     # Odd and even pages often have different headers, and the first
     # page often has none: a 10-page paper may show each header on only
     # 4 pages (3, 5, 7, 9). So a little under half the pages is enough.
-    return {n for n, c in counts.items() if c >= max(3, (len(split) - 1) // 2)
-            and not BARE_LABEL.fullmatch(n)}
+    least = max(3, (len(split) - 1) // 2)
+    found = {n for page in norms for n in page if counts[words_of(n)] >= least and not BARE_LABEL.fullmatch(n)}
+    more = found if heights else None
+    while more:
+        above = [(n, height) for lines, page in zip(split, heights)
+                 for n, height in last_line(lines, page, repeated_test(found))]
+        counts = Counter(n for n, _ in above)
+        usual = {n: statistics.median(h for m, h in above if m == n) for n in counts}
+        counts = Counter(n for n, h in above if abs(h - usual[n]) <= SAME_PLACE)
+        more = {n for n, c in counts.items() if c >= least and not BARE_LABEL.fullmatch(n)} - found
+        found |= more
+    return found
+
+
+def footers(lines, repeated):
+    """How many of the last lines of a page are running footers. A line that
+    comes twice is text."""
+    seen = set()
+    for k, ln in enumerate(reversed(lines)):
+        if ln and (not repeated(ln) or _norm(ln) in seen):
+            return k
+        seen.add(_norm(ln))
+    return len(lines)
+
+
+def last_line(lines, heights, repeated):
+    """[(normalised line, its height)] of the last line of a page above its
+    footers; empty without any, or when the page has no footer."""
+    k = len(lines) - footers(lines, repeated) - 1
+    return [(_norm(lines[k]), heights[k])] if 0 <= k < len(lines) - 1 else []
 
 
 def repeated_test(repeated):

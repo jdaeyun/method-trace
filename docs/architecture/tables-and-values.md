@@ -85,7 +85,11 @@ of the text and tables.
     that starts as a note does (`NOTE_START`: "Note.", "Abbreviations",
     "Values are mean", "* P <", "CI, confidence interval") and stands
     alone at the left edge of the table is the first note also without a
-    rule or smaller letters. A line that is only "(Continued)" is no row
+    rule or smaller letters. The table's own DOI alone on its line
+    (`OWN_DOI`: "https://doi.org/....t002", as PLOS prints it under each table)
+    ends the rows: it and all under it are notes, and the notes over it are
+    looked for without it (with it in a table with a rule under each row,
+    whose last row would look like notes). A line that is only "(Continued)" is no row
     (`CONTINUES`). In a
     tagged PDF the last lines with < 20% of their letters in the tagged
     table (`TAG_OUT`) are notes and do not count for `TAG_COVER`.

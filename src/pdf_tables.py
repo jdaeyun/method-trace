@@ -220,7 +220,41 @@ def is_note_line(line):
     return line.blocks == 1 and not (len(words) >= 3 and values >= 0.5 * len(words))
 
 
+# The DOI of a table, as PLOS prints it under each one: that of the paper with
+# the number of the table ("https://doi.org/10.1234/journal.0001.t002")
+OWN_DOI = re.compile(r"(?:https?://(?:dx\.)?doi\.org/|doi:\s*)10\.\d{4,9}/\S+\.t\d{3}", re.I)
+
+
+def _covers(start, end, left, right):
+    """True if a rule from start to end covers FULL_RULE of a table."""
+    return min(end, right) - max(start, left) >= FULL_RULE * (right - left)
+
+
 def split_notes(lines, rules):
+    """(lines of a table, lines of the notes under it): notes_by_look. The
+    table's own DOI alone on a line (OWN_DOI) and all under it are always
+    notes, and the others are looked for without it. rules: joined_rules."""
+    order = sorted(lines, key=lambda ln: -ln.bottom)
+    own = next((k for k, ln in enumerate(order) if OWN_DOI.fullmatch(ln.text.strip())), 0)
+    if not own:
+        return notes_by_look(lines, rules)
+    under = {id(ln) for ln in order[own:]}
+    rows = [ln for ln in lines if id(ln) not in under]
+    left, right = min(ln.left for ln in rows), max(ln.right for ln in rows)
+    full = [y for a, y, c in rules if _covers(a, c, left, right) and order[own].bottom < y < order[0].bottom + 2]
+    if len(full) > 3:
+        # more lines than under the headings, over the notes and under them:
+        # one under each row. Without the DOI, the last row would look like
+        # notes under the line above it
+        rest, notes = notes_by_look(lines, rules)
+        if any(ln is order[own] for ln in notes):
+            return rest, notes
+        return rows, order[own:]
+    rows, notes = notes_by_look(rows, rules)
+    return rows, notes + order[own:]
+
+
+def notes_by_look(lines, rules):
     """(lines of a table, lines of the notes under it). The notes are the
     last lines (is_note_line) that lie under the rule that closes the
     table (a rule over FULL_RULE of its width, with another above it and
@@ -243,7 +277,7 @@ def split_notes(lines, rules):
     while cut > tail and order[cut - 1].size <= NOTE_SIZE * usual:
         cut -= 1
     full = sorted(y for a, y, c in rules
-                  if min(c, right) - max(a, left) >= FULL_RULE * (right - left) and y <= order[0].top + 2)
+                  if _covers(a, c, left, right) and y <= order[0].top + 2)
     closed = False      # a rule close under the last line
     for k, y in enumerate(full):
         first = next((m for m, ln in enumerate(order) if ln.top < y + 2), None)

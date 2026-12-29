@@ -15,6 +15,12 @@ Reading of PDFs (December 2026):
   its own. Before, the rest of such a legend was in the Results, the Methods or
   the references.
 - The names of axes and panels just outside a drawing are the figure's.
+- More running headers and footers are left out: those with their words in
+  another order on even and odd pages, and all of them at the end of a page with
+  more than three. Before, such a line could be the last row of a table or stand
+  within a sentence that goes on to the next page.
+- Tables: the table's own DOI, which PLOS prints under each table, is a note.
+  Before, it was sometimes the last row or part of its name.
 - Tables: a cell that closes a bracket goes to the row in which the bracket
   opens.
 - Tables: the distance between lines decides more rows. A line as far below as

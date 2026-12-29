@@ -1,24 +1,139 @@
-# Rates over many papers: map, workbook and compare
+# Rates over many papers: workbook, compare and map
 
-How to judge a random sample, and how to get rates, differences and co-occurrence
-with intervals from it. The formulas and their assumptions:
-[statistics.md](statistics.md).
+How often is an item reported? The tool answers for every paper, but makes
+mistakes. A person judges a random sample of the same papers, and what differs
+there corrects the tool's summary of all of them. This page goes through the
+steps. The formulas and their assumptions are in [statistics.md](statistics.md).
 
-## The map: rates, corrections and co-occurrence
+1. [Choose the estimate](#which-estimate-to-report)
+2. [Judge a random sample](#judge-a-random-sample) (`workbook`)
+3. [Turn the workbook into reference values](#from-the-workbook-to-reference-values) (`compare`)
+4. [Make the map](#make-the-map) (`map`): rates, [differences between
+   groups](#groups-and-strata), [co-occurrence](#items-reported-together)
 
-Make the map from a paper x item table: reporting rates (overall and by
-group), rates corrected for the tool's error, and how often
-items are reported together (the formulas and their assumptions:
-[statistics.md](statistics.md)):
+At the end: [without a random sample](#without-a-random-sample),
+[all options](#all-options-of-map), [all output files](#all-output-files-of-map)
+and [more on workbooks](#more-on-workbooks).
+
+## Which estimate to report
+
+| Estimate | Use it when | Options | Result in |
+|---|---|---|---|
+| **PPI++** (prediction-powered inference) | a person can judge a random sample of the mapped papers: the usual choice | `--reference` | `rates_ppi.csv`, `ppi_` columns |
+| **Cluster-Robust PPI++** | the same, and the statement is about more than the papers in the table; needs many journals | `--reference --cluster journal` | `rates_ppi.csv`, `cluster_` columns |
+| **DSL** (design-based supervised learning) | the same, for regressions: a trend over many years, several covariates | `--reference --dsl` | `dsl_input.csv`, for the R package `dsl` |
+| **Rogan-Gladen** | no such sample can be judged, but Se and Sp were measured on other papers | `--accuracy` | `rates.csv`, `corrected_` columns |
+| **Raw rate** | to explore only: it counts the tool's errors as reporting | none | `rates.csv`, `raw_` columns |
+
+One judged sample serves PPI++, Cluster-Robust PPI++ and DSL.
+
+**PPI++ or Cluster-Robust PPI++?** Take 2,000 papers from 100 journals:
+
+- "Of the 2,000 papers we collected, 58% name their funding": the `ppi_`
+  columns.
+- "In this field, 58% of papers name their funding": the `cluster_` columns.
+  Other journals could have been collected, and papers of one journal
+  resemble each other, so the interval must be wider. It does not correct for
+  papers collected in a way that does not represent the field.
+
+**Why not Rogan-Gladen first?** It assumes that the sensitivity (Se) and
+specificity (Sp) measured on some papers hold for others, and in every group.
+Wording, journal templates and PDF layouts differ between years, fields and
+publishers, so they may not. PPI++ and DSL do not need this, and no accuracy
+threshold either: when the tool agrees well with people, fewer judged papers
+give the same precision; when it does not, PPI++ gives it less weight, and the
+interval is about that of the judged papers alone. They became known for
+machine-learning and LLM predictions, but hold for any automatic output, simple
+rules too. What they do need is a random sample, and judgements that are right.
+
+## Judge a random sample
+
+`workbook --from-batch` draws the papers from the output folder of a batch run
+and makes a workbook with one row per paper and item:
+
+    methodtrace workbook annotation_data/judged.xlsx --from-batch results/ --sample 100
+
+**How many?** As a rough guide
+([table](statistics.md#how-many-papers-to-judge)):
+
+| For | Judged papers |
+|---|---|
+| a rate | 100 or more |
+| a difference between two groups | 50 to 100 in each group |
+| phi (items reported together) | 200 or more |
+
+Below 10 judged papers in a group there is no PPI rate.
+
+**To compare groups**, draw the same number from each:
+
+    methodtrace workbook annotation_data/judged.xlsx --from-batch results/ --sample 20 \
+        --strata year --papers papers_info.csv
+
+This draws 20 papers from each year (all papers of a year with fewer). The
+column must be in `--papers` (by default the run's `papers.csv`). Give `map` the
+same `--strata` and `--papers`. A stratum with fewer than 10 judged papers gives
+no PPI rate, and a warning says so: join small groups in the column first.
+
+**Rules for judging**
+
+- Do not look at the tool's results for a paper before you have judged it.
+- Judge the papers in the order given, and do not leave out or swap any. The
+  order is random, so the papers done so far are a random sample too.
+- To add papers later, use the same `--seed` and a larger `--sample`: it starts
+  with the same papers.
+
+Papers the batch could not read are not drawn; they are in no estimate.
+`judged_sample.csv` lists the papers with their files, stratum and probability
+of being drawn (`sample_prob`). The workbook says how they were drawn, for your
+Methods section. A workbook that exists already is not overwritten.
+
+## From the workbook to reference values
+
+    methodtrace compare annotation_data/judged.xlsx results/hits/*.csv \
+        --papers results/papers.csv --reference-table annotation_data/judged_reference.csv
+
+`judged_reference.csv` has `paper_id` and a column of 1 / 0 for each item.
+The command also prints how often the tool was right on these papers
+([more](#more-on-workbooks)). `workbook --from-batch` prints this command and the
+next one with your file names.
+
+You can also write the file by hand. Never give papers that the tool was tuned
+on, or papers chosen by hand: the tool agrees with tuning papers too well, and
+its error would be hidden.
+
+## Make the map
 
     methodtrace map results/paper_item_table.csv --out map/ \
-        --reference judged_sample.csv --papers papers_info.csv --by year
+        --reference annotation_data/judged_reference.csv
+
+The rates to report are in `rates_ppi.csv`:
+
+| Column | Content |
+|---|---|
+| `ppi_rate`, `ppi_ci_low`, `ppi_ci_high` | the rate and its 95% interval |
+| `judged`, `tool_only` | papers judged, and papers with the tool's value only |
+| `judged_no_value` | judged papers whose value is unclear or n/a. They count as not judged, which assumes that they are missing at random |
+| `sample_rate` and its interval | the judged papers alone, for comparison |
+| `gain` | about how many times more judged papers would have been needed without the tool; below 1 the judged papers alone do better |
+| `cluster_` columns | [Cluster-Robust PPI++](#the-broader-literature---cluster) |
+| `note` | assumptions and warnings |
+
+The interval is approximate. The usual one is too short when the tool and the
+person disagree on none or only a few of the judged papers, so a small-sample
+term, 2 / n^2 for n judged papers, is always added to its variance (ours, not
+part of PPI++). In simulations the 95% interval then held the true rate in about
+94% of the samples or more, small and large corpora alike; with fewer than about
+100 judged papers it is wider than it needs to be. With a poor tool or a rare
+item it is little or no narrower than that of the judged papers alone.
+
+Papers the batch could not read are left out of every estimate.
+
+### The answers of an LLM or another tool
 
 The table does not have to come from `methodtrace batch`. Any CSV with a
-column `paper_id` and one column of 1 / 0 per item will do, so the answers
-of an LLM or another tool can go to `methodtrace map` as they are. For
-example `llm.csv` has a row for every paper, and `judged.csv` has a
-person's answers for a random sample of them:
+column `paper_id` and one column of 1 / 0 per item will do. For example
+`llm.csv` has a row for every paper, and `judged.csv` has a person's answers for
+a random sample of them:
 
     llm.csv                        judged.csv
 
@@ -30,286 +145,198 @@ person's answers for a random sample of them:
 
     methodtrace map llm.csv --reference judged.csv --out map/
 
-An empty cell means no answer: the paper is left out for that item. In
-place of 1 / 0 a column may hold scores from 0 to 1, such as an LLM's
-probability of "yes" or the share of "yes" in five runs; with `--reference`
-the intervals are then often a little narrower than with 1 / 0 (3 to 5% in
-simulations). The person's values stay
-1 / 0. More on this, and the conditions:
-[parsed_papers.md](parsed_papers.md).
+- An empty cell means no answer: the paper is left out for that item.
+- In place of 1 / 0 a column may hold scores from 0 to 1, such as an LLM's
+  probability of "yes" or the share of "yes" in five runs. With `--reference` the
+  intervals are then often a little narrower (3 to 5% in simulations). The
+  person's values stay 1 / 0.
 
-Five ways to get a rate, from the least to the most input:
+More on this, and the conditions: [parsed_papers.md](parsed_papers.md).
 
-| Estimate | Options | Needs | File |
-|---|---|---|---|
-| Raw rate (Wilson interval) | none | the paper x item table | `rates.csv` |
-| Prediction-powered (PPI++) | `--reference REFERENCE.csv` | reference values for a random sample of the mapped papers | `rates_ppi.csv` |
-| The same for the broader literature (Cluster-Robust PPI++) | `--reference REFERENCE.csv --cluster journal` | as for PPI++, and each paper's journal; many journals | `rates_ppi.csv` (`cluster_` columns) |
-| Corrected for measured error (Rogan-Gladen, Monte Carlo interval) | `--accuracy RESULTS.csv` | Se and Sp from a separate evaluation sample | `rates.csv` |
-| Input for design-based supervised learning (DSL, R package `dsl`) | `--reference REFERENCE.csv --dsl` | as for PPI++ | `dsl_input.csv` |
+### Groups and strata
 
-**Why PPI++ and DSL.** A common way to correct a detector is to measure
-its sensitivity (Se) and specificity (Sp) on an evaluation sample and
-adjust the raw rate (Rogan-Gladen). Wording, journal templates and PDF
-layouts differ between years, fields and publishers, so Se and Sp from
-one set of papers may not hold in another, or in each of the groups
-compared, and errors on two items can come together in one paper. PPI++
-and DSL do not need them to: the tool runs on every paper, a person
-judges a random sample of the same papers, and the difference seen there
-corrects the tool's summary. They became known for machine-learning and
-LLM predictions, but hold for any automatic output, simple rules too.
+`--by COLUMN` gives rates for each value of a column, such as year, period, field
+or journal. The column is in `--papers` or in the table itself: `--by
+other_braun_clarke` gives rates in papers that cite Braun & Clarke and in those
+that do not.
 
-- No accuracy threshold is needed. When the rules agree well with people,
-  fewer judged papers give the same precision; when they do not, PPI++
-  gives them less weight and the interval is about that of the judged
-  sample.
-- One judged sample serves both: PPI++ for overall rates, a few group
-  differences and co-occurrence; DSL for a regression in R, such as a
-  trend over many years or several covariates at once.
-- Plan the sample first. As a rough guide, judge 100 or more papers for a
-  rate, 50 to 100 in each group you want to compare, and 200 or more for
-  phi (widths by sample size:
-  [statistics.md](statistics.md#how-many-papers-to-judge)). Below 10 judged papers
-  in a group, or in any stratum of a group, there is no PPI rate:
-  `--strata year --by journal` needs 10 for every year of every journal.
-  So draw the sample by the groups you will compare, and use `--dsl` for
-  many small groups. `methodtrace workbook --from-batch` draws it
-  ([below](#judge-a-random-sample-of-a-batch-run)).
+    methodtrace map results/paper_item_table.csv --out map/ \
+        --reference annotation_data/judged_reference.csv --papers papers_info.csv --by year
 
-Which one to report:
+- **To compare groups, use `differences_ppi.csv`**: each group's rate minus the
+  first group's, with a 95% interval. Do not judge by whether two rate intervals
+  overlap. Each group is corrected by its own judged papers (at least 10), so the
+  tool may be better in one group than in another.
+- **If the sample was drawn within groups** (say 20 papers of each year, from
+  years of different sizes), add `--strata COLUMN`. Each group is then estimated on
+  its own and weighted by its size. Without it a simple random sample is assumed.
+- **`--strata` with `--by`** needs 10 judged papers in every stratum of every
+  group: `--strata year --by journal` needs them for every year of every journal.
+  For many small groups use [`--dsl`](#regressions---dsl).
 
-- **PPI++** (`--reference`): the usual choice, when a person can judge a
-  random sample of the mapped papers themselves. It does not need Se and
-  Sp and does not assume that the tool is good, but it does need the
-  judged papers to be a random sample and the person's values to be
-  right. Its interval is approximate (see below), and with a poor tool or
-  a rare item it is little or no narrower than that of the judged papers
-  alone. With a sample drawn within groups (for example
-  the same number of papers per year), add `--strata COLUMN`.
-- **Cluster-Robust PPI++** (`--cluster journal`, with `--reference`): when
-  the statement is about more than the papers in the table. For example,
-  with 2,000 papers from 100 journals:
-  - "Of the 2,000 papers we collected, 58% name their funding": the
-    `ppi_` columns are enough.
-  - "In this field, 58% of papers name their funding": the `cluster_`
-    columns. Other journals could have been collected, and papers of one
-    journal resemble each other, so the interval must be wider.
-    It does not correct for papers collected in a way that does not
-    represent the field.
-- **Rogan-Gladen** (`--accuracy`): when no random sample of the mapped
-  papers is judged, but Se and Sp were measured on another evaluation
-  sample. It assumes that Se and Sp carry over to the mapped papers and
-  are the same in every group.
-- **Raw rate**: to explore. It counts the tool's errors as reporting, so
-  it is not a prevalence.
-- **DSL** (`--dsl`): for regressions (a rate by year, by journal ...) on
-  the same kind of judged sample; fit them in R with the `dsl` package.
+### The broader literature: `--cluster`
 
-- `--reference`: a person's values (1 / 0) for a random sample of the
-  papers in the table: a CSV with `paper_id` and the same item columns, by
-  hand or from `methodtrace compare ... --reference-table REFERENCE.csv`. Never give tuning papers or papers chosen by hand: the
-  tool agrees with tuning papers too well, and its error would be
-  hidden.
-- `--accuracy`: the output of `methodtrace compare --results` on an
-  evaluation sample (not on tuning papers): each item's Se and Sp
-  correct its raw rate (Rogan-Gladen), with a 95% interval that includes
-  the uncertainty of Se and Sp (Monte Carlo with a fixed seed, so the
-  numbers repeat). An item whose Se or Sp was not measured, or with
-  Se + Sp not above 1 (no better than chance), gets no corrected rate.
-  `item_accuracy.csv` lists Se, Sp and PPV of every item with 95%
-  intervals: a wide interval, or a low Se or Sp, is a reason to judge a
-  random sample instead. PPV (the share of the tool's "found" that were
-  right in the evaluation sample) depends on how common the item was
-  there.
-- `--known KNOWN.csv` (with `--accuracy`): a table of the same form as
-  `--reference`, for mapped papers whose answer is known, above all the
-  papers the tool was tuned on: they are counted by their value and only
-  the others are corrected.
-- `--items`: another items file than the one the batch used. Items
-  marked `person_decides: true` in it (e.g. check_analysis_checked,
-  q_reflexivity) are named in the notes.
-- `--papers` (with `--id-column` if the id column is not `paper_id`) and
-  `--by`: rates for each value of a column, e.g. year, period, field or
-  journal. A column of the table works too: `--by other_braun_clarke`
-  gives rates in papers that cite Braun & Clarke and in those that do
-  not.
-- `--strict`: tool items counted strictly (use stated in the same
-  sentence) instead of leniently.
-The output: `rates.csv` (raw rates, and Rogan-Gladen rates with
-`--accuracy`; with `--reference` the rates to report are in
-`rates_ppi.csv`), `item_accuracy.csv` (with `--accuracy`),
-`cooccurrence.csv` (for each
-pair of items: papers with both, one or neither, conditional shares,
-Jaccard, phi), `cooccurrence.svg` (heat map; hover a cell for its
-counts) and `cooccurrence_phi.svg` (below); with `--cooccurrence-by`,
-`cooccurrence_by.csv`.
-With `--reference`, `rates_ppi.csv` gives each item's rate
-by prediction-powered inference: the tool's values on the papers nobody
-judged, corrected by how the tool differed from the reference on the
-judged ones. It does not assume that Se and Sp carry over from another
-sample, but the judged papers must be a random sample of the papers in
-the table (not tuning papers). If they were drawn within groups with
-different shares (say 20 papers of each year, from years of different
-sizes), give that column with `--strata COLUMN` (of `--papers` or of
-the table): each group is estimated on its own and the groups are
-weighted by their size; without it a simple random sample is assumed.
-Papers the batch could not read are left out of every estimate, and a
-judged paper whose reference value is unclear or n/a counts as not
-judged (the `judged_no_value` column; this assumes such papers are
-missing at random). The normal interval is too short when the tool and
-the reference disagree on none or only a few of the judged papers, so a
-small-sample term, 2 / n^2 for n judged papers, is always added to its
-variance (ours, not part of PPI++; see [statistics.md](statistics.md)). In
-simulations the 95% interval then held the true rate in about 94% of the
-samples or more, small and large corpora alike; with fewer than about
-100 judged papers it is wider than it needs to be.
-Papers of one journal resemble each other, so for the broader literature
-that interval is too narrow. `--cluster journal` (a column of `--papers`
-or of the table) adds a rate with a wider interval that allows for it,
-in the `cluster_` columns (Cluster-Robust PPI++, Broska & Howes 2026).
-It needs enough journals: below 10 effective ones (a journal with many
-papers counts for more than its share) there is no interval, and the note
-warns when too few of them have the item, or lack it. For the rate among
-the papers in the table, use the `ppi_` columns.
-With `--reference` and `--by`, `differences_ppi.csv` gives each group's
-PPI++ rate minus the first group's, with a 95% interval: compare periods
-with it, not by whether two rate intervals overlap. Each group is
-corrected by its own judged papers (at least 10), so the tool may be
-better in one group than in another. `--dsl` (also with
-`--reference`) writes `dsl_input.csv` (one row per paper the batch could
-read: reference and tool values, a
-`COLUMN_labelled` flag per item that is 1 only when the reference gives
-yes or no, `labelled`, `sample_prob`, a `COLUMN_sample_prob` per item,
-the `--papers` columns) for regressions with design-based supervised
-learning (the `dsl` R package); give `--sample-prob` or
-`--sample-prob-column` if the papers were not chosen with equal
-probability, or `--strata COLUMN` to use each group's judged share (not
-both). `COLUMN_sample_prob` is the chance that the item has a reference
-value: `sample_prob` times the share of the judged papers (of the
-group, with `--strata`) judged yes or no on it; use it as the sample
-probability of an item some judged papers have as unclear or n/a. A
-group, or a table, with no judged paper is refused (its probability
-would be 0).
-With `--accuracy`, the papers of `--known` are counted by their value
-and only the others are corrected (the intervals treat the known papers
-as a sample too, so they are for the papers behind the table, like the
-Wilson intervals). The ids of `--reference` and `--known` are linked to
-the table as in compare.py; no paper in common stops, and papers not
-linked are counted in a warning. With `--accuracy` and `--by`,
-`differences.csv` gives each group's Rogan-Gladen rate minus the first
-group's, with an interval in which both groups share the same Se and Sp.
-Check that assumption with `methodtrace compare ... --by year --groups
-papers_info.csv --group-results groups.csv` on an evaluation sample that
-spans the groups: a group whose Se or Sp differs from the first group's
-by 0.10 or more, with an interval that leaves out 0, is flagged.
-The `ppv` column is the evaluation sample's PPV in every group.
-With `--accuracy`, pairs of items that can both be corrected also get
-corrected co-occurrence (share with both, conditional shares, phi, with
-95% intervals) and a second heat map, `cooccurrence_corrected.svg` (and
-`cooccurrence_phi_corrected.svg`); other pairs are left uncorrected
-(hatched).
-With `--reference`, `cooccurrence_ppi.csv` gives the PPI++ estimates of
-each pair instead: the share of papers with both items, the conditional
-shares (`b_given_a`, `a_given_b`) and phi, with 95% intervals, and two
-heat maps (`cooccurrence_ppi.svg`, `cooccurrence_phi_ppi.svg`); with
-`--cooccurrence-by` also `cooccurrence_by_ppi.csv`. It needs at least 10
-papers judged on both items (in each stratum). It does not assume that
-the tool's errors on the two items are independent, as the correction
-with `--accuracy` does. Phi needs many judged papers: with 50 its
-interval is about 0.9 wide on average, with 200 about 0.3.
-`cooccurrence_phi.svg` shows phi on a diverging scale (blue: together
-more often than if independent; red: less), which does not follow each
-item's own rate as the share of both does. `--cooccurrence-by
-methods_length` (with a batch `papers.csv` as `--papers`) gives the
-co-occurrence within thirds of the Methods word count (papers with no
-Methods part are "0 no methods", unread papers are left out), since long
-Methods report more of everything. `--by` with an item column corrects
-only the rated item; use the conditional shares of
-`cooccurrence_ppi.csv` (with `--accuracy`: `corrected_b_given_a` in
-`cooccurrence.csv`). The pair correction with `--accuracy` assumes that the tool's errors on two items are
-independent given whether each item is truly reported; check this on
-the evaluation sample with `methodtrace compare ... --pair-errors
-pairs.csv` (errors on both items of a pair, observed and expected, and
-the papers the tool finds both items in against their expectation, with a
-two-sided chance: errors that avoid each other bias the correction too);
-add `--strict` to check the columns that `map --strict` corrects. The
-Rogan-Gladen rates assume that Se and Sp measured on the evaluation sample
-hold for the mapped papers and for every group. Tool items are counted
-leniently by default.
+`--cluster journal` (a column of `--papers` or of the table) adds a rate with a
+wider interval in the `cluster_` columns (Cluster-Robust PPI++, Broska & Howes
+2026), because papers of one journal resemble each other. It needs enough
+journals: below 10 effective ones (a journal with many papers counts for more
+than its share) there is no interval, and the note warns when too few of them
+have the item, or lack it.
 
-## Make a reference standard and compare
+### Items reported together
 
-Make a workbook to record the reference standard by hand (one row per
-paper and item of an items file; by default
-`annotation/items_transparency.yaml`):
+For each pair of items the map gives the share of papers with both, the
+conditional shares (`b_given_a`, `a_given_b`) and phi. Phi is 0 when two items are
+independent; unlike the share of both, it does not follow each item's own rate.
 
-    methodtrace workbook annotation_data/standard.xlsx paper1.pdf paper2.pdf
+- `cooccurrence.csv` has the tool's own counts. They hold its errors.
+- **`cooccurrence_ppi.csv`** (with `--reference`) has the PPI++ estimates with 95%
+  intervals: report these. It needs at least 10 papers judged on both items (in each
+  stratum), and does not assume that the tool's errors on the two items are
+  independent. Phi needs many judged papers, above all for rare items. In a
+  simulation with 2,000 papers the interval was about 0.5 wide with 50 judged papers
+  and 0.2 with 200 when about half of the papers had each item, but more than 1 and
+  0.3 to 0.4 when 10 to 20% had it.
+- The heat maps (`.svg`) show the same; hover a cell for its counts. For phi, blue
+  means together more often than if independent, red less.
 
-For the default profile leave out `--items`; for the others give
-`--items items_ts`, `--items items_cerqual` or `--items items_tte`
-(and the same `--items` to `upgrade-workbook`; `compare` takes the one
-the batch recorded when given `--papers`).
+`--cooccurrence-by COLUMN` gives the co-occurrence within each value of a column.
+Long Methods report more of everything, so `--cooccurrence-by methods_length` (with
+a batch `papers.csv` as `--papers`) does it within thirds of the Methods word count
+(papers with no Methods part are "0 no methods").
 
-### Judge a random sample of a batch run
+`--by` with an item column corrects only the item that is rated, not the one that
+makes the groups: use the conditional shares of `cooccurrence_ppi.csv` instead (with
+`--accuracy`: `corrected_b_given_a` in `cooccurrence.csv`).
 
-For PPI++ and DSL (`map --reference`) the judged papers must be a random
-sample of the mapped ones. `--from-batch` draws them from the output
-folder of a batch run and makes the workbook:
+### Regressions: `--dsl`
 
-    methodtrace workbook annotation_data/judged.xlsx --from-batch results/ --sample 100
-    methodtrace workbook annotation_data/judged.xlsx --from-batch results/ --sample 20 \
-        --strata year --papers papers_info.csv
+`--dsl` (with `--reference`) writes `dsl_input.csv` for regressions with
+design-based supervised learning; fit them in R with the `dsl` package. It has one
+row per paper the batch could read, with the `--papers` columns and:
 
-- The first draws 100 papers, the second 20 from each year (all papers of
-  a year with fewer). Give `map` the same `--strata` and `--papers`. The
-  column must be in `--papers` (by default the run's `papers.csv`). With
-  fewer than 10 papers in a stratum a warning says that there will be no
-  PPI rate; join small groups in the column first.
-- Papers the batch could not read are not drawn (they are in no estimate).
-- The papers are in random order. Judge them in that order, and do not
-  leave out or swap any: then the papers done so far are a random sample
-  too. The same `--seed` gives the same papers, and a larger `--sample`
-  with it starts with the same ones, so you can add papers later.
-- `judged_sample.csv` lists the papers with their files, stratum and
-  probability of being drawn (`sample_prob`). The workbook says how they
-  were drawn, for your Methods section. A workbook that exists already is
-  not overwritten.
-- Do not look at the tool's results for a paper before you have judged it.
+| Column | Content |
+|---|---|
+| `ITEM`, `ITEM_pred` | the person's and the tool's value |
+| `labelled`, `ITEM_labelled` | whether the paper was judged, and judged yes or no on this item |
+| `sample_prob` | the paper's probability of being judged |
+| `ITEM_sample_prob` | the chance that the item has a reference value: `sample_prob` times the share of the judged papers (of the group, with `--strata`) judged yes or no on it. Use it for an item that some judged papers have as unclear or n/a |
 
-The command prints the two next steps (`compare`, which turns the filled
-workbook into reference values, and `map --reference`).
+If the papers were not chosen with equal probability, give `--strata COLUMN` to use
+each group's judged share, or `--sample-prob` / `--sample-prob-column` (not both). A
+group, or a table, with no judged paper is refused: its probability would be 0.
 
-### Keep, compare and move workbooks
+## Without a random sample
+
+With Se and Sp from another evaluation sample, `--accuracy` corrects the raw rates
+(Rogan-Gladen):
+
+    methodtrace compare annotation_data/standard.xlsx results_eval/hits/*.csv \
+        --papers results_eval/papers.csv --results annotation_data/evaluation_results.csv
+    methodtrace map results/paper_item_table.csv --out map/ \
+        --accuracy annotation_data/evaluation_results.csv
+
+The evaluation papers must not be those the tool was tuned on. The interval includes
+the uncertainty of Se and Sp (Monte Carlo with a fixed seed, so the numbers repeat).
+An item whose Se or Sp was not measured, or with Se + Sp not above 1 (no better than
+chance), gets no corrected rate. `item_accuracy.csv` lists Se, Sp and PPV of every
+item with 95% intervals: a wide interval, or a low Se or Sp, is a reason to judge a
+random sample instead. PPV, the share of the tool's "found" that were right,
+depends on how common the item was in the evaluation sample; the `ppv` column has
+that value in every group.
+
+Check the assumptions on the evaluation sample, and state them next to the results:
+
+| Assumption | Matters for | Check |
+|---|---|---|
+| Se and Sp hold for the mapped papers | every rate | none from these papers: judge a random sample instead |
+| they are the same in every group | `differences.csv` (each group's rate minus the first group's) | `compare ... --by year --groups papers_info.csv --group-results groups.csv`, on a sample that spans the groups. A group is flagged when its Se or Sp differs from the first group's by 0.10 or more, with an interval that leaves out 0 |
+| errors on two items are independent, given what is truly reported | the `corrected_` columns of `cooccurrence.csv` | `compare ... --pair-errors pairs.csv`: errors on both items, and papers the tool finds both in, observed and expected, with a chance for each. Errors that avoid each other bias the correction too. Add `--strict` for the columns that `map --strict` corrects |
+
+Only pairs of items that can both be corrected get a corrected co-occurrence; the
+others are hatched in the heat maps.
+
+**`--known KNOWN.csv`**: a table of the same form as `--reference`, for mapped papers
+whose answer is known, above all those the tool was tuned on. They are counted by
+their value, and only the others are corrected. The intervals treat the known papers
+as a sample too, so they are for the papers behind the table, like the Wilson
+intervals.
+
+## All options of map
+
+| Option | Use |
+|---|---|
+| `--reference FILE` | a person's values for a random sample of the mapped papers |
+| `--strata COLUMN` | the sample was drawn within the values of this column |
+| `--cluster COLUMN` | also a rate for the broader literature; the column groups papers that resemble each other |
+| `--dsl` | also write the input for regressions |
+| `--sample-prob P`, `--sample-prob-column COLUMN` | with `--dsl`: the papers' probability of being judged |
+| `--accuracy FILE` | Se and Sp from an evaluation sample (`compare --results`) |
+| `--known FILE` | with `--accuracy`: values that are known |
+| `--papers FILE`, `--id-column NAME` | a table with one row per paper and the columns for groups; the name of its id column if it is not `paper_id` |
+| `--by COLUMN` | rates in each group; can be repeated |
+| `--cooccurrence-by COLUMN` | co-occurrence in each group; can be repeated |
+| `--strict` | tool items count only when the use is stated in the same sentence. Without it they are counted leniently |
+| `--items FILE` | another items file than the one the batch used. Items marked `person_decides: true` in it are named in the notes |
+| `--seed`, `--draws` | the seed and number of Monte Carlo draws (`--accuracy`) |
+
+The ids of `--reference` and `--known` are linked to those of the table as in
+`compare`. No paper in common stops, and papers not linked are counted in a warning.
+
+## All output files of map
+
+| File | Written with | Content |
+|---|---|---|
+| `rates.csv` | always | raw rates (Wilson interval); with `--accuracy` also the corrected ones |
+| `rates_ppi.csv` | `--reference` | PPI++ rates |
+| `differences_ppi.csv` | `--reference --by` | differences between groups, PPI++ |
+| `dsl_input.csv` | `--reference --dsl` | input for the R package `dsl` |
+| `item_accuracy.csv` | `--accuracy` | Se, Sp and PPV of each item |
+| `differences.csv` | `--accuracy --by` | differences between groups, Rogan-Gladen, with the same Se and Sp in both |
+| `cooccurrence.csv` | always | for each pair: papers with both, one or neither, conditional shares, Jaccard, phi; with `--accuracy` also corrected |
+| `cooccurrence.svg`, `cooccurrence_phi.svg` | always | heat maps of the tool's counts |
+| `cooccurrence_ppi.csv`, `cooccurrence_ppi.svg`, `cooccurrence_phi_ppi.svg` | `--reference` | PPI++ estimates of each pair, and their heat maps |
+| `cooccurrence_corrected.svg`, `cooccurrence_phi_corrected.svg` | `--accuracy` | heat maps of the corrected pairs |
+| `cooccurrence_by.csv`, `cooccurrence_by_ppi.csv` | `--cooccurrence-by` (the second also needs `--reference`) | co-occurrence in each group |
+
+## More on workbooks
 
 Filled workbooks hold your judgements and notes about papers. Keep them in
 `annotation_data/`, which is not uploaded to Git.
 
-Compare a filled workbook with the tool's hits (one hits.csv per paper,
-named or with paper_id ending in the paper id):
+**A workbook for papers you name**, for example an evaluation sample:
 
-    methodtrace compare annotation_data/standard.xlsx results/hits/*.csv --papers results/papers.csv --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
+    methodtrace workbook annotation_data/standard.xlsx paper1.pdf paper2.pdf
 
-This prints, for each item, true and false positives and negatives, recall
-and precision (tool items twice: lenient and strict; the disagreements file
-has a `mode` column). `--results` writes the same table to a CSV: give
-that file to `batch --accuracy` / `map --accuracy` (not the disagreements file; a
-file without accuracy rows is refused). With `--papers papers.csv` (the
-batch run's), papers the batch could not read are left out, as in the
-map; without it their empty hits files count as "not found". It also lets
-you give the hits of the whole run when the workbook has only a sample of
-its papers. Rows the tool marks `negation_suspected` do not count
-as found (add `--keep-negated` to count them). With `--supplement-hits
-RUN/supplement_hits` (from `batch --supplements`), the supplement
-hits of items with `supplements: true` count as found (a PRISMA or
-ENTREQ checklist given as a file, a CERQual level in an Evidence
-Profile file), as in the batch's table. With
-`--by COLUMN --groups GROUPS.csv --group-results OUT.csv`, Se and Sp
-are also given for each group of a column (such as year), with the
-difference from the first group (see the map's `differences.csv`). "Yes " or "YES" in the
-workbook count as yes; other values are listed as warnings. When the items
-file changes, move a filled workbook to the new items without losing your work:
+It has the items of `annotation/items_transparency.yaml`. For another profile give
+`--items items_ts`, `--items items_cerqual` or `--items items_tte`, and the same to
+`upgrade-workbook`; `compare` takes the one the batch recorded when given `--papers`.
+
+**See where the tool was wrong**:
+
+    methodtrace compare annotation_data/standard.xlsx results/hits/*.csv --papers results/papers.csv \
+        --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
+
+This prints true and false positives and negatives, recall and precision for each
+item (tool items twice: lenient and strict). The hits files are linked by their name
+or a `paper_id` that ends in the paper id. "Yes " or "YES" in the workbook count as
+yes; other values are listed as warnings.
+
+| Option | Use |
+|---|---|
+| `--papers papers.csv` | the batch run's: papers it could not read are left out, as in the map. Without it their empty hits files count as "not found". You can then also give the hits of the whole run when the workbook has only a sample of its papers |
+| `--reference-table FILE` | the person's values, for `map --reference` |
+| `--results FILE` | the table of results, for `batch --accuracy` and `map --accuracy` (the disagreements file is refused there) |
+| `--out FILE` | the disagreements, one by one (column `mode`: lenient or strict) |
+| `--keep-negated` | count rows marked `negation_suspected` as found |
+| `--supplement-hits RUN/supplement_hits` | from `batch --supplements`: hits in supplements count for items with `supplements: true`, as in the batch's table (a PRISMA or ENTREQ checklist given as a file, a CERQual level in an Evidence Profile file) |
+| `--by`, `--groups`, `--group-results` | Se and Sp in each group ([above](#without-a-random-sample)) |
+| `--pair-errors FILE`, `--strict` | errors on two items together ([above](#without-a-random-sample)) |
+
+**When the items file changes**, move a filled workbook to the new items without
+losing your work:
 
     methodtrace upgrade-workbook annotation_data/standard.xlsx annotation_data/standard_new.xlsx
 
-If an item with filled rows was removed from the items file, nothing is
-written and the rows are listed; add `--drop` once you have dealt with them.
+If an item with filled rows was removed from the items file, nothing is written and
+the rows are listed; add `--drop` once you have dealt with them.

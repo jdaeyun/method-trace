@@ -212,153 +212,106 @@ the corpus scripts write store such text as text, not as a formula.
 
 ## Rates and maps
 
+`src/make_map.py` reads the tables, groups the papers and writes the files; the
+statistics are in `src/accuracy.py` (`--accuracy`) and `src/ppi.py`
+(`--reference`), the heat maps in `src/map_svg.py` (own SVG, no plotting
+library). For users: [docs/rates.md](../rates.md), with a table of the output
+files. Formulas, reasons and simulations:
+[docs/statistics.md](../statistics.md). Here is what the code does besides.
+
+### Reading the tables
+
 - The table given to `methodtrace map` may come from any tool:
   `make_map.plain_table` brings its cells to "1", "0", a score or "" (1.0 and
   0.0 as pandas writes them; NA and nan are empty) and finds the
   columns that are no items (no number from 0 to 1, or a group column with
   other values). Any other value stops: its paper would be left out unseen.
   `plain_reference` does the same for `--reference` and `--known` (1, 0,
-  unclear, n/a or empty; no scores). Columns with scores (`scored`) go to PPI++ and
-  the DSL input only; in rates.csv and cooccurrence.csv they have the
-  number of papers and a note, differences.csv and the observed heat maps leave
-  them out. Why, and the limit of lambda (`ppi._limit`): docs/statistics.md.
+  unclear, n/a or empty; no scores).
+- Columns with scores (`scored`) go to PPI++ and the DSL input only; in
+  rates.csv and cooccurrence.csv they have the number of papers and a note,
+  differences.csv and the observed heat maps leave them out.
+- In every mode a paper the batch could not read is left out, also when it was
+  judged. A judged paper with no yes / no (unclear, n/a) counts as not judged
+  (`judged_no_value`).
+- A paper_id listed twice in the table or in `--papers`, or `--draws` below 1,
+  is refused; a group value "nan" sorts as text.
+- Tool items are lenient by default. person_decides items are noted.
+- Every CSV has its columns written even when it has no rows (RATE_COLUMNS,
+  PAIR_COLUMNS ...).
+- methods_length is added from methods_words, for `--cooccurrence-by`.
 
-- `src/make_map.py` (with `src/accuracy.py` and `src/ppi.py` for the corrections
-  and `src/map_svg.py` for the heat maps): paper_item_table.csv -> rates.csv (raw + Wilson CI;
-  with `--accuracy` the Rogan-Gladen rate with Monte Carlo CI, Jeffreys
-  beta draws, seed per item and group, for items `not_corrected` gives
-  no reason against: Se and Sp measured, Se + Sp > 1), rates by `--by` columns (of
-  `--papers` or of the table), cooccurrence.csv and cooccurrence.svg
-  (heat map, own SVG, no plotting library). Tool items lenient by default. With
-  `--accuracy`, co-occurrence corrected for pairs of such items: the 2x2 table is inverted through each item's
-  error matrix, assuming errors independent given the true values;
-  share of both kept within its Frechet bounds, margins = the corrected
-  rates; Monte Carlo CI (Dirichlet for the table, Jeffreys beta for
-  Se / Sp; draws with phi undefined counted in the note);
-  cooccurrence_corrected.svg. `--known` (needs `--accuracy`; same form
-  as compare.py --reference-table): papers with a known value counted by it, the
-  others corrected (`combined`); their share is drawn from its Jeffreys
-  beta in the intervals (superpopulation). Only papers the batch could
-  read count (`group_counts`), so known_papers is never more than
-  papers.
-  differences.csv: group minus first
-  group with shared Se / Sp draws (a group with no paper read is named
-  in the note; `compare.py --by` checks the shared Se / Sp on a
-  reference standard: Wilson intervals per group, Newcombe's hybrid
-  score interval for the difference from the first group, flagged at
-  |difference| >= 0.10 (DIFF_FLAG) with an interval that leaves out 0). cooccurrence_phi(_corrected).svg: phi on
-  a diverging scale (BLUE_ARM / RED_ARM, grey midpoint). --cooccurrence-by
-  (cooccurrence_by.csv; the group is part of the random seed, so each
-  group has its own draws); methods_length added from methods_words.
-  `--reference` (compare.py --reference-table of a random sample of the
-  table's papers; `src/ppi.py`): rates_ppi.csv, PPI++ (Angelopoulos, Duchi and Zrnic 2026) per
-  item and group: rate = lambda x mean of the tool over the papers not
-  judged + mean of (reference - lambda x tool) over the judged ones; lambda
-  = cov(reference, tool) / ((1 + n/N) var(tool)), kept within 0 and `_limit` (1 for 0 / 1 values, 1 / (largest - smallest) for scores)
-  (lambda 0 = the sample's own rate); normal 95% interval from
-  lambda^2 var/N + var(reference - lambda tool)/n + 2/n^2 (with one
-  unjudged paper, var of all the tool's values), kept within 0 and 1;
-  an estimate outside 0 and 1 is set to the nearer end and the note
-  says so. A judged paper the tool could not read is left out.
-  Fewer than MIN_LABELLED (10) judged papers in a group: no rate.
-  person_decides items are noted. With `--by`, differences_ppi.csv
-  (`ppi_differences`, `ppi.ppi_difference`): each group minus the first,
-  variances added, each group corrected by its own judged papers.
-  Assumes the judged papers are a random sample of the table's
-  papers. The point estimate was checked against the authors' package
-  (ppi_python, not a dependency): the same within 0.001 (it estimates
-  lambda slightly differently). The term 2/n^2 (`PSEUDO`) is ours: with
-  0 / 1 values and an accurate tool, none or a few of the judged papers
-  show a disagreement, and the plain variance is then 0 or far too
-  small; the same happens when none, or all, of them have the item. It
-  is added always, so there are no
-  special cases. The sample alone (sample_rate) has the Wilson interval;
-  `gain` = (its width / the PPI++ width)^2 (`_gain`), empty when the PPI++
-  interval has no width, and the note says when it is below 1. With
-  `--strata` the sample alone has the normal interval with the same term,
-  since Wilson's is for one sample. The term replaces a floor
-  of 1/n^2 for no disagreement and the Wilson interval for a one-valued
-  sample, which left the interval too short with one to a few
-  disagreements in a large corpus. Formula and simulation:
-  [docs/statistics.md](../statistics.md),
-  [docs/ppi_coverage.md](../ppi_coverage.md). `--strata COLUMN`
-  (`ppi_stratified`): PPI++ within each stratum, with one lambda for all
-  strata (`_tuning`), rate =
-  sum of W_h x rate_h with W_h = (n_h + N_h) / all papers, variance =
-  sum of W_h^2 x var_h with the small-sample term 2 sum W_h^3 / n_h^2
-  (2/n^2 for strata judged in proportion, not one term per stratum;
-  why: docs/statistics.md); the strata's rates are weighted before they are
-  kept within 0 and 1 (raw_rate), so errors of strata near 0 or 1 can
-  cancel; a stratum with no paper read has weight 0 and is left out (one
-  stratum left: plain PPI++); no rate if a stratum has fewer than
-  MIN_LABELLED judged papers; `strata` gives the count. Without it a simple random sample is assumed (a note on stderr).
-  `--cluster COLUMN` (`clusters_of`, `ppi.ppi_cluster`): Cluster-Robust
-  PPI++ (Broska and Howes 2026) beside the plain estimate, in the
-  columns clusters, clusters_effective, cluster_rate, cluster_ci_low,
-  cluster_ci_high and cluster_lambda (cluster_difference and its ends in
-  differences_ppi.csv; empty without the option). Each paper's error is
-  added up within its cluster (`sums`), and the variance is the sum of
-  their squares; `ppi_cluster_difference` subtracts the two groups' sums
-  cluster by cluster first. `_cluster_interval` has what is ours:
-  G / (G - 1), the small-sample term 2 / (n x effective number of judged
-  clusters), which is 2/n^2 when every judged paper has its own cluster,
-  and the t quantile of the effective number of
-  clusters less 1 (`_t_quantile`, a series, so that no package is
-  needed). Fewer than MIN_CLUSTERS (10) effective clusters: no interval;
-  a warning in the note (`cluster_note`) when the effective clusters times
-  the rate of the rarer value (yes or no) are fewer than MIN_RARE (5), in
-  either group for a difference. A paper with
-  an empty value is a cluster of its own. Checked against the authors'
-  package (ppi_py, not a dependency): the same but for how it centres the
-  values, which matters in small samples only. cooccurrence_ppi.csv and
-  dsl_input.csv do not use the option. Why and simulation:
-  docs/statistics.md. In every mode a
-  paper the batch could not read is left out, and a judged paper with
-  no yes / no (unclear, n/a) counts as not judged (`judged_no_value`).
-  Results of that simulation:
-  docs/ppi_coverage.md (optimistic, development sample). `--dsl` (needs `--reference`): dsl_input.csv, one row per
-  paper the batch could read (paper_id, labelled, sample_prob, then per
-  item ITEM = reference value or empty, ITEM_labelled = 1 when the
-  reference gives yes / no, ITEM_sample_prob, ITEM_pred = tool value;
-  then the --papers columns) for the `dsl` R package (Egami et al.
-  2023); sample_prob from `--sample-prob-column` of --papers (each value
-  of a paper read must be a number above 0 and at most 1),
-  `--sample-prob` (not both; neither with `--strata`), the judged share
-  of each `--strata` group, or the judged share (printed), always over
-  the papers read; a stratum or table with no judged paper is refused
-  (sample_prob 0). ITEM_sample_prob = sample_prob x the share of the
-  judged papers (of the stratum) with a yes / no for the item (unclear
-  and n/a missing at random, as in PPI), empty where that share is 0; --papers columns named like ours (sample_prob, an
-  item) are left out. The tool fits no regression.
-  With `--reference`, cooccurrence_ppi.csv (`ppi_cooccurrence`,
-  `ppi.ppi_pair`; per group in cooccurrence_by_ppi.csv; heat maps
-  cooccurrence_ppi.svg and cooccurrence_phi_ppi.svg, drawn from the
-  same `heatmap_svg` through `with_ppi`): share of both, conditional
-  shares and phi (Fieller intervals, `_ratio_interval`; for phi the ratio
-  (both - a b) / sqrt(a (1 - a) b (1 - b)) with the delta method, within
-  -1 and 1) from three PPI++ means and their covariance; no independence of errors assumed. A paper
-  counts as judged only with both reference values.
-  cooccurrence.csv does not use `--known`: the pairs
-  of papers in `--known` are corrected like the others, and the note of each corrected pair
-  says so. Draws that give no rate (Se + Sp <= 1) are left out of a
-  difference and counted in its note. A paper_id listed twice in the
-  table or in `--papers`, or `--draws` below 1, is refused; a group
-  value "nan" sorts as text. Every CSV has its columns written
-  even when it has no rows (RATE_COLUMNS, PAIR_COLUMNS ...). In the
-  heat maps a hatched cell is a pair that cannot be corrected or whose
-  (corrected) phi is not defined; the tooltip says which.
-  `compare.py --pair-errors` checks the independence on a reference
-  standard, within the four groups of reference values (A yes / no x
-  B yes / no), since the assumption is independence given the true
-  values: errors on both (one-sided, at least as many) and the papers the
-  tool finds both items in (tool_both against tool_both_expected, the
-  tool's yes / no counts per group fixed; two-sided, summing the outcomes
-  no more likely than the one seen), since an FN on one item with an FP
-  on the other moves papers out of "both" and pooled errors can cancel.
-  With `--strict`, tool items are checked in strict mode, the columns
-  `map --strict` corrects: a tool row counts only with use_basis
-  stated, and a reference yes only with use_basis stated (else it is
-  no), as in the strict results; the `mode` column says which.
+### With an evaluation sample (`--accuracy`)
+
+- Only items `not_corrected` gives no reason against are corrected: Se and Sp
+  measured, Se + Sp > 1.
+- Monte Carlo intervals have a seed per item and group (for
+  `--cooccurrence-by` the group is part of it too), so each has its own draws.
+  In differences.csv both groups share the draws of Se / Sp; a group with no
+  paper read is named in the note. Draws that give no rate (Se + Sp <= 1) are
+  left out of a difference, draws with phi undefined out of its interval, and
+  both are counted in the note.
+- `--known` (`combined`): only papers the batch could read count
+  (`group_counts`), so known_papers is never more than papers. cooccurrence.csv
+  does not use it: these papers are corrected like the others, and the note of
+  each corrected pair says so.
+- The checks of the assumptions are in `annotation/compare.py`. `--by` flags a
+  difference of Se or Sp from the first group of 0.10 or more (DIFF_FLAG) with an
+  interval that leaves out 0. `--pair-errors` works within the four groups of
+  reference values (A yes / no x B yes / no), since the assumption is
+  independence given the true values: an FN on one item with an FP on the other
+  moves papers out of "both", and pooled errors can cancel. With `--strict`, tool
+  items are checked in the columns `map --strict` corrects: a tool row counts
+  only with use_basis stated, and a reference yes only with use_basis stated
+  (else it is no), as in the strict results; the `mode` column says which.
+
+### With a judged random sample (`--reference`)
+
+| File | Functions in ppi.py |
+|---|---|
+| rates_ppi.csv | `ppi_mean`; `ppi_stratified` with `--strata`; `ppi_cluster` for the `cluster_` columns |
+| differences_ppi.csv | `ppi_difference`, `ppi_cluster_difference` |
+| cooccurrence_ppi.csv, cooccurrence_by_ppi.csv | `ppi_pair`; the heat maps come from the same `heatmap_svg` through `with_ppi` |
+| dsl_input.csv | `dsl_rows` |
+
+- Fewer than MIN_LABELLED (10) judged papers in a group, or in one of its
+  strata: no rate. For a pair of items a paper counts as judged only with both
+  reference values.
+- PPI++ and Cluster-Robust PPI++ are written here, not taken from the authors'
+  packages, which are no dependencies. The point estimate of `ppi_mean` was
+  checked against ppi_python: the same within 0.001 (it estimates lambda
+  slightly differently). `ppi_cluster` was checked against ppi_py: the same but
+  for how it centres the values, which matters in small samples only.
+- Ours, not part of the published methods: the small-sample term 2/n^2
+  (`PSEUDO`; `_PAIR_PSEUDO` for pairs), and in `_cluster_interval` G / (G - 1),
+  that term by effective clusters and the t quantile (`_t_quantile`, a series,
+  so that no package is needed).
+- `--strata`: one lambda for all strata (`_tuning`). The strata's rates are
+  weighted before they are kept within 0 and 1 (raw_rate), so errors of strata
+  near 0 or 1 can cancel. A stratum with no paper read has weight 0 and is left
+  out; one stratum left is plain PPI++. Without the option a note on stderr says
+  that a simple random sample is assumed. The sample alone has the normal
+  interval then, since Wilson's is for one sample.
+- `--cluster` (`clusters_of`): the columns are empty without the option. A paper
+  with an empty value is a cluster of its own. Fewer than MIN_CLUSTERS (10)
+  effective clusters: no interval; the warning of `cluster_note` uses MIN_RARE
+  (5), in either group for a difference. cooccurrence_ppi.csv and dsl_input.csv
+  do not use the option.
+- `--dsl`: sample_prob comes from `--sample-prob-column` of --papers (each value
+  of a paper read must be a number above 0 and at most 1), from `--sample-prob`
+  (not both; neither with `--strata`), from the judged share of each `--strata`
+  group, or from the judged share (printed), always over the papers read. A
+  stratum or table with no judged paper is refused. ITEM_sample_prob is empty
+  where no judged paper has a yes / no for the item. --papers columns named like
+  ours (sample_prob, an item) are left out. The tool fits no regression.
+
+### Heat maps
+
+- Share of both on one scale; phi on a diverging one (BLUE_ARM / RED_ARM, grey
+  midpoint).
+- A hatched cell is a pair that cannot be corrected or whose (corrected) phi is
+  not defined; the tooltip says which.
+
 ## Export and viewer
 
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->

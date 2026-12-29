@@ -135,9 +135,10 @@ def top_level_part(title, part):
 _AND = r"(\s+and\s+|\s*&\s*|\s*/\s*)"
 # Further names of the parts, taken only when they are the whole heading
 # (December 2026): "Subjects and methods", "Experimental procedures",
-# "Conclusions and future work", "Study limitations", "Glossary".
+# "Conclusions and future work", "Study limitations", "Glossary",
+# "Endnotes" (also with the number of the first note).
 WHOLE_TITLES = [(name, re.compile("(" + names + ")$", re.IGNORECASE)) for name, names in (
-    ("back_matter", r"glossary"),
+    ("back_matter", r"glossary|end\s?notes(\s+\d)?|funding\s+support(\s+and\s+author\s+disclosures?)?"),
     ("introduction", r"(background|introduction)\s+and\s+(objectives?|aims?|purpose)"),
     ("methods", r"materials?" + _AND + r"methods?|"
                 r"(subjects?|participants?|patients?|data)" + _AND + r"methods?|"

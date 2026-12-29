@@ -67,6 +67,7 @@ PART_OF_VALUE = re.compile(r"[(%.]")     # in a value, not in a year or a class 
 HEADING_GOES_ON = re.compile(r"[(\[]|[Nn]\s*=|(?!p\b)[a-z]{2,}")
 HEADING_GAP = 0.8    # ... at most this many heights below it
 SHARE_OFF = 0.2      # headings that share out the columns under them stand this near (share of the width) to the middle
+ONE_MIDDLE = 0.2     # the lines of one heading have their middles this near (in heights)
 LEFT_OFF = 1.5       # ... or this near (in heights) to the left edge of the first of them
 
 
@@ -839,7 +840,30 @@ def _heading_spans(split, r, cols, cores, drawn, size):
             spans[id(line[0])] = 1, len(cols)
         spans.update(boxed_spans(line, cols, drawn.sides, size))
         spans.update(widest_on_rule(line, under_it, cols, spans, drawn.rules, size))
+    for line, below in reversed(list(zip(lines, lines[1:]))):
+        spans.update(goes_on_below(line, below, spans, drawn.rules, size))
     return spans
+
+
+def goes_on_below(line, below, spans, rules, size):
+    """{id(heading): (first column, number of columns)} for the headings of a
+    line that go on in the next one ("Label claim" over "(mg) per day"): the
+    same middle, close above it, no rule between. They stand over
+    the columns of their last line. spans: the same for all pieces so far."""
+    def meet(p, q):
+        return min(p["right"], q["right"]) > max(p["left"], q["left"])
+    found = {}
+    for p in line:
+        under = [q for q in below if meet(p, q)]
+        if len(under) != 1 or sum(meet(o, under[0]) for o in line) != 1:
+            continue
+        q = under[0]
+        if (abs(p["left"] + p["right"] - q["left"] - q["right"]) / 2 <= ONE_MIDDLE * size
+                and p["bottom"] - q["top"] <= HEADING_GAP * size
+                and not any(q["bottom"] < r[0] < p["bottom"] and (len(r) < 4 or r[2] < p["right"] and p["left"] < r[3])
+                            for r in rules)):
+            found[id(p)] = spans[id(q)]
+    return found
 
 
 def _heading_span(p, line, below, later, own, centred, cols, drawn, size):

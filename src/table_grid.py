@@ -52,6 +52,11 @@ CELL_GAP = 1.0       # a space this many heights wide inside a cell: two columns
 LABEL_LINES = 6      # a row label of this many lines: several rows read as one?
 DOUBT_CELLS = 0.02   # ... in at least this share of the table's body cells
 DOUBT_COLUMNS = 4    # a table of this many columns has headings over half of them
+DOUBT_TEXTS = 0.05   # share of the body cells whose text goes on in the next row
+LONG_TEXT = 12       # ... a text of more characters than this
+SMALL_STARTS = 0.6   # ... in a column where at most this share of the texts starts with a small letter
+OPEN_END = re.compile(r"[^\W\d_]$|[,-]$")
+REST = re.compile(r"[^\W\d_A-Z]{2}|[,;)]")
 DOUBT_ROWS = 0.5     # share of the rows with one cell, or in the header
 
 
@@ -310,7 +315,27 @@ def table_doubts(cells):
     head = len({c["row"] for c in grid if c["role"] == "header"})
     if head >= max(2, DOUBT_ROWS * len({c["row"] for c in grid})):
         reasons.append("as many header rows as body rows (header not found?)")
+    cut = texts_going_on(body)
+    if cut >= max(2, DOUBT_TEXTS * len(body)):
+        reasons.append("texts that go on in the row below (rows cut?)")
     return reasons
+
+
+def texts_going_on(cells):
+    """The number of cells whose text goes on in the next row of the column:
+    a text of more than LONG_TEXT characters that ends in a letter, a comma
+    or a hyphen, over one that starts with a small letter or a sign that
+    closes. Not in a column in which most texts start with a small letter
+    (SMALL_STARTS), as in a list of such names."""
+    at = {(c["row"], c["col"]): c["text"].strip() for c in cells}
+    small = {}
+    for (_, col), text in at.items():
+        first = next((ch for ch in text if ch.isalpha()), "")
+        if first:
+            small.setdefault(col, []).append(first.islower())
+    lists = {col for col, starts in small.items() if sum(starts) > SMALL_STARTS * len(starts)}
+    return sum(len(text) > LONG_TEXT and col not in lists and bool(OPEN_END.search(text))
+               and bool(REST.match(at.get((row + 1, col), ""))) for (row, col), text in at.items())
 
 
 def filled_columns(cells):

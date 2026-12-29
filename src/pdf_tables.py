@@ -97,21 +97,27 @@ def drawings(page):
 
 def joined_drawings(boxes, width, height):
     """The boxes, joined when they touch, without small ones and those that
-    cover the page (width, height)."""
+    cover the page (width, height). Taken from left to right, each one is
+    compared only with those that reach as far as its left edge: a figure
+    may have thousands of points."""
+    boxes = [(list(b), k) for k, b in enumerate(boxes)]
     merged = True
     while merged:
         merged = False
-        out = []
-        for b in boxes:
-            for o in out:
-                if b[0] <= o[2] + 2 and o[0] <= b[2] + 2 and b[1] <= o[3] + 2 and o[1] <= b[3] + 2:
-                    o[:] = [min(o[0], b[0]), min(o[1], b[1]), max(o[2], b[2]), max(o[3], b[3])]
-                    merged = True
-                    break
-            else:
-                out.append(list(b))
-        boxes = out
-    return [b for b in boxes
+        done, near = [], []
+        for b, k in sorted(boxes, key=lambda box: box[0][0]):
+            still = []
+            for o, n in near:
+                if o[2] + 2 < b[0]:
+                    done.append((o, n))
+                elif b[1] <= o[3] + 2 and o[1] <= b[3] + 2:
+                    b = [min(o[0], b[0]), min(o[1], b[1]), max(o[2], b[2]), max(o[3], b[3])]
+                    k, merged = min(k, n), True
+                else:
+                    still.append((o, n))
+            near = still + [(b, k)]
+        boxes = done + near
+    return [b for b, _ in sorted(boxes, key=lambda box: box[1])
             if b[2] - b[0] >= MIN_DRAWING and b[3] - b[1] >= MIN_DRAWING
             and (b[2] - b[0]) * (b[3] - b[1]) < PAGE_SHARE * width * height]
 
@@ -645,6 +651,9 @@ def lines_by_place(lines, up, tables, taken, body):
 FRAME_EDGE = 3.0    # points: the rules of one table start and end within this
 FRAME_GAP = 4.0     # x the text height: an empty space between two rules ends the table
 CELLS_SHARE = 0.5   # share of the letters of a table that are in lines cut into cells
+UNDER_SHARE = 0.8   # share of the lines between two rules that start where a cell above does
+START_OFF = 0.3     # ... at most this many text heights off
+SAME_LETTERS = 1.1  # ... and in letters at most this many times as large
 TEXT_LINES = 6      # so many lines in a row that are not cut into cells are running text
 
 
@@ -656,10 +665,13 @@ def lines_between_rules(lines, up, tables, taken, body, repeated, rules):
     caption that reaches over the table's first lines. From the caption
     down to each next such rule, the lines are the table's when no
     caption and no line of another table is among them and they are cells
-    (are_cells); else the table ends. A few whole lines (headings of
-    groups) are the table's when cells follow, or when they are the last
-    ones and in small letters (notes). A table that the page
-    holds twice (printed_over) stays as it is.
+    (are_cells) or start where the cells above them do (under_columns); else
+    the table ends. A few whole lines between two rules (headings of groups,
+    a row with one long cell) are the table's when cells follow, or when they
+    are the last ones and in small letters (notes). A line that repeated
+    takes for a running head ("Total 120 100.0" in table after table) is the
+    table's with others between the same rules, not alone. A table that the
+    page holds twice (printed_over) stays as it is.
     rules: joined_rules. Changes tables and taken."""
     captions = caption_lines(up, body) | {k for fl in tables for k in range(fl["at"], fl["end"])}
     for fl in tables:
@@ -682,17 +694,17 @@ def lines_between_rules(lines, up, tables, taken, body, repeated, rules):
         for top, low in zip([fl["bottom"]] + frame, frame):
             band = [k for k, ln in enumerate(lines) if low < (ln.top + ln.bottom) / 2 < min(top, fl["bottom"])
                     and x0 <= (ln.left + ln.right) / 2 <= x1 and ln.angle == 0
-                    and (not repeated(ln.text) or number_cell(lines, k)) and any(ch.isalnum() for ch in ln.text)]
-            if not band:
+                    and any(ch.isalnum() for ch in ln.text)]
+            if all(repeated(lines[k].text) and not number_cell(lines, k) for k in band):
                 if top - low > FRAME_GAP * size:
                     break
                 continue
             if any(k in captions or id(lines[k]) in others for k in band):
                 break
-            if are_cells([lines[k] for k in band]):
+            if are_cells([lines[k] for k in band]) or under_columns([lines[k] for k in band], own):
                 added += [k for k in few + band if k not in taken]
                 few = []
-            elif len(few) + len(band) < TEXT_LINES:
+            elif len(band) < TEXT_LINES:
                 few += band
             else:
                 break
@@ -705,6 +717,28 @@ def lines_between_rules(lines, up, tables, taken, body, repeated, rules):
             fl["table_lines"] = [ln for ln in lines if id(ln) in own]
             fl["lines"] = [ln.text for ln in fl["table_lines"]]
             taken.update(added)
+
+
+def under_columns(lines, rows):
+    """Whether lines start where the cells of the first of the rows with
+    several cells do: UNDER_SHARE of them at one of its left edges, and
+    more than one edge used (long texts beside each other, which are_cells
+    takes for running text). Lines in larger letters than the rows are the
+    running text beside or under the table."""
+    if max(ln.size for ln in lines) > SAME_LETTERS * max(ln.size for ln in rows):
+        return False
+    edges = next((cells for cells in map(cell_starts, rows) if len(cells) > 1), None)
+    if not edges:
+        return False
+    nearest = [min(edges, key=lambda x: abs(x - ln.left)) for ln in lines]
+    at_edge = [x for x, ln in zip(nearest, lines) if abs(x - ln.left) <= START_OFF * ln.size]
+    return len(set(at_edge)) > 1 and len(at_edge) >= UNDER_SHARE * len(lines)
+
+
+def cell_starts(line):
+    """The left edges of the pieces of a line between its wide gaps."""
+    ink = [c for c in line.chars if not c[0].isspace()]
+    return [c[1] for c in ink[:1]] + [b[1] for a, b in zip(ink, ink[1:]) if b[1] - a[3] > TABLE_GAP * line.size]
 
 
 def printed_over(a, b):

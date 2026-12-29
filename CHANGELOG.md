@@ -69,6 +69,20 @@ Reading of PDFs (December 2026):
   stands under ("Sex" for "Male"), for XML and PDF, also when the table writes
   the levels in a second or third column. Row labels, matching and
   judgements do not use it.
+- Tables: rows that the tool took for running heads or running text are in their
+  table again: a row that stands in several tables of the paper ("Total 120
+  100.0"), and long texts beside each other between the rules of the table.
+- Tables: a heading in two lines in the middle of its columns is one heading.
+- `table_check` has a new reason, "texts that go on in the row below (rows
+  cut?)". More tables that were read wrongly are marked.
+- A table's caption is found also when it stands close under a line of text that
+  ends with a hyphen.
+- A page whose right column comes first in the file is read left column first.
+- A paper without Results and Discussion but with chapters by topic between its
+  Methods and its Conclusion: these chapters are parts of their own ("other").
+  Before, they were in the Methods.
+- More pieces of formulas are no headings ("P(t) +"). "Endnotes" and "Funding
+  support and author disclosures" are headings of the back matter, in XML too.
 
 Other changes. Checked on papers used for development: with these alone, the
 text, the tables and the judgements are the same as with 0.5.0.
@@ -108,6 +122,10 @@ text, the tables and the judgements are the same as with 0.5.0.
   has the error of the first reading in `table_check`. The last lines of a reference
   list that goes on after a page with a figure are not taken for its legend.
 - PDFs: a font's `/ToUnicode` table with spaces between its digits is read.
+- PDFs with drawings of thousands of parts, such as the points of a figure, are read
+  faster.
+- `evaluation/tables_vs_xml.py`: the parts of a table that goes on on the same page
+  are compared one by one; before, their rows were mixed.
 - `methodtrace map`: an interval of a ratio whose denominator lies exactly at the
   edge of its own interval has its second end (`ppi._ratio_interval`).
 - `methodtrace profiles`, `map` and other commands that read no papers start

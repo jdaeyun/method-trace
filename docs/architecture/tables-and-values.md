@@ -333,7 +333,8 @@ of the text and tables.
     brackets that do not match, several values in one cell, a row like the
     header or "(n = ...)" in the body, a "P" column with other values, and
     a first column that ends at 1: right tables have them about as often,
-    or more. A header repeated within the body stays: it heads a further
+    or more; a cell that starts with a small letter alone (what counts is that the
+    text above has no end, `texts_going_on`). A header repeated within the body stays: it heads a further
     part of the table.
     Tried and left out: the same for labels that start with a digit or a
     sign, only on one baseline, or after a colon; joining a label that the
@@ -456,11 +457,18 @@ of the text and tables.
     A heading without another one under it also stands over the columns beside
     it that no header row names, when it is in the middle of the cells of them
     all and not of its own column (`over_unnamed`).
+    A heading that goes on in the next line of the same header row stands
+    over the columns of its last line (`goes_on_below`: "Label claim" over
+    "(mg) per day"): one text under it and none beside it over that text, the
+    same middle (`ONE_MIDDLE`, 0.2 heights), close (`HEADING_GAP`) and no rule
+    between.
     A heading "95% CI" or "confidence interval" also stands over the next
     column when both hold values, no heading of its row or below names the
     next one, and the headings above stand over both or neither
     (`interval_columns`).
-    Tried and left out: a heading over the middle one of three or five
+    Tried and left out: a first row of the body with numbers in names ("Guests
+    (120)", "p1") as a second header row (no table better, one worse);
+    a heading over the middle one of three or five
     columns as the heading of all without a rule under it (as often it
     belongs to that column alone); a heading over two columns with no
     headings under it, by the middle of their values (one table better, one

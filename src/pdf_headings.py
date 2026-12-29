@@ -495,6 +495,36 @@ RUN_IN_PARTS = {"introduction", "methods", "results", "discussion"}      # where
 LOWER_HEADINGS = 3      # headings in another look that show that the levels differ
 
 
+# "Results", "4. Our findings", "Discussion and implications"
+OUTCOME_HEADING = re.compile(r"(?:\W*\d[\d.]*\s*)?(?:(?:main|our|study)\s+)?(?:results?|findings?|discussions?)\b"
+                             r"[\w\s,&]{0,30}", re.IGNORECASE)
+TOPIC_HEADINGS = 3      # so many headings of unknown names between the Methods and the Conclusion are chapters
+
+
+def chapters_by_topic(flat, styles, start, look):
+    """Whether the paper has no Results and no Discussion but chapters named
+    by their topic between its Methods and its Conclusion, all in the look
+    of the part headings. (A protocol has no Results either, but its
+    headings after "Methods" are the Methods', and no Conclusion ends it.)
+    start: the line of the first part heading."""
+    lines = range(start, len(flat))
+    if any(OUTCOME_HEADING.fullmatch(flat[k][1].rstrip(".: ")) for k in lines):
+        return False
+    topics, after_methods = 0, False
+    for k in lines:
+        line, st = flat[k][1], styles[k]
+        if not st["styled"] or not same_look(heading_look(line, st), look):
+            continue
+        name = common_part(line.rstrip(".: "))
+        if name == "methods" or re.search(r"\bmethod(s|ology)\b", line, re.IGNORECASE):     # "Sources and methods"
+            topics, after_methods = 0, True
+        elif name == "discussion" and line.lower().startswith("conclu"):
+            return after_methods and topics >= TOPIC_HEADINGS
+        elif not name and stands_alone(flat, styles, k):
+            topics += 1
+    return False
+
+
 def top_level_look(flat, styles, part_lines):
     """The look of the paper's part headings (part_heading_lines; without
     PART_STYLE_PARTS parts, of LEVEL_PARTS), if its subheadings are set in
@@ -502,12 +532,15 @@ def top_level_look(flat, styles, part_lines):
     ("Related work") is a part of its own. None if the paper does not tell
     its levels apart, or numbers its headings. Run-in headings ("Sample. We
     asked ...") are a lower level too, if the headings under Methods,
-    Results and Discussion are not in the look of the parts."""
+    Results and Discussion are not in the look of the parts. A paper without
+    any lower level can have chapters_by_topic."""
     ks = sorted(k for ks in (part_lines or part_heading_lines(flat, styles, LEVEL_PARTS)).values() for k in ks)
     looks = [heading_look(flat[k][1], styles[k]) for k in ks]
     look = max(looks, key=lambda a: sum(same_look(a, b) for b in looks), default=None)
     if not look or any(NUMBERED.match(flat[k][1]) for k in ks):
         return None
+    if chapters_by_topic(flat, styles, ks[0], look):
+        return look
     lower = sum(k > ks[0] and not same_look(heading_look(flat[k][1], st), look)
                 and not common_part(flat[k][1]) and stands_alone(flat, styles, k)
                 for k, st in enumerate(styles) if st["styled"])

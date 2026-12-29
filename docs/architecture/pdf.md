@@ -429,8 +429,15 @@ unknown before the first heading that sets a part (see `section_part`):
   table's when they are cells: at least half of their letters are in
   lines that are cut into cells or stand beside such a line or a short
   text, and never `TEXT_LINES` (6) lines in a row are not (`in_cells`,
-  `are_cells`). A few whole lines are taken when cells follow them, or
-  when they are the last ones and in small letters (notes). A
+  `are_cells`); or when `UNDER_SHARE` (80%) of them start where a cell of
+  the first row with several cells does, at more than one of these places
+  (`under_columns`: long texts beside each other, in letters no larger than
+  the table's, `SAME_LETTERS`). Fewer than
+  `TEXT_LINES` whole lines between two rules are taken when cells follow
+  them, or when they are the last ones and in small letters (notes). A
+  line that stands on several pages, as running heads do, is a row when
+  other lines stand between the same rules ("Total 120 100.0" in one table after
+  another). A
   caption, a line of another table or an empty space of more than
   `FRAME_GAP` (4) text heights ends the table. A page that holds the same
   table twice, one printed over the other, stays as it is
@@ -477,7 +484,7 @@ unknown before the first heading that sets a part (see `section_part`):
   (U+FFFE) pdfium goes on in the same line wherever the next text is:
   the last line of a column can run on into a table's caption at the
   top of the page. Such a line is cut after the hyphen when the text
-  goes on higher up, or more than `JUMP` (2) heights further down. On a
+  goes on higher up, or more than `JUMP` (1.5) heights further down. On a
   page turned sideways pdfium can give a whole table as one line: it is
   cut wherever the next character is on another line, without a margin:
   a margin of 0.1 to 0.5 heights was tried and joined lines of tables.
@@ -771,7 +778,15 @@ An error in it is one of the page's table errors, and its boxes are None.
   shows its look with two (`LEVEL_PARTS`). Run-in headings in the body
   ("Sample. We asked ...") count as subheadings too, unless a heading we do
   not know stands under Methods, Results or Discussion in the look of the
-  parts: then that look does not tell the levels apart.
+  parts: then that look does not tell the levels apart. A paper without
+  subheadings can still have chapters named by their topic
+  (`chapters_by_topic`: "Sources and methods", "Halls of the north",
+  "Halls of the south", ..., "Conclusion"): at least `TOPIC_HEADINGS` (3)
+  headings we do not know between its Methods and its Conclusion, all in
+  one look, and no heading for Results or Discussion anywhere. Without
+  the Conclusion the headings stay in the Methods: in a study protocol
+  they are the parts of the Methods. Tried and left out: the same for
+  every paper without subheadings (protocols lost their Methods).
 - Part headings with a colon on lines of their own ("Results:",
   `drop_colons`), only if no part heading of the paper goes without and
   they stand on more than one page (else they are the labels of an
@@ -817,7 +832,9 @@ An error in it is one of the page's table errors, and its boxes are None.
   "Figure 2 continued on next page"), and on page 1 the type of the
   article (`ARTICLE_TYPE`: "Research Article"). A formula (`is_formula`: a
   sign such as "=" and at most two words of four letters, or a number such
-  as "(3)" at the end and at most one; "(n = 40)" is taken out first). A
+  as "(3)" at the end and at most one; or a "+", minus or "<" after a
+  space at the end, or a bracket or "+" and no word of three letters,
+  "C(t)"; "(n = 40)" is taken out first). A
   part of a sentence or of a table (`cut_from_text`): more brackets open
   than close, a comma or a slash at the end, two sentences, or two numbers
   at the end. In a section named abbreviations, nomenclature or
@@ -982,6 +999,14 @@ about as many papers better as worse).
   Methods heading of an annotated paper (a page with a box) and
   changed more cells than XY-cut; neither beats pdfium's order on
   the check sets, so both stay off.
+  One kind of page is read by XY-cut without the option: one whose right
+  column comes before the left one in the file (`right_first`; some tagged
+  PDFs have single pages like this). Of each line of the left column with
+  each one of the right column, weighted by their letters, `RIGHT_FIRST`
+  (90%) are the wrong way round, both columns have `COLUMN_LINES` (8)
+  lines or more, and at most `ACROSS` (10%) of the lines of the page
+  stand across the middle: title pages, pages of three columns and
+  pages with formulas between the columns keep their order.
 - Superscripts (`pdf_reading.superscripts`, pdf_lines
   `superscript_text`): a digit whose loose box
   starts >= 0.25 x the line's median letter height above the

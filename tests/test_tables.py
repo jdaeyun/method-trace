@@ -685,6 +685,11 @@ check("same_grid: a header row tagged as body does not count, a joined column do
        same_grid(csv_rows(_rows), csv_rows([[a, f"{b} {c}"] for a, b, c in _rows]))] == [1.0, 2 / 12],
       [same_grid(csv_rows(_rows, head=0), csv_rows(_rows)),
        same_grid(csv_rows(_rows), csv_rows([[a, f"{b} {c}"] for a, b, c in _rows]))])
+_more = [["Ward", "Women", "Men"], ["East", "21", "22"], ["West", "23", "24"]]
+_got = same_grid(csv_rows(_rows) + csv_rows(_more), csv_rows(_rows) + csv_rows(_more))
+check("... a table that goes on beside itself, its rows counted from 1 again", _got == 1.0, _got)
+_got = same_grid(csv_rows(_rows + _more[1:]), csv_rows(_rows) + csv_rows(_more[1:], head=0))
+check("... of its 22 pairs, only the three from one part to the other are lost", _got == 19 / 22, _got)
 _joined = [[a, f"{b} {c}"] for a, b, c in _rows]
 _tot, _ = compare({("P", str(n)): csv_rows(_rows) for n in range(4)},
                   {("P", "0"): csv_rows(_rows), ("P", "1"): csv_rows(_rows, check="no grid"),
@@ -1204,6 +1209,18 @@ check("doubts: more than half of the columns have no heading, in a table of four
       == [["most columns without a heading"], ["most columns without a heading"], [],
           ["most columns without a heading"], [], []],
       [bare(3), bare(1, 3), bare(1, 3, 4), bare(3, width=4), bare(3, width=3), bare(1, 3, width=4)])
+_long = ["Halls that are open to", "all people of the town", "Halls that are open in", "the first week of May"]
+_plain = [["Item", "Who"]] + [[f"Pain {k}", "Nobody"] for k in range(6)]
+_with = lambda *texts, **k: first(cells_of(_plain + [[f"Day {n}", t] for n, t in enumerate(texts)], **k))  # noqa: E731
+check("doubts: texts that go on in the row below, two of them", [_with(*_long), _with(*_long[:3])]
+      == [["texts that go on in the row below"], []], [_with(*_long), _with(*_long[:3])])
+_got = [_with(*[t.replace("open to", "open.").replace("open in", "open.") for t in _long]),
+        _with(*[t.replace("all", "All").replace("the first", "The first") for t in _long]),
+        _with(*[t.replace("Halls that are open to", "Halls to").replace("Halls that are open in", "Halls in") for t in _long])]
+check("... not after a full stop, before a capital letter or after a short text", _got == [[], [], []], _got)
+_got = [first(cells_of([["Item", "Who"]] + [["Day", t.lower()] for t in _long + _long])),
+        first(cells_of(_plain + _plain[1:] * 12 + [["Day", t] for t in _long]))]
+check("... nor in a column of texts in small letters, or in few cells of a large table", _got == [[], []], _got)
 check("... none for a table without any header", bare() == [], bare())
 check("doubts: header rows as many as body rows, two or more",
       [first(cells_of(SOUND[:n], head=h)) for n, h in ((4, 2), (5, 2), (2, 1))]
@@ -2089,16 +2106,17 @@ _got = noted(("a", 50, 640), ("Halls of the town", 50, 628))
 check("... nor is a short row over it", _got == [], _got)
 
 # December 2026: where a table ends. The lines between its rules
-from pdf_tables import are_cells, lines_between_rules  # noqa: E402
+from pdf_tables import are_cells, lines_between_rules, under_columns  # noqa: E402
 
 _wide = "The halls of the town were open to all people in the week"      # a line of running text
 
 
-def between(*rows, rules=(), own=1, step=12, others=(), taken=(), xs=(50, 200, 300), cap="Table 1 Readers in the town", number=False):
+def between(*rows, rules=(), own=1, step=12, others=(), taken=(), xs=(50, 200, 300), cap="Table 1 Readers in the town", number=False, again=None):
     """Texts of the table after lines_between_rules: a caption at 690 to
     700, rows of texts (step apart, the first at 688, at xs), of which the
     table had the first own lines. rules: (left, y, right). others: lines
-    of another table. number: a bare number is a repeated text."""
+    of another table. number: a bare number is a repeated text. again: which
+    texts are repeated ones."""
     lines = [text_line(cap, 50, 700, 10)]
     count = 1
     for k, row in enumerate(rows):
@@ -2110,7 +2128,7 @@ def between(*rows, rules=(), own=1, step=12, others=(), taken=(), xs=(50, 200, 3
     if others:
         tables.append(dict(at=0, end=0, own_side=True, table_lines=[lines[k] for k in others]))
         held |= set(others)
-    lines_between_rules(lines, lines, tables, held, 10.0, lambda text: number and text.isdigit(), list(rules))
+    lines_between_rules(lines, lines, tables, held, 10.0, again or (lambda text: number and text.isdigit()), list(rules))
     return [ln.text for ln in table["table_lines"]]
 
 
@@ -2155,6 +2173,41 @@ check("... nor a line beside the rules", between(_head, (*_rows[0], "Now"), _row
 check("... a number alone is a cell, though numbers repeat at the edges of the pages",
       between(_head, *_rows, rules=_rules[:2] + [(50, 629, 400)], number=True) == flat(_head, *_rows[:4]),
       between(_head, *_rows, rules=_rules[:2] + [(50, 629, 400)], number=True))
+_got = between(_head, _rows[0], ("77",), _rows[1], rules=_rules[:2] + [(50, 665, 400), (50, 653, 400), (50, 641, 400)], number=True)
+check("... also when it is alone between two rules", _got == flat(_head, _rows[0], ("77",), _rows[1]), _got)
+_again = lambda text: text in ("North", "11", "12", "Town Reading 7")  # noqa: E731
+_got = between(_head, *_rows, rules=_rules, again=_again)
+check("a row that stands in several tables is a row, though repeated lines are running heads",
+      _got == flat(_head, *_rows), _got)
+_got = between(_head, *_rows[1:3], ("Town Reading 7",), _rows[3], again=_again,
+               rules=_rules[:2] + [(50, 653, 400), (50, 641, 400), (50, 629, 400)])
+check("... a running head alone between two rules is none", _got == flat(_head, *_rows[1:4]), _got)
+_said = ["Open to all people of the", "town and of the villages", "around it in every week", "of the year but for two"]
+_two = [_head[:2]] + [(name, text) for name, text in zip(_towns, _said)] + [("", text) for text in _said]
+_long = lambda rows, xs=(50, 200): between(*rows, xs=xs, rules=[(50, 677, 400), (50, 580, 400)])  # noqa: E731
+_got = _long([row if row[0] else ("", row[1]) for row in _two])
+check("whole lines that start under the headings of two columns are rows", _got == flat(*_two), _got)
+_got = _long(_two[:1] + [("", text) for text in _said + _said])
+check("... not when all start under one of them", _got == flat(_two[0]), _got)
+_columns = [text_line("Town Readers", 50, 700, 10, (1,))]        # two cells, at 50 and at 110
+_starts = lambda *lefts: under_columns([text_line(_wide, x, 688 - 12 * k, 10) for k, x in enumerate(lefts)], _columns)  # noqa: E731
+_got = [_starts(50, 110, 110, 110, 80), _starts(50, 110, 110, 80, 80)]
+check("... four of five must start there, not three", _got == [True, False], _got)
+_got = [_starts(52, 108, 112), _starts(54, 106, 114)]
+check("... 2 points off are there, 4 points are not", _got == [True, False], _got)
+_got = [_starts(50, 110, 110), _starts(110, 110, 110), _starts(50, 50, 50)]
+check("... at two cells of the row, not at one alone", _got == [True, False, False], _got)
+_sized = lambda rows, size: [text_line(text, x, 688 - 12 * k, size) for k, row in enumerate(rows)  # noqa: E731
+                             for x, text in zip((50, 110), row) if text]
+_got = [under_columns(_sized(_two[1:], size), [text_line("Town Readers", 50, 700, 10, (1,)), *_sized(_two[1:3], 10)])
+        for size in (10, 12)]
+check("... nor in larger letters than the table's: the running text", _got == [True, False], _got)
+_all = [_head, *[(_wide,)] * 7, *_rows[:2]]
+_got = between(*_all, rules=[(50, 677, 400), (50, 641, 400), (50, 593, 400), (50, 569, 400)])     # three, four, and the rows
+check("a few whole lines in each of several rows between rules are the table's", _got == flat(*_all), _got)
+_all = [_head] + [(_wide,)] * 6 + [_rows[0]]
+_got = between(*_all, rules=[(50, 677, 400), (50, 605, 400), (50, 593, 400)])
+check("... six between two rules are running text", _got == flat(_head), _got)
 
 
 def held_twice(shift):
@@ -4338,6 +4391,41 @@ check("a name in the middle of a block is the label of its rows", list(_got.valu
 with mock.patch.object(table_rows, "rows_that_go_on", lambda rows, cols, size: rows[:4] + [rows[4] + rows[5]] + rows[6:]):
     _got = [(c["text"], c["row_span"]) for c in build(_blocks, rules=_lines_drawn) if c["role"] == "body" and c["col"] == 1]
 check("... and stands over the rows that are left when two of them became one", _got == [("Hall 1", 3), ("Hall 2", 2), ("Hall 3", 3)], _got)
+
+# The lines of one heading, one under the other in the middle of its columns
+from types import SimpleNamespace  # noqa: E402
+from table_heads import _heading_spans, goes_on_below  # noqa: E402
+
+
+def _goes_on(top, below, rules=(), spans=None, gap=1):
+    """The columns that the headings `top` (left, right) take over from the
+    line below, gap points under them; the letters are 8 points high."""
+    line = [dict(left=a, right=b, top=708, bottom=700) for a, b in top]
+    under = [dict(left=a, right=b, top=700 - gap, bottom=692 - gap) for a, b in below]
+    got = goes_on_below(line, under, {id(q): s for q, s in zip(under, spans or [(2, 3)] * len(under))}, list(rules), 8.0)
+    return [got.get(id(p)) for p in line]
+
+
+_got = [_goes_on([(200, 260)], [(190, 270)]), _goes_on([(203, 263)], [(190, 270)])]
+check("a heading over the middle of the next line is part of it, not one beside the middle", _got == [[(2, 3)], [None]], _got)
+_got = [_goes_on([(200, 260)], [(190, 270)], [(699.5, 0.8, *ends)]) for ends in ((190, 270), (300, 400))]
+check("... not over a rule; one beside it does not count", _got == [[None], [(2, 3)]], _got)
+_got = [_goes_on([(180, 280)], [(200, 260), (270, 320)]), _goes_on([(215, 245), (250, 270)], [(190, 270)])]
+check("... nor over two headings, or two over one", _got == [[None], [None, None]], _got)
+_got = [_goes_on([(200, 260)], [(190, 270)], gap=gap) for gap in (3, 12)]
+check("... nor far above it", _got == [[(2, 3)], [None]], _got)
+_line = lambda y, *texts: [piece(text, x, y) for text, x in texts]  # noqa: E731
+_mid = lambda text, x: (text, x - 2 * len(text))  # noqa: E731  (4 points a letter)
+_at = [50, 100] + [160 + 60 * k for k in range(8)]
+_names = _line(686, *zip(["No", "Hall"] + ["Low", "High"] * 4, _at))
+_row = _line(713, _mid("Open to guests", 198)) + _line(703, *[_mid(text, x) for text, x in (
+    ("(days)/per week", 198), ("In early May", 318), ("In early June", 438), ("In early July", 558))])
+_cols = [(x, x + 24) for x in _at]
+_got = _heading_spans([(True, _row), (True, _names), (False, _line(668, *[("1.250", x) for x in _at]))], 1, _cols, _cols,
+                      SimpleNamespace(rules=[(700, 0.8, 155, 610)], spanning=[(700, 155, 610)], share=[(700, 0.8)],
+                                      left=50, right=610, sides=[]), 8.0)
+check("... among the headings of a table: over two columns, as its second line",
+      [_got[id(p)] for p in _row] == [(3, 2), (3, 2), (5, 2), (7, 2), (9, 2)], [_got[id(p)] for p in _row])
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

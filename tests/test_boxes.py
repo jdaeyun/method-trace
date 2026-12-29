@@ -54,6 +54,25 @@ CAPTION = ("text", 100, 480, 8, "Figure 1. Plan of the halls.")
 PLAN = ("rect", 100, 500, 200, 150)
 PLAN_BOX = [100, 192, 300, 342]
 
+# --- drawings that touch are one ---
+def joined(*boxes):
+    return pdf_tables.joined_drawings([list(b) for b in boxes], 612, 842)
+
+
+got = joined((100, 100, 150, 150), (151, 100, 200, 150), (300, 100, 350, 150))
+check("two boxes a point apart are one, a third far away is not", got == [[100, 100, 200, 150], [300, 100, 350, 150]], got)
+got = joined((100, 100, 150, 150), (100, 153, 150, 200), (153, 100, 200, 150))
+check("... three points apart they are not", len(got) == 3, got)
+got = joined((300, 100, 350, 150), (100, 100, 150, 150), (100, 300, 350, 350), (150, 100, 300, 120), (340, 150, 350, 300))
+check("... joined ones touch others in turn; one that is first in the file stays first", got == [[100, 100, 350, 350]], got)
+got = joined((300, 100, 350, 150), (100, 400, 150, 450), (200, 100, 299, 150))
+check("... in the order of the file, by the first of their boxes", got == [[200, 100, 350, 150], [100, 400, 150, 450]], got)
+
+got = joined((100, 400, 110, 450), (105, 100, 300, 150), (200, 120, 210, 420))
+check("... two that together reach a third one, which neither of them touches, are one with it", got == [[100, 100, 300, 450]], got)
+got = joined((200, 100, 299, 150), (100, 400, 150, 450), (300, 100, 350, 150))
+check("... also when the first in the file is the left one", got == [[200, 100, 350, 150], [100, 400, 150, 450]], got)
+
 # --- a figure over its caption ---
 got = paper([[PLAN, CAPTION] + BODY])
 fig = got["figures"][0]

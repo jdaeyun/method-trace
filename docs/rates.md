@@ -98,8 +98,13 @@ shows each paper beside the items with their definitions:
   in place of a workbook. It needs no openpyxl.
 - Stop with Ctrl+C. To go on, give the file alone: `methodtrace annotate annotation_data/judged.csv`.
   The page opens at the first paper that is not done.
+- To note the evidence, select the words in the paper and press the button beside them, or `e`.
+  They go to the item with the blue frame, with their page (for XML, their heading). Words
+  selected later are added after "[...]".
 - With "yes", the page number (for XML, the heading) at which you are reading is
   filled in, if the field is empty. Correct it if the evidence is elsewhere.
+- "No" and "n/a" ask for a comment only. "Unclear" needs one: without it the paper is marked "why?" in the
+  list. You can still go on.
 - Keys: `y`, `n`, `u`, `a` (n/a) answer the item with the blue frame; `j` and `k` go to the next
   and the previous item.
 - "Find in the paper" (Ctrl+F) looks for words in a PDF, also for words broken at a line end.
@@ -139,7 +144,8 @@ the answer is not saved. Close the other program and try again; after a change, 
 
 The answers are kept in that browser until then. A browser can forget them (private windows
 do), so save the CSV now and then. "Open CSV..." goes on from one, also on another computer; of two
-answers to the same item it keeps the newer. The folder has to be chosen again each time the page is opened.
+answers to the same item it keeps the newer. An answer to an item whose definition was another one
+then is taken with a note in its comment: check it. The folder has to be chosen again each time the page is opened.
 
 `sample.csv` stays empty: it is the list of the papers and items. To have a second
 person judge the same papers, write a page from it again (`methodtrace annotate
@@ -400,10 +406,12 @@ yes; other values are listed as warnings.
 | `--by`, `--groups`, `--group-results` | Se and Sp in each group ([above](#without-a-random-sample)) |
 | `--pair-errors FILE`, `--strict` | errors on two items together ([above](#without-a-random-sample)) |
 
-**When the items file changes**, move a filled workbook to the new items without
-losing your work:
+**When the items file changes**, move a filled workbook, or a CSV of `annotate`, to the new items
+without losing your work:
 
     methodtrace upgrade-workbook annotation_data/standard.xlsx annotation_data/standard_new.xlsx
+    methodtrace upgrade-workbook annotation_data/judged.csv annotation_data/judged_new.csv
 
-If an item with filled rows was removed from the items file, nothing is written and
+The answers are copied. Where the definition of an item has changed, the comment says so: check those
+rows. If an item with filled rows was removed from the items file, nothing is written and
 the rows are listed; add `--drop` once you have dealt with them.

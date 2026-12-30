@@ -4,7 +4,8 @@ file of the page. Needs no openpyxl.
 
 The CSV has one row per paper and item, with the columns of the workbook's
 Records sheet and, for each row, who judged it and when, the file that was
-read (seen from the folder of the CSV, with its SHA-256) and the items file.
+read (seen from the folder of the CSV, with its SHA-256), the items file and
+which definition of the item was used.
 """
 import csv
 import hashlib
@@ -51,7 +52,7 @@ ANALYSIS_STEPS = ["coding", "descriptive_themes", "analytical_themes", "confiden
 # the values a column can have, besides empty; the other columns are free text
 CHOICES = {"reported": ["yes", "no", "unclear", "n/a"], "use_basis": ["stated", "context"],
            "analysis_step": ANALYSIS_STEPS, "outside_methods": ["yes"]}
-CSV_ONLY = ["annotator", "saved_at", "file", "file_sha256", "items_file", "items_version"]
+CSV_ONLY = ["annotator", "saved_at", "file", "file_sha256", "items_file", "items_version", "definition"]
 CSV_COLUMNS = [c[0] for c in RECORD_COLUMNS] + CSV_ONLY
 # what to write in a column, for the workbook and the page
 HELP = {
@@ -69,6 +70,7 @@ HELP = {
         " only under Results, or only in the abstract). Then reported = no: the scope "
         "is the section headed Methods. This lets us count what the scope leaves out.",
 }
+DEFINITION = ("label", "reported_if", "not_if")
 LONGEST = 20000     # characters of one free text: a slip, not a note, is longer
 
 
@@ -77,6 +79,21 @@ def record_columns(items):
     columns that no item needs)."""
     return [c for c in RECORD_COLUMNS
             if c[0] not in ITEM_COLUMNS or ITEM_COLUMNS[c[0]](items)]
+
+
+def definition(item):
+    """A short name for what an item asks (its label, reported_if and
+    not_if): another one when a word of them changes."""
+    text = "\0".join(" ".join(str(item.get(k) or "").split()) for k in DEFINITION)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def seen_from(folder, path):
+    """path as it is reached from folder (absolute on another drive)."""
+    try:
+        return Path(os.path.relpath(Path(path).resolve(), Path(folder).resolve())).as_posix()
+    except ValueError:
+        return Path(path).resolve().as_posix()
 
 
 def write_sample(path, rows):

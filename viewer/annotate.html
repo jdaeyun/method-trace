@@ -47,6 +47,7 @@ aside button { width: 100%; border: none; text-align: left; display: flex; justi
 aside button[aria-current=true] { background: var(--soft); font-weight: 600; }
 aside .count { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
 aside .count.done { color: var(--done); }
+aside .count.ask { color: var(--warn); font-weight: 600; }
 #items { padding: 10px 14px 60px; overflow-y: auto; min-width: 0; }
 #items h2 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
 #items h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 4px; }
@@ -63,6 +64,7 @@ aside .count.done { color: var(--done); }
 .more { display: grid; grid-template-columns: max-content 1fr; gap: 5px 8px; margin-top: 8px; font-size: 13px; align-items: center; }
 .more input:not([type=checkbox]), .more textarea { width: 100%; padding: 3px 7px; }
 .more textarea { min-height: 30px; height: 46px; resize: vertical; }
+.more textarea.ask:placeholder-shown { border-color: var(--warn); background: var(--warn-bg); }
 .more .pageof { display: flex; gap: 6px; }
 .more .pageof input { width: 70px; }
 .more input[type=checkbox] { justify-self: start; }
@@ -73,7 +75,7 @@ aside .count.done { color: var(--done); }
 #status { margin: 0; padding: 4px 10px; font-size: 12px; color: var(--muted); }
 #status:empty { display: none; }
 #status.warn, p.warn:not(:empty) { color: var(--warn); background: var(--warn-bg); }
-#pages { flex: 1; overflow: auto; padding: 10px; }
+#pages { flex: 1; overflow: auto; padding: 10px; position: relative; }
 .page { position: relative; margin: 0 auto 12px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
 .page i { position: absolute; background: #fff3a0; mix-blend-mode: multiply; }
 .page i.now { background: #ffd21f; outline: 2px solid #c98a00; }
@@ -81,6 +83,17 @@ aside .count.done { color: var(--done); }
 #file { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #who { width: 165px; }
 .page canvas { display: block; width: 100%; height: 100%; }
+/* the words of a page, laid by PDF.js for the page as printed and turned with it */
+.words { position: absolute; left: 0; top: 0; z-index: 1; overflow: clip; line-height: 1; transform-origin: 0 0; text-size-adjust: none; forced-color-adjust: none; }
+.words[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.words[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.words[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+.words span, .words br { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; }
+.words ::selection { background: rgba(27, 100, 190, .3); }
+.words br::selection { background: transparent; }
+#take { position: absolute; z-index: 3; max-width: 340px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+        user-select: none; -webkit-user-select: none; }
+#take:disabled { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 .xml { max-width: 760px; margin: 0 auto; background: var(--bg); padding: 14px 24px; border: 1px solid var(--line); }
 .xml table { border-collapse: collapse; font-size: 12px; }
 .xml td, .xml th { border: 1px solid var(--line); padding: 2px 6px; text-align: left; vertical-align: top; }

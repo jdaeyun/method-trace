@@ -19,6 +19,7 @@ A reason says one of these, and what it rests on:
 
 ## Unreleased
 - `test_annotate.py: only these parts`: behaviour: the data of a page without the server has `schema_version`, so that a page can refuse a task that is newer than itself (docs/rates.md, `--task`).
+- `test_annotate.py: the page is not told how the tool looks for an item`: behaviour: each item has `definition`, a hash of the words the person reads, so that answers to an older definition can be marked (docs/rates.md, `upgrade-workbook`).
 - `compare.py: read_records`: same meaning: the rows of a workbook are read as before, in `record_rows`; a CSV of `methodtrace annotate` can be given too (CHANGELOG.md).
 - `compare.py: main`: same meaning: a help text, and a CSV that is not such a file is refused with a message; the counting is unchanged.
 - `test_profile_options.py: f'{name} is refused when the profile is loaded'`: same meaning: two

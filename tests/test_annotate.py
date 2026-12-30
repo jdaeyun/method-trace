@@ -20,6 +20,7 @@ import batch  # noqa: E402
 import compare  # noqa: E402
 from make_pdf import make_pdf  # noqa: E402
 from records import NotSaved, RecordsFile  # noqa: E402
+import upgrade_workbook  # noqa: E402
 
 checks = []
 
@@ -98,7 +99,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the page has the definitions", [(i["id"], i["reported_if"], i["not_if"]) for i in data["items"]]
           == [(i["id"], i["reported_if"], i["not_if"]) for i in ITEMS])
     check("the page is not told how the tool looks for an item", all(set(i) == {
-        "id", "label", "reported_if", "not_if", "status", "group", "fields"} for i in data["items"]), data["items"][0])
+        "id", "label", "reported_if", "not_if", "status", "group", "fields", "definition"} for i in data["items"]), data["items"][0])
     check("the page has only these parts", set(data) == {
         "format", "tool_version", "name", "annotator", "items_version", "choices", "scope", "na", "methods_only", "help", "notes",
         "items", "papers", "records"}, sorted(data))
@@ -324,6 +325,72 @@ with tempfile.TemporaryDirectory() as tmp:
     check("--html must be an HTML file", stop == "2" and "must be an .html" in out, out)
     out, stop = run(annotate.main, book, "--html", tmp / "page.html", "--annotator", "AB")
     check("--annotator does not go with --html", stop == "2" and "does not go with --html" in out, out)
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    # --- moving the records to a new items file ---
+    for name in ("a", "b"):
+        (tmp / f"{name}.xml").write_text("<article/>", encoding="utf-8")
+    def item(name, asks, **more):
+        return dict(id=name, group="g", label=name.title(), status="active", reported_if=asks, not_if="Else.", **more)
+    first = dict(version="1.0", items=[item("tea", "Tea is drunk."), item("cup", "A cup is named."), item("pot", "A pot."),
+                                       item("tray", "A tray.")])
+    second = dict(version="2.0", items=[item("tea", "Tea is\n  drunk."), item("cup", "A cup or a mug is named."),
+                                        item("kettle", "A kettle.", renamed_from=["pot"]), item("spoon", "A spoon."),
+                                        dict(item("tray", "A tray."), status="retired"), dict(item("jug", "A jug."), status="retired")])
+    for name, spec in (("one", first), ("two", second)):
+        (tmp / f"{name}.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    old, new = tmp / "old.csv", tmp / "moved" / "new.csv"
+    job = annotate.start(options(old, [tmp / "a.xml", tmp / "b.xml"], items=str(tmp / "one.yaml"), annotator="AB"))
+    for what, values in (("tea", {"reported": "yes", "evidence_note": "tea"}), ("cup", {"reported": "no", "comment": "a mug"}),
+                         ("pot", {"reported": "yes"})):
+        job.save({"paper": "a", "item": what, "values": values})
+    before = old.read_bytes()
+    out, stop = run(upgrade_workbook.main, old, new, "--items", tmp / "two.yaml")
+    rows = {(r["paper_id"], r["item_id"]): r for r in read(new)}
+    check("a row for each paper and item of the new file; a retired item stays when the old file has it",
+          list(rows) == [(p, i) for p in "ab" for i in ("tea", "cup", "kettle", "spoon", "tray")], list(rows))
+    got = {i: (rows["a", i]["reported"], rows["a", i]["evidence_note"], rows["a", i]["comment"]) for i in ("tea", "cup", "kettle", "spoon")}
+    check("the answers are copied; those to check are marked", got == {
+        "tea": ("yes", "tea", ""), "cup": ("no", "", "Definition changed (items 2.0): please check this row. a mug"),
+        "kettle": ("yes", "", "Moved from pot (items 2.0): the definition changed, please check this row."),
+        "spoon": ("", "", "")}, got)
+    was = {r["item_id"]: r for r in read(old) if r["paper_id"] == "a"}
+    check("with who gave them and when", all((rows["a", i]["annotator"], rows["a", i]["saved_at"]) == ("AB", was[i]["saved_at"])
+          for i in ("tea", "cup")) and rows["a", "spoon"]["annotator"] == "" and rows["b", "tea"]["saved_at"] == "", rows["a", "tea"])
+    check("it says what it did", stop is None and "Copied 3 filled rows. Definitions changed: cup. New items to fill: spoon." in out, (out, stop))
+    check("the old file is as it was", old.read_bytes() == before)
+    check("the papers are found from the new folder", rows["a", "tea"]["file"] == "../a.xml", rows["a", "tea"]["file"])
+    with contextlib.redirect_stderr(io.StringIO()) as said:
+        moved = annotate.go_on(options(new))
+    check("the new file is gone on with", said.getvalue() == "" and moved.data()["items_version"] == "2.0"
+          and [p["type"] for p in moved.data()["papers"]] == ["xml", "xml"], said.getvalue())
+    out, stop = run(upgrade_workbook.main, old, new, "--items", tmp / "two.yaml")
+    check("a file that is there is not written over", "exists already" in (stop or ""), (out, stop))
+    out, stop = run(upgrade_workbook.main, old, old, "--items", tmp / "two.yaml")
+    check("OLD and NEW must differ", "the same file" in (stop or "") and old.read_bytes() == before, (out, stop))
+    out, stop = run(upgrade_workbook.main, old, tmp / "new.xlsx", "--items", tmp / "two.yaml")
+    check("a CSV stays a CSV", "must be a .csv file" in (stop or ""), (out, stop))
+
+    # an item that is gone
+    fewer = dict(second, items=[i for i in second["items"] if i["id"] != "cup"])
+    (tmp / "two.yaml").write_text(yaml.safe_dump(fewer), encoding="utf-8")
+    out, stop = run(upgrade_workbook.main, old, tmp / "less.csv", "--items", tmp / "two.yaml")
+    check("answers to an item that is gone stop it", "a/cup" in (stop or "") and not (tmp / "less.csv").exists(), (out, stop))
+    out, stop = run(upgrade_workbook.main, old, tmp / "less.csv", "--items", tmp / "two.yaml", "--drop")
+    check("--drop leaves them out", stop is None and "Dropped 1 filled rows" in out
+          and "cup" not in {r["item_id"] for r in read(tmp / "less.csv")}, (out, stop))
+
+    # the items file changed under the records
+    first["items"][0]["reported_if"] = "Tea is poured."
+    first["version"] = "1.1"
+    (tmp / "one.yaml").write_text(yaml.safe_dump(first), encoding="utf-8")
+    with contextlib.redirect_stderr(io.StringIO()) as said:
+        annotate.go_on(options(old))
+    check("going on with a changed definition names it", "the definition of tea is not the one" in said.getvalue()
+          and "upgrade-workbook" in said.getvalue(), said.getvalue())
+    out, stop = run(upgrade_workbook.main, old, tmp / "own.csv")
+    check("without --items a CSV keeps its own items file", stop is None and "Definitions changed: tea." in out, (out, stop))
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

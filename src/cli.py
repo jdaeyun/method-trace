@@ -10,7 +10,7 @@
     methodtrace phrase PHRASE [PHRASE ...] [--try SENTENCE]   (phrases -> patterns)
     methodtrace workbook OUT.xlsx PAPER [PAPER ...]   (reference standard)
     methodtrace workbook OUT.xlsx --from-batch RESULTS --sample N [--strata COLUMN]
-    methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]
+    methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]   (or OLD.csv NEW.csv)
     methodtrace annotate RECORDS.csv PAPER [PAPER ...]   (the same in the browser, beside the paper)
     methodtrace annotate RECORDS.csv --from-batch RESULTS --sample N   (then: annotate RECORDS.csv)
     methodtrace compare WORKBOOK.xlsx HITS.csv [...] [--out D.csv] [--results R.csv]

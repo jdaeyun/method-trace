@@ -54,16 +54,16 @@ if __package__:                 # installed: methodtrace.annotation.annotate
     from ..paths import items_file, items_for_output, items_label
     from ..version import __version__
     from .records import (CHOICES, CSV_COLUMNS, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS, RECORD_COLUMNS, NotSaved,
-                          RecordsFile, check_sampling_options, next_commands, sampling_options,
-                          write_sample)
+                          RecordsFile, check_sampling_options, definition, next_commands, sampling_options,
+                          seen_from, write_sample)
 else:                           # python annotation/annotate.py
     sys.path[:0] = [str(HERE.parent / "src"), str(HERE)]
     from errors import MethodTraceError, reported  # noqa: E402
     from paths import items_file, items_for_output, items_label  # noqa: E402
     from version import __version__  # noqa: E402
     from records import (CHOICES, CSV_COLUMNS, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: E402
-                         RECORD_COLUMNS, NotSaved, RecordsFile, check_sampling_options, next_commands,
-                         sampling_options, write_sample)
+                         RECORD_COLUMNS, NotSaved, RecordsFile, check_sampling_options, definition, next_commands,
+                         sampling_options, seen_from, write_sample)
 
 DEFAULT_ITEMS = "items_transparency"
 VIEWER = HERE.parent / "viewer"         # installed and in the repository
@@ -83,10 +83,11 @@ TASK_VERSION = 1                # raised when an older page cannot use a task
 MOST = 1_000_000                # bytes of one request to save
 
 
-def load_items(path):
-    """(items to judge, the whole file): those not retired."""
+def load_items(path, keep=()):
+    """(items to judge, the whole file): those not retired, and the
+    retired ones in keep."""
     spec = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    return [i for i in spec["items"] if i.get("status") != "retired"], spec
+    return [i for i in spec["items"] if i.get("status") != "retired" or i["id"] in keep], spec
 
 
 def task(annotation, name):
@@ -129,14 +130,6 @@ def file_sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def seen_from(folder, path):
-    """path as it is reached from folder (absolute on another drive)."""
-    try:
-        return Path(os.path.relpath(Path(path).resolve(), Path(folder).resolve())).as_posix()
-    except ValueError:
-        return Path(path).resolve().as_posix()
-
-
 def new_rows(papers, items, out, items_name, version):
     """The empty rows of a new file. papers: [(paper id, path)] in the
     order to judge them."""
@@ -144,7 +137,8 @@ def new_rows(papers, items, out, items_name, version):
     for pid, path in papers:
         about = dict(file=seen_from(Path(out).parent, path), file_sha256=file_sha256(path),
                      items_file=items_name, items_version=version)
-        rows += [dict(paper_id=pid, item_id=i["id"], label=i["label"], status=i.get("status", ""), **about)
+        rows += [dict(paper_id=pid, item_id=i["id"], label=i["label"], status=i.get("status", ""),
+                      definition=definition(i), **about)
                  for i in items]
     return rows
 
@@ -186,7 +180,8 @@ class Annotation:
             "methods_only": methods_only, "help": {c: text for c, text in HELP.items() if c in asked},
             "notes": [{"label": n["label"], "text": n["text"]} for n in guide.get("notes") or []],
             "items": [dict({k: i.get(k, "") for k in ("id", "label", "reported_if", "not_if", "status")},
-                           group=titles.get(i.get("group"), i.get("group") or ""), fields=fields(i))
+                           group=titles.get(i.get("group"), i.get("group") or ""), fields=fields(i),
+                           definition=definition(i))
                       for i in self.items],
             "papers": [{"id": pid, "type": None if path is None else
                         "pdf" if path.suffix.lower() == ".pdf" else "xml", "file": path.name if path else ""}
@@ -361,16 +356,20 @@ def go_on(args):
     if not records.rows:
         raise MethodTraceError(f"{args.records} has no rows.")
     used = records.rows[0]
-    items, spec = load_items(items_file(args.items or used["items_file"]))
-    want, have = {r["item_id"] for r in records.rows}, {i["id"] for i in items}
+    asked = {r["item_id"]: r["definition"] for r in records.rows}
+    items, spec = load_items(items_file(args.items or used["items_file"]), keep=asked)
+    want, have = set(asked), {i["id"] for i in items}
     if want != have:
         raise MethodTraceError(
             f"The items of {args.records} are not those of the items file {args.items or used['items_file']} "
             f"(only in the records: {', '.join(sorted(want - have)) or 'none'}; only in the items file: "
-            f"{', '.join(sorted(have - want)) or 'none'}). Give the items file it was started with (--items).")
-    if used["items_version"] != str(spec.get("version", "")):
-        print(f"Warning: the records were started with version {used['items_version']} of the items file, this is "
-              f"{spec.get('version')}: a definition may have changed.", file=sys.stderr)
+            f"{', '.join(sorted(have - want)) or 'none'}). Give the items file it was started with (--items), or "
+            "move the records to the new one with methodtrace upgrade-workbook.")
+    changed = [i["id"] for i in items if asked[i["id"]] != definition(i)]
+    if changed:
+        print(f"Warning: the definition of {', '.join(changed)} is not the one the records were started with "
+              f"(version {used['items_version']} of the items file, now {spec.get('version')}). methodtrace "
+              "upgrade-workbook makes a new file in which the answers to them are marked.", file=sys.stderr)
     return Annotation(records, items, spec, args.annotator, args.folder)
 
 

@@ -12,8 +12,9 @@ versions.
   workbook. It takes papers, or draws them from a batch run as `workbook` does. The page has nothing
   of what the tool found. It can look for words in a PDF. `--html` writes the page to one file, for a
   person without Python, who sends back a CSV; `--task` writes a task file for the same page on the
-  web site.
-  The workbook stays. (December 2026)
+  web site. Words selected in the paper become the evidence of an item, with their page or heading.
+  "No" asks for a comment only, and an "unclear" without a comment is marked. The workbook stays. (December 2026)
+- `upgrade-workbook` moves a CSV of `annotate` to a new items file too. (December 2026)
 - The project has a web site, https://jdaeyun.github.io/method-trace/: the README and the pages of
   docs/ about the latest release, the annotation page and the viewer. The texts stay in docs/.
   (December 2026)

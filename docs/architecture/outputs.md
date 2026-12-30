@@ -472,5 +472,12 @@ files. Formulas, reasons and simulations:
   text, so in a wide letter they can be a little off.
 - `outside_methods: true` in `annotation_guide` (or no `scope`) makes the page ask, after "no",
   whether the item is reported only outside the Methods.
-- `annotation/upgrade_workbook.py` copies
+- Evidence from the paper (annotate.js): over the picture of each PDF page lies its text, unseen, set by PDF.js
+  (`renderTextLayer`), so that it can be selected. A drag with the mouse is our own (`letterAt`): from the
+  nearest letter to the nearest letter, because browsers select nothing, or all from the
+  top of the page, when a drag starts in a margin. `joined` makes one line of the words.
+- `definition` (records.py) is a short SHA-256 of the label, `reported_if` and `not_if` of an item. The CSV
+  has it in each row, so `annotate`, `upgrade_workbook.py` and "Open CSV..." can say which
+  answers were given to another definition. All three only mark them.
+- `annotation/upgrade_workbook.py` (`plan` for both kinds of file; `upgrade_csv` for a CSV, without openpyxl) copies
   the filled cells by column name into the new workbook's columns.

@@ -76,7 +76,7 @@ function onePage(data) {
     for (const [p, i] of each()) {
       const r = rows.get(rowKey(p.id, i.id)) || { values: {} };
       const row = { paper_id: p.id, item_id: i.id, label: i.label, status: i.status, ...r.values, annotator: r.saved_at ? r.annotator || data.annotator : "",
-        saved_at: r.saved_at, file: p.file, file_sha256: p.file_sha256, items_file: data.items_file, items_version: data.items_version };
+        saved_at: r.saved_at, file: p.file, file_sha256: p.file_sha256, items_file: data.items_file, items_version: data.items_version, definition: i.definition };
       out.push(data.columns.map((c) => row[c] || ""));
     }
     return "\ufeff" + out.map((r) => r.map(cell).join(",") + "\r\n").join("");
@@ -96,19 +96,24 @@ function onePage(data) {
     try { text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()); } catch (err) { throw told(`${file.name} is not a UTF-8 file.`); }
     const [header, body] = parse(text.replace(/^\ufeff/, ""));
     if (!data.columns.every((c) => header.includes(c))) throw told(`${file.name} is not a CSV saved by this page.`);
-    const known = new Set([...each()].map(([p, i]) => rowKey(p.id, i.id))), time = (t) => (/^\d{4}-\d\d-\d\dT[\d:]{8}Z$/.test(t || "") ? t : "");
-    let taken = 0, unknown = 0;
+    const known = new Map([...each()].map(([p, i]) => [rowKey(p.id, i.id), i])), time = (t) => (/^\d{4}-\d\d-\d\dT[\d:]{8}Z$/.test(t || "") ? t : "");
+    let taken = 0, unknown = 0, changed = 0;
     for (const r of body) {
       const k = rowKey(r.paper_id, r.item_id), own = rows.get(k);
       if (!FILLED.some((c) => r[c]) && !r.saved_at) continue;
       if (!known.has(k) || FILLED.some((c) => r[c] && data.choices[c] && !data.choices[c].includes(r[c]))) { unknown++; continue; }
       if (own && time(own.saved_at) >= time(r.saved_at)) continue;       // the newer answer stays
+      // the same words as upgrade_workbook.py
+      if (r.definition !== known.get(k).definition) {
+        r.comment = `Definition changed (items ${data.items_version}): please check this row.` + (r.comment ? " " + r.comment : "");
+        changed++;
+      }
       put(r.paper_id, r.item_id, { values: Object.fromEntries(FILLED.map((c) => [c, r[c]])), annotator: r.annotator, saved_at: r.saved_at, at: Date.now() });
       taken++;
     }
     if (!data.annotator && body.some((r) => r.annotator)) name(body.find((r) => r.annotator).annotator);
     showPaper(state.paper);
-    return `${taken} answers taken from ${file.name}` + (unknown ? `; ${unknown} rows left out: not of this page, or not one of the answers` : "");
+    return `${taken} answers taken from ${file.name}` + (changed ? `; the definition of ${changed} has changed: see their comments` : "") + (unknown ? `; ${unknown} rows left out: not of this page, or not one of the answers` : "");
   }
   function name(value) {
     data.annotator = $("who").value = tidy(value);
@@ -140,7 +145,8 @@ function onePage(data) {
     last = Date.now();
     keep("csv", String(last));
     waiting.clear();
-    tell("CSV saved: look in your downloads");
+    const open = data.papers.reduce((n, p) => n + unexplained(p.id), 0);
+    tell("CSV saved: look in your downloads" + (open ? ` · ${open} “unclear” without a comment` : ""));
   });
   return {
     async load() {
@@ -220,6 +226,8 @@ function askTask() {
 const state = { data: null, paper: 0, item: 0 };        // paper, item: the numbers of those shown
 const paperNow = () => state.data.papers[state.paper];
 const recordOf = (paper, item) => ((state.data.records[paper] = state.data.records[paper] || {})[item] = state.data.records[paper][item] || {});
+// "unclear" needs a reason
+const unexplained = (paper) => state.data.items.filter((i) => { const r = recordOf(paper, i.id); return r.reported === "unclear" && !(r.comment || "").trim(); }).length;
 const answered = (paper) => state.data.items.filter((i) => ((state.data.records[paper] || {})[i.id] || {}).reported).length;
 
 // what is not saved yet, the newest answer of each paper and item; one request at a time
@@ -229,6 +237,7 @@ function change(paper, item, values) {
   Object.assign(recordOf(paper, item), values);
   const key = paper + "\u0001" + item;
   waiting.set(key, { paper, item, values: { ...((waiting.get(key) || {}).values), ...values } });
+  countPapers();
   save();
 }
 async function save() {
@@ -261,28 +270,40 @@ window.addEventListener("beforeunload", (e) => { if (waiting.size || saving) e.p
 
 // ---------- papers and items ----------
 function listPapers() {
-  const all = state.data.items.length;
   $("papers").replaceChildren(...state.data.papers.map((p, n) => {
-    const got = answered(p.id);
     return el("li", {}, el("button", { type: "button", "aria-current": String(n === state.paper), onclick: () => showPaper(n) },
-      p.id, el("span", { class: "count" + (got === all ? " done" : "") }, got === all ? "done" : `${got}/${all}`)));
+      p.id, el("span", { class: "count" })));
   }));
+  countPapers();
+}
+// changes only words, so that a click on its way still finds its button
+function countPapers() {
+  const all = state.data.items.length;
+  state.data.papers.forEach((p, n) => {
+    const got = answered(p.id), open = unexplained(p.id), count = $("papers").children[n].querySelector(".count");
+    count.textContent = got < all ? `${got}/${all}` : open ? "why?" : "done";
+    count.className = "count" + (got < all ? "" : open ? " ask" : " done");
+    count.title = open ? `${open} “unclear” without a comment` : "";
+  });
   const done = state.data.papers.filter((p) => answered(p.id) === all).length;
   $("meta").textContent = `${done} of ${state.data.papers.length} papers done` + (state.data.annotator && !source.saved ? ` · ${state.data.annotator}` : "");
 }
 
 function showPaper(n) {
   state.paper = n;
-  state.item = Math.max(0, state.data.items.findIndex((i) => !recordOf(paperNow().id, i.id).reported));
+  const open = (i) => { const r = recordOf(paperNow().id, i.id); return !r.reported || (r.reported === "unclear" && !r.comment); };
+  state.item = Math.max(0, state.data.items.findIndex(open));
   listPapers();
   const d = state.data, last = n === d.papers.length - 1;
   const parts = [el("h2", {}, paperNow().id), el("details", { class: "guide", open: n === 0 && !answered(paperNow().id) },
     el("summary", {}, "How to judge"),
     el("p", {}, el("b", {}, "Where to look: "), d.scope),
     d.notes.map((note) => el("p", {}, el("b", {}, note.label + ": "), note.text)),
-    el("p", {}, el("b", {}, "Answers: "), `yes = reported; no = not reported; unclear = you cannot decide (write why in the comment); n/a = the item cannot apply to this paper (${d.na}).`),
+    el("p", {}, el("b", {}, "Answers: "), `yes = reported; no = not reported; unclear = you cannot decide (say why in the comment); n/a = the item cannot apply to this paper (${d.na}).`),
     Object.entries(d.help).map(([c, help]) => el("p", {}, el("b", {}, LABELS[c] + ": "), help)),
     el("p", {}, "Do not look at what the tool found in a paper before you have judged it. Judge the papers in the order given."),
+    el("p", {}, "Evidence: select the words in the paper and press the button beside them, or ", el("kbd", {}, "e"), ". They go to the item with the blue frame, with their ",
+      "page or heading."),
     el("p", {}, "Keys: ", el("kbd", {}, "y"), " ", el("kbd", {}, "n"), " ", el("kbd", {}, "u"), " ", el("kbd", {}, "a"), " answer the item with the blue frame (a: n/a), ",
       el("kbd", {}, "j"), " ", el("kbd", {}, "k"), " next and previous item."))];
   let group = null;
@@ -300,6 +321,7 @@ function showPaper(n) {
 const card = (k) => $("items").querySelector(`.item[data-n="${k}"]`);
 function mark(k, scroll) {
   state.item = k;
+  if (!take.hidden) offer();        // it names the item
   for (const c of $("items").querySelectorAll(".item")) c.classList.toggle("now", Number(c.dataset.n) === k);
   if (scroll) card(k).scrollIntoView({ block: "nearest" });
 }
@@ -313,21 +335,28 @@ function fill(k) {
   const area = (c, hint) => { const e = el("textarea", { id: id(c), placeholder: hint, onchange: (ev) => set({ [c]: ev.target.value }) }); e.value = rec[c] || ""; return e; };
   const choice = (c) => { const e = el("select", { id: id(c), onchange: (ev) => set({ [c]: ev.target.value }) },
     ["", ...state.data.choices[c]].map((v) => el("option", { value: v }, v))); e.value = rec[c] || ""; return e; };
-  const yes = rec.reported === "yes", rows = [];
+  // what is not there has no place in the paper: "no" and n/a ask for a comment only
+  const yes = rec.reported === "yes", place = yes || rec.reported === "unclear" || rec.outside_methods === "yes", rows = [];
   const row = (c, field, when = true) => { if (when || rec[c]) rows.push(el("label", { for: id(c), title: state.data.help[c] }, LABELS[c]), field); };
-  if (rec.reported) {
+  if (rec.reported || rec.evidence_note) {
     const page = text("page", { inputmode: "numeric" });
     row("page", el("span", { class: "pageof" }, page, paper.type === "pdf" && el("button", { type: "button", title: "Take the page shown on the right",
-      onclick: () => { const at = pageNow(); if (at) { page.value = at; set({ page: String(at) }); } } }, "page shown")), paper.type === "pdf");
-    row("section", text("section", { placeholder: "nearest heading" }));
+      onclick: () => { const at = pageNow(); if (at) { page.value = at; set({ page: String(at) }); } } }, "page shown")), place && paper.type === "pdf");
+    row("section", text("section", { placeholder: "nearest heading" }), place);
     row("tool_names", text("tool_names", { placeholder: "e.g. NVivo 12; several: with ;" }), yes && item.fields.includes("tool_names"));
     row("use_basis", choice("use_basis"), yes && item.fields.includes("use_basis"));
     row("analysis_step", choice("analysis_step"), yes && item.fields.includes("analysis_step"));
-    const outside = el("input", { id: id("outside_methods"), type: "checkbox", onchange: (ev) => set({ outside_methods: ev.target.checked ? "yes" : "" }) });
+    const outside = el("input", { id: id("outside_methods"), type: "checkbox", onchange: (ev) => {
+      set({ outside_methods: ev.target.checked ? "yes" : "" });
+      fill(k);
+      $(id("outside_methods")).focus({ preventScroll: true });
+    } });
     outside.checked = rec.outside_methods === "yes";
     row("outside_methods", outside, rec.reported === "no" && state.data.methods_only);
-    row("evidence_note", area("evidence_note", "a few words on why"));
-    row("comment", area("comment", rec.reported === "unclear" ? "why it is unclear" : ""));
+    row("evidence_note", area("evidence_note", "select words in the paper, or say in a few words why"), place);
+    const comment = area("comment", rec.reported === "unclear" ? "why it is unclear" : " ");
+    comment.classList.toggle("ask", rec.reported === "unclear");
+    row("comment", comment);
   }
   card(k).replaceChildren(
     el("h4", {}, item.label),
@@ -337,13 +366,16 @@ function fill(k) {
       el("button", { type: "button", "data-answer": v, "aria-pressed": String(rec.reported === v), onclick: () => answer(k, v) }, v))),
     ...(rows.length ? [el("div", { class: "more" }, rows)] : []));
 }
+const guessed = new Map();      // paper and item -> the page or heading filled in with "yes"
 // the same answer again takes it back
 function answer(k, value) {
   const paper = paperNow(), item = state.data.items[k], rec = recordOf(paper.id, item.id);
-  const values = { reported: rec.reported === value ? "" : value };
+  const values = { reported: rec.reported === value ? "" : value }, key = paper.id + "\u0001" + item.id, was = guessed.get(key);
   // where the reader is now; a person can correct it
-  if (values.reported === "yes" && paper.type === "pdf" && !rec.page && pageNow()) values.page = String(pageNow());
-  if (values.reported === "yes" && paper.type === "xml" && !rec.section && headingNow()) values.section = headingNow();
+  const c = paper.type === "pdf" ? "page" : "section", at = paper.type === "pdf" ? pageNow() && String(pageNow()) : headingNow();
+  if (values.reported === "yes" && !rec[c] && at) { values[c] = at; guessed.set(key, at); }
+  // it was only a guess for "yes"
+  if (values.reported !== "yes" && was && rec[c] === was && !rec.evidence_note) { values[c] = ""; guessed.delete(key); }
   change(paper.id, item.id, values);
   fill(k);
   mark(k);
@@ -354,6 +386,7 @@ document.addEventListener("keydown", (e) => {
   if (!state.data || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest("input, textarea, select")) return;
   const value = { y: "yes", n: "no", u: "unclear", a: "n/a" }[e.key], by = { j: 1, k: -1 }[e.key];
   if (value) answer(state.item, value);
+  else if (e.key === "e" && !take.hidden) take.click();
   else if (by && card(state.item + by)) {
     mark(state.item + by, true);
     card(state.item).querySelector("[data-answer]").focus({ preventScroll: true });
@@ -382,6 +415,7 @@ async function openPaper(n) {
   if (shown.seen) shown.seen.disconnect();
   if (shown.task) shown.task.destroy().catch(() => {});
   Object.assign(shown, { task: null, pages: [], seen: null, turn: 0, open: null });
+  take.hidden = true;
   $("pages").replaceChildren();
   $("tools").hidden = $("search").hidden = $("tab").hidden = true;
   clearPlaces();
@@ -435,11 +469,13 @@ function sizePages() {
     if (p.near) draw(p, true);
   }
   places.list.forEach(setPlace);
+  offer();
 }
 async function draw(p, near) {
   if (!p) return;
   p.near = near;
   if (p.task) p.task.cancel();
+  if (near) layText(p);
   if (!near) { if (p.canvas) p.canvas.remove(); p.canvas = p.task = null; return; }
   const sharp = Math.min(window.devicePixelRatio || 1, 2), view = p.view.clone({ scale: p.view.scale * sharp });
   const canvas = el("canvas", { width: Math.floor(view.width), height: Math.floor(view.height) });
@@ -487,6 +523,123 @@ $("tab").addEventListener("click", () => shown.open && shown.open());
 let resized = 0;
 window.addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => zoom(1), 200); });
 
+// ---------- words of the paper as evidence ----------
+// The words of a PDF page, unseen over its picture, so that they can be
+// selected. They stay when the page is out of sight: a selection may reach there.
+async function layText(p) {
+  const view = p.view;
+  if (p.laid === view) return;
+  p.laid = view;
+  const [lib] = await pdfLibrary(), { items, styles } = await contentOf(p);
+  if (p.laid !== view) return;
+  const words = el("div", { class: "words" });
+  words.style.setProperty("--scale-factor", view.scale);
+  try { await lib.renderTextLayer({ textContentSource: { items, styles }, container: words, viewport: view }).promise; } catch (err) { return; }
+  if (p.laid !== view) return;
+  if (p.words) p.words.remove();
+  p.div.append(p.words = words);
+}
+const contentOf = (p) => p.content = p.content || p.page.getTextContent();
+
+// one line: a word broken at a line end is whole again; other hyphens stay, without a gap
+const joined = (text) => text.replace(/(\p{Ll})[-\u00ad\u2010]\s*\n\s*(?=\p{Ll})/gu, "$1").replace(/([-\u2010])\s*\n\s*/g, "$1").replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();
+const TAKE_MOST = 2000;     // characters: a statement, not a section
+const take = el("button", { type: "button", id: "take", hidden: true });
+// {text, page, section} of what is selected in the paper, or null
+function selected() {
+  const s = window.getSelection(), box = $("pages");
+  if (!s.rangeCount || s.isCollapsed || !box.contains(s.getRangeAt(0).commonAncestorContainer)) return null;
+  const range = s.getRangeAt(0), text = joined(s.toString());
+  if (!text) return null;
+  const page = shown.pages.findIndex((p) => p.div.contains(range.startContainer)) + 1;
+  const above = shown.pages.length ? [] : [...box.querySelectorAll("h3, h4")].filter((h) => range.comparePoint(h, 0) < 0 || h.contains(range.startContainer));
+  return { text, range, page: page ? String(page) : "", section: above.length ? above.pop().textContent.trim() : "" };
+}
+// Browsers select wildly when the mouse goes down or up beside the words (a
+// margin, a gap between lines): nothing, or all from the top of the page. So
+// here a drag goes from the nearest letter to the nearest letter.
+function letterAt(x, y) {
+  const off = (r) => Math.max(0, r.top - y, y - r.bottom);
+  const page = shown.pages.filter((p) => p.words).map((p) => [p, p.div.getBoundingClientRect()]).sort((a, b) => off(a[1]) - off(b[1]))[0];
+  let best = null, least = Infinity;
+  for (const span of page ? page[0].words.querySelectorAll("span") : []) {
+    if (!span.textContent.trim() || !span.firstChild) continue;
+    const r = span.getBoundingClientRect(), far = Math.hypot(Math.max(0, r.left - x, x - r.right), off(r));
+    if (far < least) { least = far; best = span; }
+  }
+  if (!best) return null;
+  // the letters whose middle comes before the point, along the line of text
+  const node = best.firstChild, range = document.createRange(), mids = [];
+  for (let k = 0; k < node.length; k++) {
+    range.setStart(node, k);
+    range.setEnd(node, k + 1);
+    const r = range.getBoundingClientRect();
+    mids.push([r.left + r.width / 2, r.top + r.height / 2]);
+  }
+  const turn = page[0].view.rotation * Math.PI / 180, end = mids[mids.length - 1];
+  const along = mids.length > 1 ? [end[0] - mids[0][0], end[1] - mids[0][1]] : [Math.cos(turn), Math.sin(turn)];
+  const place = (q) => q[0] * along[0] + q[1] * along[1];
+  return [node, mids.filter((q) => place(q) < place([x, y])).length];
+}
+let pressing = false, from = null;
+$("pages").addEventListener("mousedown", (e) => {
+  // two clicks select a word and Shift selects on, as the browser does it
+  if (e.button || e.detail > 1 || e.shiftKey || !e.target.closest(".page")) return;
+  from = letterAt(e.clientX, e.clientY);
+  if (!from) return;
+  e.preventDefault();
+  $("pages").focus({ preventScroll: true });
+  window.getSelection().removeAllRanges();
+});
+window.addEventListener("mousemove", (e) => {
+  if (!from) return;
+  if (!(e.buttons & 1)) { from = null; return; }       // let go outside the window
+  const box = $("pages"), pane = box.getBoundingClientRect();
+  if (e.clientY < pane.top) box.scrollTop -= 20;
+  if (e.clientY > pane.bottom) box.scrollTop += 20;
+  const to = letterAt(e.clientX, e.clientY);
+  if (to && from[0].isConnected) window.getSelection().setBaseAndExtent(...from, ...to);
+});
+window.addEventListener("mouseup", () => { from = null; });
+function offer() {
+  const got = pressing ? null : selected();
+  take.hidden = !got;
+  if (!got) return;
+  const long = got.text.length > TAKE_MOST, box = $("pages"), pane = box.getBoundingClientRect();
+  take.disabled = long;
+  take.textContent = long ? `Too long for evidence (at most ${TAKE_MOST} characters)` : `Evidence for: ${state.data.items[state.item].label}`;
+  if (take.parentNode !== box) box.append(take);
+  const rects = [...got.range.getClientRects()].filter((r) => r.width && r.height), last = rects.pop() || pane;
+  const left = Math.min(Math.max(last.left, pane.left + 8), pane.left + box.clientWidth - take.offsetWidth - 8);
+  Object.assign(take.style, { left: left - pane.left + box.scrollLeft + "px", top: last.bottom - pane.top + box.scrollTop + 4 + "px" });
+}
+take.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); });
+take.addEventListener("mousedown", (e) => e.preventDefault());      // keeps the selection
+take.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const got = selected(), paper = paperNow(), item = state.data.items[state.item], rec = recordOf(paper.id, item.id);
+  if (!got || got.text.length > TAKE_MOST) return;
+  const values = {}, add = (c, value, by) => {
+    // the first words say where the evidence is; further ones are added
+    if (value) values[c] = !rec.evidence_note || !rec[c] ? value : rec[c].split(by).includes(value) ? rec[c] : rec[c] + by + value;
+  };
+  add("page", got.page, ", ");
+  add("section", got.section, "; ");
+  values.evidence_note = rec.evidence_note ? rec.evidence_note + " [...] " + got.text : got.text;
+  change(paper.id, item.id, values);
+  fill(state.item);
+  mark(state.item, true);
+  window.getSelection().removeAllRanges();
+  take.hidden = true;
+});
+$("pages").addEventListener("pointerdown", () => { pressing = true; });
+for (const what of ["pointerup", "pointercancel"]) window.addEventListener(what, () => {
+  if (!pressing) return;
+  pressing = false;
+  setTimeout(offer);
+});
+document.addEventListener("selectionchange", offer);
+
 // ---------- find in a PDF ----------
 // The pages are pictures, so the browser's own search finds nothing in them.
 // Spaces and line ends count as one space; hyphens do not count, so that a
@@ -496,7 +649,7 @@ const plain = (text) => text.normalize("NFKC").toLowerCase().replace(/[-\u00ad\u
 // {text, from: for each character [item, its place in the item (0 to 1)]}
 async function textOf(p) {
   if (p.text) return p.text;
-  const { items } = await p.page.getTextContent(), from = [];
+  const { items } = await contentOf(p), from = [];
   let text = "";
   items.forEach((item, n) => {
     const chars = [...(item.str || "")];

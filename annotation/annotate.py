@@ -298,12 +298,16 @@ def handler(annotation, token):
         def do_POST(self):
             what = self.address()
             length = self.headers.get("Content-Length") or ""
+            fits = length.isascii() and length.isdigit() and int(length) <= MOST
+            # read what comes also when it is refused: a connection closed with something
+            # unread is cut off, and the answer can be lost with it
+            body = self.rfile.read(int(length)) if fits else b""
             if what != "save" or self.headers.get("Content-Type") != "application/json":
                 return self.refuse(404, "Not found.")
-            if not (length.isascii() and length.isdigit()) or int(length) > MOST:
+            if not fits:
                 return self.refuse(413, "Too large.")
             try:
-                annotation.save(json.loads(self.rfile.read(int(length))))
+                annotation.save(json.loads(body))
             except NotSaved as e:
                 return self.answer(409, {"error": str(e)})
             except ValueError:

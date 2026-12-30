@@ -174,6 +174,10 @@ with tempfile.TemporaryDirectory() as tmp:
     before = book.read_bytes()
     got = [save({"reported": "no"}, **w)[0] for w in wrong + [{"Content-Type": "text/plain"}]]
     check("a request that is not from the page saves nothing", got == [404] * len(got) and book.read_bytes() == before, got)
+    # a connection closed with something unread is cut off, and the answer may be lost with it
+    long = [ask("save", b" " * 900_000, start=start, **{"Content-Type": kind})[0]
+            for start, kind in (("/", "application/json"), (at.path, "text/plain")) for _ in range(10)]
+    check("... and is told so, also when it is long", long == [404] * 20, long)
     check("the page's own Origin is accepted", ask("data", Origin=f"http://127.0.0.1:{at.port}")[0] == 200)
 
     # --- saving ---

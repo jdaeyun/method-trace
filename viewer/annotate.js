@@ -377,7 +377,7 @@ function mark(k, scroll) {
 function focusOn(node) {
   const s = window.getSelection(), was = s.isCollapsed ? null : [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset];
   node.focus({ preventScroll: true });
-  if (was && s.isCollapsed) s.setBaseAndExtent(...was);
+  if (was && s.isCollapsed) { s.setBaseAndExtent(...was); offer(); }
 }
 
 const LABELS = { page: "Page", section: "Section", tool_names: "Tool names", use_basis: "Basis of the use", analysis_step: "Step checked",

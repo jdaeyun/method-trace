@@ -72,7 +72,7 @@ def plan(spec, old_rows, same, drop):
     records = {(r["paper_id"], r["item_id"]): r for r in old_rows}
     # a renamed item: its filled old row moves to the new id (an empty old
     # row, e.g. of another old id of the same item, does not block it); if
-    # two old ids are filled, the first moves and the comment names the rest
+    # the new id or two old ones are filled, one stays and the comment names the rest
     for (paper, item_id), rec in list(records.items()):
         target = (paper, moved.get(item_id))
         if item_id not in moved or not is_filled(rec):
@@ -80,15 +80,18 @@ def plan(spec, old_rows, same, drop):
         there = records.get(target)
         if there is None or not is_filled(there):
             records[target] = dict(rec, moved_from=item_id)
-        elif there.get("moved_from"):
-            there["moved_from"] += f" (also filled: {item_id}, not copied)"
+        else:
+            there["not_moved"] = there.get("not_moved", []) + [item_id]
     return items, records, changed, added, dropped
 
 
 def comment_of(rec, changed, version):
     """The comment of a copied row: what to check, then the old comment."""
-    if rec.get("moved_from"):
-        note = (f"Moved from {rec['moved_from']} (items {version}): the definition "
+    if rec.get("not_moved") and not rec.get("moved_from"):
+        note = f"Also filled: {', '.join(rec['not_moved'])}, not copied (items {version}): please check this row."
+    elif rec.get("moved_from"):
+        also = f" (also filled: {', '.join(rec['not_moved'])}, not copied)" if rec.get("not_moved") else ""
+        note = (f"Moved from {rec['moved_from']}{also} (items {version}): the definition "
                 f"changed, please check this row.")
     elif changed:
         note = f"Definition changed (items {version}): please check this row."
@@ -124,7 +127,7 @@ def upgrade_csv(old_path, new_path, items_path=HERE / "items_transparency.yaml",
     for paper, first in papers.items():
         # the file of the paper as seen from the folder of NEW
         file = first["file"]
-        if here != Path(old_path).resolve().parent:
+        if file and here != Path(old_path).resolve().parent:
             file = seen_from(here, Path(old_path).parent / file)
         for item in items:
             row = dict(paper_id=paper, item_id=item["id"], label=item["label"], status=item.get("status", ""),

@@ -64,7 +64,7 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/sampling.py` | random sample of a batch run to judge by hand | [outputs.md](outputs.md) |
 | `src/map_svg.py` | heat maps of co-occurrence | [outputs.md](outputs.md) |
 | `src/export_json.py`, `src/pdf_places.py`, `viewer/` | JSON export, places of the evidence in the PDF, browser viewer | [outputs.md](outputs.md) |
-| `annotation/make_workbook.py`, `annotate.py`, `records.py`, `compare.py` | the reference standard: a workbook, or a page beside the paper (`viewer/annotate.html`), and its comparison with the hits | [outputs.md](outputs.md) |
+| `annotation/make_workbook.py`, `annotate.py`, `records.py`, `agree.py`, `compare.py` | the reference standard: a workbook, or a page beside the paper (`viewer/annotate.html`), the agreement between people, and the comparison with the hits | [outputs.md](outputs.md) |
 | `src/rulebook.py` | the rule book for people | [outputs.md](outputs.md) |
 | `src/cli.py`, `src/paths.py`, `src/version.py`, `src/errors.py` | the `methodtrace` command, bundled files, version, errors for wrong input | [development.md](development.md) |
 

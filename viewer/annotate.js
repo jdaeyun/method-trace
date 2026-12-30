@@ -45,14 +45,19 @@ function onePage(data) {
   const keep = (what, value) => browserKeep(key(what), value), kept = (what) => browserKept(key(what));
   const FILLED = data.columns.slice(data.columns.indexOf("reported"), data.columns.indexOf("annotator"));
   const rows = new Map(), hashes = new Map();        // rows: what is answered, {values, annotator, saved_at, at}
+  const unkept = new Set();        // the rows this browser did not keep (its storage is full or closed): only the page has them
   let files = null, last = Number(kept("csv")) || 0;
   const tidy = (value) => value.replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();      // one line, as records.py
   const chooser = () => el("button", { type: "button", onclick: () => $("folder").click() }, "Choose the folder…");
   const unsent = () => [...rows.values()].filter((r) => r.at > last).length;
+  const hold = (k, row) => {
+    rows.set(k, row);
+    unkept.add(k);
+    for (const one of unkept) if (keep(one, JSON.stringify(rows.get(one)))) unkept.delete(one);
+  };
   const put = (paper, item, row) => {
-    rows.set(rowKey(paper, item), row);
+    hold(rowKey(paper, item), row);
     Object.assign(recordOf(paper, item), Object.fromEntries(FILLED.map((c) => [c, row.values[c] || ""])));
-    return keep(rowKey(paper, item), JSON.stringify(row));
   };
   const each = function* () { for (const p of data.papers) for (const i of data.items) yield [p, i]; };
 
@@ -75,7 +80,7 @@ function onePage(data) {
     const out = [data.columns];
     for (const [p, i] of each()) {
       const r = rows.get(rowKey(p.id, i.id)) || { values: {} };
-      const row = { paper_id: p.id, item_id: i.id, label: i.label, status: i.status, ...r.values, annotator: r.saved_at ? r.annotator || data.annotator : "",
+      const row = { paper_id: p.id, item_id: i.id, label: i.label, status: i.status, ...r.values, annotator: r.annotator || (r.saved_at ? data.annotator : ""),
         saved_at: r.saved_at, ...ofPeople(p.id, i.id), file: p.file, file_sha256: p.file_sha256, items_file: data.items_file, items_version: data.items_version, definition: i.definition };
       out.push(data.columns.map((c) => row[c] || ""));
     }
@@ -147,15 +152,16 @@ function onePage(data) {
     e.target.value = "";
     if (file) open(file).then((text) => tell(text), (err) => tell(err.message, el("button", { type: "button", onclick: () => $("csv").click() }, "Choose another")));
   });
-  $("write").addEventListener("click", () => {
+  $("write").addEventListener("click", async () => {
     if (document.activeElement) document.activeElement.blur();      // a field still being filled in counts
+    while (saving) await null;
     if (!data.annotator) { $("who").focus(); return tell("Write your name or initials first: they stand beside each answer.", null, true); }
     const url = URL.createObjectURL(new Blob([csv()], { type: "text/csv" }));
     el("a", { href: url, download: `${data.name.replace(/\.csv$/, "")}_${data.annotator.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "")}.csv` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     last = Date.now();
     keep("csv", String(last));
-    waiting.clear();
+    unkept.clear();
     const open = data.papers.reduce((n, p) => n + unexplained(p.id), 0);
     tell("CSV saved: look in your downloads" + (open ? ` · ${open} “unclear” without a comment` : ""));
   });
@@ -188,10 +194,14 @@ function onePage(data) {
       const old = rows.get(rowKey(paper, item)) || { values: {} };
       const row = { values: { ...old.values, ...Object.fromEntries(Object.entries(values).map(([c, v]) => [c, tidy(v)])) }, annotator: data.annotator,
         saved_at: new Date().toISOString().replace(/\.\d+Z$/, "Z"), at: Date.now() };
-      rows.set(rowKey(paper, item), row);
-      if (!keep(rowKey(paper, item), JSON.stringify(row))) throw told("this browser does not keep the answers. Save the CSV before you close the page.");
+      hold(rowKey(paper, item), row);
     },
-    saved: () => { const n = unsent(); return "Kept in this browser" + (n ? ` · ${n} new since the last CSV` : ""); },
+    unkept: () => unkept.size,
+    saved() {
+      if (unkept.size) return tell(`Not saved: this browser does not keep the answers (${unkept.size} so far). Save the CSV before you close the page.`, null, true);
+      const n = unsent();
+      tell("Kept in this browser" + (n ? ` · ${n} new since the last CSV` : ""));
+    },
   };
 }
 
@@ -285,13 +295,14 @@ async function save() {
     }
   }
   saving = false;
-  if (!trouble) tell(source.saved ? source.saved() : `Saved in ${state.data.name}`);
+  if (trouble) return;
+  if (source.saved) source.saved(); else tell(`Saved in ${state.data.name}`);
 }
 function tell(text, button, warn) {
   $("saved").classList.toggle("warn", !!(button || warn));
   $("saved").replaceChildren(text, ...(button ? [" ", button] : []));
 }
-window.addEventListener("beforeunload", (e) => { if (waiting.size || saving) e.preventDefault(); });
+window.addEventListener("beforeunload", (e) => { if (waiting.size || saving || (source && source.unkept && source.unkept())) e.preventDefault(); });
 
 // ---------- papers and items ----------
 function listPapers() {
@@ -366,7 +377,7 @@ function mark(k, scroll) {
 function focusOn(node) {
   const s = window.getSelection(), was = s.isCollapsed ? null : [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset];
   node.focus({ preventScroll: true });
-  if (was && s.isCollapsed) s.setBaseAndExtent(...was);
+  if (was && s.isCollapsed) { s.setBaseAndExtent(...was); offer(); }
 }
 
 const LABELS = { page: "Page", section: "Section", tool_names: "Tool names", use_basis: "Basis of the use", analysis_step: "Step checked",
@@ -479,7 +490,7 @@ function pdfLibrary() {
   const inside = (id) => $(id) && URL.createObjectURL(new Blob([JSON.parse($(id).textContent)], { type: "text/javascript" }));
   return library = library || new Promise((done, failed) => {
     const worker = inside("pdf.worker.min.js");
-    document.head.append(el("script", { src: inside("pdf.min.js") || "pdf.min.js", onerror: () => failed(new Error("PDF.js is not there")), onload: () => {
+    document.head.append(el("script", { src: inside("pdf.min.js") || "pdf.min.js", onerror: () => { library = null; failed(new Error("PDF.js is not there")); }, onload: () => {
       if (!worker) pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
       done([pdfjsLib, new pdfjsLib.PDFWorker(worker ? { port: new Worker(worker) } : {})]);
     } }));
@@ -606,11 +617,13 @@ async function layText(p) {
   const view = p.view;
   if (p.laid === view) return;
   p.laid = view;
-  const [lib] = await pdfLibrary(), { items, styles } = await contentOf(p);
-  if (p.laid !== view) return;
   const words = el("div", { class: "words" });
   words.style.setProperty("--scale-factor", view.scale);
-  try { await lib.renderTextLayer({ textContentSource: { items, styles }, container: words, viewport: view }).promise; } catch (err) { return; }
+  try {
+    const [lib] = await pdfLibrary(), { items, styles } = await contentOf(p);
+    if (p.laid !== view) return;
+    await lib.renderTextLayer({ textContentSource: { items, styles }, container: words, viewport: view }).promise;
+  } catch (err) { return; }       // the paper was closed, or its text cannot be read
   if (p.laid !== view) return;
   if (p.words) p.words.remove();
   p.div.append(p.words = words);
@@ -678,7 +691,7 @@ window.addEventListener("mousemove", (e) => {
 });
 window.addEventListener("mouseup", () => { from = null; });
 function offer() {
-  const got = pressing || settled(paperNow().id, state.data.items[state.item].id) ? null : selected();
+  const got = !state.data || pressing || settled(paperNow().id, state.data.items[state.item].id) ? null : selected();
   take.hidden = !got;
   if (!got) return;
   const long = got.text.length > TAKE_MOST, box = $("pages"), pane = box.getBoundingClientRect();
@@ -749,8 +762,10 @@ async function find() {
   $("found").textContent = "…";
   let any = false;
   for (const p of shown.pages) {
-    const { text, from, items } = await textOf(p);
+    const got = await textOf(p).catch(() => null);       // closed, or a page whose text cannot be read
     if (run !== places.run) return;
+    if (!got) continue;
+    const { text, from, items } = got;
     any = any || !!text.trim();
     for (let at = text.indexOf(wanted); at >= 0; at = text.indexOf(wanted, at + wanted.length)) {
       const parts = new Map();        // item -> [from, to]
@@ -801,8 +816,8 @@ document.addEventListener("keydown", (e) => {
 // ---------- JATS XML as a text to read ----------
 // Everything in the file that has text, in its order, but what is about the
 // journal and the file. Only text is taken over, never markup.
-const INLINE = { italic: "i", bold: "b", sup: "sup", sub: "sub" };
-const CELLS = { table: "table", thead: "thead", tbody: "tbody", tfoot: "tfoot", tr: "tr", th: "th", td: "td" };
+const INLINE = { __proto__: null, italic: "i", bold: "b", sup: "sup", sub: "sub" };
+const CELLS = { __proto__: null, table: "table", thead: "thead", tbody: "tbody", tfoot: "tfoot", tr: "tr", th: "th", td: "td" };
 const RUNNING = new Set(["xref", "ext-link", "uri", "email", "styled-content", "underline", "sc", "monospace", "named-content", "inline-formula",
   "math", "institution", "country", "surname", "given-names", "name", "string-name", "year", "volume", "fpage", "lpage", "source",
   "person-group", "etal", "pub-id", "issue", "label", "award-id", "funding-source", "institution-wrap", "break", "abbrev", "email", "suffix"]);
@@ -845,7 +860,7 @@ function begin(from) {
     document.title = data.name + " – MethodTrace annotation";
     const open = data.papers.findIndex((p) => answered(p.id) < needed(p.id).length);
     showPaper(Math.max(0, open < 0 ? data.papers.findIndex(listed) : open));
-    tell(source.saved ? source.saved() : `Every answer is saved in ${data.name} at once`);
+    if (source.saved) source.saved(); else tell(`Every answer is saved in ${data.name} at once`);
   }).catch((err) => tell("The records cannot be read: " + err.message, el("button", { type: "button", onclick: () => location.reload() }, "Try again")));
 }
 const embedded = $("embedded-data"), given = embedded && JSON.parse(embedded.textContent);

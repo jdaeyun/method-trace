@@ -88,10 +88,12 @@ items file the profile names, and `batch` records it in `papers.csv`
 (column `items_file`). `export`, `map` (the `papers.csv` next to the
 table) and `compare` (with `--papers`) then use the recorded one when
 `--items` is not given, and warn when `--items` names another.
-So does `workbook --from-batch`. `workbook` with papers named, and
-`upgrade-workbook`, know of no batch run: for a
+So do `workbook` and `annotate` with `--from-batch`. With papers named they know of no
+batch run, nor does `upgrade-workbook` with a workbook: for a
 profile other than transparency give them `--items items_ts`,
 `--items items_cerqual` or `--items items_tte` (see the table above).
+A file of `annotate` says which items file it was started with, and `annotate`, `agree` and
+`upgrade-workbook` use that one.
 Without a recorded file and without `--items`, every command uses
 `items_transparency.yaml` (the default profile).
 

@@ -150,6 +150,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the page can ask only this server", "default-src 'none'" in policy and "connect-src 'self'" in policy
           and "script-src 'self';" in policy and "http" not in policy, policy)
     check("its scripts are there", [ask(n)[0] for n in ("annotate.js", "pdf.min.js", "pdf.worker.min.js")] == [200] * 3)
+    policies = {n: ask(n)[1].get("Content-Security-Policy") for n in ("annotate.js", "pdf.min.js", "pdf.worker.min.js")}
+    check("the scripts come with the same policy: a worker is under that of its own file", set(policies.values()) == {policy}, policies)
     status, _, content = ask("data")
     check("the page gets the data", status == 200 and json.loads(content) == json.loads(json.dumps(job.data())), status)
     status, headers, content = ask("paper/1")
@@ -172,6 +174,10 @@ with tempfile.TemporaryDirectory() as tmp:
     before = book.read_bytes()
     got = [save({"reported": "no"}, **w)[0] for w in wrong + [{"Content-Type": "text/plain"}]]
     check("a request that is not from the page saves nothing", got == [404] * len(got) and book.read_bytes() == before, got)
+    # a connection closed with something unread is cut off, and the answer may be lost with it
+    long = [ask("save", b" " * 900_000, start=start, **{"Content-Type": kind})[0]
+            for start, kind in (("/", "application/json"), (at.path, "text/plain")) for _ in range(10)]
+    check("... and is told so, also when it is long", long == [404] * 20, long)
     check("the page's own Origin is accepted", ask("data", Origin=f"http://127.0.0.1:{at.port}")[0] == 200)
 
     # --- saving ---
@@ -373,6 +379,30 @@ with tempfile.TemporaryDirectory() as tmp:
     check("OLD and NEW must differ", "the same file" in (stop or "") and old.read_bytes() == before, (out, stop))
     out, stop = run(upgrade_workbook.main, old, tmp / "new.xlsx", "--items", tmp / "two.yaml")
     check("a CSV stays a CSV", "must be a .csv file" in (stop or ""), (out, stop))
+
+    # answers to the old item and to the new one, and a paper without a file
+    both = dict(first, items=first["items"] + [item("kettle", "A kettle.")])
+    (tmp / "both.yaml").write_text(yaml.safe_dump(both), encoding="utf-8")
+    job = annotate.start(options(tmp / "both.csv", [tmp / "a.xml", tmp / "b.xml"], items=str(tmp / "both.yaml")))
+    for paper, what in (("a", "pot"), ("a", "kettle"), ("b", "pot")):
+        job.save({"paper": paper, "item": what, "values": {"reported": "yes" if what == "pot" else "no", "comment": f"see {what}"}})
+    text = (tmp / "both.csv").read_text(encoding="utf-8-sig")
+    (tmp / "both.csv").write_text(text.replace(",b.xml,", ",,"), encoding="utf-8")
+    out, stop = run(upgrade_workbook.main, tmp / "both.csv", tmp / "moved" / "both.csv", "--items", tmp / "two.yaml")
+    rows = {(r["paper_id"], r["item_id"]): r for r in read(tmp / "moved" / "both.csv")}
+    check("an old answer that finds the new item answered is named", (rows["a", "kettle"]["reported"], rows["a", "kettle"]["comment"])
+          == ("no", "Also filled: pot, not copied (items 2.0): please check this row. see kettle")
+          and rows["b", "kettle"]["comment"].startswith("Moved from pot (items 2.0): "), rows["a", "kettle"])
+    check("a paper without a file has none after the move", [rows[p, "tea"]["file"] for p in "ab"] == ["../a.xml", ""], rows["b", "tea"]["file"])
+
+    # a file with its header only, and one with a row twice
+    lines = (tmp / "both.csv").read_text(encoding="utf-8").splitlines(keepends=True)
+    (tmp / "empty.csv").write_text(lines[0], encoding="utf-8")
+    out, stop = run(upgrade_workbook.main, tmp / "empty.csv", tmp / "x.csv", "--items", tmp / "two.yaml")
+    check("a file without rows is refused", "empty.csv has no rows" in (stop or ""), (out, stop))
+    twice = [dict(paper_id="a", item_id="tea")] * 2
+    check("a row twice is refused before anything is written", "two rows for the same" in (refused(RecordsFile, tmp / "twice.csv", twice) or "")
+          and not (tmp / "twice.csv").exists())
 
     # an item that is gone
     fewer = dict(second, items=[i for i in second["items"] if i["id"] != "cup"])

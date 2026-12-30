@@ -200,7 +200,8 @@ Each has a 95% interval. Tool items have a second row, `strict`: yes only with t
   pairs of answers to the same paper, without an interval.
 - **Only a part judged twice** is fine too. Draw that part at random, say so, and give its size. The
   papers of one person are taken over into `final.csv`.
-- **Unclear answers** are counted apart, and have to be settled.
+- **Unclear answers** are counted apart, and have to be settled when two or more people judged the paper.
+- **An answer left out** by one of them has to be settled too, also when nobody else judged the paper.
 - With an item on [eligibility](#eligible-papers-only---eligible), the other items are compared in the papers both call eligible.
 
 In `final.csv`, `settled_by` says how each answer became final: `agreement` (all who judged the paper gave it),
@@ -213,7 +214,7 @@ shows what was changed. The files of the people are not changed: keep them.
 | `--out FILE` | the numbers with all counts; without it only a short table is printed |
 | `--final FILE` | start the file of the final answers |
 | `--folder FOLDER` | with `--final`: where the papers are. Files saved by a page without Python have only their names |
-| `--items ITEMS` | the items file, for workbooks of other items than the transparency ones |
+| `--items ITEMS` | the items file, for other items than the transparency ones: a workbook does not say which file it was made with, and a file saved by a page without Python has only its name |
 
 If the definitions of an item differ between the files, a warning names it: the people did not answer the same
 question. The formulas are in [statistics.md](statistics.md#7-agreement-between-annotators-annotationagreepy).
@@ -493,7 +494,7 @@ The ids of `--reference` and `--known` are linked to those of the table as in
 | `cooccurrence.svg`, `cooccurrence_phi.svg` | always | heat maps of the tool's counts |
 | `cooccurrence_ppi.csv`, `cooccurrence_ppi.svg`, `cooccurrence_phi_ppi.svg` | `--reference` (not with `--eligible`) | PPI++ estimates of each pair, and their heat maps |
 | `cooccurrence_corrected.svg`, `cooccurrence_phi_corrected.svg` | `--accuracy` | heat maps of the corrected pairs |
-| `cooccurrence_by.csv`, `cooccurrence_by_ppi.csv` | `--cooccurrence-by` (the second also needs `--reference`) | co-occurrence in each group |
+| `cooccurrence_by.csv`, `cooccurrence_by_ppi.csv` | `--cooccurrence-by` (the second also needs `--reference`, not with `--eligible`) | co-occurrence in each group |
 
 ## More on workbooks
 

@@ -19,6 +19,12 @@ versions.
   `--final` starts a file of the final answers. What all gave is filled in; `annotate` shows the rest, with what each had
   said and the paper, and `compare` takes the file. What each person had said stays in it. (December 2026)
 - The annotation page opens at the first paper that is not done also when the ones before it are not eligible. (December 2026)
+- `export` no longer stops at a PDF that batch could not read. A sentence that stands in the PDF in several pieces is marked at
+  its longest piece and around it; before, its first words could be marked where they stand by themselves. (December 2026)
+- `upgrade-workbook`: when an item was renamed and both the old and the new one are filled, the comment names the answer that is
+  not copied; before, it was left out without a word. (December 2026)
+- Annotation page without Python: "Save CSV" has every answer also when the browser cannot keep them. The page and task files have only the
+  name of the items file, not its folder: with an items file of your own, give `--items` for the CSV that comes back. (December 2026)
 - `map --eligible COLUMN`: rates among the eligible papers only, when a person says of each judged paper
   whether it is eligible. The judged papers are drawn from those a filter kept and from those it left out, so its
   errors are corrected. `screening.csv` says how many eligible papers the filter missed. An items file

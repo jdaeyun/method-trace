@@ -101,6 +101,10 @@ else:
         check("the annotation page has no task in it", '>null</script>' in (out / "annotate/index.html").read_text(encoding="utf-8"))
         check("the viewer has PDF.js and its licence beside it", all((out / "viewer/pdfjs" / n).is_file()
               for n in ("pdf.min.js", "pdf.worker.min.js", "LICENSE")))
+        viewer = (out / "viewer/index.html").read_text(encoding="utf-8")
+        check("... and in it, where its worker is under the policy of the page", all(f'id="{n}"' in viewer for n in ("pdf.min.js", "pdf.worker.min.js"))
+              and 'id="embedded-data"' not in viewer)
+        check("the source of a page is that of the release", "/blob/v1.2.3/docs/rates.md\">docs/rates.md</a></footer>" in texts["rates.html"], texts["rates.html"][-300:])
         check("a folder that is not empty is left alone", "not empty" in refused(build.build, out, "main"))
         check("a formula with a mistake stops the build", "cannot be read" in refused(build.set_formulas, [("\\frac{1", False)]))
 

@@ -38,7 +38,6 @@ import datetime
 import hashlib
 import hmac
 import json
-import os
 import secrets
 import sys
 import threading
@@ -104,6 +103,7 @@ def task(annotation, name):
                                if annotation.records.at[pid, i]["settled_by"] != "discussion"}
                          for pid, items in annotation.answers().items()}
     # only the name of a file: its folder is the business of this computer
+    data["items_file"] = Path(data["items_file"]).name
     data["papers"] = [{"id": pid, "file": Path(names[pid]["file"]).name, "file_sha256": sha256,
                        "file_size": path.stat().st_size if path else None,
                        "type": "pdf" if names[pid]["file"].lower().endswith(".pdf") else "xml"}
@@ -276,8 +276,8 @@ def handler(annotation, token):
             what = self.address()
             if what in FILES:
                 name, kind = FILES[what]
-                policy = [("Content-Security-Policy", POLICY)] if kind.startswith("text/html") else []
-                return self.answer(200, (VIEWER / name).read_bytes(), kind, policy)
+                # with the scripts too: the worker of PDF.js is under the policy of its own file, not of the page
+                return self.answer(200, (VIEWER / name).read_bytes(), kind, [("Content-Security-Policy", POLICY)])
             if what == "data":
                 with annotation.lock:
                     return self.answer(200, annotation.data())
@@ -298,12 +298,16 @@ def handler(annotation, token):
         def do_POST(self):
             what = self.address()
             length = self.headers.get("Content-Length") or ""
+            fits = length.isascii() and length.isdigit() and int(length) <= MOST
+            # read what comes also when it is refused: a connection closed with something
+            # unread is cut off, and the answer can be lost with it
+            body = self.rfile.read(int(length)) if fits else b""
             if what != "save" or self.headers.get("Content-Type") != "application/json":
                 return self.refuse(404, "Not found.")
-            if not (length.isascii() and length.isdigit()) or int(length) > MOST:
+            if not fits:
                 return self.refuse(413, "Too large.")
             try:
-                annotation.save(json.loads(self.rfile.read(int(length))))
+                annotation.save(json.loads(body))
             except NotSaved as e:
                 return self.answer(409, {"error": str(e)})
             except ValueError:

@@ -246,8 +246,9 @@ class Judge:
 def load(paths, items_path, warnings):
     """([Judge], items, their file, its version)"""
     judges = [Judge(p, warnings) for p in paths]
+    names = Counter(j.name for j in judges)
     for judge in judges:                    # the same name twice, or none
-        if sum(j.name == judge.name for j in judges) > 1:
+        if names[judge.name] > 1:
             judge.name = judge.path.stem
     seen = Counter()
     for judge in judges:
@@ -285,11 +286,11 @@ def settle(given, asked=True):
     """(settled_by, the record that becomes final or None) of an item.
     given: the record of each person who judged the paper (None: no
     answer to this item); asked: not all of them say that it is not eligible."""
-    if len(given) == 1:
-        return "one person", given[0]
     if not asked and not any(given):
-        return "agreement", None
+        return "one person" if len(given) == 1 else "agreement", None
     first = given[0]
+    if len(given) == 1 and first:
+        return "one person", first
     if not all(given) or first["reported"] == "unclear" or any(x[c] != first[c] for x in given for c in CHOICES):
         return "discussion", None
     return "agreement", next((x for x in given if any(x[c] for c in PLACE)), first)

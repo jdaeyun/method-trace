@@ -198,8 +198,9 @@ the corpus scripts write store such text as text, not as a formula.
   caption without cells is a table when its label is one of a table ("Table 1",
   "eTable 1", "Extended Data Table 1"; `TABLE_LABEL`), else a figure.
 - `pages`, `bbox` and `caption_bbox` come from the `boxes` of
-  `run.read_paper`, a dict that only `parse` with JSON as output gives: batch,
-  run and Markdown do not look for boxes ([pdf.md](pdf.md#where-they-stand-srcpdf_boxespy)). The schema version is still 1:
+  `run.read_paper`, a dict that only `parse` with JSON as output gives. Batch,
+  run and Markdown do not look for the boxes of figures and captions; those of tables are
+  always found, since tables.csv has them ([pdf.md](pdf.md#where-they-stand-srcpdf_boxespy)). The schema version is still 1:
   fields were added, none changed.
 - Sentence ids count through the running text of the whole paper before
   `--parts` is applied, so they are the same in every output of one version.
@@ -336,24 +337,27 @@ files. Formulas, reasons and simulations:
   for by its letters and digits alone (`letters`): in one piece (`_whole`;
   where the words stand on the page more than once, whole words first, then
   the place with the same `NEAR` letters before and after), else in pieces
-  of `PIECE` letters or more, one after the other, on this page and the next
+  of `PIECE` letters or more, on this page and the next: the longest first, then
+  what is before it before it, and the rest after it
   (`_pieces`; when `ENOUGH`, 60%, of the letters are found). A place has a
   box for each line, as shares of the page as it is shown
   (`pdf_boxes.on_page`: turned and cut), so the viewer needs no units. Text
   outside the visible page has no place. The file is opened only when its
-  SHA-256 is the one that the batch wrote (`add_places`). It takes about
+  SHA-256 is the one that the batch wrote and it has evidence (`add_places`). It takes about
   0.07 seconds a paper.
   With `--tables` each paper has the tables of tables.csv (`_tables_by_paper`;
   opt-in, since they make the file several times larger). A new table starts
-  where the paper, name, page, box or caption changes, or where the row number
-  goes back: tables without a caption can have the same name on one page.
+  where the paper, name, page, box or caption changes, or where row and column
+  go back (two cells of one place are parts of a cell): tables without a caption can have the same name on one page.
 - `viewer/pdfjs/`: PDF.js 3.11.174 (npm `pdfjs-dist`, `build/`; Apache
   License 2.0), unchanged: `tests/test_places.py` has the SHA-256 of the
   files. Not a newer version: 4 and later have only ES modules, whose worker
   does not start in a page opened from a file. `getDocument` is always
   called with `isEvalSupported: false` (CVE-2024-4367, fixed in 4.2).
   `export --html` puts both files into the page as JSON strings when a paper
-  is a PDF; `viewer/index.html` by itself loads them from the folder.
+  is a PDF; `viewer/index.html` by itself loads them from the folder. On the web site they are in the page
+  too (`html_page(None)`): a worker from an address of its own is under the policy that file is sent with,
+  and GitHub Pages sends none; one made inside the page is under that of the page.
   All PDFs share one `PDFWorker`, given to `getDocument`. Not through
   `GlobalWorkerOptions.workerPort`: it is then destroyed with each PDF, and when papers
   were changed quickly the next one gave an error or never appeared.
@@ -457,13 +461,14 @@ files. Formulas, reasons and simulations:
 - The server (http.server) listens on 127.0.0.1 and answers only requests with
   the random part of its address, its own Host and, if there is one, its own Origin:
   another web page open in the same browser can neither read nor write. A paper is asked for by
-  its number, never by a path. The page's CSP lets it ask only this server; PDF.js runs
+  its number, never by a path. The CSP, sent with the page and its scripts (for PDF.js's worker), lets them ask only this server; PDF.js runs
   with `isEvalSupported: false`, and only the text of an XML file is taken over.
 - In annotate.js only `source` (load, paper, save) knows where the papers and answers are: the server,
   or `onePage` for `--html`. `write_page` puts the code, PDF.js and the list of papers and items into
   annotate.html, with a CSP that lets no request out. It leaves out answers, annotators and folders.
   The page keeps each answer in localStorage under its own `page_id` and writes a CSV with the columns of
-  records.py, which `annotate` and `compare` read. A CSV that is opened gives the answers that are
+  records.py, which `annotate` and `compare` read. What localStorage does not take (`unkept`) is in the CSV all the same;
+  the page says so and asks before it is closed. A CSV that is opened gives the answers that are
   newer (`saved_at`) than those of the page.
 - `--task` writes the same data (`task`) as JSON with a `schema_version`. The page on the web site
   is `one_page(None)`: it asks for a task file (`askTask`, `checkTask`) and keeps it in localStorage, to go on

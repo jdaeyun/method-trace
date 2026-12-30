@@ -32,7 +32,7 @@ an aid for code review.
 | **Read** | `parse` | The text of PDF and XML papers by part and section, with tables, as JSON or Markdown |
 | **Find** | `run`, `batch` | For each paper and item 1 / 0, with the evidence sentences and their context; the default items are transparency statements (competing interests, funding, registration, data and code sharing, reporting guidelines) |
 | **Look** | `export` | One HTML page to read the evidence in, beside the marked pages of your PDFs, and to note your own checks |
-| **Estimate** | `workbook`, `compare`, `map` | A random sample to judge, and from it corrected rates, differences between groups and co-occurrence, with intervals |
+| **Estimate** | `annotate` or `workbook`, `agree`, `compare`, `map` | A random sample to judge, in the browser or in Excel, the agreement between the people who judge it, and from it corrected rates, differences between groups and co-occurrence, with intervals |
 
 What is particular to it:
 
@@ -94,7 +94,7 @@ commentaries, books): their parts are guessed badly.
   package (design-based supervised learning).
 - **Spreadsheets and your own programs.** All results are CSV files, the
   evidence is also there as JSON (`export --out`), and the reference
-  standard is an Excel workbook.
+  standard is an Excel workbook or a CSV file.
 - **OpenAlex and PubMed Central.** Scripts draw a random sample of papers
   and download them: [docs/corpus.md](https://github.com/jdaeyun/method-trace/blob/main/docs/corpus.md).
 
@@ -105,8 +105,8 @@ MethodTrace gets its own environment and one command, `methodtrace`:
 
     pipx install methodtrace
 
-or, with the reference-standard workbook commands (`workbook`,
-`upgrade-workbook`, `compare`; they need openpyxl):
+or, to judge papers in an Excel workbook (`workbook`, and `compare`, `agree` or
+`upgrade-workbook` with one, need openpyxl; the browser page of `annotate` does not):
 
     pipx install "methodtrace[annotation]"
 
@@ -124,7 +124,8 @@ it is on main. Running the scripts from the repository, and the tests:
 
 2. Draw a random sample of these papers, and fill in the workbook by hand
    without looking at the tool's results (steps 2 and 3 need the
-   `annotation` extra):
+   `annotation` extra; `methodtrace annotate judged.csv` with the same options is
+   the same work in the browser, without it):
 
         methodtrace workbook judged.xlsx --from-batch results/ --sample 100
 

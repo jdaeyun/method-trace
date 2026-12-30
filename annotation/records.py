@@ -196,11 +196,14 @@ class RecordsFile:
             self.rows = [{c: r.get(c, "") for c in columns} for r in rows]
             if self.path.exists():
                 raise MethodTraceError(f"{self.path} exists already and may hold judgements.")
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self._write()
+        if not self.rows:
+            raise MethodTraceError(f"{self.path} has no rows.")
         self.at = {(r["paper_id"], r["item_id"]): r for r in self.rows}
         if len(self.at) != len(self.rows):
             raise MethodTraceError(f"{self.path}: two rows for the same paper and item")
+        if rows is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._write()
 
     def _read(self):
         data = self.path.read_bytes()

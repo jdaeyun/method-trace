@@ -51,7 +51,7 @@ make_layout_pdf(sys.argv[2], [[("text", 72, 700, 12, "The first page.")], [("tex
     path.join(ROOT, "tests"), path.join(DIR, "files", "papers", "words.pdf")]);
   const browser = await playwright[BROWSER].launch();
   console.log(BROWSER, browser.version());
-  try { await look(browser); await alone(browser); await onSite(browser); } finally { await browser.close(); if (running()) await stop(); }
+  try { await look(browser); await alone(browser); await onSite(browser); await evidence(browser); } finally { await browser.close(); if (running()) await stop(); }
 }
 
 async function look(browser) {
@@ -354,6 +354,139 @@ async function onSite(browser) {
   check("web site: no errors on the page", errors.length === 0, errors);
   await context.close();
   site.close();
+}
+
+// words of the paper as evidence, and what is asked after an answer
+async function evidence(browser) {
+  const errors = [], context = await browser.newContext({ viewport: { width: 1400, height: 800 }, acceptDownloads: true });
+  context.setDefaultTimeout(10000);
+  const page = await context.newPage(), item = (id) => page.locator(`.item[data-item="${id}"]`), value = (id) => page.inputValue("#" + id);
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(pathToFileURL(path.join(DIR, "set.html")).href);
+  await page.waitForSelector(".item");
+  await page.setInputFiles("#folder", path.join(DIR, "files", "papers"));
+  const pick = async (name) => {
+    await page.click(`#papers button:has-text("${name}")`);
+    await page.waitForFunction((n) => document.getElementById("name").textContent.startsWith(n) && !/Opening/.test(document.getElementById("status").textContent), name);
+  };
+  // drag the mouse from the first letter of one text to behind the last letter of another
+  // beside: so many points before the one and behind the other, in the margin
+  const drag = async (first, last, beside = 0, where = ".words span") => {
+    await page.waitForFunction(([w, a, b]) => [a, b].every((t) => [...document.querySelectorAll(w)].some((e) => e.textContent.includes(t))), [where, first, last]);
+    const ends = await page.evaluate(([w, a, b]) => {
+      const at = (text, end) => {
+        const e = [...document.querySelectorAll(w)].find((x) => x.textContent.includes(text)), r = document.createRange(), n = e.textContent.indexOf(text);
+        if (!end) e.scrollIntoView({ block: "center" });
+        return () => {
+          r.setStart(e.firstChild, end ? n + text.length - 1 : n);
+          r.setEnd(e.firstChild, end ? n + text.length : n + 1);
+          const q = r.getBoundingClientRect(), turned = !!e.closest('[data-main-rotation="90"]');       // then a line goes down
+          return turned ? [q.left + q.width / 2, end ? q.bottom - 0.5 : q.top + 0.5] : [end ? q.right - 0.5 : q.left + 0.5, q.top + q.height / 2];
+        };
+      };
+      return [at(a, false), at(b, true)].map((f) => f());
+    }, [where, first, last]);
+    ends[0][0] -= beside;
+    ends[1][0] += beside;
+    await page.mouse.move(...ends[0]);
+    await page.mouse.down();
+    await page.mouse.move((ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2, { steps: 5 });
+    await page.mouse.move(...ends[1], { steps: 5 });
+    check(`no button while the mouse is down (${first})`, await page.isHidden("#take"));
+    await page.mouse.up();
+    await page.waitForSelector("#take:not([hidden])");
+  };
+
+  await pick("words");
+  await item("reg").locator("h4").click();
+  await drag("We used", "profit tea,");
+  check("the button names the item with the frame", await page.textContent("#take") === "Evidence for: Registration", await page.textContent("#take"));
+  await page.keyboard.press("k");
+  check("also when another item gets it", await page.textContent("#take") === "Evidence for: Funding received", await page.textContent("#take"));
+  await page.keyboard.press("j");
+  await page.click("#take");
+  check("the words are the evidence, with a broken word made whole, and their page", await value("reg-evidence_note") === "We used one measurement of non-profit tea,"
+    && await value("reg-page") === "2" && await page.isHidden("#take"), [await value("reg-evidence_note"), await value("reg-page")]);
+  await drag("The first", "page.");
+  await page.keyboard.press("e");
+  check("more words are added, with their page", await value("reg-evidence_note") === "We used one measurement of non-profit tea, [...] The first page."
+    && await value("reg-page") === "2, 1", [await value("reg-evidence_note"), await value("reg-page")]);
+  await item("code").locator('[data-answer="yes"]').click();
+  await item("fund").locator('[data-answer="yes"]').click();
+  const guess = await value("fund-page");
+  await drag("and a second", "measurement.", 20);
+  await page.keyboard.press("e");
+  check("a drag from margin to margin takes the line, and its page in place of a guess", guess === "1" && await value("fund-evidence_note") === "and a second measurement."
+    && await value("fund-page") === "2", [guess, await value("fund-evidence_note"), await value("fund-page")]);
+  await page.locator(".words span", { hasText: "The first page." }).dblclick();
+  await page.waitForSelector("#take:not([hidden])");
+  check("two clicks select a word", await page.evaluate(() => getSelection().toString().trim()) === "first", await page.evaluate(() => getSelection().toString()));
+  await item("code").locator("h4").click();
+  await drag("The first", "page.");
+  await page.keyboard.press("n");
+  check("the words stay selected when a key gives the answer", await page.isVisible("#take") && await page.evaluate(() => getSelection().toString().trim()) === "The first page.",
+    await page.evaluate(() => getSelection().toString()));
+  await page.click("#turn");
+  await page.waitForFunction(() => { const w = document.querySelector(".words"); return w && w.dataset.mainRotation === "90"; });
+  await item("data").locator("h4").click();
+  await drag("The first", "page.");
+  await page.click("#take");
+  check("words of a turned page", await value("data-evidence_note") === "The first page." && await value("data-page") === "1", await value("data-evidence_note"));
+  await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector(".item h4")); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  await page.waitForTimeout(100);
+  check("words that are not of the paper are not offered", await page.isHidden("#take"));
+
+  await pick("four");
+  await item("coi").locator("h4").click();
+  await page.evaluate(() => { const p = [...document.querySelectorAll(".xml p")].find((x) => x.textContent.trim()), r = document.createRange(); r.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  await page.waitForSelector("#take:not([hidden])");
+  const [words, heading] = await page.evaluate(() => { const p = [...document.querySelectorAll(".xml p")].find((x) => x.textContent.trim()); let h = p; while (h && h.tagName !== "H3") h = h.previousElementSibling || h.parentElement; return [p.textContent.trim(), h && h.textContent.trim()]; });
+  await page.click("#take");
+  check("in an XML paper they come with their heading", heading && await value("coi-evidence_note") === words && await value("coi-section") === heading, [words, heading, await value("coi-section")]);
+  await page.evaluate(() => { document.querySelector(".xml p").textContent = "tea ".repeat(600); const r = document.createRange(); r.selectNodeContents(document.querySelector(".xml p")); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  await page.waitForSelector("#take:not([hidden])");
+  check("a whole section is too long", await page.isDisabled("#take") && /Too long/.test(await page.textContent("#take")), await page.textContent("#take"));
+
+  // what is asked after each answer
+  await pick("two");
+  const asked = (id) => item(id).locator(".more label").allTextContents();
+  await item("coi").locator('[data-answer="yes"]').click();
+  const yes = await asked("coi"), at = await value("coi-page");
+  await item("coi").locator('[data-answer="no"]').click();
+  check("yes asks for the place, no for a comment only", yes.join() === "Page,Section,Evidence,Comment" && (await asked("coi")).join() === "Comment", [yes, await asked("coi")]);
+  await item("coi").locator('[data-answer="yes"]').click();
+  await page.fill("#coi-page", "7");
+  await item("coi").locator('[data-answer="no"]').click();
+  check("a page that was only a guess goes with the yes, one a person wrote stays", at === "1" && (await asked("coi")).join() === "Page,Comment" && await value("coi-page") === "7", [at, await asked("coi")]);
+  for (const id of ["fund", "reg", "data", "code"]) await item(id).locator('[data-answer="no"]').click();
+  await item("reporting").locator('[data-answer="unclear"]').click();
+  const count = () => page.locator('#papers li:has-text("two") .count').textContent();
+  const before = await count();
+  await page.fill("#reporting-comment", "two guidelines");
+  // straight to another paper: the click must arrive though the list changes
+  await page.click('#papers button:has-text("one")');
+  await page.waitForFunction(() => document.getElementById("name").textContent === "one.pdf");
+  check("an unclear without a comment is marked in the list, until it has one", before === "why?" && await count() === "done", [before, await count()]);
+
+  // a CSV made with another definition of an item
+  await page.fill("#who", "GH");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.click("#write")]);
+  const old = path.join(DIR, "old.csv");
+  await file.saveAs(old);
+  const now = saved(old)["two reporting"].definition;
+  fs.writeFileSync(old, fs.readFileSync(old, "utf8").replaceAll(now, "0123456789ab"));
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForSelector(".item");
+  await page.setInputFiles("#csv", old);
+  await page.waitForFunction(() => /answers taken from old\.csv/.test(document.getElementById("saved").textContent));
+  const told = await page.textContent("#saved");
+  await page.click('#papers button:has-text("two")');
+  const comments = [await value("reporting-comment"), await value("coi-comment")];
+  check("answers to a definition that has changed are marked", /the definition of 1 has changed/.test(told) && /^Definition changed \(items [\d.]+\): please check this row\. two guidelines$/.test(comments[0])
+    && comments[1] === "", [told, comments]);
+  check("evidence: no errors on the page", errors.length === 0, errors);
+  await context.close();
 }
 
 process.exitCode = 1;       // unless it comes to its end: a promise nobody keeps would end it without a word

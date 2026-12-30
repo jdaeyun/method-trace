@@ -32,6 +32,7 @@ from markdown_it import MarkdownIt
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "annotation"))
 from annotate import one_page  # noqa: E402
+from export_json import html_page  # noqa: E402
 
 REPO = "https://github.com/jdaeyun/method-trace"
 # (heading in the menu, [(source, title in the menu)]); docs/architecture/ is for
@@ -178,7 +179,7 @@ def menu(now):
     return "".join(parts)
 
 
-def page_html(source, page, version, math):
+def page_html(source, page, version, math, ref):
     """A whole page. math: it needs the style of KaTeX."""
     title = next((text for level, _, text in page["headings"] if level == 1), "MethodTrace")
     contents = [(anchor, text) for level, anchor, text in page["headings"] if level == 2]
@@ -203,7 +204,7 @@ def page_html(source, page, version, math):
 <main>
 <a class="to-menu" href="#menu">Menu ↓</a>
 {body}
-<footer>Written for {html.escape(version)}. Source: <a href="{REPO}/blob/main/{source}">{source}</a></footer>
+<footer>Written for {html.escape(version)}. Source: <a href="{REPO}/blob/{html.escape(ref)}/{source}">{source}</a></footer>
 </main>
 </body>
 </html>
@@ -237,7 +238,7 @@ def build(out, ref):
     for source, page in pages.items():
         here = [next(done) for _ in page["formulas"]]
         page["html"] = re.sub("\0(\\d+)\0", lambda m: here[int(m[1])], page["html"])
-        (out / out_name(source)).write_text(page_html(source, page, version, bool(here)), encoding="utf-8")
+        (out / out_name(source)).write_text(page_html(source, page, version, bool(here), ref), encoding="utf-8")
     shutil.copy(Path(__file__).with_name("style.css"), out / "style.css")
     fonts = out / "katex" / "fonts"
     fonts.mkdir(parents=True)
@@ -248,7 +249,7 @@ def build(out, ref):
     (out / "annotate").mkdir()
     (out / "annotate" / "index.html").write_text(one_page(None), encoding="utf-8")
     shutil.copytree(ROOT / "viewer" / "pdfjs", out / "viewer" / "pdfjs")
-    shutil.copy(ROOT / "viewer" / "index.html", out / "viewer")
+    (out / "viewer" / "index.html").write_text(html_page(None), encoding="utf-8")
     shutil.copy(ROOT / "LICENSE", out)
     return len(pages)
 

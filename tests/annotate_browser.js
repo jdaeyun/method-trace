@@ -168,6 +168,32 @@ async function look(browser) {
   });
   check("papers changed quickly: the last one is shown", ends.length === 1 && ends[0] === "one.pdf 2", ends);
 
+  // closed while its text is being read and searched
+  await page.evaluate(async () => {
+    const number = [...document.querySelectorAll("#papers button")].findIndex((b) => b.textContent.startsWith("one"));
+    for (let k = 0; k < 6; k++) {
+      showPaper(number);
+      while (!shown.pages.length) await new Promise((ready) => setTimeout(ready, 1));
+      const page = shown.pages[0].page;       // the reading ends as it does when the PDF is closed under it
+      page.getTextContent = () => new Promise((_, failed) => setTimeout(() => failed(new Error("Transport destroyed")), 5));
+      layText(Object.assign(shown.pages[0], { laid: null, content: null }));
+      document.getElementById("find").value = "tea";
+      find();
+    }
+    showPaper(number);
+  });
+  await page.waitForFunction(() => document.getElementById("status").textContent === "" && document.querySelector(".page canvas"));
+  await page.waitForTimeout(100);
+  check("a paper closed while its text is read gives no error", errors.length === 0, errors);
+
+  const strange = await page.evaluate(() => { try { return readXml("<article><body><p>Tea <constructor>and cups</constructor></p></body></article>").textContent; } catch (err) { return err.message; } });
+  check("an XML element named like a part of JavaScript is only text", strange === "Tea and cups", strange);
+
+  // PDF.js does not come the first time
+  await page.route(/\/pdf\.min\.js$/, (route) => route.abort(), { times: 1 });
+  const tries = await page.evaluate(async () => { library = null; const got = []; for (let k = 0; k < 2; k++) got.push(await pdfLibrary().then(() => "there", (err) => err.message)); return got; });
+  check("PDF.js that did not come is asked for again", tries.join() === "PDF.js is not there,there", tries);
+
   await page.route(/\/paper\/0$/, async (route) => { await new Promise((ready) => setTimeout(ready, 600)); await route.continue(); });
   const late = page.waitForResponse(/\/paper\/0$/);
   await page.click('#papers button:has-text("four")');
@@ -301,6 +327,27 @@ async function alone(browser) {
   check("one file: a newer answer of a CSV takes the place of an older one", /^1 answers taken/.test(await page.textContent("#saved"))
     && await page.locator('.item[data-item="coi"] [data-answer="unclear"]').getAttribute("aria-pressed") === "true", await page.textContent("#saved"));
 
+  // a browser that keeps nothing (its storage is full or closed): the CSV has every answer all the same
+  const full = await open();
+  await full.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
+  await full.fill("#who", "KL");
+  await pick(full, "one");
+  const asks = (p) => p.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  for (const [id, value] of [["coi", "no"], ["fund", "no"], ["reg", "no"], ["data", "unclear"]]) await answer(full, id, value);
+  await full.fill("#data-comment", "two places");
+  await full.keyboard.press("Tab");
+  await full.waitForFunction(() => /4 so far/.test(document.getElementById("saved").textContent));
+  check("one file: a browser that does not keep the answers says so", /^Not saved: this browser does not keep/.test(await full.textContent("#saved")) && await asks(full), await full.textContent("#saved"));
+  await full.focus("#data-comment");
+  await full.keyboard.type("!");                   // still being filled in when the CSV is saved
+  const [last] = await Promise.all([full.waitForEvent("download"), full.evaluate(() => document.getElementById("write").click())]);     // the field keeps the focus until then
+  await last.saveAs(path.join(DIR, "full.csv"));
+  await full.waitForTimeout(50);
+  const all = saved(path.join(DIR, "full.csv"));
+  check("one file: ... and the CSV has all of them", ["coi", "fund", "reg", "data"].map((i) => all["one " + i].reported).join() === "no,no,no,unclear"
+    && /two places/.test(all["one data"].comment) && all["one data"].comment.includes("!"), [all["one coi"], all["one data"]]);
+  check("one file: ... after which it says so and may be closed", /^CSV saved/.test(await full.textContent("#saved")) && !(await asks(full)), await full.textContent("#saved"));
+
   // the CSV sent back is a file of records like that of the server
   execFileSync(PYTHON, [cli, "annotate", back, "--folder", path.join(DIR, "files", "papers"), "--html", path.join(DIR, "again.html")]);
   check("one file: nothing was asked for on the network", sent.length === 0, sent);
@@ -323,6 +370,8 @@ async function onSite(browser) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(url);
   await page.waitForSelector("#task", { state: "attached" });
+  await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector("#items p")); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  await page.waitForTimeout(100);           // words selected before there is a task: nothing to offer, and no error
   check("web site: it asks for the task file", /Open the task file/.test(await page.textContent("#items")) && await page.locator("[data-task]").count() === 0, await page.textContent("#items"));
   const wrong = async (name, change) => {
     const data = JSON.parse(fs.readFileSync(task, "utf8"));
@@ -538,7 +587,7 @@ for name, said in json.loads(sys.argv[5]).items():
         for item, value in zip(items, answers.split()):
             if value != "-":
                 place = {"evidence_note": name + " read of a cup", **({"page": "2"} if path.suffix == ".pdf" else {"section": "Results"})} if value == "yes" else {}
-                r.save(paper, item["id"], dict(place, reported=value), name, "2026-12-01T00:00:00Z")
+                r.save(paper, item["id"], dict(place, reported=value), name, "" if paper == "one" else "2026-12-01T00:00:00Z")
 `, ROOT, DIR, items, papers, JSON.stringify(said)]);
   execFileSync(PYTHON, [cli, "agree", ...["AB", "CD", "EF"].map((n) => path.join(DIR, n + ".csv")), "--final", final]);
   const context = await browser.newContext({ viewport: { width: 1400, height: 800 }, acceptDownloads: true }), errors = [];
@@ -610,7 +659,9 @@ for name, said in json.loads(sys.argv[5]).items():
   const got = saved(sent), own = saved(final), columns = Object.keys(own["four cup"]);
   check("settle, one file: the CSV has the same columns, the settled answers and those of each person", Object.keys(got["four cup"]).join() === columns.join()
     && got["four cup"].reported === "no" && got["four cup"].annotator === "AB+CD" && got["four cup"].person3_evidence_note === "EF read of a cup"
-    && ["three cup", "one target", "one cup"].every((k) => columns.every((c) => c === "file" || got[k][c] === own[k][c])), [got["three cup"], own["three cup"]]);
+    && ["three cup", "one target", "one cup"].every((k) => columns.every((c) => c === "file" || c === "items_file" || got[k][c] === own[k][c])), [got["three cup"], own["three cup"]]);
+  check("settle, one file: files by their names, without their folders", got["three cup"].file === "three.pdf" && got["three cup"].items_file === "own.yaml", [got["three cup"].file, got["three cup"].items_file]);
+  check("settle, one file: the names beside answers without a time (a workbook has none) stay", got["one target"].annotator === "AB + CD" && got["one target"].saved_at === "", got["one target"]);
   check("settle: no errors on the page", errors.length === 0, errors);
   await context.close();
 }

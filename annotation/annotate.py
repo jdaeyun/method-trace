@@ -38,7 +38,6 @@ import datetime
 import hashlib
 import hmac
 import json
-import os
 import secrets
 import sys
 import threading
@@ -104,6 +103,7 @@ def task(annotation, name):
                                if annotation.records.at[pid, i]["settled_by"] != "discussion"}
                          for pid, items in annotation.answers().items()}
     # only the name of a file: its folder is the business of this computer
+    data["items_file"] = Path(data["items_file"]).name
     data["papers"] = [{"id": pid, "file": Path(names[pid]["file"]).name, "file_sha256": sha256,
                        "file_size": path.stat().st_size if path else None,
                        "type": "pdf" if names[pid]["file"].lower().endswith(".pdf") else "xml"}
@@ -276,8 +276,8 @@ def handler(annotation, token):
             what = self.address()
             if what in FILES:
                 name, kind = FILES[what]
-                policy = [("Content-Security-Policy", POLICY)] if kind.startswith("text/html") else []
-                return self.answer(200, (VIEWER / name).read_bytes(), kind, policy)
+                # with the scripts too: the worker of PDF.js is under the policy of its own file, not of the page
+                return self.answer(200, (VIEWER / name).read_bytes(), kind, [("Content-Security-Policy", POLICY)])
             if what == "data":
                 with annotation.lock:
                     return self.answer(200, annotation.data())

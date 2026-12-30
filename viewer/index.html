@@ -670,7 +670,7 @@ function pdfLibrary() {
     URL.createObjectURL(new Blob([JSON.parse(document.getElementById(id).textContent)], { type: "text/javascript" }));
   return library = library || new Promise((done, failed) => {
     const worker = inside("pdf.worker.min.js");
-    document.head.append(el("script", { src: inside("pdf.min.js") || "pdfjs/pdf.min.js", onerror: () => failed(new Error("PDF.js is not there")),
+    document.head.append(el("script", { src: inside("pdf.min.js") || "pdfjs/pdf.min.js", onerror: () => { library = null; failed(new Error("PDF.js is not there")); },
       onload: () => {
         if (!worker) pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs/pdf.worker.min.js", document.baseURI).href;
         // One worker for all PDFs, given to getDocument by hand: closing a PDF then leaves
@@ -853,7 +853,7 @@ window.addEventListener("resize", () => { clearTimeout(resized); resized = setTi
 $("pdf-tab").addEventListener("click", () => {
   if (!pdf.file) return;
   const url = URL.createObjectURL(pdf.file);
-  window.open(url + "#page=" + pageNow(), "_blank");
+  window.open(url + "#page=" + pageNow(), "_blank", "noopener");
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 });
 

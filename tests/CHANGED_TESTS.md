@@ -306,3 +306,6 @@ A reason says one of these, and what it rests on:
   data have two more parts; the others are unchanged.
 - `test_cli.py: the annotation page imports as a package`: same meaning: one more module that must
   import without openpyxl, `agree`; the others are unchanged.
+- `annotate_browser.js: settle, one file: the CSV has the same columns, the settled answers and those of each person`:
+  behaviour: a page without the server has only the name of the items file (CHANGELOG.md), so that column is left out here
+  and has a check of its own; the rest is unchanged.

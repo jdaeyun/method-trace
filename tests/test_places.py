@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests")]
+import export_json  # noqa: E402
 from export_json import SCHEMA_VERSION, html_page  # noqa: E402
 from make_pdf import make_layout_pdf  # noqa: E402
 from pdf_doc import PdfDoc  # noqa: E402
@@ -75,6 +76,22 @@ _got = look([[text(72, 760, "made by two people in the hall"), text(72, 700, "Th
             "The codes of all the letters were made by two people in the hall.")
 check("a sentence in pieces: the later ones follow the first", len(_got) == 1 and marked(_got[0], 100, 703)
       and marked(_got[0], 100, 503) and not marked(_got[0], 100, 763) and not marked(_got[0], 100, 603), _got)
+
+# its first words stand by themselves further up too: the longer piece says where it is
+_got = look([[text(72, 760, "The quality of the letters"), text(72, 700, "The quality of the letters was not known to"),
+              text(72, 600, "1 The hall is old."), text(72, 500, "the two people who read them in the hall.")]],
+            "The quality of the letters was not known to the two people who read them in the hall.")
+check("a sentence in pieces: the longest piece first, so that its first words are not found elsewhere", len(_got) == 1
+      and marked(_got[0], 100, 703) and marked(_got[0], 100, 503) and not marked(_got[0], 100, 763), _got)
+_got = look([[text(72, 700, "Three people read"), text(72, 600, "1 The hall is old."), text(72, 500, "all of the letters that were left in the hall.")]],
+            "Three people read all of the letters that were left in the hall.")
+check("... then what is before it", len(_got) == 1 and marked(_got[0], 100, 703) and marked(_got[0], 100, 503) and not marked(_got[0], 100, 603), _got)
+_got = look([[text(72, 700, "All letters were read twice by the participants [*] who lived in the town and had"),
+              text(72, 600, "1 The hall is old."), text(72, 500, "never met before.")],
+             [text(72, 700, "The participants of tea."), text(72, 600, "Other words.")]],
+            "All letters were read twice by the participants of the study who lived in the town and had never met before.")
+check("... and words on the next page do not end the search on this one", [p["page"] for p in _got] == [1]
+      and marked(_got[0], 100, 703) and marked(_got[0], 400, 703) and marked(_got[0], 100, 503), _got)
 
 # the same words three times on a page
 _three = [[text(72, 700, "Contents"), text(72, 686, "Funding"), text(72, 600, "Fundings are listed here."),
@@ -164,6 +181,16 @@ with tempfile.TemporaryDirectory() as tmp:
              for e in json.loads((tmp / "s.json").read_text(encoding="utf-8"))["papers"][0]["evidence"]}
     check("evidence of a supplement has no place in the paper", kinds == {(False, True), (True, False)}, (kinds, out))
 
+    # a file that is no PDF among the papers
+    (tmp / "mixed").mkdir()
+    (tmp / "mixed" / "broken.pdf").write_bytes(b"%PDF-1.4 not really")
+    (tmp / "three.pdf").rename(tmp / "mixed" / "three.pdf")
+    code, out = run(cli, "batch", "thematic_synthesis", "mixed", "--out", "out4", cwd=tmp)
+    code, out = run(cli, "export", "out4", "--out", "m.json", cwd=tmp)
+    mixed = {p["id"]: p for p in json.loads((tmp / "m.json").read_text(encoding="utf-8"))["papers"]} if code == 0 else {}
+    check("export: a PDF that batch could not read does not stop the others", code == 0 and mixed["broken"]["error"] != ""
+          and mixed["broken"]["evidence"] == [] and mixed["three"]["evidence"][0]["places"] != [], out)
+
     # the folder of the papers was moved
     (tmp / "in").rename(tmp / "moved")
     code, out = run(cli, "export", "out", "--out", "gone.json", cwd=tmp)
@@ -248,6 +275,17 @@ published = {"pdf.min.js": "5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154
 there = {name: hashlib.sha256((ROOT / "viewer" / "pdfjs" / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
          for name in published}
 check("PDF.js is the published one, with its licence", there == published, there)
+
+with tempfile.TemporaryDirectory() as tmp:
+    cell = dict(dict.fromkeys(export_json.CELL_FIELDS, ""), paper_id="one", table="", page="", caption="", row_span=1, col_span=1)
+    with open(Path(tmp) / "tables.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(cell))
+        w.writeheader()
+        w.writerows(dict(cell, row=1, col=c, text=t) for t in ("tea", "cup") for c in (1, 2))
+        w.writerows(dict(cell, paper_id="two", row=r, col=1, text=t) for r, t in ((1, "tea"), (1, "cup"), (2, "pot")))
+    found, one = export_json._tables_by_paper(Path(tmp)).values()
+    check("two tables of one row that are alike in all else are two", [[c["text"] for c in t["cells"]] for t in found] == [["tea"] * 2, ["cup"] * 2], found)
+    check("... a cell in two parts does not end its table", [[c["text"] for c in t["cells"]] for t in one] == [["tea", "cup", "pot"]], one)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

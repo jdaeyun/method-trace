@@ -193,7 +193,7 @@ def export(folder, items_path=None, pdfs=None, tables=False):
         name = re.split(r"[/\\]", p.get("file", ""))[-1]
         sha256, size = p.get("file_sha256", ""), None
         if p.get("input_type") == "pdf":
-            pdf = add_places([p["file"], *there.get(name, [])], sha256, evidence[:len(text_rows)])
+            pdf = add_places([p["file"], *there.get(name, [])], sha256, [] if p.get("error") else evidence[:len(text_rows)])
             size = pdf.stat().st_size if pdf else None
         results = [] if p.get("error") else _results(text_rows, supp_rows, items)
         out_papers.append({
@@ -223,19 +223,20 @@ def _tables_by_paper(folder):
     """{paper id: [table]} from tables.csv, a table for each part of one."""
     if not (folder / "tables.csv").exists():
         raise MethodTraceError(f"{folder} has no tables.csv: run batch with --tables.")
-    out, last = {}, None
+    out, last, at = {}, None, (0, 0)
     with open(folder / "tables.csv", encoding="utf-8-sig", newline="") as f:
         for c in csv.DictReader(f):
             cell = {k: int(c[k]) if k in CELL_FIELDS[:4] else c[k] for k in CELL_FIELDS}
             box = [float(c[k]) for k in BOX] if c.get(BOX[0]) else None
             key = (c["paper_id"], c["table"], c["page"], box, c["caption"])
-            # the rows of a table count up: two tables without a label may be alike in all else
-            if key != last or cell["row"] < row:
+            # the cells of a table count up (two of one place are parts of one cell): two tables
+            # without a label may be alike in all else
+            if key != last or (cell["row"], cell["col"]) < at:
                 found = out.setdefault(c["paper_id"], [])
                 found.append(dict(id=len(found), label=c["table"], page=c["page"], box=box,
                                   caption=c["caption"], check=c.get("table_check", ""), cells=[]))
             found[-1]["cells"].append(cell)
-            last, row = key, cell["row"]
+            last, at = key, (cell["row"], cell["col"])
     return out
 
 
@@ -306,12 +307,14 @@ def json_script(name, data):
 
 def html_page(data):
     """The viewer page with the data in a <script type="application/json">,
-    and PDF.js in others when there are PDFs to show."""
+    and PDF.js in others when there are PDFs to show. data None: with PDF.js
+    only (the web site). PDF.js runs from inside the page, since only then its
+    worker is under the page's Content-Security-Policy."""
     page = VIEWER.read_text(encoding="utf-8")
     if "<script>" not in page:
         raise MethodTraceError(f"{VIEWER}: no <script> tag to put the data before")
-    block = json_script("embedded-data", data)
-    if any(p.get("input_type") == "pdf" for p in data.get("papers", [])):
+    block = json_script("embedded-data", data) if data else ""
+    if not data or any(p.get("input_type") == "pdf" for p in data.get("papers", [])):
         for name in VIEWER_LIBRARY:
             block += json_script(name, (VIEWER.parent / "pdfjs" / name).read_text(encoding="utf-8"))
     return page.replace("<script>", block + "<script>", 1)

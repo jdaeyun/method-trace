@@ -25,6 +25,7 @@ except ImportError:             # run as a script: python src/export_json.py
 
 PIECE = 12          # letters a piece of a sentence has at least
 ENOUGH = 0.6        # share of the letters of a sentence that must be found
+PAGE_END = "\n"     # between the letters of two pages: no piece goes over it
 NEAR = 40           # letters of the sentences before and after that are compared
 
 
@@ -105,27 +106,39 @@ def _whole(page, wanted, before, after):
     return (-max(found)[2], -max(found)[2] + len(wanted)) if found else None
 
 
-def _pieces(pages, wanted):
-    """[(page, start, end)] of the pieces of a sentence, in reading order:
-    each as long as it can be, after the one before, on the same page or the next."""
-    pieces, at, n, start = [], 0, 0, 0
-    while len(wanted) - at >= PIECE:
-        best = None
-        for k in range(n, len(pages)):
-            text = pages[k].letters
-            here = text.find(wanted[at:at + PIECE], start if k == n else 0)
-            if here >= 0:
-                size = PIECE
-                while at + size < len(wanted) and text[here + size:here + size + 1] == wanted[at + size]:
-                    size += 1
-                best = (k, here, size)
+def _longest(text, wanted, first, last, start, end):
+    """The longest piece of wanted[first:last] in text[start:end]: (its
+    place in wanted, its place in text, letters), the first of equal
+    ones; None when none has PIECE letters."""
+    best, size = None, PIECE
+    for at in range(first, last - PIECE + 1):
+        while at + size <= last:
+            here = text.find(wanted[at:at + size], start, end)
+            if here < 0:
                 break
-        if best is None:
-            at += 1
-            continue
-        n, here, size = best
-        pieces.append((pages[n], here, here + size))
-        at, start = at + size, here + size
+            best = (at, here, size)
+            size += 1
+    return best
+
+
+def _pieces(pages, wanted):
+    """[(page, start, end)] of the pieces of a sentence, in reading order.
+    The longest piece comes first, since a short one may stand elsewhere too;
+    then what is before it is looked for before it, and the rest after it."""
+    text = PAGE_END.join(p.letters for p in pages)
+    found, left = [], [(0, len(wanted), 0, len(text))]
+    while left:
+        first, last, start, end = left.pop()
+        best = _longest(text, wanted, first, last, start, end)
+        if best:
+            at, here, size = best
+            found.append((here, size))
+            left += [(first, at, start, here), (at + size, last, here + size, end)]
+    pieces = []
+    for here, size in sorted(found):
+        n = text.count(PAGE_END, 0, here)
+        begin = text.rfind(PAGE_END, 0, here) + 1
+        pieces.append((pages[n], here - begin, here - begin + size))
     return pieces
 
 
@@ -169,9 +182,10 @@ def add_places(paths, sha256, evidence):
     path = next((p for p in map(Path, paths) if p.is_file() and file_sha256(p) == sha256), None)
     if path is None:
         return None
-    with PdfDoc(path) as doc:
-        finder = Finder(doc)
-        for e in evidence:
-            if str(e["page"]).isdigit():
+    evidence = [e for e in evidence if str(e["page"]).isdigit()]
+    if evidence:                # a PDF that batch could not read has none
+        with PdfDoc(path) as doc:
+            finder = Finder(doc)
+            for e in evidence:
                 e["places"] = finder.places(e["sentence"], int(e["page"]), e["context_before"], e["context_after"])
     return path

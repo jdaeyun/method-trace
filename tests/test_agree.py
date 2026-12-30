@@ -236,6 +236,19 @@ with tempfile.TemporaryDirectory() as tmp:
           and len(decision_columns(3)) == 1 + 3 * (1 + len(FILLED)))
     check("three people: alpha in the table printed", " alpha " in said and "kappa" not in said, said)
 
+    # an answer that the only one who judged the paper left out
+    said, stop = run(agree.main, ab, write(tmp, "MN", dict(p1="yes yes no", p8="yes - no")), "--final", tmp / "gap.csv")
+    gap = {r["item_id"]: (r["settled_by"], r["reported"]) for r in read(tmp / "gap.csv") if r["paper_id"] == "p8"}
+    check("an answer left out by the only one who judged the paper is to settle, too", gap == {
+        "target": (O, "yes"), "cup": (D, ""), "sieve": (O, "no")} and "To settle: 1 answers in 1 papers." in said, (gap, said))
+
+    # two files with one name in them
+    same = [tmp / "first.csv", tmp / "second.csv"]
+    for path in same:
+        path.write_text(ab.read_text(encoding="utf-8"), encoding="utf-8")
+    judges = agree.load(same, tmp / "own.yaml", [])[0]
+    check("two people with the same name: both go by their files", [j.name for j in judges] == ["first", "second"], [j.name for j in judges])
+
     # what is refused, and what is warned of
     for name, args, words in (
             ("one file", [ab], "two or more"), ("the same file twice", [ab, ab], "the same file twice"),

@@ -272,6 +272,8 @@ files. Formulas, reasons and simulations:
 |---|---|
 | rates_ppi.csv | `ppi_mean`; `ppi_stratified` with `--strata`; `ppi_cluster` for the `cluster_` columns |
 | differences_ppi.csv | `ppi_difference`, `ppi_cluster_difference` |
+| rates_ppi.csv, differences_ppi.csv with `--eligible` | `ppi_among`, fed by `split_among` |
+| screening.csv | `screening` |
 | cooccurrence_ppi.csv, cooccurrence_by_ppi.csv | `ppi_pair`; the heat maps come from the same `heatmap_svg` through `with_ppi` |
 | dsl_input.csv | `dsl_rows` |
 
@@ -472,6 +474,9 @@ files. Formulas, reasons and simulations:
   text, so in a wide letter they can be a little off.
 - `outside_methods: true` in `annotation_guide` (or no `scope`) makes the page ask, after "no",
   whether the item is reported only outside the Methods.
+- `eligibility: true` marks one item of an items file (`eligibility_item` in records.py, which refuses two).
+  annotate.js asks for nothing else once it is "no" (`needed`), `workbook` says so in "How to use", and the `map` command
+  that both print has `--eligible`.
 - Evidence from the paper (annotate.js): over the picture of each PDF page lies its text, unseen, set by PDF.js
   (`renderTextLayer`), so that it can be selected. A drag with the mouse is our own (`letterAt`): from the
   nearest letter to the nearest letter, because browsers select nothing, or all from the

@@ -88,6 +88,16 @@ def definition(item):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
+def eligibility_item(items):
+    """The id of the item that says whether a paper is eligible at all
+    (eligibility: true), or None. When it is "no", the other items need no
+    answer."""
+    marked = [i["id"] for i in items if i.get("eligibility")]
+    if len(marked) > 1:
+        raise MethodTraceError(f"more than one item with eligibility: true ({', '.join(marked)})")
+    return marked[0] if marked else None
+
+
 def seen_from(folder, path):
     """path as it is reached from folder (absolute on another drive)."""
     try:
@@ -104,9 +114,10 @@ def write_sample(path, rows):
         w.writerows(rows)
 
 
-def next_commands(out, args):
+def next_commands(out, args, eligible=None):
     """The compare and map commands for a sample drawn with --from-batch,
-    for the options of `workbook` and `annotate`."""
+    for the options of `workbook` and `annotate`. eligible: the item on
+    eligibility."""
     out, results = Path(out), Path(args.from_batch)
     reference = out.with_name(out.stem + "_reference.csv")
     same_items = f" --items {args.items}" if args.items else ""
@@ -118,7 +129,7 @@ def next_commands(out, args):
     return (f"  methodtrace compare {out} {results / 'hits'}/*.csv --papers "
             f"{results / 'papers.csv'}{same_items} --reference-table {reference}\n"
             f"  methodtrace map {results / 'paper_item_table.csv'} --out map/ --reference "
-            f"{reference}{strata}{same_items}")
+            f"{reference}{strata}{f' --eligible {eligible}' if eligible else ''}{same_items}")
 
 
 def sampling_options(ap):

@@ -179,5 +179,59 @@ with tempfile.TemporaryDirectory() as tmp:
           and "Sample" not in [c.value for c in load_workbook(tmp / "plain.xlsx")["How to use"]["A"]],
           stop)
 
+# --- an item on eligibility, from the draw to the rates among the eligible papers ---
+import yaml  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    res = tmp / "results"
+    (res / "hits").mkdir(parents=True)
+    # 120 papers: the screening kept those below 60; eligible are those below 60 but for every 6th, and the multiples of 10 above
+    ids = [f"q{k:03d}" for k in range(120)]
+    kept = {p: k < 60 for k, p in enumerate(ids)}
+    right = {p: k % 6 != 0 if k < 60 else k % 10 == 0 for k, p in enumerate(ids)}
+    has = {p: k % 3 != 0 for k, p in enumerate(ids)}
+    spec = {"version": "1.0", "items": [
+        dict(id="target", group="who", label="The paper is a trial", reported_if="It is one.", not_if="", status="active", eligibility=True),
+        dict(id="coi", group="what", label="Interests", reported_if="They are named.", not_if="", status="active", match={"dimension": "coi"})]}
+    (tmp / "own.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    write(res / "paper_item_table.csv", [{"paper_id": p, "coi": int(has[p])} for p in ids])
+    write(res / "papers.csv", [{"paper_id": p, "file": f"papers/{p}.pdf", "error": "", "items_file": "items_transparency"} for p in ids])
+    write(tmp / "info.csv", [{"paper_id": p, "target": int(kept[p])} for p in ids])
+    for p in ids:
+        (res / "hits" / f"{p}.csv").write_text("paper_id\n", encoding="utf-8")
+    book = tmp / "own.xlsx"
+    said, stop = run(make_workbook.main, book, "--from-batch", res, "--sample", 30, "--strata", "target", "--papers", tmp / "info.csv",
+                     "--items", tmp / "own.yaml")
+    check("an item on eligibility: the map command printed has --eligible", stop is None and " --eligible target" in said, (said, stop))
+    wb = load_workbook(book)
+    guide = {r[0]: r[1] for r in wb["How to use"].iter_rows(values_only=True)}
+    check("... and the workbook says to judge it first",
+          guide.get("Eligible papers", "").startswith("Judge the item target (The paper is a trial) first."), guide)
+    head = [c.value for c in wb["Records"][1]]
+    for row in wb["Records"].iter_rows(min_row=2):
+        p, item = row[0].value, row[1].value
+        if item == "target" or right[p]:
+            row[head.index("reported")].value = "yes" if (right if item == "target" else has)[p] else "no"
+    wb.save(book)
+    said, stop = run(compare.main, book, *sorted((res / "hits").glob("*.csv")), "--papers", res / "papers.csv", "--items", tmp / "own.yaml",
+                     "--reference-table", tmp / "ref.csv")
+    given = (res / "paper_item_table.csv", "--out", tmp / "map", "--reference", tmp / "ref.csv", "--papers", tmp / "info.csv", "--strata", "target",
+             "--items", tmp / "own.yaml")
+    said, stop = run(make_map.main, *given, "--eligible", "target")
+    got = read(tmp / "map" / "rates_ppi.csv")
+    want = sum(has[p] for p in ids if right[p]) / sum(right.values())
+    check("the rate among the eligible papers comes out near the true one",
+          stop is None and [r["column"] for r in got] == ["coi"] and got[0]["judged"] == "60"
+          and float(got[0]["ppi_ci_low"]) <= want <= float(got[0]["ppi_ci_high"]), (stop, got, want))
+    missed = next(r for r in read(tmp / "map" / "screening.csv") if r["measure"] == "missed")
+    check("... and the papers the screening missed", float(missed["ci_low"]) <= 6 <= float(missed["ci_high"]), missed)
+    said, stop = run(make_map.main, *given)
+    check("without --eligible the map says that the items file has such an item",
+          stop is None and "give --eligible target" in said, (said, stop))
+    spec["items"][1]["eligibility"] = True
+    (tmp / "own.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    said, stop = run(make_workbook.main, tmp / "two.xlsx", "p1", "--items", tmp / "own.yaml")
+    check("two items on eligibility are refused", "more than one item with eligibility: true (target, coi)" in said and stop == "2", (said, stop))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

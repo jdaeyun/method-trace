@@ -227,8 +227,11 @@ const state = { data: null, paper: 0, item: 0 };        // paper, item: the numb
 const paperNow = () => state.data.papers[state.paper];
 const recordOf = (paper, item) => ((state.data.records[paper] = state.data.records[paper] || {})[item] = state.data.records[paper][item] || {});
 // "unclear" needs a reason
-const unexplained = (paper) => state.data.items.filter((i) => { const r = recordOf(paper, i.id); return r.reported === "unclear" && !(r.comment || "").trim(); }).length;
-const answered = (paper) => state.data.items.filter((i) => ((state.data.records[paper] || {})[i.id] || {}).reported).length;
+const unexplained = (paper) => needed(paper).filter((i) => { const r = recordOf(paper, i.id); return r.reported === "unclear" && !(r.comment || "").trim(); }).length;
+// a paper that is not eligible needs no other answer
+const needed = (paper) => state.data.eligibility && recordOf(paper, state.data.eligibility).reported === "no"
+  ? state.data.items.filter((i) => i.id === state.data.eligibility) : state.data.items;
+const answered = (paper) => needed(paper).filter((i) => ((state.data.records[paper] || {})[i.id] || {}).reported).length;
 
 // what is not saved yet, the newest answer of each paper and item; one request at a time
 const waiting = new Map();
@@ -278,20 +281,20 @@ function listPapers() {
 }
 // changes only words, so that a click on its way still finds its button
 function countPapers() {
-  const all = state.data.items.length;
   state.data.papers.forEach((p, n) => {
-    const got = answered(p.id), open = unexplained(p.id), count = $("papers").children[n].querySelector(".count");
+    const all = needed(p.id).length, got = answered(p.id), open = unexplained(p.id), count = $("papers").children[n].querySelector(".count");
     count.textContent = got < all ? `${got}/${all}` : open ? "why?" : "done";
     count.className = "count" + (got < all ? "" : open ? " ask" : " done");
     count.title = open ? `${open} “unclear” without a comment` : "";
   });
-  const done = state.data.papers.filter((p) => answered(p.id) === all).length;
+  const done = state.data.papers.filter((p) => answered(p.id) === needed(p.id).length).length;
+  $("items").classList.toggle("only", needed(paperNow().id).length < state.data.items.length);
   $("meta").textContent = `${done} of ${state.data.papers.length} papers done` + (state.data.annotator && !source.saved ? ` · ${state.data.annotator}` : "");
 }
 
 function showPaper(n) {
   state.paper = n;
-  const open = (i) => { const r = recordOf(paperNow().id, i.id); return !r.reported || (r.reported === "unclear" && !r.comment); };
+  const asked = needed(paperNow().id), open = (i) => { if (!asked.includes(i)) return false; const r = recordOf(paperNow().id, i.id); return !r.reported || (r.reported === "unclear" && !r.comment); };
   state.item = Math.max(0, state.data.items.findIndex(open));
   listPapers();
   const d = state.data, last = n === d.papers.length - 1;
@@ -301,6 +304,7 @@ function showPaper(n) {
     d.notes.map((note) => el("p", {}, el("b", {}, note.label + ": "), note.text)),
     el("p", {}, el("b", {}, "Answers: "), `yes = reported; no = not reported; unclear = you cannot decide (say why in the comment); n/a = the item cannot apply to this paper (${d.na}).`),
     Object.entries(d.help).map(([c, help]) => el("p", {}, el("b", {}, LABELS[c] + ": "), help)),
+    d.eligibility && el("p", {}, el("b", {}, "Eligible? "), `Answer “${d.items.find((i) => i.id === d.eligibility).label}” first. If it is no, the paper needs no other answer.`),
     el("p", {}, "Do not look at what the tool found in a paper before you have judged it. Judge the papers in the order given."),
     el("p", {}, "Evidence: select the words in the paper and press the button beside them, or ", el("kbd", {}, "e"), ". They go to the item with the blue frame, with their ",
       "page or heading."),
@@ -309,7 +313,7 @@ function showPaper(n) {
   let group = null;
   d.items.forEach((item, k) => {
     if (item.group !== group) parts.push(el("h3", {}, group = item.group));
-    parts.push(el("div", { class: "item", "data-n": k, "data-item": item.id, onfocusin: () => mark(k), onclick: () => mark(k) }));
+    parts.push(el("div", { class: "item" + (item.id === d.eligibility ? " first" : ""), "data-n": k, "data-item": item.id, onfocusin: () => mark(k), onclick: () => mark(k) }));
   });
   parts.push(el("button", { type: "button", id: "next", hidden: last, onclick: () => showPaper(n + 1) }, "Next paper →"));
   $("items").replaceChildren(...parts);

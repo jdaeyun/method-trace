@@ -6,6 +6,7 @@ Usage:
         [--papers PAPERS.csv [--id-column NAME]] [--by COLUMN ...]
         [--items ITEMS.yaml] [--cooccurrence-by COLUMN ...] [--strict]
         [--reference REFERENCE.csv [--strata COLUMN] [--cluster COLUMN]
+         [--eligible COLUMN]
          [--dsl [--sample-prob P | --sample-prob-column NAME]]]
         [--accuracy RESULTS.csv [--known KNOWN.csv] [--seed N] [--draws N]]
 
@@ -60,6 +61,13 @@ Output (in MAP_FOLDER):
   rate minus that of the first group, with a 95% interval. Each group is
   corrected by its own judged papers, so the tool's error may differ
   between the groups.
+- With --eligible COLUMN (and --reference), rates_ppi.csv and
+  differences_ppi.csv are about the eligible papers only: COLUMN of the
+  reference says which of the judged papers are eligible. If the table or
+  --papers has the same column for all papers (1: a filter kept the
+  paper, 0: it left it out), screening.csv says how many eligible papers
+  the filter kept and missed, and the raw counts are of the papers it
+  kept. There are no co-occurrence files by PPI++ then.
 - cooccurrence.csv: for each pair of items, how many papers report both,
   one, or neither, with the share of papers reporting both, the share of
   papers with item A that also report item B (and the reverse), Jaccard
@@ -170,9 +178,9 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            known_draw, load_accuracy, measures, not_corrected, pair_measures,
                            read_csv, wilson)
     from .map_svg import heatmap_svg
-    from .ppi import (MIN_CLUSTERS, MIN_LABELLED, MIN_RARE, dsl_rows, ppi_cluster,
-                      ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair,
-                      ppi_stratified, split_clusters, split_pairs, split_values, tool_value)
+    from .ppi import (MIN_CLUSTERS, MIN_LABELLED, MIN_RARE, dsl_rows, ppi_among, ppi_cluster,
+                      ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair, ppi_stratified,
+                      screening, split_among, split_clusters, split_pairs, split_values, tool_value)
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
@@ -182,10 +190,10 @@ else:                           # run as a script: python src/make_map.py
                           item_accuracy, known_draw, load_accuracy, measures, not_corrected,
                           pair_measures, read_csv, wilson)
     from map_svg import heatmap_svg  # noqa: E402
-    from ppi import (MIN_CLUSTERS, MIN_LABELLED, MIN_RARE, dsl_rows,  # noqa: E402
+    from ppi import (MIN_CLUSTERS, MIN_LABELLED, MIN_RARE, dsl_rows, ppi_among,  # noqa: E402
                      ppi_cluster, ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair,
-                     ppi_stratified, split_clusters, split_pairs, split_values,
-                     tool_value)
+                     ppi_stratified, screening, split_among, split_clusters, split_pairs,
+                     split_values, tool_value)
     from paths import DEFAULT_ITEMS as _ITEMS, items_for_output  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
@@ -210,6 +218,16 @@ def person_items(items_path):
     return {i["id"] for i in items if i.get("person_decides")}
 
 
+def eligibility_item(items_path):
+    """The id of the item marked eligibility in the items file, or None."""
+    if not items_path:
+        return None
+    import yaml
+    with open(items_path, encoding="utf-8") as f:
+        items = (yaml.safe_load(f) or {}).get("items") or []
+    return next((i["id"] for i in items if i.get("eligibility")), None)
+
+
 def group_counts(pids, rows_by_id, column, known):
     """(positives among the papers with a known value, those papers, tool
     positives, papers with only the tool's value) for one column in one
@@ -231,9 +249,10 @@ RATE_COLUMNS = ["column", "item_id", "mode", "group_by", "group", "papers", "fou
 DIFFERENCE_COLUMNS = ["column", "item_id", "group_by", "group", "compared_with", "rate",
                       "rate_compared_with", "difference", "ci_low", "ci_high", "note"]
 PPI_COLUMNS = ["column", "item_id", "mode", "group_by", "group", "judged", "tool_only",
-               "judged_no_value", "strata", "ppi_rate", "ppi_ci_low", "ppi_ci_high", "lambda", "sample_rate",
+               "judged_no_value", "judged_eligible", "eligible_share", "strata", "ppi_rate", "ppi_ci_low", "ppi_ci_high", "lambda", "sample_rate",
                "sample_ci_low", "sample_ci_high", "gain", "clusters", "clusters_effective",
                "cluster_rate", "cluster_ci_low", "cluster_ci_high", "cluster_lambda", "note"]
+SCREENING_COLUMNS = ["measure", "value", "ci_low", "ci_high", "judged", "papers", "note"]
 PPI_DIFFERENCE_COLUMNS = DIFFERENCE_COLUMNS[:-1] + [
     "cluster_difference", "cluster_ci_low", "cluster_ci_high", "note"]
 PAIR_COLUMNS = ["item_a", "item_b", "papers", "both", "a_only", "b_only", "neither",
@@ -587,10 +606,30 @@ def too_few(parts, what):
     return f"{short} of {len(parts)} strata with fewer than {MIN_LABELLED} {what}"
 
 
-def ppi_estimate(pids, rows_by_id, column, reference, strata=None):
+def among_estimate(pids, rows_by_id, column, reference, strata, among):
+    """ppi_estimate among the eligible papers (among: see eligibility)."""
+    by_stratum = {}
+    for p in pids:
+        by_stratum.setdefault(strata[p] if strata else "", []).append(p)
+    parts = [split_among(ps, rows_by_id, among["column"], column, reference, among["tool"])
+             for _, ps in sorted(by_stratum.items())]
+    est = ppi_among(parts)
+    if est:
+        return est, ""
+    used = [([x for x in lab if not x[0] or x[1] is not None], unlab or lab) for lab, unlab in parts]
+    if any(len(lab) < MIN_LABELLED for lab, unlab in used if unlab):
+        return None, too_few(used, "judged papers") + ": no PPI rate"
+    if sum(x[0] for lab, _ in used for x in lab) < MIN_LABELLED:
+        return None, f"fewer than {MIN_LABELLED} eligible judged papers: no PPI rate"
+    return None, "no PPI rate: no eligible paper with a yes / no in a stratum, or none eligible"
+
+
+def ppi_estimate(pids, rows_by_id, column, reference, strata=None, among=None):
     """(PPI++ estimate or None, note for None) of one column in one group:
     ppi_stratified when the group's papers are in more than one stratum,
-    else ppi_mean."""
+    else ppi_mean; with among, ppi_among."""
+    if among:
+        return among_estimate(pids, rows_by_id, column, reference, strata, among)
     if strata is not None:
         by_stratum = {}
         for p in pids:
@@ -630,7 +669,7 @@ def cluster_note(*estimates):
     return ""
 
 
-def ppi_differences(table, columns, groups, reference, strata=None, clusters=None):
+def ppi_differences(table, columns, groups, reference, strata=None, clusters=None, among=None):
     """differences_ppi.csv: for each --by column, the PPI++ rate of each
     group minus that of the first group, with a 95% interval (see
     ppi.ppi_difference). Each group is corrected by its own judged
@@ -640,7 +679,7 @@ def ppi_differences(table, columns, groups, reference, strata=None, clusters=Non
     out = []
     for by, values in compared_groups(groups):
         for column in columns:
-            ests = [ppi_estimate(pids, rows_by_id, column, reference, strata)
+            ests = [ppi_estimate(pids, rows_by_id, column, reference, strata, among)
                     for _, pids in values]
             by_cluster = [cluster_estimate(pids, rows_by_id, column, reference, clusters, strata)
                           if clusters else None for _, pids in values]
@@ -672,9 +711,10 @@ def ppi_differences(table, columns, groups, reference, strata=None, clusters=Non
 
 
 def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None,
-              clusters=None, scored=frozenset()):
+              clusters=None, scored=frozenset(), among=None):
     """rates_ppi.csv rows: PPI++ rate of each column in each group, and
-    with clusters the cluster-robust one (see src/ppi.py)."""
+    with clusters the cluster-robust one (see src/ppi.py); with among, the
+    rate among the eligible papers (see eligibility)."""
     rows_by_id = {r["paper_id"]: r for r in table}
     out = []
     for (by, value), pids in groups.items():
@@ -686,14 +726,25 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
             no_value = sum(1 for p in pids if p in reference
                            and tool_value(rows_by_id[p].get(column)) is not None
                            and reference[p].get(column) not in ("0", "1"))
+            if among:           # a paper that is not eligible needs no value
+                labelled, unlabelled = split_among(pids, rows_by_id, among["column"], column,
+                                                   reference, among["tool"])
+                used = [x for x in labelled if not x[0] or x[1] is not None]
+                no_value = (len(labelled) - len(used)
+                            + sum(1 for p in pids if p in reference
+                                  and tool_value(rows_by_id[p].get(column)) is not None
+                                  and reference[p].get(among["column"]) not in ("0", "1")))
+                labelled = used
             row = dict(column=column, item_id=base_item(column),
                        mode=_mode(column),
                        group_by=by, group=value, judged=len(labelled), tool_only=len(unlabelled),
-                       judged_no_value=no_value, strata="", ppi_rate="", ppi_ci_low="", ppi_ci_high="", **{"lambda": ""},
+                       judged_no_value=no_value, judged_eligible="", eligible_share="", strata="", ppi_rate="", ppi_ci_low="", ppi_ci_high="", **{"lambda": ""},
                        sample_rate="", sample_ci_low="", sample_ci_high="", gain="",
                        clusters="", clusters_effective="", cluster_rate="", cluster_ci_low="",
                        cluster_ci_high="", cluster_lambda="", note="")
-            est, missing = ppi_estimate(pids, rows_by_id, column, reference, strata)
+            if among:
+                row["judged_eligible"] = sum(x[0] for x in labelled)
+            est, missing = ppi_estimate(pids, rows_by_id, column, reference, strata, among)
             notes = [missing] if missing else []
             if est is not None:
                 row.update(ppi_rate=fmt(est["rate"]), ppi_ci_low=fmt(est["ci_low"]),
@@ -708,6 +759,9 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
                                  "stratum, each weighted by its share of the papers")
                 else:
                     notes.append("assumes the judged papers are a random sample of these papers")
+                if among:
+                    row["eligible_share"] = fmt(est["eligible"])
+                    notes.append(f"among the eligible papers ({among['column']})")
                 if no_value:
                     notes.append(f"{no_value} judged papers without a yes / no (unclear, n/a) "
                                  "counted as unjudged (assumed missing at random)")
@@ -735,6 +789,70 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
             row["note"] = "; ".join(notes)
             out.append(row)
     return out
+
+
+def eligibility(table, meta, column, reference):
+    """What --eligible COLUMN says, for the rates among the eligible
+    papers: dict(column, tool = {paper id: 1 / 0}, screened: whether the
+    table or --papers has the column). Without it the tool says nothing
+    about eligibility, which is 1 for every paper."""
+    if not any(column in r for r in reference.values()):
+        raise MethodTraceError(f"--eligible {column}: not a column of --reference. A person has to say of "
+                               "each judged paper whether it is eligible (1 / 0)")
+    in_meta = bool(meta) and column in next(iter(meta.values()))
+    if not in_meta and column not in table[0]:
+        return dict(column=column, screened=False, tool={r["paper_id"]: 1 for r in table})
+    tool, bad = {}, []
+    for r in table:
+        p = r["paper_id"]
+        value = tool_value(((meta.get(p) or {}).get(column) if in_meta else r[column]) or "")
+        if value in (0, 1):
+            tool[p] = int(value)
+        elif any(tool_value(v) is not None for c, v in r.items() if c not in ("paper_id", column)):
+            bad.append(p)
+        else:
+            tool[p] = 0         # not read: in no estimate
+    if bad:
+        raise MethodTraceError(f"--eligible {column}: {len(bad)} papers have neither 1 nor 0 in "
+                               f"{'--papers' if in_meta else 'the table'} (e.g. {bad[0]}): 1 = the screening "
+                               "kept the paper, 0 = it left it out")
+    return dict(column=column, screened=True, tool=tool)
+
+
+def screening_rows(table, columns, reference, strata, among):
+    """The rows of screening.csv: what the screening kept and missed (see
+    ppi.screening)."""
+    parts, places = {1: [0, 0, 0], 0: [0, 0, 0]}, {1: set(), 0: set()}
+    for r in table:
+        p = r["paper_id"]
+        if all(tool_value(r.get(c)) is None for c in columns):
+            continue
+        part = parts[among["tool"][p]]
+        part[2] += 1
+        places[among["tool"][p]].add(strata[p] if strata else "")
+        judged = reference.get(p, {}).get(among["column"])
+        if judged in ("0", "1"):
+            part[0] += int(judged)
+            part[1] += 1
+    kept, left_out = parts[1], parts[0]
+    mixed = max(len(x) for x in places.values()) > 1
+    got = None if mixed else screening(kept, left_out)
+    note = ("" if got else "not given with --strata by another column than the screening: the judged papers "
+            "are then no simple random sample of those kept and left out" if mixed else
+            f"fewer than {MIN_LABELLED} judged papers among those kept or left out")
+    about = {"kept_eligible": (kept, "share of eligible papers among those the screening kept"),
+             "left_out_eligible": (left_out, "share of eligible papers among those it left out"),
+             "missed": (left_out, "number of eligible papers it left out"),
+             "found": (None, "share of all eligible papers that it kept")}
+    rows = []
+    for name, (part, text) in about.items():
+        values = (got or {}).get(name) or ("", "", "")
+        shown = [fmt(v) if v != "" and name != "missed" else v if v == "" else f"{v:.0f}" for v in values]
+        rows.append(dict(zip(("value", "ci_low", "ci_high"), shown), measure=name,
+                         judged=part[1] if part else kept[1] + left_out[1],
+                         papers=part[2] if part else kept[2] + left_out[2],
+                         note=text + (f"; {note}" if note else "")))
+    return rows
 
 
 def pair_counts(table, a, b):
@@ -942,12 +1060,12 @@ def read_meta(papers_path, id_column, with_accuracy):
     return meta
 
 
-def choose_columns(table, table_path, strict, grouping, meta, with_reference):
+def choose_columns(table, table_path, strict, grouping, meta, with_reference, eligible=None):
     """(item columns, those of them with scores), and what the person has to
     know about the other columns. grouping: the columns named as groups,
     strata or clusters."""
     others, scored = plain_table(table, table_path, grouping)
-    columns = [c for c in item_columns(table, strict) if c not in others]
+    columns = [c for c in item_columns(table, strict) if c not in others and c != eligible]
     if not columns:
         raise MethodTraceError(f"{table_path} has no item: no column with 1 / 0 values or scores "
                                "from 0 to 1")
@@ -995,9 +1113,10 @@ def check_sampling(table, meta, columns, papers_path, reference, dsl, sample_pro
                                "not both (each sets sample_prob)")
 
 
-def write_ppi(out, table, columns, groups, reference, person, strata, clusters, scored, by, cluster_column):
-    """rates_ppi.csv and differences_ppi.csv."""
-    rows = ppi_rates(table, columns, groups, reference, person, strata, clusters, scored)
+def write_ppi(out, table, columns, groups, reference, person, strata, clusters, scored, by, cluster_column,
+              among=None):
+    """rates_ppi.csv and differences_ppi.csv, and with a screening screening.csv."""
+    rows = ppi_rates(table, columns, groups, reference, person, strata, clusters, scored, among)
     write(out / "rates_ppi.csv", rows, PPI_COLUMNS)
     empty = sum(r["ppi_rate"] == "" for r in rows)
     if empty:
@@ -1007,8 +1126,11 @@ def write_ppi(out, table, columns, groups, reference, person, strata, clusters, 
               + "; see note). For many small groups or a trend use --dsl")
     if by:
         write(out / "differences_ppi.csv",
-              ppi_differences(table, columns, groups, reference, strata, clusters),
+              ppi_differences(table, columns, groups, reference, strata, clusters, among),
               PPI_DIFFERENCE_COLUMNS)
+    if among and among["screened"]:
+        write(out / "screening.csv", screening_rows(table, columns, reference, strata, among),
+              SCREENING_COLUMNS)
     if clusters:
         alone = sum(isinstance(c, tuple) for c in clusters.values())
         _tell(f"--cluster {cluster_column}: {len(set(clusters.values()))} clusters"
@@ -1029,6 +1151,17 @@ def write_dsl(out, table, columns, reference, meta, sample_prob, prob_column, st
         raise MethodTraceError(f"--dsl: {e}") from None
     write(out / "dsl_input.csv", rows, header)
     _tell(f"dsl_input.csv: {note}.")
+
+
+def check_eligible(eligible, reference_path, **others):
+    """Stop where --eligible cannot be used."""
+    if not reference_path:
+        raise MethodTraceError("--eligible is used with --reference: a person says which of the judged "
+                               "papers are eligible")
+    for option, given in others.items():
+        if given:
+            raise MethodTraceError(f"--eligible {eligible} cannot be used with --{option}: only the PPI++ rates "
+                                   "and their differences are given among the eligible papers")
 
 
 def write_pairs(out, table, columns, scored, accuracy, seed, draws, known, reference, strata):
@@ -1078,24 +1211,28 @@ def write_pairs_by(out, table, columns, scored, groups, accuracy, seed, draws, k
 def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), strict=False,
              seed=2010, draws=4000, id_column="paper_id", items_path=DEFAULT_ITEMS,
              reference_path=None, cooccurrence_by=(), dsl=False, sample_prob=None,
-             sample_prob_column=None, strata_column=None, known_path=None, cluster_column=None):
+             sample_prob_column=None, strata_column=None, known_path=None, cluster_column=None,
+             eligible=None):
     """Write the files of the map into the folder out. Returns the rows of
     rates.csv and cooccurrence.csv."""
     if draws < 1:
         raise MethodTraceError(f"draws must be at least 1 (got {draws})")
+    if eligible:
+        check_eligible(eligible, reference_path, accuracy=accuracy_path, cluster=cluster_column, dsl=dsl)
     table = read_table(table_path)
     meta = read_meta(papers_path, id_column, bool(accuracy_path)) if papers_path else {}
     accuracy = load_accuracy(accuracy_path) if accuracy_path else None
     columns, scored = choose_columns(table, table_path, strict,
                                      list(by) + list(cooccurrence_by) + [strata_column, cluster_column],
-                                     meta, bool(reference_path))
+                                     meta, bool(reference_path), eligible)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     person = person_items(items_path)
     if known_path and not accuracy_path:
         raise MethodTraceError("--known is used with --accuracy: papers whose value is known "
                                "are counted by it, the others corrected")
-    reference = read_values(reference_path, table, columns)
+    reference = read_values(reference_path, table, columns + ([eligible] if eligible else []))
+    among = eligibility(table, meta, eligible, reference) if eligible else None
     known = read_values(known_path, table, columns)
     check_sampling(table, meta, columns, papers_path, reference, dsl, sample_prob, sample_prob_column,
                    strata_column, cluster_column)
@@ -1103,7 +1240,18 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     strata = strata_of(table, meta, strata_column)
     clusters = clusters_of(table, meta, cluster_column)
     if reference:
-        write_ppi(out, table, columns, groups, reference, person, strata, clusters, scored, by, cluster_column)
+        write_ppi(out, table, columns, groups, reference, person, strata, clusters, scored, by, cluster_column,
+                  among)
+    if among:
+        # the tool's own counts: among the papers it takes for eligible
+        table = [r for r in table if among["tool"][r["paper_id"]]]
+        if not table:
+            raise MethodTraceError(f"--eligible {eligible}: no paper has 1")
+        groups = OrderedDict((k, [p for p in pids if among["tool"][p]]) for k, pids in groups.items())
+        reference = {}
+        _tell(f"--eligible {eligible}: rates.csv and cooccurrence.csv count the {len(table)} papers "
+              + ("the screening kept" if among["screened"] else "of the table (it has no such column)")
+              + "; there is no cooccurrence_ppi.csv")
     if dsl:
         write_dsl(out, table, columns, reference, meta, sample_prob, sample_prob_column, strata)
     rate_rows = rates(table, columns, groups, accuracy, seed, draws, person, known, scored)
@@ -1149,6 +1297,11 @@ def main(argv=None):
                          "values group papers that resemble each other, e.g. journal: adds "
                          "Cluster-Robust PPI++ rates and differences (the cluster_ columns), "
                          "with intervals for the broader literature; needs many clusters")
+    ap.add_argument("--eligible", metavar="COLUMN",
+                    help="with --reference: the rates among the eligible papers only. COLUMN of --reference "
+                         "says which of the judged papers are eligible (1 / 0); the same column of the "
+                         "table or of --papers, if there is one, which papers a screening kept (1) and "
+                         "left out (0)")
     ap.add_argument("--accuracy",
                     help="results of `methodtrace compare` on an evaluation sample: rates "
                          "corrected with the measured Se and Sp (Rogan-Gladen), for maps "
@@ -1185,12 +1338,17 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=2010, help="seed of the Monte Carlo intervals")
     ap.add_argument("--draws", type=int, default=4000, help="Monte Carlo draws per rate")
     args = ap.parse_args(argv)
+    items_path = _items_of(args.items, args.table)
     rate_rows, pairs = make_map(args.table, args.out, args.accuracy, args.papers, args.by,
                                 args.strict, args.seed, args.draws, args.id_column,
-                                _items_of(args.items, args.table),
+                                items_path,
                                 args.reference, args.cooccurrence_by, args.dsl,
                                 args.sample_prob, args.sample_prob_column, args.strata,
-                                args.known, args.cluster)
+                                args.known, args.cluster, args.eligible)
+    marked = eligibility_item(items_path)
+    if marked and args.reference and not args.eligible:
+        _tell(f"The items file has {marked} as the item on eligibility. The rates here are of all papers of "
+              f"the table; give --eligible {marked} for those among the eligible ones.")
     print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}."
           + (" Rates to report: rates_ppi.csv (rates.csv has the raw rates)."
              if args.reference else ""))

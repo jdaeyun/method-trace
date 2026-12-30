@@ -1342,5 +1342,135 @@ _low, _high = ppi._ratio_interval(1.0, _Z, 0.0, 1.0, 0.0)
 check("a ratio whose bottom is just at the edge has the end of the line",
       abs(_low - 1 / (2 * _Z)) < 1e-12 and _high == 1.0, (_low, _high))
 
+# --eligible: the rate among the eligible papers. Judged papers: (eligible,
+# item, tool eligible, tool item)
+from ppi import exact, ppi_among, ppi_difference, screening  # noqa: E402
+_all = ppi_among([([(1, 1, 1, 1)] * 9 + [(1, 0, 1, 0)] * 6 + [(0, None, 1, 1)] * 5, [])])
+check("among: every paper judged: 9 of 15 eligible papers, 15 of 20 eligible",
+      close(_all["rate"], 0.6, 1e-9) and close(_all["eligible"], 0.75, 1e-9) and _all["n_eligible"] == 15
+      and (_all["sample_ci_low"], _all["sample_ci_high"]) == wilson(9, 15), _all)
+check("among: what a person says of the item in a paper that is not eligible does not count",
+      ppi_among([([(1, 1, 1, 1)] * 9 + [(1, 0, 1, 0)] * 6 + [(0, 1, 1, 1)] * 5, [])]) == _all)
+_some = ppi_among([([(1, 1, 1, 0)] * 9 + [(1, 0, 1, 0)] * 3 + [(1, None, 1, 0)] * 3 + [(0, None, 1, 0)] * 5, [(1, 0)] * 50)])
+check("among: eligible papers without a yes / no do not lower the share of eligible papers",
+      close(_some["rate"], 0.75, 1e-9) and close(_some["eligible"], 0.75, 1e-9) and _some["n"] == 17, _some)
+_lab = [(1, 1)] * 30 + [(1, 0)] * 6 + [(0, 1)] * 4 + [(0, 0)] * 40
+_unl = [1] * 200 + [0] * 300
+_plainly, _among = ppi_mean(_lab, _unl), ppi_among([([(1, y, 1, f) for y, f in _lab], [(1, f) for f in _unl])])
+check("among: with only eligible papers it is the PPI++ rate, with the same lambda",
+      close(_among["rate"], _plainly["rate"], 1e-9) and close(_among["lam"], _plainly["lam"], 1e-9)
+      and close(_among["ci_low"], _plainly["ci_low"], 0.005) and close(_among["ci_high"], _plainly["ci_high"], 0.005)
+      and _among["eligible"] == 1.0, (_plainly, _among))
+# 100 papers kept: of 20 judged 16 eligible, 8 with the item; 300 left out: of 30 judged 3 eligible, none with it.
+# (1/4 x 8/20) / (1/4 x 16/20 + 3/4 x 3/30) = 0.1 / 0.275
+_kept = [(1, 1, 1, 0)] * 8 + [(1, 0, 1, 0)] * 8 + [(0, None, 1, 0)] * 4
+_left = [(1, 0, 0, 0)] * 3 + [(0, None, 0, 0)] * 27
+_two = ppi_among([(_kept, [(1, 0)] * 80), (_left, [(0, 0)] * 270)])
+check("among: strata count by their size, also in the share of eligible papers",
+      close(_two["rate"], 0.1 / 0.275, 1e-9) and close(_two["eligible"], 0.275, 1e-9) and _two["strata"] == 2, _two)
+check("among: too few judged papers, too few eligible ones, or none with a yes / no: no rate",
+      ppi_among([(_kept[:9], [])]) is None and ppi_among([(_left, [(0, 0)] * 270)]) is None
+      and ppi_among([(_kept, []), ([(1, None, 0, 0)] * 2 + [(0, None, 0, 0)] * 20, [])]) is None)
+# an eligible share of 0.6 and a tool that is often wrong and does not know which papers are eligible
+random.seed(11)
+def _paper():
+    e = random.random() < 0.6
+    y = e and random.random() < 0.8
+    return (int(e), int(y), 1, int(random.random() < (0.85 if y else 0.3)))
+_hits = 0
+for _ in range(300):
+    _e = ppi_among([([_paper() for _ in range(100)], [_paper()[2:] for _ in range(500)])])
+    _hits += _e["ci_low"] <= 0.8 <= _e["ci_high"]
+check("among: the interval holds the true rate in about 95% of the samples", _hits >= 279, _hits)
+
+check("exact interval: 5 of 50, 0 of 300 and 50 of 50 (Clopper and Pearson)",
+      close(exact(5, 50)[0], 0.03328, 1e-5) and close(exact(5, 50)[1], 0.21814, 1e-5)
+      and exact(0, 300)[0] == 0 and close(exact(0, 300)[1], 0.01222, 1e-5)
+      and close(exact(50, 50)[0], 0.92888, 1e-5) and exact(50, 50)[1] == 1, (exact(5, 50), exact(0, 300)))
+# 80 eligible papers among the 100 kept, 30 among the 300 left out
+_s = screening((16, 20, 100), (3, 30, 300))
+check("screening: the papers missed and the share found",
+      close(_s["missed"][0], 30, 1e-9) and close(_s["found"][0], 80 / 110, 1e-9)
+      and close(_s["missed"][1], 3 + 270 * exact(3, 30)[0], 1e-6)
+      and _s["found"][1] < 80 / 110 < _s["found"][2] < 1, _s)
+# at each end x of the share found, 0 is just the end of the interval of (1 - x) K - x M
+(_l1, _u1), (_l0, _u0) = exact(16, 20), exact(3, 30)
+_gaps = [(1 - x) * 100 * 0.8 - x * 300 * 0.1 + sign * (((1 - x) * 100 * d1) ** 2 + (x * 300 * d0) ** 2) ** 0.5
+         for x, sign, d1, d0 in ((_s["found"][1], -1, 0.8 - _l1, _u0 - 0.1), (_s["found"][2], 1, _u1 - 0.8, 0.1 - _l0))]
+check("screening: both ends of the share found solve their equation", all(abs(g) < 1e-4 for g in _gaps), _gaps)
+_s = screening((150, 160, 2000), (0, 300, 8000))
+check("screening: none missed among those judged is not none missed",
+      _s["missed"][0] == 0 and 90 < _s["missed"][2] < 100 and _s["found"][0] == _s["found"][2] == 1
+      and 0.94 < _s["found"][1] < 0.96, _s)
+check("screening: no eligible paper at all, and too few judged ones",
+      screening((0, 20, 100), (0, 20, 100))["found"] is None and screening((9, 9, 100), (0, 20, 100)) is None)
+
+with tempfile.TemporaryDirectory() as _t:
+    _d = Path(_t)
+
+    def _csv(name, rows):
+        with open(_d / name, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        return _d / name
+
+    def _read(name):
+        with open(_d / "map" / name, encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+    # the two strata above as files: p0-p99 kept, p100-p399 left out; the first of each judged
+    _table = _csv("table.csv", [dict(paper_id=f"p{k}", x=int(k % 3 == 0), z=1) for k in range(400)])
+    _info = _csv("info.csv", [dict(paper_id=f"p{k}", ok=int(k < 100), year=2020 + k % 2) for k in range(400)])
+    _judged = [dict(paper_id=f"p{k}", ok=int(k < 16), x=int(k < 8) if k < 16 else "n/a", z=1 if k < 16 else "") for k in range(20)] + [
+        dict(paper_id=f"p{k}", ok=int(k < 103), x=0 if k < 103 else "", z=0 if k < 103 else "") for k in range(100, 130)]
+    _refs = _csv("ref.csv", _judged)
+    _options = dict(reference_path=_refs, papers_path=_info, items_path=None, eligible="ok")
+    make_map(_table, _d / "map", strata_column="ok", **_options)
+    _ppi = {r["column"]: r for r in _read("rates_ppi.csv")}
+    check("--eligible: rates among the eligible papers, with the numbers of papers",
+          set(_ppi) == {"x", "z"} and (_ppi["x"]["judged"], _ppi["x"]["judged_eligible"], _ppi["x"]["judged_no_value"]) == ("50", "19", "0")
+          and close(float(_ppi["z"]["ppi_rate"]), 0.2 / 0.275, 1e-3) and _ppi["z"]["eligible_share"] == "0.2750"
+          and "among the eligible papers (ok)" in _ppi["x"]["note"], _ppi)
+    check("--eligible: the raw counts are those of the papers the screening kept",
+          {r["papers"] for r in _read("rates.csv")} == {"100"} and _read("cooccurrence.csv")[0]["papers"] == "100"
+          and not (_d / "map" / "cooccurrence_ppi.csv").exists(), _read("rates.csv"))
+    _screen = {r["measure"]: r for r in _read("screening.csv")}
+    check("screening.csv: papers missed and share found",
+          _screen["missed"]["value"] == "30" and close(float(_screen["found"]["value"]), 80 / 110)
+          and (_screen["left_out_eligible"]["judged"], _screen["left_out_eligible"]["papers"]) == ("30", "300"), _screen)
+    make_map(_table, _d / "map", strata_column="year", by=["year"], **_options)
+    check("screening.csv: empty with strata that are not the screening, with the reason",
+          {r["value"] for r in _read("screening.csv")} == {""} and "--strata by another column" in _read("screening.csv")[0]["note"],
+          _read("screening.csv"))
+    _more = _csv("more.csv", [dict(paper_id=f"p{k}", ok=int(k < 40), x=int(k % 3 == 0 or k % 8 == 1), z=1) for k in range(50)])
+    make_map(_table, _d / "map", by=["year"], **{**_options, "reference_path": _more})
+    _groups = {r["group"]: r for r in _read("rates_ppi.csv") if r["column"] == "x"}
+    _diff = next(r for r in _read("differences_ppi.csv") if r["column"] == "x")
+    check("--eligible with --by: the difference is that of the two rates among the eligible papers",
+          close(float(_diff["difference"]), float(_groups["2021"]["ppi_rate"]) - float(_groups["2020"]["ppi_rate"]), 2e-4)
+          and float(_diff["ci_low"]) < float(_diff["difference"]) < float(_diff["ci_high"])
+          and (_groups["2020"]["judged_eligible"], _groups["2021"]["judged_eligible"]) == ("20", "20"), (_groups, _diff))
+    _own = _csv("own.csv", [dict(paper_id=f"p{k}", ok=int(k < 100), x=int(k % 3 == 0), z=1) for k in range(400)])
+    _before = _read("rates_ppi.csv")
+    make_map(_own, _d / "map", by=["year"], **{**_options, "reference_path": _more})
+    check("--eligible with its column in the table itself: the same rates, and it is not an item",
+          _read("rates_ppi.csv") == _before and {r["column"] for r in _read("rates.csv")} == {"x", "z"}, _read("rates_ppi.csv")[:2])
+    make_map(_table, _d / "map2", reference_path=_refs, items_path=None, eligible="ok")
+    check("--eligible without a screening column: all papers count for the tool, and there is no screening.csv",
+          not (_d / "map2" / "screening.csv").exists() and "x" in (_d / "map2" / "rates_ppi.csv").read_text(encoding="utf-8"))
+
+    def _refuse(name, words, **options):
+        try:
+            make_map(_table, _d / "no", **{**_options, **options})
+            check(name, False, "not refused")
+        except MethodTraceError as err:
+            check(name, all(w in str(err) for w in words), str(err))
+    _refuse("--eligible needs --reference", ["--reference"], reference_path=None)
+    _refuse("--eligible needs the person's word on eligibility", ["not a column of --reference"], eligible="year")
+    for _option in (dict(dsl=True), dict(cluster_column="year"), dict(accuracy_path=_refs)):
+        _refuse(f"--eligible is refused with {next(iter(_option)).split('_')[0]}", ["cannot be used with --" + next(iter(_option)).split("_")[0]], **_option)
+    _refuse("a paper without a word of the screening is refused", ["1 papers", "p399"], papers_path=_csv("info2.csv", [
+        dict(paper_id=f"p{k}", ok=int(k < 100)) for k in range(399)]))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

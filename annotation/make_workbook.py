@@ -40,7 +40,7 @@ if __package__:                 # installed: methodtrace.annotation.make_workboo
     from ..errors import reported
     from ..paths import bundled_items, items_for_output, resolve_items
     from .records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: F401
-                          RECORD_COLUMNS, check_sampling_options, next_commands,
+                          RECORD_COLUMNS, check_sampling_options, eligibility_item, next_commands,
                           record_columns, sampling_options, write_sample)
 else:                           # python annotation/make_workbook.py
     sys.path.insert(0, str(HERE.parent / "src"))
@@ -48,7 +48,7 @@ else:                           # python annotation/make_workbook.py
     from paths import bundled_items, items_for_output, resolve_items  # noqa: E402
     sys.path.insert(0, str(HERE))
     from records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: E402,F401
-                         RECORD_COLUMNS, check_sampling_options, next_commands,
+                         RECORD_COLUMNS, check_sampling_options, eligibility_item, next_commands,
                          record_columns, sampling_options, write_sample)
 
 FONT = Font(name="Arial", size=10)
@@ -144,6 +144,11 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
         ("", None),
         ("Example row", "(made up; not a real paper)"),
     ]
+    eligible = eligibility_item(items)
+    if eligible:
+        label = next(i["label"] for i in items if i["id"] == eligible)
+        lines.insert(8, ("Eligible papers", f"Judge the item {eligible} ({label}) first. If it is no, leave "
+                                            "the other rows of the paper empty."))
     if sample:
         lines.insert(3, ("Sample", sample + " Judge the papers in the order given (it is random): "
                                    "if you stop early, those done are still a random sample. Do "
@@ -288,11 +293,12 @@ def sampled_workbook(args):
                                          args.papers_file, args.id_column)
     items = items_for_output(args.items, results / "papers.csv", HERE / DEFAULT_NAME)[0]
     n = make_workbook(out, [r["paper_id"] for r in rows], items_path=items, sample=design)
+    eligible = eligibility_item(yaml.safe_load(Path(items).read_text(encoding="utf-8"))["items"])
     write_sample(listing, rows)
     for line in warnings:
         print("Warning: " + line, file=sys.stderr)
     print(f"{design}\nWrote {out}: {len(rows)} papers, {n} rows to fill; {listing}: the list "
-          "of the papers and their files.\nWhen it is filled in:\n" + next_commands(out, args))
+          "of the papers and their files.\nWhen it is filled in:\n" + next_commands(out, args, eligible))
 
 
 @reported

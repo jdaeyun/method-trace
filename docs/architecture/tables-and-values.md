@@ -297,6 +297,12 @@ of the text and tables.
     `tall_cells` finds nothing and at most `LEFT_LABELS` (30%) of the rows
     do not fit, and a label lies between two rows, or every label has
     three rows or five; the label moves to the first of its rows.
+    Labels of several lines in the middle of the rows between two rules over
+    the whole table (`ruled_labels`: "Scene" over "1" beside three rows of
+    values, `MIDDLE_OFF`, 0.35 of the distance of the rows): one cell, which
+    goes to the first of these rows. Used when `centred_labels` finds nothing
+    and two groups or more are like this, and not when two lines of the first
+    column stand on the lines of rows: they are the labels of two rows.
     Where neither finds a table of such labels, single ones are looked at
     (`off_line_cells`): the lines of a tall label beside rows of values
     ("Nutritional qual-" / "ity" / "indicators") come into the rows they
@@ -361,7 +367,9 @@ of the text and tables.
     together, not column by column; joining rows as far apart as the others.
     Also that a column of authors,
     years or running numbers, one in each row, shows where rows start (more
-    tables got worse). Tried and left out as signs for `table_check`: the share of
+    tables got worse). Tried and left out as signs for `table_check`: rows with an
+    empty first column and less than half of the columns filled (right tables
+    with labels over several rows have them), the share of
     brackets that do not match, several values in one cell, a row like the
     header or "(n = ...)" in the body, a "P" column with other values, and
     a first column that ends at 1: right tables have them about as often,
@@ -505,6 +513,13 @@ of the text and tables.
     "(mg) per day"): one text under it and none beside it over that text, the
     same middle (`ONE_MIDDLE`, 0.2 heights), close (`HEADING_GAP`) and no rule
     between.
+    The next line may also be the next header row, and what goes on may be a
+    bracket or a small letter under the same left edge (`wrapped_headings`:
+    "Crude OR" over "(95% CI)"). Both then stand over the columns under their
+    own text: without this the upper line, alone in its row, looks like a
+    heading over all columns up to the next one. Not when they name a group
+    ("Halls" over "(n = 12)"): a heading further down, over another of its
+    columns, has no other one over it.
     A heading "95% CI" or "confidence interval" also stands over the next
     column when both hold values, no heading of its row or below names the
     next one, and the headings above stand over both or neither
@@ -686,10 +701,15 @@ of the text and tables.
     all these columns is a label: the rows with the most cells have none.
     The grid from positions helps where the tags fall short. It is used
     in place of the tags when all its headings (two or more) stand above
-    the first tagged line (`untagged_head`; not for a table that may go on
-    from the page before, since repeated headings often have no tag and
-    come from the first part), or when the tags put two cells of a row in
-    the first column (`two_labels`). And a heading that has one column in
+    the first tagged line (`untagged_head`), when the tags put two cells of a
+    row in the first column (`two_labels`), or when they leave cells out
+    (`_leaves_out`: `LEFT_OUT_CELLS` (2) cells or more whose text no tagged
+    cell has, and less than `TAGGED_TEXT` (98%) of the letters). A
+    table that may go on from the page before often has its headings
+    printed again without a tag. There, only the headings come from the grid,
+    when it has as many columns, and the first tagged row is no header row
+    (`_with_head_of`); else the grid is used. A higher `TAG_COVER` (92%)
+    was tried in place of this: it also gave up tags that were right. And a heading that has one column in
     the tags and more in the grid takes those of the grid, when the tags
     have nothing else there (`spans_from_grid`; not over the labels and
     only a part of the columns, and only when both have as many columns). A

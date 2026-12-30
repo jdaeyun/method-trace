@@ -206,10 +206,12 @@ SHARP_S = re.compile(r"(?<![^\W\d_])(?<![a-z]-)\u00df|(?<=[a-z]-)\u00df(?![a-z])
 
 
 def plain_letters(text):
-    """The text with STYLED characters as plain letters and digits, and
-    a beta for each SHARP_S (used for PDF and XML text)."""
+    """The text with STYLED characters as plain letters and digits, a
+    letter with its accent as one character (NFC: "e" + U+0301 is U+00E9),
+    and a beta for each SHARP_S (used for PDF and XML text)."""
     if text.isascii():
         return text
+    text = unicodedata.normalize("NFC", text)
     text = STYLED.sub(lambda m: unicodedata.normalize("NFKC", m.group()), text)
     return SHARP_S.sub("\u03b2", text) if "\u00df" in text else text
 

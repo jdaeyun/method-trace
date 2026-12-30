@@ -64,13 +64,26 @@ def is_heading(line, next_line):
             and next_line is not None and next_line[:1].isupper())
 
 
+# An author with initials, as reference lists give them: "Y. Zhang,", "Zhang, Y.," or "Zhang Y,"
+_NAME = r"[A-Z][\w'\u2019-]+"
+AUTHOR = re.compile(rf"(?:\b[A-Z]\.[ -]?){{1,3}}{_NAME},|\b{_NAME},? (?:[A-Z]\.[ -]?){{1,3}}(?:,|;|\band\b|&)|"
+                    rf"\b{_NAME} [A-Z]{{1,3}}(?=[,;.])")
+
+
+def is_entry(title):
+    """Whether the text after a number is an entry of a reference list, not
+    a heading: "et al." or two authors with initials (AUTHOR)."""
+    return bool(re.search(r"\bet\s+al\b", title)) or len(AUTHOR.findall(title)) >= 2
+
+
 def numbered_heading(line, top):
     """If line is a numbered heading that fits the numbering so far, return
     (numbers, title). top is the number of the last top-level section, or
     None. The numbers must go up one by one (1, 2, 3; 2.1 under 2), so a
-    numbered list in the text is not taken as a heading."""
+    numbered list in the text is not taken as a heading; nor is an entry of
+    a reference list (is_entry)."""
     m = NUMBERED.match(line)
-    if not m:
+    if not m or is_entry(m.group("title")):
         return None
     nums = [int(x) for x in m.group("num").split(".")]
     title = m.group("title").strip()
@@ -130,11 +143,11 @@ def chain_step(prev, nums):
 def chain_candidate(line):
     """(numbers, title, weak) if line could be a numbered heading at any
     point of the numbering (numbered_heading without the order test), or
-    None. weak: a top-level number with only a space after it and a
+    None (also for is_entry). weak: a top-level number with only a space after it and a
     title that is not a common or methods-like name ("2 Origin of ..."),
     which may continue a chain but not start one."""
     m = NUMBERED.match(line)
-    if not m:
+    if not m or is_entry(m.group("title")):
         return None
     nums = [int(x) for x in m.group("num").split(".")]
     title = m.group("title").strip()

@@ -68,7 +68,7 @@ HEADING_GOES_ON = re.compile(r"[(\[]|[Nn]\s*=|(?!p\b)[a-z]{2,}")
 HEADING_GAP = 0.8    # ... at most this many heights below it
 SHARE_OFF = 0.2      # headings that share out the columns under them stand this near (share of the width) to the middle
 CLOSE = 0.3          # a heading beside another starts at least this far above its foot (in heights)
-ONE_MIDDLE = 0.2     # the lines of one heading have their middles this near (in heights)
+ONE_MIDDLE = 0.2     # the lines of one heading have their middles (or left edges) this near (in heights)
 LEFT_OFF = 1.5       # ... or this near (in heights) to the left edge of the first of them
 
 
@@ -833,8 +833,8 @@ def _heading_spans(split, r, cols, cores, drawn, size):
     lines = _lines(row, size)
     # the header rows below: their pieces, and their lines
     lower = [q for head, below in split[r:] if head for q in below]
-    lower_lines = ([line for head, below in split[r:] if head for line in _lines(below, size)]
-                   or names_in_body(split, r, cols, size))
+    heads = [line for head, below in split[r:] if head for line in _lines(below, size)]
+    lower_lines = heads or names_in_body(split, r, cols, size)
     centred = {}
     for n, line in enumerate(lines):
         centred.update(centred_spans(line, lines[n + 1:] + lower_lines, cols, cores, size))
@@ -857,28 +857,64 @@ def _heading_spans(split, r, cols, cores, drawn, size):
         spans.update(widest_on_rule(line, under_it, cols, spans, drawn.rules, size))
     for line, below in reversed(list(zip(lines, lines[1:]))):
         spans.update(goes_on_below(line, below, spans, drawn.rules, size))
+    spans.update(wrapped_headings(lines, heads, spans, cols, drawn.rules, size))
     return spans
+
+
+def _rest_under(p, line, below, rules, size):
+    """The heading of the line below that may be the rest of p: the only
+    one under p, with only p over it, close to it and no rule between; or
+    None."""
+    def meet(a, b):
+        return min(a["right"], b["right"]) > max(a["left"], b["left"])
+    under = [q for q in below if meet(p, q)]
+    if len(under) != 1 or sum(meet(o, under[0]) for o in line) != 1:
+        return None
+    q = under[0]
+    ruled = any(q["bottom"] < r[0] < p["bottom"] and (len(r) < 4 or r[2] < p["right"] and p["left"] < r[3])
+                for r in rules)
+    return None if ruled or p["bottom"] - q["top"] > HEADING_GAP * size else q
+
+
+def _one_middle(p, q, size):
+    return abs(p["left"] + p["right"] - q["left"] - q["right"]) / 2 <= ONE_MIDDLE * size
 
 
 def goes_on_below(line, below, spans, rules, size):
     """{id(heading): (first column, number of columns)} for the headings of a
-    line that go on in the next one ("Label claim" over "(mg) per day"): the
-    same middle, close above it, no rule between. They stand over
+    line that go on in the next one ("Label claim" over "(mg) per day",
+    _rest_under), with the same middle. They stand over
     the columns of their last line. spans: the same for all pieces so far."""
+    rest = {id(p): _rest_under(p, line, below, rules, size) for p in line}
+    return {id(p): spans[id(rest[id(p)])] for p in line if rest[id(p)] and _one_middle(p, rest[id(p)], size)}
+
+
+def wrapped_headings(lines, lower, spans, cols, rules, size):
+    """{id(heading): (first column, number of columns)} for the headings of
+    these lines that go on in the next one (_rest_under) with a bracket or a
+    small letter, from the same left edge or around the same middle: the
+    columns under the text of both. Else the first line stands over all
+    columns up to the next "(95% CI)" in "Crude OR | Adjusted OR" over
+    "(95% CI) | P | (95% CI) | P". Not when they name a group: a heading
+    further down, over another of its columns, has no other one over it.
+    lower: the lines of the header rows below."""
     def meet(p, q):
         return min(p["right"], q["right"]) > max(p["left"], q["left"])
-    found = {}
-    for p in line:
-        under = [q for q in below if meet(p, q)]
-        if len(under) != 1 or sum(meet(o, under[0]) for o in line) != 1:
-            continue
-        q = under[0]
-        if (abs(p["left"] + p["right"] - q["left"] - q["right"]) / 2 <= ONE_MIDDLE * size
-                and p["bottom"] - q["top"] <= HEADING_GAP * size
-                and not any(q["bottom"] < r[0] < p["bottom"] and (len(r) < 4 or r[2] < p["right"] and p["left"] < r[3])
-                            for r in rules)):
-            found[id(p)] = spans[id(q)]
-    return found
+    every, found = lines + lower, {}
+    for n, line in reversed(list(enumerate(lines))):
+        for p in line if n + 1 < len(every) else ():
+            q = _rest_under(p, line, every[n + 1], rules, size)
+            if (not q or not HEADING_GOES_ON.match(q["text"].strip())
+                    or abs(p["left"] - q["left"]) > ONE_MIDDLE * size and not _one_middle(p, q, size)):
+                continue
+            first, width = spans[id(p)]
+            if any(first <= _span(o, cols)[0] < first + width and _span(o, cols)[0] != _span(q, cols)[0]
+                   and not any(meet(h, o) for above in every[:m] for h in above if h is not p and h is not q)
+                   for m in range(n + 2, len(every)) for o in every[m]):
+                continue
+            found[id(p)] = found[id(q)] = _span(dict(left=min(p["left"], q["left"]),
+                                                     right=max(p["right"], q["right"])), cols)
+    return {k: v for k, v in found.items() if k in spans}
 
 
 def _heading_span(p, line, below, later, own, centred, cols, drawn, size):

@@ -27,6 +27,8 @@ def mark_parts(out):
     end_abstract(out)
     out = split_statements(out)
     mark_unheaded_introduction(out)
+    for r in out:
+        r.pop("address", None)
     return out
 
 
@@ -539,8 +541,8 @@ def after_abstract(rows):
             for q in found:
                 q["part"] = "introduction"
             return
-        if r["part"] == "back_matter" and r["page"] in (1, 2):
-            continue        # a list of abbreviations before the text
+        if r["part"] == "back_matter" and r["page"] in (1, 2) or r.get("address"):
+            continue        # a list of abbreviations before the text, the authors' addresses
         if r["part"] != "unknown":
             return
         found.append(r)
@@ -574,5 +576,5 @@ def mark_unheaded_introduction(rows):
             continue        # a list of abbreviations before the text
         if r["part"] not in ("title", "unknown", "abstract", "keywords"):
             break
-        if r["part"] == "unknown":
+        if r["part"] == "unknown" and not r.get("address"):
             r["part"] = "introduction"

@@ -66,6 +66,7 @@ else:
 # reader): it ends a table and stays
 BOX_START = re.compile(r"^(Box|BOX)\s*\d+\b")
 TABLE_GAP = 0.6     # inside a table, a gap wider than this many heights splits cells
+BOX_WORDS = 3       # words in small letters in a line of its text
 TEXT_BOX_LINES = 3  # a drawing with this many lines of running text is a text box
 TEXT_BOX_SHARE = 0.25   # ... and one that such lines cover this much of (find_boxes)
 PAGE_OF_TEXT = 6    # on a page with so many lines of running text, a line of
@@ -743,6 +744,8 @@ def lines_by_place(lines, up, tables, taken, body):
 
 
 FRAME_EDGE = 3.0    # points: the rules of one table start and end within this
+CUT_EDGE = 2.0      # points: a rule less than this below the last line closes the table
+CUT_GAP = 5.0       # x the text height: the next rule lower than this shows rows that were not read
 FRAME_GAP = 4.0     # x the text height: an empty space between two rules ends the table
 CELLS_SHARE = 0.5   # share of the letters of a table that are in lines cut into cells
 UNDER_SHARE = 0.8   # share of the lines between two rules that start where a cell above does
@@ -811,6 +814,34 @@ def lines_between_rules(lines, up, tables, taken, body, repeated, rules):
             fl["table_lines"] = [ln for ln in lines if id(ln) in own]
             fl["lines"] = [ln.text for ln in fl["table_lines"]]
             taken.update(added)
+
+
+def is_box_text(line, body):
+    """Whether a line inside a drawing is running text (is_prose), with
+    BOX_WORDS words in small letters and more small letters than other
+    signs: not the labels and numbers of a flow chart."""
+    text = line.text.replace(" ", "")
+    return (is_prose(line, body) and len(re.findall(r"\b[a-z]{2,}\b", line.text)) >= BOX_WORDS
+            and 2 * sum(ch.islower() for ch in text) >= len(text))
+
+
+def rules_go_on(lines, rows, low, cells, rules):
+    """Whether a table (rows: its lines, low: where it ends) with one row
+    of body cells or none seems to end too early: a rule with the same ends
+    as one of its own (FRAME_EDGE) lies more than CUT_GAP text heights
+    below it, and lines stand between."""
+    if len({c["row"] for c in cells if c["role"] == "body"}) > 1 or not rows:
+        return False
+    size = max(ln.size for ln in rows)
+    left, right = min(ln.left for ln in rows), max(ln.right for ln in rows)
+    full = [r for r in rules if r[0] <= left + size and r[2] >= right - size]
+    own = [r for r in full if r[1] >= low - CUT_EDGE]
+    below = [r for r in full if r[1] < low - CUT_EDGE
+             and any(abs(r[0] - o[0]) <= FRAME_EDGE and abs(r[2] - o[2]) <= FRAME_EDGE for o in own)]
+    if not below or low - max(r[1] for r in below) <= CUT_GAP * size:
+        return False
+    end = min(r[1] for r in below)
+    return any(end < ln.bottom < low and left <= (ln.left + ln.right) / 2 <= right for ln in lines)
 
 
 def under_columns(lines, rows):
@@ -1246,6 +1277,8 @@ class FloatFinder:
             fl["area"] = union(line_box(ln) for ln in rows)
             fl["low"] = min([fl["bottom"]] + [ln.bottom for ln in rows])
             fl["reach"] = max([fl["right"]] + [ln.right for ln in rows])
+            fl["cut"] = not fl.get("own_side") and rules_go_on(
+                self.lines, rows, fl["low"], fl["cells"], joined_rules(self.sheet.drawn[0]))
         for fl, k in released:
             if k not in self.taken:  # no table took it: it stays with the first
                 fl["lines"].append(self.lines[k].text)
@@ -1294,7 +1327,7 @@ class FloatFinder:
             within = [k for k, ln in enumerate(self.lines)
                       if k not in self.taken and not self.repeated(ln.text) and inside(ln, box)]
             texts = [ln.text for ln in self.pick(within)]
-            if (sum(is_prose(ln, self.body) for ln in self.pick(within)) >= TEXT_BOX_LINES
+            if (sum(is_box_text(ln, self.body) for ln in self.pick(within)) >= TEXT_BOX_LINES
                     or any(BOX_START.match(text) for text in texts)):
                 continue
             centre = (box[1] + box[3]) / 2
@@ -1401,7 +1434,7 @@ class FloatFinder:
         """Whether a drawing is the frame or the ground of running text: its
         long lines cover much of it. Those of a flow chart do not."""
         within = [ln for k, ln in enumerate(self.lines) if k not in self.taken and inside(ln, box)]
-        prose = [ln for ln in within if is_prose(ln, self.body)]
+        prose = [ln for ln in within if is_box_text(ln, self.body)]
         return (len(prose) >= TEXT_BOX_LINES and any(BOX_START.match(ln.text) for ln in within)
                 or sum((ln.right - ln.left) * ln.size for ln in prose)
                 > TEXT_BOX_SHARE * (box[2] - box[0]) * (box[3] - box[1]))

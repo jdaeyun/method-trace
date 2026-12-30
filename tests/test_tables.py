@@ -3476,16 +3476,18 @@ check("... nor when most have no cell to the right", _got == [2, 2], _got)
 def tagged_cells(rows, tags, cut=0, later=False, rules=((677, 1.0),)):
     """cells_from_tags for rows of (x, text): tags gives (column, column
     span, header) for each text; the first cut rows are not tagged. The
-    table rebuilt from positions is given too."""
+    table rebuilt from positions is given too. None for a text without a
+    tag."""
     lines, cells, pieces, mark = [], [], [], 0
     for r, (row, tag) in enumerate(zip(rows, tags), 1):
-        for (x, text), (col, span, head) in zip(row, tag):
+        for (x, text), tagged in zip(row, tag):
             ln = text_line(text, x, 712 - 12 * r, 8)
             number = -1 if r <= cut else mark
             ln.chars = [(*ch[:5], mark) for ch in ln.chars]
             lines.append(ln)
             pieces.append(piece(text, x, 704 - 12 * r))
-            if r > cut:
+            if r > cut and tagged:
+                col, span, head = tagged
                 cells.append(dict(row=r - cut, col=col, row_span=1, col_span=span, head=head, th=head, mcids={number}))
             mark += 1
     from_places = build(pieces, rules=rules)
@@ -3514,7 +3516,24 @@ _body_tags = [[(1, 1, True), (2, 1, True), (3, 1, True)]] + [[(1, 1, False), (2,
 _got, _places = tagged_cells(_simple, _body_tags, cut=1)
 check("a tagged table without its headings: the table from the positions is used (None)", _got is None and _places, _got)
 _got, _ = tagged_cells(_simple, _body_tags, cut=1, later=True)
-check("... not for a later part of a table", _got is not None and len({c["row"] for c in _got}) == 6, _got)
+check("... not for a later part of a table", _got is not None and [(c["text"], c["role"]) for c in _got if c["col"] == 1] == [
+    ("Hall", "header"), *((f"Ward {k}", "body") for k in range(1, 7))], _got)
+check("... whose headings come from the page", placed(_got, "2.1", "2.5") == {"2.1": (3, 2, "Tea", "Ward 2"), "2.5": (3, 3, "Milk", "Ward 2")}, _got)
+_got, _ = tagged_cells(_simple, [[(1, 1, True), (2, 1, True), (2, 1, True)]] + [[(1, 1, False), (2, 1, False), (2, 1, False)]] * 6, cut=1, later=True)
+check("... unless the page shows more columns than the tags: then all of it does", _got is None, _got)
+
+# ... the tags leave out cells
+from pdf_tags import _leaves_out  # noqa: E402
+_whole = [cell(r, c, f"{name} {10 + r}") for r in range(1, 11) for c, name in enumerate(("Hall", "Tea", "Milk", "Bread"), 1)]
+_got = [_leaves_out(_whole[n:], _whole) for n in (0, 1, 2, 8)]
+check("tags without the text of two cells or more leave cells out", _got == [False, False, True, True], _got)
+_body = (1, 1, False), (2, 1, False), (3, 1, False)
+_got = [tagged_cells(_simple, [_body_tags[0], *[_body] * 3, (*_body[:2], last), (*_body[:2], None), _body])[0] is None for last in (_body[2], None)]
+check("... then the table from the positions is used", _got == [False, True], _got)
+_long = _whole + [cell(11, 1, "The guests of the hall came in the morning and had their tea. " * 12)]
+check("... not two short cells of a table with long texts", not _leaves_out(_long[2:], _long), "")
+_got = _leaves_out([dict(c, text=c["text"].replace(" ", "")) for c in _whole], [dict(c, text=c["text"].upper() + ".") for c in _whole])
+check("... nor other spaces, capitals and stops", not _got, _got)
 _got, _ = tagged_cells(_simple, _body_tags)
 check("... nor when the headings are tagged", _got is not None and heading_rows(_got) == [["Hall", "Tea", "Milk"]], _got)
 
@@ -3584,7 +3603,7 @@ import pdf_tables  # noqa: E402
 _found, _used = on_two_pages("")
 _got = placed(_found[1]["cells"], "315") if len(_found) > 1 else _found
 check("the next part of a tagged table keeps its tags, with the headings of the first part",
-      _used == [True, True] and _got == {"315": (3, 3, "Guests", "Ward 13")}, (_used, _got))
+      _used == [True, True] and _got == {"315": (4, 3, "Guests", "Ward 13")}, (_used, _got))
 
 # ... the rows with the most cells have no label: a text left of them is the label
 _unlabelled = [[(50, "Hall"), (150, "Tea"), (250, "Milk"), (350, "Soup")]] + [
@@ -4563,6 +4582,115 @@ _got = _heading_spans([(True, _row), (True, _names), (False, _line(668, *[("1.25
                                       left=50, right=610, sides=[]), 8.0)
 check("... among the headings of a table: over two columns, as its second line",
       [_got[id(p)] for p in _row] == [(3, 2), (3, 2), (5, 2), (7, 2), (9, 2)], [_got[id(p)] for p in _row])
+
+# ... from the same left edge, or in the row of headings below
+from table_heads import wrapped_headings  # noqa: E402
+_five = [(50, 90), (150, 190), (220, 230), (260, 300), (330, 340)]
+
+
+def _wrapped(*lines, first=1, spans=(), rules=()):
+    """{text: (first column, columns)} that wrapped_headings gives, for lines of (text, left); the first ones are the row of
+    headings, the others are the rows below. spans: the columns of the first line so far."""
+    rows = [_line(700 - 10 * k, *line) for k, line in enumerate(lines)]
+    known = {id(p): span for p, span in zip(rows[0], spans)}
+    known.update((id(p), (1, 1)) for row in rows[1:first] for p in row)
+    got = wrapped_headings(rows[:first], rows[first:], known, _five, list(rules), 8.0)
+    return {p["text"]: got[id(p)] for row in rows for p in row if id(p) in got}
+
+
+_ratios = [("Crude OR", 150), ("Adjusted OR", 260)], [("(95% CI)", 150), ("P", 220), ("(95% CI) ", 260), ("P ", 330)]
+_got = _wrapped(*_ratios, first=2, spans=[(2, 2), (4, 2)])
+check("a heading that goes on in the next line with a bracket stands over the columns of its text",
+      _got == {"Crude OR": (2, 1), "(95% CI)": (2, 1), "Adjusted OR": (4, 1), "(95% CI) ": (4, 1)}, _got)
+_got = _wrapped(*_ratios, spans=[(2, 2), (4, 2)])
+check("... also when the next line is the next row of headings", _got == {"Crude OR": (2, 1), "Adjusted OR": (4, 1)}, _got)
+_got = _wrapped([("Crude ratio", 150)], [("(CI)", 164), ("P", 220)], spans=[(2, 2)])
+check("... or has the same middle", _got == {"Crude ratio": (2, 1)}, _got)
+for _name, _lines, _more in (
+        ("a word with a capital letter under it is a heading of its own", ([("Crude OR", 150)], [("Tea", 150), ("P", 220)]), {}),
+        ("not from another edge and middle", ([("Crude OR", 150)], [("(CI)", 174), ("P", 220)]), {}),
+        ("not over a rule", _ratios, dict(rules=[(699, 1.0)])),
+        ("not over the headings of a group", ([("Halls", 150)], [("(n = 12)", 150)], [("Tea", 150), ("Milk", 220)]), {})):
+    _got = _wrapped(*_lines, spans=[(2, 2), (4, 2)][:len(_lines[0])], **_more)
+    check(f"... {_name}", _got == {}, _got)
+_got = _wrapped([("Crude OR", 150)], [("(95% CI)", 150)], [("Tea", 150), ("P", 218)], [("value", 220)], spans=[(2, 2)])
+check("... nor when a heading further down has none but it above", _got == {}, _got)
+_got = _wrapped([("Crude OR", 150), ("P", 220)], [("(95% CI)", 150), ("value", 218)], [("low", 150), ("two", 222)], spans=[(2, 2), (3, 1)])
+check("... but when that has a heading of its own above", _got.get("Crude OR") == (2, 1), _got)
+
+# ... in a whole table with a rule under its headings
+_items = [("Hall", 50, 694), ("Crude OR", 150, 705), ("Adjusted OR", 300, 705), ("(95% CI)", 150, 694), ("P", 230, 694), ("(95% CI)", 300, 694), ("P", 380, 694)]
+_items += [(text, x, 676 - 12 * k) for k in range(4) for text, x in ((f"Ward {k + 1}", 50), (f"1.{k}2 (0.9, 1.8)", 150), (f"0.{k}3", 230), (f"2.{k}4 (1.1, 2.9)", 300), (f"0.{k}5", 380))]
+_cells = build([piece(text, x, y) for text, x, y in _items], rules=[(690, 1.0)])
+_got = {c["text"]: c["header"] for c in _cells if c["role"] == "body" and c["text"] in ("1.02 (0.9, 1.8)", "0.03", "2.04 (1.1, 2.9)", "0.05")}
+check("the P values beside such a heading are not under its first line",
+      _got == {"1.02 (0.9, 1.8)": "Crude OR (95% CI)", "0.03": "P", "2.04 (1.1, 2.9)": "Adjusted OR (95% CI)", "0.05": "P"}, _got)
+
+# Labels of a few lines in the middle of the rows between two rules
+from table_rows import ruled_labels  # noqa: E402
+_scenes = [(0, ("", "Tea", "21", "")), (10, ("Hall", "Milk", "22", "")), (15, ("with garden", "", "", "")), (20, ("", "Bread", "23", "")),
+           (40, ("", "Tea", "31", "")), (47, ("Ward", "", "", "")), (53, ("of the town", "", "", "")), (60, ("", "Bread", "33", ""))]
+_across = [(708, 1.0), (690 - 7, 1.0), (690 - 60, 1.0)]
+
+
+def _in_rules(lines, rules=_across):
+    return joined(lambda rows, cols, size: ruled_labels(rows, cols, rules, size), *lines)
+
+
+_scenes[1] = (8, ("Hall", "", "", ""))
+_scenes.insert(1, (10, ("", "Milk", "22", "")))
+_scenes[3] = (14, ("with garden", "", "", ""))
+_got = _in_rules(_scenes)
+check("labels in the middle of the rows between two rules go to the first of them",
+      _got == ([["Hall", "with garden", "Tea", "21"], ["Milk", "22"], ["Bread", "23"], ["Ward", "of the town", "Tea", "31"], ["Bread", "33"]],
+               {"Hall": 3, "with garden": 3, "Ward": 2, "of the town": 2}), _got)
+_plain_rows = (alone(_scenes), {})
+_got = _in_rules(_scenes, [(708, 1.0), (683, 0.5), (630, 1.0)])
+check("... not of rules over a part of the table", _got == _plain_rows, _got)
+_got = _in_rules(_scenes[:5])
+check("... nor when only one group is like this", _got == (alone(_scenes[:5]), {}), _got)
+_high = _scenes[:5] + [(40, ("Ward", "Tea", "31", "")), (60, ("", "Bread", "33", ""))]
+check("... or the label stands beside the first row", _in_rules(_high) == (alone(_high), {}), _in_rules(_high))
+_own = _scenes[:5] + [(40, ("Ward", "Tea", "31", "")), (60, ("Shed", "Bread", "33", ""))]
+check("... or each row has its own", _in_rules(_own) == (alone(_own), {}), _in_rules(_own))
+
+_items = [("Scene", 50, 700), ("Drink", 150, 700), ("Guests", 250, 700)]
+for _n, (_top_line, _label) in enumerate(((680, "Hall"), (640, "Ward"), (600, "Shed"))):
+    _items += [(text, x, _top_line - 10 * k) for k, name in enumerate(("Tea", "Milk", "Bread")) for text, x in ((name, 150), (f"{_n + 2}{k}", 250))]
+    _items += [(_label, 50, _top_line - 5), (f"no. {_n + 1}", 50, _top_line - 15)]
+_cells = build([piece(text, x, y) for text, x, y in _items], rules=[(695, 1.0), (647 + 2, 1.0), (607 + 2, 1.0)])
+_got = [(c["row"], c["row_span"], c["text"]) for c in _cells if c["role"] == "body" and c["col"] == 1]
+check("... in a whole table each label is one cell over its rows",
+      _got == [(2, 3, "Hall no. 1"), (5, 3, "Ward no. 2"), (8, 3, "Shed no. 3")], _got)
+
+# A table of one row whose rules go on below it
+from pdf_tables import is_box_text, rules_go_on  # noqa: E402
+from pdf_text import table_rows  # noqa: E402
+from table_grid import label_cells  # noqa: E402
+from sentences import Vocabulary  # noqa: E402
+_top_rows = [text_line("Hall Tea Milk", 50, 700, 8), text_line("Ward 1 2.1 2.5", 50, 688, 8)]
+_below = [text_line(f"Ward {k} {k}.1 {k}.5", 50, 640 - 12 * k, 8) for k in range(2, 6)]
+_one = [cell(1, 1, "Hall", role="header"), cell(1, 2, "Tea", role="header"), cell(2, 1, "Ward 1"), cell(2, 2, "2.1")]
+
+
+def _cut(below=570, x0=50, x1=134, cells=_one, lines=_top_rows + _below):
+    return rules_go_on(lines, _top_rows, 680, cells, [(50, 712, 134), (50, 698, 134), (x0, below, x1)])
+
+
+check("one row, and a rule of the table far below it with lines between: the table may be cut", _cut(), "")
+_near = _top_rows + [text_line("Ward 2 2.1 2.5", 50, 676, 8)]
+check("... not a rule that closes it, or near it", not _cut(679) and not _cut(650, lines=_near), (_cut(679), _cut(650, lines=_near)))
+check("... nor a rule with other ends", not _cut(x0=40, x1=300), "")
+check("... nor with nothing between", not _cut(lines=_top_rows), "")
+check("... nor when it has two rows", not _cut(cells=_one + [cell(3, 1, "Ward 2")]), "")
+_got = [table_rows([dict(kind="table", label="Table 1. Halls", page=1, caption="", cells=label_cells([dict(c) for c in _one]), cut=cut)], Vocabulary(["Halls"]))[0]["check"] for cut in (True, False)]
+check("... which table_check says", ["rows missing" in text for text in _got] == [True, False], _got)
+
+# The lines of a text box, not of a flow chart
+_got = [is_box_text(text_line(text, 50, 700, 10), 10) for text in (
+    "The guests came to the hall in the morning and had tea.", "GUESTS ASKED IN THE TOWN HALL AND THE LIBRARY (n = 24)",
+    "2001 2002 2003 2004 2005 the hall and tea 2006 2007 2008 2009 2010", "Hall Ward Shed Garden Library Museum Theatre of the Town")]
+check("running text in a box has words in small letters, labels and numbers have not", _got == [True, False, False, False], _got)
 
 # Tables turned sideways, headings set up the page, and tables that go on (December 2026)
 from pdf_layout import name_parts, turned_page  # noqa: E402

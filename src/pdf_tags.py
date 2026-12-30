@@ -40,6 +40,8 @@ def starts_note(text):
 # used for a captioned table when the tagged table holds TAG_COVER of its
 # letters, else the grid is rebuilt from positions (table_grid)
 TAG_COVER = 0.8
+TAGGED_TEXT = 0.98    # tags with less of the letters of the grid from positions leave cells out ...
+LEFT_OUT_CELLS = 2    # ... when the text of so many of its cells is in none of theirs
 TAG_OUT = 0.2    # a last line with less of its letters in the tagged table is a note
 
 
@@ -199,11 +201,12 @@ def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
     row is a header row when it is in THead, or (no THead) when it is
     the first row and all its cells are TH. grid: the cells rebuilt from
     positions. They are the better ones (None is returned) when the tags
-    put two cells of a row in the first column or leave out the headings
-    (untagged_head; not asked when the table may be a later part of one
-    (later): repeated headings are often not tagged and come from the
-    first part). They also show which headings stand over several columns
-    when the tags do not (spans_from_grid)."""
+    put two cells of a row in the first column, leave out cells
+    (_leaves_out) or leave out the headings (untagged_head). When the table
+    may be a later part of one (later), whose repeated headings are often
+    not tagged, only the headings come from the grid, if it has as many
+    columns (_with_head_of). They also show which headings stand over
+    several columns when the tags do not (spans_from_grid)."""
     table, end, inside_of = _tagged_table_of(lines, tables, mcid_of)
     if table is None or len({c["row"] for c in table}) < 2:
         return None
@@ -230,8 +233,12 @@ def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
             if 1 in (c["col_span"], span):
                 single.add(id(out[-1]))
     out = _tagged_notes(out, len(rows), [ln.text for ln in lines[end:]])
-    if grid and (not later and untagged_head(lines, inside_of, grid) or two_labels(out)):
+    bare = bool(grid) and untagged_head(lines, inside_of, grid)
+    if grid and (two_labels(out) or bare and (not later or _width(out) != _width(grid))
+                 or not bare and _leaves_out(out, grid)):
         return None     # the grid from the positions is the better one
+    if bare:
+        out, single = _with_head_of(out, grid), set()
     if grid:
         spans_from_grid(out, grid, single)
         places_from_grid(out, grid)
@@ -375,6 +382,31 @@ def two_labels(cells):
     """Whether a body row has two cells in the first column."""
     at = Counter(c["row"] for c in cells if c["col"] == 1 and c["role"] == "body" and c["text"].strip())
     return any(n > 1 for n in at.values())
+
+
+def _width(cells):
+    return max(c["col"] + c["col_span"] - 1 for c in cells)
+
+
+def _with_head_of(cells, grid):
+    """The tagged cells of a later part of a table under the headings of the
+    grid rebuilt from positions, which have no tag. The first tagged row,
+    taken for the headings then, is a row of the body."""
+    head = [dict(c, indent=0) for c in grid if c["role"] == "header"]
+    n = max(c["row"] + c["row_span"] - 1 for c in head)
+    return head + [dict(c, row=c["row"] + n, role="body" if c["role"] == "header" else c["role"]) for c in cells]
+
+
+def _leaves_out(cells, grid):
+    """Whether the tags leave out cells of the grid rebuilt from positions:
+    LEFT_OUT_CELLS of them or more whose text is in no tagged cell, and more
+    than 1 - TAGGED_TEXT of its letters and digits."""
+    def norm(text):
+        return re.sub(r"\W+", "", text).lower()
+    tagged, texts = ([norm(c["text"]) for c in some] for some in (cells, grid))
+    have = " ".join(tagged)
+    return (sum(map(len, tagged)) < TAGGED_TEXT * sum(map(len, texts))
+            and sum(text not in have for text in texts) >= LEFT_OUT_CELLS)
 
 
 def untagged_head(lines, inside, grid):

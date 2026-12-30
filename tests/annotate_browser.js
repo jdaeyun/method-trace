@@ -192,8 +192,10 @@ async function look(browser) {
   const strange = await page.evaluate(() => { try { return readXml("<article><body><p>Tea <constructor>and cups</constructor></p></body></article>").textContent; } catch (err) { return err.message; } });
   check("an XML element named like a part of JavaScript is only text", strange === "Tea and cups", strange);
 
-  // PDF.js does not come the first time
-  await page.route(/\/pdf\.min\.js$/, (route) => route.abort(), { times: 1 });
+  // PDF.js does not come the first time. The route stays: with { times: 1 } Playwright takes
+  // it away while the page already asks again, and then the second answer is left to chance
+  let asked = 0;
+  await page.route(/\/pdf\.min\.js$/, (route) => (asked++ ? route.continue() : route.abort()));
   const tries = await page.evaluate(async () => { library = null; const got = []; for (let k = 0; k < 2; k++) got.push(await pdfLibrary().then(() => "there", (err) => err.message)); return got; });
   check("PDF.js that did not come is asked for again", tries.join() === "PDF.js is not there,there", tries);
 

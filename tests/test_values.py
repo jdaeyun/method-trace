@@ -142,6 +142,9 @@ rows = extract_values([dict(page=3, part="results", section="Pooled", sentence="
                       [dict(table, check="no grid")], PROFILE)
 check("table row: says when the table is doubtful, a value of the text does not",
       [(r["source"], r["table_check"]) for r in rows] == [("text", "")] + [("table", "no grid")] * 3, rows)
+rows = extract_values([dict(page=3, part="results", section="Pooled", sentence="So I2 = 75%.")],
+                      [dict(table, level="ordinary")], PROFILE)
+check("table row: ... and how plain its layout is", [r["table_level"] for r in rows] == [""] + ["ordinary"] * 3, rows)
 
 XML = """<?xml version="1.0" encoding="UTF-8"?>
 <article><front><article-meta><title-group><article-title>A made-up meta-analysis</article-title></title-group></article-meta></front>
@@ -173,6 +176,8 @@ with tempfile.TemporaryDirectory() as tmp:
         rows = list(csv.DictReader(f))
     check("batch writes values.csv when the profile has values",
           len(rows) == 2 and rows[0]["paper_id"] == "made_up" and rows[0]["file_sha256"], rows)
+    check("the tables of XML papers have no check and no level",
+          {(r["source"], r["table_check"], r["table_level"]) for r in rows} == {("table", "", ""), ("text", "", "")}, rows)
     out2 = Path(tmp) / "out2"
     batch("thematic_synthesis", [path], out2, log=None)
     check("no values.csv without values in the profile", not (out2 / "values.csv").exists())

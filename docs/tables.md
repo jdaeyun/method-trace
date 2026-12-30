@@ -24,6 +24,21 @@ values.csv) says why a PDF table should be looked at by hand, such as
 wide spaces inside its cells (columns not separated?); it is empty for
 the others. It is a hint, not a guarantee: two thirds of the
 wrongly read tables have no mark ([pdf_vs_xml.md](pdf_vs_xml.md)).
+
+The column `table_level` (also in values.csv) sorts the PDF tables by how
+easy their layout is to read, to help you decide which to check first:
+
+| `table_level` | The table | What to do |
+|---|---|---|
+| `doubtful` | has a `table_check` | compare it with the PDF |
+| `ordinary` | is neither of the other two | compare the values that you use |
+| `clear` | has a plain layout: one or two header rows without results in them, a heading and a row label for each value, few empty cells | check a sample |
+
+Tables with a `clear` layout are read wrongly less often than the others, but
+some of them are wrong too, tables of text more often than tables of
+numbers. The level is about the layout only: a lost sign or a wrong character does not
+change it. It is empty for XML. A table in several parts has a level for each part.
+
 `run.py --tables CELLS.csv` does the same for one paper.
 
 `left`, `top`, `right` and `bottom` say where the table stands on its page:

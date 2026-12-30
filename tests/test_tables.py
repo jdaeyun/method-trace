@@ -1246,10 +1246,44 @@ with tempfile.TemporaryDirectory() as tmp:
               tables_too=True, log=None)
     read = lambda name: list(csv.DictReader(open(Path(tmp) / "out" / name, encoding="utf-8-sig")))  # noqa: E731
     marks = {r["paper_id"]: r["table_check"] for r in read("tables.csv")}
+    levels = {r["paper_id"]: r["table_level"] for r in read("tables.csv")}
     counts = {r["paper_id"]: (r["reading_tables"], r["reading_tables_doubtful"]) for r in read("papers.csv")}
 check("doubts: tables.csv says why, papers.csv counts the tables",
       marks == {"lone": "no grid (fewer than two rows or columns)", "sound": ""}
       and counts == {"lone": ("1", "1"), "sound": ("1", "0")}, (marks, counts))
+check("level: tables.csv has it for each table", levels == {"lone": "doubtful", "sound": "clear"}, levels)
+
+# How plain the layout of a table is (table_level, December 2026)
+from table_grid import label_cells, table_level  # noqa: E402
+
+
+def level(rows, head=1, check_text="", **more):
+    """table_level of cells_of(rows), with their headings and labels."""
+    cells = [dict(dict(col_span=1, row_span=1), **c) for c in cells_of(rows, head=head)]
+    return table_level([dict(c, **more.get(f"r{c['row']}c{c['col']}", {})) for c in label_cells(cells)], check_text)
+
+
+check("level: a plain table is clear", level(SOUND) == "clear", level(SOUND))
+check("... with a check it is doubtful, however plain", level(SOUND, check_text="no grid") == "doubtful")
+_head = [["Item", "Day", None], [None, "First", "Last"], [None, "am", "pm"]]
+_got = [level(_head[:n] + SOUND[1:], head=n) for n in (2, 3)]
+check("level: two header rows are clear, three are ordinary", _got == ["clear", "ordinary"], _got)
+_got = [level([["Item", *texts]] + SOUND[1:]) for texts in (("4.2", "Men"), ("12 (30)", "Men"), ("7 \u00b1 2", "Men"),
+                                                            ("2019", "2020"), ("Women (n = 45)", "Men (n = 48)"))]
+check("level: a result among the headings is not clear; years and group sizes are headings",
+      _got == ["ordinary"] * 3 + ["clear"] * 2, _got)
+_got = [level(SOUND, r3c2=dict(header="")), level(SOUND, r3c2=dict(row_label="")),
+        level(SOUND, r3c2=dict(header="", text="None of them"))]
+check("level: a value without a heading or a row label is not clear, a text without one is",
+      _got == ["ordinary", "ordinary", "clear"], _got)
+_got = [level(SOUND[:1] + [[a, b, None] for a, b, _ in SOUND[1:1 + n]] + SOUND[1 + n:]) for n in (3, 4)]
+check("level: 15 of 18 places of the body filled are clear, 14 are not", _got == ["clear", "ordinary"], _got)
+_got = level([SOUND[0]] + [row for k in range(1, 7) for row in ([f"Ward {k}", None, None], SOUND[k])])
+check("... a row with a label alone names the rows under it: no empty places", _got == "clear", _got)
+_got = [level(SOUND[1:], head=0), level([[a, "Yes"] for a, _, _ in SOUND[1:]], head=0),
+        level([[a, None, None] for a, _, _ in SOUND]), table_level([])]
+check("level: no header (over values or texts), or nothing beside the labels, is not clear",
+      _got == ["ordinary"] * 4, _got)
 
 # Cells over several lines: rows by rules, by two line distances, by what the values say (December 2026)
 def lined(*lines, rules=(696,), cols=(50, 150, 250), step=10):

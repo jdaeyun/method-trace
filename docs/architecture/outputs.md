@@ -152,12 +152,30 @@ the corpus scripts write store such text as text, not as a formula.
   often as others. Tried and left out: columns without a heading or with
   the same heading, rows without a label, long headings, two numbers in
   one cell (right too often).
+  table_level in tables.csv and values.csv (`table_grid.table_level`; for
+  each part of a table; empty for XML) is "doubtful" for a table with a
+  `table_check`; "clear" for one with a plain layout: one or two header rows
+  (`CLEAR_HEADER`), no result among the headings (`RESULT`: a value with a
+  decimal, or a number with another one in brackets or after a plus-minus
+  sign), a heading and a row label for each value (`is_value`) outside the
+  first column, and a text in 80% (`CLEAR_FILLED`) of the places of the body
+  rows that have more than a label; "ordinary" for the rest. The idea: tables
+  that are read rightly are alike, those read wrongly are wrong in many ways,
+  so it is easier to say which tables are plain than which are wrong. The share of
+  wrong tables rises from clear to ordinary to doubtful, for tables of numbers and of
+  text, also on papers that the rule was not made with. Tried and
+  left out as conditions (hardly fewer wrong tables, many fewer clear ones): the
+  table lies on one page, no nearly empty column, one kind of values in each
+  column, no heading twice. Tried and left out for finding more wrong
+  tables: a weighted score of 15 signs (no better than `table_check`), and
+  reading each table again with other limits and marking those that change
+  (most of them were right, and it takes several times as long).
   `--tables` (for later profiles
   that read values from tables, e.g. I² in a meta-analysis or the
   protocol table of a target trial emulation) writes tables.csv: one
   row per cell (run.TABLE_COLUMNS: table label, page, row, col, spans,
   role header / body / note, column heading, row group, row label, text, caption,
-  file_sha256, tool_version, table_check, and left, top, right, bottom: the
+  file_sha256, tool_version, table_check, table_level, and left, top, right, bottom: the
   box of the whole table on its page, empty for XML). Nothing is judged or counted; matching
   and hits are unchanged (checked: every hits file identical on the
   818 check-set papers). `run.py --tables FILE` for one paper.

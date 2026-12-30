@@ -11,8 +11,12 @@ versions.
   and their definitions. Every answer is written at once to a CSV file, which `compare` reads like a
   workbook. It takes papers, or draws them from a batch run as `workbook` does. The page has nothing
   of what the tool found. It can look for words in a PDF. `--html` writes the page to one file, for a
-  person without Python, who sends back a CSV.
+  person without Python, who sends back a CSV; `--task` writes a task file for the same page on the
+  web site.
   The workbook stays. (December 2026)
+- The project has a web site, https://jdaeyun.github.io/method-trace/: the README and the pages of
+  docs/ about the latest release, the annotation page and the viewer. The texts stay in docs/.
+  (December 2026)
 - `compare` with a CSV file needs no openpyxl. `annotation_guide` of an items file can have
   `outside_methods: true`: ask whether an item is reported only outside the scope. (December 2026)
 - docs/pdf_tools.md compares PyMuPDF4LLM 2.3 too, on the same 200 papers and with the same

@@ -116,7 +116,7 @@ It is for judging; to look at the tool's results use the
 | `--annotator NAME` | written beside each answer. For a second person use another file |
 | `--folder FOLDER` | look here for papers that have moved since the start |
 | `--no-browser`, `--port N` | only print the address; use this port |
-| `--html PAGE.html` | a page for someone without Python ([below](#someone-without-python)) |
+| `--html PAGE.html`, `--task TASK.json` | a page for someone without Python ([below](#someone-without-python)) |
 
 The page comes from a small server that answers only your own computer, at the address
 it prints. The papers stay where they are, and the page can send nothing elsewhere. If another program
@@ -145,6 +145,13 @@ answers to the same item it keeps the newer. The folder has to be chosen again e
 person judge the same papers, write a page from it again (`methodtrace annotate
 annotation_data/sample.csv --html judge2.html`). A page never has the answers of the file it is made from,
 so the two do not see each other's.
+
+**The page on the web site.** Mail programs often stop HTML files. Then write a task file with
+`--task judge.json` (with or without `--html`) and send it with the address
+<https://jdaeyun.github.io/method-trace/annotate/>. The person opens the task file there; the rest is the same.
+The task file has the list of the papers and the items. The page sends nothing: the task, the papers and the
+answers stay on that computer. The site has the page of the latest release, so make the task with that release;
+a task made by a newer version may be refused.
 
 ## From the workbook to reference values
 

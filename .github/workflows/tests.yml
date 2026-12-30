@@ -148,6 +148,20 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
 
+  # the web site can be built from the texts (pages.yml publishes it)
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt -r website/requirements.txt
+      - run: npm install --no-save --no-package-lock --ignore-scripts katex@0.19.5
+      - run: python tests/test_website.py
+
   # CITATION.cff is valid (Zenodo reads it for each release)
   citation:
     runs-on: ubuntu-latest

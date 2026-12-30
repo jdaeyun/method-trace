@@ -1,0 +1,72 @@
+# Builds the web site (website/build.py) and puts it on GitHub Pages.
+# - After a release is published (publish.yml ended well), from the tag of the
+#   latest release, so that the pages are about the version people install.
+# - By hand (Actions > pages > Run workflow): the latest release again, or
+#   another tag or branch.
+# It runs on the main branch, which the environment github-pages allows; the
+# tag is only what is built. Settings > Pages > Source must be "GitHub Actions".
+name: pages
+
+on:
+  workflow_run:
+    workflows: [publish]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: tag or branch to build (empty - the latest release)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+
+jobs:
+  build:
+    # a manual run of publish.yml (TestPyPI) is not a release
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'release')
+    runs-on: ubuntu-latest
+    steps:
+      - name: what to build
+        id: what
+        # values from the event go in through env, not into the script text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.ref }}
+        run: |
+          ref="${ASKED:-$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)}"
+          case "$ref" in
+            *[!A-Za-z0-9._/-]*|-*|"") echo "not a tag or branch: $ref" >&2; exit 1 ;;
+          esac
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.what.outputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt -r website/requirements.txt
+      - run: npm install --no-save --no-package-lock --ignore-scripts katex@0.19.5
+      - run: python website/build.py site-out --ref "$REF"
+        env:
+          REF: ${{ steps.what.outputs.ref }}
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site-out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

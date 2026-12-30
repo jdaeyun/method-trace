@@ -299,7 +299,7 @@ with tempfile.TemporaryDirectory() as tmp:
           == [("cup", "xml", "cup.xml", 10), ("tea", "pdf", "tea.pdf", len((tmp / "tea.pdf").read_bytes()))], inside["papers"])
     check("no answers, nobody's name and no comments", inside["records"] == {} and inside["annotator"] == ""
           and "cup fund" not in page and book.read_bytes() == before)
-    check("only these parts", set(inside) == set(data) | {"page_id", "columns", "items_file"} and all(
+    check("only these parts", set(inside) == set(data) | {"schema_version", "page_id", "columns", "items_file"} and all(
         set(p) == {"id", "type", "file", "file_sha256", "file_size"} for p in inside["papers"]), sorted(inside))
     check("nothing about the folders of this computer", str(tmp) not in page and "../papers" not in page)
     policy = page.split('http-equiv="Content-Security-Policy" content="', 1)[1].split('"', 1)[0]
@@ -310,6 +310,16 @@ with tempfile.TemporaryDirectory() as tmp:
     run(annotate.main, book, "--html", tmp / "second.html")
     check("each page keeps its answers under a name of its own",
           inside["page_id"] not in (tmp / "second.html").read_text(encoding="utf-8"))
+    out, stop = run(annotate.main, book, "--task", tmp / "ask.json", "--html", tmp / "both.html")
+    alone = json.loads((tmp / "ask.json").read_text(encoding="utf-8"))
+    check("a task file has what the page has in it", stop is None and set(alone) == set(inside) and alone["records"] == {}
+          and [{**alone, "page_id": "", "name": ""}] == [{**inside, "page_id": "", "name": ""}], sorted(alone))
+    check("the page and the task written together are the same task", alone["page_id"] in (tmp / "both.html").read_text(encoding="utf-8"))
+    out, stop = run(annotate.main, book, "--task", tmp / "ask.csv")
+    check("--task must be a JSON file", stop == "2" and "must be a .json" in out, out)
+    empty = annotate.one_page(None)
+    check("the page for the web site has no task", 'id="embedded-data" type="application/json">null</script>' in empty
+          and "tea.pdf" not in empty and policy in empty)
     out, stop = run(annotate.main, book, "--html", tmp / "page.csv")
     check("--html must be an HTML file", stop == "2" and "must be an .html" in out, out)
     out, stop = run(annotate.main, book, "--html", tmp / "page.html", "--annotator", "AB")

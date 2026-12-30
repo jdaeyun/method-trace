@@ -5,6 +5,7 @@ Usage:
     python annotation/annotate.py RECORDS.csv --from-batch RESULTS --sample N [--strata COLUMN ...]
     python annotation/annotate.py RECORDS.csv                 (go on with a file started before)
     python annotation/annotate.py RECORDS.csv [...] --html PAGE.html   (a page for someone without Python)
+    python annotation/annotate.py RECORDS.csv [...] --task TASK.json   (the same for the page on the web site)
 
 The page shows a paper and, beside it, the items with their definitions.
 Each answer is written to RECORDS.csv at once (records.py): one row per
@@ -23,7 +24,9 @@ Python: they open it, choose the folder with their copies of the papers
 and send back the CSV that the page saves. That CSV is the same kind of file
 as RECORDS.csv. The page holds no paper, and none of the answers that
 RECORDS.csv has, so that several people can judge the same papers without
-seeing each other's answers.
+seeing each other's answers. --task writes only what is in such a page: the
+project's web site has the page without a task (website/build.py), and a person
+opens the task there. Nothing of it is sent to the site.
 
 Else it is a small web server of the Python standard library that answers only
 this computer (127.0.0.1), only for the address it prints, which has a
@@ -76,6 +79,7 @@ POLICY = ("default-src 'none'; script-src 'self'; worker-src 'self'; style-src '
 # the same for the page as one file
 FILE_POLICY = ("default-src 'none'; script-src blob: 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; "
                "img-src data: blob:; font-src data: blob:; connect-src blob:; base-uri 'none'; form-action 'none'")
+TASK_VERSION = 1                # raised when an older page cannot use a task
 MOST = 1_000_000                # bytes of one request to save
 
 
@@ -85,21 +89,28 @@ def load_items(path):
     return [i for i in spec["items"] if i.get("status") != "retired"], spec
 
 
-def write_page(annotation, path):
-    """The page as one file, with the list of papers and the items in it."""
-    if __package__:
-        from ..export_json import VIEWER_LIBRARY, json_script
-    else:
-        from export_json import VIEWER_LIBRARY, json_script
-    data = dict(annotation.data(), records={}, annotator="", page_id=secrets.token_hex(8),
-                columns=CSV_COLUMNS, items_file=annotation.records.rows[0]["items_file"])
-    data["name"] = Path(path).stem + ".csv"
+def task(annotation, name):
+    """What a page without the server needs: the papers and the items, with
+    no answers. name: of the CSV to send back."""
+    data = dict(annotation.data(), schema_version=TASK_VERSION, name=name, records={}, annotator="",
+                page_id=secrets.token_hex(8), columns=CSV_COLUMNS,
+                items_file=annotation.records.rows[0]["items_file"])
     names = {r["paper_id"]: r for r in annotation.records.rows}
     # only the name of a file: its folder is the business of this computer
     data["papers"] = [{"id": pid, "file": Path(names[pid]["file"]).name, "file_sha256": sha256,
                        "file_size": path.stat().st_size if path else None,
                        "type": "pdf" if names[pid]["file"].lower().endswith(".pdf") else "xml"}
                       for pid, path, sha256 in annotation.papers]
+    return data
+
+
+def one_page(data):
+    """The page as one file with this task in it. None: a page that asks
+    for a task file."""
+    if __package__:
+        from ..export_json import VIEWER_LIBRARY, json_script
+    else:
+        from export_json import VIEWER_LIBRARY, json_script
     page = (VIEWER / "annotate.html").read_text(encoding="utf-8")
     code = (VIEWER / "annotate.js").read_text(encoding="utf-8")
     script, meta = '<script src="annotate.js"></script>', '<meta charset="utf-8">'
@@ -111,9 +122,7 @@ def write_page(annotation, path):
     blocks = json_script("embedded-data", data) + "".join(
         json_script(name, (VIEWER / "pdfjs" / name).read_text(encoding="utf-8")) for name in VIEWER_LIBRARY)
     page = page.replace(script, f"{blocks}<script>\n{code}</script>")
-    page = page.replace(meta, f'{meta}\n<meta http-equiv="Content-Security-Policy" content="{FILE_POLICY}">')
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(page, encoding="utf-8")
+    return page.replace(meta, f'{meta}\n<meta http-equiv="Content-Security-Policy" content="{FILE_POLICY}">')
 
 
 def file_sha256(path):
@@ -383,6 +392,9 @@ def main(argv=None):
     ap.add_argument("--html", metavar="PAGE.html",
                     help="write the page to this file instead, for a person without Python. It has the list of "
                          "papers and the items, not the papers and no answers")
+    ap.add_argument("--task", metavar="TASK.json",
+                    help="write the list of papers and the items to this file instead, for the page on the web "
+                         "site of MethodTrace")
     ap.add_argument("--port", type=int, default=0, help="port of the page (default: a free one)")
     ap.add_argument("--no-browser", action="store_true", help="only print the address of the page")
     sampling_options(ap)
@@ -393,8 +405,10 @@ def main(argv=None):
         ap.error(f"--folder: no such folder: {args.folder}")
     if args.html and not args.html.lower().endswith((".html", ".htm")):
         ap.error(f"--html must be an .html file, not {args.html!r}")
-    if args.html and args.annotator:
-        ap.error("--annotator does not go with --html: the person writes their name on the page")
+    if args.task and not args.task.lower().endswith(".json"):
+        ap.error(f"--task must be a .json file, not {args.task!r}")
+    if (args.html or args.task) and args.annotator:
+        ap.error("--annotator does not go with --html and --task: the person writes their name on the page")
     check_sampling_options(ap, args)
     exists = Path(args.records).exists()
     if exists and (args.papers or args.from_batch):
@@ -403,10 +417,15 @@ def main(argv=None):
     if not exists and not (args.papers or args.from_batch):
         ap.error(f"{args.records} does not exist: give the papers, or --from-batch RESULTS --sample N")
     annotation = go_on(args) if exists else start(args)
-    if args.html:
-        write_page(annotation, args.html)
+    if args.html or args.task:
+        data = task(annotation, Path(args.html or args.task).stem + ".csv")
+        for path, text in ((args.html, one_page(data) if args.html else None),
+                           (args.task, json.dumps(data, ensure_ascii=False, indent=1))):
+            if path:
+                Path(path).parent.mkdir(parents=True, exist_ok=True)
+                Path(path).write_text(text, encoding="utf-8")
         answers = sum(bool(r["reported"]) for r in annotation.records.rows)
-        print(f"Wrote {args.html}: {len(annotation.papers)} papers, {len(annotation.items)} items. The person who "
+        print(f"Wrote {' and '.join(p for p in (args.html, args.task) if p)}: {len(annotation.papers)} papers, {len(annotation.items)} items. The person who "
               "judges needs this file and the papers. The CSV they send back goes to compare in place of "
               f"{args.records}." + (f" The {answers} answers in {args.records} are not in it." if answers else ""))
         return

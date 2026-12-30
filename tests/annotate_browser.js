@@ -7,7 +7,7 @@
 // hold in every browser.
 "use strict";
 const { execFileSync, spawn } = require("child_process");
-const fs = require("fs"), os = require("os"), path = require("path");
+const fs = require("fs"), http = require("http"), os = require("os"), path = require("path");
 const { pathToFileURL } = require("url");
 const playwright = require("playwright");
 
@@ -51,7 +51,7 @@ make_layout_pdf(sys.argv[2], [[("text", 72, 700, 12, "The first page.")], [("tex
     path.join(ROOT, "tests"), path.join(DIR, "files", "papers", "words.pdf")]);
   const browser = await playwright[BROWSER].launch();
   console.log(BROWSER, browser.version());
-  try { await look(browser); await alone(browser); } finally { await browser.close(); if (running()) await stop(); }
+  try { await look(browser); await alone(browser); await onSite(browser); } finally { await browser.close(); if (running()) await stop(); }
 }
 
 async function look(browser) {
@@ -305,6 +305,55 @@ async function alone(browser) {
   execFileSync(PYTHON, [cli, "annotate", back, "--folder", path.join(DIR, "files", "papers"), "--html", path.join(DIR, "again.html")]);
   check("one file: nothing was asked for on the network", sent.length === 0, sent);
   check("one file: no errors on the page", errors.length === 0, errors);
+}
+
+// the page on the web site: it has no task until a person opens one
+async function onSite(browser) {
+  const cli = path.join(ROOT, "src", "cli.py"), task = path.join(DIR, "judge.json");
+  execFileSync(PYTHON, [cli, "annotate", RECORDS, "--task", task]);
+  const empty = execFileSync(PYTHON, ["-c", "import sys; sys.path[:0] = sys.argv[1:]; sys.stdout.reconfigure(encoding='utf-8'); import annotate; print(annotate.one_page(None))",
+    path.join(ROOT, "annotation")], { encoding: "utf8", maxBuffer: 1e8 });
+  const site = http.createServer((q, r) => { r.setHeader("Content-Type", "text/html; charset=utf-8"); r.end(q.url === "/annotate/" ? empty : ""); });
+  await new Promise((ready) => site.listen(0, "127.0.0.1", ready));
+  const url = `http://127.0.0.1:${site.address().port}/annotate/`, sent = [], errors = [];
+  const context = await browser.newContext({ viewport: { width: 1400, height: 800 }, acceptDownloads: true });
+  context.setDefaultTimeout(10000);
+  const page = await context.newPage();
+  page.on("request", (r) => { if (!/^(blob|data):/.test(r.url())) sent.push(r.url()); });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForSelector("#task", { state: "attached" });
+  check("web site: it asks for the task file", /Open the task file/.test(await page.textContent("#items")) && await page.locator("[data-task]").count() === 0, await page.textContent("#items"));
+  const wrong = async (name, change) => {
+    const data = JSON.parse(fs.readFileSync(task, "utf8"));
+    await page.setInputFiles("#task", { name, mimeType: "application/json", buffer: Buffer.from(change ? JSON.stringify(change(data)) : "{") });
+    await page.waitForFunction((n) => document.querySelector("#items .warn").textContent.startsWith(n), name);
+    return page.textContent("#items .warn");
+  };
+  check("web site: another file is refused", /not a task file/.test(await wrong("a.json")) && /not a task file/.test(await wrong("b.json", (d) => ({ ...d, format: "methodtrace-review" }))));
+  check("web site: a task of a newer release is refused", /newer MethodTrace/.test(await wrong("c.json", (d) => ({ ...d, schema_version: 99 }))));
+  check("web site: a task without its papers is refused", /not complete/.test(await wrong("d.json", (d) => ({ ...d, papers: [] }))));
+  await page.setInputFiles("#task", task);
+  await page.waitForSelector(".item");
+  await page.setInputFiles("#folder", path.join(DIR, "files", "papers"));
+  await page.click('#papers button:has-text("one")');
+  await page.waitForSelector(".page canvas");
+  await page.fill("#who", "EF");
+  await page.click('.item[data-item="coi"] [data-answer="yes"]');
+  await page.waitForFunction(() => /1 new/.test(document.getElementById("saved").textContent));
+
+  await page.goto(url);
+  await page.click('[data-task]:has-text("judge.json")');
+  await page.waitForSelector(".item");
+  await page.click('#papers button:has-text("one")');
+  check("web site: next time it goes on with the task", await page.locator('[data-answer][aria-pressed="true"]').count() === 1 && await page.inputValue("#who") === "EF");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.click("#write")]);
+  await file.saveAs(path.join(DIR, "site.csv"));
+  check("web site: the CSV has the answer", file.suggestedFilename() === "judge_EF.csv" && saved(path.join(DIR, "site.csv"))["one coi"].reported === "yes", file.suggestedFilename());
+  check("web site: it asked for nothing but itself", sent.every((s) => s === url || s.endsWith("/favicon.ico")), sent);
+  check("web site: no errors on the page", errors.length === 0, errors);
+  await context.close();
+  site.close();
 }
 
 process.exitCode = 1;       // unless it comes to its end: a promise nobody keeps would end it without a word

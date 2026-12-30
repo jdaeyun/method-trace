@@ -61,10 +61,10 @@ Percentages with 95% intervals:
 | headings_right_all | 81.7 (79.4 to 83.8) | 88.2 (85.4 to 90.4) | 82.1 (80.2 to 83.9) | 81.7 (78.5 to 84.4) | - |
 | tables_found | 95.8 (91.2 to 98.1) | 66.6 (58.4 to 73.8) | 97.8 (95.6 to 98.9) | 97.9 (95.4 to 99.1) | 0.0 (0.0 to 3.3) |
 | tables_right | 93.9 (90.0 to 96.3) | 95.0 (90.7 to 97.3) | 92.8 (88.7 to 95.5) | 93.1 (89.4 to 95.7) | - |
-| cells_found | 95.6 (93.2 to 97.2) | 47.3 (39.3 to 55.4) | 84.8 (77.1 to 90.2) | 90.2 (86.4 to 93.0) | 0.0 (0.0 to 3.3) |
+| cells_found | 95.7 (93.2 to 97.2) | 47.3 (39.3 to 55.4) | 84.8 (77.1 to 90.2) | 90.2 (86.4 to 93.0) | 0.0 (0.0 to 3.3) |
 | cells_found_signs | 95.5 (93.1 to 97.1) | 47.1 (39.1 to 55.2) | 84.1 (76.3 to 89.7) | 88.9 (84.6 to 92.2) | 0.0 (0.0 to 3.3) |
 | cells_right | 92.9 (89.1 to 95.4) | 79.9 (74.8 to 84.2) | 87.4 (81.1 to 91.8) | 85.3 (80.9 to 88.9) | - |
-| cells_placed | 82.1 (74.8 to 87.7) | - | 65.3 (55.6 to 73.9) | - | - |
+| cells_placed | 82.2 (74.9 to 87.7) | - | 65.3 (55.6 to 73.9) | - | - |
 | grid_right | 80.9 (74.7 to 85.9) | 30.9 (24.4 to 38.3) | 73.5 (67.0 to 79.1) | 70.9 (64.7 to 76.4) | 0.0 (0.0 to 3.3) |
 
 Difference from MethodTrace on the same papers, in points:
@@ -79,10 +79,10 @@ Difference from MethodTrace on the same papers, in points:
 | headings_right_all | +6.4 (+4.9 to +8.0) | +0.4 (-1.7 to +2.5) | -0.1 (-2.8 to +2.7) | - |
 | tables_found | -29.3 (-37.6 to -20.9) | +1.9 (-1.8 to +5.7) | +2.1 (-1.4 to +5.6) | -95.8 (-99.1 to -92.6) |
 | tables_right | +1.1 (-2.5 to +4.7) | -1.1 (-4.3 to +2.2) | -0.7 (-3.5 to +2.1) | - |
-| cells_found | -48.3 (-56.9 to -39.8) | -10.8 (-17.5 to -4.2) | -5.5 (-8.5 to -2.4) | -95.6 (-97.6 to -93.7) |
-| cells_found_signs | -48.4 (-57.0 to -39.9) | -11.4 (-18.1 to -4.7) | -6.5 (-10.0 to -3.0) | -95.5 (-97.5 to -93.5) |
-| cells_right | -13.0 (-17.9 to -8.0) | -5.5 (-10.0 to -1.0) | -7.5 (-10.5 to -4.6) | - |
-| cells_placed | - | -16.8 (-24.9 to -8.8) | - | - |
+| cells_found | -48.4 (-56.9 to -39.8) | -10.8 (-17.5 to -4.2) | -5.5 (-8.5 to -2.4) | -95.7 (-97.6 to -93.7) |
+| cells_found_signs | -48.5 (-57.0 to -39.9) | -11.4 (-18.2 to -4.7) | -6.6 (-10.1 to -3.1) | -95.5 (-97.5 to -93.5) |
+| cells_right | -13.0 (-17.9 to -8.1) | -5.5 (-10.1 to -1.0) | -7.6 (-10.5 to -4.6) | - |
+| cells_placed | - | -16.9 (-24.9 to -8.9) | - | - |
 | grid_right | -50.0 (-57.4 to -42.6) | -7.4 (-14.1 to -0.8) | -10.0 (-16.2 to -3.7) | -80.9 (-86.5 to -75.3) |
 
 "Plain text" is what pypdfium2 gives for each page, in the order of the
@@ -128,10 +128,10 @@ numbers for MethodTrace are not the same there.
 **Tables printed sideways.** This was looked at after the results were
 seen. 36 of the 447 tables, in 14
 papers, are printed sideways. There Docling found 72% of the cells, PyMuPDF4LLM 82% and
-MethodTrace 94%. In the other 411 tables the grid was right in 77% of
+MethodTrace 95%. In the other 411 tables the grid was right in 77% of
 the tables for Docling and in 81% for MethodTrace (difference -4.0 points,
 -10.8 to 2.7), and 88% and 96% of the cells were found (difference -8.0,
--15.6 to -0.3). So for upright tables the grids of these two are about equally good, as far
+-15.7 to -0.3). So for upright tables the grids of these two are about equally good, as far
 as 200 papers can tell. PyMuPDF4LLM kept the grid of 75% of the upright tables
 (difference from MethodTrace -6.5, -12.8 to -0.2) and found 92% of their cells
 (-3.9, -7.0 to -0.8).
@@ -141,7 +141,7 @@ as 200 papers can tell. PyMuPDF4LLM kept the grid of 75% of the upright tables
 Seconds per paper on the same computer (Intel Xeon 2.10 GHz, 4 cores, no
 GPU), one paper after another with nothing else running, on 20 of the
 papers (two per year, 13 pages on average). MethodTrace was timed with
-release 0.3.0; 0.6.0 takes about as long as the releases between
+release 0.3.0; 0.7.0 takes about as long as the releases between
 ([pdf_vs_xml.md](pdf_vs_xml.md#speed)):
 
 | tool | cores | median | mean |
@@ -162,10 +162,10 @@ faster; that was not measured.
   [pdf_vs_xml.md](pdf_vs_xml.md), 20 per year from 2016 to 2025, drawn at
   random before any other tool had read them
   ([papers.txt](pdf_tools/papers.txt)). No rule of MethodTrace was
-  written on them, but the new rules of 0.4.0, 0.5.0 and 0.6.0 came after the
+  written on them, but the new rules since 0.4.0 came after the
   results of the release before on them were known: 0.3.0 had found fewer
   cells (92%), and the grid of fewer tables was right (68%, Docling 73%).
-- MethodTrace 0.6.0 (pypdfium2 5.16.1),
+- MethodTrace 0.7.0 (pypdfium2 5.16.1),
   GROBID 0.9.1 (official image with
   the CRF models, `processFulltextDocument`, no lookup of references
   online), Docling 2.159.2 (default layout and table models, OCR off, CPU),

@@ -173,7 +173,10 @@ async function look(browser) {
     const number = [...document.querySelectorAll("#papers button")].findIndex((b) => b.textContent.startsWith("one"));
     for (let k = 0; k < 6; k++) {
       showPaper(number);
-      while (!shown.pages.length) await new Promise((ready) => setTimeout(ready, 1));
+      for (let n = 0; !shown.pages.length; n++) {
+        if (n > 2000) throw new Error(`the paper is not opened: ${document.getElementById("status").textContent}`);
+        await new Promise((ready) => setTimeout(ready, 1));
+      }
       const page = shown.pages[0].page;       // the reading ends as it does when the PDF is closed under it
       page.getTextContent = () => new Promise((_, failed) => setTimeout(() => failed(new Error("Transport destroyed")), 5));
       layText(Object.assign(shown.pages[0], { laid: null, content: null }));
@@ -189,8 +192,10 @@ async function look(browser) {
   const strange = await page.evaluate(() => { try { return readXml("<article><body><p>Tea <constructor>and cups</constructor></p></body></article>").textContent; } catch (err) { return err.message; } });
   check("an XML element named like a part of JavaScript is only text", strange === "Tea and cups", strange);
 
-  // PDF.js does not come the first time
-  await page.route(/\/pdf\.min\.js$/, (route) => route.abort(), { times: 1 });
+  // PDF.js does not come the first time. The route stays: with { times: 1 } Playwright takes
+  // it away while the page already asks again, and then the second answer is left to chance
+  let asked = 0;
+  await page.route(/\/pdf\.min\.js$/, (route) => (asked++ ? route.continue() : route.abort()));
   const tries = await page.evaluate(async () => { library = null; const got = []; for (let k = 0; k < 2; k++) got.push(await pdfLibrary().then(() => "there", (err) => err.message)); return got; });
   check("PDF.js that did not come is asked for again", tries.join() === "PDF.js is not there,there", tries);
 
@@ -666,6 +671,12 @@ for name, said in json.loads(sys.argv[5]).items():
   await context.close();
 }
 
+// something that never ends would hold the job for hours without a word on where
+setTimeout(() => {
+  console.log("NG  stopped: not at its end after 5 minutes; the last check that ended is above");
+  if (running()) server.kill();
+  process.exit(1);
+}, 5 * 60000).unref();
 process.exitCode = 1;       // unless it comes to its end: a promise nobody keeps would end it without a word
 main().catch((err) => { console.log("NG  stopped: " + err.message); failed++; }).finally(() => {
   if (running()) server.kill();

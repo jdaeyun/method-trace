@@ -208,6 +208,11 @@ async function look(browser) {
   check("no errors on the page", errors.length === 0, errors);
 }
 
+// something that never ends would hold the job for hours without a word on where
+setTimeout(() => {
+  console.log("NG  stopped: not at its end after 5 minutes; the last check that ended is above");
+  process.exit(1);
+}, 5 * 60000).unref();
 main().catch((err) => { console.log("NG  stopped: " + err.message); failed++; }).finally(() => {
   fs.rmSync(DIR, { recursive: true, force: true });
   console.log(`${passed}/${passed + failed} passed`);

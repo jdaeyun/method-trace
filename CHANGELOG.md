@@ -7,6 +7,34 @@ versions.
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-30
+
+The largest changes since 0.6.0, with what to change in your own work:
+
+- Papers can be judged in the browser, with the paper beside the items
+  (`methodtrace annotate`), also by people without Python. The Excel workbook
+  stays.
+- `methodtrace agree` gives the agreement between two or more people who judged
+  the same papers, and collects their final answers.
+- `methodtrace map --eligible` gives rates among the eligible papers only, and
+  corrects for the errors of the filter that chose them. `rates_ppi.csv` has two
+  more columns.
+- The viewer shows the evidence, and the tables as they were read, beside the
+  marked pages of your own PDFs. `tables.csv` has four more columns at the end,
+  and the JSON of `export` has `schema_version` 4 (`file` is the name without
+  the folder). Scripts that read these need a look.
+- PDF tables full of text keep their rows better, so the rows of `tables.csv`
+  can differ from 0.6.0. Read the papers of one study with one version.
+- The project has a web site, https://jdaeyun.github.io/method-trace/, and the
+  README is short: the details are on pages for each task.
+- The rules of the bundled profiles are the same.
+
+How this release reads PDFs next to 0.6.0 is in
+[docs/pdf_vs_xml.md](docs/pdf_vs_xml.md). Accuracy of the judgements on new
+papers has not been measured yet.
+
+All changes:
+
 - New command `methodtrace annotate`: judge papers in the browser, with the paper beside the items
   and their definitions. Every answer is written at once to a CSV file, which `compare` reads like a
   workbook. It takes papers, or draws them from a batch run as `workbook` does. The page has nothing
@@ -77,6 +105,8 @@ versions.
   the JSON each paper has `tables` (empty without the option). tables.csv
   has four new columns at the end, `left`, `top`, `right` and `bottom`: the
   place of the table on its page. (December 2026)
+- docs/pdf_vs_xml.md and docs/pdf_tools.md give the results of this release on the same
+  papers. The text of all of them is read as by 0.6.0; the rows of a few tables are better. (December 2026)
 
 ## 0.6.0 - 2026-12-29
 

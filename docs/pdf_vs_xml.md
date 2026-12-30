@@ -5,7 +5,7 @@ access subset come in both formats, so the PDF reader's output can be
 compared with the XML reader's output on the same papers: the XML is
 tagged by the publisher, so it stands in for the answer. This page gives
 the results on a random sample of 2600 papers that were not used to write
-the rules, read with release 0.6.0. The same papers were read with
+the rules, read with release 0.7.0. The same papers were read with
 the releases before; what changed is [below](#compared-with-earlier-releases).
 
 In short, for research articles: the running text is almost all there
@@ -30,10 +30,10 @@ Central; how well PDFs from elsewhere are read has not been measured.
   the papers are from journals of which other papers had been used; they
   are shown apart below.
 - The sample was drawn after 0.3.0 was released (seed 20261225, December
-  2026). The rules of 0.4.0, 0.5.0 and 0.6.0 were written on other papers, but
+  2026). The new rules since then were written on other papers, but
   after the results of the release before on this sample were known: they
   showed that tables were the weak point, and most new rules are for tables.
-- Tool: MethodTrace 0.6.0 (the package as built before the release),
+- Tool: MethodTrace 0.7.0 (the package as built before the release),
   pypdfium2 5.16.1, pypdf 7.4.2,
   Python 3.13.18, default options. Both formats read with
 
@@ -104,8 +104,8 @@ the XML; for Methods, 96% are Methods, 2% are not in the XML and
 |---|---|---|
 | tables_found | XML tables found in the PDF (by caption number) | 98.8 (98.0 to 99.3) |
 | cells_found | XML body cells with the same text in a PDF cell of that table | 96.8 (95.9 to 97.5) |
-| cells_placed | ... with the same column heading and row label too | 85.1 (83.0 to 87.1) |
-| grid_right | tables whose grid is right (below) | 86.4 (84.7 to 88.0) |
+| cells_placed | ... with the same column heading and row label too | 85.2 (83.0 to 87.1) |
+| grid_right | tables whose grid is right (below) | 86.5 (84.8 to 88.1) |
 
 Pooled over cells, or over tables for the first and last line. In all,
 4627 of 4688 tables were found (98.7%; the shares in the table weight the
@@ -129,7 +129,7 @@ counted on their own, in the cells found with the same text:
 |---|---|---|
 | minus before a number | 8 of 9005 cells (0.1%) | 5 |
 | plus-minus | 0 of 17128 cells | 0 |
-| less than, at most, at least | 5 of 6812 cells (0.1%) | 3 |
+| less than, at most, at least | 5 of 6813 cells (0.1%) | 3 |
 
 They are in few papers. Where a font does not say which sign a character
 is, the reader looks at its shape; where that fails too, a whole table can
@@ -149,9 +149,9 @@ tables.csv marks the tables that look wrong from the PDF alone:
 
 | grid | tables | marked |
 |---|---|---|
-| wrong (< 60%) | 233 | 77 (33%) |
-| between | 392 | 77 (20%) |
-| right (>= 90%) | 3994 | 151 (4%) |
+| wrong (< 60%) | 230 | 76 (33%) |
+| between | 390 | 79 (20%) |
+| right (>= 90%) | 3999 | 150 (4%) |
 
 So about a quarter of the marked tables are wrong, and two thirds of the
 wrong ones have no mark: a table without a mark is not sure to be right.
@@ -161,9 +161,9 @@ and the reader uses that where it can:
 
 | tagged | signs lost | papers with tables | tables_found | cells_found | cells_placed | grid_right | minus signs lost |
 |---|---|---|---|---|---|---|---|
-| yes | no | 231 | 98.6 (96.7 to 99.4) | 95.0 (90.2 to 97.5) | 87.4 (80.7 to 92.0) | 89.4 (86.0 to 92.0) | 1 of 1112 |
+| yes | no | 231 | 98.6 (96.7 to 99.4) | 95.0 (90.2 to 97.5) | 87.4 (80.8 to 92.0) | 89.4 (86.0 to 92.0) | 1 of 1112 |
 | yes | yes | 10 | 100.0 | 94.8 | 88.3 | 83.0 | 0 of 60 |
-| no | no | 1077 | 99.0 (98.2 to 99.5) | 97.4 (96.8 to 97.8) | 84.6 (82.4 to 86.6) | 86.3 (84.3 to 88.1) | 4 of 6954 |
+| no | no | 1077 | 99.0 (98.2 to 99.5) | 97.4 (96.9 to 97.8) | 84.7 (82.5 to 86.7) | 86.5 (84.5 to 88.3) | 4 of 6954 |
 | no | yes | 115 | 97.7 (88.1 to 99.6) | 96.1 (93.3 to 97.7) | 83.7 (76.7 to 89.0) | 80.9 (74.8 to 85.9) | 3 of 879 |
 
 "Signs lost" here is a paper with `reading_lost_signs` above 0. Only 10 tagged
@@ -193,16 +193,16 @@ format as the rest.
 
 | year | body_recall | headings_found | part_agreement | cells_placed | tagged PDFs | with a note on the reading | PDFs with signs lost |
 |---|---|---|---|---|---|---|---|
-| 2016 | 99.2 (98.4 to 99.6) | 94.3 (92.3 to 95.8) | 96.6 (95.0 to 97.7) | 87.3 (82.2 to 91.1) | 17% | 0 | 8% |
-| 2017 | 99.2 (98.6 to 99.5) | 93.1 (91.0 to 94.7) | 95.7 (93.6 to 97.2) | 86.1 (79.4 to 90.9) | 16% | 0 | 8% |
+| 2016 | 99.2 (98.4 to 99.6) | 94.3 (92.3 to 95.8) | 96.6 (95.0 to 97.7) | 87.3 (82.3 to 91.1) | 17% | 0 | 8% |
+| 2017 | 99.2 (98.6 to 99.5) | 93.1 (91.0 to 94.7) | 95.7 (93.6 to 97.2) | 86.2 (79.6 to 91.0) | 16% | 0 | 8% |
 | 2018 | 99.0 (98.4 to 99.4) | 93.4 (90.9 to 95.2) | 96.9 (95.6 to 97.9) | 82.9 (73.6 to 89.4) | 14% | 1 | 12% |
-| 2019 | 98.9 (97.3 to 99.5) | 93.6 (91.4 to 95.3) | 95.6 (94.1 to 96.7) | 83.6 (76.2 to 89.1) | 8% | 1 | 8% |
-| 2020 | 99.2 (98.7 to 99.5) | 93.5 (91.1 to 95.2) | 95.7 (93.9 to 97.0) | 86.2 (81.6 to 89.9) | 12% | 0 | 10% |
-| 2021 | 98.9 (97.4 to 99.6) | 95.3 (93.5 to 96.6) | 97.3 (96.3 to 98.1) | 85.9 (80.1 to 90.2) | 8% | 1 | 12% |
-| 2022 | 99.4 (99.2 to 99.6) | 95.0 (93.0 to 96.5) | 95.5 (93.5 to 97.0) | 84.1 (79.8 to 87.6) | 14% | 0 | 8% |
-| 2023 | 98.8 (97.3 to 99.5) | 94.0 (91.5 to 95.9) | 95.7 (93.6 to 97.1) | 84.2 (79.0 to 88.2) | 13% | 0 | 9% |
-| 2024 | 98.8 (97.3 to 99.5) | 94.9 (93.3 to 96.2) | 96.5 (94.9 to 97.6) | 84.6 (78.0 to 89.5) | 26% | 0 | 7% |
-| 2025 | 98.9 (98.3 to 99.4) | 96.2 (95.1 to 97.0) | 97.0 (96.1 to 97.6) | 86.6 (79.6 to 91.4) | 38% | 0 | 2% |
+| 2019 | 98.9 (97.3 to 99.5) | 93.6 (91.4 to 95.3) | 95.6 (94.1 to 96.7) | 83.7 (76.2 to 89.1) | 8% | 1 | 8% |
+| 2020 | 99.2 (98.7 to 99.5) | 93.5 (91.1 to 95.2) | 95.7 (93.9 to 97.0) | 86.3 (81.7 to 89.9) | 12% | 0 | 10% |
+| 2021 | 98.9 (97.4 to 99.6) | 95.3 (93.5 to 96.6) | 97.3 (96.3 to 98.1) | 85.9 (80.2 to 90.2) | 8% | 1 | 12% |
+| 2022 | 99.4 (99.2 to 99.6) | 95.0 (93.0 to 96.5) | 95.5 (93.5 to 97.0) | 84.1 (79.9 to 87.7) | 14% | 0 | 8% |
+| 2023 | 98.8 (97.3 to 99.5) | 94.0 (91.5 to 95.9) | 95.7 (93.6 to 97.1) | 84.2 (79.0 to 88.3) | 13% | 0 | 9% |
+| 2024 | 98.8 (97.3 to 99.5) | 94.9 (93.3 to 96.2) | 96.5 (94.9 to 97.6) | 84.7 (78.2 to 89.5) | 26% | 0 | 7% |
+| 2025 | 98.9 (98.3 to 99.4) | 96.2 (95.1 to 97.0) | 97.0 (96.1 to 97.6) | 86.6 (79.6 to 91.5) | 38% | 0 | 2% |
 
 There is no clear trend in the agreement. PDFs of 2024 and 2025 are
 tagged more often than those before. Which publishers the papers of a
@@ -227,17 +227,17 @@ Many of these groups are small; the intervals say how much.
 
 | publisher | papers | body_recall | headings_found | part_agreement | cells_found | cells_placed |
 |---|---|---|---|---|---|---|
-| Multidisciplinary Digital Publishing Institute | 291 | 99.6 (99.5 to 99.6) | 99.1 (98.7 to 99.3) | 98.8 (98.5 to 99.0) | 96.1 (95.1 to 96.9) | 75.5 (70.2 to 80.2) |
-| BioMed Central | 193 | 99.8 (99.7 to 99.8) | 98.0 (97.0 to 98.6) | 97.6 (96.6 to 98.3) | 98.1 (96.6 to 99.0) | 92.9 (90.3 to 94.8) |
+| Multidisciplinary Digital Publishing Institute | 291 | 99.6 (99.5 to 99.6) | 99.1 (98.7 to 99.3) | 98.8 (98.5 to 99.0) | 96.1 (95.1 to 96.9) | 75.6 (70.4 to 80.2) |
+| BioMed Central | 193 | 99.8 (99.7 to 99.8) | 98.0 (97.0 to 98.6) | 97.6 (96.6 to 98.3) | 98.1 (96.6 to 99.0) | 92.9 (90.4 to 94.8) |
 | Nature Portfolio | 164 | 97.5 (97.2 to 97.7)* | 89.2 (88.0 to 90.3)* | 95.4 (92.9 to 97.1)* | 98.7 (96.6 to 99.5)* | 93.1 (85.9 to 96.8)* |
 | Frontiers Media | 160 | 99.7 (99.6 to 99.8) | 98.9 (98.0 to 99.4) | 97.6 (97.1 to 98.0) | 99.3 (98.9 to 99.5) | 90.3 (85.8 to 93.5) |
-| Public Library of Science | 126 | 99.8 (99.7 to 99.9)* | 92.0 (90.9 to 92.9)* | 97.8 (96.2 to 98.7)* | 99.0 (98.2 to 99.5)* | 89.0 (83.1 to 93.1)* |
-| Elsevier BV | 121 | 98.4 (95.4 to 99.5) | 96.3 (94.2 to 97.6) | 96.5 (94.0 to 98.0) | 95.7 (92.6 to 97.5) | 86.0 (80.8 to 89.9) |
-| Springer Science+Business Media | 99 | 98.1 (92.6 to 99.5) | 96.9 (93.9 to 98.4) | 96.6 (94.2 to 98.0) | 93.5 (85.2 to 97.3) | 83.6 (73.3 to 90.5) |
+| Public Library of Science | 126 | 99.8 (99.7 to 99.9)* | 92.0 (90.9 to 92.9)* | 97.8 (96.2 to 98.7)* | 99.0 (98.2 to 99.5)* | 89.1 (83.1 to 93.1)* |
+| Elsevier BV | 121 | 98.4 (95.4 to 99.5) | 96.3 (94.2 to 97.6) | 96.5 (94.0 to 98.0) | 95.7 (92.7 to 97.5) | 86.1 (81.0 to 90.0) |
+| Springer Science+Business Media | 99 | 98.1 (92.6 to 99.5) | 96.9 (93.9 to 98.4) | 96.6 (94.2 to 98.0) | 93.6 (85.2 to 97.4) | 83.7 (73.4 to 90.6) |
 | Wiley | 96 | 98.2 (96.8 to 99.1) | 95.8 (93.8 to 97.2) | 95.5 (93.2 to 97.0) | 95.2 (92.1 to 97.1) | 86.7 (80.6 to 91.1) |
-| Oxford University Press | 51 | 99.5 (99.4 to 99.7) | 92.1 (88.4 to 94.7) | 96.2 (93.6 to 97.8) | 98.1 (96.3 to 99.0) | 82.0 (63.9 to 92.2) |
+| Oxford University Press | 51 | 99.5 (99.4 to 99.7) | 92.1 (88.4 to 94.7) | 96.2 (93.6 to 97.8) | 98.2 (96.5 to 99.1) | 82.3 (64.1 to 92.4) |
 | Hindawi Publishing Corporation | 44 | 99.8 (99.7 to 99.8) | 97.6 (96.2 to 98.5) | 99.4 (99.1 to 99.6) | 97.7 (94.3 to 99.1)* | 89.7 (81.9 to 94.4)* |
-| American Chemical Society | 41 | 99.3 (99.0 to 99.5)* | 83.0 (79.7 to 85.8)* | 97.1 (93.6 to 98.7)* | 99.5 (99.0 to 99.8)* | 79.5 (60.7 to 90.7)* |
+| American Chemical Society | 41 | 99.3 (99.0 to 99.5)* | 83.0 (79.7 to 85.8)* | 97.1 (93.6 to 98.7)* | 99.5 (99.0 to 99.8)* | 79.6 (60.8 to 90.8)* |
 | Springer Nature | 36 | 99.6 (99.3 to 99.8) | 91.5 (85.5 to 95.1) | 94.3 (87.9 to 97.4) | 97.6 | 78.2 |
 | BMJ | 35 | 99.3 (99.1 to 99.4)* | 92.4 (89.9 to 94.4)* | 96.9 (95.6 to 97.8)* | 98.2 (96.3 to 99.1)* | 89.2 (82.1 to 93.7)* |
 | SAGE Publishing | 32 | 99.1 (98.5 to 99.4) | 98.1 (95.6 to 99.2) | 94.9 (87.0 to 98.1) | 97.4 | 89.3 |
@@ -260,12 +260,12 @@ the rules.
 
 | journal seen before | papers | body_recall | headings_found | part_agreement | cells_found | cells_placed |
 |---|---|---|---|---|---|---|
-| yes | 1054 | 99.0 (98.4 to 99.4) | 95.0 (93.0 to 96.4) | 97.3 (96.5 to 97.9) | 97.7 (96.9 to 98.3) | 86.2 (83.0 to 88.8) |
-| no | 946 | 99.0 (98.5 to 99.3) | 94.2 (93.1 to 95.1) | 95.2 (94.2 to 96.0) | 95.6 (93.8 to 96.9) | 83.9 (80.8 to 86.5) |
+| yes | 1054 | 99.0 (98.4 to 99.4) | 95.0 (93.0 to 96.4) | 97.3 (96.5 to 97.9) | 97.7 (96.9 to 98.3) | 86.2 (83.1 to 88.8) |
+| no | 946 | 99.0 (98.5 to 99.3) | 94.2 (93.1 to 95.1) | 95.2 (94.2 to 96.0) | 95.6 (93.8 to 96.9) | 83.9 (80.9 to 86.5) |
 
 Part agreement is 2 points lower for journals not seen before
 (interval of the difference 1.0 to 3.2), and so is the share of cells
-found (0.4 to 3.8). For the other measures the interval of the difference
+found (0.4 to 3.7). For the other measures the interval of the difference
 includes 0. The two groups also differ in
 their publishers.
 
@@ -296,49 +296,51 @@ rules and checks.
 
 | | |
 |---|---|
-| seconds per paper | median 0.48, mean 0.53; 1 in 10 takes longer than 0.94 |
-| seconds per page | 0.048 |
-| computer | Intel Xeon at 2.60 GHz (4 cores, one used), Linux, a cloud machine |
+| seconds per paper | median 0.41, mean 0.45; 1 in 10 takes longer than 0.79 |
+| seconds per page | 0.040 |
+| computer | Intel Xeon at 2.10 GHz (4 cores, one used), Linux, a cloud machine |
 
-Cloud machines differ much from one another: 0.5.0 took 0.33 seconds (median)
+Cloud machines differ much from one another: 0.6.0 took 0.48 seconds (median)
 on the same papers, but on another computer. So releases are compared side by
-side on one: on 80 of the papers, three times each in turn, 0.6.0 took 0.48
-seconds per paper and 0.5.0 0.51 (mean, with the start of the program).
+side on one: on 80 of the papers, three times each in turn, 0.7.0 and 0.6.0
+both took 0.40 seconds per paper (mean, with the start of the program).
 
 ## Compared with earlier releases
 
 The same papers and files, research articles. The difference is between
-0.6.0 and 0.5.0 on the same papers, in points:
+0.7.0 and 0.6.0 on the same papers, in points:
 
-| measure | 0.3.0 | 0.4.0 | 0.5.0 | 0.6.0 | 0.6.0 minus 0.5.0 (95% interval) |
-|---|---|---|---|---|---|
-| body_recall | 99.0 | 99.0 | 99.0 | 99.0 | 0.0 (0.0 to 0.0) |
-| body_precision | 97.0 | 97.0 | 97.4 | 97.6 | 0.2 (0.1 to 0.2) |
-| headings_found | 93.2 | 93.1 | 94.5 | 94.6 | 0.1 (0.0 to 0.2) |
-| part_agreement | 95.5 | 95.5 | 95.7 | 96.3 | 0.6 (0.4 to 0.9) |
-| results, precision | 92.1 | 92.3 | 92.5 | 94.2 | 1.7 (1.3 to 2.2) |
-| back matter, precision | 67.3 | 66.7 | 67.1 | 69.6 | 2.5 (-1.9 to 6.9) |
-| tables_found | 99.0 | 98.8 | 98.8 | 98.8 | 0.0 (0.0 to 0.0) |
-| cells_found | 92.8 | 96.1 | 96.3 | 96.8 | 0.5 (0.2 to 0.8) |
-| cells_placed | 69.0 | 81.3 | 83.5 | 85.1 | 1.6 (1.0 to 2.2) |
-| grid_right | - | 84.4 | 84.9 | 86.4 | 1.5 (1.1 to 2.0) |
+| measure | 0.3.0 | 0.4.0 | 0.5.0 | 0.6.0 | 0.7.0 | 0.7.0 minus 0.6.0 (95% interval) |
+|---|---|---|---|---|---|---|
+| body_recall | 99.0 | 99.0 | 99.0 | 99.0 | 99.0 | the same |
+| body_precision | 97.0 | 97.0 | 97.4 | 97.6 | 97.6 | the same |
+| headings_found | 93.2 | 93.1 | 94.5 | 94.6 | 94.6 | the same |
+| part_agreement | 95.5 | 95.5 | 95.7 | 96.3 | 96.3 | the same |
+| results, precision | 92.1 | 92.3 | 92.5 | 94.2 | 94.2 | the same |
+| back matter, precision | 67.3 | 66.7 | 67.1 | 69.6 | 69.6 | the same |
+| tables_found | 99.0 | 98.8 | 98.8 | 98.8 | 98.8 | the same |
+| cells_found | 92.8 | 96.1 | 96.3 | 96.8 | 96.8 | 0.01 (0.00 to 0.02) |
+| cells_placed | 69.0 | 81.3 | 83.5 | 85.1 | 85.2 | 0.05 (0.02 to 0.08) |
+| grid_right | - | 84.4 | 84.9 | 86.4 | 86.5 | 0.13 (0.00 to 0.26) |
+
+0.7.0 reads the text of all 2600 papers as 0.6.0 did, from XML and from PDF:
+the same sentences, parts and hits. Its new rules are for the rows of tables
+full of text, and only the tables of 92 papers are read differently. In 27
+research articles more cells are placed right and in 1 fewer; the grid of more
+tables is right in 7 and of fewer in 1. Tables full of text were also looked at
+by themselves, after the results were seen: of the 582 with four words or more
+in a cell on average (all article types, without weights), 352 have a right grid
+(0.6.0: 342) and 108 a wrong one (115). The gain is small.
 
 grid_right is counted a little differently since 0.6.0: the parts of a table
 that goes on on the same page are compared one by one. The values of 0.4.0
 and 0.5.0 were counted again (0.5.0 had 84.5 before), that of 0.3.0 was not
 (75.5 the old way).
 
-0.6.0 loses a minus in 8 cells of tables (0.5.0: 10; 0.4.0: 34), plus-minus in
-none (0.4.0: 301) and a comparison sign in 5 (28; 102). Tables whose grid is
-wrong have a mark in `table_check` more often: 33% (0.5.0: 24%).
-
-A little worse than with 0.5.0: sentence ends at the same place (99.21
-instead of 99.23), and in one paper the Funding and conflict of interest
-statements are no longer found. In four others a Funding statement that the
-XML does not have is gone, so the rate from PDFs is 0.2 points lower. Of the
-publishers in the table above, cells_placed is lower for Nature Portfolio
-(93.3 before) and ACS (79.6 before), and headings_found for ACS (83.1 before)
-and BMJ (92.5 before), each by 0.2 points or less.
+0.7.0 loses a minus in 8 cells of tables (0.6.0: 8; 0.5.0: 10; 0.4.0: 34),
+plus-minus in none (0.4.0: 301) and a comparison sign in 5 (0.6.0: 5; 0.5.0: 28;
+0.4.0: 102). Tables whose grid is wrong have a mark in `table_check` as often as
+with 0.6.0: 33% (0.5.0: 24%).
 
 The newer releases read some of the XML differently as well (CHANGELOG.md).
 About 2 of the 12 points of cells_placed from 0.3.0 to 0.4.0 come from that,

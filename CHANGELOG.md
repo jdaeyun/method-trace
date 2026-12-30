@@ -14,6 +14,11 @@ versions.
   person without Python, who sends back a CSV; `--task` writes a task file for the same page on the
   web site. Words selected in the paper become the evidence of an item, with their page or heading.
   "No" asks for a comment only, and an "unclear" without a comment is marked. The workbook stays. (December 2026)
+- `map --eligible COLUMN`: rates among the eligible papers only, when a person says of each judged paper
+  whether it is eligible. The judged papers are drawn from those a filter kept and from those it left out, so its
+  errors are corrected. `screening.csv` says how many eligible papers the filter missed. An items file
+  can mark one item with `eligibility: true`; `annotate` asks for nothing else once it is "no". `rates_ppi.csv` has two more
+  columns, `judged_eligible` and `eligible_share`, empty without `--eligible`. (December 2026)
 - `upgrade-workbook` moves a CSV of `annotate` to a new items file too. (December 2026)
 - The project has a web site, https://jdaeyun.github.io/method-trace/: the README and the pages of
   docs/ about the latest release, the annotation page and the viewer. The texts stay in docs/.

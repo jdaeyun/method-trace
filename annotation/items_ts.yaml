@@ -48,6 +48,9 @@
 #                without them only the text counts. Other items: an item
 #                only in a supplement is reported = no, outside_methods =
 #                yes
+#   eligibility  true (for one item): whether the paper belongs to the study at
+#                all; it is judged first, and `map --eligible ID` gives the
+#                rates among the eligible papers
 #   renamed_from earlier ids of this item; upgrade_workbook.py moves their
 #                filled rows here and asks you to check them
 #

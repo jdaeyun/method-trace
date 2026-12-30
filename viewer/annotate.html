@@ -56,6 +56,9 @@ aside .count.ask { color: var(--warn); font-weight: 600; }
 .item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .item.now { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .item h4 { font-size: 14px; margin: 0; }
+/* the paper is not eligible: the other items need no answer */
+.only .item:not(.first) { opacity: .6; }
+.only .item:not(.first) .def { display: none; }
 .item .def { font-size: 13px; color: var(--muted); margin: 3px 0; }
 .item .def b { color: var(--text); font-weight: 600; }
 .answer { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

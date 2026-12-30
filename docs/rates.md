@@ -103,6 +103,8 @@ shows each paper beside the items with their definitions:
   selected later are added after "[...]".
 - With "yes", the page number (for XML, the heading) at which you are reading is
   filled in, if the field is empty. Correct it if the evidence is elsewhere.
+- If the items file has an item on [eligibility](#eligible-papers-only---eligible), answer it first. "No" there
+  ends the paper: the other items turn grey.
 - "No" and "n/a" ask for a comment only. "Unclear" needs one: without it the paper is marked "why?" in the
   list. You can still go on.
 - Keys: `y`, `n`, `u`, `a` (n/a) answer the item with the blue frame; `j` and `k` go to the next
@@ -246,6 +248,69 @@ that do not.
   group: `--strata year --by journal` needs them for every year of every journal.
   For many small groups use [`--dsl`](#regressions---dsl).
 
+### Eligible papers only: `--eligible`
+
+A search finds papers that are not in your study: reviews, letters, papers on another
+topic. When a filter (words in the title and abstract, an article type, a profile of your own) sorts them,
+it makes errors in both directions: papers it keeps are not eligible, and eligible
+ones are among those it leaves out. So a person says of each judged paper, kept or left out, whether
+it is eligible, and `--eligible` gives the rates among the eligible papers only.
+
+1. **Add an item to your items file**, with your definition and `eligibility: true`. Only one item can have it, and it needs no
+   `match`:
+
+       - id: eligible
+         group: screening
+         label: The paper is eligible
+         reported_if: The paper reports an experiment in which people drink tea.
+         not_if: Reviews, letters and protocols.
+         status: active
+         eligibility: true
+
+2. **Run `batch` on all papers of the search**, also on those the filter leaves out.
+3. **Write the filter's result** (1 kept, 0 left out) for every paper into a column with the name of that item,
+   here `eligible`, in `papers_info.csv`.
+4. **Draw from both parts**:
+
+       methodtrace workbook annotation_data/judged.xlsx --from-batch results/ --sample 150 \
+           --strata eligible --papers papers_info.csv --items my_items.yaml
+
+   Who judges must not see which part a paper is from. The item on eligibility is judged first. If it is "no",
+   the paper is done: leave its other items empty. `annotate` does this for you.
+5. **Make the map**, after `compare --reference-table reference.csv`:
+
+       methodtrace map results/paper_item_table.csv --out map/ --reference reference.csv \
+           --strata eligible --papers papers_info.csv --items my_items.yaml --eligible eligible
+
+`rates_ppi.csv` and `differences_ppi.csv` are then about the eligible papers, wherever the filter put them.
+`judged_eligible` counts those judged, and `eligible_share` is their share of all papers. At least 10
+judged papers must be eligible, in each group too. `rates.csv` and `cooccurrence.csv` count what the tool
+found in the papers the filter kept, without correction. There is no `cooccurrence_ppi.csv`.
+
+`screening.csv` says how good the filter was:
+
+| `measure` | Meaning |
+|---|---|
+| `kept_eligible` | share of eligible papers among those it kept |
+| `left_out_eligible` | share of eligible papers among those it left out |
+| `missed` | number of eligible papers among those it left out |
+| `found` | share of all eligible papers that it kept (its sensitivity, or recall) |
+
+Read the intervals, not only the values. If 0 of 300 judged papers are eligible among 8,000 left out,
+up to 94 may still have been missed. A filter that misses many papers does not bias the rates, but makes them less
+precise: each eligible paper found among those left out stands for many.
+
+- Without a filter, judge a simple random sample of all papers and leave out `--strata`. The
+  rates are still among the eligible papers, and there is no `screening.csv`.
+- With `--strata` by another column (a year), the rates are right too. `screening.csv` is then empty when a
+  stratum has both papers kept and papers left out.
+- The filter should not use the items you measure. If it keeps papers *because* they
+  name their funding, it mostly finds eligible papers that do, and the judged ones among the rest have to
+  carry the correction.
+- It cannot be used with `--cluster`, `--dsl` or `--accuracy`.
+
+The formulas are in [statistics.md](statistics.md#rates-among-the-eligible-papers-ppi_among---eligible).
+
 ### The broader literature: `--cluster`
 
 `--cluster journal` (a column of `--papers` or of the table) adds a rate with a
@@ -340,6 +405,7 @@ intervals.
 |---|---|
 | `--reference FILE` | a person's values for a random sample of the mapped papers |
 | `--strata COLUMN` | the sample was drawn within the values of this column |
+| `--eligible COLUMN` | rates among the eligible papers only: the column of `--reference` that says which are |
 | `--cluster COLUMN` | also a rate for the broader literature; the column groups papers that resemble each other |
 | `--dsl` | also write the input for regressions |
 | `--sample-prob P`, `--sample-prob-column COLUMN` | with `--dsl`: the papers' probability of being judged |
@@ -362,12 +428,13 @@ The ids of `--reference` and `--known` are linked to those of the table as in
 | `rates.csv` | always | raw rates (Wilson interval); with `--accuracy` also the corrected ones |
 | `rates_ppi.csv` | `--reference` | PPI++ rates |
 | `differences_ppi.csv` | `--reference --by` | differences between groups, PPI++ |
+| `screening.csv` | `--reference --eligible`, with the filter's result for all papers | how many eligible papers the filter kept and missed |
 | `dsl_input.csv` | `--reference --dsl` | input for the R package `dsl` |
 | `item_accuracy.csv` | `--accuracy` | Se, Sp and PPV of each item |
 | `differences.csv` | `--accuracy --by` | differences between groups, Rogan-Gladen, with the same Se and Sp in both |
 | `cooccurrence.csv` | always | for each pair: papers with both, one or neither, conditional shares, Jaccard, phi; with `--accuracy` also corrected |
 | `cooccurrence.svg`, `cooccurrence_phi.svg` | always | heat maps of the tool's counts |
-| `cooccurrence_ppi.csv`, `cooccurrence_ppi.svg`, `cooccurrence_phi_ppi.svg` | `--reference` | PPI++ estimates of each pair, and their heat maps |
+| `cooccurrence_ppi.csv`, `cooccurrence_ppi.svg`, `cooccurrence_phi_ppi.svg` | `--reference` (not with `--eligible`) | PPI++ estimates of each pair, and their heat maps |
 | `cooccurrence_corrected.svg`, `cooccurrence_phi_corrected.svg` | `--accuracy` | heat maps of the corrected pairs |
 | `cooccurrence_by.csv`, `cooccurrence_by_ppi.csv` | `--cooccurrence-by` (the second also needs `--reference`) | co-occurrence in each group |
 

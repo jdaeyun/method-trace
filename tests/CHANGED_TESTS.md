@@ -301,3 +301,5 @@ A reason says one of these, and what it rests on:
   second page can have one below its text; without `below` the page is as before.
 - `viewer_files.py: main`: behaviour: the made-up papers have tables, one of them printed
   sideways, and batch and export are run with `--tables`; what the papers had stays.
+- `test_annotate.py: the page has only these parts`: behaviour: the page is told which item is on
+  eligibility (CHANGELOG.md), so its data have one more part; the others are unchanged.

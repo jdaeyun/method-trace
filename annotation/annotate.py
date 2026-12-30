@@ -54,7 +54,7 @@ if __package__:                 # installed: methodtrace.annotation.annotate
     from ..paths import items_file, items_for_output, items_label
     from ..version import __version__
     from .records import (CHOICES, CSV_COLUMNS, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS, RECORD_COLUMNS, NotSaved,
-                          RecordsFile, check_sampling_options, definition, next_commands, sampling_options,
+                          RecordsFile, check_sampling_options, definition, eligibility_item, next_commands, sampling_options,
                           seen_from, write_sample)
 else:                           # python annotation/annotate.py
     sys.path[:0] = [str(HERE.parent / "src"), str(HERE)]
@@ -62,7 +62,7 @@ else:                           # python annotation/annotate.py
     from paths import items_file, items_for_output, items_label  # noqa: E402
     from version import __version__  # noqa: E402
     from records import (CHOICES, CSV_COLUMNS, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: E402
-                         RECORD_COLUMNS, NotSaved, RecordsFile, check_sampling_options, definition, next_commands,
+                         RECORD_COLUMNS, NotSaved, RecordsFile, check_sampling_options, definition, eligibility_item, next_commands,
                          sampling_options, seen_from, write_sample)
 
 DEFAULT_ITEMS = "items_transparency"
@@ -186,6 +186,7 @@ class Annotation:
             "papers": [{"id": pid, "type": None if path is None else
                         "pdf" if path.suffix.lower() == ".pdf" else "xml", "file": path.name if path else ""}
                        for pid, path, _ in self.papers],
+            "eligibility": eligibility_item(self.items) or "",
             "records": self.answers(),
         }
 
@@ -312,7 +313,7 @@ def named_papers(names):
     return [(ids[p], p) for p in found]
 
 
-def drawn_papers(args):
+def drawn_papers(args, eligible):
     """[(paper id, path)] drawn from a batch run; writes the list."""
     if __package__:
         from ..sampling import draw_sample
@@ -333,19 +334,20 @@ def drawn_papers(args):
         print("Warning: " + line, file=sys.stderr)
     listing.parent.mkdir(parents=True, exist_ok=True)
     write_sample(listing, rows)
-    print(f"{design}\nWrote {listing}: the list of the papers. When all are judged:\n{next_commands(out, args)}")
+    print(f"{design}\nWrote {listing}: the list of the papers. When all are judged:\n{next_commands(out, args, eligible)}")
     return [(r["paper_id"], Path(r["file"])) for r in rows]
 
 
 def start(args):
     """The Annotation of a new file of records."""
     if args.from_batch:
-        papers = drawn_papers(args)
         path = items_for_output(args.items, Path(args.from_batch) / "papers.csv",
                                 items_file(DEFAULT_ITEMS))[0]
     else:
-        papers, path = named_papers(args.papers), items_file(args.items or DEFAULT_ITEMS)
+        path = items_file(args.items or DEFAULT_ITEMS)
     items, spec = load_items(path)
+    eligible = eligibility_item(items)
+    papers = drawn_papers(args, eligible) if args.from_batch else named_papers(args.papers)
     rows = new_rows(papers, items, args.records, items_label(path), str(spec.get("version", "")))
     return Annotation(RecordsFile(args.records, rows), items, spec, args.annotator, args.folder)
 

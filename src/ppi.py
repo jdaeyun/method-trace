@@ -128,6 +128,24 @@ def wilson(k, n):
     return (0.0 if k == 0 else _clip(centre - half)), (1.0 if k == n else _clip(centre + half))
 
 
+def exact(k, n):
+    """Clopper-Pearson 95% interval of k positives in n: never too narrow,
+    also for a share close to 0 or 1, where wilson is."""
+    def at_most(k, p):
+        """The chance of k or fewer positives in n (0 < p < 1)."""
+        logs = [math.lgamma(n + 1) - math.lgamma(j + 1) - math.lgamma(n - j + 1)
+                + j * math.log(p) + (n - j) * math.log(1 - p) for j in range(k + 1)]
+        return math.fsum(map(math.exp, logs))
+
+    def upper(k):
+        low, high = 0.0, 1.0
+        while high - low > 1e-9:
+            p = (low + high) / 2
+            low, high = (p, high) if at_most(k, p) > 0.025 else (low, p)
+        return high
+    return (1 - upper(n - k) if k else 0.0), (upper(k) if k < n else 1.0)
+
+
 def _gain(sample, est):
     """(width of the judged papers' own interval / width of the PPI++
     interval)^2, both as given (low, high): about how many times more
@@ -439,17 +457,17 @@ def ppi_cluster_difference(est, base):
     return min(1.0, max(-1.0, d)), low, high
 
 
-def _cov_counts(cells, xs, ys):
+def _cov_counts(cells, xs, ys, size=3):
     """Sample covariances (n - 1) of the columns of xs and ys (lists of
-    3-tuples) over values given as counts: cells = [count]; 0 for fewer
-    than 2 values. Returns a 3 x 3 list."""
+    tuples with size values) over values given as counts: cells = [count];
+    0 for fewer than 2 values. Returns a size x size list."""
     n = sum(cells)
     if n < 2:
-        return [[0.0] * 3 for _ in range(3)]
-    mx = [sum(c * x[j] for c, x in zip(cells, xs)) / n for j in range(3)]
-    my = [sum(c * y[j] for c, y in zip(cells, ys)) / n for j in range(3)]
+        return [[0.0] * size for _ in range(size)]
+    mx = [sum(c * x[j] for c, x in zip(cells, xs)) / n for j in range(size)]
+    my = [sum(c * y[j] for c, y in zip(cells, ys)) / n for j in range(size)]
     return [[sum(c * (x[j] - mx[j]) * (y[k] - my[k]) for c, x, y in zip(cells, xs, ys))
-             / (n - 1) for k in range(3)] for j in range(3)]
+             / (n - 1) for k in range(size)] for j in range(size)]
 
 
 # the small-sample term of the three means as a covariance matrix (times
@@ -585,6 +603,174 @@ def ppi_pair(strata):
     else:
         put("phi", None, None, None)
     return out
+
+
+def ppi_among(strata):
+    """PPI++ rate of an item among the eligible papers, when some of the
+    papers are not eligible and only a person's judgement says which:
+    share of papers that are eligible and have the item / share that are
+    eligible. strata: [(labelled, unlabelled)] as in ppi_stratified, one
+    pair for a simple random sample; labelled: [(eligible, item, tool
+    eligible, tool item)], item None when the person gave no yes / no;
+    unlabelled: [(tool eligible, tool item)]. A tool that says nothing
+    about eligibility has 1 for every paper.
+
+    The judged papers must be a sample of all these papers, also of those
+    that a screening left out. Of a paper judged not eligible the item
+    does not count (nobody has to judge it). Both shares have the same
+    lam, the one that makes the variance of their ratio smallest (_among):
+    with a lam for each, as in ppi_pair, the ratio can be worse than that
+    of the judged papers alone. Interval: Fieller's.
+
+    Returns the dict of ppi_stratified (n: judged papers used; strata
+    only for more than one) plus eligible (the share of eligible papers) and n_eligible
+    (the eligible papers among n), or None when a stratum has fewer than
+    MIN_LABELLED judged papers, or all strata together fewer eligible
+    ones, or a stratum has eligible papers but no yes / no for the item
+    on any."""
+    parts = []
+    for lab, unlab in strata:
+        if not lab and not unlab:
+            continue
+        eligible = sum(1 for x in lab if x[0])
+        known = sum(1 for x in lab if x[0] and x[1] is not None)
+        n = len(lab) - eligible + known
+        if n < MIN_LABELLED or eligible and not known:
+            return None
+        # eligible papers without a yes / no: the others stand for them
+        # (missing at random), so that they do not lower the share of
+        # eligible papers. n stays the number of papers used
+        cells = Counter((x[0], x[0] and x[1], x[2], x[2] * x[3]) for x in lab
+                        if not x[0] or x[1] is not None)
+        cells = {x: c * n / len(lab) * (eligible / known if x[0] else 1) for x, c in cells.items()}
+        parts.append((n, known, len(lab) + len(unlab), cells,
+                      Counter((fa, fa * fb) for fa, fb in unlab)))
+    if sum(p[1] for p in parts) < MIN_LABELLED:
+        return None
+    return _among(parts)
+
+
+def _among(parts):
+    """ppi_among from counts: parts = [(judged papers used, eligible ones
+    of them, papers of the stratum, {(eligible, both, tool eligible, tool
+    both): count}, {(tool eligible, tool both): count})]."""
+    total = sum(p[2] for p in parts)
+    w = [p[2] / total for p in parts]
+    ns, big_ns = [p[0] for p in parts], [sum(p[4].values()) for p in parts]
+    ms, tool = [], []
+    for (n, _, _, judged, others), big_n in zip(parts, big_ns):
+        judged, others = sorted(judged.items()), sorted(others.items())
+        lab, unl = [c for _, c in judged], [c for _, c in others]
+        ref, own, rest = [x[:2] for x, _ in judged], [x[2:] for x, _ in judged], [x for x, _ in others]
+        every = _cov_counts(lab + unl, own + rest, own + rest, 2)
+
+        def mean(cells, xs, m):
+            return [sum(c * x[j] for c, x in zip(cells, xs)) / m if m else 0.0 for j in (0, 1)]
+        ms.append(dict(yy=_cov_counts(lab, ref, ref, 2), yf=_cov_counts(lab, ref, own, 2),
+                       ff=_cov_counts(lab, own, own, 2), every=every,
+                       uu=_cov_counts(unl, rest, rest, 2) if big_n >= 2 else every,
+                       y=mean(lab, ref, n), f=mean(lab, own, n), u=mean(unl, rest, big_n)))
+        tool += own + rest
+
+    def shares(lam):
+        """(the two shares, their covariance matrix) with one lam."""
+        est, cov = [0.0] * 2, [[0.0] * 2 for _ in range(2)]
+        for wi, n, big_n, m in zip(w, ns, big_ns, ms):
+            x = lam if big_n else 0.0
+            for j in (0, 1):
+                est[j] += wi * (x * (m["u"][j] - m["f"][j]) + m["y"][j])
+                for k in (0, 1):
+                    cov[j][k] += wi * wi * (
+                        (x * x * m["uu"][j][k] / big_n if big_n else 0.0)
+                        + (m["yy"][j][k] - x * (m["yf"][j][k] + m["yf"][k][j]) + x * x * m["ff"][j][k]) / n
+                        + wi * (PSEUDO if j == k else PSEUDO / 2) / (n * n))
+        return est, cov
+
+    def ratio(lam):
+        (eligible, both), v = shares(lam)
+        if eligible <= 0:
+            return None
+        r = both / eligible
+        low, high = _ratio_interval(both, eligible, v[1][1], v[0][0], v[0][1])
+        value = _clip(r)
+        return dict(rate=value, raw_rate=r, ci_low=min(low, value), ci_high=max(high, value),
+                    var=(v[1][1] - 2 * r * v[0][1] + r * r * v[0][0]) / (eligible * eligible),
+                    clamped=not 0.0 <= r <= 1.0, lam=lam, eligible=_clip(eligible))
+
+    def along(m, r):
+        """The (co)variance m of (eligible, both) for both - r eligible."""
+        return m[1][1] - r * (m[0][1] + m[1][0]) + r * r * m[0][0]
+    alone = ratio(0.0)
+    r = alone["rate"]
+    values = [x[1] - r * x[0] for x in tool]
+    lam = _tuning([along(m["yf"], r) for m in ms], [along(m["every"], r) for m in ms], ns, big_ns, w,
+                  _limit(min(values), max(values)))
+    out = ratio(lam) or alone
+    known = sum(p[1] for p in parts)
+    if len(parts) == 1:
+        alone["ci_low"], alone["ci_high"] = wilson(alone["rate"] * known, known)
+    ends = [(x["ci_low"], x["ci_high"]) for x in (alone, out)]
+    more = dict(strata=len(parts)) if len(parts) > 1 else {}
+    return dict(out, **more, n=sum(ns), N=sum(big_ns), n_eligible=known,
+                sample_rate=alone["rate"], sample_var=alone["var"], sample_ci_low=ends[0][0],
+                sample_ci_high=ends[0][1], gain=_gain(*ends))
+
+
+def screening(kept, left_out):
+    """What a screening (the tool's word on eligibility) did, from the
+    papers judged in both of its parts: kept and left_out are (judged
+    eligible, judged, all papers of the part), the judged ones a random
+    sample of each part. Returns {name: (value, low, high)}:
+
+    - kept_eligible, left_out_eligible: the share of eligible papers in
+      each part, with exact's interval;
+    - missed: the eligible papers among those left out, as a number;
+    - found: of all eligible papers, the share that was kept, x = K / (K +
+      M) with K and M the eligible papers of the two parts (None without
+      any). Its interval holds the x for which 0 is in the interval of (1
+      - x) K - x M, taken from those of the two shares (Zou and Donner
+      2008, "MOVER");
+
+    or None with fewer than MIN_LABELLED judged papers in a part."""
+    if min(kept[1], left_out[1]) < MIN_LABELLED:
+        return None
+    (k1, n1, m1), (k0, n0, m0) = kept, left_out
+    (p1, l1, u1), (p0, l0, u0) = (k1 / n1, *exact(k1, n1)), (k0 / n0, *exact(k0, n0))
+    # the judged papers are known; only the others are estimated
+    out = dict(kept_eligible=(p1, l1, u1), left_out_eligible=(p0, l0, u0),
+               missed=tuple(k0 + (m0 - n0) * p for p in (p0, l0, u0)))
+
+    def end(up):
+        """Where that end of the interval of (1 - x) K - x M is 0."""
+        low, high = 0.0, 1.0
+        while high - low > 1e-9:
+            x = (low + high) / 2
+            a, b = (1 - x) * m1, x * m0
+            off = math.hypot(a * (u1 - p1), b * (p0 - l0)) if up else -math.hypot(a * (p1 - l1), b * (u0 - p0))
+            low, high = (x, high) if a * p1 - b * p0 + off > 0 else (low, x)
+        return (low + high) / 2
+    both = m1 * p1 + m0 * p0
+    out["found"] = (m1 * p1 / both, end(False), 1.0 if not k0 else end(True)) if both else None
+    return out
+
+
+def split_among(pids, rows_by_id, eligible, column, reference, tool_eligible):
+    """(labelled, unlabelled) of ppi_among over the papers pids:
+    tool_eligible = {paper id: the tool's 1 / 0}. A paper without a yes /
+    no on eligibility counts as not judged."""
+    labelled, unlabelled = [], []
+    for p in pids:
+        tool = tool_value(rows_by_id[p].get(column))
+        if tool is None:
+            continue
+        ref = reference.get(p, {})
+        if ref.get(eligible) in ("0", "1"):
+            item = ref.get(column)
+            labelled.append((int(ref[eligible]), int(item) if item in ("0", "1") else None,
+                             tool_eligible[p], tool))
+        else:
+            unlabelled.append((tool_eligible[p], tool))
+    return labelled, unlabelled
 
 
 def split_pairs(pids, rows_by_id, a, b, reference):

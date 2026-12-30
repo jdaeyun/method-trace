@@ -51,7 +51,7 @@ make_layout_pdf(sys.argv[2], [[("text", 72, 700, 12, "The first page.")], [("tex
     path.join(ROOT, "tests"), path.join(DIR, "files", "papers", "words.pdf")]);
   const browser = await playwright[BROWSER].launch();
   console.log(BROWSER, browser.version());
-  try { await look(browser); await alone(browser); await onSite(browser); await evidence(browser); } finally { await browser.close(); if (running()) await stop(); }
+  try { await look(browser); await alone(browser); await onSite(browser); await evidence(browser); await eligible(browser); } finally { await browser.close(); if (running()) await stop(); }
 }
 
 async function look(browser) {
@@ -486,6 +486,35 @@ async function evidence(browser) {
   check("answers to a definition that has changed are marked", /the definition of 1 has changed/.test(told) && /^Definition changed \(items [\d.]+\): please check this row\. two guidelines$/.test(comments[0])
     && comments[1] === "", [told, comments]);
   check("evidence: no errors on the page", errors.length === 0, errors);
+  await context.close();
+}
+
+// an items file with an item on eligibility: "no" there is all that is asked
+async function eligible(browser) {
+  const items = path.join(DIR, "own.yaml"), one = (id, label, more = "") => `  - {id: ${id}, group: g, label: ${label}, reported_if: It is., not_if: "", status: active${more}}\n`;
+  fs.writeFileSync(items, 'version: "1.0"\nitems:\n' + one("target", "A trial", ", eligibility: true") + one("cup", "Cups") + one("pot", "Pots"));
+  const cli = path.join(ROOT, "src", "cli.py"), made = path.join(DIR, "own.html");
+  execFileSync(PYTHON, [cli, "annotate", path.join(DIR, "own.csv"), path.join(DIR, "files", "papers"), "--items", items, "--html", made]);
+  const context = await browser.newContext({ viewport: { width: 1400, height: 800 } }), errors = [];
+  context.setDefaultTimeout(10000);
+  const page = await context.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(pathToFileURL(made).href);
+  await page.waitForSelector(".item");
+  const answer = (item, value) => page.click(`.item[data-item="${item}"] [data-answer="${value}"]`);
+  const count = () => page.locator('#papers button[aria-current="true"] .count').textContent();
+  const shown = () => page.locator('.item[data-item="cup"] .def').first().isVisible();
+  check("the guide says to answer the item on eligibility first", /Eligible\? Answer “A trial” first/.test(await page.textContent("details.guide")), await page.textContent("details.guide"));
+  await answer("target", "yes");
+  const yes = [await count(), await shown()];
+  await answer("target", "no");
+  const no = [await count(), await shown(), await page.textContent("#meta")];
+  check("a paper that is not eligible needs no other answer", yes.join() === "1/3,true" && no.slice(0, 2).join() === "done,false" && /^1 of \d+ papers done/.test(no[2]), [yes, no]);
+  await page.click("#next");
+  check("the next paper asks for all items again", await count() === "0/3" && await shown(), [await count(), await shown()]);
+  await answer("target", "unclear");
+  check("an unclear eligibility asks for the other items too", await count() === "1/3", await count());
+  check("eligibility: no errors on the page", errors.length === 0, errors);
   await context.close();
 }
 

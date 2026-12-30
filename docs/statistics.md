@@ -42,6 +42,7 @@ In a filled reference-standard workbook, a row marked `unclear`, `n/a` or left b
 - `annotation/compare.py` drops the row from that item's $`2 \times 2`$ table (and from pairwise/group checks involving it).
 - `make_map --known` treats the paper as one with only the tool's value for that item in `rates.csv` and `differences.csv`.
 - `make_map --reference` (PPI++) counts the paper among the unjudged papers for that item (recording the count in `judged_no_value`) and assumes missingness is at random (MAR) conditional on the stratum.
+- With `--eligible`, the item of a paper that is not eligible is not needed, and an eligible paper without a value is represented by the other eligible judged papers of its stratum (Section 3).
 - `make_map --dsl` sets `COL_labelled = 0` for that item and adjusts the item-specific selection probability `COL_sample_prob` accordingly (Section 3).
 
 Throughout this document, $`z = \Phi^{-1}(0.975) \approx 1.959964`$ (`Z = 1.959963984540054`).
@@ -272,6 +273,34 @@ With `--reference` and `--by`, each group $`g \ge 1`$ is compared with the first
 - Each $`\widehat{V}`$ has its own small-sample term. A group with fewer than `MIN_LABELLED` judged papers gives no difference; the note names it.
 - Nothing is assumed about the tool's error being the same in the groups, unlike `differences.csv` (Section 4): if the tool misses more in older papers, each group's own judged papers correct for it. The price is width: every group needs enough judged papers of its own.
 - In a simulation over 120 settings (10 to 150 judged and 100 or 1,500 unjudged papers per group; rates 0.03 to 0.97; the tool's error equal or different in the two groups; 1,500 samples each) the 95% interval held the true difference in 99% of the samples on average and in no setting in less than 94.8% (with few judged papers it is wider than it needs to be).
+
+### Rates among the eligible papers (`ppi_among`, `--eligible`)
+When only some of the papers are eligible, and only a person can say which, the rate is a ratio of two shares of *all* papers. With $`E_i`$ for "eligible" and $`Y_i`$ for "has the item":
+
+```math
+R = \frac{\theta_{EY}}{\theta_E}, \qquad \theta_{EY} = P(E = 1, Y = 1), \quad \theta_E = P(E = 1).
+```
+
+The judged papers are a random sample of all papers, also of those a filter left out. The number of eligible ones among them is random, which a rate computed from them as if it had been fixed would ignore, and with strata the shares of eligible papers differ.
+
+- *Estimate*: both shares are PPI++ (stratified) estimates, from the tool's $`f_E`$ and $`f_E f_Y`$. Without a column on eligibility for all papers, $`f_E = 1`$ for each; then $`\hat{\theta}_E`$ comes from the judged papers alone, and the tool's $`f_Y`$ still helps the numerator.
+- *One weight*: both shares have the same $`\hat{\lambda}`$, the one that makes the variance of the ratio smallest. It is the weight of PPI++ for the values $`E_iY_i - \hat{R}_0 E_i`$, with $`\hat{R}_0`$ from the judged papers alone. A weight for each share, as for co-occurrence below, makes each of them precise but not their ratio: in a simulation the interval was up to 1.5 times as wide as with one weight, and wider than that of the judged papers alone in 58% of the samples (35% with one weight, and there by 16% at most).
+- *Interval*: Fieller's, from the covariance matrix of the two shares, with the small-sample term $`2/n^2`$ for each variance and $`1/n^2`$ for the covariance.
+- *Papers without a value*: the item of a paper that is not eligible is not needed ($`E_iY_i = 0`$ whatever it is). An eligible paper with `unclear` for the item is represented by the other eligible judged papers of its stratum, so that it does not lower $`\hat{\theta}_E`$. A paper with `unclear` for eligibility counts as not judged.
+- *Too few papers*: no rate with fewer than `MIN_LABELLED` judged papers in a stratum or `MIN_LABELLED` eligible ones in all, or when a stratum has eligible papers but no value for the item on any.
+- *Sample alone*: `sample_rate` is the same ratio with $`\lambda = 0`$; without strata its interval is Wilson's among the eligible judged papers.
+- *Differences between groups* are those of the groups' ratios, with the variances (delta method) added.
+
+In a simulation over 840 settings (30 to 400 judged and 300 to 5,000 other papers; 10% to 97% eligible; true rates 0.02 to 0.98; a filter that is absent, good or poor; a tool that is perfect, good or poor; no strata, the filter as strata, or four years; 1,500 samples each) the 95% interval held the true rate in 97.5% of the samples in the median setting, in 94.0% or more in 99% of the settings, and in 92.5% in the lowest. The lowest for the judged papers alone was 92.7%. The interval was on average 7% narrower than theirs.
+
+### How well a filter found the eligible papers (`screening`, `screening.csv`)
+With $`M_1`$ papers kept by the filter and $`M_0`$ left out, $`n_1`$ and $`n_0`$ of them judged and $`k_1`$ and $`k_0`$ of these eligible:
+
+- *Shares* $`\hat{p}_1 = k_1/n_1`$ and $`\hat{p}_0 = k_0/n_0`$ (`kept_eligible`, `left_out_eligible`) have **Clopper-Pearson** intervals $`[l, u]`$. They are never too narrow, also for the rare eligible papers among those left out, where Wilson's can be.
+- *Papers missed* (`missed`): $`k_0 + (M_0 - n_0)\hat{p}_0`$, with the ends of the interval of $`p_0`$ in its place. The judged papers are known.
+- *Share found* (`found`): $`M_1\hat{p}_1 / (M_1\hat{p}_1 + M_0\hat{p}_0)`$. The interval holds each $`x`$ for which $`0`$ is in the interval of $`(1-x)M_1p_1 - xM_0p_0`$, made from $`[l_1, u_1]`$ and $`[l_0, u_0]`$ (MOVER; Zou and Donner, 2008). In a simulation over 467 settings it held the true share in 93.2% or more of the samples (median 98.8%); with Wilson's intervals in their place it was 84% in the lowest.
+
+Each part must be a random sample of its own, so there are no values when a stratum of `--strata` holds papers of both parts, or with fewer than `MIN_LABELLED` judged papers in one.
 
 ### Cluster-Robust PPI++ (`ppi_cluster`, `--cluster`)
 Papers of one journal resemble each other: a journal may ask every author for a statement, or its layout may hide one from the tool. With `--cluster COLUMN` (e.g. the journal), `rates_ppi.csv` and `differences_ppi.csv` get a second estimate in the `cluster_` columns, by Cluster-Robust PPI++ (Broska & Howes, 2026).
@@ -611,6 +640,7 @@ Two exact stratified permutation checks are computed by **convolving four indepe
 - Bonett, D. G., & Price, R. M. (2012). Adjusted Wald confidence interval for a difference of binomial proportions based on paired data. *Journal of Educational and Behavioral Statistics*, 37(4), 479–488.
 - Broska, D., & Howes, M. (2026). Cluster-robust prediction-powered inference. *arXiv:2610.09601*.
 - Cochran, W. G. (1977). *Sampling techniques* (3rd ed.). Wiley.
+- Clopper, C. J., & Pearson, E. S. (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. *Biometrika*, 26(4), 404–413.
 - Egami, N., Hinck, M., Stewart, B. M., & Wei, H. (2023). Using imperfect surrogates for downstream inference: Design-based supervised learning for social science applications of large language models. *Advances in Neural Information Processing Systems (NeurIPS)*, 36.
 - Fieller, E. C. (1954). Some problems in interval estimation. *Journal of the Royal Statistical Society: Series B (Methodological)*, 16(2), 175–185.
 - Kim, D., & Steele, R. J. (2026). Conjugate Bayesian chain-rule prediction-powered inference for binary prevalence estimation. *Transactions on Machine Learning Research*. https://openreview.net/forum?id=75xIeUlse6
@@ -620,3 +650,4 @@ Two exact stratified permutation checks are computed by **convolving four indepe
 - Owen, A. B. (2013). Variance reduction. In *Monte Carlo theory, methods and examples* (chapter 8). https://artowen.su.domains/mc/
 - Rogan, W. J., & Gladen, B. (1978). Estimating prevalence from the results of a screening test. *American Journal of Epidemiology*, 107(1), 71–76.
 - Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association*, 22(158), 209–212.
+- Zou, G. Y., & Donner, A. (2008). Construction of confidence limits about effect measures: A general approach. *Statistics in Medicine*, 27(10), 1693–1702.

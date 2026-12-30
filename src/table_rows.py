@@ -83,6 +83,7 @@ EVEN = 2             # this many cells of two (four) lines around a line of one 
 OFF_LINE = 0.25      # the rest of a cell this many heights off the line of its row belongs to the row above
 LEFT_OVER = 0.1      # share of the lines that may not fit cells set in the middle of their rows
 LEFT_LABELS = 0.3    # share of the rows that may not fit labels set in the middle of several rows
+MIDDLE_OFF = 0.35    # a label this near (in distances of rows) to the middle of the rows between two rules is theirs
 GROUP_ROWS = 0.3     # share of the rows without a cell in a column whose cells stand for several rows
 WRAP_GAP = 0.8       # a cell goes on in a line at most this many heights below
 AS_FAR = 0.97         # lines at least this share of the distance of rows apart are as far apart as rows
@@ -830,6 +831,35 @@ def tall_cells(rows, cols, rules, size):
     return out, tall
 
 
+def ruled_labels(rows, cols, rules, size):
+    """(rows, {id of a piece: number of rows}): the labels set in the middle
+    of the rows between two rules over the whole table ("Scene" over "1"
+    beside three rows of values), at most MIDDLE_OFF from it. Such a label
+    is one cell and goes to the first of these rows. Only when two groups or
+    more are like this. Not when two lines of the first column stand on the
+    lines of rows: they are the labels of two rows. rules: (y, share of the
+    width)."""
+    full = [y for y, share in rules if share >= FULL_RULE]
+    groups, out, tall, found = {}, [], {}, 0
+    for row in rows:
+        groups.setdefault(sum(y > _middle(row) for y in full), []).append(row)
+    for _, group in sorted(groups.items()):
+        label = [p for row in group for p in row if _span(p, cols) == (1, 1)]
+        rest = [row for row in ([p for p in row if _span(p, cols) != (1, 1)] for row in group) if row]
+        if label and len(rest) > 1:
+            at = [_middle(row) for row in rest]
+            on_row = sum(any(abs(line[0]["bottom"] - p["bottom"]) <= OFF_LINE * size for row in rest for p in row)
+                         for line in _lines(label, size))
+            if on_row < 2 and (abs(_middle(label) - (at[0] + at[-1]) / 2)
+                               <= MIDDLE_OFF * min(a - b for a, b in zip(at, at[1:]))):
+                rest[0] = rest[0] + label
+                tall.update((id(p), len(rest)) for p in label)
+                found += 1
+                group = rest
+        out += group
+    return (out, tall) if found > 1 else (rows, {})
+
+
 def wrapped_labels(rows, cols, size):
     """The body rows, with a label over several lines joined. Of two rows
     one of which has nothing but a label (or the second is a number of a
@@ -1369,6 +1399,8 @@ def _body_rows(body, cols, drawn, size):
     body, tall = tall_cells(body, cols, drawn.under_header, size)
     if not tall:
         body, tall = centred_labels(body, cols, size)
+    if not tall:
+        body, tall = ruled_labels(body, cols, drawn.share, size)
     if not tall:
         body = off_line_cells(body, cols, size)
     whole = body

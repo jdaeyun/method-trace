@@ -141,7 +141,9 @@ the corpus scripts write store such text as text, not as a formula.
   the row below, in 5% of the body cells (`texts_going_on`: a text of more
   than 12 characters without an end over one that starts with a small letter
   or a closing sign, not in a column where most texts start with a small
-  letter, such as a list of terms). reading_tagged
+  letter, such as a list of terms); one row of body cells or none, while a
+  rule with the ends of the table's rules lies more than `CUT_GAP` (5) text
+  heights below it, with lines between (`pdf_tables.rules_go_on`). reading_tagged
   (yes / no) says whether the PDF calls itself tagged; it is no reason.
   Half of a
   paper's tables, two or more, are a reason ("doubtful tables"), under

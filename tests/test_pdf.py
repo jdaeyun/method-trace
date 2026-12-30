@@ -3287,6 +3287,86 @@ _got = [(r["part"], r["sentence"]) for r in _rows if "asked about" in r["sentenc
 check("... a statement there keeps its part, and the sentence its own",
       sorted(p for p, _ in _got) == ["back_matter", "methods"] and ("methods", _before + " " + _after) in _got, _got)
 
+# ... the authors' addresses are not text of the part around them
+from pdf_sections import address_pieces  # noqa: E402
+_homes = ["1 Department of Reading, University of Oldtown, Oldtown.", "2 Institute for Halls, Newtown.", "Mary Smith, mary@example.org"]
+_flats = lambda *rows: ([(p, t) for p, t, _ in rows], [st for _, _, st in rows])  # noqa: E731
+_got = address_pieces(*_flats((1, _before, _FULL), *((1, t, _LITTLE) for t in _homes), (1, _after, _top)))
+check("the authors' addresses in small print on page 1", _got == {1: 4}, _got)
+for _name, _lines in (("in the size of the running text", [(1, t, _FULL) for t in _homes]), ("on page 2", [(2, t, _LITTLE) for t in _homes]),
+                      ("with one institution", [(1, t, _LITTLE) for t in _homes[1:]])):
+    _got = address_pieces(*_flats((1, _before, _FULL), *_lines))
+    check(f"... not lines {_name}", _got == {}, _got)
+_got = [address_pieces(*_flats(*((1, t, _LITTLE) for t in (*_homes, name, "The library was closed.")))) for name in ("Abstract", "Funding: The town paid.", "The town")]
+check("... up to the name of a part or a statement", _got == [{0: 3}, {0: 3}, {0: 5}], _got)
+
+# on a page of two columns: the addresses stand at the foot of the first (under "Introduction" without a
+# number, notes_to_title_page moves such lines)
+_side = ["Most people of the town went there with", "their children, and the keepers of the", "library knew them all by their names."] * 5
+_small = [("text", 60, 120 - 10 * k, 7, t) for k, t in enumerate(_homes[:2])]
+
+
+def _columns(goes_on, small=_small, heading="1. Introduction"):
+    left = [("text", 60, 700, 12, heading, "bold")] + [("text", 60, 684 - 13 * k, 10, t) for k, t in enumerate(_side + [_before])]
+    right = [("text", 320, 700 - 13 * k, 10, t) for k, t in enumerate([goes_on, *_side])]
+    return read([("text", 60, 740, 16, "A made-up title")] + left + small + right, page(("Methods", 12, "bold"), _guests))
+
+
+_short = "came to the library after the fair."
+_rows = _columns(_short)
+_places = [[k for k, r in enumerate(_rows) if words in r["sentence"]] for words in ("Oldtown", _before)]
+check("addresses at the foot of a column of the introduction have no part",
+      _part_of(_rows, "Newtown") == ["unknown"] and _part_of(_rows, "University") == ["unknown"], _rows)
+check("... and the sentence that they interrupt is whole, after them",
+      _part_of(_rows, _before + " " + _short) == ["introduction"] and _places[0][0] < _places[1][0], _rows)
+check("... no mark of them is left in the rows", all(set(r) == set(_rows[0]) for r in _rows), _rows[:1])
+_rows = _columns("Reading rooms and their keepers")
+check("... it does not go on with a line that starts with a capital letter, such as a title",
+      [r["sentence"] for r in _rows if _before in r["sentence"]] == [_before] and _part_of(_rows, "Reading rooms") == ["introduction"], _rows)
+_rows = _columns(_short, _small + [("text", 60, 100, 7, "Funding: The study was paid for by the town.")])
+check("... and a statement below them is back matter",
+      _part_of(_rows, "paid for") == ["back_matter"] and _part_of(_rows, "University") == ["unknown"]
+      and _part_of(_rows, _before + " " + _short) == ["introduction"], _rows)
+_sums = ["Abstract: We asked the people of the town about", "the library. Most of them went there often. They", "liked the books. The keepers liked them all."]
+_rows = read([("text", 60, 740, 16, "A made-up title")] + [("text", 60, 710 - 12 * k, 9, t, "bold") for k, t in enumerate(_sums)]
+             + [("text", 60, 660, 9, "Keywords: library, town", "bold")]
+             + [("text", 60, 610 - 13 * k, 10, t) for k, t in enumerate(_side + [_before])] + _small
+             + [("text", 320, 610 - 13 * k, 10, t) for k, t in enumerate([_short, *_side])], page(("Methods", 12, "bold"), _guests))
+check("... nor have they one in an introduction without a heading",
+      [_part_of(_rows, words) for words in ("University", _before, _short)] == [["unknown"], ["introduction"], ["introduction"]], [(r["part"], r["sentence"][:50]) for r in _rows])
+from pdf_front import mark_unheaded_introduction  # noqa: E402
+_marked = [dict(part=part, page=1, is_heading=False, sentence=text, **more) for part, text, more in (
+    ("abstract", "We counted halls.", {}), ("unknown", _homes[0], dict(address=True)), ("unknown", _before + " " + _after, {}), ("methods", "We asked.", {}))]
+mark_unheaded_introduction(_marked)
+check("... also when their mark is all that shows it", [r["part"] for r in _marked] == ["abstract", "unknown", "introduction", "methods"], _marked)
+
+# Names of the back matter in the second half of the paper
+_halves = lambda name: (page(("Introduction", 12, "bold"), _text, (name, 12, "bold"), _guests), page(("Methods", 12, "bold"), _text),  # noqa: E731
+                        page(("Discussion", 12, "bold"), _text), page((name, 12, "bold"), (["They live in the old town."], 10)))
+for _name in ("Author Information", "Authors' information", "Corresponding Author", "Corresponding authors", "Notes"):
+    _rows = read(*_halves(_name))
+    _got = _part_of(_rows, "The keepers") + _part_of(_rows, "They live")
+    check(f"the heading '{_name}' starts the back matter after the discussion, in the first half a section", _got == ["other", "back_matter"], _got)
+_got = _part_of(read(*_halves("NOTES")), "They live")
+check("... also in capital letters", _got == ["back_matter"], _got)
+for _name in ("Note", "Notes:"):
+    _got = _part_of(read(*_halves(_name)), "They live")
+    check(f"... not '{_name}', a remark in the text", _got == ["discussion"], _got)
+
+# An entry of a reference list is no numbered heading
+from pdf_headings import chain_candidate, is_entry, numbered_heading  # noqa: E402
+_entries = ("Smith J, et al. Halls of the town", "Y. Smith, Y. Brown, and M. Green", "Smith, Y., Brown, M., and Green, T. Halls", "Smith Y, Brown MA. Halls")
+_got = [(is_entry(t), numbered_heading("1. " + t, None), chain_candidate("1. " + t)) for t in _entries]
+check("entries of a reference list are no headings", _got == [(True, None, None)] * 4, _got)
+_titles = ("Methods", "Halls, gardens, and the town", "The \u201cold town\u201d, and what came after", "Letters of J. Smith, a keeper", "Tea AB, a drink")
+_got = [(is_entry(t), numbered_heading("1. " + t, None) is not None, chain_candidate("1. " + t) is not None) for t in _titles]
+check("... a heading with quotation marks, commas or one name is", _got == [(False, True, True)] * 5, _got)
+
+# An accent of its own and its letter are one character
+from sentences import _tidy, plain_letters  # noqa: E402
+_got = [_tidy("Jose\u0301 Garci\u0301a in Go\u0308ttingen"), plain_letters("Zu\u0308rich"), _tidy("x\u0304 = 2")]
+check("letters and accents are joined", _got == ["Jos\u00e9 Garc\u00eda in G\u00f6ttingen", "Z\u00fcrich", "x\u0304 = 2"], _got)
+
 # Pages after a figure whose legend goes on
 _floats = [dict(kind="figure", page=3, label="Figure 1"), dict(kind="table", page=5, label="Table 1"), dict(kind="figure", page=6, label=None)]
 _flat = [(1, "Text."), (2, "Text."), (3, "Text."), (4, "Text."), (5, "Text."), (6, "Text.")]

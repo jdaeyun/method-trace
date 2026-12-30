@@ -309,3 +309,9 @@ A reason says one of these, and what it rests on:
 - `annotate_browser.js: settle, one file: the CSV has the same columns, the settled answers and those of each person`:
   behaviour: a page without the server has only the name of the items file (CHANGELOG.md), so that column is left out here
   and has a check of its own; the rest is unchanged.
+- `test_tables.py: ... not for a later part of a table`: behaviour: headings printed again without a tag
+  are read from the page (CHANGELOG.md), so the part has a header row above its six rows; the check names
+  the text and the role of each row now.
+- `test_tables.py: the next part of a tagged table keeps its tags, with the headings of the first part`:
+  behaviour: the same; the header row is row 1 of page 2, so "Ward 13", the third ward, is in row 4.
+- `test_tables.py: tagged_cells`: same meaning: a helper; None in place of a tag now gives a text without one.

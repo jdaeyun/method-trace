@@ -427,6 +427,33 @@ def small_print_between(flat, styles):
     return out
 
 
+# A line of the authors' addresses names an institution
+INSTITUTION = re.compile(
+    r"\b(departments?|dept|universit\w+|institut\w+|hospitals?|school\s+of|faculty|cent(?:re|er)\s+(?:for|of)|"
+    r"division\s+of|college|clinic)\b", re.I)
+ADDRESS_LINES = 2      # so many of them in a piece of small print: the addresses
+
+
+def address_pieces(flat, styles):
+    """The pieces of small print on page 1 with the authors' addresses
+    (ADDRESS_LINES lines that name an INSTITUTION), as {first line: line
+    after the last one}. The name of a part ("Abstract", "Funding: ...")
+    ends a piece."""
+    def names_part(line):
+        return (common_part(line.rstrip(".:\u2014 ")) or ABSTRACT_TITLE.match(unspace_heading(line))
+                or back_matter_after_references(line))
+
+    out, k = {}, 0
+    while k < len(flat) and flat[k][0] == 1:
+        end = k
+        while end < len(flat) and flat[end][0] == 1 and in_small_print(styles[end]) and not names_part(flat[end][1].strip()):
+            end += 1
+        if sum(bool(INSTITUTION.search(line)) for _, line in flat[k:end]) >= ADDRESS_LINES:
+            out[k] = end
+        k = max(end, k + 1)
+    return out
+
+
 def back_matter_after_references(line):
     """The heading of a back-matter statement that starts this line, or
     None."""
@@ -447,7 +474,10 @@ OPEN_ACCESS = re.compile(r"^open\s+access$", re.I)
 LATE_NAMES = re.compile(
     r"((authors?['\u2019]?|authors['\u2019])\s+)?affiliations?|article\s+information|orcid(\s+ids?)?|twitter|contributors|"
     r"authors?['\u2019]?s?['\u2019]?\s+notes?|financial\s+support\s+and\s+sponsorship|ethics\s+committee\s+approval|"
-    r"peer-review", re.I)
+    r"peer-review|authors?['\u2019]?\s+information|corresponding\s+authors?", re.I)
+# "Notes" alone, before the endnotes or the statements; "Note:" and "Notes:"
+# stand over a remark in the text or under a table
+LATE_NOTES = re.compile(r"notes", re.I)
 
 
 def part_after_heading(title, part, numbered, new_top, i, page, part_lines):
@@ -642,6 +672,8 @@ class SectionReader:
         self.last_body, self.last_refs = last_headings(flat)
         self.early_refs = early_references(flat)
         self.small_pieces = small_print_between(flat, flat_styles)
+        self.addresses = address_pieces(flat, flat_styles)
+        self.in_address = None      # the line where the authors' addresses end, while they are read
         self.held = None            # the sentence that such a piece interrupts, with its part and section
         self.early_end = None       # the heading that ends such a list, and what goes on after it
         self.unheaded_refs = reference_list_start(flat, self.last_body)
@@ -691,7 +723,20 @@ class SectionReader:
             self.flush()
             _, self.part, self.section, self.buffer, self.marks, self.buffer_marker = self.held
             self.held = self.aside = None
-        if i in self.small_pieces and self.buffer and not (page == 1 and self.part == "unknown"):
+            if self.in_address and not line[:1].islower():
+                self.flush()        # a title or a label: the sentence does not go on here
+            self.in_address = None
+        elif i == self.in_address:      # more small print follows them, such as a statement
+            self.flush()
+            self.part, self.section, self.in_address = *self.held[1:3], None
+        if i in self.addresses and not self.held and self.part in BODY_PARTS | {"unknown"}:
+            # no text of the part around them; a sentence that they interrupt goes on after them
+            if self.part == "unknown" and i not in self.small_pieces:
+                self.flush()
+            end = max(self.addresses[i], self.small_pieces.get(i, 0))
+            self.held = (end, self.part, self.section, self.buffer, self.marks, self.buffer_marker)
+            self.buffer, self.marks, self.part, self.section, self.in_address = "", [], "unknown", "", self.addresses[i]
+        elif i in self.small_pieces and self.buffer and not (page == 1 and self.part == "unknown"):
             self.held = (self.small_pieces[i], self.part, self.section, self.buffer, self.marks, self.buffer_marker)
             self.buffer, self.marks = "", []
         alone = False       # a line set like a heading that is none: a row of its own
@@ -737,6 +782,8 @@ class SectionReader:
             page = [pg for off, pg in self.marks if off <= offset][-1]
             self.out.append({"page": page, "part": self.part, "section": self.section,
                              "sentence": s, "is_heading": False})
+            if self.in_address and self.part == "unknown":
+                self.out[-1]["address"] = True      # not the introduction (mark_unheaded_introduction)
             if page == 1 and self.part == "unknown" and self.block:
                 self.out[-1]["size"], self.out[-1]["body"] = self.block
         self.buffer, self.marks = "", []
@@ -946,7 +993,8 @@ class SectionReader:
 
     def late_name(self, title, page):
         """Whether a heading names the back matter by its place too (LATE_NAMES)."""
-        return page > max(1, self.n_pages / 2) and bool(LATE_NAMES.fullmatch(title.rstrip(".:\u2014 ")))
+        return page > max(1, self.n_pages / 2) and bool(
+            LATE_NAMES.fullmatch(title.rstrip(".:\u2014 ")) or LATE_NOTES.fullmatch(title.strip()))
 
     def start_subsection(self, i):
         """A run-in heading ("Data sources. We searched ...") names a

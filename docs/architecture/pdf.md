@@ -169,7 +169,8 @@ parts and sections in `src/pdf_sections.py`, and words and sentence ends in
   U+1D400 to U+1D7FF ("𝛘", "𝟏") become plain ones (NFKC). A sharp s in
   place of a beta ("TGF-ß1", "Aß42", "ß-cells", "(ß)") becomes "β"; not
   inside a word, after its small letters or after a line-end hyphen
-  ("Straße", "Weiß", "au-ßerdem").
+  ("Straße", "Weiß", "au-ßerdem"). A letter and its accent as two
+  characters ("e" + U+0301) become one ("é", NFC).
 - Letter-spaced statement headings with spaces inside the words ("DATA
   AVA I L A B I L I T Y", Wiley) get their name back
   (section_names `mend_spacing`, a closed list of names).
@@ -284,6 +285,16 @@ unknown before the first heading that sets a part (see `section_part`):
   are the words of a chart or a checklist. Not a piece of less than `SMALL_PIECE` letters (part of
   a formula), nor before the first part on page 1. Footnotes with a mark
   ("1", "*") need no rule of their own: they are such small print.
+- The authors' addresses (`address_pieces`): small print on page 1 with
+  `ADDRESS_LINES` (2) lines or more that name an institution
+  (`INSTITUTION`: "Department", "University", "Hospital" ...), up to the name
+  of a part or a statement. They get the part "unknown", also when the
+  introduction has no heading, and a sentence that they interrupt goes on
+  after them when the line there starts with a small letter (a title or
+  "Original Article" may stand there too). Tried and left out: moving them to the front of the page
+  (title, abstract and statements were read wrongly in some papers), and
+  leaving out small notes beside the running text as those above and below
+  it are (`drop_margin_notes`): statements on funding and data stand there.
 - "Open access" on page 1 (`OPEN_ACCESS`) is a label. Before any part, or
   in the abstract before its keywords, it changes nothing. In a body part it stands over the
   column beside the text (editors, citation, licence; Frontiers): that
@@ -293,10 +304,13 @@ unknown before the first heading that sets a part (see `section_part`):
   the end of the paper.
 - Some names are the back matter's by their place only (`LATE_NAMES`,
   `late_name`): "Author affiliations", "Article information", "ORCID",
-  "Twitter", "Contributors", "Author's note", "Financial support and
+  "Twitter", "Contributors", "Author's note", "Author information",
+  "Corresponding author", "Financial support and
   sponsorship", "Ethics committee approval", "Peer-review". They count in
   the second half of the paper. Before it they stand over addresses and
-  dates on page 1, or name a subject of the text.
+  dates on page 1, or name a subject of the text. "Notes" counts there too,
+  but not "Note" or "Notes:" (`LATE_NOTES`): these stand over a remark in
+  the text or under a table.
 - A back-matter statement with a run-in heading ("Funding: ...") in the
   first half of the paper starts the back matter only when it is set in
   letters smaller than the running text (`in_small_print`: the margin of
@@ -453,7 +467,9 @@ unknown before the first heading that sets a part (see `section_part`):
   table (`same_tagged_table`; a tagged table holding more than 60% of
   the page's letters is not trusted, `TAGGED_PAGE_SHARE`). Figure =
   text inside drawings / pictures on a page with a figure caption
-  (not text boxes: >= 3 prose lines or a "Box N" line; not page
+  (not text boxes: >= 3 prose lines or a "Box N" line; a prose line has 3
+  words in small letters, and half of its signs are small letters
+  (`is_box_text`), which labels and numbers of a flow chart are not; not page
   backgrounds), and the short lines in small letters at most
   `AROUND_DRAWING` (3) of their heights outside it, the names of axes and
   panels (`letters_around`; not a common heading; only for a drawing with
@@ -990,7 +1006,9 @@ about as many papers better as worse).
   numbered_heading tests without the order; a top-level number
   with only a space and a title that is not a common or
   methods-like name is weak: <= 8 words, no comma, cannot start a
-  chain) before the reference list; a line whose number is its
+  chain) before the reference list; an entry of a reference list, with
+  "et al." or two authors with initials (`is_entry`), is none (quotation
+  marks are no sign: headings have them too); a line whose number is its
   page and whose title comes back with other numbers is a running
   footer; a top-level running-text-style line is left out as
   before. Score: 1 per heading, +0.5 for a common or methods-like

@@ -7,6 +7,24 @@ versions.
 
 ## Unreleased
 
+- Tables of PDFs:
+  - A heading over two lines that lie in two header rows ("Crude OR" over "(95% CI)") stands over its
+    own columns only. Before, its first line could stand over the next columns too.
+  - Row labels of several lines in the middle of the rows between two rules are one cell, for all of
+    these rows.
+  - Tagged PDFs: the headings printed again on the next page, which often have no tag, are read from
+    the page. Before, the first row of values there could be taken for the headings. When the tags
+    leave out cells, the table is rebuilt from the positions of its letters.
+  - `table_check` has one more sign: a table with one row whose rules go on further down the page.
+- Text of PDFs:
+  - The authors' addresses in small print on page 1 are no longer part of the introduction (`part` is
+    `unknown`), and a sentence that they interrupt is whole.
+  - "Author information", "Corresponding author" and "Notes" start the back matter in the second half
+    of a paper.
+  - Numbered entries of a reference list without a heading are not taken for section headings.
+  - Labels and numbers inside a flow chart are not taken for the text of a text box.
+  - A letter and its accent are one character (Unicode NFC), in PDF and XML text.
+
 ## 0.7.0 - 2026-12-30
 
 The largest changes since 0.6.0, with what to change in your own work:

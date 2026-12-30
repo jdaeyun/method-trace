@@ -213,6 +213,8 @@ def table_rows(floats, vocab, errors=None):
         elif key:
             first_parts[key] = cells
         doubts, unchecked = attempt(fl["page"], [], table_doubts, cells)
+        if cells and fl.get("cut"):
+            doubts = doubts + ["one row, but the rules of the table go on below (rows missing?)"]
         fault = fl.get("error") or fault or unchecked
         if fault and not cells:
             doubts = []                  # "no grid" says nothing more

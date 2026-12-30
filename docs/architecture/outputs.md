@@ -477,6 +477,12 @@ files. Formulas, reasons and simulations:
 - `eligibility: true` marks one item of an items file (`eligibility_item` in records.py, which refuses two).
   annotate.js asks for nothing else once it is "no" (`needed`), `workbook` says so in "How to use", and the `map` command
   that both print has `--eligible`.
+- Final answers of several people (`annotation/agree.py`): `Judge` reads the file of one person (through
+  `compare.read_records`, so a workbook too), `settle` says how an item becomes final, and `final_rows` makes the
+  CSV: the columns of records.py plus `decision_columns(people)` (`settled_by`, `person1_annotator`,
+  `person1_reported` ...). `RecordsFile` keeps these columns when it finds them, `annotate` gives them to the page as `decide`,
+  and annotate.js then asks for what is `discussion` only (`settled`, `listed`, `needed`). A task for a page without the
+  server also has `final`: the answers that are settled, which go into its CSV unchanged.
 - Evidence from the paper (annotate.js): over the picture of each PDF page lies its text, unseen, set by PDF.js
   (`renderTextLayer`), so that it can be selected. A drag with the mouse is our own (`letterAt`): from the
   nearest letter to the nearest letter, because browsers select nothing, or all from the

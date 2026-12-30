@@ -1,6 +1,6 @@
 # Statistical methods
 
-This document sets out the estimators, intervals and assumption checks implemented in `src/accuracy.py`, `src/ppi.py`, `src/make_map.py` and `annotation/compare.py`. For each method it separates the standard formula from the finite-sample adjustments made in MethodTrace, and states the assumptions under which the numbers hold.
+This document sets out the estimators, intervals and assumption checks implemented in `src/accuracy.py`, `src/ppi.py`, `src/make_map.py`, `annotation/compare.py` and `annotation/agree.py`. For each method it separates the standard formula from the finite-sample adjustments made in MethodTrace, and states the assumptions under which the numbers hold.
 
 For a simulation check of the PPI++ intervals on a development sample, see [ppi_coverage.md](ppi_coverage.md). For the commands and which estimate to report, see [rates.md](rates.md); for file formats and how the code works, [architecture/outputs.md](architecture/outputs.md).
 
@@ -630,7 +630,37 @@ Two exact stratified permutation checks are computed by **convolving four indepe
 
 ---
 
-## 7. References
+## 7. Agreement between annotators (`annotation/agree.py`)
+
+Code: `annotation/agree.py` (`pair_row`, `all_row`, `kappa`, `alpha`, `specific`). For each item, over the papers for which at least two people said yes or no. The people are taken as given and the papers as a random sample, so an interval says how the numbers would vary with other papers, not with other people. A paper with `unclear` or `n/a` of either person is left out and counted.
+
+### Two people
+With $`a`$ papers called yes by both, $`b`$ and $`c`$ by one only, $`d`$ no by both and $`n = a + b + c + d`$:
+
+- *Agreement*: $`(a + d)/n`$ with its Clopper-Pearson interval.
+- *Agreement on yes and on no* (Cicchetti and Feinstein, 1990): $`2a/(2a + b + c)`$ and $`2d/(2d + b + c)`$. With $`g = a/(a + b + c)`$ the first is $`2g/(1 + g)`$, which rises with $`g`$; its interval is the Clopper-Pearson interval of $`g`$ put into it.
+- *Cohen's kappa* (1960): $`\hat{\kappa} = 1 - (b + c)/(n\,\hat{q})`$ with $`\hat{q} = \hat{p}_1(1 - \hat{p}_2) + \hat{p}_2(1 - \hat{p}_1)`$, the share of papers on which they would differ by chance ($`\hat{p}_1 = (a+b)/n`$, $`\hat{p}_2 = (a+c)/n`$). There is none when both gave the same one answer to every paper ($`\hat{q} = 0`$).
+- *Its interval* is the large-sample one of Fleiss, Cohen and Everitt (1969), computed after $`1/2`$ is added to each of the four counts, and widened to $`\hat{\kappa}`$ if that lies outside. Without the $`1/2`$ it fails for rare items and near-perfect agreement: with $`b + c = 0`$ its width is 0. In a simulation over 3,100 settings (20 to 300 papers; 3% to 97% yes; two people with errors of 0.2% to 25% each) it held the true value in 95% of the samples in the median setting and in 90% in the lowest; the usual interval in 91% and 9%.
+
+### Any number of people
+*Krippendorff's alpha* (2004) for two categories. Let $`m_u \ge 2`$ be the number of yes / no answers to paper $`u`$ and $`y_u`$ the yes among them. With the sums over the papers $`M = \sum m_u`$, $`Y = \sum y_u`$, $`N = M - Y`$ and $`D = \sum 2y_u(m_u - y_u)/(m_u - 1)`$:
+
+```math
+\hat{\alpha} = 1 - \frac{(M - 1)\,D}{2\,Y N}.
+```
+
+- Papers may have different numbers of answers, and those of different people. For two people $`\hat{\alpha}`$ is close to $`\hat{\kappa}`$; it differs when one says yes more often than the other, which kappa takes as part of chance and alpha as disagreement.
+- *Its interval* comes from the delta method for $`DM/(2YN)`$ with the papers as independent units, after two papers with as many answers as the paper with most are added: $`1/2`$ with yes only, $`1/2`$ with no only, $`1`$ with half of each. For two people these are the counts added for kappa. In a simulation over 3,300 settings (2, 3, 4 or 6 people; 20 to 300 papers; everybody judges all papers, each paper has two of the people, or answers are missing at random; some papers hard for all) it held the true value in 95% of the samples in the median setting and in 89.5% in the lowest.
+- *Agreement* in the row `all` is that of all pairs of answers to the same paper, in all, on yes and on no. It has no interval: pairs of the same paper are not independent.
+
+### Assumptions and failure modes
+- **Agreement is not correctness**: people who share a misreading agree. The estimates of Sections 3 to 5 take the final answers as true.
+- **The papers judged by several people are a random part** of those judged. With strata of different sampling rates the numbers are those of the papers judged, not weighted to all papers.
+- **Judged alone**: the numbers mean little when the people saw each other's answers. `agree` therefore refuses the file of the final answers.
+
+---
+
+## 8. References
 
 - Agresti, A., & Min, Y. (2005). Simple improved confidence intervals for comparing matched proportions. *Statistics in Medicine*, 24(5), 729–740.
 - Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I., & Zrnic, T. (2023). Prediction-powered inference. *Science*, 382(6671), 669–674.
@@ -640,11 +670,15 @@ Two exact stratified permutation checks are computed by **convolving four indepe
 - Bonett, D. G., & Price, R. M. (2012). Adjusted Wald confidence interval for a difference of binomial proportions based on paired data. *Journal of Educational and Behavioral Statistics*, 37(4), 479–488.
 - Broska, D., & Howes, M. (2026). Cluster-robust prediction-powered inference. *arXiv:2610.09601*.
 - Cochran, W. G. (1977). *Sampling techniques* (3rd ed.). Wiley.
+- Cicchetti, D. V., & Feinstein, A. R. (1990). High agreement but low kappa: II. Resolving the paradoxes. *Journal of Clinical Epidemiology*, 43(6), 551–558.
 - Clopper, C. J., & Pearson, E. S. (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. *Biometrika*, 26(4), 404–413.
+- Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37–46.
 - Egami, N., Hinck, M., Stewart, B. M., & Wei, H. (2023). Using imperfect surrogates for downstream inference: Design-based supervised learning for social science applications of large language models. *Advances in Neural Information Processing Systems (NeurIPS)*, 36.
 - Fieller, E. C. (1954). Some problems in interval estimation. *Journal of the Royal Statistical Society: Series B (Methodological)*, 16(2), 175–185.
+- Fleiss, J. L., Cohen, J., & Everitt, B. S. (1969). Large sample standard errors of kappa and weighted kappa. *Psychological Bulletin*, 72(5), 323–327.
 - Kim, D., & Steele, R. J. (2026). Conjugate Bayesian chain-rule prediction-powered inference for binary prevalence estimation. *Transactions on Machine Learning Research*. https://openreview.net/forum?id=75xIeUlse6
 - Kish, L. (1965). *Survey sampling*. Wiley.
+- Krippendorff, K. (2004). *Content analysis: An introduction to its methodology* (2nd ed.). Sage.
 - Mani, P., Xu, P., Lipton, Z., & Oberst, M. (2026). No free lunch: Non-asymptotic analysis of prediction-powered inference. *Proceedings of the 43rd International Conference on Machine Learning*, PMLR 306. *arXiv:2505.20178*.
 - Newcombe, R. G. (1998). Interval estimation for the difference between independent proportions: comparison of eleven methods. *Statistics in Medicine*, 17(8), 873–890.
 - Owen, A. B. (2013). Variance reduction. In *Monte Carlo theory, methods and examples* (chapter 8). https://artowen.su.domains/mc/

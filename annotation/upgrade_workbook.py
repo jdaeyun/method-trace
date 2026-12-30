@@ -109,6 +109,9 @@ def upgrade_csv(old_path, new_path, items_path=HERE / "items_transparency.yaml",
     not exist."""
     check_names(old_path, new_path, ".csv")
     old = RecordsFile(old_path).rows
+    if "settled_by" in old[0]:
+        raise ValueError(f"{old_path} holds final answers (methodtrace agree). Move the file of each person and run "
+                         "agree again.")
     spec = yaml.safe_load(Path(items_path).read_text(encoding="utf-8"))
     asked = {r["item_id"]: r["definition"] for r in old}
     items, records, changed, added, dropped = plan(

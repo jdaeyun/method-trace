@@ -53,7 +53,7 @@ if __package__:                 # installed: methodtrace.annotation.annotate
     from ..errors import MethodTraceError, reported
     from ..paths import items_file, items_for_output, items_label
     from ..version import __version__
-    from .records import (CHOICES, CSV_COLUMNS, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS, RECORD_COLUMNS, NotSaved,
+    from .records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, FILLED, HELP, ITEM_COLUMNS, NotSaved,
                           RecordsFile, check_sampling_options, definition, eligibility_item, next_commands, sampling_options,
                           seen_from, write_sample)
 else:                           # python annotation/annotate.py
@@ -61,8 +61,8 @@ else:                           # python annotation/annotate.py
     from errors import MethodTraceError, reported  # noqa: E402
     from paths import items_file, items_for_output, items_label  # noqa: E402
     from version import __version__  # noqa: E402
-    from records import (CHOICES, CSV_COLUMNS, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: E402
-                         RECORD_COLUMNS, NotSaved, RecordsFile, check_sampling_options, definition, eligibility_item, next_commands,
+    from records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, FILLED, HELP, ITEM_COLUMNS,  # noqa: E402
+                         NotSaved, RecordsFile, check_sampling_options, definition, eligibility_item, next_commands,
                          sampling_options, seen_from, write_sample)
 
 DEFAULT_ITEMS = "items_transparency"
@@ -92,11 +92,17 @@ def load_items(path, keep=()):
 
 def task(annotation, name):
     """What a page without the server needs: the papers and the items, with
-    no answers. name: of the CSV to send back."""
+    no answers (but those already final in a file of several people). name: of
+    the CSV to send back."""
     data = dict(annotation.data(), schema_version=TASK_VERSION, name=name, records={}, annotator="",
-                page_id=secrets.token_hex(8), columns=CSV_COLUMNS,
+                page_id=secrets.token_hex(8), columns=annotation.records.columns,
                 items_file=annotation.records.rows[0]["items_file"])
     names = {r["paper_id"]: r for r in annotation.records.rows}
+    if data["decide"]:
+        data["final"] = {pid: {i: dict(values=values, **{c: annotation.records.at[pid, i][c] for c in ("annotator", "saved_at")})
+                               for i, values in items.items()
+                               if annotation.records.at[pid, i]["settled_by"] != "discussion"}
+                         for pid, items in annotation.answers().items()}
     # only the name of a file: its folder is the business of this computer
     data["papers"] = [{"id": pid, "file": Path(names[pid]["file"]).name, "file_sha256": sha256,
                        "file_size": path.stat().st_size if path else None,
@@ -188,13 +194,27 @@ class Annotation:
                        for pid, path, _ in self.papers],
             "eligibility": eligibility_item(self.items) or "",
             "records": self.answers(),
+            "decide": self.decisions(),
         }
+
+    def decisions(self):
+        """For the final answers of several people (agree.py): their names,
+        and {paper: {item: {settled_by, said}}} with what each had said
+        ({column: value}). None for the file of one person."""
+        if "settled_by" not in self.records.columns:
+            return None
+        people = [c[:-len("_annotator")] for c in self.records.columns if c.startswith("person") and c.endswith("_annotator")]
+        papers = {}
+        for r in self.records.rows:
+            papers.setdefault(r["paper_id"], {})[r["item_id"]] = {
+                "settled_by": r["settled_by"], "said": [{c: r[f"{who}_{c}"] for c in FILLED if r[f"{who}_{c}"]} for who in people]}
+        return {"names": [self.records.rows[0][f"{who}_annotator"] for who in people], "papers": papers}
 
     def answers(self):
         """{paper: {item: {column: value}}} of what is filled in."""
         out = {}
         for r in self.records.rows:
-            filled = {c: r[c] for c, _, fill in RECORD_COLUMNS if fill and r[c]}
+            filled = {c: r[c] for c in FILLED if r[c]}
             if filled:
                 out.setdefault(r["paper_id"], {})[r["item_id"]] = filled
         return out
@@ -425,7 +445,7 @@ def main(argv=None):
             if path:
                 Path(path).parent.mkdir(parents=True, exist_ok=True)
                 Path(path).write_text(text, encoding="utf-8")
-        answers = sum(bool(r["reported"]) for r in annotation.records.rows)
+        answers = sum(bool(r["reported"]) and r.get("settled_by", "discussion") == "discussion" for r in annotation.records.rows)
         print(f"Wrote {' and '.join(p for p in (args.html, args.task) if p)}: {len(annotation.papers)} papers, {len(annotation.items)} items. The person who "
               "judges needs this file and the papers. The CSV they send back goes to compare in place of "
               f"{args.records}." + (f" The {answers} answers in {args.records} are not in it." if answers else ""))

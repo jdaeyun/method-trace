@@ -72,7 +72,7 @@ for m in modules:
         failed.append(f"{m}: {e}")
 check("all modules import as a package", not failed, failed)
 failed = []
-for m in ("annotate", "records"):       # they need no openpyxl
+for m in ("annotate", "records", "agree"):       # they need no openpyxl
     try:
         importlib.import_module(f"methodtrace.annotation.{m}")
     except Exception as e:  # noqa: BLE001

@@ -13,6 +13,7 @@
     methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]   (or OLD.csv NEW.csv)
     methodtrace annotate RECORDS.csv PAPER [PAPER ...]   (the same in the browser, beside the paper)
     methodtrace annotate RECORDS.csv --from-batch RESULTS --sample N   (then: annotate RECORDS.csv)
+    methodtrace agree AB.csv CD.csv [...] [--out A.csv] [--final FINAL.csv]   (several people)
     methodtrace compare WORKBOOK.xlsx HITS.csv [...] [--out D.csv] [--results R.csv]
     methodtrace profiles        (list the bundled profiles)
     methodtrace items           (list the bundled items files)
@@ -45,6 +46,7 @@ COMMANDS = {"run": "run", "batch": "batch", "parse": "parse", "map": "make_map",
             "export": "export_json", "rulebook": "rulebook", "phrase": "phrases"}
 # annotation scripts (imported only when used; those for workbooks need openpyxl)
 ANNOTATION = {"annotate": ("annotate", lambda m, a: m.main(a)),
+              "agree": ("agree", lambda m, a: m.main(a)),
               "compare": ("compare", lambda m, a: m.main(a)),
               "workbook": ("make_workbook", lambda m, a: m.main(a)),
               "upgrade-workbook": ("upgrade_workbook", lambda m, a: m.main(a))}
@@ -108,7 +110,7 @@ def main(argv=None):
         return
     if argv[0] not in COMMANDS:
         sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, parse, map, export, rulebook, "
-                 "phrase, workbook, upgrade-workbook, annotate, compare, profiles, items (methodtrace --help).")
+                 "phrase, workbook, upgrade-workbook, annotate, agree, compare, profiles, items (methodtrace --help).")
     with _program_name(f"methodtrace {argv[0]}", argv[1:]):
         command_module(COMMANDS[argv[0]]).main(argv[1:])
 

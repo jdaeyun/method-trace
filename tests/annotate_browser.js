@@ -421,6 +421,11 @@ async function evidence(browser) {
   await page.locator(".words span", { hasText: "The first page." }).dblclick();
   await page.waitForSelector("#take:not([hidden])");
   check("two clicks select a word", await page.evaluate(() => getSelection().toString().trim()) === "first", await page.evaluate(() => getSelection().toString()));
+  await item("code").locator("h4").click();
+  await drag("The first", "page.");
+  await page.keyboard.press("n");
+  check("the words stay selected when a key gives the answer", await page.isVisible("#take") && await page.evaluate(() => getSelection().toString().trim()) === "The first page.",
+    await page.evaluate(() => getSelection().toString()));
   await page.click("#turn");
   await page.waitForFunction(() => { const w = document.querySelector(".words"); return w && w.dataset.mainRotation === "90"; });
   await item("data").locator("h4").click();

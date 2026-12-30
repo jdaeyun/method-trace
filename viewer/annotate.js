@@ -326,6 +326,13 @@ function mark(k, scroll) {
   if (scroll) card(k).scrollIntoView({ block: "nearest" });
 }
 
+// WebKit takes the selection away when something else gets the focus
+function focusOn(node) {
+  const s = window.getSelection(), was = s.isCollapsed ? null : [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset];
+  node.focus({ preventScroll: true });
+  if (was && s.isCollapsed) s.setBaseAndExtent(...was);
+}
+
 const LABELS = { page: "Page", section: "Section", tool_names: "Tool names", use_basis: "Basis of the use", analysis_step: "Step checked",
                  evidence_note: "Evidence", comment: "Comment", outside_methods: "Only outside the Methods" };
 function fill(k) {
@@ -349,7 +356,7 @@ function fill(k) {
     const outside = el("input", { id: id("outside_methods"), type: "checkbox", onchange: (ev) => {
       set({ outside_methods: ev.target.checked ? "yes" : "" });
       fill(k);
-      $(id("outside_methods")).focus({ preventScroll: true });
+      focusOn($(id("outside_methods")));
     } });
     outside.checked = rec.outside_methods === "yes";
     row("outside_methods", outside, rec.reported === "no" && state.data.methods_only);
@@ -379,7 +386,7 @@ function answer(k, value) {
   change(paper.id, item.id, values);
   fill(k);
   mark(k);
-  card(k).querySelector(`[data-answer="${value}"]`).focus({ preventScroll: true });
+  focusOn(card(k).querySelector(`[data-answer="${value}"]`));
   listPapers();
 }
 document.addEventListener("keydown", (e) => {
@@ -389,7 +396,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "e" && !take.hidden) take.click();
   else if (by && card(state.item + by)) {
     mark(state.item + by, true);
-    card(state.item).querySelector("[data-answer]").focus({ preventScroll: true });
+    focusOn(card(state.item).querySelector("[data-answer]"));
   } else return;
   e.preventDefault();
 });

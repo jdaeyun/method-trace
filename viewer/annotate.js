@@ -76,10 +76,21 @@ function onePage(data) {
     for (const [p, i] of each()) {
       const r = rows.get(rowKey(p.id, i.id)) || { values: {} };
       const row = { paper_id: p.id, item_id: i.id, label: i.label, status: i.status, ...r.values, annotator: r.saved_at ? r.annotator || data.annotator : "",
-        saved_at: r.saved_at, file: p.file, file_sha256: p.file_sha256, items_file: data.items_file, items_version: data.items_version, definition: i.definition };
+        saved_at: r.saved_at, ...ofPeople(p.id, i.id), file: p.file, file_sha256: p.file_sha256, items_file: data.items_file, items_version: data.items_version, definition: i.definition };
       out.push(data.columns.map((c) => row[c] || ""));
     }
     return "\ufeff" + out.map((r) => r.map(cell).join(",") + "\r\n").join("");
+  }
+  // the further columns of a file of several people (annotation/agree.py)
+  function ofPeople(paper, item) {
+    const one = data.decide && data.decide.papers[paper][item], out = {};
+    if (!one) return out;
+    out.settled_by = one.settled_by;
+    one.said.forEach((got, n) => {
+      out[`person${n + 1}_annotator`] = data.decide.names[n];
+      for (const [c, v] of Object.entries(got)) out[`person${n + 1}_${c}`] = v;
+    });
+    return out;
   }
   function parse(text) {
     const out = [[]];
@@ -102,7 +113,7 @@ function onePage(data) {
       const k = rowKey(r.paper_id, r.item_id), own = rows.get(k);
       if (!FILLED.some((c) => r[c]) && !r.saved_at) continue;
       if (!known.has(k) || FILLED.some((c) => r[c] && data.choices[c] && !data.choices[c].includes(r[c]))) { unknown++; continue; }
-      if (own && time(own.saved_at) >= time(r.saved_at)) continue;       // the newer answer stays
+      if (settled(r.paper_id, r.item_id) || (own && time(own.saved_at) >= time(r.saved_at))) continue;      // the newer answer stays
       // the same words as upgrade_workbook.py
       if (r.definition !== known.get(k).definition) {
         r.comment = `Definition changed (items ${data.items_version}): please check this row.` + (r.comment ? " " + r.comment : "");
@@ -151,6 +162,10 @@ function onePage(data) {
   return {
     async load() {
       state.data = data;
+      for (const [paper, items] of Object.entries(data.final || {})) for (const [item, row] of Object.entries(items)) {
+        rows.set(rowKey(paper, item), { ...row, at: 0 });
+        Object.assign(recordOf(paper, item), row.values);
+      }
       for (const [p, i] of each()) {
         const row = kept(rowKey(p.id, i.id));
         if (row) put(p.id, i.id, JSON.parse(row));
@@ -192,6 +207,10 @@ function checkTask(data, name) {
   if (!list(data.papers, "id", "file", "file_sha256") || !list(data.items, "id", "label", "reported_if") || !Array.isArray(data.columns)
     || !data.items.every((i) => Array.isArray(i.fields)) || !data.choices || !Array.isArray(data.choices.reported) || !Array.isArray(data.notes) || !data.help)
     throw new Error(`${name} is not complete.`);
+  if (data.decide && !(data.final && Array.isArray(data.decide.names) && data.papers.every((p) => data.items.every((i) => {
+    const one = ((data.decide.papers || {})[p.id] || {})[i.id];
+    return one && Array.isArray(one.said) && one.said.length === data.decide.names.length;
+  })))) throw new Error(`${name} is not complete.`);
   return Object.assign(data, { records: {}, annotator: "" });
 }
 const tasksKept = () => { try { return JSON.parse(browserKept("tasks")) || []; } catch (err) { return []; } };
@@ -228,9 +247,12 @@ const paperNow = () => state.data.papers[state.paper];
 const recordOf = (paper, item) => ((state.data.records[paper] = state.data.records[paper] || {})[item] = state.data.records[paper][item] || {});
 // "unclear" needs a reason
 const unexplained = (paper) => needed(paper).filter((i) => { const r = recordOf(paper, i.id); return r.reported === "unclear" && !(r.comment || "").trim(); }).length;
+// several people settle their answers (annotation/agree.py): an answer all of them gave is final
+const settled = (paper, item) => !!state.data.decide && state.data.decide.papers[paper][item].settled_by !== "discussion";
+const listed = (p) => !state.data.decide || state.data.items.some((i) => !settled(p.id, i.id));
 // a paper that is not eligible needs no other answer
-const needed = (paper) => state.data.eligibility && recordOf(paper, state.data.eligibility).reported === "no"
-  ? state.data.items.filter((i) => i.id === state.data.eligibility) : state.data.items;
+const stopped = (paper) => !!state.data.eligibility && recordOf(paper, state.data.eligibility).reported === "no";
+const needed = (paper) => state.data.items.filter((i) => !settled(paper, i.id) && (i.id === state.data.eligibility || !stopped(paper)));
 const answered = (paper) => needed(paper).filter((i) => ((state.data.records[paper] || {})[i.id] || {}).reported).length;
 
 // what is not saved yet, the newest answer of each paper and item; one request at a time
@@ -274,7 +296,7 @@ window.addEventListener("beforeunload", (e) => { if (waiting.size || saving) e.p
 // ---------- papers and items ----------
 function listPapers() {
   $("papers").replaceChildren(...state.data.papers.map((p, n) => {
-    return el("li", {}, el("button", { type: "button", "aria-current": String(n === state.paper), onclick: () => showPaper(n) },
+    return el("li", { hidden: !listed(p) }, el("button", { type: "button", "aria-current": String(n === state.paper), onclick: () => showPaper(n) },
       p.id, el("span", { class: "count" })));
   }));
   countPapers();
@@ -287,35 +309,44 @@ function countPapers() {
     count.className = "count" + (got < all ? "" : open ? " ask" : " done");
     count.title = open ? `${open} “unclear” without a comment` : "";
   });
-  const done = state.data.papers.filter((p) => answered(p.id) === needed(p.id).length).length;
-  $("items").classList.toggle("only", needed(paperNow().id).length < state.data.items.length);
-  $("meta").textContent = `${done} of ${state.data.papers.length} papers done` + (state.data.annotator && !source.saved ? ` · ${state.data.annotator}` : "");
+  const all = state.data.papers.filter(listed), done = all.filter((p) => answered(p.id) === needed(p.id).length).length;
+  $("items").classList.toggle("only", stopped(paperNow().id));
+  $("meta").textContent = `${done} of ${all.length} papers ` + (state.data.decide ? `settled · other papers, with nothing to settle: ${state.data.papers.length - all.length}` : "done") + (state.data.annotator && !source.saved ? ` · ${state.data.annotator}` : "");
 }
 
 function showPaper(n) {
   state.paper = n;
   const asked = needed(paperNow().id), open = (i) => { if (!asked.includes(i)) return false; const r = recordOf(paperNow().id, i.id); return !r.reported || (r.reported === "unclear" && !r.comment); };
-  state.item = Math.max(0, state.data.items.findIndex(open));
+  const d = state.data, next = d.papers.findIndex((p, k) => k > n && listed(p));
+  state.item = Math.max(0, d.items.findIndex(open), d.items.findIndex(open) < 0 ? d.items.findIndex((i) => !settled(paperNow().id, i.id)) : 0);
   listPapers();
-  const d = state.data, last = n === d.papers.length - 1;
   const parts = [el("h2", {}, paperNow().id), el("details", { class: "guide", open: n === 0 && !answered(paperNow().id) },
-    el("summary", {}, "How to judge"),
+    el("summary", {}, d.decide ? "How to settle" : "How to judge"),
+    d.decide && el("p", {}, `Here are the items to which ${d.decide.names.slice(0, -1).join(", ")} and ${d.decide.names[d.decide.names.length - 1]} gave different answers, or one of them none, or “unclear”. Look at the paper together, then give the final `,
+      "answer, or take over the one that is right. What each had answered stays in the file, so say in the comment why you decided as you did."),
     el("p", {}, el("b", {}, "Where to look: "), d.scope),
     d.notes.map((note) => el("p", {}, el("b", {}, note.label + ": "), note.text)),
     el("p", {}, el("b", {}, "Answers: "), `yes = reported; no = not reported; unclear = you cannot decide (say why in the comment); n/a = the item cannot apply to this paper (${d.na}).`),
     Object.entries(d.help).map(([c, help]) => el("p", {}, el("b", {}, LABELS[c] + ": "), help)),
-    d.eligibility && el("p", {}, el("b", {}, "Eligible? "), `Answer “${d.items.find((i) => i.id === d.eligibility).label}” first. If it is no, the paper needs no other answer.`),
-    el("p", {}, "Do not look at what the tool found in a paper before you have judged it. Judge the papers in the order given."),
+    d.eligibility && !settled(paperNow().id, d.eligibility) && el("p", {}, el("b", {}, "Eligible? "), `Answer “${d.items.find((i) => i.id === d.eligibility).label}” first. If it is no, the paper needs no other answer.`),
+    el("p", {}, "Do not look at what the tool found in a paper before you have judged it.", !d.decide && " Judge the papers in the order given."),
     el("p", {}, "Evidence: select the words in the paper and press the button beside them, or ", el("kbd", {}, "e"), ". They go to the item with the blue frame, with their ",
       "page or heading."),
     el("p", {}, "Keys: ", el("kbd", {}, "y"), " ", el("kbd", {}, "n"), " ", el("kbd", {}, "u"), " ", el("kbd", {}, "a"), " answer the item with the blue frame (a: n/a), ",
       el("kbd", {}, "j"), " ", el("kbd", {}, "k"), " next and previous item."))];
   let group = null;
+  const fixed = (item) => settled(paperNow().id, item.id), hidden = d.items.filter(fixed).length;
   d.items.forEach((item, k) => {
-    if (item.group !== group) parts.push(el("h3", {}, group = item.group));
-    parts.push(el("div", { class: "item" + (item.id === d.eligibility ? " first" : ""), "data-n": k, "data-item": item.id, onfocusin: () => mark(k), onclick: () => mark(k) }));
+    if (item.group !== group) {
+      group = item.group;
+      parts.push(el("h3", { class: d.items.every((i) => i.group !== group || fixed(i)) ? "settled" : "" }, group));
+    }
+    parts.push(el("div", { class: "item" + (item.id === d.eligibility ? " first" : "") + (fixed(item) ? " settled" : ""), "data-n": k, "data-item": item.id, onfocusin: () => mark(k), onclick: () => mark(k) }));
   });
-  parts.push(el("button", { type: "button", id: "next", hidden: last, onclick: () => showPaper(n + 1) }, "Next paper →"));
+  if (hidden) parts.push(el("p", { class: "guide" }, el("label", {}, el("input", { type: "checkbox", id: "all", onchange: (e) => $("items").classList.toggle("all", e.target.checked) }),
+    ` Show the items that are settled already (${hidden})`)));
+  $("items").classList.remove("all");
+  parts.push(el("button", { type: "button", id: "next", hidden: next < 0, onclick: () => showPaper(next) }, "Next paper →"));
   $("items").replaceChildren(...parts);
   d.items.forEach((_, k) => fill(k));
   $("items").scrollTop = 0;
@@ -324,6 +355,7 @@ function showPaper(n) {
 }
 const card = (k) => $("items").querySelector(`.item[data-n="${k}"]`);
 function mark(k, scroll) {
+  if (settled(paperNow().id, state.data.items[k].id)) return;
   state.item = k;
   if (!take.hidden) offer();        // it names the item
   for (const c of $("items").querySelectorAll(".item")) c.classList.toggle("now", Number(c.dataset.n) === k);
@@ -347,6 +379,7 @@ function fill(k) {
   const choice = (c) => { const e = el("select", { id: id(c), onchange: (ev) => set({ [c]: ev.target.value }) },
     ["", ...state.data.choices[c]].map((v) => el("option", { value: v }, v))); e.value = rec[c] || ""; return e; };
   // what is not there has no place in the paper: "no" and n/a ask for a comment only
+  if (settled(paper.id, item.id)) return card(k).replaceChildren(el("h4", {}, item.label), said(paper, item));
   const yes = rec.reported === "yes", place = yes || rec.reported === "unclear" || rec.outside_methods === "yes", rows = [];
   const row = (c, field, when = true) => { if (when || rec[c]) rows.push(el("label", { for: id(c), title: state.data.help[c] }, LABELS[c]), field); };
   if (rec.reported || rec.evidence_note) {
@@ -373,9 +406,37 @@ function fill(k) {
     el("h4", {}, item.label),
     el("p", { class: "def" }, el("b", {}, "Reported if: "), item.reported_if),
     item.not_if && el("p", { class: "def" }, el("b", {}, "Not if: "), item.not_if),
-    el("div", { class: "answer", role: "group", "aria-label": item.label }, state.data.choices.reported.map((v) =>
+    said(paper, item, k) || "",
+    el("div", { class: "answer", role: "group", "aria-label": item.label }, state.data.decide && el("span", {}, "Final answer:"), state.data.choices.reported.map((v) =>
       el("button", { type: "button", "data-answer": v, "aria-pressed": String(rec.reported === v), onclick: () => answer(k, v) }, v))),
     ...(rows.length ? [el("div", { class: "more" }, rows)] : []));
+}
+// what each person had answered; k: the item is still to settle
+function said(paper, item, k) {
+  const d = state.data;
+  if (!d.decide) return null;
+  const one = d.decide.papers[paper.id][item.id];
+  return el("div", { class: "said" }, one.said.map((got, n) => {
+    const more = ["use_basis", "analysis_step", "tool_names", "section"].map((c) => got[c]);
+    if (got.outside_methods) more.push(LABELS.outside_methods.toLowerCase());
+    const page = got.page && paper.type === "pdf" && /^\d+/.test(got.page) ? el("button", { type: "button", title: "Go to this page", onclick: () => goPage(parseInt(got.page, 10)) }, "p. " + got.page)
+      : got.page && "p. " + got.page;
+    return el("div", { "data-who": n }, el("p", {}, el("b", {}, d.decide.names[n] + ": "), el("b", { class: "gave" }, got.reported || "no answer"),
+      more.filter(Boolean).map((v) => " · " + v), page && [" · ", page]),
+      got.evidence_note && el("p", { class: "quote" }, got.evidence_note), got.comment && el("p", {}, got.comment),
+      k !== undefined && got.reported && el("button", { type: "button", "data-take": n, onclick: () => takeOver(k, got) }, "Take over"));
+  }));
+}
+// one of these answers becomes the final one, with its evidence
+function takeOver(k, got) {
+  const paper = paperNow(), item = state.data.items[k], rec = recordOf(paper.id, item.id);
+  const values = Object.fromEntries(["reported", ...Object.keys(LABELS)].map((c) => [c, got[c] || ""]));
+  if (rec.comment) values.comment = rec.comment;        // typed here
+  change(paper.id, item.id, values);
+  fill(k);
+  mark(k);
+  focusOn(card(k).querySelector('[data-answer][aria-pressed="true"]'));
+  listPapers();
 }
 const guessed = new Map();      // paper and item -> the page or heading filled in with "yes"
 // the same answer again takes it back
@@ -396,10 +457,13 @@ function answer(k, value) {
 document.addEventListener("keydown", (e) => {
   if (!state.data || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest("input, textarea, select")) return;
   const value = { y: "yes", n: "no", u: "unclear", a: "n/a" }[e.key], by = { j: 1, k: -1 }[e.key];
-  if (value) answer(state.item, value);
+  const fixed = (k) => settled(paperNow().id, state.data.items[k].id);
+  let to = state.item + by;
+  while (by && card(to) && fixed(to)) to += by;
+  if (value && !fixed(state.item)) answer(state.item, value);
   else if (e.key === "e" && !take.hidden) take.click();
-  else if (by && card(state.item + by)) {
-    mark(state.item + by, true);
+  else if (by && card(to)) {
+    mark(to, true);
     focusOn(card(state.item).querySelector("[data-answer]"));
   } else return;
   e.preventDefault();
@@ -511,7 +575,8 @@ function headingNow() {
 }
 const where = () => { if (shown.pages.length) $("at").textContent = `${pageNow()} / ${shown.pages.length}`; };
 $("pages").addEventListener("scroll", where);
-const leaf = (by) => { const p = shown.pages[pageNow() - 1 + by]; if (p) p.div.scrollIntoView({ block: "start" }); };
+const goPage = (n) => { const p = shown.pages[n - 1]; if (p) p.div.scrollIntoView({ block: "start" }); };
+const leaf = (by) => goPage(pageNow() + by);
 $("back").addEventListener("click", () => leaf(-1));
 $("on").addEventListener("click", () => leaf(1));
 function zoom(by) {
@@ -613,7 +678,7 @@ window.addEventListener("mousemove", (e) => {
 });
 window.addEventListener("mouseup", () => { from = null; });
 function offer() {
-  const got = pressing ? null : selected();
+  const got = pressing || settled(paperNow().id, state.data.items[state.item].id) ? null : selected();
   take.hidden = !got;
   if (!got) return;
   const long = got.text.length > TAKE_MOST, box = $("pages"), pane = box.getBoundingClientRect();
@@ -778,8 +843,8 @@ function begin(from) {
   source.load().then((data) => {
     state.data = data;
     document.title = data.name + " – MethodTrace annotation";
-    const open = data.papers.findIndex((p) => answered(p.id) < data.items.length);
-    showPaper(Math.max(0, open));
+    const open = data.papers.findIndex((p) => answered(p.id) < needed(p.id).length);
+    showPaper(Math.max(0, open < 0 ? data.papers.findIndex(listed) : open));
     tell(source.saved ? source.saved() : `Every answer is saved in ${data.name} at once`);
   }).catch((err) => tell("The records cannot be read: " + err.message, el("button", { type: "button", onclick: () => location.reload() }, "Try again")));
 }

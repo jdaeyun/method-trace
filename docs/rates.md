@@ -6,7 +6,8 @@ there corrects the tool's summary of all of them. This page goes through the
 steps. The formulas and their assumptions are in [statistics.md](statistics.md).
 
 1. [Choose the estimate](#which-estimate-to-report)
-2. [Judge a random sample](#judge-a-random-sample) (`workbook`)
+2. [Judge a random sample](#judge-a-random-sample) (`workbook` or `annotate`), alone or with
+   [others](#two-or-more-people-agree) (`agree`)
 3. [Turn the workbook into reference values](#from-the-workbook-to-reference-values) (`compare`)
 4. [Make the map](#make-the-map) (`map`): rates, [differences between
    groups](#groups-and-strata), [co-occurrence](#items-reported-together)
@@ -120,7 +121,7 @@ It is for judging; to look at the tool's results use the
 |---|---|
 | papers or folders in place of `--from-batch` | judge papers you name |
 | `--items items_ts` | the items of another profile (with `--from-batch`: the ones the batch used) |
-| `--annotator NAME` | written beside each answer. For a second person use another file |
+| `--annotator NAME` | written beside each answer. For a second person use [another file](#two-or-more-people-agree) |
 | `--folder FOLDER` | look here for papers that have moved since the start |
 | `--no-browser`, `--port N` | only print the address; use this port |
 | `--html PAGE.html`, `--task TASK.json` | a page for someone without Python ([below](#someone-without-python)) |
@@ -160,6 +161,62 @@ so the two do not see each other's.
 The task file has the list of the papers and the items. The page sends nothing: the task, the papers and the
 answers stay on that computer. The site has the page of the latest release, so make the task with that release;
 a task made by a newer version may be refused.
+
+### Two or more people: `agree`
+
+The correction can only be as good as the judgements. When two or more people judge the same papers without
+seeing each other's answers, you can report how far they agree, and what they disagree on shows where a
+definition is not clear.
+
+1. **Each judges alone**, in a file of their own with the same items: pages made from one list
+   ([above](#someone-without-python)), or workbooks.
+2. **Before they talk**, compare the files:
+
+       methodtrace agree judge_AB.csv judge_CD.csv --out agreement.csv --final annotation_data/final.csv --folder papers/
+
+3. **Settle the rest together**: `methodtrace annotate annotation_data/final.csv --annotator "AB + CD"`. The page shows
+   only the papers and items still to settle, with what each had said. Give the final answer, or
+   take one over with its evidence. With `--html` it is one file again, for people without Python.
+4. **Give `final.csv` to `compare`** in place of a workbook. It warns of what is not settled yet.
+
+`agreement.csv` has a row for each item and each two people:
+
+| Column | Meaning |
+|---|---|
+| `judged`, `unclear_or_na`, `papers` | papers both answered; those with an "unclear" or "n/a"; the others, on which the numbers are based |
+| `both_yes`, `first_only`, `second_only`, `both_no` | the counts. If one of the two says yes much more often, they read the definition differently |
+| `agreement` | share of papers with the same answer |
+| `kappa` | Cohen's kappa: agreement beyond chance (1 full, 0 chance only) |
+| `alpha` | Krippendorff's alpha: the same idea, for any number of people |
+| `agreement_yes`, `agreement_no` | agreement on "yes" and on "no" by themselves |
+
+Each has a 95% interval. Tool items have a second row, `strict`: yes only with the use stated.
+
+- **Do not go by kappa alone.** For an item that few papers report it is low although the
+  two almost always agree: with 1 paper both call yes, 3 on which they differ and 96 both call no, the agreement is 0.97 and kappa
+  0.39. `agreement_yes` (0.40) shows that the trouble is with the yes. Report these with the counts.
+- **Three or more people**: Cohen's kappa is for two only. A row `all` comes first, with alpha over all of them. Not everybody has to
+  judge every paper: three people can share the papers so that each has two judges. Its agreement is that of all
+  pairs of answers to the same paper, without an interval.
+- **Only a part judged twice** is fine too. Draw that part at random, say so, and give its size. The
+  papers of one person are taken over into `final.csv`.
+- **Unclear answers** are counted apart, and have to be settled.
+- With an item on [eligibility](#eligible-papers-only---eligible), the other items are compared in the papers both call eligible.
+
+In `final.csv`, `settled_by` says how each answer became final: `agreement` (all who judged the paper gave it),
+`one person` (nobody else judged the paper) or `discussion`. Nothing is decided by majority: with two against one, the
+one may have seen what the others missed. The columns `person1_...`, `person2_...` hold what each had said, so the file
+shows what was changed. The files of the people are not changed: keep them.
+
+| Option | Use |
+|---|---|
+| `--out FILE` | the numbers with all counts; without it only a short table is printed |
+| `--final FILE` | start the file of the final answers |
+| `--folder FOLDER` | with `--final`: where the papers are. Files saved by a page without Python have only their names |
+| `--items ITEMS` | the items file, for workbooks of other items than the transparency ones |
+
+If the definitions of an item differ between the files, a warning names it: the people did not answer the same
+question. The formulas are in [statistics.md](statistics.md#7-agreement-between-annotators-annotationagreepy).
 
 ## From the workbook to reference values
 

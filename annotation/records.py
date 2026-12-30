@@ -54,6 +54,7 @@ CHOICES = {"reported": ["yes", "no", "unclear", "n/a"], "use_basis": ["stated", 
            "analysis_step": ANALYSIS_STEPS, "outside_methods": ["yes"]}
 CSV_ONLY = ["annotator", "saved_at", "file", "file_sha256", "items_file", "items_version", "definition"]
 CSV_COLUMNS = [c[0] for c in RECORD_COLUMNS] + CSV_ONLY
+FILLED = [c for c, _, fill in RECORD_COLUMNS if fill]
 # what to write in a column, for the workbook and the page
 HELP = {
     "tool_names": "For tool items: the software named, e.g. NVivo 12. Several: separate with ; "
@@ -72,6 +73,13 @@ HELP = {
 }
 DEFINITION = ("label", "reported_if", "not_if")
 LONGEST = 20000     # characters of one free text: a slip, not a note, is longer
+
+
+def decision_columns(people):
+    """The further columns in the file of the final answers of so many
+    people (agree.py): how an answer became final ("agreement", "one
+    person" or "discussion"), and what each of them had said."""
+    return ["settled_by"] + [f"person{n}_{c}" for n in range(1, people + 1) for c in ["annotator"] + FILLED]
 
 
 def record_columns(items):
@@ -176,14 +184,16 @@ class RecordsFile:
     a file beside it that then takes its place, so that a crash leaves the
     old or the new file, never half of one."""
 
-    def __init__(self, path, rows=None):
-        """rows: those of a new file, which must not exist; None: read it."""
+    def __init__(self, path, rows=None, columns=CSV_COLUMNS):
+        """rows: those of a new file, which must not exist, with these
+        columns; None: read it."""
         self.path = Path(path)
         self.seen = None        # SHA-256 of the file as it was last read or written
+        self.columns = columns
         if rows is None:
             self.rows = self._read()
         else:
-            self.rows = [{c: r.get(c, "") for c in CSV_COLUMNS} for r in rows]
+            self.rows = [{c: r.get(c, "") for c in columns} for r in rows]
             if self.path.exists():
                 raise MethodTraceError(f"{self.path} exists already and may hold judgements.")
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -205,11 +215,14 @@ class RecordsFile:
             raise MethodTraceError(f"{self.path} is not a file of methodtrace annotate (no column "
                                    f"{', '.join(missing)})")
         self.seen = hashlib.sha256(data).hexdigest()
-        return [{c: r[c] or "" for c in CSV_COLUMNS} for r in rows]
+        if "settled_by" in rows.fieldnames:
+            people = sum(c.startswith("person") and c.endswith("_annotator") for c in rows.fieldnames)
+            self.columns = CSV_COLUMNS + decision_columns(people)
+        return [{c: r.get(c) or "" for c in self.columns} for r in rows]
 
     def _write(self):
         out = io.StringIO(newline="")
-        w = csv.DictWriter(out, fieldnames=CSV_COLUMNS)
+        w = csv.DictWriter(out, fieldnames=self.columns)
         w.writeheader()
         w.writerows(self.rows)
         data = out.getvalue().encode("utf-8-sig")
@@ -248,7 +261,7 @@ class RecordsFile:
 
 def tidy_value(column, value):
     """A value as it is saved; NotSaved when the column cannot have it."""
-    if column not in [c for c, _, fill in RECORD_COLUMNS if fill]:
+    if column not in FILLED:
         raise NotSaved(f"{column} is not a column to fill in")
     if not isinstance(value, str) or len(value) > LONGEST:
         raise NotSaved(f"{column}: not a text of at most {LONGEST} characters")

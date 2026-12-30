@@ -51,7 +51,7 @@ make_layout_pdf(sys.argv[2], [[("text", 72, 700, 12, "The first page.")], [("tex
     path.join(ROOT, "tests"), path.join(DIR, "files", "papers", "words.pdf")]);
   const browser = await playwright[BROWSER].launch();
   console.log(BROWSER, browser.version());
-  try { await look(browser); await alone(browser); await onSite(browser); await evidence(browser); await eligible(browser); } finally { await browser.close(); if (running()) await stop(); }
+  try { await look(browser); await alone(browser); await onSite(browser); await evidence(browser); await eligible(browser); await settle(browser); } finally { await browser.close(); if (running()) await stop(); }
 }
 
 async function look(browser) {
@@ -514,7 +514,104 @@ async function eligible(browser) {
   check("the next paper asks for all items again", await count() === "0/3" && await shown(), [await count(), await shown()]);
   await answer("target", "unclear");
   check("an unclear eligibility asks for the other items too", await count() === "1/3", await count());
+  await page.reload();
+  await page.waitForSelector(".item");
+  check("opened again, a paper that is not eligible is done: the next one is shown", await page.locator("#papers li").nth(1).locator('button[aria-current="true"]').count() === 1, await page.textContent("#papers"));
   check("eligibility: no errors on the page", errors.length === 0, errors);
+  await context.close();
+}
+
+// the final answers of three people (methodtrace agree --final): with the server, then as one file
+async function settle(browser) {
+  const items = path.join(DIR, "own.yaml"), cli = path.join(ROOT, "src", "cli.py"), papers = path.join(DIR, "files", "papers"), final = path.join(DIR, "final.csv");
+  // target, cup, pot of the papers four, one, three, two
+  const said = { AB: ["yes yes no", "no - -", "unclear no yes", "yes yes no"], CD: ["yes no no", "no - -", "unclear no no", "no - -"], EF: ["yes yes no", "", "", ""] };
+  execFileSync(PYTHON, ["-c", `import json, sys; sys.path[:0] = [sys.argv[1] + "/annotation", sys.argv[1] + "/src"]
+import annotate, records
+from pathlib import Path
+items, spec = annotate.load_items(sys.argv[3])
+order = ["four", "one", "three", "two"]
+for name, said in json.loads(sys.argv[5]).items():
+    papers = sorted(annotate.named_papers([sys.argv[4]]), key=lambda p: order.index(p[0]) if p[0] in order else 9)[:4]
+    r = records.RecordsFile(Path(sys.argv[2]) / (name + ".csv"), annotate.new_rows(papers, items, Path(sys.argv[2]) / "x.csv", sys.argv[3], "1.0"))
+    for (paper, path), answers in zip(papers, said):
+        for item, value in zip(items, answers.split()):
+            if value != "-":
+                place = {"evidence_note": name + " read of a cup", **({"page": "2"} if path.suffix == ".pdf" else {"section": "Results"})} if value == "yes" else {}
+                r.save(paper, item["id"], dict(place, reported=value), name, "2026-12-01T00:00:00Z")
+`, ROOT, DIR, items, papers, JSON.stringify(said)]);
+  execFileSync(PYTHON, [cli, "agree", ...["AB", "CD", "EF"].map((n) => path.join(DIR, n + ".csv")), "--final", final]);
+  const context = await browser.newContext({ viewport: { width: 1400, height: 800 }, acceptDownloads: true }), errors = [];
+  context.setDefaultTimeout(10000);
+  let page = await context.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  server = spawn(PYTHON, [cli, "annotate", final, "--no-browser", "--annotator", "AB + CD + EF"]);
+  await page.goto(await new Promise((done) => server.stdout.on("data", (d) => { const at = String(d).match(/http:\S+/); if (at) done(at[0]); })));
+  await page.waitForSelector(".item:not(.settled)");
+  const seen = () => page.locator("#papers li:visible button").evaluateAll((all) => all.map((b) => b.firstChild.textContent + " " + b.querySelector(".count").textContent));
+  const cards = () => page.locator(".item:visible").evaluateAll((all) => all.map((c) => c.dataset.item));
+  const save = () => page.waitForFunction(() => /^Saved in/.test(document.getElementById("saved").textContent));
+  check("settle: only papers and items with something to settle are shown", (await seen()).join() === "four 0/1,three 0/2,two 0/3" && (await cards()).join() === "cup", [await seen(), await cards()]);
+  const cup = page.locator('.item[data-item="cup"]');
+  check("settle: what each person had said", (await cup.locator(".gave").allTextContents()).join() === "yes,no,yes" && /AB: yes · Results\s*AB read of a cup/.test(await cup.locator(".said").textContent()), await cup.locator(".said").textContent());
+  await page.keyboard.press("j");
+  await page.keyboard.press("k");
+  await page.keyboard.press("n");
+  await save();
+  check("settle: keys answer what is open, not what is settled", saved(final)["four cup"].reported === "no" && saved(final)["four pot"].annotator === "AB + CD + EF" && saved(final)["four pot"].saved_at === "2026-12-01T00:00:00Z", saved(final)["four pot"]);
+  await cup.locator('[data-take="2"]').click();
+  await save();
+  let row = saved(final)["four cup"];
+  check("settle: an answer taken over comes with its evidence", row.reported === "yes" && row.evidence_note === "EF read of a cup" && row.section === "Results" && row.annotator === "AB + CD + EF" && row.person2_reported === "no", row);
+  await page.check("#all");
+  check("settle: the settled items are there when asked for, without buttons", (await cards()).join() === "target,cup,pot" && await page.locator('.item[data-item="pot"] button').count() === 0, await cards());
+  await page.click("#next");
+  await page.waitForSelector(".page canvas");
+  check("settle: the next paper with something to settle", /^three/.test(await page.textContent("#name")) && (await cards()).join() === "target,pot", [await page.textContent("#name"), await cards()]);
+  await page.keyboard.press("j");
+  await page.keyboard.press("y");
+  await save();
+  row = saved(final);
+  check("settle: j goes past a settled item", row["three pot"].reported === "yes" && row["three target"].reported === "" && row["three cup"].annotator === "AB + CD", [row["three pot"], row["three target"]]);
+  await page.click('.item[data-item="target"] [data-answer="yes"]');
+  await page.click("#next");
+  await page.waitForFunction(() => /^two/.test(document.getElementById("name").textContent) && document.querySelector(".page canvas"));
+  await page.locator('.item[data-item="target"] .said button:has-text("p. 2")').first().click();
+  await page.waitForFunction(() => document.getElementById("at").textContent === "2 / 2");
+  await page.click('.item[data-item="target"] [data-take="1"]');
+  await save();
+  check("settle: not eligible, so nothing else is asked", (await seen()).join() === "four done,three done,two done" && /^3 of 3 papers settled · .*: 1/.test(await page.textContent("#meta")), [await seen(), await page.textContent("#meta")]);
+  await page.reload();
+  await page.waitForSelector(".item:not(.settled)");
+  row = saved(final);
+  await page.evaluate(() => showPaper(1));      // not in the list: nothing is open in it
+  await page.keyboard.press("y");
+  await page.evaluate(() => showPaper(0));
+  await page.keyboard.press("u");
+  await save();
+  check("settle: keys change nothing in a paper that is settled", JSON.stringify(saved(final)["one target"]) === JSON.stringify(row["one target"]) && saved(final)["four cup"].reported === "unclear", saved(final)["one target"]);
+  check("settle: all done, it opens at the first paper that had something", /^four/.test(await page.textContent("#name")), await page.textContent("#name"));
+  await stop();
+
+  // the same as one file
+  const made = path.join(DIR, "final.html");
+  execFileSync(PYTHON, [cli, "annotate", final, "--html", made]);
+  await page.close();
+  page = await context.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(pathToFileURL(made).href);
+  await page.waitForSelector(".item:not(.settled)");
+  check("settle, one file: what was settled on the page is open again", (await seen()).join() === "four 0/1,three 0/2,two 0/3", await seen());
+  await page.fill("#who", "AB+CD");
+  await page.click('.item[data-item="cup"] [data-take="1"]');
+  const [file] = await Promise.all([page.waitForEvent("download"), page.click("#write")]);
+  const sent = path.join(DIR, "sent.csv");
+  await file.saveAs(sent);
+  const got = saved(sent), own = saved(final), columns = Object.keys(own["four cup"]);
+  check("settle, one file: the CSV has the same columns, the settled answers and those of each person", Object.keys(got["four cup"]).join() === columns.join()
+    && got["four cup"].reported === "no" && got["four cup"].annotator === "AB+CD" && got["four cup"].person3_evidence_note === "EF read of a cup"
+    && ["three cup", "one target", "one cup"].every((k) => columns.every((c) => c === "file" || got[k][c] === own[k][c])), [got["three cup"], own["three cup"]]);
+  check("settle: no errors on the page", errors.length === 0, errors);
   await context.close();
 }
 

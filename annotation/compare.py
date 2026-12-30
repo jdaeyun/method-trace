@@ -63,6 +63,7 @@ if __package__:                 # installed: methodtrace.annotation.compare
     from ..ppi import wilson
     from ..judge import (STRICT, column_name, found_rows, found_with_supplements,  # noqa: F401
                          is_tool_item, judged_items, matches, modes, negated)
+    from .records import eligibility_item
 else:                           # python annotation/compare.py
     sys.path.insert(0, str(HERE.parent / "src"))
     from errors import MethodTraceError  # noqa: E402
@@ -71,6 +72,7 @@ else:                           # python annotation/compare.py
     from judge import (STRICT, column_name, found_rows,  # noqa: E402,F401
                        found_with_supplements, is_tool_item, judged_items, matches, modes,
                        negated)
+    from records import eligibility_item  # noqa: E402
 
 
 REPORTED = {"yes", "no", "unclear", "n/a"}
@@ -530,6 +532,13 @@ def main(argv=None):
         sys.exit(str(e))
     warnings += missing_use_basis(records, items)
     papers = sorted({p for p, _ in records})
+    # final answers of several people (agree.py) that are not settled yet
+    eligible = eligibility_item(items)
+    left = [p for (p, i), r in records.items() if r.get("settled_by") == "discussion" and not r["reported"]
+            and (i == eligible or (records.get((p, eligible)) or {}).get("reported") != "no")]
+    if left:
+        warnings.append(f"{len(left)} answers in {len(set(left))} papers are not settled yet (left out): methodtrace annotate "
+                        f"{args.workbook}")
     run = run_ids(args.papers) if args.papers else ()
     hits = read_hits(args.hits, papers, run)
     if not hits:

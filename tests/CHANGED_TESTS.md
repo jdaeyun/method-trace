@@ -302,4 +302,7 @@ A reason says one of these, and what it rests on:
 - `viewer_files.py: main`: behaviour: the made-up papers have tables, one of them printed
   sideways, and batch and export are run with `--tables`; what the papers had stays.
 - `test_annotate.py: the page has only these parts`: behaviour: the page is told which item is on
-  eligibility (CHANGELOG.md), so its data have one more part; the others are unchanged.
+  eligibility, and what several people had said (`decide`, `methodtrace agree`; CHANGELOG.md), so its
+  data have two more parts; the others are unchanged.
+- `test_cli.py: the annotation page imports as a package`: same meaning: one more module that must
+  import without openpyxl, `agree`; the others are unchanged.

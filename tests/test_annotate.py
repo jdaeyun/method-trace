@@ -102,7 +102,8 @@ with tempfile.TemporaryDirectory() as tmp:
         "id", "label", "reported_if", "not_if", "status", "group", "fields", "definition"} for i in data["items"]), data["items"][0])
     check("the page has only these parts", set(data) == {
         "format", "tool_version", "name", "annotator", "items_version", "choices", "scope", "na", "methods_only", "help", "notes",
-        "items", "papers", "records", "eligibility"}, sorted(data))
+        "items", "papers", "records", "eligibility", "decide"}, sorted(data))
+    check("the file of one person has nothing to settle", data["decide"] is None)
     check("no item of the bundled file is on eligibility", data["eligibility"] == "")
     check("a paper is its name and its kind", data["papers"] == [
         {"id": "cup", "type": "xml", "file": "cup.xml"}, {"id": "tea", "type": "pdf", "file": "tea.pdf"}], data["papers"])

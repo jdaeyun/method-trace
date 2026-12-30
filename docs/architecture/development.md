@@ -30,7 +30,7 @@ checked.
   before its first plain import, so `python -I src/run.py` works too);
   `tests/test_cli.py` imports every module as a package, without src/
   on sys.path, and checks that its list names every module. `src/cli.py` is the `methodtrace` command (run, batch, parse, map,
-  export, rulebook, phrase, profiles, items, annotate, compare; workbook, and upgrade-workbook and compare with a workbook, need openpyxl, extra
+  export, rulebook, phrase, profiles, items, annotate, agree, compare; workbook, and upgrade-workbook, agree and compare with a workbook, need openpyxl, extra
   `annotation`). A new module must follow the same import pattern.
 - Publishing (`.github/workflows/publish.yml`): a published GitHub
   release builds the sdist and wheel, checks them with `twine check`,

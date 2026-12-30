@@ -14,6 +14,11 @@ versions.
   person without Python, who sends back a CSV; `--task` writes a task file for the same page on the
   web site. Words selected in the paper become the evidence of an item, with their page or heading.
   "No" asks for a comment only, and an "unclear" without a comment is marked. The workbook stays. (December 2026)
+- New command `methodtrace agree`: how far two or more people who judged the same papers agree, for each
+  item: agreement, Cohen's kappa, Krippendorff's alpha, and the agreement on yes and on no by themselves, with 95% intervals.
+  `--final` starts a file of the final answers. What all gave is filled in; `annotate` shows the rest, with what each had
+  said and the paper, and `compare` takes the file. What each person had said stays in it. (December 2026)
+- The annotation page opens at the first paper that is not done also when the ones before it are not eligible. (December 2026)
 - `map --eligible COLUMN`: rates among the eligible papers only, when a person says of each judged paper
   whether it is eligible. The judged papers are drawn from those a filter kept and from those it left out, so its
   errors are corrected. `screening.csv` says how many eligible papers the filter missed. An items file

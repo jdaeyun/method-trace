@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 from xml.parsers import expat
 
 if __package__:
+    from .letter_marks import LOWERED, RAISED, Letters
     from .pdf_front import mark_unheaded_introduction
     from .sentences import (SIGNS, TEN, TIMES, exponent_sign, normalise_hyphens, plain_letters,
                             split_sentences)
@@ -23,6 +24,7 @@ if __package__:
     from .table_grid import TABLE_FAULT, cell_units, filled_columns, join_indent, label_cells
     from .table_heads import VALUE_START
 else:
+    from letter_marks import LOWERED, RAISED, Letters
     from pdf_front import mark_unheaded_introduction
     from sentences import (SIGNS, TEN, TIMES, exponent_sign, normalise_hyphens, plain_letters,
                            split_sentences)
@@ -126,7 +128,9 @@ def tex_text(tex):
 # Powers of ten: what stands before the exponent, and an exponent; a sign
 # may be raised alone ("10<sup>-</sup>5")
 ENDS_IN_TEN = re.compile(rf"{TEN}\s*$")
-EXPONENT = re.compile(rf"\s*([{SIGNS}]?)\s*(\d{{1,3}}(?![\d,]).*)", re.S)
+# ... with decimals, a range or an error ("5.7", "3-4", "7.9±0.1"), not "th" or "3,4"
+_EXPONENT = r"\d{1,3}(?:\.\d+)?"
+EXPONENT = re.compile(rf"\s*([{SIGNS}]?)\s*({_EXPONENT}(?:\s*[{SIGNS}±]\s*[{SIGNS}]?{_EXPONENT})?)\s*")
 TIMES_TEN = re.compile(rf"[{TIMES}]\s*10\s*$")
 
 
@@ -870,3 +874,52 @@ def extract_sentences_xml(path, tables=None, table_text="rows", quality=None, bo
         report_table_errors(reader.errors, path, quality)
     mark_unheaded_introduction(rows)    # as in the PDF reader
     return rows
+
+
+# which children of a MathML element are lowered and raised
+IN_MATH = {"msub": {1: LOWERED}, "msup": {1: RAISED}, "msubsup": {1: LOWERED, 2: RAISED}}
+UP_MARK, DOWN_MARK, END_MARK = "\ue011", "\ue012", "\ue013"
+TEX_SCRIPT = re.compile(r"(?<!\\)([_^])\s*(?:\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}|(\\[A-Za-z]+|[^\s\\{}]))")
+
+
+def _add_tex(out, tex, how):
+    """The formula of a <tex-math>, as tex_text reads it."""
+    marked = TEX_SCRIPT.sub(lambda m: (UP_MARK if m[1] == "^" else DOWN_MARK) + " "
+                            + (m[2] if m[2] is not None else m[3]) + END_MARK, tex)
+    now = how
+    for char in plain_letters(tex_text(marked)):
+        if char in (UP_MARK, DOWN_MARK):
+            now = how or (RAISED if char == UP_MARK else LOWERED)
+        elif char == END_MARK:
+            now = how
+        else:
+            out.add(char, now)
+
+
+# what the sentences of the running text have no letters of
+NO_SENTENCES = FLOATS | {"ref-list"}
+
+
+def xml_letters(root):
+    """The letters of the running text of a JATS article, each with how it
+    stands (letter_marks.Letters)."""
+    out = Letters()
+
+    def walk(el, how):
+        name = local(el.tag)
+        scripts = IN_MATH.get(name, {})
+        out.add(plain_letters(el.text or ""), how)
+        for n, child in enumerate(el):
+            kind = local(child.tag)
+            if kind == "tex-math":
+                if not any(local(c.tag) == "math" for c in el):     # as text_of
+                    _add_tex(out, "".join(child.itertext()), how)
+            elif kind in ("xref", "sup") and any(x.get("ref-type") == "bibr" for x in child.iter()):
+                # a citation, raised or not: the sentence has "[12]"
+                out.add(plain_letters("".join(child.itertext())))
+            elif kind and kind not in NO_SENTENCES:
+                walk(child, how or {"sup": RAISED, "sub": LOWERED}.get(kind) or scripts.get(n, ""))
+            out.add(plain_letters(child.tail or ""), how)
+
+    walk(root, "")
+    return out

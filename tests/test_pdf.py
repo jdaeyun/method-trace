@@ -1707,6 +1707,14 @@ _got = page_lines(["\n".join(["The town is old.", "Rooms too.", "Halls."] + ["Ho
 check("... nor lines that come again and again",
       _got == [["The town is old.", "Rooms too.", "Halls.", "Home studies", "Doe et al.", "Home studies"]], _got)
 
+_got = [page_lines(["\n".join(["Halls.", "The value of I", "2", "was low here."])], repeated={"#"}, styles=[[{}, {}, dict(raised_number=n), {}]])[0]
+        for n in (True, False)]
+check("a raised number near the edge of a page is no page number, also when the pages have some",
+      _got == [[["Halls.", "The value of I", "2", "was low here."]], [["Halls.", "The value of I", "was low here."]]], _got)
+_got = page_lines(["\n".join(["The homes of the north", "2", "The town is old.", "Rooms too."])], repeated=_five | {"#"},
+                  styles=[[{}, dict(raised_number=True), {}, {}]])[0]
+check("... but one after a header that is dropped goes with it", _got == [["The town is old.", "Rooms too."]], _got)
+
 from pdf_front import INTERESTS_NOTE, KEYWORDS_LINE  # noqa: E402
 from sentences import repeated_lines  # noqa: E402
 from pdf_tables import is_statement  # noqa: E402
@@ -3305,6 +3313,9 @@ for _name, _lines in (("in the size of the running text", [(1, t, _FULL) for t i
 _got = [address_pieces(*_flats(*((1, t, _LITTLE) for t in (*_homes, name, "The library was closed.")))) for name in ("Abstract", "Funding: The town paid.", "The town")]
 check("... up to the name of a part or a statement", _got == [{0: 3}, {0: 3}, {0: 5}], _got)
 
+_rows = read(page(("Introduction", 12, "bold"), ([_before], 10)) + [("text", 72, 90 - 10 * k, 7, t) for k, t in enumerate(_homes)])
+check("... the sentence above them is kept when the paper ends with them",
+      _part_of(_rows, _before) == ["introduction"] and _part_of(_rows, "Oldtown") == ["unknown"], _rows)
 # on a page of two columns: the addresses stand at the foot of the first (under "Introduction" without a
 # number, notes_to_title_page moves such lines)
 _side = ["Most people of the town went there with", "their children, and the keepers of the", "library knew them all by their names."] * 5
@@ -3363,6 +3374,8 @@ from pdf_headings import chain_candidate, is_entry, numbered_heading  # noqa: E4
 _entries = ("Smith J, et al. Halls of the town", "Y. Smith, Y. Brown, and M. Green", "Smith, Y., Brown, M., and Green, T. Halls", "Smith Y, Brown MA. Halls")
 _got = [(is_entry(t), numbered_heading("1. " + t, None), chain_candidate("1. " + t)) for t in _entries]
 check("entries of a reference list are no headings", _got == [(True, None, None)] * 4, _got)
+_got = [is_entry(t) for t in ("Phase I, Phase II, and Phase III visits", "Group A, Group B", "Smith J, Smith K, Brown M. Halls")]
+check("... the same word with two letters is no two authors", _got == [False, False, True], _got)
 _titles = ("Methods", "Halls, gardens, and the town", "The \u201cold town\u201d, and what came after", "Letters of J. Smith, a keeper", "Tea AB, a drink")
 _got = [(is_entry(t), numbered_heading("1. " + t, None) is not None, chain_candidate("1. " + t) is not None) for t in _titles]
 check("... a heading with quotation marks, commas or one name is", _got == [(False, True, True)] * 5, _got)

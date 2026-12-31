@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
           code == 0 and (tmp / "new" / "r.html").exists(), out)
     data = json.loads((tmp / "r.json").read_text(encoding="utf-8"))
     check("format and schema version",
-          data["format"] == "methodtrace-review" and data["schema_version"] == 4)
+          data["format"] == "methodtrace-review" and data["schema_version"] == 5)
     check("modes carry the measured accuracy (empty without --accuracy), no tier",
           data["items"][0]["modes"][0].get("se") == "" and "tier" not in json.dumps(data["items"])
           and all("tier" not in r for p in data["papers"] for r in p["results"]),

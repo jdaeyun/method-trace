@@ -6,14 +6,17 @@ placed at (x, y from below)."""
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
+import parse  # noqa: E402
 import pdf_layout  # noqa: E402
+from errors import MethodTraceError  # noqa: E402
 from make_pdf import make_layout_pdf  # noqa: E402
 from parse import markdown, parse_paper  # noqa: E402
-from pdf_equations import cited_numbers, lines_before, link, plain_number  # noqa: E402
+from pdf_equations import cited_numbers, equation, lines_before, link, plain_number  # noqa: E402
 from sentences import split_sentences  # noqa: E402
 
 checks = []
@@ -155,6 +158,13 @@ check("two columns, a formula in each at the same height: two, each after its ow
       [e["number"] for e in got["equations"]] == ["4", "5"]
       and [(s or "")[:22] for s in said(got)] == ["The share of the lamps", "The sum of the lists i"], (got["equations"], said(got)))
 
+# ... the right column first in the file, a formula at its top
+page = ([("text", 380, 760, 10, "T = c + d"), ("text", 528, 760, 10, "(5)")] + text(730, *RIGHT, *RIGHT, x=320)
+        + text(760, *LEFT, *LEFT, *LEFT, "The sum of the lists is found with this one:"))
+got = paper(page)
+check("a formula at the top of a column that the file has first: after the end of the other column",
+      [e["number"] for e in got["equations"]] == ["5"] and said(got) == ["The sum of the lists is found with this one:"], (got["equations"], said(got)))
+
 # --- at the top of a page: the sentence before is on the page before ---
 first = text(760, *INTRO, *AFTER) + text(100, *INTRO[:2], "At the end of the page we say how the sum of the lamps was then made:")
 second = [("text", 200, 760, 10, "L = a + b"), ("text", 385, 760, 10, "(5)")] + text(730, *AFTER, *INTRO)
@@ -181,11 +191,26 @@ with tempfile.TemporaryDirectory() as d:
     whole = parse_paper(pdf)
     keep, pdf_layout.find_equations = pdf_layout.find_equations, lambda *a: 1 / 0
     got = parse_paper(pdf)
+    other = parse_paper(pdf, ["methods"])
     pdf_layout.find_equations = keep
+    check("... not when formulas are not asked for", (other["reading"]["status"], other["reading"]["notes"]) == ("ok", []), other["reading"])
     check("an error in looking for formulas is told, and the paper is read all the same",
           got["equations"] == [] and got["reading"]["status"] == "note"
           and got["reading"]["notes"][-1] == "the formulas could not be looked for (ZeroDivisionError)"
           and got["sections"] == whole["sections"], got["reading"])
+    keep, parse.link = parse.link, lambda *a: 1 / 0
+    got = [parse_paper(pdf, parts) for parts in (None, ["methods"])]
+    parse.link = keep
+    check("... also one in finding their sentences; when formulas are not asked for it says nothing",
+          [(x["equations"], x["reading"]["status"], x["reading"]["notes"]) for x in got]
+          == [([], "note", ["the formulas could not be looked for (ZeroDivisionError)"]), ([], "ok", [])]
+          and got[0]["sections"] == whole["sections"], [x["reading"] for x in got])
+    try:
+        parse.main([str(pdf), "--out", str(Path(d) / "a.md"), "--parts", "equations"])
+        told = ""
+    except (MethodTraceError, SystemExit) as e:
+        told = str(e)
+    check("--parts equations with Markdown is refused", "Markdown" in told and not (Path(d) / "a.md").exists(), told)
     xml.write_text("<article><body><sec><title>Methods</title><p>The sum is <disp-formula><label>(1)</label>"
                    "<tex-math>a = b</tex-math></disp-formula></p></sec></body></article>", encoding="utf-8")
     check("XML: the formulas have no place on a page and are not listed", parse_paper(xml)["equations"] == [])
@@ -196,6 +221,10 @@ for line, wanted in (("as in Equation (1).", {"1"}), ("see Eqs. (1) and (3).", {
                      ("Equations (3)\u2013(5) hold", {"3", "4", "5"}), ("Eq. A.1 and Eq. (A 1)", {"a.1"}), ("formula 2.1", {"2.1"}),
                      ("Eq. (7\u2032)", {"7'"}), ("Eq. (3\u20135b)", {"3-5b"}), ("equations 1, 2, and 5", {"1", "2", "5"}), ("Equation 9", set()),
                      ("in 3 of 5 halls (1)", set()), ("Table 1", set()), ("Eqs. 1 to 3", {"1", "2", "3"}), ("Eq. 1 was used 5 times", {"1"})):
+    check(f"numbers named: {line}", cited_numbers(line, KNOWN) == wanted, cited_numbers(line, KNOWN))
+KNOWN |= {"2.2", "2.3", "3.1", "a1", "a2", "a3"}
+for line, wanted in (("The equations in 2 models hold.", set()), ("Equations of 3 kinds", set()), ("Eq. 3A", set()), ("Eqs. (2.1)-(2.3)", {"2.1", "2.2", "2.3"}),
+                     ("Eqs. A1 to A3", {"a1", "a2", "a3"}), ("Eqs. (2.1)-(3.1)", {"2.1", "3.1"}), ("EQ. (3)", {"3"}), ("Eqs. (3)-(4.2)", {"3"})):
     check(f"numbers named: {line}", cited_numbers(line, KNOWN) == wanted, cited_numbers(line, KNOWN))
 check("a number written like a range is a number when a formula has it", cited_numbers("Eq. (3-5)", {"3-5", "4"}) == {"3-5"},
       cited_numbers("Eq. (3-5)", {"3-5", "4"}))
@@ -220,6 +249,24 @@ check("too few letters say nothing", linked("", (1, "given by")) == (None, []))
 twice = link([dict(number="1", before=[]), dict(number="1", before=[])], SENTENCES)
 check("a number that two formulas have is not linked", twice == [(None, []), (None, [])], twice)
 
+
+def piece(text, base, size=10):
+    """A part of a line whose letters stand at base."""
+    return SimpleNamespace(text=text, base=base, size=size, tall=False, left=200, right=260, bottom=base - 2, top=base + 8,
+                           low=base - 2, high=base + 8, line=0)
+
+
+def box_among(*bases):
+    """(low, high) of the box of a formula in rows at 700 and 684, with rows of text at these heights."""
+    rows = [SimpleNamespace(base=b, low=b - 2, high=b + 8, text="The lamps of the halls") for b in bases]
+    box = equation([piece("S = a + b", 700), piece("+ c + d", 684)], rows, 72, 412, 10)[0]["box"]
+    return box[1], box[3]
+
+
+got = box_among(720, 688, 660, 648)
+check("the box of a formula of two rows has both, also when a line of text stands beside them", got[0] < 683 and got[1] > 705, got)
+got = box_among(702, 683, 671, 659)
+check("... and never ends between them when lines of text stand close", got[0] <= 684 and got[1] >= 700, got)
 
 class Text:
     def __init__(self, text):

@@ -5,7 +5,8 @@ work badly.
 Usage:
     python src/parse.py PAPER.pdf --out PAPER.json        (or PAPER.md)
     python src/parse.py INPUT [INPUT ...] --out FOLDER [--format md]
-        [--parts methods,tables] [--recursive] [--jobs N]
+        [--parts methods,tables] [--marked] [--recursive] [--jobs N]
+    python src/parse.py PAPER.pdf --out - [--format md]     (to standard output)
 
 Input: PDF or JATS XML files, or folders with them. The papers are read
 as `methodtrace batch` reads them. No profile is needed, nothing is
@@ -24,7 +25,7 @@ JSON, one file per paper (docs/parsed_papers.md describes each field):
      "tables": [{"id": "t1", "label": "Table 1", "page": 4,
                  "bbox": [56.7, 98.2, 290.4, 310.0],
                  "caption_bbox": [56.7, 80.1, 201.5, 90.3], "caption": "...",
-                 "notes": "...", "check": "", "cells": [{"row": 1, ...}]}],
+                 "notes": "...", "check": "", "level": "clear", "cells": [{"row": 1, ...}]}],
      "figures": [{"id": "f1", "label": "Figure 1", "page": 5, "bbox": null,
                   "caption_bbox": [306.1, 402.7, 540.2, 433.0], "caption": "..."}],
      "equations": [{"id": "e1", "number": "3", "page": 4,
@@ -32,8 +33,8 @@ JSON, one file per paper (docs/parsed_papers.md describes each field):
                     "after": "s52", "cited_by": ["s52", "s60"]}],
      "references": ["..."]}
 
-Markdown has the same content to read: a heading per section, each
-sentence after its id in square brackets, the tables as Markdown tables.
+Markdown has the same content to read (with --marked, "marked" in place of
+"text"): a heading per section, each sentence after its id in square brackets, the tables as Markdown tables.
 The ids let a program check that a sentence given as evidence is in the
 paper; they are the same in both formats and with any --parts.
 
@@ -56,24 +57,27 @@ from pathlib import Path
 if __package__:                 # installed (pipx / pip): methodtrace.parse
     from .batch import check_jobs, find_papers, in_parallel, paper_ids, quality, reading_error
     from .errors import MethodTraceError, reported
-    from .letter_marks import mark, xml_letters
+    from .letter_marks import mark
     from .pdf_equations import link
     from .run import XML_SUFFIXES, read_paper, table_csv_rows
     from .version import __version__
+    from .xml_text import xml_letters
 else:                           # run as a script: python src/parse.py
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from batch import (check_jobs, find_papers, in_parallel, paper_ids,  # noqa: E402
                        quality, reading_error)
     from errors import MethodTraceError, reported  # noqa: E402
-    from letter_marks import mark, xml_letters  # noqa: E402
+    from letter_marks import mark  # noqa: E402
     from pdf_equations import link  # noqa: E402
     from run import XML_SUFFIXES, read_paper, table_csv_rows  # noqa: E402
     from version import __version__  # noqa: E402
+    from xml_text import xml_letters  # noqa: E402
 
 # the parts of the running text, as the readers name them
 TEXT_PARTS = ["title", "abstract", "keywords", "introduction", "methods", "results", "discussion",
               "back_matter", "other", "unknown"]
 PARTS = TEXT_PARTS + ["tables", "figures", "equations", "references"]
+STDOUT = "-"        # --out: standard output, for the next program
 FORMATS = {".json": "json", ".md": "md", ".markdown": "md"}
 CELL_KEYS = ["row", "col", "row_span", "col_span", "role", "header", "row_group", "row_label", "text"]
 PAPER_COLUMNS = ["paper_id", "file", "output", "input_type", "methods_found", "sentences",
@@ -115,6 +119,9 @@ def _floats(records, tables, boxes=None):
     def place(number):
         bbox, caption_bbox = (boxes or {}).get(number, (None, None))
         return dict(bbox=bbox, caption_bbox=caption_bbox)
+
+    def no_cells(page):
+        return "doubtful" if page else ""       # as table_grid.table_level: none for XML
     texts, labels, pages, rows = {}, {}, {}, {}
     for x in records:
         label = x["table"] if x.get("in_table") else x["section"]
@@ -139,13 +146,14 @@ def _floats(records, tables, boxes=None):
                         caption=t["caption"],
                         notes=" ".join(notes),
                         check=t.get("check") or ("" if cells else "no cells"),
+                        level=t.get("level", "") if cells else no_cells(t["page"]),
                         cells=[{k: c[k] for k in CELL_KEYS} for c in cells]))
     for key, sentences in texts.items():
         label = labels[key]
         if key in rows or TABLE_LABEL.match(label):
             # a table without cells (a picture): its text, if any, as notes
             out.append(dict(label=label, page=pages[key], **place(key), caption=" ".join(sentences),
-                            notes=" ".join(rows.get(key, [])), check="no cells", cells=[]))
+                            notes=" ".join(rows.get(key, [])), check="no cells", level=no_cells(pages[key]), cells=[]))
         else:
             figures.append(dict(label=label, page=pages[key], **place(key),
                                 caption=" ".join(sentences)))
@@ -171,10 +179,16 @@ def mark_letters(sections, boxes):
             x["marked"] = marked
 
 
-def _equations(found, sections):
-    """The formulas of a PDF (pdf_layout.equations) with the ids of the
-    sentences that they belong to."""
-    links = link(found, [x for s in sections for x in s["sentences"]])
+def _equations(boxes, sections):
+    """The formulas of a PDF (pdf_layout.equations, in boxes) with the ids of
+    the sentences that they belong to; an error in finding these goes into
+    boxes (equation_error)."""
+    found = boxes.get("equations", [])
+    try:
+        links = link(found, [x for s in sections for x in s["sentences"]])
+    except Exception as e:                       # noqa: BLE001
+        boxes["equation_error"] = e
+        return []
     return [dict(id=f"e{k}", number=e["number"], page=e["page"], bbox=e["bbox"], after=after, cited_by=cited)
             for k, (e, (after, cited)) in enumerate(zip(found, links), 1)]
 
@@ -203,7 +217,14 @@ def parse_paper(path, parts=None, paper_id=None, places=True):
          references if x["part"] == "references" else text).append(x)
     all_tables, figures = _floats(floats, tables, boxes.get("floats"))
     sections = _sections(text)
-    mark_letters(sections, boxes)
+    # an error in what was not asked for is no fault of this output
+    if keep & set(TEXT_PARTS):
+        mark_letters(sections, boxes)
+    else:
+        boxes.pop("letter_error", None)
+    equations = _equations(boxes, sections) if "equations" in keep else []
+    if "equations" not in keep:
+        boxes.pop("equation_error", None)
     notes = [x for x in reading["reading_notes"].split("; ") if x]
     if "equation_error" in boxes:
         notes.append(f"the formulas could not be looked for ({type(boxes['equation_error']).__name__})")
@@ -220,7 +241,7 @@ def parse_paper(path, parts=None, paper_id=None, places=True):
         sections=[s for s in sections if s["part"] in keep],
         tables=all_tables if "tables" in keep else [],
         figures=figures if "figures" in keep else [],
-        equations=_equations(boxes.get("equations", []), sections) if "equations" in keep else [],
+        equations=equations,
         references=([x["sentence"] for x in references if not x["is_heading"]]
                     if "references" in keep else []))
 
@@ -246,18 +267,21 @@ def _grid(cells):
     return [" / ".join(h) for h in header], [rows[r] for r in sorted(rows)]
 
 
-def markdown(paper):
-    """The dict of parse_paper as Markdown."""
+def markdown(paper, marked=False):
+    """The dict of parse_paper as Markdown. marked: raised and lowered letters
+    of the sentences with marks, "CO_2" (their "marked" in the dict)."""
     notes = "; ".join(paper["reading"]["notes"])
     out = [f"# {paper['paper_id']}", "",
            f"MethodTrace {paper['tool_version']}, sha256 of the file: {paper['file_sha256']}."
            + ("" if paper["parts"] == "all" else f" Only: {', '.join(paper['parts'])}.")
+           + (" Raised and lowered letters are marked: R^2, CO_2, w_{ij}." if marked else "")
            + ("" if paper["methods_found"] else " **No Methods part was found in this paper.**")
            + (f" Note on the reading: {notes}." if notes else "")]
     for s in paper["sections"]:
         out += ["", f"## {s['heading'] or '(no heading)'} ({s['part']})"]
         if s["sentences"]:
-            out += [""] + [f"[{x['id']}] {_words(x['text'])}" for x in s["sentences"]]
+            out += [""] + [f"[{x['id']}] {_words(marked and x.get('marked') or x['text'])}"
+                           for x in s["sentences"]]
     for t in paper["tables"]:
         caption = (t["caption"] if _words(t["caption"]).startswith(_words(t["label"]))
                    else f"{t['label']} {t['caption']}")
@@ -277,16 +301,21 @@ def markdown(paper):
     return "\n".join(out).rstrip() + "\n"
 
 
-def write_paper(paper, out, form):
-    text = markdown(paper) if form == "md" else json.dumps(paper, ensure_ascii=False,
-                                                           indent=1) + "\n"
+def write_paper(paper, out, form, marked=False):
+    text = markdown(paper, marked) if form == "md" else json.dumps(paper, ensure_ascii=False,
+                                                                   indent=1) + "\n"
+    if str(out) == STDOUT:
+        if hasattr(sys.stdout, "reconfigure"):      # UTF-8 on every computer
+            sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+        sys.stdout.write(text)
+        return
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
 
 
-def parse_to(path, pid, target, form, parts=None):
-    """Read one paper and write it. target: the file, or a folder (the
-    file is then PAPER_ID.json or .md). Returns its row of papers.csv; a
+def parse_to(path, pid, target, form, parts=None, marked=False):
+    """Read one paper and write it. target: the file, a folder (the
+    file is then PAPER_ID.json or .md) or "-", standard output. marked: see markdown. Returns its row of papers.csv; a
     paper that cannot be read gets no file, and its error in the row."""
     target = Path(target)
     out = target / f"{pid}.{form}" if target.is_dir() else target
@@ -294,11 +323,11 @@ def parse_to(path, pid, target, form, parts=None):
                input_type="xml" if path.suffix.lower() in XML_SUFFIXES else "pdf",
                tool_version=__version__)
     try:
-        paper = parse_paper(path, parts, pid, places=form != "md")
+        paper = parse_paper(path, parts, pid, places=form != "md" or marked)
     except Exception as e:                       # noqa: BLE001
         text = str(e) if isinstance(e, MethodTraceError) else reading_error(e)[0]
         return dict(row, error=text, reading="note", reading_notes=f"not read: {text}")
-    write_paper(paper, out, form)
+    write_paper(paper, out, form, marked)
     return dict(row, output=out.name, methods_found="yes" if paper["methods_found"] else "no",
                 sentences=sum(len(s["sentences"]) for s in paper["sections"]),
                 tables=len(paper["tables"]), reading=paper["reading"]["status"],
@@ -306,7 +335,7 @@ def parse_to(path, pid, target, form, parts=None):
                 file_sha256=paper["file_sha256"])
 
 
-def parse_papers(papers, out, form="json", parts=None, jobs=1, log=print):
+def parse_papers(papers, out, form="json", parts=None, jobs=1, log=print, marked=False):
     """parse_to for each paper, into the folder out, with papers.csv.
     Returns the rows of papers.csv."""
     check_jobs(jobs)
@@ -315,7 +344,7 @@ def parse_papers(papers, out, form="json", parts=None, jobs=1, log=print):
     if out.exists() and not out.is_dir():
         raise MethodTraceError(f"--out {out} is a file: give a folder for several papers")
     out.mkdir(parents=True, exist_ok=True)
-    work = partial(parse_to, target=out, form=form, parts=parts)
+    work = partial(parse_to, target=out, form=form, parts=parts, marked=marked)
     results = (in_parallel(jobs, work, papers, ids) if jobs > 1 and len(papers) > 1
                else (work(p, ids[p]) for p in papers))
     rows = []
@@ -363,10 +392,13 @@ def main(argv=None):
     ap.add_argument("--version", action="version", version=f"MethodTrace {__version__}")
     ap.add_argument("inputs", nargs="+", help="paper files (.pdf, .xml, .nxml) or folders")
     ap.add_argument("--out", required=True,
-                    help="for one paper: the file to write (.json or .md); else the output "
-                         "folder, with one file per paper and papers.csv")
+                    help="for one paper: the file to write (.json or .md), or - for standard "
+                         "output; else the output folder, with one file per paper and papers.csv")
     ap.add_argument("--format", choices=["json", "md"],
-                    help="with a folder: json (default) or md (Markdown)")
+                    help="with a folder or -: json (default) or md (Markdown)")
+    ap.add_argument("--marked", action="store_true",
+                    help="Markdown with marks for raised and lowered letters: R^2, CO_2 (the JSON "
+                         "always has them, beside the plain text)")
     ap.add_argument("--parts", metavar="PART[,PART]",
                     help=f"keep only these parts, e.g. methods or methods,tables. One or more "
                          f"of: {', '.join(PARTS)} (default: all)")
@@ -375,9 +407,20 @@ def main(argv=None):
                     help="read N papers at a time, each in its own process (default 1)")
     args = ap.parse_args(argv)
     parts = _parts(args.parts) if args.parts is not None else None
+    form = args.format or FORMATS.get(Path(args.out).suffix.lower(), "json")
+    if parts and "equations" in parts and form == "md":
+        raise MethodTraceError("--parts equations: the formulas are in the JSON only, not in Markdown")
+    if args.marked and form != "md":
+        raise MethodTraceError("--marked is for Markdown (--format md); the JSON has \"marked\" beside \"text\"")
     papers = find_papers(args.inputs, args.recursive)
     if not papers:
         raise MethodTraceError("No .pdf, .xml or .nxml files found.")
+    if args.out == STDOUT:
+        if len(papers) > 1 or Path(args.inputs[0]).is_dir():
+            raise MethodTraceError("--out -: standard output is for one paper; give a folder")
+        rows = [parse_to(papers[0], papers[0].stem, STDOUT, form, parts, args.marked)]
+        _tell(rows, parts)
+        sys.exit(1 if rows[0]["error"] else 0)
     out = Path(args.out)
     ending = FORMATS.get(out.suffix.lower())
     if ending and not out.is_dir():
@@ -386,7 +429,7 @@ def main(argv=None):
         if args.format and args.format != ending:
             raise MethodTraceError(f"--out {out} and --format {args.format} do not agree")
         out.parent.mkdir(parents=True, exist_ok=True)
-        rows = [parse_to(papers[0], papers[0].stem, out, ending, parts)]
+        rows = [parse_to(papers[0], papers[0].stem, out, ending, parts, args.marked)]
         _tell(rows, parts)
         if rows[0]["error"]:
             sys.exit(1)
@@ -395,7 +438,7 @@ def main(argv=None):
                 and not out.is_dir():
             raise MethodTraceError(f"--out {out}: end the name of the file in .json or .md, or "
                                    "give a folder")
-        rows = parse_papers(papers, out, args.format or "json", parts, args.jobs)
+        rows = parse_papers(papers, out, form, parts, args.jobs, marked=args.marked)
         _tell(rows, parts)
     errors = sum(bool(r["error"]) for r in rows)
     print(f"{len(rows)} papers, {errors} not read, "

@@ -4671,6 +4671,9 @@ check("... nor when a heading further down has none but it above", _got == {}, _
 _got = _wrapped([("Crude OR", 150), ("P", 220)], [("(95% CI)", 150), ("value", 218)], [("low", 150), ("two", 222)], spans=[(2, 2), (3, 1)])
 check("... but when that has a heading of its own above", _got.get("Crude OR") == (2, 1), _got)
 
+_got = _wrapped([("Share", 150)], [("of all", 150)], [("guests seen in all", 150)], first=3, spans=[(2, 2)])
+check("a heading of three lines has one place for all of them, over the columns of the longest",
+      _got == {"Share": (2, 2), "of all": (2, 2), "guests seen in all": (2, 2)}, _got)
 # ... in a whole table with a rule under its headings
 _items = [("Hall", 50, 694), ("Crude OR", 150, 705), ("Adjusted OR", 300, 705), ("(95% CI)", 150, 694), ("P", 230, 694), ("(95% CI)", 300, 694), ("P", 380, 694)]
 _items += [(text, x, 676 - 12 * k) for k in range(4) for text, x in ((f"Ward {k + 1}", 50), (f"1.{k}2 (0.9, 1.8)", 150), (f"0.{k}3", 230), (f"2.{k}4 (1.1, 2.9)", 300), (f"0.{k}5", 380))]
@@ -4735,6 +4738,20 @@ _near = _top_rows + [text_line("Ward 2 2.1 2.5", 50, 676, 8)]
 check("... not a rule that closes it, or near it", not _cut(679) and not _cut(650, lines=_near), (_cut(679), _cut(650, lines=_near)))
 check("... nor a rule with other ends", not _cut(x0=40, x1=300), "")
 check("... nor with nothing between", not _cut(lines=_top_rows), "")
+_ruled = [(50, 712, 134), (50, 698, 134), (50, 672, 134), (50, 606, 134), (50, 570, 134)]
+_next = _top_rows + [text_line("Table 2. Halls of the north", 50, 660, 8)] + _below
+
+
+def _rules_on(rules, lines=_top_rows + _below, rows=_top_rows):
+    return rules_go_on(lines, rows, 680, _one, rules)
+
+
+check("... a near rule and lines between those after it: the table has one after each row", _rules_on(_ruled), "")
+check("... not when lines stand before the last one only", not _rules_on(_ruled[:3] + _ruled[4:]), "")
+check("... nor for the rules of the next table", not _rules_on(_ruled, _next), "")
+check("... nor when only a rule far above the table has the same ends", not _rules_on([(50, 780, 134), (50, 570, 134)]), "")
+_turned = [SimpleNamespace(**dict({k: getattr(ln, k) for k in ("size", "left", "right", "top", "bottom", "text")}, angle=90)) for ln in _top_rows]
+check("... nor for a table turned sideways", _rules_on(_ruled, rows=_turned) is False, "")
 check("... nor when it has two rows", not _cut(cells=_one + [cell(3, 1, "Ward 2")]), "")
 _got = [table_rows([dict(kind="table", label="Table 1. Halls", page=1, caption="", cells=label_cells([dict(c) for c in _one]), cut=cut)], Vocabulary(["Halls"]))[0]["check"] for cut in (True, False)]
 check("... which table_check says", ["rows missing" in text for text in _got] == [True, False], _got)

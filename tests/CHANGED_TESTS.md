@@ -318,3 +318,8 @@ A reason says one of these, and what it rests on:
 - `tables_vs_xml.py: signs`: behaviour: powers of ten have a "^" now (CHANGELOG.md), and the minus of an
   exponent ("10^-5") still counts as no sign of its own, as in "10-5" of the other tools.
 - `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `pdf_equations` and `letter_marks`.
+- `test_cli.py: all modules import as a package`: same meaning: `__init__` is no module to import by its name; it has a check of its own.
+- `test_export.py: format and schema version`: behaviour: a table has its `level`, so the format has a new version (docs/batch.md).
+- `test_places.py: the viewer reads this schema version`: behaviour: the same; files of version 4 can be opened as before.
+- `test_letter_marks.py: f'article: {name}'`: same meaning: five cases were added to the list; the others are unchanged.
+- `test_xml.py: _name`: same meaning: five cases were added to the list; the others are unchanged.

@@ -4,6 +4,7 @@ import contextlib
 import csv
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -53,6 +54,31 @@ PAPER = """<?xml version="1.0" encoding="UTF-8"?>
 NO_METHODS = """<article><front><article-meta><title-group><article-title>A letter</article-title>
 </title-group></article-meta></front><body><sec><title>Opening</title><p>Halls matter.</p></sec>
 </body></article>"""
+
+
+def marks(y, *parts):
+    """A line of text from (text, how): "^" raised, "_" lowered, "" neither."""
+    out = [f"BT 72 {y} Td"]
+    for text, how in parts:
+        size, rise = {"": (10, 0), "^": (6.5, 3.5), "_": (6.5, -1.5)}[how]
+        text = text.replace("(", "\\(").replace(")", "\\)")
+        out.append(f"/F1 {size} Tf {rise} Ts ({text}) Tj")
+    return ("raw", " ".join(out) + " ET")
+
+
+# the page of the example in docs/parsed_papers.md
+LAMPS = [("text", 72, 780, 16, "Lamps in the halls of the north", "bold"), ("text", 72, 750, 12, "2 Methods", "bold"),
+         ("text", 72, 732, 10, "We counted the lamps in every hall of the north and wrote the number down."),
+         marks(720, ("The weight w", ""), ("ij", "_"), (" of each lamp was found with this formula for the share of light:", "")),
+         ("text", 200, 692, 10, "S = a + b"), ("text", 385, 692, 10, "(1)"),
+         ("text", 72, 664, 10, "Equation (1) was used for all of the halls, and nobody helped us with the sums."),
+         marks(652, ("The fit was good (R", ""), ("2", "^"), (" = 0.82), and the air held little CO", ""), ("2", "_"), (".", "")),
+         ("text", 72, 620, 12, "3 Results", "bold"),
+         ("text", 72, 602, 10, "Table 1 gives the lamps by hall. There were more lamps by night than by day."),
+         ("text", 72, 570, 9, "Table 1. Lamps by hall"), ("rect", 72, 564, 300, 0), ("rect", 72, 548, 300, 0), ("rect", 72, 504, 300, 0)] + [
+    ("text", x, 552 - 14 * k, 9, text) for k, row in enumerate(
+        [("Hall", "Day", "Night"), ("North", "31 (12%)", "42 (16%)"), ("South", "44 (17%)", "58 (22%)"), ("West", "25 (10%)", "37 (14%)")])
+    for x, text in zip((72, 200, 300), row)]
 
 
 FLOATS = """<article><front><article-meta><title-group><article-title>Lamps</article-title>
@@ -261,6 +287,9 @@ with tempfile.TemporaryDirectory() as d:
              ("West", "58", "37")]) for x, t in zip((72, 200, 300), row)]
         + [("rect", 72, 668, 300, 0), ("rect", 72, 624, 300, 0),
            ("text", 72, 612, 7, "Note. Counted in May by two people.")]])
+    grid = parse.parse_paper(d / "grid.pdf")
+    check("PDF table: its level; none for a table from XML, also one without cells",
+          [x["level"] for x in grid["tables"]] == ["clear"] and [x["level"] for x in p["tables"]] == ["", ""], grid["tables"])
     run_main(d / "grid.pdf", "--out", d / "grid.md", "--parts", "tables")
     md = (d / "grid.md").read_text(encoding="utf-8")
     check("PDF table in Markdown: the label is not written twice",
@@ -268,6 +297,48 @@ with tempfile.TemporaryDirectory() as d:
           "| North | 31 | 12 |" in md, md)
     check("PDF table: the note under it is a note and no row",
           md.endswith("| West | 58 | 37 |\n\nNote. Counted in May by two people.\n"), md)
+
+    # --- the example in docs/parsed_papers.md, a made-up page ---
+    make_layout_pdf(d / "lamps.pdf", [LAMPS])
+    lamps = parse.parse_paper(d / "lamps.pdf")
+    shown = re.search(r"```text\n(.*?)```", (ROOT / "docs" / "parsed_papers.md").read_text(encoding="utf-8"), re.S)[1]
+    shown = [json.loads(x) for x in re.findall(r'\{"(?:id": "s|row)[^{}]*\}', shown)]
+    check("the example in the docs: its sentence and its cell are what the tool gives",
+          shown == [x for s in lamps["sections"] for x in s["sentences"] if x["id"] == "s4"]
+          + [c for c in lamps["tables"][0]["cells"] if (c["row"], c["col"]) == (2, 3)], (shown, lamps))
+    check("... its table and its formula",
+          [(x["id"], x["label"], x["page"], x["check"], x["level"]) for x in lamps["tables"]] == [("t1", "Table 1. Lamps by hall", 1, "", "clear")]
+          and [dict(x, bbox=0) for x in lamps["equations"]]
+          == [dict(id="e1", number="1", page=1, bbox=0, after="s3", cited_by=["s3"])], lamps)
+
+    # --- --marked ---
+    run_main(d / "lamps.pdf", "--out", d / "plain.md")
+    run_main(d / "lamps.pdf", "--out", d / "marked.md", "--marked")
+    plain, marked = ((d / name).read_text(encoding="utf-8") for name in ("plain.md", "marked.md"))
+    check("Markdown has plain letters, with --marked the marks and a line that says so",
+          "(R2 = 0.82), and the air held little CO2." in plain and "^" not in plain
+          and "[s4] The fit was good (R^2 = 0.82), and the air held little CO_2." in marked
+          and "Raised and lowered letters are marked" in marked and "Raised and lowered" not in plain
+          and "[s2] We counted the lamps in every hall" in marked, marked)
+    check("... in a folder too", run_main(d / "lamps.pdf", d / "grid.pdf", "--out", d / "both", "--format", "md", "--marked")[0] == 0
+          and "little CO_2." in (d / "both" / "lamps.md").read_text(encoding="utf-8"), "")
+    code, _, told = run_main(d / "lamps.pdf", "--out", d / "no.json", "--marked")
+    check("--marked with JSON is refused", code == 1 and "Markdown" in told and not (d / "no.json").exists(), told)
+
+    # --- --out - ---
+    code, said, told = run_main(d / "lamps.pdf", "--out", "-")
+    check("--out -: the JSON and nothing else on standard output", code == 0 and json.loads(said) == lamps and not told, (said[:80], told))
+    code, said, told = run_main(d / "in" / "letter.xml", "--out", "-", "--format", "md", "--parts", "methods")
+    check("... Markdown, and what the person has to know on the error output",
+          code == 0 and said.startswith("# letter\n") and "no Methods part" in told, (said, told))
+    code, said, told = run_main(d / "in" / "scan.pdf", "--out", "-")
+    check("... a paper that cannot be read gives an error and no output", code == 1 and said == "" and "no text found" in told, (said, told))
+    code, said, told = run_main(d / "in", "--out", "-")
+    check("... one paper only", code == 1 and said == "" and "one paper" in told, (said, told))
+    (d / "old.xml").write_text(PAPER.replace("Halls are old.", "Halls are \u2265 9 years old."), encoding="utf-8")
+    done = subprocess.run([sys.executable, ROOT / "src" / "cli.py", "parse", d / "old.xml", "--out", "-"], capture_output=True,
+                          env=dict(os.environ, PYTHONIOENCODING="ascii"))
+    check("... in UTF-8 whatever the computer uses", "\u2265 9 years" in done.stdout.decode("utf-8") and b"\r" not in done.stdout, done)
 
     # --- a folder ---
     code, said, told = run_main(d / "in", "--out", d / "out")

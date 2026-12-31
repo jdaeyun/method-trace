@@ -73,6 +73,7 @@ def page_lines(pages, repeated=None, styles=None):
         filled = [k for k, ln in enumerate(lines) if ln]
         end = max(EDGE_LINES, footers([lines[k] for k in filled], repeated_test(repeated)))
         edges = set(filled[:EDGE_LINES] + filled[-end:])
+        kept_before = False
         for k, ln in enumerate(lines):
             # pdfium can glue a footer to a line that ends with a hyphen:
             # "duration of patient<BREAK>Roland et al. Page 9"
@@ -82,9 +83,11 @@ def page_lines(pages, repeated=None, styles=None):
                     ln = ln[:pos + 1]
                     break
                 pos = ln.find(BREAK, pos + 1)
-            number = re.fullmatch(r"\d{1,4}", ln) and not (
-                styles is not None and k < len(styles[n]) and styles[n][k].get("raised_number"))
-            if ln and not number and (k not in edges or _norm(ln) not in repeated):
+            # a raised number that belongs to the line before it is no page number
+            raised = kept_before and styles is not None and k < len(styles[n]) and styles[n][k].get("raised_number")
+            kept_before = bool(ln and (raised or not re.fullmatch(r"\d{1,4}", ln)
+                                       and (k not in edges or _norm(ln) not in repeated)))
+            if kept_before:
                 keep.append(ln)
                 if styles is not None:
                     page_styles = styles[n]
@@ -716,14 +719,21 @@ class SectionReader:
         for i in range(len(self.flat)):
             self.read_line(i)
         self.flush()
+        if self.held:       # the piece ends the paper: the sentence above it does not go on
+            self.go_back()
+            self.flush()
         return self.out
+
+    def go_back(self):
+        """Go on with the sentence that a piece of small print interrupted."""
+        _, self.part, self.section, self.buffer, self.marks, self.buffer_marker = self.held
+        self.held = self.aside = None
 
     def read_line(self, i):
         page, line = self.flat[i]
         if self.held and i == self.held[0]:
             self.flush()
-            _, self.part, self.section, self.buffer, self.marks, self.buffer_marker = self.held
-            self.held = self.aside = None
+            self.go_back()
             if self.in_address and not line[:1].islower():
                 self.flush()        # a title or a label: the sentence does not go on here
             self.in_address = None

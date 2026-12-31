@@ -86,6 +86,10 @@ for name, given, text, marked in (
     found = pdf(given)
     check(f"page: {name}", one(found, text, marked), found)
 
+for name, given, text, marked in (
+        ("a sharp s before the mark", "The Stra\u00dfe of flowers gave CO~2| here.", "The Stra\u00dfe of flowers gave CO2 here.", "The Stra\u00dfe of flowers gave CO_2 here."),):
+    found = pdf(given)
+    check(f"page: {name}", one(found, text, marked), found)
 found = pdf("The value of R^2| was high in the halls.", small=9, up=3.3)
 check("page: a raised digit hardly smaller than the letters", one(found, "The value of R2 was high in the halls.", "The value of R^2 was high in the halls."), found)
 found = pdf("The value of R^2| was high in the halls.", small=6.5, up=0)
@@ -125,6 +129,12 @@ got = places(("the halls of the north ", 700, 10), ("lamps of the south", 688, 1
 check("two lines of the page in one of pdfium's lines: neither is raised", got == {"^": "", "_": ""}, got)
 
 
+flat = Line([(c, 72 + 5 * k, 700, 77 + 5 * k, 700, k) for k, c in enumerate("halls")])
+flat.chars[0] = (*flat.chars[0][:4], 707, 0)
+flat.size = 0
+check("a line whose letters have no height, but one", "".join(letter_marks.page_letters(None, [flat]).letters) == "halls")
+
+
 def number(left, bottom, size, text="2"):
     """A line of digits after "The value of I", which ends at 140 and stands at 700."""
     letters = [(c, 80 + 6 * k, 700, 86 + 6 * k, 710, k) for k, c in enumerate("The value of I"[-10:])]
@@ -154,6 +164,13 @@ for name, given, text, marked in (
         ("TeX", "Here <inline-formula><tex-math>$x_{ij}^2 + y_k$</tex-math></inline-formula> is it.", "Here xij2 + yk is it.", "Here x_{ij}^2 + y_k is it."),
         ("TeX beside MathML is read once", "Here <inline-formula><alternatives><tex-math>$w_i$</tex-math><m:math><m:msub><m:mi>w</m:mi><m:mi>i</m:mi></m:msub></m:math>"
          "</alternatives></inline-formula> is it.", "Here wi is it.", "Here w_i is it."),
+        ("a raised citation in italics", 'As before.<sup><italic><xref ref-type="bibr" rid="r1">12</xref></italic></sup>', "As before.[12]", None),
+        ("two raised citations with a dash in italics", 'As before.<sup><italic><xref ref-type="bibr" rid="r1">3</xref>\u2013<xref ref-type="bibr" rid="r2">5</xref></italic></sup>', "As before.[3\u20135]", None),
+        ("lowered letters around a citation", 'The weight w<sub>a <xref ref-type="bibr" rid="r1">12</xref></sub> here.', "The weight wa [12] here.", "The weight w_a [12] here."),
+        ("a table within a paragraph", "The lamps of the halls <table-wrap><table><tr><td>CO<sub>9</sub></td></tr></table></table-wrap>gave CO<sub>2</sub> here.",
+         "The lamps of the halls gave CO2 here.", "The lamps of the halls gave CO_2 here."),
+        ("a power of ten with its sign on the line", "They saw 5 \u00d7 10<sup>-</sup><sup>5</sup> lamps.", "They saw 5 \u00d7 10^-5 lamps.", None),
+        ("a hat before a lowered letter", "The weight w^<sub>i</sub> here.", "The weight w^i here.", "The weight w^_i here."),
         ("a power of ten", "They saw 5 \u00d7 10<sup>\u22125</sup> lamps.", "They saw 5 \u00d7 10^-5 lamps.", None)):
     found = xml(given)
     check(f"article: {name}", one(found, text, marked), found)
@@ -172,9 +189,19 @@ got = mark([(1, "The lamps of CO2 were out."), (1, "All the halls had CO2 in the
 check("each sentence has the marks of its own place", got == ["The lamps of CO_2 were out.", None], got)
 got = mark([(1, "All the halls had CO2 in them."), (1, "The lamps of CO2 were out.")], [PAGE])
 check("a sentence that the reader moved behind a later one is found too", got == [None, "The lamps of CO_2 were out."], got)
+got = mark([(1, "A soft CO2.")], [letters(("A so\ue09d CO", ""), ("2", "_"), (".", ""))])
+check("letters that a font joins are spelled out, as in the sentence", got == ["A soft CO_2."], got)
+got = mark([(1, "TGF-\u03b2 of CO2.")], [letters(("TGF-\u00df of CO", ""), ("2", "_"), (".", ""))])
+check("a sharp s that stands for a beta is one, as in the sentence", got == ["TGF-\u03b2 of CO_2."], got)
+got = mark([(1, "They saw 10^-5 lamps.")], [letters(("They saw 10-", ""), ("5", "^"), (" lamps.", ""))])
+check("a power of ten has its mark, also when its sign is not raised", got == [None], got)
 TWICE = letters(("See CO2. ", ""), ("See CO", ""), ("2", "_"), (". ", ""))
 got = mark([(None, "See CO2."), (None, "See CO2.")], [TWICE])
 check("of two sentences alike, the second is looked for after the first", got == [None, "See CO_2."], got)
+got = mark([(1, "The lamps of Na+ were out."), (2, "*All of them.")], [letters(("The lamps of Na", ""), ("+", "^"), (" were out", "")), letters(("*", "^"), ("All of them.", ""))])
+check("a sign that starts a page does not take the place of the last one of the page before", got == ["The lamps of Na^+ were out.", "^*All of them."], got)
+got = mark([(1, "The lamps of the hall gave Na+"), (2, "*All of them.")], [letters(("The lamps of the hall gave Na", ""), ("+", "^")), letters(("*", ""), ("All of them.", ""))])
+check("... nor its mark", got == ["The lamps of the hall gave Na^+", None], got)
 NOTE = letters(("The lamps of the north gave off CO", ""), ("2", "_"), (" in the 1 A note about the keepers. winter and N", ""), ("2", "_"), ("O in all the summers.", ""))
 got = mark([(None, "The lamps of the north gave off CO2 in the winter and N2O in all the summers.")], [NOTE])
 check("a sentence with a note in it is found in pieces",

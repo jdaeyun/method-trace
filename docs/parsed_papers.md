@@ -14,11 +14,29 @@ MethodTrace itself contains no LLM and calls none.
 
     methodtrace parse paper.pdf --out paper.json
     methodtrace parse papers/ --out parsed/ --parts methods --format md --jobs 4
+    methodtrace parse paper.pdf --out - | your-program
 
 `parse` (from version 0.5.0) needs no profile and judges nothing. The papers (PDF
 or JATS XML) are read as `methodtrace batch` reads them.
 For one paper `--out` is a file ending in `.json` or `.md`; for several, or a
-folder, it is a folder with one file per paper and `papers.csv`.
+folder, it is a folder with one file per paper and `papers.csv`. `--out -`
+writes one paper to standard output, as JSON or with `--format md` as Markdown; messages go to the error output.
+
+This is what comes out, here for a made-up page with a formula and a table
+(shortened; "..." stands for what is left out):
+
+<!-- tests/test_parse.py compares this with what the tool gives -->
+```text
+"sections": [... {"part": "methods", "heading": "2 Methods", "sentences": [...
+    {"id": "s4", "page": 1, "text": "The fit was good (R2 = 0.82), and the air held little CO2.",
+     "marked": "The fit was good (R^2 = 0.82), and the air held little CO_2."}]}, ...],
+"tables": [{"id": "t1", "label": "Table 1. Lamps by hall", "page": 1, "bbox": [71.5, 278.0, 372.5, 338.0], ...
+    "check": "", "level": "clear", "cells": [...
+    {"row": 2, "col": 3, "row_span": 1, "col_span": 1, "role": "body", "header": "Night",
+     "row_group": "", "row_label": "North", "text": "42 (16%)"}, ...]}],
+"equations": [{"id": "e1", "number": "1", "page": 1, "bbox": [200.0, 140.6, 397.2, 152.2],
+               "after": "s3", "cited_by": ["s3"]}]
+```
 
 `--parts` keeps only the parts named, with commas between them: `title`,
 `abstract`, `keywords`, `introduction`, `methods`, `results`, `discussion`,
@@ -54,7 +72,7 @@ computer avoids the second question.
 | `pages` | for a PDF `page` (from 1), `width` and `height` in points, of every page; empty for XML |
 | `sections` | in the order of the text: `part`, `heading` (empty if there is none), `sentences` |
 | `sections[].sentences` | `id` (`s1`, `s2` ... through the whole paper), `page` (null for XML), `text`; and `marked` if the sentence has [raised or lowered letters](#raised-and-lowered-letters) |
-| `tables` | `id` (`t1` ...), `label`, `page`, `bbox`, `caption_bbox` ([where it stands](#where-tables-and-figures-stand)), `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `cells` |
+| `tables` | `id` (`t1` ...), `label`, `page`, `bbox`, `caption_bbox` ([where it stands](#where-tables-and-figures-stand)), `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `level` ([how plain its layout is](#which-tables-to-look-at): `clear`, `ordinary`, `doubtful`; empty for XML), `cells` |
 | `tables[].cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_group` (the names the row stands under: "Sex" for "Male"), `row_label`, `text` |
 | `figures` | `id` (`f1` ...), `label`, `page`, `bbox`, `caption_bbox`, `caption` |
 | `equations` | the formulas on lines of their own in a PDF ([where they stand](#where-formulas-stand)): `id` (`e1` ...), `number` ("3" for "(3)", or empty), `page`, `bbox`, `after`, `cited_by`; empty for XML |
@@ -80,7 +98,7 @@ letter, `^` before a raised one, and braces around several. Other sentences do n
   citations there, raised or not, and are not marked.
 - A power of ten has its mark in `text` too ("10^5"). A character `_` or `^` that the paper
   itself prints looks the same as a mark.
-- Headings, captions and tables have no such form, nor has the Markdown output.
+- Headings, captions and tables have no such form. The Markdown output has it with `--marked`.
 
 ### Where tables and figures stand
 
@@ -123,6 +141,19 @@ for x in paper["tables"] + paper["figures"]:
   what can be seen of it) or, in a figure of many panels, miss one. Leave a margin,
   and look at some of the pictures before you use them.
 
+### Which tables to look at
+
+`level` sorts the tables of a PDF by how easy their layout is to read
+([tables.md](tables.md#table-cells-tablescsv)): `doubtful` (they have a `check`), `ordinary`, or `clear`. So a program
+can use the cells of the clear tables and show the others, and the formulas, to a person or to a model that reads pictures:
+
+```python
+look_at = [x for x in paper["tables"] if x["level"] in ("doubtful", "ordinary")] + paper["equations"]
+```
+
+This lowers the share of wrong tables among those used as they are, but some clear tables are wrong
+too, so check a sample of them. Whether the model reads a picture better than the tool reads the page has to be checked as well.
+
 ### Where formulas stand
 
 The tool does not read formulas: in the sentences their characters come out in
@@ -153,12 +184,30 @@ the pictures before you use them. For XML the list is empty: XML has no pages.
 The same content to read: a heading for each section with its part, each
 sentence after its id, and the tables as Markdown tables. The header rows of
 a table are one line ("Keepers / Night"), and a row label over several rows is
-repeated in each. Pages, boxes, `equations` and `marked` are in the JSON only.
+repeated in each. Pages, boxes, `level` and `equations` are in the JSON only.
+With `--marked` the sentences have the [marks for raised and lowered letters](#raised-and-lowered-letters)
+("CO_2"); a quote from such a file is not the `text` of the JSON letter for letter.
 
     ## 2.1 Interviews (methods)
 
     [s41] Two authors coded the interviews.
     [s42] They met every week.
+
+### From Python
+
+```python
+import methodtrace
+
+paper = methodtrace.parse_paper("paper.pdf")                    # the dict of the JSON above
+methods = methodtrace.parse_paper("paper.pdf", parts=["methods"])
+text = methodtrace.markdown(paper, marked=True)
+```
+
+For this, install MethodTrace into the environment of your program (`pip install`,
+not `pipx`). A paper that cannot be read raises `methodtrace.MethodTraceError` or the
+error of the PDF or XML reader. The package also has the corrected rates of
+[statistics.md](statistics.md): `ppi_mean`, `ppi_stratified`, `ppi_difference` and `ppi_cluster`.
+Other names inside the package may change from version to version.
 
 ## 2. Let the other tool judge
 

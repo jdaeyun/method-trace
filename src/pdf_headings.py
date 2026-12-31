@@ -66,14 +66,15 @@ def is_heading(line, next_line):
 
 # An author with initials, as reference lists give them: "Y. Zhang,", "Zhang, Y.," or "Zhang Y,"
 _NAME = r"[A-Z][\w'\u2019-]+"
-AUTHOR = re.compile(rf"(?:\b[A-Z]\.[ -]?){{1,3}}{_NAME},|\b{_NAME},? (?:[A-Z]\.[ -]?){{1,3}}(?:,|;|\band\b|&)|"
-                    rf"\b{_NAME} [A-Z]{{1,3}}(?=[,;.])")
+AUTHOR = re.compile(rf"(?:\b[A-Z]\.[ -]?){{1,3}}({_NAME}),|\b({_NAME}),? (?:[A-Z]\.[ -]?){{1,3}}(?:,|;|\band\b|&)|"
+                    rf"\b({_NAME}) [A-Z]{{1,3}}(?=[,;.])")
 
 
 def is_entry(title):
     """Whether the text after a number is an entry of a reference list, not
-    a heading: "et al." or two authors with initials (AUTHOR)."""
-    return bool(re.search(r"\bet\s+al\b", title)) or len(AUTHOR.findall(title)) >= 2
+    a heading: "et al." or two authors with initials (AUTHOR) and different
+    names (not "Phase I, Phase II, and Phase III")."""
+    return bool(re.search(r"\bet\s+al\b", title)) or len({"".join(m) for m in AUTHOR.findall(title)}) >= 2
 
 
 def numbered_heading(line, top):

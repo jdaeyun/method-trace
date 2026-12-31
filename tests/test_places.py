@@ -236,6 +236,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("... none for XML", {r[k] for r in rows if r["paper_id"] == "two" for k in ("left", "top", "right", "bottom")} == {""})
     code, out = run(cli, "export", "out", "--out", "t.json", "--tables", cwd=tmp)
     found = {p["id"]: p["tables"] for p in json.loads((tmp / "t.json").read_text(encoding="utf-8"))["papers"]}
+    check("export --tables: the level of each table", [t["level"] for t in found["one"] + found["two"]] == ["clear", "clear", ""], found)
     check("export --tables: two tables with one name are two", [len(t["cells"]) for t in found["one"]] == [8, 8]
           and [t["id"] for t in found["one"]] == [0, 1] and [t["page"] for t in found["one"]] == ["2", "2"]
           and len({t["label"] for t in found["one"]}) == 1, found["one"])
@@ -261,7 +262,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("--tables without tables.csv says how to get it", code != 0 and "batch with --tables" in out and "Traceback" not in out, out)
 
 viewer = (ROOT / "viewer" / "index.html").read_text(encoding="utf-8")
-check("the viewer reads this schema version", f"[1, 2, 3, {SCHEMA_VERSION}].includes(data.schema_version)" in viewer)
+check("the viewer reads this schema version", f"[1, 2, 3, 4, {SCHEMA_VERSION}].includes(data.schema_version)" in viewer)
 policy = re.search(r'Content-Security-Policy" content="([^"]+)"', viewer).group(1)
 check("the viewer page may send nothing", "default-src 'none'" in policy and "connect-src blob:;" in policy
       and "form-action 'none'" in policy and "http" not in policy and "*" not in policy, policy)
@@ -285,6 +286,7 @@ with tempfile.TemporaryDirectory() as tmp:
         w.writerows(dict(cell, paper_id="two", row=r, col=1, text=t) for r, t in ((1, "tea"), (1, "cup"), (2, "pot")))
     found, one = export_json._tables_by_paper(Path(tmp)).values()
     check("two tables of one row that are alike in all else are two", [[c["text"] for c in t["cells"]] for t in found] == [["tea"] * 2, ["cup"] * 2], found)
+    check("tables.csv of an older version has no level", [t["level"] for t in found] == ["", ""], found)
     check("... a cell in two parts does not end its table", [[c["text"] for c in t["cells"]] for t in one] == [["tea", "cup", "pot"]], one)
 
 print(f"{sum(checks)}/{len(checks)} passed")

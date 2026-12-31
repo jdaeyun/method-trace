@@ -20,7 +20,8 @@ is refused. The output folder gets:
   behind them (odd and unmapped characters, scanned pages, characters
   a page, tables and tables without a grid). With --supplements: the
   supplement files read, their sentences, and the files not read with
-  the reason.
+  the reason. Last, the title, DOI, year and journal (src/about.py), and
+  same_as: the first paper that is the same one (same file or DOI).
 - reading_notes.csv: a record of what went wrong in reading: papers that
   could not be read (no results), and PDFs whose quality checks found a
   reason (read and counted as usual). It is no list of papers to correct
@@ -86,6 +87,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.batch
+    from .about import ABOUT, mark_same, same_note
     from .errors import MethodTraceError, reported
     from .judge import (column_name, counts_supplements, judge, judged_items, modes,
                         supplement_item, supplement_rows)
@@ -102,6 +104,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .version import __version__
 else:                           # run as a script: python src/batch.py
     sys.path.insert(0, str(HERE))
+    from about import ABOUT, mark_same, same_note  # noqa: E402
     from errors import MethodTraceError, reported  # noqa: E402
     from judge import (column_name, counts_supplements, judge, judged_items,  # noqa: E402
                        modes, supplement_item, supplement_rows)
@@ -123,7 +126,8 @@ SUFFIXES = XML_SUFFIXES | {".pdf"}
 PAPER_COLUMNS = ["paper_id", "file", "input_type", "sentences", "methods_found",
                  "methods_words", "hits", "error", "all_parts", "tool_version",
                  "profile_version", "items_version", "items_file", "file_sha256",
-                 "supplement_files", "supplement_sentences", "supplement_not_read"] + READING_COLUMNS
+                 "supplement_files", "supplement_sentences", "supplement_not_read"] + READING_COLUMNS + [
+                 *ABOUT, "same_as"]
 NOTES_COLUMNS = ["paper_id", "file", "input_type", "error"] + READING_COLUMNS
 ITEM_COLUMNS = ["paper_id", "item_id", "mode", "found", "hit_rows", "evidence",
                 "in_supplement", "supplement_evidence",
@@ -291,7 +295,7 @@ class _Reader:
             methods_words=methods_words(sentences), hits=len(rows), error=error,
             all_parts="yes" if self.all_parts else "no", file_sha256=sha, **supp_cols,
             **quality(path, is_pdf, error, tables, self.use_tables, checks), **self.versions,
-            items_file=self.items_name)
+            items_file=self.items_name, **checks.get("about", {}))
         line, judged = _judge_paper(pid, rows, supp_rows, error, self.items,
                                     self.supplement_items, len(self.columns), self.versions)
         return dict(rows=rows, sentences=sentences if self.sentences_too else None,
@@ -407,6 +411,7 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
             table.append(done["line"])
             if log and (n % 25 == 0 or n == len(papers)):
                 log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
+    mark_same(paper_rows)
     _write(out / "papers.csv", PAPER_COLUMNS, paper_rows)
     _write(out / "reading_notes.csv", NOTES_COLUMNS,
            [{k: r[k] for k in NOTES_COLUMNS} for r in paper_rows if r["reading"] == "note"])
@@ -609,6 +614,9 @@ def main(argv=None):
           + (f"{sum(r['supplement_not_read'] != 'no supplement folder' for r in paper_rows)} "
              f"papers with a supplement folder. " if args.supplements else "")
           + f"Output in {args.out}.")
+    note = same_note(paper_rows)
+    if note:
+        print(note, file=sys.stderr)
 
 
 if __name__ == "__main__":

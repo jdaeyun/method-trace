@@ -127,7 +127,8 @@ with tempfile.TemporaryDirectory() as tmp:
     quality = {}
     check("extract_sentences: the same sentences with the text checks asked for",
           extract_sentences(good, quality=quality) == extract_sentences(good)
-          and quality == {"text": text_quality(good)}, quality)
+          and quality == {"about": {"title": "", "doi": "", "year": "", "journal": ""},
+                          "text": text_quality(good)}, quality)
     check("off by default: no row from the link", not coreq_rows(good, profile),
           coreq_rows(good, profile))
     rows = coreq_rows(good, on)

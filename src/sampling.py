@@ -26,12 +26,14 @@ import sys
 from pathlib import Path
 
 if __package__:                 # installed: methodtrace.sampling
+    from .about import same_note
     from .errors import MethodTraceError
     from .accuracy import read_csv
     from .make_map import _no_repeated_ids, _sort_key, add_length_groups, strata_of
     from .ppi import MIN_LABELLED
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from about import same_note  # noqa: E402
     from errors import MethodTraceError  # noqa: E402
     from accuracy import read_csv  # noqa: E402
     from make_map import (_no_repeated_ids, _sort_key, add_length_groups,  # noqa: E402
@@ -75,7 +77,9 @@ def draw_sample(results, n, seed, strata_column=None, papers_path=None, id_colum
     run_papers = results / "papers.csv"
     run_rows = read_csv(run_papers) if run_papers.is_file() else []
     files = {r["paper_id"]: r.get("file", "") for r in run_rows}
-    warnings = []
+    there = {r["paper_id"] for r in read}
+    note = same_note([r for r in run_rows if r["paper_id"] in there])
+    warnings = [note] if note else []
     strata = {r["paper_id"]: "all" for r in read}
     if strata_column:
         path = papers_path or run_papers

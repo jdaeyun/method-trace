@@ -325,3 +325,5 @@ A reason says one of these, and what it rests on:
 - `test_places.py: the viewer reads this schema version`: behaviour: the same; files of version 4 can be opened as before.
 - `test_letter_marks.py: f'article: {name}'`: same meaning: five cases were added to the list; the others are unchanged.
 - `test_xml.py: _name`: same meaning: five cases were added to the list; the others are unchanged.
+- `test_cli.py: all modules import as a package`: behaviour: the list has the new module `about`.
+- `test_pdf_links.py: extract_sentences: the same sentences with the text checks asked for`: behaviour: what is asked for with the text checks now also has the paper's DOI, empty here (docs/batch.md, `papers.csv`).

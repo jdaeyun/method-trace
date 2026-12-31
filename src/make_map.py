@@ -172,6 +172,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.make_map
+    from .about import same_note_of
     from .errors import MethodTraceError, reported
     from .accuracy import (ACCURACY_COLUMNS, base_item, combined, combined_interval,
                            corrected_pair, corrected_pair_interval, fmt, item_accuracy,
@@ -184,6 +185,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
+    from about import same_note_of  # noqa: E402
     from errors import MethodTraceError, reported  # noqa: E402
     from accuracy import (ACCURACY_COLUMNS, base_item, combined,  # noqa: E402
                           combined_interval, corrected_pair, corrected_pair_interval, fmt,
@@ -1220,6 +1222,9 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     if eligible:
         check_eligible(eligible, reference_path, accuracy=accuracy_path, cluster=cluster_column, dsl=dsl)
     table = read_table(table_path)
+    same = same_note_of(Path(table_path).parent / "papers.csv", {r["paper_id"] for r in table})
+    if same:
+        _tell(same)
     meta = read_meta(papers_path, id_column, bool(accuracy_path)) if papers_path else {}
     accuracy = load_accuracy(accuracy_path) if accuracy_path else None
     columns, scored = choose_columns(table, table_path, strict,

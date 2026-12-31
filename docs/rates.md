@@ -288,7 +288,8 @@ More on this, and the conditions: [parsed_papers.md](parsed_papers.md).
 ### Groups and strata
 
 `--by COLUMN` gives rates for each value of a column, such as year, period, field
-or journal. The column is in `--papers` or in the table itself: `--by
+or journal. The column is in `--papers` or in the table itself (for papers read from XML, the
+run's [`papers.csv`](batch.md#title-doi-year-and-papers-that-are-there-twice) has `year` and `journal`): `--by
 other_braun_clarke` gives rates in papers that cite Braun & Clarke and in those
 that do not.
 

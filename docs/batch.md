@@ -67,6 +67,8 @@ The output folder gets:
   found, tables whose grid could not be rebuilt, and doubtful tables:
   see `table_check` in
   [tables.md](tables.md#table-cells-tablescsv));
+  It also has the paper's `title`, `doi`, `year` and `journal`, and `same_as`
+  ([below](#title-doi-year-and-papers-that-are-there-twice));
 - `reading_notes.csv`: a record of what went wrong in reading: files that
   could not be read, and PDFs with a number over its limit (no text
   layer, scanned pages, little text, garbled text, not in English;
@@ -105,6 +107,30 @@ The output folder gets:
   papers, one row per value ([tables.md](tables.md#values-valuescsv)). No bundled profile has values.
 - `tables.csv` (with `--tables`): one row per table cell of every paper
   ([tables.md](tables.md)).
+
+### Title, DOI, year, and papers that are there twice
+
+| Column of `papers.csv` | From XML | From PDF |
+|---|---|---|
+| `doi` | yes | when it is clear which DOI is that of the paper |
+| `title`, `journal` | yes | empty |
+| `year` | the year in which the article first appeared: the earliest of its publication dates | empty |
+
+- **To compare years or journals of XML papers**, give this file to `map`:
+  `--papers results/papers.csv --by year`.
+- **For PDFs**, use the DOI to look up the rest, for example in OpenAlex or Crossref
+  (MethodTrace does not go online). It is taken from the file's description or the first
+  two pages. It stays empty when several DOIs stand there and none of them is clearly the paper's
+  own, as in a letter on another paper.
+- The year can differ from that of a citation: an article that was online in 2023 and in
+  an issue of 2024 has 2023.
+
+**The same paper twice** counts twice in every rate, and can be drawn twice for judging. When two
+files are the same, or have the same DOI (such as the PDF and the XML of a paper under different names),
+`batch`, `parse`, `workbook`, `annotate` and `map` say so. `same_as` names the first of the
+two. No paper is left out for it: remove one of the two files, and run the batch again. Not
+noticed are a copy that differs as a file and has no DOI in `papers.csv`, and a preprint beside its
+published article: they have different DOIs.
 
 ## Supplementary files
 

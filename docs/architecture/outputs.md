@@ -10,6 +10,20 @@ read a cell that starts with "=", "+", "-" or "@" as a formula: import
 them as text, or open them only from papers you trust. The workbooks
 the corpus scripts write store such text as text, not as a formula.
 
+## Title, DOI, year and journal; papers that are there twice
+- papers.csv of batch and of parse ends with title, doi, year and journal (`about.ABOUT`) and
+  same_as. The JSON of parse has the first four as "about". The readers give them with the
+  text checks (`quality["about"]`).
+- For XML they come from the article's metadata (`xml_text.about_xml`). The year is the earliest
+  of the publication dates, without those of PubMed Central, manuscripts, preprints and
+  updates (`OTHER_DATES`).
+- For a PDF only the DOI (`about.about_pdf`): that of the file's description, else that of page 1
+  or, if it has none, page 2: the only DOI there, or the only one of several that is also on
+  another of the first four pages. Else none: a wrong DOI would join two papers.
+- `about.mark_same` fills same_as when all papers are read: the first paper with the same
+  file_sha256 or DOI. `same_note` is what batch, parse, sampling.py and make_map.py tell (the
+  last two from the papers.csv of the run). Nothing is left out for it.
+
 ## One paper and a batch
 
 - `src/run.py`: one PDF or XML file (.xml, .nxml) -> hits CSV (and, with `--sentences`, all
@@ -22,7 +36,7 @@ the corpus scripts write store such text as text, not as a formula.
   as with one. Output: OUT/hits/*.csv,
   papers.csv (errors, Methods found, Methods words, all_parts, versions,
   items_file: the items file used, by bundled name or by the path given,
-  `paths.items_label`), paper_items.csv
+  `paths.items_label`; and title, doi, year, journal and same_as: the section above), paper_items.csv
   (found yes/no with evidence sentences) and paper_item_table.csv
   (paper x item, 1/0; ITEM_strict for tool items; empty if the paper
   could not be read). The items and their `match` come from

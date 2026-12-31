@@ -5,6 +5,15 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
+## Unreleased
+
+- `papers.csv` of `batch` and `parse` has the paper's `title`, `doi`, `year` and `journal`, and the JSON of `parse` has them as
+  `about`. From XML all four are taken from the article's metadata; from a PDF only the DOI, when it is clear. So
+  `map --papers results/papers.csv --by year` works for XML papers without a file of your own.
+- A paper that is there twice, as the same file or with the same DOI, is named by `batch`, `parse`, `workbook`, `annotate` and `map`, and in
+  the new column `same_as` of `papers.csv`. It is not left out: remove one of the two files.
+  See [docs/batch.md](docs/batch.md#title-doi-year-and-papers-that-are-there-twice).
+
 ## 0.8.0 - 2026-12-31
 
 The largest changes since 0.7.0, with what to change in your own work:

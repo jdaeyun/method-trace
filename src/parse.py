@@ -16,7 +16,9 @@ JSON, one file per paper (docs/parsed_papers.md describes each field):
 
     {"format": "methodtrace-paper", "schema_version": 1,
      "paper_id": "smith2024", "file_sha256": "...", "tool_version": "...",
-     "input_type": "pdf", "methods_found": true, "parts": "all",
+     "input_type": "pdf",
+     "about": {"title": null, "doi": "10.1234/abc.5678", "year": null, "journal": null},
+     "methods_found": true, "parts": "all",
      "reading": {"status": "ok", "notes": []},
      "pages": [{"page": 1, "width": 595.3, "height": 841.9}],
      "sections": [{"part": "methods", "heading": "2.1 Interviews",
@@ -55,6 +57,7 @@ from functools import partial
 from pathlib import Path
 
 if __package__:                 # installed (pipx / pip): methodtrace.parse
+    from .about import ABOUT, mark_same, same_note
     from .batch import check_jobs, find_papers, in_parallel, paper_ids, quality, reading_error
     from .errors import MethodTraceError, reported
     from .letter_marks import mark
@@ -64,6 +67,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.parse
     from .xml_text import xml_letters
 else:                           # run as a script: python src/parse.py
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from about import ABOUT, mark_same, same_note  # noqa: E402
     from batch import (check_jobs, find_papers, in_parallel, paper_ids,  # noqa: E402
                        quality, reading_error)
     from errors import MethodTraceError, reported  # noqa: E402
@@ -81,7 +85,7 @@ STDOUT = "-"        # --out: standard output, for the next program
 FORMATS = {".json": "json", ".md": "md", ".markdown": "md"}
 CELL_KEYS = ["row", "col", "row_span", "col_span", "role", "header", "row_group", "row_label", "text"]
 PAPER_COLUMNS = ["paper_id", "file", "output", "input_type", "methods_found", "sentences",
-                 "tables", "reading", "reading_notes", "error", "file_sha256", "tool_version"]
+                 "tables", "reading", "reading_notes", "error", "file_sha256", "tool_version", *ABOUT, "same_as"]
 TABLE_LABEL = re.compile(r"\W*((supplement\w*|extended data|additional|appendix|s\d+)\s+)*e?-?tab",
                          re.I)
 
@@ -234,6 +238,7 @@ def parse_paper(path, parts=None, paper_id=None, places=True):
         format="methodtrace-paper", schema_version=1, paper_id=paper_id or path.stem,
         file_sha256=file_sha256(path), tool_version=__version__,
         input_type="pdf" if is_pdf else "xml",
+        about={k: v or None for k, v in checks.get("about", dict.fromkeys(ABOUT, "")).items()},
         methods_found=any(x["part"] == "methods" for x in records),
         parts=[p for p in PARTS if p in keep] if parts else "all",
         reading=dict(status="note" if {"equation_error", "letter_error"} & boxes.keys() else reading["reading"] or "not checked", notes=notes),
@@ -332,7 +337,7 @@ def parse_to(path, pid, target, form, parts=None, marked=False):
                 sentences=sum(len(s["sentences"]) for s in paper["sections"]),
                 tables=len(paper["tables"]), reading=paper["reading"]["status"],
                 reading_notes="; ".join(paper["reading"]["notes"]),
-                file_sha256=paper["file_sha256"])
+                file_sha256=paper["file_sha256"], **{k: v or "" for k, v in paper["about"].items()})
 
 
 def parse_papers(papers, out, form="json", parts=None, jobs=1, log=print, marked=False):
@@ -354,6 +359,7 @@ def parse_papers(papers, out, form="json", parts=None, jobs=1, log=print, marked
             rows.append(row)
             if log and (n % 25 == 0 or n == len(papers)):
                 log(f"{n}/{len(papers)} papers")
+    mark_same(rows)
     with open(out / "papers.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=PAPER_COLUMNS)
         w.writeheader()
@@ -442,6 +448,9 @@ def main(argv=None):
                                    "give a folder")
         rows = parse_papers(papers, out, form, parts, args.jobs, marked=args.marked)
         _tell(rows, parts)
+        note = same_note(rows)
+        if note:
+            print(note, file=sys.stderr)
     errors = sum(bool(r["error"]) for r in rows)
     print(f"{len(rows)} papers, {errors} not read, "
           f"{sum(r['methods_found'] == 'no' for r in rows)} without a Methods part. "

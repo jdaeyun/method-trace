@@ -73,6 +73,14 @@ scripts in [development.md](development.md)).
 - A formula in TeX (`<tex-math>`, `tex_text`): only the formula, without
   the TeX preamble and marks ("I2 ≥ 50%"); not read beside the same
   formula in MathML.
+- Powers of ten (`exponent`): a `<sup>`, or the second part of a MathML
+  `<msup>`, after a text that ends in 10 (sentences `TEN`: not "110",
+  "0.10", "CD10" or "IL-10") is written with "^" when it is a number of up
+  to three digits, with or without a sign ("10^5", "10^-5"; any minus or
+  dash becomes "-"). A sign may be raised alone ("10<sup>-</sup>5"). A
+  citation (`<xref>`) and a list of numbers ("3,4") are not exponents. In
+  TeX the "^" after a 10 stays (`TEX_POWER`), all others are taken out.
+  Other raised and lowered text is written as it is ("m2", "CO2").
 - A paper without an "Introduction" heading: as in the PDF reader
   (`pdf_front.mark_unheaded_introduction`).
 - Not read: the address of an `<ext-link>` whose text is not the

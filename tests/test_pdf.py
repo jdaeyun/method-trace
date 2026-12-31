@@ -3483,5 +3483,68 @@ check("a raised number does not end the legend of a figure alone on its page", _
 _got = _lone(_page[:3] + [at("Doe et al. Page 4", 662, 12.0)])
 check("... and a running head close under it is not in it", _got == 3, _got)
 
+# Powers of ten: raised digits after a 10 are written with "^"
+from sentences import plain_letters  # noqa: E402
+
+
+def set_as(x, y, pieces):
+    """One line of pieces (text, rise, size); "~" is a minus sign."""
+    ops = [f"BT 1 0 0 1 {x} {y} Tm"]
+    for text, rise, size in pieces:
+        ops.append(f"/F1 {size} Tf {rise} Ts ({text}) Tj")
+    return ("raw", " ".join(ops) + " 0 Ts ET")
+
+
+def power(before, exponent, after):
+    return [(before, 0, 10), (exponent, 4, 6), (after, 0, 10)]
+
+
+_lines = [("a power of ten", power("We sowed 5 x 10", "5", " seeds here."), "We sowed 5 x 10^5 seeds here."),
+          ("... with a minus", power("The mass was 1.2 x 10", "-12", " g each."), "The mass was 1.2 x 10^-12 g each."),
+          ("... the minus raised alone", power("The mass was 1.2 x 10", "-", "4 g each."), "The mass was 1.2 x 10^-4 g each."),
+          ("... in square brackets that are not raised", power("The leaves [10", "9", "] were wet."), "The leaves [10^9] were wet."),
+          ("... twice in a line", power("From 10", "3", " g") + power(" to 10", "4", " g of it."), "From 10^3 g to 10^4 g of it."),
+          ("a number on the line is no exponent", [("We counted 10", 0, 10), ("5", 0, 10), (" old trees.", 0, 10)], "We counted 105 old trees."),
+          ("nor is a small one on the line", [("We counted 10", 0, 10), ("5", 0, 6), (" new trees.", 0, 10)], "We counted 105 new trees."),
+          ("nor a large one over it", [("We counted 10", 0, 10), ("5", 4, 10), (" big trees.", 0, 10)], "We counted 105 big trees."),
+          ("nor a lowered one", [("We counted 10", 0, 10), ("5", -3, 6), (" low trees.", 0, 10)], "We counted 105 low trees."),
+          ("a citation of several numbers is no exponent", power("They grow in 10", "12,13", " towns."), "They grow in 1012,13 towns."),
+          ("... nor with a space", power("They grew in 10", "12 13", " towns."), "They grew in 1012 13 towns."),
+          ("... nor before a raised bracket", power("They live in 10", "12\\)", " towns."), "They live in 1012) towns."),
+          ("a longer number has none", power("They live in 110", "2", " towns."), "They live in 1102 towns."),
+          ("nor has a name", power("The road CD10", "2", " is long."), "The road CD102 is long."),
+          ("a raised number of four digits is none", power("They live in 10", "1234", " towns."), "They live in 101234 towns."),
+          ("a raised sign is none without a times sign", power("We have met 10", "-", "4 old men."), "We have met 10-4 old men."),
+          ("a raised sign alone is none", power("The mark CD 10", "+", " is seen."), "The mark CD 10+ is seen.")]
+with tempfile.TemporaryDirectory() as tmp:
+    _pdf = Path(tmp) / "powers.pdf"
+    # one on a page: pdfium may start a new line after a raised letter
+    make_layout_pdf(_pdf, [[set_as(72, 700, pieces)] for _, pieces, _ in _lines])
+    _got = read_pages_and_floats(_pdf)[0]
+    for (_name, _, _want), _page_text in zip(_lines, _got):
+        check(f"PDF: {_name}", "".join(_page_text.split()) == _want.replace(" ", ""), _page_text)
+    _sup = read_pages_and_floats(_pdf, {"superscripts": True})[0][0]
+    check("... also with superscripts on", [t for _, t in split_sentences(" ".join(plain_letters(_sup).split()))][:1]
+          == ["We sowed 5 x 10^5 seeds here."], _sup)
+    _side = Path(tmp) / "side.pdf"
+    make_layout_pdf(_side, [[("raw", "BT /F1 10 Tf 0 1 -1 0 200 60 Tm (We sowed 5 x 10) Tj /F1 6 Tf 4 Ts (5) Tj "
+                                     "/F1 10 Tf 0 Ts ( seeds here.) Tj ET")]])
+    with PdfDoc(_side) as doc:
+        _got = [ln.text for ln in doc.lines(0)]
+    check("... and in text that runs up the page, where pdfium starts a line at the 5",
+          _got == ["We sowed 5 x 10^5", "seeds here."], _got)
+    make_layout_pdf(_side, [[("raw", "BT /F1 10 Tf 0 1 -1 0 200 60 Tm (We sowed 5 x 10) Tj /F1 6 Tf 4 Ts (5) Tj ET")]])
+    with PdfDoc(_side) as doc:
+        _got = [ln.text for ln in doc.lines(0)]
+    check("... also with nothing after it", _got == ["We sowed 5 x 10^5"], _got)
+    # the next line, or the next column, starts with a small number
+    make_layout_pdf(_side, [[set_as(72, 700, [("They live in 10", 0, 10)]), set_as(72, 709, [("5", 0, 6)]),
+                             set_as(72, 600, [("They sit in 10", 0, 10)]), set_as(139, 640, [("7", 0, 6)]),
+                             set_as(72, 500, [("They lie in 10", 0, 10)]), set_as(131.5, 517, [("8", 0, 6)])]])
+    with PdfDoc(_side) as doc:
+        _got = [ln.text for ln in doc.lines(0)]
+    check("a small number at the start of another line is no exponent",
+          _got == ["They live in 10", "5", "They sit in 10", "7", "They lie in 10", "8"], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

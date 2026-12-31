@@ -39,19 +39,22 @@ name, if the name is in the cell).
 Which analysis a value belongs to is not guessed: the section, the
 caption, the row label and the sentence are given as clues. Numbers are
 read with a Unicode minus, an en dash or hyphen before a number at the
-start, and a middle dot as decimal point; `raw` keeps the text as
-written.
+start, a middle dot as decimal point, and with a power of ten
+("1.2 \u00d7 10^-5" is 0.000012); `raw` keeps the text as written.
 """
 import csv
 import re
+from decimal import Decimal
 
 if __package__:
     from .matcher import bracketed, rx
     from .profile_options import check_parts, scope_rule
+    from .sentences import TIMES
     from .version import __version__
 else:
     from matcher import bracketed, rx
     from profile_options import check_parts, scope_rule
+    from sentences import TIMES
     from version import __version__
 
 VALUE_COLUMNS = ["paper_id", "item", "relation", "value", "lower", "upper", "unit", "raw",
@@ -101,16 +104,20 @@ RELATION_WORD = re.compile(
 THOUSANDS = r"[1-9]\d{0,2}(?:,\d{3})+(?!\d)"
 # with decimal_comma only two groups or more: "1,234" is 1.234 there
 MILLIONS = r"[1-9]\d{0,2}(?:,\d{3}){2,}(?!\d)"
+# a power of ten, as the readers write it ("10^5", "10^-5"), and what stands
+# between it and the number before it ("1.2 \u00d7 10^-5", "5x10^6")
+POWER = r"10\^[-+]?\d{1,3}(?:\.\d+)?"
+BEFORE_POWER = rf"\s?[{TIMES}]\s?"
 
 
 def number_regex(decimal_comma=False):
     """A number: optional sign, digits, optional decimals (point, middle
     dot, and with decimal_comma a comma: "75,3", "0,123"). Commas between
     groups of three digits are thousands separators ("1,234"; with
-    decimal_comma only "1,234,567")."""
-    dec = r"[.·]\d+" + (r"|,\d+" if decimal_comma else "")
+    decimal_comma only "1,234,567"). A power of ten after it is part of it."""
+    dec = r"(?:[.·]" + (r"|," if decimal_comma else "") + r")\d+(?![\d^])"     # not "3·10^2"
     whole = rf"(?:{MILLIONS if decimal_comma else THOUSANDS}|\d+)"
-    return rf"(?<![\w.])[-{MINUS}{DASHES}]?{whole}(?:{dec})?(?![\w])"
+    return rf"(?<![\w.])[-{MINUS}{DASHES}]?(?:{POWER}|{whole}(?:{dec})?(?:{BEFORE_POWER}{POWER})?)(?![\w])"
 
 
 def to_float(text, decimal_comma=False):
@@ -119,6 +126,16 @@ def to_float(text, decimal_comma=False):
     t = text.strip()
     for d in MINUS + DASHES:
         t = t.replace(d, "-")
+    power = re.search(rf"(?:{BEFORE_POWER})?10\^(.+)$", t)
+    if power:       # as decimals: 1.2 x 0.00001 is not quite 0.000012
+        number = t[:power.start()]
+        number = to_float(number + "1" if number in ("", "-") else number, decimal_comma)
+        try:
+            value = (number * 10 ** float(power[1]) if "." in power[1]
+                     else float(Decimal(repr(number)).scaleb(int(power[1]))))
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return value if abs(value) < float("inf") else None
     if not decimal_comma or t.count(",") > 1:
         t = t.replace(",", "")                   # thousands separators
     t = t.replace("·", ".").replace(",", ".")

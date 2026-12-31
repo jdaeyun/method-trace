@@ -280,8 +280,8 @@ def _tagged_texts(lines, table, mcid_of):
         parts, last = {}, None
         for ch in ln.chars:
             n = owner.get(mcid_of[ch[5]]) if 0 <= ch[5] < len(mcid_of) else None
-            if n is None and ch[0].isspace():
-                n = last    # a space without a tag, between two words of a cell
+            if n is None and (ch[0].isspace() or ch[0] == "^"):
+                n = last    # a space without a tag, between two words of a cell, or the mark of a power
             last = n if n is not None else last
             if n is not None:
                 parts.setdefault(n, []).append(ch[0])

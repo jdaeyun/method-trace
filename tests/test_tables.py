@@ -657,6 +657,8 @@ from tables_vs_xml import compare, signs  # noqa: E402
 check("signs of a cell", signs("\u22120.5 \u00b1 0.1") == {"minus", "plus-minus"}
       and signs("2010\u20132015") == set() and signs("\u2265 3") == {"comparison"}
       and signs("(\u2212.35, .02)") == {"minus"})
+check("... the minus of an exponent is none, as the other tools have it without its \"^\"",
+      signs("3 \u00d7 10^-5") == signs("3 \u00d7 10-5") == set())
 from tables_vs_xml import load as _load_tables  # noqa: E402
 with tempfile.TemporaryDirectory() as tmp:
     (Path(tmp) / "t.csv").write_bytes(b'paper_id,table,text\r\nP,Table 1,"two\r\nlines"\r\n')
@@ -3527,6 +3529,23 @@ def tagged_cells(rows, tags, cut=0, later=False, rules=((677, 1.0),)):
     from_places = build(pieces, rules=rules)
     return cells_from_tags(lines, [cells], list(range(mark)), from_places, later), from_places
 
+
+_powers = [[(50, "Hall"), (200, "Seeds")]] + [[(50, f"Ward {k}"), (200, f"{k} x 10^5")] for k in range(1, 5)]
+
+
+def without_index(line):
+    """The line with its "^" as the PDF reader puts it in: with no place in pdfium's list."""
+    line.chars = [(*c[:5], -1) if c[0] == "^" else c for c in line.chars]
+    return line
+
+
+_lines = [without_index(ln) for ln in (text_line(text, x, 712 - 12 * r, 8) for r, row in enumerate(_powers, 1) for x, text in row)]
+for _n, _ln in enumerate(_lines):
+    _ln.chars = [(*c[:5], _n if c[5] >= 0 else -1) for c in _ln.chars]
+_got = cells_from_tags(_lines, [[dict(row=n // 2 + 1, col=n % 2 + 1, row_span=1, col_span=1, head=n < 2, th=n < 2, mcids={n})
+                                 for n in range(len(_lines))]], list(range(len(_lines))))
+check("tagged table: the mark of a power, which has no tag, stays in its cell",
+      [c["text"] for c in _got if c["col"] == 2] == ["Seeds"] + [f"{k} x 10^5" for k in range(1, 5)], _got)
 
 _over_two = [[(50, "Hall"), (238, "Drinks")], [(200, "Tea"), (300, "Milk")]] + [[(50, f"Ward {k}"), (200, f"{k}.1"), (300, f"{k}.5")] for k in range(1, 6)]
 _plain = [[(1, 1, True), (2, 1, True)], [(2, 1, True), (3, 1, True)]] + [[(1, 1, False), (2, 1, False), (3, 1, False)]] * 5

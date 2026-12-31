@@ -284,5 +284,18 @@ for _part, _rule, _want in (("results", {}, True), ("references", {}, False),
     _got = values(_said, {"name": "I2", "pattern": I2, **_rule}, _part)
     check(f"a value in {_part} with {_rule or 'no parts'}", [v[0] for v in _got] == (["40"] if _want else []), _got)
 
+# Powers of ten, as the readers write them
+for _text, _want in [("I2 = 1.2 \u00d7 10^-5 here", ("0.000012", "", "")), ("I2 = 5x10^6 here", ("5000000", "", "")),
+                     ("I2 = 10^3 here", ("1000", "", "")), ("I2 = 3\u00b710^2 here", ("300", "", "")),
+                     ("I2 = 0.00001 \u00d7 10^3 here", ("0.01", "", "")), ("I2 = 10^0.5 here", ("3.1622776601683795", "", "")),
+                     ("I2 from 10^2 to 10^4 here", ("", "100", "10000")),
+                     ("I2 = 2 \u00d7 10^3 (95% CI 1 \u00d7 10^3 to 4 \u00d7 10^3)", ("2000", "1000", "4000")),
+                     ("I2 = 3 \u00d7 10 here", ("3", "", "")), ("I2 = 9 \u00d7 10^400 here", ("", "", ""))]:
+    _got = [tuple(float(x) if x else "" for x in v[:3]) for v in values(_text)]
+    check(f"power of ten: {_text}", _got == [tuple(float(x) if x else "" for x in _want)], _got)
+check("a power of ten with a decimal comma",
+      [v[0] for v in values("I2 = 4,5 \u00d7 10^2 here", {"name": "I2", "pattern": I2, "decimal_comma": True})] == ["450"])
+check("... and raw is the whole number as written", values("I2 = 1.2 \u00d7 10^5 here")[0][4] == "1.2 \u00d7 10^5")
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

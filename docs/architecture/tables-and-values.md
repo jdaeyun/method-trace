@@ -758,7 +758,8 @@ of the text and tables.
   statistics. Profile key `values`: entries with name, pattern (or
   phrases, expanded by phrases.expand_phrases), parts (default all but
   references) and not_parts, window (4 words), decimal_comma (false; without it,
-  "1,234" is 1234);
+  "1,234" is 1234); a power of ten belongs to the number before it
+  (`POWER`: "1.2 × 10^-5", "10^3");
   matcher.load_profile checks them (`check_values`). batch writes
   values.csv (VALUE_COLUMNS) when the profile has values; run.run
   takes `values=[]` (and then reads tables too); run.py --values.

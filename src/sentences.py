@@ -205,14 +205,31 @@ STYLED = re.compile("[\ufb00-\ufb06\u210e\U0001d400-\U0001d7ff]")
 SHARP_S = re.compile(r"(?<![^\W\d_])(?<![a-z]-)\u00df|(?<=[a-z]-)\u00df(?![a-z])|(?<=[A-Z])\u00df(?![^\W\d_])")
 
 
+# A 10 that may have an exponent: not the end of a longer number ("110",
+# "0.10") or of a name ("CD10", "IL-10"), but also after a letter x ("5x10")
+TEN = r"(?:(?<![^\W_])(?<![.,])(?<![^\W\d_]-)|(?<=[\s\d(][xX\u0445\u0425])|(?<=^[xX\u0445\u0425]))10"
+SIGNS = "-+\u2010\u2011\u2012\u2013\u2212"       # of an exponent: hyphens, a dash, a minus
+TIMES = "\u00d7xX\u0445\u0425*\u00b7\u22c5\u2219\u2217\u2022"     # written between a number and its power of ten
+RAISED = str.maketrans("\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079", "0123456789")
+RAISED_POWER = re.compile(f"({TEN})\\^?([{SIGNS}\u207a\u207b]?)([\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+)")
+
+
+def exponent_sign(sign):
+    """The sign of an exponent as it is written: "-", "+" or nothing."""
+    return sign if sign in ("", "+") else "+" if sign == "\u207a" else "-"
+
+
 def plain_letters(text):
     """The text with STYLED characters as plain letters and digits, a
     letter with its accent as one character (NFC: "e" + U+0301 is U+00E9),
-    and a beta for each SHARP_S (used for PDF and XML text)."""
+    a beta for each SHARP_S, and a power of ten in raised characters
+    ("10\u207b\u2075") as "10^-5" (used for PDF and XML text)."""
     if text.isascii():
         return text
     text = unicodedata.normalize("NFC", text)
     text = STYLED.sub(lambda m: unicodedata.normalize("NFKC", m.group()), text)
+    if "10" in text:
+        text = RAISED_POWER.sub(lambda m: f"{m[1]}^{exponent_sign(m[2])}{m[3].translate(RAISED)}", text)
     return SHARP_S.sub("\u03b2", text) if "\u00df" in text else text
 
 

@@ -69,7 +69,12 @@ make the results better: pdfium's order was already right, and pages
 whose layout is ambiguous (a reference list set under both columns,
 sidebars on page 1) can come out worse.
 
-Raised digits in a PDF (superscripts) are plain digits in pdfium's
+Powers of ten are written with "^" ("5 × 10^5", "1.2 × 10^-7"): the tool
+finds the exponent by its place, higher than the 10 and smaller. The same
+holds for XML. An exponent that the PDF itself has on the line in full
+size ("10-7") stays as it is.
+
+Other raised digits in a PDF (superscripts) are plain digits in pdfium's
 text, so "I²" reads "I2" and a citation "statistic ³²" reads
 "statistic 32". With `pdf_reading: {superscripts: true}` the tool
 finds them by their character boxes (raised and smaller than the

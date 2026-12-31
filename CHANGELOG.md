@@ -5,7 +5,22 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
-## Unreleased
+## 0.9.0 - 2026-12-31
+
+The largest changes since 0.8.0, with what to change in your own work:
+
+- Numbers can be compared between papers, such as the I2 they report: one number per paper, its mean by PPI++ with a judged
+  sample, and people can judge numbers in the browser page and the workbook.
+- `papers.csv` has the title, DOI, year and journal of XML papers, so rates by year need no file of your own. Papers that are
+  there twice are named.
+- `map` draws the rates with their intervals, and writes how many papers there are at each step and with what it was run.
+- `papers.csv` and `values.csv` have new columns, after the ones they had.
+- In `values.csv` the P value in "I2 (p = 0.02)" is no longer taken for the I2. Read the papers of one study with one version.
+- The rules of the bundled profiles, the reading of text and tables, and the corrected rates are as in 0.8.0. So the results in
+  [docs/pdf_vs_xml.md](docs/pdf_vs_xml.md) hold for this release too. Accuracy of the judgements on new papers has not been
+  measured yet.
+
+All changes:
 
 - `papers.csv` of `batch` and `parse` has the paper's `title`, `doi`, `year` and `journal`, and the JSON of `parse` has them as
   `about`. From XML all four are taken from the article's metadata; from a PDF only the DOI, when it is clear. So
@@ -31,6 +46,8 @@ versions.
   input files, messages); `batch` writes `batch_run.json`. See [docs/rates.md](docs/rates.md#what-to-report-about-the-run).
 - `corpus/add_details.py` looks up the year, journal, ISSN and publisher of papers by their DOI in OpenAlex, for PDFs.
   See [docs/corpus.md](docs/corpus.md#look-up-the-year-and-journal-of-pdfs).
+- `workbook` and `upgrade-workbook` take an items file without a `version`, as `annotate` does.
+- An input file that is not there is named in one line, without a Python traceback.
 - For Python programs, `methodtrace` also has `ppi_among`, `ppi_pair`, `ppi_number` and `ppi_number_difference`.
 
 ## 0.8.0 - 2026-12-31

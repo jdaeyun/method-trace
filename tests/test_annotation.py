@@ -407,6 +407,19 @@ with tempfile.TemporaryDirectory() as tmp:
              if rr.cell(row=r, column=2).value == "stage_one"]
     check("renamed from two old ids: the filled one moves", all(moved) and len(moved) == 2,
           (empty_first, moved))
+    # an items file of one's own without a version
+    own = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
+    del own["version"]
+    for i in own["items"]:
+        if i["id"] == "stage_1":
+            i["id"], i["renamed_from"] = "stage_one", ["stage_1"]
+    (tmp / "own.yaml").write_text(yaml.safe_dump(own), encoding="utf-8")
+    upgrade(book, tmp / "own.xlsx", items_path=tmp / "own.yaml")
+    own_book = load_workbook(tmp / "own.xlsx")
+    guide = [(r[0].value, r[1].value) for r in own_book["How to use"].iter_rows(max_col=2)]
+    notes = [r[10].value for r in own_book["Records"].iter_rows() if r[1].value == "stage_one" and r[10].value]
+    check("items file without a version: a workbook can be made and upgraded", ("Items version", "not given") in guide
+          and len(notes) == 2 and all("Moved from stage_1 (new items file): " in n for n in notes), (guide[:4], notes))
     # retired items: only those the old workbook has are kept
     spec5 = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
     for i in spec5["items"]:

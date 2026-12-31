@@ -122,7 +122,7 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
     lines = [
         ("MethodTrace reference standard", None),
         ("", None),
-        ("Items version", spec["version"]),
+        ("Items version", spec.get("version") or "not given"),
         ("Goal", "Record, for each paper and item, whether the item is reported. "
                  "We compare this with the tool's output to measure recall and precision."),
         ("Scope", guide.get("scope") or DEFAULT_SCOPE),

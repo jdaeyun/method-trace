@@ -118,6 +118,43 @@ estimate; words are given as the sign they stand for: "greater than"
 do not count in `window`), the text as written, source (text / table), page, part,
 section, the sentence (or the cell as "row label | heading: text")
 with the value's offsets, and for tables the table, caption, row,
-column, row group and row label. Which analysis a value belongs to is not
+column, row group and row label. "Between 60% and 85%" is a range. A P
+value after the name ("I2 (p = 0.02)") is not its value; for a name such
+as "significant", `p_values: true` takes it. Which analysis a value belongs to is not
 guessed: use these columns as clues. `run.py --values FILE` does the
 same for one paper. No bundled profile has values.
+
+### One number per paper: paper_values.csv
+
+A paper gives its I² many times. To compare papers you need one number of
+each, and which one is a decision of your study (write it in the
+protocol). With `per_paper`, `batch` picks it by your rule:
+
+```yaml
+values:
+  - name: I2
+    phrases: [I2, I², I-squared]
+    window: 6
+    per_paper:
+      take: first             # first, median, smallest or largest
+      order: [abstract, [results, other, unknown], tables_figures]
+      within: [0, 100]        # leave out numbers outside this range
+      shares_as_percent: true # 0.45 is 45 in a paper that writes no % sign
+```
+
+- `order` names the parts of the paper that count, the first one first.
+  Parts in inner brackets are read together, in the order of the paper.
+  The order above is the default. Leave the Methods out: their numbers are
+  mostly cut-offs.
+- `take: first` is the first value in that order. `median`, `smallest` and
+  `largest` are over all values that count.
+- Cut-offs ("> 50%") and ranges ("0% to 40%") never count.
+
+`paper_values.csv` has one row per paper: the number, `none` if the paper
+was read and has no such value, or empty if it could not be read. In
+`values.csv`, `used` is 1 for the values it is from, so you can check them.
+
+The answer depends on the rule: the first, the median and the largest I²
+of the same papers have different means. The tool also does not know
+which analysis was the primary one. To compare the numbers between groups
+of papers, see [Means of numbers](rates.md#means-of-numbers---numbers).

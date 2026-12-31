@@ -31,6 +31,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .phrases import to_regex
     from .profile_options import use_vocabularies
     from .matcher import load_profile
+    from .paper_values import DEFAULT_ORDER
     from .paths import DEFAULT_PROFILE
     from .run import choose_items, resolve_profile
 else:                           # run as a script: python src/rulebook.py
@@ -39,6 +40,7 @@ else:                           # run as a script: python src/rulebook.py
     from phrases import to_regex  # noqa: E402
     from profile_options import use_vocabularies  # noqa: E402
     from matcher import load_profile  # noqa: E402
+    from paper_values import DEFAULT_ORDER  # noqa: E402
     from paths import DEFAULT_PROFILE  # noqa: E402
     from run import choose_items, resolve_profile  # noqa: E402
 
@@ -379,8 +381,23 @@ def value_lines(profile, notes):
                   if entry.get("not_parts") else []),
                 f"- Words allowed between the name and the number: {entry.get('window', 4)}",
                 "- Decimal comma (\"75,3\"): " + ("read" if entry.get("decimal_comma") else
-                                                     "not read"), ""]
+                                                     "not read"),
+                *(["- P values (\"p = 0.02\"): taken"] if entry.get("p_values") else []),
+                *per_paper_lines(entry.get("per_paper")), ""]
     return out
+
+
+def per_paper_lines(rule):
+    """How one number per paper is chosen (paper_values.py), if it is."""
+    if not rule:
+        return []
+    order = [g if isinstance(g, list) else [g] for g in rule.get("order", DEFAULT_ORDER)]
+    text = f"the {rule['take']} of " + ", then ".join(" or ".join(code(p) for p in g) for g in order)
+    if rule.get("within"):
+        text += "; from {} to {}".format(*rule["within"])
+    if rule.get("shares_as_percent"):
+        text += "; shares as percent"
+    return [f"- One number per paper (paper_values.csv): {text}"]
 
 
 def general_lines(profile, notes):

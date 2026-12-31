@@ -405,6 +405,40 @@ a batch `papers.csv` as `--papers`) does it within thirds of the Methods word co
 makes the groups: use the conditional shares of `cooccurrence_ppi.csv` instead (with
 `--accuracy`: `corrected_b_given_a` in `cooccurrence.csv`).
 
+### Means of numbers: `--numbers`
+
+For a number that papers report, such as I², instead of yes / no:
+
+```
+methodtrace map results/paper_values.csv --out map --numbers \
+    --reference reference.csv --papers papers.csv --by period
+```
+
+The table is the [`paper_values.csv`](tables.md#one-number-per-paper-paper_valuescsv)
+of a batch run, or the answers of another tool: `paper_id` and one column
+per number. A cell is a number, `none` (the paper gives none) or empty
+(no answer). The reference has the same form: for a random sample of the
+papers, a person writes the number by the same rule as the tool, or
+`none`. Judge the papers without a number too.
+
+- `means.csv`: the tool's own numbers (papers, papers with a number, mean,
+  sd, median, smallest, largest), without a correction.
+- `means_ppi.csv` (with `--reference`): the mean by PPI++ with a 95%
+  interval, next to that of the judged papers alone (`sample_mean`).
+  Report this one.
+- `mean_differences_ppi.csv` (with `--by`): each group's mean minus that of
+  the first group.
+
+Each mean is that of the papers that give a number. At least 10 judged
+papers with a number are needed in every group, and 10 judged papers in
+every stratum (`--strata`). `--papers`, `--by` and `--strata` work as for
+rates; the other options do not go with `--numbers`.
+
+Do not use it for numbers with a few very large values, such as sample
+sizes: with few judged papers the interval of a mean is then too narrow,
+with or without a tool. The method is in
+[statistics.md](statistics.md#means-of-numbers-ppi_number---numbers).
+
 ### Regressions: `--dsl`
 
 `--dsl` (with `--reference`) writes `dsl_input.csv` for regressions with
@@ -473,6 +507,7 @@ intervals.
 | `--papers FILE`, `--id-column NAME` | a table with one row per paper and the columns for groups; the name of its id column if it is not `paper_id` |
 | `--by COLUMN` | rates in each group; can be repeated |
 | `--cooccurrence-by COLUMN` | co-occurrence in each group; can be repeated |
+| `--numbers` | the table holds numbers, not 1 / 0: [means](#means-of-numbers---numbers). Goes with `--reference`, `--strata`, `--papers`, `--id-column` and `--by` only |
 | `--strict` | tool items count only when the use is stated in the same sentence. Without it they are counted leniently |
 | `--items FILE` | another items file than the one the batch used. Items marked `person_decides: true` in it are named in the notes |
 | `--seed`, `--draws` | the seed and number of Monte Carlo draws (`--accuracy`) |
@@ -481,6 +516,8 @@ The ids of `--reference` and `--known` are linked to those of the table as in
 `compare`. No paper in common stops, and papers not linked are counted in a warning.
 
 ## All output files of map
+
+With `--numbers` there are only the files of [Means of numbers](#means-of-numbers---numbers).
 
 | File | Written with | Content |
 |---|---|---|

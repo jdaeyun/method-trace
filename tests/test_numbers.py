@@ -1,0 +1,309 @@
+"""Test one number per paper (src/paper_values.py) and means of numbers
+(src/map_numbers.py, ppi.ppi_number). All papers and numbers are made up."""
+import contextlib
+import csv
+import io
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+import cli  # noqa: E402
+import ppi  # noqa: E402
+from batch import batch  # noqa: E402
+from errors import MethodTraceError  # noqa: E402
+from map_numbers import map_numbers  # noqa: E402
+from matcher import load_profile  # noqa: E402
+from paper_values import check_per_paper, paper_line, paper_value  # noqa: E402
+from rulebook import value_lines  # noqa: E402
+from values import check_values, extract_values  # noqa: E402
+
+checks = []
+
+
+def check(name, ok, detail=""):
+    ok = bool(ok)
+    checks.append(ok)
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
+
+
+def equal(name, got, want):
+    check(name, got == want, f"{got!r}, not {want!r}")
+
+
+def near(name, got, want, tolerance=1e-6):
+    check(name, got is not None and abs(got - want) <= tolerance, f"{got!r}, not {want!r}")
+
+
+def refused(name, call, words):
+    try:
+        call()
+    except ValueError as e:         # (MethodTraceError is one)
+        check(name, words in str(e), str(e))
+    else:
+        check(name, False, "not refused")
+
+
+# --- values.py: P values and "between" ---
+I2 = {"name": "I2", "pattern": r"\bI2\b", "window": 6}
+
+
+def taken(text, entry=I2):
+    rows = extract_values([dict(page=1, part="results", section="", sentence=text)], [], {"values": [entry]})
+    return [(r["relation"], r["value"], r["lower"], r["upper"]) for r in rows]
+
+
+equal("the P value after the name is not its value, the number after the next name is",
+      taken("The test and I2 (p-value = 0.21 and I2 = 34.5%) agreed."), [("=", "34.5", "", "")])
+equal("... with no number of its own: none", taken("This was shown by a 0% I2 value (p=0.81)."), [])
+equal("... P in capitals, with a word for the sign", taken("The I2 statistic, P less than 0.05, was high."), [])
+equal("... p value of, without a sign", taken("The I2 (P value of 0.04) was high."), [])
+equal("a number in percent is no P value", taken("The I2, p = 34%, was low."), [("=", "34", "", "")])
+equal("a P value after the number changes nothing", taken("Low (I2 = 34%, p = 0.21)."), [("=", "34", "", "")])
+equal("'I2 (P): 34%' is the value", taken("The I2 (P): 34% (0.21)."), [("", "34", "", "")])
+equal("a word that ends in p is no P value", taken("I2 of the group = 34."), [("=", "34", "", "")])
+SIGNIFICANT = {"name": "p", "pattern": r"\bsignificant\b"}
+equal("without p_values: nothing after 'significant'", taken("It was significant (p = 0.03).", SIGNIFICANT), [])
+equal("p_values: true takes it", taken("It was significant (p = 0.03).", dict(SIGNIFICANT, p_values=True)),
+      [("=", "0.03", "", "")])
+refused("p_values must be true or false", lambda: check_values({"values": [dict(I2, p_values="yes")]}),
+        "p_values must be true or false")
+equal("between A and B is a range", taken("The I2 ranged between 61% and 78% in both."), [("", "", "61", "78")])
+equal("... not without the second number", taken("The I2 was between 61% and high."), [("", "61", "", "")])
+equal("... 'and' without between is no range", taken("The I2 was 61% and 78%."), [("", "61", "", "")])
+
+
+def cells(head, text):
+    table = dict(table="Table 1", caption="", page=1, cells=[
+        dict(role="body", row=2, col=2, header=head, row_label="Pain", text=text)])
+    return extract_values([], [table], {"values": [I2]})
+
+
+equal("a table cell with only a P value under the name: none", cells("I2", "p = 0.21"), [])
+equal("... and a number", [r["value"] for r in cells("I2", "34 (p = 0.21)")], ["34"])
+
+# --- paper_values.py: one number per paper ---
+RULE = dict(take="first", order=["abstract", ["results", "other"], "tables_figures"])
+
+
+def row(part, value, relation="", unit="%", source="text", sentence="I2 5", **more):
+    return dict(item="I2", part=part, value=value, relation=relation, unit=unit, source=source,
+                sentence=sentence, start=3, **more)
+
+
+paper = [row("methods", "50"), row("other", "11"), row("results", "30", "="), row("results", "90", ">"),
+         row("results", ""), row("tables_figures", "70"), row("abstract", "20", "~")]
+equal("first: the abstract comes first, wherever it stands", paper_value(paper, RULE), (20.0, [paper[6]]))
+equal("... then results and other parts in the order of the paper", paper_value(paper[:6], RULE), (11.0, [paper[1]]))
+equal("... then the tables", paper_value([paper[0], paper[3], paper[5]], RULE), (70.0, [paper[5]]))
+equal("cut-offs, ranges and parts not named do not count", paper_value([paper[0], paper[3], paper[4]], RULE), (None, []))
+equal("largest: over all parts that count", paper_value(paper, dict(RULE, take="largest")), (70.0, [paper[5]]))
+equal("smallest", paper_value(paper, dict(RULE, take="smallest")), (11.0, [paper[1]]))
+x, used = paper_value(paper, dict(RULE, take="median"))
+equal("median: of all that count (11, 20, 30, 70)", (x, len(used)), (25.0, 4))
+equal("within: a number outside is left out", paper_value(paper, dict(RULE, within=[25, 100]))[0], 30.0)
+equal("... its two ends count", [paper_value([row("results", v)], dict(RULE, within=[0, 100]))[0]
+                                 for v in ("0", "100", "101", "-1")], [0.0, 100.0, None, None])
+SHARES = dict(RULE, shares_as_percent=True)
+equal("shares_as_percent: 0.45 is 45", paper_value([row("results", "0.45", unit="")], SHARES)[0], 45.0)
+equal("... exactly (0.07 is 7)", paper_value([row("results", "0.07", unit="")], SHARES)[0], 7.0)
+equal("... not without the option", paper_value([row("results", "0.45", unit="")], RULE)[0], 0.45)
+equal("... not when the paper has a % sign", paper_value([row("results", "0.45", unit=""), row("results", "0.3")], SHARES)[0], 0.45)
+equal("... nor a number above 1", paper_value([row("results", "0.45", unit=""), row("results", "12", unit="")], SHARES)[0], 0.45)
+head = row("tables_figures", "0.4", unit="", source="table", sentence="I2 (%): 0.4")
+head["start"] = 8
+equal("... nor one in the heading of its cell", paper_value([head], SHARES)[0], 0.4)
+equal("... 0 and 1 alone say nothing", paper_value([row("results", "1", unit="")], SHARES)[0], 1.0)
+
+profile = {"values": [dict(I2, per_paper=RULE), dict(name="Q", pattern="Q")]}
+mine = [dict(r) for r in paper]
+equal("a paper's line: only the entries with per_paper", paper_line(mine, profile), {"I2": "20"})
+equal("... and the row it is from is marked", [r.get("used") for r in mine], [None] * 6 + [1])
+equal("a paper with no such value: none", paper_line([], profile), {"I2": "none"})
+equal("a paper that was not read: empty", paper_line(None, profile, read=False), {"I2": ""})
+for name, rule, words in (
+        ("an unknown key", dict(RULE, taken=1), "takes take, order"),
+        ("an unknown way", dict(RULE, take="mean"), "take must be first, median"),
+        ("no take", dict(order=["results"]), "take must be"),
+        ("an unknown part", dict(RULE, order=["result"]), "order must be a list"),
+        ("a part twice", dict(RULE, order=["results", ["other", "results"]]), "each once"),
+        ("an empty order", dict(RULE, order=[]), "order must be a list"),
+        ("within the wrong way round", dict(RULE, within=[100, 0]), "the smaller one first"),
+        ("within with one number", dict(RULE, within=[100]), "within must be two numbers"),
+        ("shares_as_percent as text", dict(RULE, shares_as_percent="yes"), "must be true or false"),
+        ("not a mapping", "first", "takes take, order")):
+    refused(f"per_paper refused: {name}", lambda r=rule: check_per_paper(dict(I2, per_paper=r)), words)
+refused("... also when the profile is loaded", lambda: check_values({"values": [dict(I2, per_paper="first")]}),
+        "per_paper takes")
+book = "\n".join(value_lines({"values": [dict(I2, per_paper=dict(SHARES, within=[0, 100]), p_values=True)]}, {}))
+check("the rule book says how the number is chosen",
+      "One number per paper (paper_values.csv): the first of `abstract`, then `results` or `other`, then "
+      "`tables_figures`; from 0 to 100; shares as percent" in book and "P values (\"p = 0.02\"): taken" in book, book)
+
+# --- ppi.ppi_number ---
+ten = [(float(k), 0.0) for k in range(1, 11)]       # a tool that always says 0
+est = ppi.ppi_number([(ten, [0.0] * 30)])
+near("a tool that says nothing: the judged papers' own mean", est["mean"], 5.5)
+near("... lambda 0", est["lam"], 0.0)
+near("... and their t interval (sd 3.02765, t 2.26216, 10 papers)", est["sample_ci_high"], 5.5 + 2.16585, 2e-3)
+near("... sd of the judged numbers", est["sd"], 3.0276504)
+half = 2.26216 * est["var"] ** 0.5
+near("... the PPI++ interval has the t quantile too, not 1.96", (est["ci_high"] - est["ci_low"]) / 2, half, half * 0.06)
+right = [(0.0, 0.0), (10.0, 10.0)] * 5
+est = ppi.ppi_number([(right, [0.0, 10.0] * 5)])
+# 0 and 10, half each: variance 250 / 9 in ten papers, 500 / 19 in all twenty
+LAM = 250 / 9 / (2 * 500 / 19)
+near("a tool that is always right, as many papers unjudged: lambda", est["lam"], LAM)
+near("... variance of the two parts, and the small-sample term 2 x 10^2 / 10^2", est["var"],
+     (LAM ** 2 + (1 - LAM) ** 2) * 250 / 9 / 10 + 2)
+pairs = [(1, 1), (0, 1), (1, 0), (0, 0), (1, 1), (1, 1), (0, 0), (1, 1), (0, 1), (1, 1), (0, 0), (1, 1)]
+rest = [1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1]
+near("0 / 1 values that every paper has: the rate of ppi_mean",
+     ppi.ppi_number([(pairs, rest)])["mean"], ppi.ppi_mean(pairs, rest)["rate"])
+mixed = [(12.0, 12.0), (40.0, 35.0), (None, 8.0), (75.0, None), (60.0, 60.0), (None, None), (5.0, 5.0),
+         (90.0, 90.0), (33.0, 33.0), (71.0, 71.0), (18.0, 18.0), (55.0, 50.0), (62.0, 62.0)]
+others = [10.0, None, 44.0, 87.0, None, 63.0, 25.0, 38.0, None, 70.0, 52.0, 49.0]
+a = ppi.ppi_number([(mixed, others)])
+b = ppi.ppi_number([([(y and 32 + 1.8 * y, f and 32 + 1.8 * f) for y, f in mixed], [f and 32 + 1.8 * f for f in others])])
+near("the same numbers on another scale: the mean on that scale", b["mean"], 32 + 1.8 * a["mean"], 1e-9)
+near("... and its interval", b["ci_low"], 32 + 1.8 * a["ci_low"], 1e-9)
+equal("judged papers, those with a number, unjudged ones", (a["n"], a["n_number"], a["N"]), (13, 11, 12))
+near("the judged papers' own mean is that of the numbers given", a["sample_mean"], 521 / 11)
+check("the share of papers with a number", 0.7 < a["share"] < 0.9, a["share"])
+equal("fewer than 10 judged papers with a number: no estimate", ppi.ppi_number([(mixed[:11], others)]), None)
+equal("a stratum with fewer than 10 judged papers: no estimate",
+      ppi.ppi_number([(mixed, others), (mixed[:9], others)]), None)
+equal("equal numbers: no width, no error",
+      [ppi.ppi_number([([(5.0, 5.0)] * 10, [5.0] * 4)])[k] for k in ("mean", "ci_low", "ci_high")], [5.0] * 3)
+same = ppi.ppi_number([([(0.0, 0.0)] * 12, [0.0, 40.0, 0.0, 70.0] * 5)])
+equal("the judged numbers are all alike: no interval from them alone",
+      [same[k] for k in ("sample_mean", "sample_ci_low", "sample_ci_high", "gain")], [0.0, None, None, None])
+check("... but one by PPI++, upwards from the smallest value seen",
+      same["ci_low"] == same["mean"] == 0 and 5 < same["ci_high"] < 40, same)
+two = ppi.ppi_number([(ten, [0.0] * 30), ([(y + 20, 0.0) for y, _ in ten], [0.0] * 110)])
+near("strata are weighted by their papers (40 with mean 5.5, 120 with 25.5)", two["mean"], 20.5)
+near("a wrong number counts as the usual difference of two papers", ppi._square_difference([0, 1, 1, 0, 1]), 1.0)
+near("... (values 0, 0, 10, 20: 5 pairs that differ, 100, 100, 400, 400, 100)",
+     ppi._square_difference([0, 0, 10, 20]), 220.0)
+base = ppi.ppi_number([(ten, [0.0] * 30)])
+later = ppi.ppi_number([([(y + 3, 0.0) for y, _ in ten], [0.0] * 30)])
+d, low, high = ppi.ppi_number_difference(later, base)
+near("difference of two groups", d, 3.0)
+near("... the variances add", (high - low) / 2, 2.2621572 * (later["var"] + base["var"]) ** 0.5, 2e-2)
+
+# --- batch and map ---
+XML = """<?xml version="1.0"?>
+<article><front><article-meta><title-group><article-title>A made-up meta-analysis</article-title></title-group>
+<abstract><p>Drums helped%s.</p></abstract></article-meta></front>
+<body><sec><title>Methods</title><p>An I2 = 50%% was taken as high.</p></sec>
+<sec><title>Results</title><p>Heterogeneity was moderate (I2 = 48%%).</p></sec></body></article>
+"""
+PROFILE = """
+values:
+  - name: I2
+    phrases: [I2]
+    per_paper: {take: first, order: [abstract, results]}
+"""
+
+
+def read(path):
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def save(path, header, rows):
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        csv.writer(f).writerows([header] + rows)
+    return path
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    from run import resolve_profile  # noqa: E402
+    text = Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")
+    (tmp / "p.yaml").write_text(text + PROFILE, encoding="utf-8")
+    (tmp / "a.xml").write_text(XML % " (I2 = 12%)", encoding="utf-8")
+    (tmp / "b.xml").write_text(XML % "", encoding="utf-8")
+    (tmp / "c.xml").write_text((XML % "").replace("(I2 = 48%)", ""), encoding="utf-8")
+    (tmp / "d.xml").write_text("not XML", encoding="utf-8")
+    batch(tmp / "p.yaml", [tmp / f"{x}.xml" for x in "abcd"], tmp / "out", log=None)
+    equal("batch: paper_values.csv, one line per paper",
+          [(r["paper_id"], r["I2"]) for r in read(tmp / "out" / "paper_values.csv")],
+          [("a", "12"), ("b", "48"), ("c", "none"), ("d", "")])
+    equal("... and in values.csv which value it was",
+          [(r["paper_id"], r["value"], r["used"]) for r in read(tmp / "out" / "values.csv")],
+          [("a", "12", "1"), ("a", "50", ""), ("a", "48", ""), ("b", "50", ""), ("b", "48", "1"), ("c", "50", "")])
+    (tmp / "q.yaml").write_text(text + PROFILE[:PROFILE.index("    per_paper")], encoding="utf-8")
+    batch(tmp / "q.yaml", [tmp / "a.xml"], tmp / "out2", log=None)
+    check("no paper_values.csv without per_paper", not (tmp / "out2" / "paper_values.csv").exists())
+    check("load_profile takes per_paper", load_profile(tmp / "p.yaml")["values"][0]["per_paper"]["take"] == "first")
+
+    # 60 papers of two periods; the tool misses a number and has one wrong
+    truth = {f"p{k}": 20 + (k * 7) % 41 + (15 if k >= 30 else 0) for k in range(60)}
+    tool = dict(truth, p1="none", p31=2, p9="", p5="none")
+    truth["p5"] = "none"
+    save(tmp / "t.csv", ["paper_id", "I2", "title"], [[p, v, "Drums"] for p, v in tool.items()])
+    save(tmp / "papers.csv", ["paper_id", "period", "half"],
+         [[p, "early" if int(p[1:]) < 30 else "late", int(p[1:]) % 2] for p in truth])
+    judged = [f"p{k}" for k in [*range(14), *range(30, 44)]]
+    ref = save(tmp / "ref.csv", ["paper_id", "I2"], [[p, "unclear" if p == "p13" else truth[p]] for p in judged])
+    n = map_numbers(tmp / "t.csv", tmp / "map", ref, tmp / "papers.csv", ["period"])
+    raw, got = read(tmp / "map" / "means.csv"), read(tmp / "map" / "means_ppi.csv")
+    equal("map: one mean for all and one per period, of the number only", (n, [(r["column"], r["group"]) for r in got]),
+          (3, [("I2", "all"), ("I2", "early"), ("I2", "late")]))
+    equal("means.csv: papers read and those with a number", [(r["papers"], r["with_number"]) for r in raw],
+          [("59", "57"), ("29", "27"), ("30", "30")])
+    numbers = [v for p, v in tool.items() if v not in ("", "none") and int(p[1:]) < 30]
+    equal("... their mean", raw[1]["mean"], f"{sum(numbers) / len(numbers):.6g}")
+    m = sum(numbers) / len(numbers)
+    equal("... and sd", raw[1]["sd"], f"{(sum((x - m) ** 2 for x in numbers) / (len(numbers) - 1)) ** 0.5:.6g}")
+    equal("judged, with a number, unjudged, without an answer",
+          [(r["judged"], r["judged_with_number"], r["tool_only"], r["judged_no_value"]) for r in got],
+          [("26", "25", "33", "1"), ("12", "11", "17", "1"), ("14", "14", "16", "0")])
+    everyone = {g: ppi.ppi_number([(
+        [(None if truth[p] == "none" else truth[p], None if tool[p] == "none" else tool[p])
+         for p in ps if p in judged and p not in ("p9", "p13")],
+        [None if tool[p] == "none" else tool[p] for p in ps if p not in judged or p == "p13"])])
+        for g, ps in (("early", [f"p{k}" for k in range(30)]), ("late", [f"p{k}" for k in range(30, 60)]))}
+    near("the PPI++ mean is ppi_number's", float(got[1]["ppi_mean"]), everyone["early"]["mean"], 1e-3)
+    diff = read(tmp / "map" / "mean_differences_ppi.csv")
+    equal("one difference, with the first group", [(r["group"], r["compared_with"]) for r in diff], [("late", "early")])
+    near("... late minus early", float(diff[0]["difference"]), everyone["late"]["mean"] - everyone["early"]["mean"], 1e-3)
+    map_numbers(tmp / "t.csv", tmp / "map2", ref, tmp / "papers.csv", ["half"], "period")
+    got = read(tmp / "map2" / "means_ppi.csv")
+    equal("--strata: the number of strata, and why a group has no mean",
+          [(r["strata"], bool(r["ppi_mean"]), r["note"][:47]) for r in got],
+          [("2", True, "mean of the papers that give a number; assumes "),
+           ("", False, "2 of 2 strata with fewer than 10 judged papers:"),
+           ("", False, "2 of 2 strata with fewer than 10 judged papers:")])
+    map_numbers(tmp / "t.csv", tmp / "map3")
+    equal("without --reference: means.csv only", sorted(p.name for p in (tmp / "map3").iterdir()), ["means.csv"])
+
+    save(tmp / "bad.csv", ["paper_id", "I2"], [["p1", "12"], ["p2", "about 30"]])
+    refused("a cell that is no number", lambda: map_numbers(tmp / "bad.csv", tmp / "m"), "'about 30' is not a number")
+    save(tmp / "bad.csv", ["paper_id", "I2"], [["p1", "12"], ["p2", "inf"]])
+    refused("... nor an infinite one", lambda: map_numbers(tmp / "bad.csv", tmp / "m"), "'inf' is not a number")
+    refused("a table without numbers", lambda: map_numbers(save(tmp / "no.csv", ["paper_id", "title"], [["p1", "x"]]), tmp / "m"),
+            "no column with numbers")
+    refused("a reference on something else", lambda: map_numbers(
+        tmp / "t.csv", tmp / "m", save(tmp / "r.csv", ["paper_id", "Q"], [["p1", "3"]])), "none of its columns")
+    refused("--strata without --reference", lambda: map_numbers(tmp / "t.csv", tmp / "m", strata_column="I2"),
+            "--strata is used with --reference")
+
+    def command(*args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = cli.main(["map", str(tmp / "t.csv"), "--out", str(tmp / "m4"), *map(str, args)])
+            except SystemExit as e:
+                code = e.code
+        return code or 0, out.getvalue() + err.getvalue()
+    code, text = command("--numbers", "--reference", ref)
+    check("methodtrace map --numbers", code == 0 and "1 means" in text and "means_ppi.csv" in text, (code, text))
+    code, text = command("--numbers", "--reference", ref, "--cluster", "title", "--dsl")
+    equal("... refuses what is for rates only", code, "--numbers cannot be used with --cluster, --dsl")
+
+check("MethodTraceError is a ValueError (refused above catches both)", issubclass(MethodTraceError, ValueError))
+print(f"{sum(checks)}/{len(checks)} passed")
+sys.exit(0 if all(checks) else 1)

@@ -9,6 +9,9 @@ Usage:
          [--eligible COLUMN]
          [--dsl [--sample-prob P | --sample-prob-column NAME]]]
         [--accuracy RESULTS.csv [--known KNOWN.csv] [--seed N] [--draws N]]
+    python src/make_map.py VALUES.csv --out MAP_FOLDER --numbers [--reference ...]
+        [--papers ...] [--by COLUMN ...] [--strata COLUMN]
+        (means of numbers such as I2 instead of rates: map_numbers.py)
 
 TABLE.csv is any CSV with a column paper_id and one column per item, with
 1 (the paper reports the item) or 0 for each paper: the
@@ -1307,6 +1310,11 @@ def main(argv=None):
                          "says which of the judged papers are eligible (1 / 0); the same column of the "
                          "table or of --papers, if there is one, which papers a screening kept (1) and "
                          "left out (0)")
+    ap.add_argument("--numbers", action="store_true",
+                    help="the table holds numbers (the paper_values.csv of a batch run: one number per "
+                         "paper, such as its I2; `none` for a paper that gives none), not 1 / 0: means "
+                         "and their differences between groups. Goes with --reference, --papers, "
+                         "--by and --strata only")
     ap.add_argument("--accuracy",
                     help="results of `methodtrace compare` on an evaluation sample: rates "
                          "corrected with the measured Se and Sp (Rogan-Gladen), for maps "
@@ -1343,6 +1351,23 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=2010, help="seed of the Monte Carlo intervals")
     ap.add_argument("--draws", type=int, default=4000, help="Monte Carlo draws per rate")
     args = ap.parse_args(argv)
+    if args.numbers:
+        if __package__:
+            from .map_numbers import map_numbers
+        else:
+            from map_numbers import map_numbers
+        given = [o for o, x in (("--accuracy", args.accuracy), ("--known", args.known),
+                                ("--cluster", args.cluster), ("--eligible", args.eligible), ("--dsl", args.dsl),
+                                ("--strict", args.strict), ("--items", args.items),
+                                ("--cooccurrence-by", args.cooccurrence_by),
+                                ("--sample-prob", args.sample_prob),
+                                ("--sample-prob-column", args.sample_prob_column)) if x]
+        if given:
+            raise MethodTraceError(f"--numbers cannot be used with {', '.join(given)}")
+        n = map_numbers(args.table, args.out, args.reference, args.papers, args.by, args.strata, args.id_column)
+        print(f"{n} means. Output in {args.out}."
+              + (" Means to report: means_ppi.csv (means.csv has the tool's own)." if args.reference else ""))
+        return
     items_path = _items_of(args.items, args.table)
     rate_rows, pairs = make_map(args.table, args.out, args.accuracy, args.papers, args.by,
                                 args.strict, args.seed, args.draws, args.id_column,

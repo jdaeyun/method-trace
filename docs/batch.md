@@ -105,6 +105,8 @@ The output folder gets:
   files of other papers is refused, since compare would read them.
 - `values.csv` (when the profile has `values`): numbers taken out of the
   papers, one row per value ([tables.md](tables.md#values-valuescsv)). No bundled profile has values.
+- `paper_values.csv` (when an entry of `values` has `per_paper`): one number per paper
+  ([tables.md](tables.md#one-number-per-paper-paper_valuescsv)).
 - `tables.csv` (with `--tables`): one row per table cell of every paper
   ([tables.md](tables.md)).
 

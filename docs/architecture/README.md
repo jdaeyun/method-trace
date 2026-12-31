@@ -57,12 +57,14 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/matcher.py` | items -> hit rows; stages, uses, negation | [matching.md](matching.md) |
 | `src/citations.py` | citations through the reference list | [matching.md](matching.md) |
 | `src/phrases.py` | phrases as a simpler way to write patterns | [matching.md](matching.md) |
+| `src/paper_values.py` | one number per paper from its values | [tables-and-values.md](tables-and-values.md) |
 | `src/run.py` | one paper -> hits | [outputs.md](outputs.md) |
 | `src/batch.py` | many papers -> paper x item table | [outputs.md](outputs.md) |
 | `src/parse.py` | the text of papers as JSON or Markdown for other programs | [outputs.md](outputs.md) |
 | `src/judge.py` | hits -> found per item | [outputs.md](outputs.md) |
 | `src/accuracy.py` | Se / Sp / PPV, Rogan-Gladen rates and intervals | [outputs.md](outputs.md) |
 | `src/make_map.py` | rates, co-occurrence, differences by group | [outputs.md](outputs.md) |
+| `src/map_numbers.py` | means of numbers and their differences by group (`map --numbers`) | [outputs.md](outputs.md) |
 | `src/ppi.py` | prediction-powered rates, DSL input | [outputs.md](outputs.md) |
 | `src/sampling.py` | random sample of a batch run to judge by hand | [outputs.md](outputs.md) |
 | `src/map_svg.py` | heat maps of co-occurrence | [outputs.md](outputs.md) |

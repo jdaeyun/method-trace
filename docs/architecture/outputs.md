@@ -317,6 +317,7 @@ files. Formulas, reasons and simulations:
 | differences_ppi.csv | `ppi_difference`, `ppi_cluster_difference` |
 | rates_ppi.csv, differences_ppi.csv with `--eligible` | `ppi_among`, fed by `split_among` |
 | screening.csv | `screening` |
+| means_ppi.csv, mean_differences_ppi.csv with `--numbers` (`map_numbers.py`) | `ppi_number`, `ppi_number_difference` |
 | cooccurrence_ppi.csv, cooccurrence_by_ppi.csv | `ppi_pair`; the heat maps come from the same `heatmap_svg` through `with_ppi` |
 | dsl_input.csv | `dsl_rows` |
 

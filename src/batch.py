@@ -56,6 +56,10 @@ is refused. The output folder gets:
   (or the cell as "row label | heading: text") with the value's
   offsets, and for tables the table, caption, row, column and row
   label. No statistics are done.
+- paper_values.csv (when an entry of `values` has `per_paper`): one row
+  per paper, one column per such entry: its one number, `none`, or empty
+  (the paper could not be read); src/paper_values.py. The rows of
+  values.csv the number is from have used = 1.
 
 --jobs N reads N papers at a time, each in its own process (default 1).
 The output is the same, in the same order: the processes read and judge,
@@ -100,6 +104,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,
                       table_csv_rows)
     from .supplements import search_supplements, supplement_folder, write_supplement_hits
+    from .paper_values import numbers_too, paper_line
     from .values import VALUE_COLUMNS
     from .version import __version__
 else:                           # run as a script: python src/batch.py
@@ -118,6 +123,7 @@ else:                           # run as a script: python src/batch.py
                      table_csv_rows)
     from supplements import (search_supplements, supplement_folder,  # noqa: E402
                              write_supplement_hits)
+    from paper_values import numbers_too, paper_line  # noqa: E402
     from values import VALUE_COLUMNS  # noqa: E402
     from version import __version__  # noqa: E402
 
@@ -263,8 +269,9 @@ class _Reader:
     def read(self, path, pid):
         """What batch writes for the paper: dict(rows, sentences, cells,
         values, supp_rows: the rows of its files, None where there is
-        nothing to write; paper, line, judged: its rows of papers.csv,
-        the paper x item table and paper_items.csv)."""
+        nothing to write; paper, line, judged, numbers: its rows of
+        papers.csv, the paper x item table, paper_items.csv and
+        paper_values.csv)."""
         is_pdf = path.suffix.lower() not in XML_SUFFIXES
         # the tables of a PDF are always taken (the checks count those without
         # a grid); it does not change the sentences
@@ -283,6 +290,7 @@ class _Reader:
                       if self.values_too and not error else None)
         if not error and not sentences:
             error = "no text found (a scanned PDF, or XML without body text)"
+        numbers = dict(paper_id=pid, **paper_line(value_rows, self.profile, not error))
         methods = any(x["part"] == "methods" for x in sentences)
         supp_rows, supp_cols = None, {}
         if self.supplements is not None:
@@ -299,7 +307,7 @@ class _Reader:
         line, judged = _judge_paper(pid, rows, supp_rows, error, self.items,
                                     self.supplement_items, len(self.columns), self.versions)
         return dict(rows=rows, sentences=sentences if self.sentences_too else None,
-                    cells=cells, values=value_rows, supp_rows=supp_rows,
+                    cells=cells, values=value_rows, numbers=numbers, supp_rows=supp_rows,
                     paper=paper, line=line, judged=judged)
 
 
@@ -378,7 +386,7 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
     out = Path(out)
     _prepare_output(out, ids, supplements, sentences_too)
 
-    paper_rows, item_rows, table = [], [], []
+    paper_rows, item_rows, table, numbers = [], [], [], []
     accuracy = load_accuracy(accuracy_path) if accuracy_path else None
     person = {i["id"] for i in items_file["items"] if i.get("person_decides")}
     start = time.time()
@@ -409,6 +417,7 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
             paper_rows.append(done["paper"])
             item_rows += done["judged"]
             table.append(done["line"])
+            numbers.append(done["numbers"])
             if log and (n % 25 == 0 or n == len(papers)):
                 log(f"{n}/{len(papers)} papers ({time.time() - start:.0f} s)")
     mark_same(paper_rows)
@@ -417,6 +426,8 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
            [{k: r[k] for k in NOTES_COLUMNS} for r in paper_rows if r["reading"] == "note"])
     _write(out / "paper_items.csv", ITEM_COLUMNS, item_rows)
     _write(out / "paper_item_table.csv", ["paper_id"] + columns, table)
+    if numbers_too(profile):
+        _write(out / "paper_values.csv", ["paper_id"] + numbers_too(profile), numbers)
     _write(out / "item_accuracy.csv", ACCURACY_COLUMNS,
            item_accuracy(columns, accuracy, person))
     return paper_rows, item_rows, table

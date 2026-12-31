@@ -327,3 +327,4 @@ A reason says one of these, and what it rests on:
 - `test_xml.py: _name`: same meaning: five cases were added to the list; the others are unchanged.
 - `test_cli.py: all modules import as a package`: behaviour: the list has the new module `about`.
 - `test_pdf_links.py: extract_sentences: the same sentences with the text checks asked for`: behaviour: what is asked for with the text checks now also has the paper's DOI, empty here (docs/batch.md, `papers.csv`).
+- `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `paper_values` and `map_numbers`.

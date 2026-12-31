@@ -782,8 +782,11 @@ of the text and tables.
   ("95% CI", "95 % Confidence"; any case) is skipped; an interval right
   after the number (brackets, or after "," / ";" + a level such as "95%
   CI", "95.0% PI", which may cross a clause delimiter; labels in any
-  case) gives lower / upper; "0% to 85%", "0%–85%" and "0%-85%" (a
-  hyphen with no space on either side) are ranges (value empty). `relation` = a
+  case) gives lower / upper; "0% to 85%", "0%–85%", "0%-85%" (a
+  hyphen with no space on either side) and "between 0% and 85%" are ranges (value
+  empty). A number written as a P value after the name (`is_p_value`: "I2 (p = 0.02)",
+  "P value of 0.04", never one in percent) is not taken, unless the entry has
+  p_values: true; the next number is not taken in its place. `relation` = a
   comparison sign right before the number, or words before it given as
   the sign (`RELATION_WORDS`: "greater than" >, "at least" >=, "no more
   than" <=, "approximately" ~);
@@ -802,3 +805,8 @@ of the text and tables.
   has a "Values taken out" section. Known limits: superscript citations
   without brackets ("statistic 32.") are taken as values (PDF: not with `pdf_reading.superscripts`); values only
   in figures (forest plots as pictures) are out of reach.
+- One number per paper (`src/paper_values.py`): per_paper of a values entry
+  (take, order, within, shares_as_percent; `check_per_paper`, called by
+  check_values). `paper_line` gives the paper's row of paper_values.csv and marks
+  the value rows it is from (`used`); batch writes both. Which value stands for
+  the paper is a decision of the study, so there is no default for `take`.

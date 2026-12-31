@@ -1,0 +1,195 @@
+"""Means of a number that papers report, and their differences between
+groups (`methodtrace map --numbers`).
+
+The table has paper_id and one column per number: the paper_values.csv of
+a batch run (paper_values.py) or the answers of another tool. A cell is a
+number; `none` for a paper that was read and gives none; empty for a paper
+without an answer, which is left out. A person's values for a random
+sample of these papers (--reference) have the same form; unclear, n/a
+and empty count as not judged.
+
+Every mean is that of the papers that give a number. Which papers do is
+itself uncertain where the tool misses numbers, so a judged paper without
+one (`none`) is needed as much as one with a number.
+
+Output:
+
+- means.csv: the tool's own numbers of each column (and group, --by):
+  papers, papers with a number, mean, sd, median, smallest, largest;
+- means_ppi.csv (--reference): the PPI++ mean (ppi.ppi_number) with a 95%
+  interval, next to the mean of the judged papers alone;
+- mean_differences_ppi.csv (--reference and --by): each group's PPI++
+  mean minus that of the first group.
+
+A mean says little about a number with a few very large values (sample
+sizes), and its interval, also that of the judged papers alone, is then
+too narrow with few judged papers: see docs/statistics.md.
+"""
+import math
+from pathlib import Path
+from statistics import mean, median, stdev
+
+if __package__:
+    from .errors import MethodTraceError
+    from .make_map import (NO_JUDGEMENT, compared_groups, groups_of, link_reference, read_meta,
+                           read_table, strata_of, too_few, write)
+    from .accuracy import read_csv
+    from .paper_values import NONE
+    from .ppi import MIN_LABELLED, ppi_number, ppi_number_difference
+else:
+    from accuracy import read_csv
+    from errors import MethodTraceError
+    from make_map import (NO_JUDGEMENT, compared_groups, groups_of, link_reference, read_meta,
+                          read_table, strata_of, too_few, write)
+    from paper_values import NONE
+    from ppi import MIN_LABELLED, ppi_number, ppi_number_difference
+
+MEAN_COLUMNS = ["column", "group_by", "group", "papers", "with_number", "mean", "sd", "median", "smallest",
+                "largest"]
+PPI_MEAN_COLUMNS = ["column", "group_by", "group", "judged", "judged_with_number", "tool_only",
+                    "judged_no_value", "strata", "ppi_mean", "ppi_ci_low", "ppi_ci_high", "lambda",
+                    "share_with_number", "sample_mean", "sample_ci_low", "sample_ci_high", "sample_sd",
+                    "gain", "note"]
+DIFFERENCE_COLUMNS = ["column", "group_by", "group", "compared_with", "mean", "mean_compared_with",
+                      "difference", "ci_low", "ci_high", "note"]
+
+
+def _show(x):
+    return "" if x is None else f"{x:.6g}"
+
+
+def _cell(text):
+    """(whether the cell is an answer, its number or None for `none`);
+    ValueError for any other text."""
+    text = (text or "").strip()
+    if text.lower() == NONE:
+        return True, None
+    if text.lower() in NO_JUDGEMENT:
+        return False, None
+    x = float(text)
+    if not math.isfinite(x):
+        raise ValueError(text)
+    return True, x
+
+
+def _answers(rows, columns, path):
+    """{column: {paper id: number or None}} of the cells with an answer."""
+    out = {c: {} for c in columns}
+    for c in columns:
+        for pid, r in rows.items():
+            try:
+                answered, x = _cell(r.get(c))
+            except ValueError:
+                raise MethodTraceError(f"{path}: column {c}, paper {pid}: {r.get(c)!r} is not a number. Give a "
+                                       f"number, {NONE} for a paper that gives none, or leave the cell empty") from None
+            if answered:
+                out[c][pid] = x
+    return out
+
+
+def _is_number(text):
+    try:
+        return _cell(text)[1] is not None
+    except ValueError:
+        return False
+
+
+def _estimate(pids, tool, judged, strata):
+    """(ppi_number or None, why not, judged, unjudged) of one column in one group."""
+    parts = {}
+    for p in pids:
+        if p in tool:
+            lab, unlab = parts.setdefault(strata[p] if strata else "", ([], []))
+            if p in judged:
+                lab.append((judged[p], tool[p]))
+            else:
+                unlab.append(tool[p])
+    parts = [x for _, x in sorted(parts.items())]
+    lab, unlab = [x for a, _ in parts for x in a], [x for _, b in parts for x in b]
+    est = ppi_number(parts)
+    if est:
+        return est, "", lab, unlab
+    if not parts or any(len(a) < MIN_LABELLED for a, _ in parts):
+        return None, too_few(parts, "judged papers") + ": no PPI mean", lab, unlab
+    return None, f"fewer than {MIN_LABELLED} judged papers with a number: no PPI mean", lab, unlab
+
+
+def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), strata_column=None,
+                id_column="paper_id"):
+    """Write the files into the folder out; returns the number of means."""
+    if strata_column and not reference_path:
+        raise MethodTraceError("--strata is used with --reference")
+    table = read_table(table_path)
+    meta = read_meta(papers_path, id_column, False) if papers_path else {}
+    columns = [c for c in table[0] if c not in ("paper_id", None, *by, strata_column)
+               and any(_is_number(r[c]) for r in table)]
+    if not columns:
+        raise MethodTraceError(f"{table_path} has no column with numbers")
+    tool = _answers({r["paper_id"]: r for r in table}, columns, table_path)
+    groups, strata = groups_of(table, meta, by), strata_of(table, meta, strata_column)
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for (column_by, group), pids in groups.items():
+        for c in columns:
+            x = [tool[c][p] for p in pids if p in tool[c]]
+            n = [v for v in x if v is not None]
+            rows.append(dict(column=c, group_by=column_by, group=group, papers=len(x), with_number=len(n),
+                             mean=_show(mean(n) if n else None), sd=_show(stdev(n) if len(n) > 1 else None),
+                             median=_show(median(n) if n else None),
+                             smallest=_show(min(n, default=None)), largest=_show(max(n, default=None))))
+    write(out / "means.csv", rows, MEAN_COLUMNS)
+    if not reference_path:
+        return len(rows)
+    reference = read_csv(reference_path)
+    if not reference or "paper_id" not in reference[0]:
+        raise MethodTraceError(f"{reference_path} has no papers, or no column 'paper_id'")
+    if not any(c in reference[0] for c in columns):
+        raise MethodTraceError(f"{reference_path}: none of its columns is one of the table ({', '.join(columns)})")
+    linked = link_reference(reference, [r["paper_id"] for r in table], reference_path)
+    judged = _answers(linked, columns, reference_path)
+    ests, rows = {}, []
+    for (column_by, group), pids in groups.items():
+        for c in columns:
+            est, why, lab, unlab = _estimate(pids, tool[c], judged[c], strata)
+            ests[c, column_by, group] = est, why
+            no_value = sum(p in linked and p in tool[c] and p not in judged[c] for p in pids)
+            row = dict(column=c, group_by=column_by, group=group, judged=len(lab),
+                       judged_with_number=sum(y is not None for y, _ in lab), tool_only=len(unlab),
+                       judged_no_value=no_value, note=why)
+            if est:
+                notes = ["mean of the papers that give a number",
+                         "assumes the judged papers are a random sample of these papers"
+                         + (" within each stratum" if est["strata"] > 1 else "")]
+                if no_value:
+                    notes.append(f"{no_value} judged papers without an answer counted as unjudged "
+                                 "(assumed missing at random)")
+                if est["gain"] is not None and est["gain"] < 1 and unlab:
+                    notes.append("gain below 1: the judged papers alone give a narrower interval (sample_ci)")
+                row.update(strata=est["strata"] if est["strata"] > 1 else "", ppi_mean=_show(est["mean"]),
+                           ppi_ci_low=_show(est["ci_low"]), ppi_ci_high=_show(est["ci_high"]),
+                           share_with_number=_show(est["share"]), sample_mean=_show(est["sample_mean"]),
+                           sample_ci_low=_show(est["sample_ci_low"]), sample_ci_high=_show(est["sample_ci_high"]),
+                           sample_sd=_show(est["sd"]), gain=_show(est["gain"]), note="; ".join(notes),
+                           **{"lambda": _show(est["lam"])})
+            rows.append(row)
+    write(out / "means_ppi.csv", rows, PPI_MEAN_COLUMNS)
+    if by:
+        differences = []
+        for column_by, values in compared_groups(groups):
+            first = values[0][0]
+            for c in columns:
+                base, base_why = ests[c, column_by, first]
+                for group, _ in values[1:]:
+                    est, why = ests[c, column_by, group]
+                    row = dict(column=c, group_by=column_by, group=group, compared_with=first,
+                               mean=_show(est and est["mean"]), mean_compared_with=_show(base and base["mean"]))
+                    if est and base:
+                        d, low, high = ppi_number_difference(est, base)
+                        row.update(difference=_show(d), ci_low=_show(low), ci_high=_show(high),
+                                   note="each group corrected by its own judged papers")
+                    else:
+                        row["note"] = "; ".join(f"group {g}: {w}" for g, w in ((first, base_why), (group, why)) if w)
+                    differences.append(row)
+        write(out / "mean_differences_ppi.csv", differences, DIFFERENCE_COLUMNS)
+    return len(rows)

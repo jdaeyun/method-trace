@@ -8,6 +8,8 @@ The tool takes numbers out; it does no statistics. A profile lists its values un
         parts: [abstract, results, tables_figures]   # default: all but references
         window: 4            # words allowed between the name and the number
         decimal_comma: false # read "75,3" as 75.3
+        p_values: false      # true: take the number of "p = 0.02" after the name too
+        per_paper: ...       # one number per paper (paper_values.py)
 
 In the text, a value is the first number after the name, in the same
 clause (not past a clause delimiter of the profile or the end of the
@@ -23,7 +25,10 @@ brackets ("(95% CI 60-85)", "[0.7, 0.9]") or after a comma or
 semicolon ("75%, 95% CI 60 to 85", "48%; 95% CI 20-70", across a
 clause delimiter): lower and upper. "from 0% to 85%", "0%-85%"
 (number to number; a hyphen only with no space on either side) is a
-range: value empty, lower and upper given. `relation` is
+range, and so is "between 0% and 85%": value empty, lower and upper
+given. A P value after the name ("I2 (p = 0.02)") is not its value,
+unless the entry has p_values: true (for a name such as "significant").
+`relation` is
 the comparison written right before the number ("I2 > 50%": a
 bound or cut-off, not an estimate; "=" when written): a sign as
 written, or words given as a sign (RELATION_WORDS: "greater than" >,
@@ -61,7 +66,7 @@ VALUE_COLUMNS = ["paper_id", "item", "relation", "value", "lower", "upper", "uni
                  "source",
                  "page", "part", "section", "sentence_no", "start", "end", "sentence",
                  "table", "table_caption", "row", "col", "row_group", "row_label", "file_sha256",
-                 "tool_version", "profile_version", "table_check", "table_level"]
+                 "tool_version", "profile_version", "table_check", "table_level", "used"]
 
 MINUS = "\u2212"
 DASHES = "\u2013\u2014\u2012"
@@ -98,6 +103,21 @@ RELATION_WORD = re.compile(
     r"(?<![\w-])(?:" + "|".join(f"(?P<r{i}>{words})" for i, (_, words) in
                                  enumerate(RELATION_WORDS)) + r")\s" + RELATION_GAP + "*$",
     re.IGNORECASE)
+
+
+# "P =", "p value of", "P-value <" right before a number: it is a P value,
+# not a value of the name before it ("I2 (p = 0.02)"), unless in percent
+P_VALUE = re.compile(r"(?<![\w-])p(?:\s?[-\u2010\u2011\u2013]?\s?values?)?(?:\s+(?:of|was|were|is|are))?\s*$",
+                     re.IGNORECASE)
+
+
+def is_p_value(text, v, pos):
+    """True if the number v (ValueReader.read) is written as a P value
+    after pos in text."""
+    sign, begin = relation_span(text, v["start"])
+    p = P_VALUE.search(text[pos:max(pos, begin)])
+    # a bare "p" needs a sign after it ("I2 p 45" is no P value)
+    return bool(p and not v["unit"] and (sign or len(p[0].strip()) > 1))
 
 
 # "1,234", "12,345,678": commas between groups of three digits
@@ -178,6 +198,8 @@ class ValueReader:
         # ("0%-85%"; "40 -2" is two numbers)
         self.range = re.compile(
             rf"{pct}\s*(?:to|[{DASHES}]|(?<!\s)-(?!\s))\s*(?P<hi>{num}){pct}", re.IGNORECASE)
+        # "between 81% and 88%"
+        self.between = re.compile(rf"{pct}\s+and\s+(?P<hi>{num}){pct}", re.IGNORECASE)
         self.unit = re.compile(r"\s?%")
 
     def number(self, text):
@@ -202,6 +224,8 @@ class ValueReader:
             out["unit"] = "%"
         iv = self.interval.match(text, m.end())
         rg = self.range.match(text, m.end()) if not iv else None
+        if not iv and not rg and BETWEEN.search(text, max(0, m.start() - 12), m.start()):
+            rg = self.between.match(text, m.end())
         begin, caret, power = m.group(0).partition("10^")
         higher = NEXT_EXPONENT.match(text, m.end()) if power.isdigit() else None
         if higher and int(higher[1]) <= int(power):     # "10^3-1" is no range: the power alone
@@ -229,6 +253,7 @@ class ValueReader:
 LEVEL = re.compile(r"\s?%\s*(?:CI|CrI|UI|PI|C\.I\.|confidence|credible|prediction|"
                    r"uncertainty)\b", re.IGNORECASE)
 WORD = re.compile(r"[^\W\d_]+")
+BETWEEN = re.compile(r"\bbetween\s*$", re.IGNORECASE)
 
 
 def clause_end(text, pos, delimiters, keep_brackets=False):
@@ -260,7 +285,7 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
     for n in names:
         end = clause_end(masked, n.end(), delimiters, keep_brackets)
         v = reader.read(masked, n.end(), end)
-        if not v:
+        if not v or not entry.get("p_values") and is_p_value(masked, v, n.end()):
             continue
         # the words of a relation ("greater than") do not count in window
         between = masked[n.end():max(n.end(), relation_span(masked, v["start"])[1])]
@@ -371,8 +396,9 @@ def extract_values(items, tables, profile, meta=None):
                 elif pattern.search(head) or (c["col"] != 1 and pattern.search(c["row_label"])):
                     # a numbered citation in the cell is not its value
                     # ("[12] 75%"), as in running text
-                    v = reader.read(mask_spans(c["text"], citation_spans(c["text"])), 0)
-                    found = [v] if v else []
+                    masked = mask_spans(c["text"], citation_spans(c["text"]))
+                    v = reader.read(masked, 0)
+                    found = [v] if v and (entry.get("p_values") or not is_p_value(masked, v, 0)) else []
                 else:
                     found = []
                 for v in found:
@@ -399,7 +425,15 @@ def check_values(profile, where="profile"):
         # (True is an int in Python: refused too)
         if not isinstance(window, int) or isinstance(window, bool) or window < 0:
             raise ValueError(f"{where}: values {entry['name']}: window must be a whole number >= 0")
+        if not isinstance(entry.get("p_values", False), bool):
+            raise ValueError(f"{where}: values {entry['name']}: p_values must be true or false")
         check_parts(entry, "values")
+        # imported here: paper_values imports this module
+        if __package__:
+            from .paper_values import check_per_paper
+        else:
+            from paper_values import check_per_paper
+        check_per_paper(entry, where)
 
 
 def write_values(rows, stream):

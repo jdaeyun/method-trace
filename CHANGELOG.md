@@ -13,6 +13,14 @@ versions.
 - A paper that is there twice, as the same file or with the same DOI, is named by `batch`, `parse`, `workbook`, `annotate` and `map`, and in
   the new column `same_as` of `papers.csv`. It is not left out: remove one of the two files.
   See [docs/batch.md](docs/batch.md#title-doi-year-and-papers-that-are-there-twice).
+- One number per paper: an entry of a profile's `values` can say with `per_paper` which of its values stands for the paper (the
+  first in the abstract, else in the results; the median ...). `batch` writes it to `paper_values.csv`, and the new last column
+  `used` of `values.csv` marks the values it is from.
+  See [docs/tables.md](docs/tables.md#one-number-per-paper-paper_valuescsv).
+- `map --numbers` compares such numbers: their mean among the papers that give one, and its difference between groups, by PPI++
+  from the tool and a judged random sample. See [docs/rates.md](docs/rates.md#means-of-numbers---numbers).
+- `values.csv`: the P value in "I2 (p = 0.02)" is no longer taken for the I2 (`p_values: true` in the entry takes it, for a name
+  such as "significant"), and "between 60% and 85%" is a range.
 
 ## 0.8.0 - 2026-12-31
 

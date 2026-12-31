@@ -293,6 +293,27 @@ The judged papers are a random sample of all papers, also of those a filter left
 
 In a simulation over 840 settings (30 to 400 judged and 300 to 5,000 other papers; 10% to 97% eligible; true rates 0.02 to 0.98; a filter that is absent, good or poor; a tool that is perfect, good or poor; no strata, the filter as strata, or four years; 1,500 samples each) the 95% interval held the true rate in 97.5% of the samples in the median setting, in 94.0% or more in 99% of the settings, and in 92.5% in the lowest. The lowest for the judged papers alone was 92.7%. The interval was on average 7% narrower than theirs.
 
+### Means of numbers (`ppi_number`, `--numbers`)
+A number that papers report, such as $`I^2`$, is compared by its mean among the papers that give one. The tool can be wrong in the number, and in whether there is one. With $`E_i = 1`$ when the paper gives a number $`Y_i`$, the mean is a ratio of two means over *all* papers, as for the eligible papers above:
+
+```math
+\mu = \frac{E[E\,Y]}{E[E]}.
+```
+
+The estimate and the common weight $`\hat{\lambda}`$ are those of `ppi_among`, on a scale from 0 (the smallest value seen) to 1 (the largest). This changes nothing but the unit. Three things differ:
+
+- *The small-sample term.* For $`0/1`$ values, $`2/n^2`$ stands for two more papers on which the tool and the reference disagree, and a disagreement is always 1. For numbers it can have any size. Here it counts as large as the difference between two papers' numbers usually is: the term is $`2 s^2 / n^2`$, where $`s^2`$ is the mean of $`(x_i - x_j)^2`$ over the pairs of papers with different values. For $`0/1`$ values $`s^2 = 1`$, so it is the same term.
+- *The interval* is Fieller's with the $`t`$ quantile for (judged papers with a number $`- 1`$) degrees of freedom. The judged papers alone have the usual $`t`$ interval of a mean.
+- *Too few papers*: no mean with fewer than `MIN_LABELLED` judged papers in a stratum, or `MIN_LABELLED` with a number in all.
+
+Why the term is needed: when a tool is nearly always right, 20 or 30 judged papers often show none of its errors. If these errors all go the same way (a cut-off taken for the result, high values missed), the mean is off, and nothing in the sample says so.
+
+In a simulation over 640 settings (20 to 160 judged and 200 or 1,000 unjudged papers; 60% or 95% of the papers with a number; four shapes of numbers, one with many zeros and one with most values near both ends; a tool that is right, or wrong in 3% to 30% of the numbers, also always too low or too high, or misses only high numbers; 1,200 samples each) the 95% interval held the true mean in 97.3% of the samples in the median setting, in 94% or more in 98% of the settings, and in 92.6% in the lowest. The lowest for the judged papers alone was 90.7%. With 1,000 unjudged papers and 40 judged ones the interval was about 0.57 times as wide as theirs with a tool that is right, 0.66 times with 3% wrong numbers and 0.88 times with 30%; with 20 judged papers and 30% wrong numbers there was no gain.
+
+*What it is not for*: with a few very large values (sample sizes, costs) the mean of a small sample is far from normal. In a simulation with log-normal numbers (sd of the logarithm 1) and 300 unjudged papers, the interval of 20 judged papers alone held the true mean in about 86% of the samples, and with 100 judged papers that of PPI++ in 89% to 92%. This is a limit of the mean, not of the tool.
+
+The difference between two groups (`ppi_number_difference`) adds the variances, with the $`t`$ quantile of the group with fewer judged numbers.
+
 ### How well a filter found the eligible papers (`screening`, `screening.csv`)
 With $`M_1`$ papers kept by the filter and $`M_0`$ left out, $`n_1`$ and $`n_0`$ of them judged and $`k_1`$ and $`k_0`$ of these eligible:
 

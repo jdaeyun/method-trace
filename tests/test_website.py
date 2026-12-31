@@ -76,6 +76,34 @@ check("a list needs no empty line, and two spaces nest", got["html"].count("<ul>
 check("HTML in a text is shown, not run", "<script" not in got["html"] and "&lt;script&gt;" in got["html"], got["html"])
 check("tables", "<th>a</th>" in got["html"] and '<div class="wide"><table>' in got["html"], got["html"])
 
+# --- pictures ---
+def pictured(text, files=("docs/cups/red.png",)):
+    """render() of a made-up page beside these files"""
+    with tempfile.TemporaryDirectory() as tmp:
+        root, build.ROOT = build.ROOT, Path(tmp)
+        try:
+            for f in files:
+                (Path(tmp) / f).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / f).write_bytes(b"made up")
+            (Path(tmp) / "docs/batch.md").write_text(text, encoding="utf-8")
+            return build.render("docs/batch.md", "v1.2.3")
+        finally:
+            build.ROOT = root
+
+
+got = pictured("# Tea\n\nA *cup* of\n`tea` & milk.\n\n![A red cup](cups/red.png)\n")
+check("a picture of docs/ stays beside the page", got["pictures"] == ["cups/red.png"]
+      and '<img src="cups/red.png" alt="A red cup"' in got["html"], got)
+check("a picture without words, not in docs/, of another site or not a PNG stops the build", all("the picture" in refused(pictured, f"![{alt}]({src})\n",
+      ("docs/cups/red.png", "out.png", "docs/a.svg")) for alt, src in (("", "cups/red.png"), ("x", "../out.png"), ("x", "https://example.org/a.png"), ("x", "a.svg"), ("x", "cups/blue.png"))))
+whole = build.page_html("docs/batch.md", got, "release 1.2.3", False, "v1.2.3")
+check("a link to the page shows its title, first paragraph and picture", all(f'<meta property="{key}" content="{value}">' in whole for key, value in (
+      ("og:title", "Tea"), ("og:description", "A cup of tea &amp; milk."), ("og:url", "https://jdaeyun.github.io/method-trace/batch.html"),
+      ("og:image", "https://jdaeyun.github.io/method-trace/cups/red.png"))), whole[:1500])
+check("the policy of the page allows pictures of the site only", "; img-src 'self'; base-uri" in whole)
+plain = build.page_html("docs/batch.md", page("# Tea\n\nText.\n"), "release 1.2.3", False, "v1.2.3")
+check("... and none where there is none", "img-src" not in plain and "og:image" not in plain)
+
 # --- the whole site ---
 try:
     build.katex()
@@ -87,7 +115,9 @@ else:
         build.build(out, "v1.2.3")
         texts = {p.name: p.read_text(encoding="utf-8") for p in out.glob("*.html")}
         check("a page for each text", len(texts) == len(build.SOURCES) and set(texts) == {build.out_name(s) for s in build.SOURCES})
-        check("no script and no picture in them", not any(re.search(r"<(script|img|iframe|object)\b", t) for t in texts.values()))
+        check("no script in them", not any(re.search(r"<(script|iframe|object)\b", t) for t in texts.values()))
+        shown = [src for t in texts.values() for src in re.findall(r'<img[^>]*src="([^"]*)"', t)]
+        check("every picture is on the site", shown and all((out / src).is_file() for src in shown), shown)
         asked = {u for t in texts.values() for u in re.findall(r'<link[^>]*href="([^"]*)"', t)}
         check("only styles of the site itself", asked == {"style.css", "katex/katex.min.css"}, asked)
         check("the formulas are set", texts["statistics.html"].count('class="katex"') > 100 and "\0" not in texts["statistics.html"]

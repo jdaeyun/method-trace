@@ -52,7 +52,9 @@ checked.
   formulas with KaTeX and points links to other files at the files of the release on GitHub. It stops
   at a link or an anchor that leads nowhere, a formula that cannot be read, or a page of docs/ that is
   not in its list `PAGES`; `tests/test_website.py` (a job of its own in GitHub Actions) builds it for every
-  pull request. The pages have no script and ask nothing of other sites. Published after
+  pull request. The pages have no script and ask nothing of other sites. A picture is a PNG file in
+  docs/ with a text that says what it shows. Each page gives its title, first paragraph and first picture
+  as Open Graph tags, which other sites show for a link to it. Published after
   `publish.yml` ended well for a release, from the tag of the latest release; a manual run can
   build another tag or branch. markdown-it-py and KaTeX are not needed by MethodTrace.
 - Errors (`src/errors.py`): a library function that meets wrong input

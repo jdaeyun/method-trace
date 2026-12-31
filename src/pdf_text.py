@@ -24,7 +24,7 @@ if __package__:
     from .sentences import (
         _tidy, BREAK, normalise_hyphens, NUMBERED, repeated_lines, repeated_test, resolve_breaks,
         split_sentences, Vocabulary)
-    from .table_grid import TABLE_FAULT, cell_units, common_columns, continue_table, table_doubts
+    from .table_grid import TABLE_FAULT, cell_units, common_columns, continue_table, table_doubts, table_level
 else:
     from citations import numbered_entries
     from pdf_doc import PdfDoc
@@ -42,7 +42,7 @@ else:
     from sentences import (
         _tidy, BREAK, normalise_hyphens, NUMBERED, repeated_lines, repeated_test, resolve_breaks,
         split_sentences, Vocabulary)
-    from table_grid import TABLE_FAULT, cell_units, common_columns, continue_table, table_doubts
+    from table_grid import TABLE_FAULT, cell_units, common_columns, continue_table, table_doubts, table_level
 
 
 def file_sha256(path):
@@ -168,8 +168,8 @@ def tidy_float(text, vocab):
 def table_rows(floats, vocab, errors=None):
     """The tables found by layout with their cells (pdf_layout,
     table_grid): dicts with table (the caption's first line), page,
-    caption, cells and check (table_grid.table_doubts: why to look at the
-    table by hand, or "") and float (its number among the floats, also in
+    caption, cells, check (table_grid.table_doubts: why to look at the
+    table by hand, or ""), level (table_grid.table_level) and float (its number among the floats, also in
     its rows of float_rows); line-end hyphens resolved as in the text. A later
     part of a table ("Table 2 (continued)") without its own header gets
     the header of the first part (table_grid.continue_table). errors: a
@@ -218,10 +218,10 @@ def table_rows(floats, vocab, errors=None):
         fault = fl.get("error") or fault or unchecked
         if fault and not cells:
             doubts = []                  # "no grid" says nothing more
+        check = "; ".join(([TABLE_FAULT.format(fault)] if fault else []) + doubts)
         out.append(dict(table=tidy(fl["label"]), page=fl["page"],
                         caption=tidy(fl["caption"]), cells=cells, bbox=fl.get("bbox"),
-                        check="; ".join(([TABLE_FAULT.format(fault)] if fault else []) + doubts),
-                        float=number))
+                        check=check, level=table_level(cells, check), float=number))
     return out
 
 

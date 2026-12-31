@@ -16,6 +16,9 @@ versions.
     the page. Before, the first row of values there could be taken for the headings. When the tags
     leave out cells, the table is rebuilt from the positions of its letters.
   - `table_check` has one more sign: a table with one row whose rules go on further down the page.
+  - tables.csv and values.csv have a new column, `table_level`: `clear` for a table with a plain layout,
+    `doubtful` for one with a `table_check`, `ordinary` for the rest. It helps to decide which tables to
+    compare with the PDF first ([tables.md](docs/tables.md#table-cells-tablescsv)).
 - Text of PDFs:
   - The authors' addresses in small print on page 1 are no longer part of the introduction (`part` is
     `unknown`), and a sentence that they interrupt is whole.

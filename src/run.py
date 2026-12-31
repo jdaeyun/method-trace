@@ -117,7 +117,7 @@ def read_paper(path, tables=None, table_text="rows", pdf_reading=None, quality=N
 
 TABLE_COLUMNS = ["paper_id", "table", "page", "row", "col", "row_span", "col_span",
                  "role", "header", "row_group", "row_label", "text", "caption", "file_sha256",
-                 "tool_version", "table_check", "left", "top", "right", "bottom"]
+                 "tool_version", "table_check", "table_level", "left", "top", "right", "bottom"]
 
 
 def table_csv_rows(tables, paper_id, sha256=""):
@@ -126,6 +126,7 @@ def table_csv_rows(tables, paper_id, sha256=""):
     the top left corner; empty for XML."""
     return [dict(paper_id=paper_id, table=t["table"], page=t["page"], caption=t["caption"],
                  file_sha256=sha256, tool_version=__version__, table_check=t.get("check", ""),
+                 table_level=t.get("level", ""),
                  **dict(zip(("left", "top", "right", "bottom"), t.get("bbox") or [""] * 4)),
                  **{k: c[k] for k in ("row", "col", "row_span", "col_span", "role",
                                       "header", "row_group", "row_label", "text")})

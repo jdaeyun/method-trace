@@ -19,7 +19,8 @@ in the first column takes the label of the row above it, unless that
 row has nothing but a label (a group row). The row group: the names the
 row stands under ("Sex" over an indented "Male"; row_groups).
 
-table_doubts names the signs in a finished table that its grid is wrong.
+table_doubts names the signs in a finished table that its grid is wrong;
+table_level says how plain its layout is (clear, ordinary, doubtful).
 
 Standard library only.
 """
@@ -60,6 +61,11 @@ REST = re.compile(r"[^\W\d_A-Z]{2}|[,;)]")
 MIDDLE = 1.0         # a name of rows this near (in text heights) to the middle of the table is set there
 SAME_PLACE = 0.3     # texts whose left edges or middles are this near (in text heights) are set alike
 DOUBT_ROWS = 0.5     # share of the rows with one cell, or in the header
+LEVELS = ("clear", "ordinary", "doubtful")
+CLEAR_HEADER = 2     # a clear table has at most this many header rows
+CLEAR_FILLED = 0.8   # ... and a text in at least this share of the places of its body
+# a value that is no heading: a decimal, a number with one in brackets or after a plus-minus sign
+RESULT = re.compile(r"\d[.\u00b7]\d|\d%?\s*[(\[\u00b1]\s*\d")
 
 
 def interval_columns(cells, n):
@@ -386,6 +392,28 @@ def table_doubts(cells):
     if cut >= max(2, DOUBT_TEXTS * len(body)):
         reasons.append("texts that go on in the row below (rows cut?)")
     return reasons
+
+
+def table_level(cells, check=""):
+    """One of LEVELS. "doubtful": the table has a check (table_doubts).
+    "clear": its layout is plain, so little can go wrong: a header of at most
+    CLEAR_HEADER rows without results in it (RESULT), a heading and a row
+    label for every value, and a body with few empty places (CLEAR_FILLED;
+    a row with a label alone, the name of the rows under it, is not counted).
+    Else "ordinary". It says nothing about the texts of the cells."""
+    if check:
+        return "doubtful"
+    grid = [c for c in cells if c["role"] != "note" and c["text"].strip()]
+    head = [c for c in grid if c["role"] == "header"]
+    body = [c for c in grid if c["role"] == "body"]
+    values = [c for c in body if c["col"] > 1 and is_value(c["text"])]
+    beside = {c["row"] for c in body if c["col"] > 1}
+    rows = [c for c in body if c["row"] in beside]
+    clear = (head and rows and len({c["row"] for c in head}) <= CLEAR_HEADER
+             and not any(is_value(c["text"]) and RESULT.search(c["text"]) for c in head)
+             and all(c["header"].strip() and c["row_label"].strip() for c in values)
+             and len(rows) >= CLEAR_FILLED * len(beside) * len(filled_columns(grid)))
+    return "clear" if clear else "ordinary"
 
 
 def texts_going_on(cells):

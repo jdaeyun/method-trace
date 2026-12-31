@@ -13,6 +13,7 @@ const { execFileSync } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path");
 const { pathToFileURL } = require("url");
 const playwright = require("playwright");
+const chooseFolder = require("./choose_folder.js");
 
 const BROWSER = process.env.BROWSER || "chromium";
 if (!["chromium", "firefox", "webkit"].includes(BROWSER)) {
@@ -73,7 +74,7 @@ async function look(browser) {
   await pick("one");
   await evidence(page, "Competing interests statement");
   check("without the PDFs it asks for the folder", /Choose the folder that holds one\.pdf/.test(await status()), await status());
-  await page.setInputFiles("#folder", at("papers"));
+  await chooseFolder(page, at("papers"));
   check("the PDF is found by its contents", /one\.pdf: the file the tool read/.test(await settled()), await status());
   await page.waitForSelector(".page:nth-child(2) canvas");
   check("... and shown at the page of the sentence", (await page.textContent("#pdf-page")) === "2 / 2", await page.textContent("#pdf-page"));
@@ -110,7 +111,7 @@ async function look(browser) {
   check("a closed pane stays closed", await page.isHidden("#pdf"));
 
   await page.click(".paperinfo .toPdf");
-  await page.setInputFiles("#folder", at("other"));
+  await chooseFolder(page, at("other"));
   check("a copy under another name is found", /my copy\.pdf: the file the tool read/.test(await settled()), await status());
   await pick("two");
   check("the same name with other contents is shown with a warning", /not the file the tool read/.test(await settled())
@@ -131,7 +132,7 @@ async function look(browser) {
   check("the notes are exported", /one,\w+,\w+,yes,agree,"read, page 2"/.test(csv), csv);
 
   // the tables as they were read, beside the page
-  await page.setInputFiles("#folder", at("papers"));
+  await chooseFolder(page, at("papers"));
   await page.click("#tab-table");
   await pick("one");
   const table = page.locator("details.item[open]");
@@ -200,7 +201,7 @@ async function look(browser) {
   const alone = await open(path.join(ROOT, "viewer", "index.html"));
   await alone.setInputFiles("#file", at("review.json"));
   await alone.click('aside li button:has-text("one")');
-  await alone.setInputFiles("#folder", at("papers"));
+  await chooseFolder(alone, at("papers"));
   if (await alone.isHidden("#pdf")) await alone.click(".paperinfo .toPdf");
   check("viewer/index.html with a JSON file shows PDFs too", /one\.pdf: the file the tool read/.test(await settled(alone)), await status(alone));
 

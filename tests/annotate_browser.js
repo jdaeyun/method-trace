@@ -10,6 +10,7 @@ const { execFileSync, spawn } = require("child_process");
 const fs = require("fs"), http = require("http"), os = require("os"), path = require("path");
 const { pathToFileURL } = require("url");
 const playwright = require("playwright");
+const chooseFolder = require("./choose_folder.js");
 
 const BROWSER = process.env.BROWSER || "chromium";
 if (!["chromium", "firefox", "webkit"].includes(BROWSER)) {
@@ -277,7 +278,7 @@ async function alone(browser) {
   await pick(page, "one");
   check("one file: it has none of the answers of the records", await pressed(page) === 0, await pressed(page));
   check("one file: it asks for the papers", /Choose the folder that holds one\.pdf/.test(await status(page)), await status(page));
-  await page.setInputFiles("#folder", path.join(DIR, "files", "papers"));
+  await chooseFolder(page, path.join(DIR, "files", "papers"));
   await page.waitForSelector(".page canvas");
   await page.click("#on");
   await page.waitForFunction(() => document.getElementById("at").textContent === "2 / 2");
@@ -300,7 +301,7 @@ async function alone(browser) {
     && await page.inputValue("#coi-comment") === 'says "none", in two lines', await pressed(page));
 
   // the papers of someone else: another name, other contents, or not there
-  await page.setInputFiles("#folder", path.join(DIR, "files", "other"));
+  await chooseFolder(page, path.join(DIR, "files", "other"));
   await page.waitForSelector(".page canvas");
   check("one file: the same paper is found under another name", await status(page) === "", await status(page));
   await pick(page, "two");
@@ -389,7 +390,7 @@ async function onSite(browser) {
   check("web site: a task without its papers is refused", /not complete/.test(await wrong("d.json", (d) => ({ ...d, papers: [] }))));
   await page.setInputFiles("#task", task);
   await page.waitForSelector(".item");
-  await page.setInputFiles("#folder", path.join(DIR, "files", "papers"));
+  await chooseFolder(page, path.join(DIR, "files", "papers"));
   await page.click('#papers button:has-text("one")');
   await page.waitForSelector(".page canvas");
   await page.fill("#who", "EF");
@@ -418,7 +419,7 @@ async function evidence(browser) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(pathToFileURL(path.join(DIR, "set.html")).href);
   await page.waitForSelector(".item");
-  await page.setInputFiles("#folder", path.join(DIR, "files", "papers"));
+  await chooseFolder(page, path.join(DIR, "files", "papers"));
   const pick = async (name) => {
     await page.click(`#papers button:has-text("${name}")`);
     await page.waitForFunction((n) => document.getElementById("name").textContent.startsWith(n) && !/Opening/.test(document.getElementById("status").textContent), name);

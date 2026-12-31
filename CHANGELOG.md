@@ -22,6 +22,8 @@ versions.
 - [docs/statistics.md](docs/statistics.md) names earlier work on the small-sample term: "double sampling" with a fallible
   classification, and exact intervals for it; the same for strata, clusters, co-occurrence and group differences, with the limits of the term there.
   It also says how PPI++ relates to the regression estimate of survey sampling (December 2026).
+- [docs/rates.md](docs/rates.md) shows how to fit a regression in R from `dsl_input.csv` (`--dsl`), with which columns, also
+  with "unclear" judgements and with two items in one regression. Tried with the `dsl` package (December 2026).
 - New page [docs/pdf_parser_no_ai.md](docs/pdf_parser_no_ai.md): an article on how the PDF reader was made, what it is
   built from and how it compares with other tools (December 2026).
 - Web site: pages can have pictures, and a link to a page shows its title, first paragraph and picture on sites that

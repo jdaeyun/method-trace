@@ -227,8 +227,14 @@ When judged papers were sampled independently within strata $`h = 1, \dots, H`$ 
 ```
 
 ```math
-\widehat{V}_{\text{strat}} = \sum_{h=1}^H W_h^2 \left(\hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_{U_h}(f)}{N_h} + \frac{\widehat{\mathrm{Var}}_{L_h}(y - \hat{\lambda} f)}{n_h}\right) + 2\sum_{h=1}^H \frac{W_h^3}{n_h^2}, \qquad \text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta}_{\text{strat}} \pm z\sqrt{\widehat{V}_{\text{strat}}}\bigr).
+\widehat{V}_{\text{strat}} = \sum_{h=1}^H W_h^2 \left(\hat{\lambda}^2 \frac{\widehat{\mathrm{Var}}_{U_h}(f)}{N_h} + \frac{\widehat{\mathrm{Var}}_{L_h}(y - \hat{\lambda} f)}{n_h}\right) + 2\sum_{h=1}^H \frac{W_h^3}{n_h^2} + \frac{1}{M}\sum_{h=1}^H W_h\,(\hat{\theta}_h - \hat{\theta})^2,
 ```
+
+```math
+\text{CI}_{95\%} = \mathrm{clip}_{[0,1]}\!\bigl(\hat{\theta}_{\text{strat}} \pm z\sqrt{\widehat{V}_{\text{strat}}}\bigr),
+```
+
+  with $`M = \sum_h (n_h + N_h)`$ papers in all and $`\hat{\theta} = \sum_h W_h\,\hat{\theta}_h`$ before clipping.
 
   The common weight minimises the variance of the weighted mean:
 
@@ -252,8 +258,16 @@ When judged papers were sampled independently within strata $`h = 1, \dots, H`$ 
 - *The same choice in survey sampling*: Cochran (1977, sections 7.9 to 7.11) calls the two the separate and the combined regression estimate, and gives the same warning: the biases of order $`1/n_h`$ may have one sign in all strata, so with few papers in each the combined one is safer. The common $`\hat{\lambda}`$ has the form of the combined coefficient when the same share of papers was judged in every stratum or few were judged in all; it takes the variance of the tool from all papers, not from the judged ones. That difference is where the bias comes from with $`0/1`$ values: for many unjudged papers it is $`\lambda_h(2p_h - 1)/n_h`$, with $`p_h`$ the share of papers in which the tool has the item, while the regression of one $`0/1`$ value on another is a straight line and gives none as long as the judged papers have both values. It has one sign when the item is rare (or common) in all strata. For $`H`$ equal strata, the bias over the standard error grows as $`\sqrt{H / n_h}`$ with a $`\hat{\lambda}_h`$ for each. In a simulation with 20 judged papers per stratum and a rare item it was 0.5, 1.1 and 2.1 with 1, 5 and 20 strata, and 0.5, 0.3 and 0.2 with the common $`\hat{\lambda}`$; with 20 strata the coverage was 0.31 and 0.96.
 - *Unclipped stratum averaging*: the strata's estimates are averaged unclipped and clipped only once at the total. Clipping each small stratum first would truncate negative errors at $`0`$ (or positive errors at $`1`$) without truncating errors of the opposite sign, creating cumulative boundary bias across many strata.
 - *The sample's own rate* (`sample_rate`) is weighted in the same way, $`\sum_h W_h\,\bar{y}_{L_h}`$; it is not the plain share of the judged papers. Wilson's interval is for one sample, so here the sample alone has the normal interval with the same small-sample term as PPI++, and `gain` compares with that. With few judged papers it makes PPI++ look somewhat better than it is, as described above.
-- *Weights taken as known*: $`W_h`$ are the strata's shares of the mapped papers. For the broader literature they are estimates themselves; the variance that adds, $`\sum_h W_h(\theta_h - \theta)^2 / \sum_h (n_h + N_h)`$, is left out. It is negligible for a corpus of thousands of papers.
-- *How well it works*: a simulation over 3,072 settings ($`H`$ 2 to 15; $`n_h`$ 10 to 40; about 100 or 2,000 unjudged papers per stratum; equal strata, uneven strata, one large stratum, one stratum judged four times as much; rates equal or rising over the strata; the tool good, poor, or different between strata; 2,000 samples each). For the rates (table), the interval was also never wider on average than that of the judged sample alone. The standard error of the estimate was up to 1.4 times that with a $`\hat{\lambda}_h`$ per stratum, in settings where the tool is much worse in one stratum. For the co-occurrence measures and the group differences computed with the same strata the lowest coverage was 0.93 (share with both), 0.94 (conditional shares), 0.94 ($`\phi`$) and 0.94 (differences). The form was chosen with simulations of this kind, so they are not an independent check of it.
+- *The strata's shares are estimates too* (the last term): the rate is that of the literature the papers are a sample of, and another sample of $`M`$ papers would fill the strata in other shares. With multinomial counts $`M_h`$ and $`W_h = M_h / M`$, $`\mathrm{Var}(\sum_h W_h\theta_h) = \sum_h W_h(\theta_h - \theta)^2 / M`$. It is $`0`$ when all strata have the same rate, and at most $`1/(4M)`$. The stratified PPI++ of Fisch et al. (2024), who give each stratum its own $`\hat{\lambda}_h`$, takes the shares as known constants. It matters when the rates differ much and a good part of the papers is judged, since the other terms are then small. In a simulation over 2,560 settings ($`H`$ 2 to 15; $`n_h`$ 10 to 100; about 100 or 1,000 unjudged papers per stratum; equal, uneven, one large stratum, one judged four times as much; tools as below; the number of papers in each stratum drawn anew for each of the 2,000 samples), the lowest coverage for the rates was:
+
+  | Rates of the strata | Without the term | With it | Mean width, with / without |
+  |---|---|---|---|
+  | the same | 0.937 | 0.938 | 1.00 |
+  | rising from 0.05 to 0.80 | 0.828 | 0.939 | 1.06 |
+  | 0.05 and 0.95 in turn | 0.657 | 0.940 | 1.27 |
+
+  With it the lowest was 0.93 for the share with both items, 0.94 for the conditional shares and 0.94 for the differences of two groups (without it 0.69, 0.94 and 0.77). When the sizes of the strata were set and not found (say 200 papers taken from each year), the shares do not vary and the interval is a little wider than it needs to be.
+- *How well it works*: a simulation over 3,072 settings ($`H`$ 2 to 15; $`n_h`$ 10 to 40; about 100 or 2,000 unjudged papers per stratum; equal strata, uneven strata, one large stratum, one stratum judged four times as much; rates equal or rising over the strata; the tool good, poor, or different between strata; 2,000 samples each). The numbers of papers in the strata were fixed there, and the intervals had no term for the shares, which can only widen them. For the rates (table), the interval was also never wider on average than that of the judged sample alone. The standard error of the estimate was up to 1.4 times that with a $`\hat{\lambda}_h`$ per stratum, in settings where the tool is much worse in one stratum. For the co-occurrence measures and the group differences computed with the same strata the lowest coverage was 0.93 (share with both), 0.94 (conditional shares), 0.94 ($`\phi`$) and 0.94 (differences). The form was chosen with simulations of this kind, so they are not an independent check of it.
 
   | Strata | Lowest coverage, term per stratum and $`\hat{\lambda}_h`$ | Lowest coverage, this method | Mean width, this method / the other |
   |---|---|---|---|
@@ -285,13 +299,13 @@ The judged papers are a random sample of all papers, also of those a filter left
 
 - *Estimate*: both shares are PPI++ (stratified) estimates, from the tool's $`f_E`$ and $`f_E f_Y`$. Without a column on eligibility for all papers, $`f_E = 1`$ for each; then $`\hat{\theta}_E`$ comes from the judged papers alone, and the tool's $`f_Y`$ still helps the numerator.
 - *One weight*: both shares have the same $`\hat{\lambda}`$, the one that makes the variance of the ratio smallest. It is the weight of PPI++ for the values $`E_iY_i - \hat{R}_0 E_i`$, with $`\hat{R}_0`$ from the judged papers alone. A weight for each share, as for co-occurrence below, makes each of them precise but not their ratio: in a simulation the interval was up to 1.5 times as wide as with one weight, and wider than that of the judged papers alone in 58% of the samples (35% with one weight, and there by 16% at most).
-- *Interval*: Fieller's, from the covariance matrix of the two shares, with the small-sample term $`2/n^2`$ for each variance and $`1/n^2`$ for the covariance.
+- *Interval*: Fieller's, from the covariance matrix of the two shares, with the small-sample term $`2/n^2`$ for each variance and $`1/n^2`$ for the covariance. With strata, the covariance matrix has the part for the strata's shares, as for co-occurrence below.
 - *Papers without a value*: the item of a paper that is not eligible is not needed ($`E_iY_i = 0`$ whatever it is). An eligible paper with `unclear` for the item is represented by the other eligible judged papers of its stratum, so that it does not lower $`\hat{\theta}_E`$. A paper with `unclear` for eligibility counts as not judged.
 - *Too few papers*: no rate with fewer than `MIN_LABELLED` judged papers in a stratum or `MIN_LABELLED` eligible ones in all, or when a stratum has eligible papers but no value for the item on any.
 - *Sample alone*: `sample_rate` is the same ratio with $`\lambda = 0`$; without strata its interval is Wilson's among the eligible judged papers.
 - *Differences between groups* are those of the groups' ratios, with the variances (delta method) added.
 
-In a simulation over 840 settings (30 to 400 judged and 300 to 5,000 other papers; 10% to 97% eligible; true rates 0.02 to 0.98; a filter that is absent, good or poor; a tool that is perfect, good or poor; no strata, the filter as strata, or four years; 1,500 samples each) the 95% interval held the true rate in 97.5% of the samples in the median setting, in 94.0% or more in 99% of the settings, and in 92.5% in the lowest. The lowest for the judged papers alone was 92.7%. The interval was on average 7% narrower than theirs.
+In a simulation over 840 settings (30 to 400 judged and 300 to 5,000 other papers; 10% to 97% eligible; true rates 0.02 to 0.98; a filter that is absent, good or poor; a tool that is perfect, good or poor; no strata, the filter as strata, or four years; 1,500 samples each; the intervals with strata had no part for the strata's shares, which can only widen them) the 95% interval held the true rate in 97.5% of the samples in the median setting, in 94.0% or more in 99% of the settings, and in 92.5% in the lowest. The lowest for the judged papers alone was 92.7%. The interval was on average 7% narrower than theirs.
 
 ### Means of numbers (`ppi_number`, `--numbers`)
 A number that papers report, such as $`I^2`$, is compared by its mean among the papers that give one. The tool can be wrong in the number, and in whether there is one. With $`E_i = 1`$ when the paper gives a number $`Y_i`$, the mean is a ratio of two means over *all* papers, as for the eligible papers above:
@@ -434,7 +448,7 @@ For two items $`A`$ and $`B`$ let $`y^{AB} = y^A y^B`$ and $`f^{AB} = f^A f^B`$ 
 \widehat{\Sigma}_{jk} = \hat{\lambda}_j\hat{\lambda}_k\frac{\widehat{\mathrm{Cov}}_U(f^j, f^k)}{N} + \frac{\widehat{\mathrm{Cov}}_L(y^j - \hat{\lambda}_j f^j,\; y^k - \hat{\lambda}_k f^k)}{n} + \frac{K_{jk}}{n^2}, \qquad K = \begin{pmatrix} 2 & 0 & 1 \\ 0 & 2 & 1 \\ 1 & 1 & 2 \end{pmatrix}.
 ```
 
-With `--strata`, means and covariances are combined with the weights $`W_h`$ and $`W_h^2`$ as in `ppi_stratified`: one $`\hat{\lambda}_j`$ per mean for all strata, and the last term becomes $`K_{jk}\sum_h W_h^3/n_h^2`$.
+With `--strata`, means and covariances are combined with the weights $`W_h`$ and $`W_h^2`$ as in `ppi_stratified`: one $`\hat{\lambda}_j`$ per mean for all strata, the last term becomes $`K_{jk}\sum_h W_h^3/n_h^2`$, and the strata's shares add $`\sum_h W_h (\hat{\theta}_{h,j} - \hat{\theta}_j)(\hat{\theta}_{h,k} - \hat{\theta}_k) / M`$.
 
 **The term $`K / n^2`$ is ours.** Its diagonal is the $`2/n^2`$ of the single rates. The covariance of 1 between "both" and each item says that half of the added disagreements on "both" are disagreements on that item too. It was chosen with an earlier interval of $`\phi`$ (below): with 0 there the intervals of $`\phi`$ were wider than needed, and without the term they held the true value in as few as 25% of the samples.
 
@@ -710,6 +724,7 @@ An item that asks for a number (`number_row`, `number_alpha`) is first an item a
 - Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement*, 20(1), 37–46.
 - Egami, N., Hinck, M., Stewart, B. M., & Wei, H. (2023). Using imperfect surrogates for downstream inference: Design-based supervised learning for social science applications of large language models. *Advances in Neural Information Processing Systems (NeurIPS)*, 36.
 - Fieller, E. C. (1954). Some problems in interval estimation. *Journal of the Royal Statistical Society: Series B (Methodological)*, 16(2), 175–185.
+- Fisch, A., Maynez, J., Hofer, R. A., Dhingra, B., Globerson, A., & Cohen, W. W. (2024). Stratified prediction-powered inference for hybrid language model evaluation. *arXiv:2406.04291*.
 - Fleiss, J. L., Cohen, J., & Everitt, B. S. (1969). Large sample standard errors of kappa and weighted kappa. *Psychological Bulletin*, 72(5), 323–327.
 - Kim, D., & Steele, R. J. (2026). Conjugate Bayesian chain-rule prediction-powered inference for binary prevalence estimation. *Transactions on Machine Learning Research*. https://openreview.net/forum?id=75xIeUlse6
 - Kish, L. (1965). *Survey sampling*. Wiley.

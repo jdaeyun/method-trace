@@ -96,7 +96,7 @@ def paper_value(rows, rule):
     use = [(rank[r["part"]], float(r["value"]), r) for r in rows
            if r["value"] != "" and r["relation"] in ESTIMATE and r["part"] in rank]
     if (rule.get("shares_as_percent") and any(0 < x < 1 for _, x, _ in use)
-            and all(x <= 1 and not _is_percent(r) for _, x, r in use)):
+            and all(0 <= x <= 1 and not _is_percent(r) for _, x, r in use)):
         use = [(k, round(100 * x, 10), r) for k, x, r in use]
     low, high = rule.get("within") or (float("-inf"), float("inf"))
     use = sorted((u for u in use if low <= u[1] <= high), key=lambda u: u[0])     # stable

@@ -26,10 +26,12 @@ sizes), and its interval, also that of the judged papers alone, is then
 too narrow with few judged papers: see docs/statistics.md.
 """
 import math
+import sys
 from pathlib import Path
 from statistics import mean, median, stdev
 
 if __package__:
+    from .about import same_note_of
     from .errors import MethodTraceError
     from .make_map import (NO_JUDGEMENT, compared_groups, groups_of, link_reference, read_meta,
                            read_table, strata_of, too_few, write)
@@ -37,6 +39,7 @@ if __package__:
     from .paper_values import NONE
     from .ppi import MIN_LABELLED, ppi_number, ppi_number_difference
 else:
+    from about import same_note_of
     from accuracy import read_csv
     from errors import MethodTraceError
     from make_map import (NO_JUDGEMENT, compared_groups, groups_of, link_reference, read_meta,
@@ -52,6 +55,9 @@ PPI_MEAN_COLUMNS = ["column", "group_by", "group", "judged", "judged_with_number
                     "gain", "note"]
 DIFFERENCE_COLUMNS = ["column", "group_by", "group", "compared_with", "mean", "mean_compared_with",
                       "difference", "ci_low", "ci_high", "note"]
+
+
+NO_INTERVAL = "no interval: the share of papers with a number is not clearly above 0; judge more papers"
 
 
 def _show(x):
@@ -120,6 +126,9 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
     if strata_column and not reference_path:
         raise MethodTraceError("--strata is used with --reference")
     table = read_table(table_path)
+    same = same_note_of(Path(table_path).parent / "papers.csv", {r["paper_id"] for r in table})
+    if same:
+        print(same, file=sys.stderr)
     meta = read_meta(papers_path, id_column, False) if papers_path else {}
     columns = [c for c in table[0] if c not in ("paper_id", None, *by, strata_column)
                and any(_is_number(r[c]) for r in table)]
@@ -164,6 +173,8 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                 if no_value:
                     notes.append(f"{no_value} judged papers without an answer counted as unjudged "
                                  "(assumed missing at random)")
+                if est["ci_low"] is None:
+                    notes.append(NO_INTERVAL)
                 if est["gain"] is not None and est["gain"] < 1 and unlab:
                     notes.append("gain below 1: the judged papers alone give a narrower interval (sample_ci)")
                 row.update(strata=est["strata"] if est["strata"] > 1 else "", ppi_mean=_show(est["mean"]),
@@ -187,7 +198,8 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                     if est and base:
                         d, low, high = ppi_number_difference(est, base)
                         row.update(difference=_show(d), ci_low=_show(low), ci_high=_show(high),
-                                   note="each group corrected by its own judged papers")
+                                   note="each group corrected by its own judged papers"
+                                        + ("" if low is not None else "; no interval: a group has none"))
                     else:
                         row["note"] = "; ".join(f"group {g}: {w}" for g, w in ((first, base_why), (group, why)) if w)
                     differences.append(row)

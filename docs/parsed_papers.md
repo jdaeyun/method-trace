@@ -206,8 +206,9 @@ text = methodtrace.markdown(paper, marked=True)
 
 For this, install MethodTrace into the environment of your program (`pip install`,
 not `pipx`). A paper that cannot be read raises `methodtrace.MethodTraceError` or the
-error of the PDF or XML reader. The package also has the corrected rates of
-[statistics.md](statistics.md): `ppi_mean`, `ppi_stratified`, `ppi_difference` and `ppi_cluster`.
+error of the PDF or XML reader. The package also has the corrected rates and means of
+[statistics.md](statistics.md): `ppi_mean`, `ppi_stratified`, `ppi_difference`, `ppi_cluster`,
+`ppi_among`, `ppi_pair`, `ppi_number` and `ppi_number_difference`.
 Other names inside the package may change from version to version.
 
 ## 2. Let the other tool judge

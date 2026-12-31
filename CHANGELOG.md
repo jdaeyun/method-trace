@@ -21,6 +21,7 @@ versions.
   from the tool and a judged random sample. See [docs/rates.md](docs/rates.md#means-of-numbers---numbers).
 - `values.csv`: the P value in "I2 (p = 0.02)" is no longer taken for the I2 (`p_values: true` in the entry takes it, for a name
   such as "significant"), and "between 60% and 85%" is a range.
+- For Python programs, `methodtrace` also has `ppi_among`, `ppi_pair`, `ppi_number` and `ppi_number_difference`.
 
 ## 0.8.0 - 2026-12-31
 

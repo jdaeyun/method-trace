@@ -431,7 +431,8 @@ papers, a person writes the number by the same rule as the tool, or
 
 Each mean is that of the papers that give a number. At least 10 judged
 papers with a number are needed in every group, and 10 judged papers in
-every stratum (`--strata`). `--papers`, `--by` and `--strata` work as for
+every stratum (`--strata`). An interval can reach beyond the possible values
+(an I² below 0), as the usual interval of a mean can. `--papers`, `--by` and `--strata` work as for
 rates; the other options do not go with `--numbers`.
 
 Do not use it for numbers with a few very large values, such as sample

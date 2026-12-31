@@ -89,7 +89,8 @@ done = subprocess.run([sys.executable, "-c", code, ROOT / "src" / "__init__.py",
                       capture_output=True, text=True)
 check("import methodtrace: the names for Python programs", done.stdout.splitlines() == [
     "['methodtrace']", "# example_a", f"{sys.modules['methodtrace.version'].__version__} True 0.5", "[] False",
-    "True ['MethodTraceError', '__version__', 'markdown', 'parse_paper', 'ppi_cluster', 'ppi_difference', 'ppi_mean', 'ppi_stratified']"],
+    "True ['MethodTraceError', '__version__', 'markdown', 'parse_paper', 'ppi_among', 'ppi_cluster', 'ppi_difference', 'ppi_mean', "
+     "'ppi_number', 'ppi_number_difference', 'ppi_pair', 'ppi_stratified']"],
     done.stdout + done.stderr)
 failed = []
 for m in ("annotate", "records", "agree"):       # they need no openpyxl

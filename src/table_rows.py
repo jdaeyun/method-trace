@@ -77,6 +77,8 @@ LABEL_ROOM = 0.5     # letter heights that are left beside a word that had room 
 OPEN_NUMBER = re.compile(rf"(?:^|\s){_NUMBER}{_MARKS}\s?(?:\u00b1|[(\[]\s?(?:95\s?%\s?CI[:,]?\s?)?(?:{_NUMBER}(?:{_TO})?)?)$")
 REST_OF_NUMBER = re.compile(rf"(?:[-\u2013]\s?)?(?:{_NUMBER}{_TO})?{_NUMBER}\s?[)\]]{_MARKS}")
 ONE_NUMBER = re.compile(_NUMBER + _MARKS)
+IN_BRACKETS = re.compile(rf"[(\[][^()\[\]]*\d[^()\[\]]*[)\]]{_MARKS}")
+WITH_BRACKET = re.compile(rf"{_NUMBER}{_MARKS}\s?{IN_BRACKETS.pattern}")
 HOLE = 0.8           # an empty stretch of a column this many heights high lies between two rows
 NAMED = 0.8          # share of the names in a later column that have values beside them, if each is a row
 EVEN = 2             # this many cells of two (four) lines around a line of one show that cells are centred
@@ -1220,6 +1222,31 @@ def open_numbers(rows, cols, size):
     return [row for row in rows if row]
 
 
+def bracket_rows(rows, cols, size):
+    """The body rows, with a row whose values all stand in brackets ("(3.9%)",
+    "(1.2-3.4)") joined to the row right above, which has values without
+    brackets in these columns, when its label goes on from the one above
+    ("Death" / "before 30 days"), or when it has no label and another column
+    above has both on one line ("88.6 (72.5, 95.6)"). Not else: errors in
+    brackets under each estimate may be rows of their own."""
+    out = rows[:1]
+    for row in rows[1:]:
+        above, below = ({}, {})
+        for r, cells in ((out[-1], above), (row, below)):
+            for c in {_span(p, cols) for p in r}:
+                cells[c] = _text([p for p in r if _span(p, cols) == c], size)
+        label, first = below.pop((1, 1), ""), above.pop((1, 1), "")
+        under = (len(below) > 1 and all(IN_BRACKETS.fullmatch(text) and ONE_NUMBER.fullmatch(above.get(c, ""))
+                                        for c, text in below.items()))
+        near = min(p["bottom"] for p in out[-1]) - max(p["bottom"] for p in row) <= CELL_PITCH * size
+        if under and near and (_continues(first, label) if label and first else not label and any(
+                WITH_BRACKET.fullmatch(text) for c, text in above.items() if c not in below)):
+            out[-1] = out[-1] + row
+        else:
+            out.append(row)
+    return out
+
+
 def _brackets(text):
     """(open, closed): how many brackets a text leaves open, and how many it
     closes that it did not open."""
@@ -1408,5 +1435,5 @@ def _body_rows(body, cols, drawn, size):
     body = short_labels(full_lines(body, cols, size), cols, size)
     if not tall:
         body = lines_as_rows(body, cols, size)
-    body = open_brackets(rows_that_go_on(body, cols, size), cols, size)
+    body = bracket_rows(open_brackets(rows_that_go_on(body, cols, size), cols, size), cols, size)
     return body, rows_left(tall, whole, body)

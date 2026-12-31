@@ -170,7 +170,10 @@ parts and sections in `src/pdf_sections.py`, and words and sentence ends in
   place of a beta ("TGF-ß1", "Aß42", "ß-cells", "(ß)") becomes "β"; not
   inside a word, after its small letters or after a line-end hyphen
   ("Straße", "Weiß", "au-ßerdem"). A letter and its accent as two
-  characters ("e" + U+0301) become one ("é", NFC).
+  characters ("e" + U+0301) become one ("é", NFC). The increment sign (U+2206)
+  and the micro sign (U+00B5) become the Greek letters Δ and μ (`GREEK`): the names
+  "Delta" and "mu" that fonts give their letters stand for these signs, so the
+  same letter came out as one or the other, in PDF and XML files alike.
 - Letter-spaced statement headings with spaces inside the words ("DATA
   AVA I L A B I L I T Y", Wiley) get their name back
   (section_names `mend_spacing`, a closed list of names).
@@ -437,7 +440,9 @@ unknown before the first heading that sets a part (see `section_part`):
   goes back to the running text. Before that, a table whose caption stands
   beside another one, in the next column of the page, gets the lines under
   it when the other one has them all (`lines_beside`: "Table 2" and "Table
-  2. Continued"), unless a line lies in both columns. Then the rules of the page show rows
+  2. Continued"), unless a line lies in both columns. (When pdfium gives both
+  captions as one line, page_lines cuts it before the second, and the lines
+  after it at the same place: `CaptionsBeside`.) Then the rules of the page show rows
   that were left out (`lines_between_rules`): in many papers the letters
   of a table are about as large as the running text, and a row of text
   looks like the text that goes on. The rules of one table have the same

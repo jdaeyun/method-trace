@@ -738,7 +738,7 @@ document.addEventListener("selectionchange", offer);
 // Spaces and line ends count as one space; hyphens do not count, so that a
 // word broken at a line end is found.
 const places = { run: 0, list: [], now: 0 };
-const plain = (text) => text.normalize("NFKC").toLowerCase().replace(/[-\u00ad\u2010\u2011]/g, "").replace(/\s+/g, " ");
+const plain = (text) => text.normalize("NFKC").replace(/\u2206/g, "\u0394").toLowerCase().replace(/[-\u00ad\u2010\u2011]/g, "").replace(/\s+/g, " ");
 // {text, from: for each character [item, its place in the item (0 to 1)]}
 async function textOf(p) {
   if (p.text) return p.text;

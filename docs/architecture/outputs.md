@@ -141,7 +141,9 @@ the corpus scripts write store such text as text, not as a formula.
   the row below, in 5% of the body cells (`texts_going_on`: a text of more
   than 12 characters without an end over one that starts with a small letter
   or a closing sign, not in a column where most texts start with a small
-  letter, such as a list of terms); one row of body cells or none, while
+  letter, such as a list of terms); two texts in one place, one of them over
+  several columns or rows, above the last row without such texts
+  (`two_in_one_place`; below it they are mostly notes); one row of body cells or none, while
   rules with the ends of the table's rules lie below it, before the next
   caption: the first one more than `CUT_GAP` (5) text heights away with lines
   between, or lines in two of the spaces between them, as in a table with a rule after

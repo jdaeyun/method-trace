@@ -15,8 +15,12 @@ versions.
   - Tagged PDFs: the headings printed again on the next page, which often have no tag, are read from
     the page. Before, the first row of values there could be taken for the headings. When the tags
     leave out cells, the table is rebuilt from the positions of its letters.
-  - `table_check` has one more sign: a table with one row whose rules go on further down the page, or
-    with rules after each row below it.
+  - A row with only values in brackets ("(3.9%)", "(1.2-3.4)") under the numbers of the row above is part
+    of that row, when its label goes on from there ("Death" over "before 30 days, n (%)").
+  - Two parts of a table side by side in the columns of a page are two parts also when their captions
+    ("Table 1 ..." and "Table 1 (Continued)") stand on one line.
+  - `table_check` has two more signs: a table with one row whose rules go on further down the page, or
+    with rules after each row below it; and two texts in one place of the grid.
   - tables.csv and values.csv have a new column, `table_level`: `clear` for a table with a plain layout,
     `doubtful` for one with a `table_check`, `ordinary` for the rest. It helps to decide which tables to
     compare with the PDF first ([tables.md](docs/tables.md#table-cells-tablescsv)).
@@ -27,10 +31,11 @@ versions.
     of a paper.
   - Numbered entries of a reference list without a heading are not taken for section headings.
   - Labels and numbers inside a flow chart are not taken for the text of a text box.
-  - A letter and its accent are one character (Unicode NFC), in PDF and XML text.
+  - A letter and its accent are one character (Unicode NFC), in PDF and XML text. The increment sign (U+2206)
+    and the micro sign (U+00B5) are the Greek letters Δ and μ.
 - Powers of ten are written with "^", in the text and the tables of PDF and XML papers: "5 × 10^5" and
   "1.2 × 10^-7". Before, the raised exponent was plain digits ("5 × 105"), and a few exponents in PDFs were lost.
-  In values.csv the power is part of the number ("1.2 × 10^-5" is 0.000012, "10^3-4" is from 1000 to 10000). Other raised and lowered text stays
+  In values.csv the power is part of the number ("1.2 × 10^-5" is 0.000012, "10^3-4" is from 1000 to 10000, but "10^3-1" is 1000). Other raised and lowered text stays
   as it was.
 
 - `methodtrace parse`: the JSON of a PDF lists where formulas on lines of their own stand (`equations`: page, box,

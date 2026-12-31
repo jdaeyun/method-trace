@@ -420,7 +420,9 @@ def main(argv=None):
             raise MethodTraceError("--out -: standard output is for one paper; give a folder")
         rows = [parse_to(papers[0], papers[0].stem, STDOUT, form, parts, args.marked)]
         _tell(rows, parts)
-        sys.exit(1 if rows[0]["error"] else 0)
+        if rows[0]["error"]:
+            sys.exit(1)
+        return
     out = Path(args.out)
     ending = FORMATS.get(out.suffix.lower())
     if ending and not out.is_dir():

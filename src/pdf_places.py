@@ -18,10 +18,12 @@ try:
     from .pdf_boxes import on_page, union
     from .pdf_doc import PdfDoc
     from .pdf_text import file_sha256
+    from .sentences import GREEK
 except ImportError:             # run as a script: python src/export_json.py
     from pdf_boxes import on_page, union
     from pdf_doc import PdfDoc
     from pdf_text import file_sha256
+    from sentences import GREEK
 
 PIECE = 12          # letters a piece of a sentence has at least
 ENOUGH = 0.6        # share of the letters of a sentence that must be found
@@ -34,7 +36,7 @@ def letters(text):
     accents; the index in the text of each)."""
     out, index = [], []
     for k, char in enumerate(text):
-        for c in unicodedata.normalize("NFKD", char).lower():
+        for c in unicodedata.normalize("NFKD", char.translate(GREEK)).lower():
             if c.isalnum():
                 out.append(c)
                 index.append(k)

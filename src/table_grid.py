@@ -25,6 +25,7 @@ table_level says how plain its layout is (clear, ordinary, doubtful).
 Standard library only.
 """
 import re
+from collections import Counter
 
 if __package__:
     from .table_columns import (
@@ -388,6 +389,8 @@ def table_doubts(cells):
     head = len({c["row"] for c in grid if c["role"] == "header"})
     if head >= max(2, DOUBT_ROWS * len({c["row"] for c in grid})):
         reasons.append("as many header rows as body rows (header not found?)")
+    if two_in_one_place([c for c in grid if c["text"].strip()]):
+        reasons.append("two texts in one place (columns not found?)")
     cut = texts_going_on(body)
     if cut >= max(2, DOUBT_TEXTS * len(body)):
         reasons.append("texts that go on in the row below (rows cut?)")
@@ -414,6 +417,16 @@ def table_level(cells, check=""):
              and all(c["header"].strip() and c["row_label"].strip() for c in values)
              and len(rows) >= CLEAR_FILLED * len(beside) * len(filled_columns(grid)))
     return "clear" if clear else "ordinary"
+
+
+def two_in_one_place(cells):
+    """Whether two texts stand in the same row and column, one of them over
+    several, in a row above the last one without such texts. (Below it they
+    are mostly notes: "Note." beside a line over all columns.)"""
+    held = Counter((r, k) for c in cells for r in range(c["row"], c["row"] + c.get("row_span", 1))
+                   for k in range(c["col"], c["col"] + c.get("col_span", 1)))
+    twice = {row for (row, _), n in held.items() if n > 1}
+    return bool(twice) and min(twice) < max((c["row"] for c in cells if c["row"] not in twice), default=0)
 
 
 def texts_going_on(cells):

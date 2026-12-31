@@ -317,3 +317,4 @@ A reason says one of these, and what it rests on:
 - `test_tables.py: tagged_cells`: same meaning: a helper; None in place of a tag now gives a text without one.
 - `tables_vs_xml.py: signs`: behaviour: powers of ten have a "^" now (CHANGELOG.md), and the minus of an
   exponent ("10^-5") still counts as no sign of its own, as in "10-5" of the other tools.
+- `test_cli.py: all modules import as a package`: behaviour: the list has the new module `pdf_equations`.

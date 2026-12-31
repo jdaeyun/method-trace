@@ -32,6 +32,11 @@ versions.
   In values.csv the power is part of the number ("1.2 × 10^-5" is 0.000012). Other raised and lowered text stays
   as it was.
 
+- `methodtrace parse`: the JSON of a PDF lists where formulas on lines of their own stand (`equations`: page, box,
+  number, the sentence before, the sentences that name it), for a person or a program that looks at the page. What a formula
+  says is still not read ([parsed_papers.md](docs/parsed_papers.md#where-formulas-stand)). `--parts` knows `equations`.
+- "Eq.", "Eqs." and "Eqn." do not end a sentence, in PDF and XML text: "given in Eq. (5)" is one sentence.
+
 ## 0.7.0 - 2026-12-30
 
 The largest changes since 0.6.0, with what to change in your own work:

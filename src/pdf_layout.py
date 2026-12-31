@@ -11,20 +11,22 @@ references and footnotes are smaller).
 import re
 
 if __package__:
-    from .pdf_boxes import page_size
+    from .pdf_boxes import on_page, page_size
     from .pdf_captions import legend_open, legend_rest
     from .pdf_doc import opened
+    from .pdf_equations import find_equations
     from .pdf_lines import (
-        beside, body_font, body_size, drop_line_numbers, is_prose, join_lines, line_room, line_style,
-        PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
+        beside, body_font, body_size, char_origin, drop_line_numbers, is_prose, join_lines, line_room,
+        line_style, PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
     from .pdf_tables import captions_below, find_floats, GOES_ON, is_grid
 else:
-    from pdf_boxes import page_size
+    from pdf_boxes import on_page, page_size
     from pdf_captions import legend_open, legend_rest
     from pdf_doc import opened
+    from pdf_equations import find_equations
     from pdf_lines import (
-        beside, body_font, body_size, drop_line_numbers, is_prose, join_lines, line_room, line_style,
-        PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
+        beside, body_font, body_size, char_origin, drop_line_numbers, is_prose, join_lines, line_room,
+        line_style, PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
     from pdf_tables import captions_below, find_floats, GOES_ON, is_grid
 
 
@@ -310,9 +312,10 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
     errors: a list that gets (page number, error) for each error in finding
     the tables of a page or making their cells. The paper is read all the
     same: a page whose tables cannot be looked for keeps their text in the
-    running text. boxes: a list that gets the size of each page (page_size);
-    the floats then have the place of each (pdf_tables.FloatFinder.find_boxes)
-    under bbox and caption_bbox."""
+    running text. boxes: a dict that gets the size of each page (page_size)
+    under "pages" and the formulas (equations) under "equations", or the error
+    in finding them under "equation_error"; the floats then have the place of
+    each (pdf_tables.FloatFinder.find_boxes) under bbox and caption_bbox."""
     with opened(path) as doc:
         pages = [doc.page(n) for n in range(len(doc))]
         all_lines = drop_line_numbers(doc, [doc.lines(n) for n in range(len(doc))])
@@ -328,7 +331,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         last = None     # the last table or figure of the page before
         legend = None   # (figure, last line) of a legend that may go on on the next page
         if boxes is not None:
-            boxes += [page_size(n, page) for n, page in enumerate(pages, 1)]
+            boxes["pages"] = [page_size(n, page) for n, page in enumerate(pages, 1)]
+        running = []    # the lines of running text of each page, for the formulas
         text_end = ""   # the last line of the running text so far
         kept = []       # the lines of the page before that are running text
         below_table = bool(body and captions_below(all_lines, body, repeated, is_heading_text))
@@ -354,6 +358,7 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             if body and use_artifacts:
                 kept = drop_artifacts(kept, body)
             kept = drop_margin_notes(kept, body) if body else kept
+            running.append(kept)
             if reading_order or right_first(kept):
                 kept = xy_order(kept)
             text_end = next((ln.text for ln in reversed(kept) if not repeated(ln.text)), text_end)
@@ -400,4 +405,19 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             last = next((fl for fl in found[::-1] if not (fl["label"] or "").endswith(RULED_CONTINUED)),
                         found[-1] if found else None)
         name_parts(floats)
+        if boxes is not None:
+            try:
+                boxes["equations"] = equations(doc, pages, running, body, repeated)
+            except Exception as e:                       # noqa: BLE001
+                boxes["equation_error"] = e
         return texts, floats, styles
+
+
+def equations(doc, pages, running, body, repeated):
+    """The formulas in the lines of running text of each page
+    (pdf_equations.find_equations), with bbox, their place on the page as it is
+    shown."""
+    def baseline(n, char):
+        return char_origin(doc.textpage(n), char[5]) if char[5] >= 0 else char[2]
+    return [dict(e, bbox=on_page(pages[e["page"] - 1], e["box"]))
+            for e in find_equations(running, body, baseline, repeated)]

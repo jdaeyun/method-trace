@@ -43,6 +43,8 @@ versions.
 - A raised citation after a closing quotation mark or a percent sign ends a sentence too: "... in the dark.’14 Some ...",
   "... was 77%.3 Some ...".
 - "Eq.", "Eqs." and "Eqn." do not end a sentence, in PDF and XML text: "given in Eq. (5)" is one sentence.
+- [docs/judging.md](docs/judging.md): a page for the people who judge papers, without Python and without knowing
+  MethodTrace. The page of `annotate` links to it.
 
 ## 0.7.0 - 2026-12-30
 

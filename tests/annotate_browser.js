@@ -379,6 +379,10 @@ async function onSite(browser) {
   await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector("#items p")); getSelection().removeAllRanges(); getSelection().addRange(r); });
   await page.waitForTimeout(100);           // words selected before there is a task: nothing to offer, and no error
   check("web site: it asks for the task file", /Open the task file/.test(await page.textContent("#items")) && await page.locator("[data-task]").count() === 0, await page.textContent("#items"));
+  // [address, tab, what the other page is told] of the links to docs/judging.md
+  const guide = (p) => p.locator('#items a[href$="/judging.html"]').evaluateAll((a) => a.map((x) => [x.href, x.target, x.rel]));
+  const GUIDE = JSON.stringify([["https://jdaeyun.github.io/method-trace/judging.html", "_blank", "noopener noreferrer"]]);
+  check("web site: a link to the guide for people who judge", JSON.stringify(await guide(page)) === GUIDE, JSON.stringify(await guide(page)));
   const wrong = async (name, change) => {
     const data = JSON.parse(fs.readFileSync(task, "utf8"));
     await page.setInputFiles("#task", { name, mimeType: "application/json", buffer: Buffer.from(change ? JSON.stringify(change(data)) : "{") });
@@ -390,6 +394,7 @@ async function onSite(browser) {
   check("web site: a task without its papers is refused", /not complete/.test(await wrong("d.json", (d) => ({ ...d, papers: [] }))));
   await page.setInputFiles("#task", task);
   await page.waitForSelector(".item");
+  check("the same link in \"How to judge\"", JSON.stringify(await guide(page)) === GUIDE, JSON.stringify(await guide(page)));
   await chooseFolder(page, path.join(DIR, "files", "papers"));
   await page.click('#papers button:has-text("one")');
   await page.waitForSelector(".page canvas");

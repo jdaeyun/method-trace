@@ -208,6 +208,9 @@ function onePage(data) {
 const browserKeep = (what, value) => { try { localStorage.setItem("methodtrace-annotation:" + what, value); return true; } catch (err) { return false; } };
 const browserKept = (what) => { try { return localStorage.getItem("methodtrace-annotation:" + what); } catch (err) { return null; } };
 
+// how to judge, for the people who do it (docs/judging.md)
+const guideLink = (text) => el("a", { href: "https://jdaeyun.github.io/method-trace/judging.html", target: "_blank", rel: "noopener noreferrer" }, text);
+
 // ---------- the task file ----------
 const TASK_VERSION = 1;
 function checkTask(data, name) {
@@ -242,7 +245,7 @@ function askTask() {
   } });
   const old = tasksKept().filter((t) => browserKept(t.id + ":task"));
   $("items").replaceChildren(el("h2", {}, "Judge papers for MethodTrace"),
-    el("p", {}, "Open the task file (.json) you were given: the list of papers, and what to look for in them."), input,
+    el("p", {}, "Open the task file (.json) you were given: the list of papers, and what to look for in them. New to this? ", guideLink("How it is done"), "."), input,
     el("button", { type: "button", onclick: () => input.click() }, "Open the task file…"), wrong,
     ...(old.length ? [el("h3", {}, "Opened before in this browser"), ...old.map((t) => el("p", {}, el("button", { type: "button", "data-task": t.id,
       onclick: () => use(browserKept(t.id + ":task"), t.name) }, "Go on with " + t.name)))] : []),
@@ -344,7 +347,8 @@ function showPaper(n) {
     el("p", {}, "Evidence: select the words in the paper and press the button beside them, or ", el("kbd", {}, "e"), ". They go to the item with the blue frame, with their ",
       "page or heading."),
     el("p", {}, "Keys: ", el("kbd", {}, "y"), " ", el("kbd", {}, "n"), " ", el("kbd", {}, "u"), " ", el("kbd", {}, "a"), " answer the item with the blue frame (a: n/a), ",
-      el("kbd", {}, "j"), " ", el("kbd", {}, "k"), " next and previous item."))];
+      el("kbd", {}, "j"), " ", el("kbd", {}, "k"), " next and previous item."),
+    el("p", {}, guideLink("The whole guide"), " (on the web)"))];
   let group = null;
   const fixed = (item) => settled(paperNow().id, item.id), hidden = d.items.filter(fixed).length;
   d.items.forEach((item, k) => {

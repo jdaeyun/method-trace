@@ -173,6 +173,7 @@ bundled ones; your own is a YAML file.
 | run the rules on papers, understand the output files, read the evidence in a browser | [docs/batch.md](https://github.com/jdaeyun/method-trace/blob/main/docs/batch.md) |
 | get numbers out of tables and text | [docs/tables.md](https://github.com/jdaeyun/method-trace/blob/main/docs/tables.md) |
 | judge a sample, and get rates, differences and co-occurrence | [docs/rates.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rates.md) |
+| explain the judging to the people you ask | [docs/judging.md](https://github.com/jdaeyun/method-trace/blob/main/docs/judging.md) |
 | check the statistics behind the rates | [docs/statistics.md](https://github.com/jdaeyun/method-trace/blob/main/docs/statistics.md), [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md) (simulations) |
 | choose a profile, write your own rules | [docs/profiles.md](https://github.com/jdaeyun/method-trace/blob/main/docs/profiles.md) |
 | give the text to an LLM or another program, and correct its answers | [docs/parsed_papers.md](https://github.com/jdaeyun/method-trace/blob/main/docs/parsed_papers.md) |

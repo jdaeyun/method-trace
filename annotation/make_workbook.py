@@ -38,6 +38,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.make_workbook
     from ..errors import reported
+    from ..judge import number_items
     from ..paths import bundled_items, items_for_output, resolve_items
     from .records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: F401
                           RECORD_COLUMNS, check_sampling_options, eligibility_item, next_commands,
@@ -45,6 +46,7 @@ if __package__:                 # installed: methodtrace.annotation.make_workboo
 else:                           # python annotation/make_workbook.py
     sys.path.insert(0, str(HERE.parent / "src"))
     from errors import reported  # noqa: E402
+    from judge import number_items  # noqa: E402
     from paths import bundled_items, items_for_output, resolve_items  # noqa: E402
     sys.path.insert(0, str(HERE))
     from records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, HELP, ITEM_COLUMNS,  # noqa: E402,F401
@@ -165,6 +167,8 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
     example = {"paper_id": "example-paper", "item_id": first["id"], "label": first["label"],
                "status": first.get("status", ""), "reported": "yes", "page": 4,
                "section": "2 Methods"}
+    if first in number_items(items):
+        example["value"] = "48.5"
     example.update(guide.get("example") or {})
     r0 = len(lines) + 1
     for col, name in enumerate(names, 1):
@@ -176,8 +180,8 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
     # --- Items ---
     wi = wb.create_sheet("Items")
     fields = ["id", "group", "label", "reported_if", "not_if", "tool_output", "status",
-              "orientation", "stage"]
-    header(wi, fields, [26, 11, 40, 60, 50, 36, 8, 12, 10])
+              "orientation", "stage"] + (["kind"] if number_items(items) else [])
+    header(wi, fields, [26, 11, 40, 60, 50, 36, 8, 12, 10, 10])
     for r, item in enumerate(items, 2):
         for c, f in enumerate(fields, 1):
             cell = wi.cell(row=r, column=c, value=item.get(f, ""))
@@ -213,6 +217,9 @@ def make_workbook(out_path, papers, items_path=HERE / "items_transparency.yaml",
                 cell.font = FONT
                 if to_fill:
                     cell.fill = FILL_INPUT
+                if names[col - 1] == "value":
+                    # as text: Excel would keep a typed "48%" as 0.48
+                    cell.number_format = "@"
             row += 1
     last_record = row - 1
     def letter(name):
@@ -293,12 +300,12 @@ def sampled_workbook(args):
                                          args.papers_file, args.id_column)
     items = items_for_output(args.items, results / "papers.csv", HERE / DEFAULT_NAME)[0]
     n = make_workbook(out, [r["paper_id"] for r in rows], items_path=items, sample=design)
-    eligible = eligibility_item(yaml.safe_load(Path(items).read_text(encoding="utf-8"))["items"])
+    asked = [i for i in yaml.safe_load(Path(items).read_text(encoding="utf-8"))["items"] if i.get("status") != "retired"]
     write_sample(listing, rows)
     for line in warnings:
         print("Warning: " + line, file=sys.stderr)
     print(f"{design}\nWrote {out}: {len(rows)} papers, {n} rows to fill; {listing}: the list "
-          "of the papers and their files.\nWhen it is filled in:\n" + next_commands(out, args, eligible))
+          "of the papers and their files.\nWhen it is filled in:\n" + next_commands(out, args, asked))
 
 
 @reported

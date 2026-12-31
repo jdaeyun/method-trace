@@ -3,6 +3,7 @@ STANDARD is the workbook, or the CSV file of `methodtrace annotate`.
 
 Usage:
     python annotation/compare.py STANDARD.xlsx HITS.csv [HITS.csv ...] [--out DISAGREEMENTS.csv]
+        [--values RUN/paper_values.csv] [--reference-numbers NUMBERS.csv]
         [--results RESULTS.csv] [--reference-table REFERENCE.csv]
         [--supplement-hits RUN/supplement_hits]
         [--pair-errors PAIRS.csv [--strict]] [--by COLUMN --groups GROUPS.csv --group-results OUT.csv]
@@ -29,6 +30,13 @@ With --supplement-hits FOLDER (the batch's supplement_hits/, made with
 (PRISMA, ENTREQ), the paper's supplement hits that can count (a
 checklist title or flow diagram caption, supplement_cue yes) count as
 found too, as in the batch's paper x item table.
+
+Items that ask for a number (kind: number in the items file) are compared
+with the column of the same name in --values, the paper_values.csv of the batch run: how
+often the number is the same, and in --out each paper in which it is another one,
+is missed, or is not in the paper. --reference-numbers writes the person's
+numbers for map --numbers --reference. HITS can be left out when only numbers
+are compared.
 
 Rows the tool marks negation_suspected ("We did not use CERQual") do not
 count as found, as in the items file (a negation only is "no"). Use
@@ -62,8 +70,9 @@ if __package__:                 # installed: methodtrace.annotation.compare
     from ..paths import items_for_output
     from ..ppi import wilson
     from ..judge import (STRICT, column_name, found_rows, found_with_supplements,  # noqa: F401
-                         is_tool_item, judged_items, matches, modes, negated)
-    from .records import eligibility_item
+                         is_tool_item, judged_items, matches, modes, negated, number_items)
+    from ..paper_values import NONE
+    from .records import eligibility_item, tidy_numbers
 else:                           # python annotation/compare.py
     sys.path.insert(0, str(HERE.parent / "src"))
     from errors import MethodTraceError  # noqa: E402
@@ -71,8 +80,9 @@ else:                           # python annotation/compare.py
     from ppi import wilson  # noqa: E402
     from judge import (STRICT, column_name, found_rows,  # noqa: E402,F401
                        found_with_supplements, is_tool_item, judged_items, matches, modes,
-                       negated)
-    from records import eligibility_item  # noqa: E402
+                       negated, number_items)
+    from paper_values import NONE  # noqa: E402
+    from records import eligibility_item, tidy_numbers  # noqa: E402
 
 
 REPORTED = {"yes", "no", "unclear", "n/a"}
@@ -342,7 +352,7 @@ def reference_table(records, items):
     papers = sorted({p for p, _ in records})
     judged = {i["id"] for i in judged_items(items)}
     items = [i for i in items if i["id"] in judged
-             or not i.get("match") and i.get("status") != "retired"]
+             or not i.get("match") and i.get("status") != "retired" and i not in number_items(items)]
     rows = []
     for paper in papers:
         row = {"paper_id": paper}
@@ -360,6 +370,55 @@ def reference_table(records, items):
                 row[column_name(item, mode)] = value
         rows.append(row)
     return rows
+
+
+def reference_numbers(records, items):
+    """Rows of paper_id and a column for each item that asks for a number,
+    in the form of the tool's paper_values.csv: the number, NONE when the paper gives
+    none, empty for unclear, n/a or no answer. A paper judged not eligible has NONE:
+    its number is none of the study's, so map --numbers takes out what the tool finds in
+    such papers."""
+    numbers = [i["id"] for i in number_items(items) if i.get("status") != "retired"]
+    eligible, rows = eligibility_item(items), []
+    for paper in sorted({p for p, _ in records}):
+        def said(item):
+            return records.get((paper, item)) or {}
+        out = eligible and said(eligible).get("reported") == "no"
+        rows.append(dict(paper_id=paper, **{i: NONE if out or said(i).get("reported") == "no"
+                                            else said(i).get("value") or "" for i in numbers}))
+    return rows
+
+
+def compare_numbers(records, items, values_path, warnings, name="the records"):
+    """(texts, rows for --out) of the items that ask for a number, against the
+    paper_values.csv of the batch run. Papers judged not eligible are left out.
+    name: the file of the records, for messages."""
+    if __package__:
+        from ..make_map import link_reference, read_table
+        from ..map_numbers import answers, in_short, number_errors
+    else:
+        from make_map import link_reference, read_table
+        from map_numbers import answers, in_short, number_errors
+    table = read_table(values_path)
+    eligible = eligibility_item(items)
+    asked = [i["id"] for i in number_items(items) if i.get("status") != "retired"]
+    columns = [c for c in asked if c in table[0]]
+    if set(asked) - set(columns):
+        warnings.append(f"{values_path} has no column {', '.join(sorted(set(asked) - set(columns)))}: the id of an item that asks "
+                        "for a number is the name of an entry with per_paper in the profile")
+    rows = [r for r in reference_numbers(records, items)
+            if (records.get((r["paper_id"], eligible)) or {}).get("reported") != "no"]
+    if not columns or not rows:
+        return [], []
+    linked = link_reference(rows, [r["paper_id"] for r in table], name)
+    tool, judged = answers({r["paper_id"]: r for r in table}, columns, values_path), answers(linked, columns, name)
+    errors = number_errors(columns, tool, judged, Path(values_path).with_name("values.csv"))
+    def note(r):
+        return (records.get((linked[r["paper_id"]]["paper_id"], r["column"])) or {}).get("evidence_note") or ""
+    return [t for t in (in_short(c, tool, judged, errors) for c in columns) if t], [
+        dict(paper_id=r["paper_id"], item_id=r["column"], mode="number", kind=r["kind"], workbook_note=note(r),
+             tool_rows=f"[{r['part']}] {r['sentence']}" if r["sentence"] else "", reference=r["reference"], tool=r["tool"])
+        for r in errors]
 
 
 def _hypergeom(n, ea, eb):
@@ -475,10 +534,21 @@ def pair_errors(records, hits, items, keep_negated=False, supplements=None, stri
     return out
 
 
+DISAGREEMENT_COLUMNS = ["paper_id", "item_id", "mode", "kind", "workbook_note", "tool_rows"]
+
+
+def write_rows(path, rows, columns):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=columns)
+        w.writeheader()
+        w.writerows(rows)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Compare a filled workbook with hits.csv files.")
     ap.add_argument("workbook", help="the filled workbook (.xlsx), or the CSV of methodtrace annotate")
-    ap.add_argument("hits", nargs="+")
+    ap.add_argument("hits", nargs="*", help="the hits files of the batch run; none when only numbers are compared (--values)")
     ap.add_argument("--items",
                     help="items file: a YAML file or a bundled name, e.g. items_ts "
                          "(default: the one the batch recorded in --papers, else "
@@ -487,6 +557,11 @@ def main(argv=None):
     ap.add_argument("--reference-table",
                     help="write the reference values as a paper x item table (1 / 0), for "
                          "map --reference")
+    ap.add_argument("--values",
+                    help="paper_values.csv of the batch run, for items that ask for a number")
+    ap.add_argument("--reference-numbers",
+                    help="write the numbers of the person as a paper x number table, for "
+                         "map --numbers --reference")
     ap.add_argument("--results",
                     help="write the results table (recall, precision per item) to this CSV, "
                          "for batch / map --accuracy")
@@ -530,6 +605,18 @@ def main(argv=None):
         records = read_records(args.workbook, warnings)
     except MethodTraceError as e:
         sys.exit(str(e))
+    try:
+        numbers = number_items(items)
+    except ValueError as e:
+        ap.error(f"{args.items}: {e}")
+    if (args.values or args.reference_numbers) and not numbers:
+        ap.error(f"{args.items} has no item that asks for a number (kind: number): --values and --reference-numbers are for these")
+    yes_no = [o for o in ("reference_table", "results", "pair_errors", "by", "supplement_hits") if getattr(args, o)]
+    if not args.hits and not (args.values or args.reference_numbers):
+        ap.error("give the hits files of the batch run, or --values for items that ask for a number")
+    if not args.hits and yes_no:
+        ap.error(f"--{yes_no[0].replace('_', '-')} needs the hits files")
+    warnings += tidy_numbers(records, items)
     warnings += missing_use_basis(records, items)
     papers = sorted({p for p, _ in records})
     # final answers of several people (agree.py) that are not settled yet
@@ -539,6 +626,22 @@ def main(argv=None):
     if left:
         warnings.append(f"{len(left)} answers in {len(set(left))} papers are not settled yet (left out): methodtrace annotate "
                         f"{args.workbook}")
+    texts, wrong = [], []
+    if args.values:
+        try:
+            texts, wrong = compare_numbers(records, items, args.values, warnings, args.workbook)
+        except MethodTraceError as e:
+            sys.exit(str(e))
+    if args.reference_numbers:
+        write_rows(args.reference_numbers, reference_numbers(records, items), ["paper_id"] + [
+            i["id"] for i in numbers if i.get("status") != "retired"])
+    if not args.hits:
+        for line in warnings:
+            print("Warning: " + line, file=sys.stderr)
+        print("\n".join(texts))
+        if args.out:
+            write_rows(args.out, wrong, DISAGREEMENT_COLUMNS + ["reference", "tool"])
+        return
     run = run_ids(args.papers) if args.papers else ()
     hits = read_hits(args.hits, papers, run)
     if not hits:
@@ -579,6 +682,8 @@ def main(argv=None):
           f"{', '.join(unread) or 'none'}. Disagreements (lenient or all): "
           f"{sum(d['mode'] != 'strict' for d in disagreements)}; strict: "
           f"{sum(d['mode'] == 'strict' for d in disagreements)}.")
+    for text in texts:
+        print(text + ".")
     print("Performance on these papers only. Use papers that were not used for "
           "tuning when you report recall and precision.")
     if args.pair_errors:
@@ -612,12 +717,7 @@ def main(argv=None):
               f"difference of {DIFF_FLAG:.2f} or more whose interval leaves out 0: "
               f"{', '.join(f'{i} ({m})' for i, m in flagged) or 'none'}.")
     if args.out:
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        with open(args.out, "w", encoding="utf-8-sig", newline="") as f:
-            dw = csv.DictWriter(f, fieldnames=["paper_id", "item_id", "mode", "kind",
-                                               "workbook_note", "tool_rows"])
-            dw.writeheader()
-            dw.writerows(disagreements)
+        write_rows(args.out, disagreements + wrong, DISAGREEMENT_COLUMNS + (["reference", "tool"] if numbers else []))
 
 
 if __name__ == "__main__":

@@ -215,7 +215,7 @@ with tempfile.TemporaryDirectory() as tmp:
            for r in read(tmp / "n" / "number_errors.csv")],
           [("p6", "another number", "20", "80", "60", "", ""), ("p1", "another number", "48", "50", "2", "3", "It was 50."),
            ("p2", "missed", "60", "none", "", "", ""), ("p3", "not in the paper", "none", "12", "", "", "")])
-    check("... and in short", "same for 2 of 6 judged papers; 2 another number, 1 missed, 1 not in the paper" in err.getvalue(), err.getvalue())
+    check("... and in short", "same for 2 of 6 judged papers (33%, 95% interval 4% to 78%); 2 another number, 1 missed, 1 not in the paper" in err.getvalue(), err.getvalue())
 
     # --- the whole command ---
     n = 80

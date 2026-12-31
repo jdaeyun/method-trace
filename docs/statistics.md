@@ -675,6 +675,19 @@ With $`a`$ papers called yes by both, $`b`$ and $`c`$ by one only, $`d`$ no by b
 - *Its interval* comes from the delta method for $`DM/(2YN)`$ with the papers as independent units, after two papers with as many answers as the paper with most are added: $`1/2`$ with yes only, $`1/2`$ with no only, $`1`$ with half of each. For two people these are the counts added for kappa. In a simulation over 3,300 settings (2, 3, 4 or 6 people; 20 to 300 papers; everybody judges all papers, each paper has two of the people, or answers are missing at random; some papers hard for all) it held the true value in 95% of the samples in the median setting and in 89.5% in the lowest.
 - *Agreement* in the row `all` is that of all pairs of answers to the same paper, in all, on yes and on no. It has no interval: pairs of the same paper are not independent.
 
+### Numbers
+An item that asks for a number (`number_row`, `number_alpha`) is first an item as above: does the paper give one? Then, over the papers in which two or more people gave one:
+
+- *Agreement*: the share of papers in which two people gave the same number, with its Clopper-Pearson interval. In the row `all` it is that of all pairs of numbers of the same paper, without an interval.
+- *Krippendorff's alpha* for interval data. With $`m_u \ge 2`$ numbers $`x_{ui}`$ of paper $`u`$, their mean $`\bar{x}_u`$, and the mean $`\bar{x}`$ of all $`M = \sum m_u`$ numbers:
+
+```math
+\hat{\alpha} = 1 - \frac{M - 1}{M} \cdot \frac{\sum_u \frac{m_u}{m_u - 1} \sum_i (x_{ui} - \bar{x}_u)^2}{\sum_u \sum_i (x_{ui} - \bar{x})^2}.
+```
+
+- The two answer different questions. People who read the same number from a paper should agree exactly, so the share of the same numbers is the one to report first. Alpha says how much the differences matter beside those between papers: 60 against 60.5 hardly lowers it, 6 against 60 does.
+- *No interval for alpha*: one or two large differences decide it. An interval from the usual large-sample variance would be too narrow when none of them is among the papers judged.
+
 ### Assumptions and failure modes
 - **Agreement is not correctness**: people who share a misreading agree. The estimates of Sections 3 to 5 take the final answers as true.
 - **The papers judged by several people are a random part** of those judged. With strata of different sampling rates the numbers are those of the papers judged, not weighted to all papers.

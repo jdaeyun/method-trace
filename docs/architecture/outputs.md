@@ -530,8 +530,8 @@ files. Formulas, reasons and simulations:
   newer (`saved_at`) than those of the page.
 - `--task` writes the same data (`task`) as JSON with a `schema_version`. The page on the web site
   is `one_page(None)`: it asks for a task file (`askTask`, `checkTask`) and keeps it in localStorage, to go on
-  with it the next time. Raise `TASK_VERSION` in annotate.py and annotate.js when an older page could not
-  use a task.
+  with it the next time. `TASK_VERSION` in annotate.js is the newest `schema_version` the page can use. annotate.py gives a task
+  the lowest one that is enough for it: raise both when an older page could not use a new kind of task.
 - Find in a PDF: the text of the pages as PDF.js gives it, in lower case, without hyphens and
   with each space or line end as one space. The marks are placed by the share of the characters in their piece of
   text, so in a wide letter they can be a little off.
@@ -540,6 +540,15 @@ files. Formulas, reasons and simulations:
 - `eligibility: true` marks one item of an items file (`eligibility_item` in records.py, which refuses two).
   annotate.js asks for nothing else once it is "no" (`needed`), `workbook` says so in "How to use", and the `map` command
   that both print has `--eligible`.
+- `kind: number` makes an item ask for a number (`judge.number_items`; no other kind, and not with `match` or
+  `eligibility`). The answer stays yes / no / unclear / n/a, so everything on `reported` works as for other items, and
+  the number is in the column `value`, in one form (`tidy_number`; `tidyNumber` in annotate.js does the same). `tidy_numbers` is where files are
+  read: a yes without a number counts as not answered, a number without an answer as a yes. The page shows the field after "yes" and counts
+  the item as done when it is filled (`complete`). In a workbook the cells of `value` are text, because Excel keeps a typed "48%" as 0.48.
+  A CSV of an older release has no column `value` (`records.LATER`) and is read all the same.
+  A task with such an item has `schema_version` 2, which the page of an older release refuses.
+- `compare --values` (`compare_numbers`) uses `number_errors` and `in_short` of `src/map_numbers.py`, so that `compare` and `map --numbers`
+  count the same. `reference_numbers` writes `none` for a paper judged not eligible; `compare` leaves these papers out.
 - Final answers of several people (`annotation/agree.py`): `Judge` reads the file of one person (through
   `compare.read_records`, so a workbook too), `settle` says how an item becomes final, and `final_rows` makes the
   CSV: the columns of records.py plus `decision_columns(people)` (`settled_by`, `person1_annotator`,
@@ -550,7 +559,7 @@ files. Formulas, reasons and simulations:
   (`renderTextLayer`), so that it can be selected. A drag with the mouse is our own (`letterAt`): from the
   nearest letter to the nearest letter, because browsers select nothing, or all from the
   top of the page, when a drag starts in a margin. `joined` makes one line of the words.
-- `definition` (records.py) is a short SHA-256 of the label, `reported_if` and `not_if` of an item. The CSV
+- `definition` (records.py) is a short SHA-256 of the label, `reported_if`, `not_if` and `kind` of an item. The CSV
   has it in each row, so `annotate`, `upgrade_workbook.py` and "Open CSV..." can say which
   answers were given to another definition. All three only mark them.
 - `annotation/upgrade_workbook.py` (`plan` for both kinds of file; `upgrade_csv` for a CSV, without openpyxl) copies

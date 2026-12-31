@@ -21,6 +21,9 @@ versions.
   from the tool and a judged random sample. See [docs/rates.md](docs/rates.md#means-of-numbers---numbers).
 - `values.csv`: the P value in "I2 (p = 0.02)" is no longer taken for the I2 (`p_values: true` in the entry takes it, for a name
   such as "significant"), and "between 60% and 85%" is a range.
+- People can judge numbers in the browser page and in the workbook: an item with `kind: number` in the items file asks for one.
+  `agree` says how often two people gave the same number, `compare --values` how often the tool did, and
+  `compare --reference-numbers` writes the reference for `map --numbers`. See [docs/rates.md](docs/rates.md#judge-numbers).
 - `map --reference` draws the rates with their intervals (`rates_ppi.svg`), and with `--by` the groups side by side and
   the differences. See [docs/rates.md](docs/rates.md#figures).
 - `map --numbers --reference` lists the judged papers in which the tool and the person differ (`number_errors.csv`).

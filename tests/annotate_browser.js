@@ -52,7 +52,7 @@ make_layout_pdf(sys.argv[2], [[("text", 72, 700, 12, "The first page.")], [("tex
     path.join(ROOT, "tests"), path.join(DIR, "files", "papers", "words.pdf")]);
   const browser = await playwright[BROWSER].launch();
   console.log(BROWSER, browser.version());
-  try { await look(browser); await alone(browser); await onSite(browser); await evidence(browser); await eligible(browser); await settle(browser); } finally { await browser.close(); if (running()) await stop(); }
+  try { await look(browser); await alone(browser); await onSite(browser); await evidence(browser); await eligible(browser); await settle(browser); await numbers(browser); } finally { await browser.close(); if (running()) await stop(); }
 }
 
 async function look(browser) {
@@ -578,6 +578,86 @@ async function eligible(browser) {
   await page.waitForSelector(".item");
   check("opened again, a paper that is not eligible is done: the next one is shown", await page.locator("#papers li").nth(1).locator('button[aria-current="true"]').count() === 1, await page.textContent("#papers"));
   check("eligibility: no errors on the page", errors.length === 0, errors);
+  await context.close();
+}
+
+// an item that asks for a number: as one file, then settled with the server
+async function numbers(browser) {
+  const items = path.join(DIR, "numbers.yaml"), cli = path.join(ROOT, "src", "cli.py"), made = path.join(DIR, "numbers.html");
+  fs.writeFileSync(items, `version: "1.0"
+items:
+  - {id: cup, group: g, label: Cups, reported_if: It is., not_if: "", status: active}
+  - {id: I2, kind: number, group: g, label: The number, reported_if: "The main one, in percent.", not_if: "", status: active}
+`);
+  const list = path.join(DIR, "numbers.csv"), papers = path.join(DIR, "files", "papers");
+  execFileSync(PYTHON, [cli, "annotate", list, papers, "--items", items, "--html", made]);
+  const context = await browser.newContext({ viewport: { width: 1400, height: 800 }, acceptDownloads: true }), errors = [];
+  context.setDefaultTimeout(10000);
+  let page = await context.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(pathToFileURL(made).href);
+  await page.waitForSelector(".item");
+  const card = (name) => page.locator(`.item[data-item="${name}"]`), field = () => page.locator('[id="I2-value"]');
+  const count = () => page.locator('#papers button[aria-current="true"] .count').textContent();
+  const first = await page.locator('#papers button[aria-current="true"]').evaluate((b) => b.firstChild.textContent);
+  check("number: the guide says how to write it", /Number: .*without a unit or % sign/.test(await page.textContent("details.guide")), await page.textContent("details.guide"));
+  await page.keyboard.press("y");
+  await page.keyboard.press("j");
+  check("number: no field before the answer, and none for other items", await field().count() === 0 && await page.locator('[id="cup-value"]').count() === 0);
+  await page.keyboard.press("y");
+  check("number: after yes the field is ready to type, and the item is not done yet", await field().evaluate((e) => e === document.activeElement) && await count() === "1/2", await count());
+  await page.keyboard.type("48,5%");
+  await page.keyboard.press("Enter");
+  check("number: what is not a number is refused with the reason, and can be corrected", /Only the number/.test(await card("I2").textContent()) && await field().inputValue() === "48,5%" && await count() === "1/2",
+    [await card("I2").textContent(), await count()]);
+  await field().fill(" \u221248.50 ");
+  await page.keyboard.press("Enter");
+  check("number: it is saved in one form, and the keys work again", await field().inputValue() === "-48.5" && await count() === "done" && !/Only the number/.test(await card("I2").textContent())
+    && await card("I2").locator('[data-answer="yes"]').evaluate((e) => e === document.activeElement), [await field().inputValue(), await count()]);
+  await page.reload();
+  await page.waitForSelector(".item");
+  await page.locator("#papers button", { hasText: first }).first().click();
+  check("number: still there when the page is opened again", await field().inputValue() === "-48.5" && await count() === "done", await count());
+  await page.click('.item[data-item="I2"] [data-answer="no"]');
+  const none = [await field().count(), await count()];
+  await page.click('.item[data-item="I2"] [data-answer="yes"]');
+  check("number: no takes the number away", none.join() === "0,done" && await field().inputValue() === "" && await count() === "1/2", [none, await field().inputValue()]);
+  await field().fill("60");
+  await field().press("Enter");
+  const csv = async (who) => {
+    await page.fill("#who", who);
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click("#write")]), to = path.join(DIR, `numbers_${who}.csv`);
+    await file.saveAs(to);
+    return to;
+  };
+  const one = await csv("AB");
+  check("number: it is in the CSV", saved(one)[first + " I2"].value === "60" && saved(one)[first + " I2"].reported === "yes" && saved(one)[first + " cup"].value === "", saved(one)[first + " I2"]);
+  await field().fill("61");
+  await field().press("Enter");
+  const two = await csv("CD"), text = fs.readFileSync(two, "utf8"), wrong = path.join(DIR, "wrong_number.csv");
+  fs.writeFileSync(wrong, text.replace(",yes,61,", ",yes,61%,").replace(/T\d\d:\d\d:\d\dZ/g, "T23:59:59Z").replace(/20\d\d-\d\d-\d\dT/g, "2099-01-01T"));
+  await page.setInputFiles("#csv", wrong);
+  await page.waitForFunction(() => /answers taken/.test(document.getElementById("saved").textContent));
+  check("number: a CSV with something else in its place: that row is left out", /; 1 rows left out/.test(await page.textContent("#saved")) && await field().inputValue() === "61", await page.textContent("#saved"));
+  const final = path.join(DIR, "numbers_final.csv");
+  execFileSync(PYTHON, [cli, "agree", one, two, "--items", items, "--final", final, "--folder", papers]);
+  if (running()) await stop();
+  server = spawn(PYTHON, [cli, "annotate", final, "--items", items, "--no-browser", "--annotator", "AB + CD"]);
+  page = await context.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(await new Promise((done) => server.stdout.on("data", (d) => { const at = String(d).match(/http:\S+/); if (at) done(at[0]); })));
+  await page.waitForSelector(".item:not(.settled)");
+  check("number: two numbers are settled together", (await card("I2").locator(".gave").allTextContents()).join() === "yes: 60,yes: 61" && await card("cup").isHidden(), await card("I2").textContent());
+  await card("I2").locator('[data-take="1"]').click();
+  await page.waitForFunction(() => /^Saved in/.test(document.getElementById("saved").textContent));
+  const row = saved(final)[first + " I2"];
+  check("number: one is taken over with its number", row.reported === "yes" && row.value === "61" && row.person1_value === "60" && await count() === "done", row);
+  await page.locator('[id="I2-value"]').fill("60.25");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => /^Saved in/.test(document.getElementById("saved").textContent));
+  for (let k = 0; k < 50 && saved(final)[first + " I2"].value !== "60.25"; k++) await page.waitForTimeout(100);
+  check("number: the server saves it too", saved(final)[first + " I2"].value === "60.25", saved(final)[first + " I2"]);
+  check("number: no errors on the page", errors.length === 0, errors);
   await context.close();
 }
 

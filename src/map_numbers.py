@@ -41,7 +41,7 @@ if __package__:
                            read_table, strata_of, too_few, write)
     from .accuracy import read_csv
     from .paper_values import NONE
-    from .ppi import MIN_LABELLED, ppi_number, ppi_number_difference
+    from .ppi import MIN_LABELLED, exact, ppi_number, ppi_number_difference
     from .rates_svg import group_figures, number
     from .run_record import FLOW_COLUMNS, paper_flow
 else:
@@ -51,7 +51,7 @@ else:
     from make_map import (NO_JUDGEMENT, compared_groups, groups_of, link_reference, read_meta,
                           read_table, strata_of, too_few, write)
     from paper_values import NONE
-    from ppi import MIN_LABELLED, ppi_number, ppi_number_difference
+    from ppi import MIN_LABELLED, exact, ppi_number, ppi_number_difference
     from rates_svg import group_figures, number
     from run_record import FLOW_COLUMNS, paper_flow
 
@@ -88,7 +88,7 @@ def _cell(text):
     return True, x
 
 
-def _answers(rows, columns, path):
+def answers(rows, columns, path):
     """{column: {paper id: number or None}} of the cells with an answer."""
     out = {c: {} for c in columns}
     for c in columns:
@@ -158,6 +158,19 @@ def number_errors(columns, tool, judged, values_path):
                                       -abs(float(r["difference"] or 0)), r["paper_id"]))
 
 
+def in_short(column, tool, judged, errors):
+    """How often the tool and the person give the same number, as text; ""
+    when no paper was judged. errors: the rows of number_errors."""
+    both = sum(p in judged[column] for p in tool[column])
+    if not both:
+        return ""
+    kinds = [sum(r["column"] == column and r["kind"] == k for r in errors) for k in KINDS]
+    same = both - sum(kinds)
+    low, high = exact(same, both)
+    return (f"{column}: the tool and the person give the same for {same} of {both} judged papers ({same / both:.0%}, 95% interval "
+            f"{low:.0%} to {high:.0%}); " + ", ".join(f"{n} {k}" for n, k in zip(kinds, KINDS)))
+
+
 def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), strata_column=None,
                 id_column="paper_id"):
     """Write the files into the folder out; returns the number of means."""
@@ -172,7 +185,7 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                and any(_is_number(r[c]) for r in table)]
     if not columns:
         raise MethodTraceError(f"{table_path} has no column with numbers")
-    tool = _answers({r["paper_id"]: r for r in table}, columns, table_path)
+    tool = answers({r["paper_id"]: r for r in table}, columns, table_path)
     groups, strata = groups_of(table, meta, by), strata_of(table, meta, strata_column)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -197,17 +210,15 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
     if not any(c in reference[0] for c in columns):
         raise MethodTraceError(f"{reference_path}: none of its columns is one of the table ({', '.join(columns)})")
     linked = link_reference(reference, [r["paper_id"] for r in table], reference_path)
-    judged = _answers(linked, columns, reference_path)
+    judged = answers(linked, columns, reference_path)
     write(out / "paper_flow.csv", paper_flow(table_ids, answered, {c: set(judged[c]) for c in columns}, linked,
                                              reference_path, run_papers, strata), FLOW_COLUMNS)
     errors = number_errors(columns, tool, judged, Path(table_path).parent / "values.csv")
     write(out / "number_errors.csv", errors, ERROR_COLUMNS)
     for c in columns:
-        both = sum(p in judged[c] for p in tool[c])
-        if both:
-            kinds = [sum(r["column"] == c and r["kind"] == k for r in errors) for k in KINDS]
-            print(f"{c}: the tool and the person give the same for {both - sum(kinds)} of {both} judged papers; "
-                  + ", ".join(f"{n} {k}" for n, k in zip(kinds, KINDS)) + " (number_errors.csv)", file=sys.stderr)
+        text = in_short(c, tool, judged, errors)
+        if text:
+            print(text + " (number_errors.csv)", file=sys.stderr)
     ests, rows = {}, []
     for (column_by, group), pids in groups.items():
         for c in columns:

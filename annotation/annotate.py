@@ -50,6 +50,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.annotate
     from ..errors import MethodTraceError, reported
+    from ..judge import number_items
     from ..paths import items_file, items_for_output, items_label
     from ..version import __version__
     from .records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, FILLED, HELP, ITEM_COLUMNS, NotSaved,
@@ -58,6 +59,7 @@ if __package__:                 # installed: methodtrace.annotation.annotate
 else:                           # python annotation/annotate.py
     sys.path[:0] = [str(HERE.parent / "src"), str(HERE)]
     from errors import MethodTraceError, reported  # noqa: E402
+    from judge import number_items  # noqa: E402
     from paths import items_file, items_for_output, items_label  # noqa: E402
     from version import __version__  # noqa: E402
     from records import (CHOICES, DEFAULT_NA, DEFAULT_SCOPE, FILLED, HELP, ITEM_COLUMNS,  # noqa: E402
@@ -78,7 +80,8 @@ POLICY = ("default-src 'none'; script-src 'self'; worker-src 'self'; style-src '
 # the same for the page as one file
 FILE_POLICY = ("default-src 'none'; script-src blob: 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; "
                "img-src data: blob:; font-src data: blob:; connect-src blob:; base-uri 'none'; form-action 'none'")
-TASK_VERSION = 1                # raised when an older page cannot use a task
+# of a task: 1, or 2 with items that ask for a number, which the page of an older release cannot show
+YES_NO, WITH_NUMBERS = 1, 2
 MOST = 1_000_000                # bytes of one request to save
 
 
@@ -86,6 +89,10 @@ def load_items(path, keep=()):
     """(items to judge, the whole file): those not retired, and the
     retired ones in keep."""
     spec = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    try:
+        number_items(spec["items"])
+    except ValueError as e:
+        raise MethodTraceError(f"{path}: {e}") from None
     return [i for i in spec["items"] if i.get("status") != "retired" or i["id"] in keep], spec
 
 
@@ -93,7 +100,8 @@ def task(annotation, name):
     """What a page without the server needs: the papers and the items, with
     no answers (but those already final in a file of several people). name: of
     the CSV to send back."""
-    data = dict(annotation.data(), schema_version=TASK_VERSION, name=name, records={}, annotator="",
+    version = WITH_NUMBERS if number_items(annotation.items) else YES_NO
+    data = dict(annotation.data(), schema_version=version, name=name, records={}, annotator="",
                 page_id=secrets.token_hex(8), columns=annotation.records.columns,
                 items_file=annotation.records.rows[0]["items_file"])
     names = {r["paper_id"]: r for r in annotation.records.rows}
@@ -337,7 +345,7 @@ def named_papers(names):
     return [(ids[p], p) for p in found]
 
 
-def drawn_papers(args, eligible):
+def drawn_papers(args, items):
     """[(paper id, path)] drawn from a batch run; writes the list."""
     if __package__:
         from ..sampling import draw_sample
@@ -358,7 +366,7 @@ def drawn_papers(args, eligible):
         print("Warning: " + line, file=sys.stderr)
     listing.parent.mkdir(parents=True, exist_ok=True)
     write_sample(listing, rows)
-    print(f"{design}\nWrote {listing}: the list of the papers. When all are judged:\n{next_commands(out, args, eligible)}")
+    print(f"{design}\nWrote {listing}: the list of the papers. When all are judged:\n{next_commands(out, args, items)}")
     return [(r["paper_id"], Path(r["file"])) for r in rows]
 
 
@@ -370,8 +378,8 @@ def start(args):
     else:
         path = items_file(args.items or DEFAULT_ITEMS)
     items, spec = load_items(path)
-    eligible = eligibility_item(items)
-    papers = drawn_papers(args, eligible) if args.from_batch else named_papers(args.papers)
+    eligibility_item(items)             # refuses two of them
+    papers = drawn_papers(args, items) if args.from_batch else named_papers(args.papers)
     rows = new_rows(papers, items, args.records, items_label(path), str(spec.get("version", "")))
     return Annotation(RecordsFile(args.records, rows), items, spec, args.annotator, args.folder)
 

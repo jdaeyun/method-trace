@@ -190,7 +190,8 @@ definition is not clear.
 | `alpha` | Krippendorff's alpha: the same idea, for any number of people |
 | `agreement_yes`, `agreement_no` | agreement on "yes" and on "no" by themselves |
 
-Each has a 95% interval. Tool items have a second row, `strict`: yes only with the use stated.
+Each has a 95% interval. Tool items have a second row, `strict`: yes only with the use stated. Items that ask for a
+number have a second row, `number` ([more](#judge-numbers)).
 
 - **Do not go by kappa alone.** For an item that few papers report it is low although the
   two almost always agree: with 1 paper both call yes, 3 on which they differ and 96 both call no, the agreement is 0.97 and kappa
@@ -449,8 +450,8 @@ of a batch run, or the answers of another tool: `paper_id` and one column
 per number. A cell is a number, `none` (the paper gives none) or empty
 (no answer). The reference has the same form: for a random sample of the
 papers, a person writes the number by the same rule as the tool, or
-`none`. Judge the papers without a number too. The workbook and the browser page
-are for yes / no items: for numbers, write this file yourself.
+`none`. Judge the papers without a number too. The browser page and the workbook
+[can ask for a number](#judge-numbers), or write this file yourself.
 
 - `means.csv`: the tool's own numbers (papers, papers with a number, mean,
   sd, median, smallest, largest), without a correction.
@@ -481,6 +482,37 @@ Do not use it for numbers with a few very large values, such as sample
 sizes: with few judged papers the interval of a mean is then too narrow,
 with or without a tool. The method is in
 [statistics.md](statistics.md#means-of-numbers-ppi_number---numbers).
+
+#### Judge numbers
+
+1. **Add an item to your items file**, with `kind: number`. Its `id` is the name of the number in
+   the profile, which is the column in `paper_values.csv`. Say exactly which number is meant, by the same rule as the profile:
+
+       - id: I2
+         kind: number
+         label: I2 of the main meta-analysis
+         reported_if: The abstract or, if not there, the results give it. Take the first one, in percent.
+         not_if: Only a cut-off is given ("I2 > 50% was high").
+         status: active
+
+2. **Judge** with `annotate` or `workbook` [as usual](#judge-a-random-sample). The answer is
+   yes with the number, or no when the paper gives none. A file can ask for numbers and yes / no items. The number is
+   written without a unit or % sign and with a point for the decimals (48.5).
+3. **Two or more people**: `agree` gives such an item two rows: `all`, whether the
+   paper gives a number, and `number`, over the papers in which both gave one: how often it was the same, and
+   Krippendorff's alpha for numbers. A number that is not the same is settled together, also 60 against 60.5.
+4. **Compare** with the tool, and write the reference:
+
+       methodtrace compare annotation_data/judged.csv --papers results/papers.csv --items my_items.yaml \
+           --values results/paper_values.csv --reference-numbers annotation_data/judged_numbers.csv
+
+   It prints how often the tool gave the same number. With yes / no items in the same file, give the hits
+   files too. `--out` lists the papers in which they differ.
+5. **`map --numbers --reference annotation_data/judged_numbers.csv`** gives the means.
+
+With an item on [eligibility](#eligible-papers-only---eligible), a paper judged not eligible has `none` in the
+reference. The means are then those of the eligible papers that give a number: what the tool finds in
+other papers is taken out like any number that should not be there.
 
 ### Regressions: `--dsl`
 

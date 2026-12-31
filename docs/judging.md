@@ -47,6 +47,10 @@ For each item:
 4. For "yes", show the words: select them in the paper and press the button beside them.
    They go to the item with the blue frame, with their page or heading. One sentence is mostly enough.
 
+**When an item asks for a number**, answer "yes" and type it in the field "Number", as the paper gives it: 48.5, without a unit or % sign
+and with a point for the decimals. The definition says which one to take when there are several. Do not round or calculate. If the
+paper gives none, the answer is "no".
+
 - **Take the definition as it is written**, even if you would have drawn the line elsewhere. Everybody
   who judges has to draw it at the same place.
 - **Before you answer "no"**, look at the usual places once more, and try a word or two in "Find in the paper"

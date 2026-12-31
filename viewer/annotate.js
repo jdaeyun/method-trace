@@ -111,20 +111,20 @@ function onePage(data) {
     let text;
     try { text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()); } catch (err) { throw told(`${file.name} is not a UTF-8 file.`); }
     const [header, body] = parse(text.replace(/^\ufeff/, ""));
-    if (!data.columns.every((c) => header.includes(c))) throw told(`${file.name} is not a CSV saved by this page.`);
+    if (!data.columns.every((c) => header.includes(c) || c === "value")) throw told(`${file.name} is not a CSV saved by this page.`);
     const known = new Map([...each()].map(([p, i]) => [rowKey(p.id, i.id), i])), time = (t) => (/^\d{4}-\d\d-\d\dT[\d:]{8}Z$/.test(t || "") ? t : "");
     let taken = 0, unknown = 0, changed = 0;
     for (const r of body) {
       const k = rowKey(r.paper_id, r.item_id), own = rows.get(k);
       if (!FILLED.some((c) => r[c]) && !r.saved_at) continue;
-      if (!known.has(k) || FILLED.some((c) => r[c] && data.choices[c] && !data.choices[c].includes(r[c]))) { unknown++; continue; }
+      if (!known.has(k) || FILLED.some((c) => r[c] && data.choices[c] && !data.choices[c].includes(r[c])) || tidyNumber(r.value || "") === null) { unknown++; continue; }
       if (settled(r.paper_id, r.item_id) || (own && time(own.saved_at) >= time(r.saved_at))) continue;      // the newer answer stays
       // the same words as upgrade_workbook.py
       if (r.definition !== known.get(k).definition) {
         r.comment = `Definition changed (items ${data.items_version}): please check this row.` + (r.comment ? " " + r.comment : "");
         changed++;
       }
-      put(r.paper_id, r.item_id, { values: Object.fromEntries(FILLED.map((c) => [c, r[c]])), annotator: r.annotator, saved_at: r.saved_at, at: Date.now() });
+      put(r.paper_id, r.item_id, { values: Object.fromEntries(FILLED.map((c) => [c, r[c] || ""])), annotator: r.annotator, saved_at: r.saved_at, at: Date.now() });
       taken++;
     }
     if (!data.annotator && body.some((r) => r.annotator)) name(body.find((r) => r.annotator).annotator);
@@ -212,7 +212,7 @@ const browserKept = (what) => { try { return localStorage.getItem("methodtrace-a
 const guideLink = (text) => el("a", { href: "https://jdaeyun.github.io/method-trace/judging.html", target: "_blank", rel: "noopener noreferrer" }, text);
 
 // ---------- the task file ----------
-const TASK_VERSION = 1;
+const TASK_VERSION = 2;
 function checkTask(data, name) {
   const list = (x, ...fields) => Array.isArray(x) && x.length > 0 && x.every((i) => i && fields.every((f) => typeof i[f] === "string"));
   if (!data || data.format !== "methodtrace-annotation" || !/^[0-9a-f]{16}$/.test(data.page_id)) throw new Error(`${name} is not a task file of methodtrace annotate.`);
@@ -260,13 +260,21 @@ const paperNow = () => state.data.papers[state.paper];
 const recordOf = (paper, item) => ((state.data.records[paper] = state.data.records[paper] || {})[item] = state.data.records[paper][item] || {});
 // "unclear" needs a reason
 const unexplained = (paper) => needed(paper).filter((i) => { const r = recordOf(paper, i.id); return r.reported === "unclear" && !(r.comment || "").trim(); }).length;
+// an item that asks for a number is answered with yes only when the number is there
+const asksNumber = (item) => item.fields.includes("value");
+const complete = (item, rec) => !!rec.reported && !(asksNumber(item) && rec.reported === "yes" && !rec.value);
+// as tidy_number of annotation/records.py: "48.50" -> "48.5"; null: not only a number
+const tidyNumber = (text) => {
+  const plainText = text.trim().replace("\u2212", "-");
+  return !plainText ? "" : /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d{1,2})?$/.test(plainText) ? String(Number(plainText)) : null;
+};
 // several people settle their answers (annotation/agree.py): an answer all of them gave is final
 const settled = (paper, item) => !!state.data.decide && state.data.decide.papers[paper][item].settled_by !== "discussion";
 const listed = (p) => !state.data.decide || state.data.items.some((i) => !settled(p.id, i.id));
 // a paper that is not eligible needs no other answer
 const stopped = (paper) => !!state.data.eligibility && recordOf(paper, state.data.eligibility).reported === "no";
 const needed = (paper) => state.data.items.filter((i) => !settled(paper, i.id) && (i.id === state.data.eligibility || !stopped(paper)));
-const answered = (paper) => needed(paper).filter((i) => ((state.data.records[paper] || {})[i.id] || {}).reported).length;
+const answered = (paper) => needed(paper).filter((i) => complete(i, (state.data.records[paper] || {})[i.id] || {})).length;
 
 // what is not saved yet, the newest answer of each paper and item; one request at a time
 const waiting = new Map();
@@ -330,7 +338,7 @@ function countPapers() {
 
 function showPaper(n) {
   state.paper = n;
-  const asked = needed(paperNow().id), open = (i) => { if (!asked.includes(i)) return false; const r = recordOf(paperNow().id, i.id); return !r.reported || (r.reported === "unclear" && !r.comment); };
+  const asked = needed(paperNow().id), open = (i) => { if (!asked.includes(i)) return false; const r = recordOf(paperNow().id, i.id); return !complete(i, r) || (r.reported === "unclear" && !r.comment); };
   const d = state.data, next = d.papers.findIndex((p, k) => k > n && listed(p));
   state.item = Math.max(0, d.items.findIndex(open), d.items.findIndex(open) < 0 ? d.items.findIndex((i) => !settled(paperNow().id, i.id)) : 0);
   listPapers();
@@ -384,7 +392,7 @@ function focusOn(node) {
   if (was && s.isCollapsed) { s.setBaseAndExtent(...was); offer(); }
 }
 
-const LABELS = { page: "Page", section: "Section", tool_names: "Tool names", use_basis: "Basis of the use", analysis_step: "Step checked",
+const LABELS = { value: "Number", page: "Page", section: "Section", tool_names: "Tool names", use_basis: "Basis of the use", analysis_step: "Step checked",
                  evidence_note: "Evidence", comment: "Comment", outside_methods: "Only outside the Methods" };
 function fill(k) {
   const paper = paperNow(), item = state.data.items[k], rec = recordOf(paper.id, item.id), id = (c) => `${item.id}-${c}`;
@@ -397,6 +405,21 @@ function fill(k) {
   if (settled(paper.id, item.id)) return card(k).replaceChildren(el("h4", {}, item.label), said(paper, item));
   const yes = rec.reported === "yes", place = yes || rec.reported === "unclear" || rec.outside_methods === "yes", rows = [];
   const row = (c, field, when = true) => { if (when || rec[c]) rows.push(el("label", { for: id(c), title: state.data.help[c] }, LABELS[c]), field); };
+  if (yes && asksNumber(item)) {
+    const wrong = el("p", { class: "warn", role: "alert" });
+    row("value", el("span", { class: "number" }, text("value", { inputmode: "decimal", autocomplete: "off", placeholder: "e.g. 48.5",
+      onchange: (ev) => {
+        const got = tidyNumber(ev.target.value);
+        wrong.textContent = got === null ? "Only the number, such as 48.5: no unit, no % sign, a point for the decimals. Not saved." : "";
+        if (got !== null) ev.target.value = got;
+        if ((got || "") !== (rec.value || "")) set({ value: got || "" });
+      },
+      onkeydown: (ev) => {
+        if (ev.key !== "Enter") return;
+        ev.preventDefault();        // else it presses the button too, which takes the yes back
+        card(k).querySelector('[data-answer="yes"]').focus({ preventScroll: true });
+      } }), wrong));
+  }
   if (rec.reported || rec.evidence_note) {
     const page = text("page", { inputmode: "numeric" });
     row("page", el("span", { class: "pageof" }, page, paper.type === "pdf" && el("button", { type: "button", title: "Take the page shown on the right",
@@ -436,7 +459,7 @@ function said(paper, item, k) {
     if (got.outside_methods) more.push(LABELS.outside_methods.toLowerCase());
     const page = got.page && paper.type === "pdf" && /^\d+/.test(got.page) ? el("button", { type: "button", title: "Go to this page", onclick: () => goPage(parseInt(got.page, 10)) }, "p. " + got.page)
       : got.page && "p. " + got.page;
-    return el("div", { "data-who": n }, el("p", {}, el("b", {}, d.decide.names[n] + ": "), el("b", { class: "gave" }, got.reported || "no answer"),
+    return el("div", { "data-who": n }, el("p", {}, el("b", {}, d.decide.names[n] + ": "), el("b", { class: "gave" }, (got.reported || "no answer") + (got.value ? ": " + got.value : "")),
       more.filter(Boolean).map((v) => " · " + v), page && [" · ", page]),
       got.evidence_note && el("p", { class: "quote" }, got.evidence_note), got.comment && el("p", {}, got.comment),
       k !== undefined && got.reported && el("button", { type: "button", "data-take": n, onclick: () => takeOver(k, got) }, "Take over"));
@@ -461,12 +484,13 @@ function answer(k, value) {
   // where the reader is now; a person can correct it
   const c = paper.type === "pdf" ? "page" : "section", at = paper.type === "pdf" ? pageNow() && String(pageNow()) : headingNow();
   if (values.reported === "yes" && !rec[c] && at) { values[c] = at; guessed.set(key, at); }
+  if (values.reported !== "yes" && rec.value) values.value = "";
   // it was only a guess for "yes"
   if (values.reported !== "yes" && was && rec[c] === was && !rec.evidence_note) { values[c] = ""; guessed.delete(key); }
   change(paper.id, item.id, values);
   fill(k);
   mark(k);
-  focusOn(card(k).querySelector(`[data-answer="${value}"]`));
+  focusOn((values.reported === "yes" && $(item.id + "-value")) || card(k).querySelector(`[data-answer="${value}"]`));
   listPapers();
 }
 document.addEventListener("keydown", (e) => {

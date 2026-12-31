@@ -5,7 +5,19 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
-## Unreleased
+## 0.9.1 - 2027-01-01
+
+A release of corrections. If you used one of these options with an earlier version, run `map` again:
+
+- `--strata`: the 95% intervals were too narrow when the strata have different rates.
+- `--eligible`: the 95% intervals were too narrow with many "unclear" judgements.
+- `--numbers` (new in 0.9.0): one badly misread number made the interval far too wide.
+
+Rates without these options are as in 0.9.0, and so are the rules of the bundled profiles and the reading of text and tables. So the
+results in [docs/pdf_vs_xml.md](docs/pdf_vs_xml.md) hold for this release too. Accuracy of the judgements on new papers
+has not been measured yet.
+
+All changes:
 
 - Corrected: with `--strata`, the 95% intervals were too narrow when the strata have different rates or means. The strata's
   shares of the papers were taken as known, though another sample of papers would have others. The intervals of the rates, their

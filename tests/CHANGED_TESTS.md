@@ -335,3 +335,4 @@ A reason says one of these, and what it rests on:
 - `compare.py: reference_table`: behaviour: an item that asks for a number (`kind: number`, new) is not in the table of 1 / 0; its numbers go to `--reference-numbers`. Yes / no items are written as before.
 - `compare.py: main`: behaviour: new options `--values` and `--reference-numbers` for these items. The hits files can be left out only with one of them, and the results of yes / no items are counted and printed as before.
 - `test_study_outputs.py: ... and in short`: behaviour: the line also gives the share of papers with the same number and its Clopper-Pearson interval (2 of 6: 33%, 4% to 78%); the counts are the same.
+- `test_number_items.py: ... no such row for a yes / no item, and one in the table printed`: same meaning: now two checks; the second also asks for the alpha in that row, which was printed as "-".

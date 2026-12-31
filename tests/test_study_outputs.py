@@ -61,6 +61,21 @@ equal("ticks: round steps that hold both ends", figures.ticks(0.03, 0.97), [0.0,
 equal("ticks: below 0", figures.ticks(-0.13, 0.04), [-0.15, -0.1, -0.05, 0.0, 0.05])
 equal("ticks: an end that is a tick is the last one", figures.ticks(20, 80, 4), [20, 40, 60, 80])
 equal("ticks: one value only", figures.ticks(5, 5), [4, 4.5, 5, 5.5, 6])
+equal("ticks: of any size", [figures.ticks(1e-14, 2e-14), figures.ticks(-1e-15, 1e-15), figures.ticks(1e12, 3e12)],
+      [[1e-14, 1.2e-14, 1.4e-14, 1.6e-14, 1.8e-14, 2e-14], [-1e-15, -5e-16, 0.0, 5e-16, 1e-15], [1e12, 1.5e12, 2e12, 2.5e12, 3e12]])
+got = figures.ticks(1e20, 1e20)
+check("... also around one very large number", got[0] < 1e20 < got[-1] and len(set(got)) == len(got), got)
+small = [dict(label="n", est=(1.5e-14, 1e-14, 2e-14), note="")]
+check("figures of very small numbers can be drawn", "NaN" not in figures.forest_svg(small, "t", "s", "PPI++", figures.number)
+      + figures.panels_svg([("n", {"a": small[0]})], ["a"], "t", "s", "PPI++", figures.number))
+equal("ticks that are close have words that differ", [figures.tick_labels(figures.ticks(*ends), show) for ends, show in (
+    ((2010.2, 2011.8), figures.number), ((-0.004, 0.003), figures.points), ((0.991, 0.999), figures.percent), ((12340, 12380), figures.number))],
+    [["2010", "2010.5", "2011", "2011.5", "2012"], ["\u22120.4", "\u22120.2", "0", "+0.2", "+0.4"],
+     ["99.0%", "99.2%", "99.4%", "99.6%", "99.8%", "100.0%"], ["12340", "12350", "12360", "12370", "12380"]])
+long = parts(figures.panels_svg([("n", {"a": dict(label="n", est=(1234567890123.0, 1234567890120.0, 1234567890130.0), alone=None, note="")})], ["a"], "t", "s",
+                                "PPI++", figures.number))[2]
+word = next(t for t in long.iter(SVG + "text") if t.text == "1234567890120")
+check("a long number at the axis has room", float(word.get("x")) > 13 * 6, word.attrib)
 equal("percentage points have a sign, but not 0", [figures.points(x) for x in (0.083, -0.137, 0.001, -0.001)],
       ["+8", "\u221214", "0", "0"])
 equal("file names of columns", [figures.file_part(x) for x in ("year", "Field of study", "a/b\\c", "??")],

@@ -727,6 +727,7 @@ An item that asks for a number (`number_row`, `number_alpha`) is first an item a
 
 ## 8. References
 
+- Agresti, A., & Coull, B. A. (1998). Approximate is better than "exact" for interval estimation of binomial proportions. *The American Statistician*, 52(2), 119–126. https://doi.org/10.1080/00031305.1998.10480550
 - Agresti, A., & Min, Y. (2005). Simple improved confidence intervals for comparing matched proportions. *Statistics in Medicine*, 24(5), 729–740.
 - Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I., & Zrnic, T. (2023). Prediction-powered inference. *Science*, 382(6671), 669–674.
 - Angelopoulos, A. N., Duchi, J. C., & Zrnic, T. (2026). PPI++: Efficient prediction-powered inference. *The Annals of Applied Statistics*, 20(3), 2235–2252. https://doi.org/10.1214/26-aoas2215
@@ -752,6 +753,7 @@ An item that asks for a number (`number_row`, `number_alpha`) is first an item a
 - Mani, P., Xu, P., Lipton, Z., & Oberst, M. (2026). No free lunch: Non-asymptotic analysis of prediction-powered inference. *Proceedings of the 43rd International Conference on Machine Learning*, PMLR 306. *arXiv:2505.20178*.
 - Mozer, R. (2026). *PPI is the difference estimator: Recognizing the survey sampling roots of prediction-powered inference*. arXiv:2603.19160. https://arxiv.org/abs/2603.19160
 - Newcombe, R. G. (1998). Interval estimation for the difference between independent proportions: comparison of eleven methods. *Statistics in Medicine*, 17(8), 873–890.
+- Neyman, J. (1938). Contribution to the theory of sampling human populations. *Journal of the American Statistical Association*, 33(201), 101–116. https://doi.org/10.1080/01621459.1938.10503378
 - Owen, A. B. (2013). Variance reduction. In *Monte Carlo theory, methods and examples* (chapter 8). https://artowen.su.domains/mc/
 - Price, R. M., & Bonett, D. G. (2004). An improved confidence interval for a linear function of binomial proportions. *Computational Statistics & Data Analysis*, 45(3), 449–456.
 - Qiu, S.-F., Poon, W.-Y., & Tang, M.-L. (2016). Confidence intervals for proportion difference from two independent partially validated series. *Statistical Methods in Medical Research*, 25(5), 2250–2273. https://doi.org/10.1177/0962280213519718

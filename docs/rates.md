@@ -553,7 +553,9 @@ summary(fit)
 - Two items in one regression (`predicted_var = c("A", "B")`): a paper counts as judged only when both have a value, and
   `dsl` stops when only one has. Empty both first: `d[is.na(d$A) | is.na(d$B), c("A", "B")] <- NA`, and leave out
   `labeled`. The probability is then that of having both values. With a simple random sample `sample_prob` can be left
-  out; with strata in a column `STRATUM` it is `d$both_prob <- ave(as.numeric(!is.na(d$A)), d$STRATUM)`.
+  out; with strata in a column `STRATUM` it is `d$both_prob <- ave(as.numeric(!is.na(d$A)), addNA(d$STRATUM))`
+  (`addNA` keeps papers with an empty `STRATUM` as a stratum of their own, as `map` does). Every stratum needs a judged
+  paper with both values: without one its probability is 0, and `dsl` stops.
 - `cluster = "journal"` gives standard errors for papers grouped by a column of `--papers`.
 
 ## Without a random sample

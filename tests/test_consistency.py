@@ -12,13 +12,25 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from matcher import load_profile  # noqa: E402
-from judge import match_problems, supplement_problems  # noqa: E402
+from judge import NUMBER, match_problems, supplement_problems  # noqa: E402
+from paper_values import numbers_too  # noqa: E402
 
 PAIRS = [("config/profiles/thematic_synthesis.yaml", "annotation/items_ts.yaml"),
          ("config/profiles/target_trial_emulation.yaml", "annotation/items_tte.yaml"),
          ("config/profiles/transparency.yaml", "annotation/items_transparency.yaml"),
          ("config/profiles/cerqual.yaml", "annotation/items_cerqual.yaml")]
 checks = []
+
+
+def unanswered(profile, items):
+    """Active items the tool gives nothing for: they would be left out of the
+    tables quietly. A number item (kind: number) needs an entry of `values` with
+    its id and per_paper, the item on eligibility nothing (a person decides),
+    any other a match."""
+    return [i["id"] for i in items if i.get("status") == "active" and not i.get("eligibility")
+            and not (i["id"] in numbers_too(profile) if i.get("kind") == NUMBER else i.get("match"))]
+
+
 for profile_file, items_file in PAIRS:
     print(f"-- {items_file} against {profile_file}")
     profile = load_profile(ROOT / profile_file)
@@ -40,11 +52,20 @@ for profile_file, items_file in PAIRS:
     checks.append(named)
     print(("ok  " if named else "NG  ") + f"profile names {Path(items_file).name}")
 
-    # an active item without a match would be left out of the table quietly
-    unmatched = [i["id"] for i in items if i.get("status") == "active" and not i.get("match")]
+    unmatched = unanswered(profile, items)
     checks.append(not unmatched)
-    print(("ok  " if not unmatched else "NG  ") + "every active item has a match"
+    print(("ok  " if not unmatched else "NG  ") + "every active item has a match, or a number the profile takes out"
           + ("" if not unmatched else f"\n    {unmatched}"))
+
+toy_items = [dict(id="I2", kind="number", status="active"), dict(id="tau2", kind="number", status="active"),
+             dict(id="k", kind="number", status="active"), dict(id="is_review", eligibility=True, status="active"),
+             dict(id="funding", status="active"), dict(id="data", status="active", match={"dimension": "d"}),
+             dict(id="later", status="draft")]
+found = unanswered({"values": [dict(name="I2", per_paper={"take": "first"}), dict(name="tau2")]}, toy_items)
+ok = found == ["tau2", "k", "funding"]
+checks.append(ok)
+print(("ok  " if ok else "NG  ") + "an active item needs a match, a number one value per paper, eligibility nothing"
+      + ("" if ok else f"\n    {found}"))
 
 # an item counting supplements whose entries have no supplement_pattern
 toy = {"dimensions": {"levels": [{"name": "High", "pattern": "high"}]}}

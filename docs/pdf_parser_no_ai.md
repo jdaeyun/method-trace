@@ -57,7 +57,7 @@ Many open-access papers come as both a PDF and an XML file tagged by the publish
 | Headings found | **95%** | 82% | 80% | 80% |
 | Headings that are right | 81% | 82% | 82% | **88%** |
 
-"The right grid" means that at least 90% of the cells that are neighbors in the XML are also neighbors in the output. Times are from 20 of the papers, on a 4-core cloud machine.
+"The right grid" means that at least 90% of the cells that are neighbors in the XML are also neighbors in the output. Times are from 20 of the papers, on a 4-core cloud machine: MethodTrace used one core, the others up to four.
 
 Please read this table with care:
 

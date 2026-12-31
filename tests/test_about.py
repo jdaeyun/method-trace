@@ -137,7 +137,8 @@ with tempfile.TemporaryDirectory() as d:
     make_pdf(papers / "b.pdf", [page, ["We went to more halls of the south in winter."] * 12])
     equal("PDF: the DOI only", parse.parse_paper(papers / "b.pdf")["about"], dict(EMPTY, doi=A))
     for key in ("/doi", "/WPS-ARTICLEDOI", "/Subject"):
-        writer = pypdf.PdfWriter(clone_from=str(papers / "b.pdf"))
+        writer = pypdf.PdfWriter()
+        writer.append(str(papers / "b.pdf"))
         writer.add_metadata({key: f"Annals of Lamps {B}"})
         writer.write(str(d / "x.pdf"))
         equal(f"PDF: the DOI in its description ({key})", parse.parse_paper(d / "x.pdf")["about"]["doi"], B)

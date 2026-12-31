@@ -22,7 +22,7 @@ def check(name, ok, detail=""):
 
 
 sys.path.insert(0, str(ROOT / "src"))
-from rulebook import alternatives, other_dimensions, profile_notes, rulebook  # noqa: E402
+from rulebook import alternatives, item_lines, other_dimensions, profile_notes, rulebook  # noqa: E402
 
 check("alternatives at the top level",
       alternatives(r"\bfoo\b|\bbar(s|z)\b") == [r"\bfoo\b", r"\bbar(s|z)\b"])
@@ -93,6 +93,24 @@ whole = other_dimensions(
      {"label": "z", "status": "retired", "match": {"dimension": "old"}}])
 check("other dimensions: each once, retired items left out",
       whole.count("### `d`") == 1 and "### `old`" not in whole, whole)
+
+_values = {"values": [dict(name="I2", pattern="I2", per_paper={"take": "first"}), dict(name="tau2", pattern="tau2")]}
+
+
+def told(id="I2", **item):
+    return "\n".join(item_lines(dict(id=id, label="x", status="active", **item), _values, {}))
+
+
+NOT_YET = "The tool does not look for this item yet."
+check("a number the profile takes out: the item says so",
+      "the number `I2` of each paper (see Values taken out)" in told(kind="number") and NOT_YET not in told(kind="number"),
+      told(kind="number"))
+check("a number without one value per paper, or not in the profile: not looked for yet",
+      NOT_YET in told(id="tau2", kind="number") and NOT_YET in told(id="k", kind="number"), told(id="tau2", kind="number"))
+check("the item on eligibility: a person decides, and not \"yet\"",
+      "a person decides which papers are eligible" in told(eligibility=True) and NOT_YET not in told(eligibility=True),
+      told(eligibility=True))
+check("a yes / no item without a match: not looked for yet", NOT_YET in told(), told())
 
 book = rulebook(PROFILE, ITEMS)
 items = yaml.safe_load(ITEMS.read_text(encoding="utf-8"))["items"]
@@ -192,7 +210,7 @@ except MethodTraceError as e:
 check("TTE profile with the thematic synthesis items is refused", refused)
 
 # items may name a tool, or all tools, without a use; a stage may have no name
-from rulebook import item_lines, stage_lines  # noqa: E402
+from rulebook import stage_lines  # noqa: E402
 _item = {"id": "x", "label": "X", "status": "active"}
 for match, want in (({}, "Any tool (see Tools)."), ({"item": "NVivo"}, "`NVivo` (see Tools)."),
                     ({"use": "analysis"}, "Any tool (see Tools) whose use is `analysis`."),

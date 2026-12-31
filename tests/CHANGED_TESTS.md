@@ -346,3 +346,7 @@ A reason says one of these, and what it rests on:
 - `test_numbers.py: ... it is below it, and its interval is on both sides`: behaviour: the size of the small-sample term
   comes from the judged numbers (10 to 12), no longer also from the tool's (up to 22), so the interval is narrower. It may
   still lie below the smallest number, which is what the check is about; a new check has the variance worked out by hand.
+- `test_consistency.py: numbers`: wrong test: "every active item has a match" was also asked of items that may have none:
+  one with `kind: number`, whose number comes from an entry of `values`, and the one on eligibility, which a person decides
+  (docs/rates.md). None of the bundled files has such an item yet. A number item now needs an entry with its id and
+  `per_paper`; for all others the check asks what it asked before, and a new check has made-up items of each kind.

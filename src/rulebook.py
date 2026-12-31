@@ -31,7 +31,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .phrases import to_regex
     from .profile_options import use_vocabularies
     from .matcher import load_profile
-    from .paper_values import DEFAULT_ORDER
+    from .judge import NUMBER
+    from .paper_values import DEFAULT_ORDER, numbers_too
     from .paths import DEFAULT_PROFILE
     from .run import choose_items, resolve_profile
 else:                           # run as a script: python src/rulebook.py
@@ -40,7 +41,8 @@ else:                           # run as a script: python src/rulebook.py
     from phrases import to_regex  # noqa: E402
     from profile_options import use_vocabularies  # noqa: E402
     from matcher import load_profile  # noqa: E402
-    from paper_values import DEFAULT_ORDER  # noqa: E402
+    from judge import NUMBER  # noqa: E402
+    from paper_values import DEFAULT_ORDER, numbers_too  # noqa: E402
     from paths import DEFAULT_PROFILE  # noqa: E402
     from run import choose_items, resolve_profile  # noqa: E402
 
@@ -319,6 +321,11 @@ def item_lines(item, profile, notes):
         if item.get(key):
             out += [f"**{title}:** {item[key]}", ""]
     match = item.get("match")
+    if item.get("eligibility") and not match:
+        return out + ["The tool does not look for this: a person decides which papers are eligible.", ""]
+    if item.get("kind") == NUMBER and item.get("status") == "active" and item["id"] in numbers_too(profile):
+        return out + [f"**What the tool takes out:** the number {code(item['id'])} of each paper "
+                      "(see Values taken out).", ""]
     if item.get("status") != "active" or not match:
         return out + ["The tool does not look for this item yet.", ""]
     dimension = match["dimension"]

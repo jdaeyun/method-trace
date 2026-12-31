@@ -36,6 +36,8 @@ versions.
   number, the sentence before, the sentences that name it), for a person or a program that looks at the page. What a formula
   says is still not read ([parsed_papers.md](docs/parsed_papers.md#where-formulas-stand)). `--parts` knows `equations`.
 - "Eq.", "Eqs." and "Eqn." do not end a sentence, in PDF and XML text: "given in Eq. (5)" is one sentence.
+- [docs/judging.md](docs/judging.md): a page for the people who judge papers, without Python and without knowing
+  MethodTrace. The page of `annotate` links to it.
 
 ## 0.7.0 - 2026-12-30
 

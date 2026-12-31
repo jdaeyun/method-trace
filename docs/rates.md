@@ -75,7 +75,7 @@ column must be in `--papers` (by default the run's `papers.csv`). Give `map` the
 same `--strata` and `--papers`. A stratum with fewer than 10 judged papers gives
 no PPI rate, and a warning says so: join small groups in the column first.
 
-**Rules for judging**
+**Rules for judging** (for the people you ask there is a page of its own: [judging.md](judging.md))
 
 - Do not look at the tool's results for a paper before you have judged it.
 - Judge the papers in the order given, and do not leave out or swap any. The

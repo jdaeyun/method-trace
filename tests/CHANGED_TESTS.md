@@ -330,3 +330,5 @@ A reason says one of these, and what it rests on:
 - `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `paper_values` and `map_numbers`.
 - `test_cli.py: import methodtrace: the names for Python programs`: behaviour: four more functions of `ppi.py` can be imported from the package.
 - `test_numbers.py: ... but one by PPI++, upwards from the smallest value seen`: wrong test: it expected the interval of a mean to stop at the smallest number seen. A mean is no rate: the interval now goes as far below it as above it.
+- `test_numbers.py: command`: behaviour: every map also writes `paper_flow.csv`, the numbers of papers at each step, so the check on the files without `--reference` has it (its name is new too).
+- `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `rates_svg` and `run_record`.

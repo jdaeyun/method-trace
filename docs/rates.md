@@ -260,6 +260,35 @@ item it is little or no narrower than that of the judged papers alone.
 
 Papers the batch could not read are left out of every estimate.
 
+### Figures
+
+With `--reference`, `map` also draws the rates, as SVG files for a paper or a slide:
+
+- `rates_ppi.svg`: the rate of each item with its 95% interval. The hollow
+  dots are the judged papers alone.
+- `rates_ppi_by_COLUMN.svg` (with `--by`): one small chart per item, with the groups
+  side by side: the years, for example. Groups are drawn in the order of `rates_ppi.csv`,
+  at equal distances, also when a year is missing.
+- `differences_ppi_by_COLUMN.svg` (with `--by`): each group minus the first one.
+
+Every number in them is in `rates_ppi.csv` and `differences_ppi.csv`. A group
+without an estimate has a dash; open the file in a browser and point at it to
+read why. There is no figure for more than 40 groups. Any SVG editor, such as
+Inkscape, can change a label or save the figure as PDF.
+
+### What to report about the run
+
+Two files are for the Methods section or a supplement:
+
+- `paper_flow.csv`: how many papers there are at each step: in the table, not read, there twice, kept by
+  `--eligible`, judged, and judged without a value. With `--strata` also for each
+  stratum. It starts with the table: how many papers a search found, and how many
+  you left out by hand, is yours to add (in a PRISMA flow diagram, for example).
+- `map_run.json`: the options, the versions, the SHA-256 of the input files, and
+  the messages of the command. `batch` writes the same as `batch_run.json`.
+  Files are named without their folder. There is no date in it, so that the same
+  run gives the same file.
+
 ### The answers of an LLM or another tool
 
 The table does not have to come from `methodtrace batch`. Any CSV with a
@@ -289,7 +318,8 @@ More on this, and the conditions: [parsed_papers.md](parsed_papers.md).
 
 `--by COLUMN` gives rates for each value of a column, such as year, period, field
 or journal. The column is in `--papers` or in the table itself (for papers read from XML, the
-run's [`papers.csv`](batch.md#title-doi-year-and-papers-that-are-there-twice) has `year` and `journal`): `--by
+run's [`papers.csv`](batch.md#title-doi-year-and-papers-that-are-there-twice) has `year` and `journal`; for
+PDFs, [look them up by DOI](corpus.md#look-up-the-year-and-journal-of-pdfs)): `--by
 other_braun_clarke` gives rates in papers that cite Braun & Clarke and in those
 that do not.
 
@@ -419,7 +449,8 @@ of a batch run, or the answers of another tool: `paper_id` and one column
 per number. A cell is a number, `none` (the paper gives none) or empty
 (no answer). The reference has the same form: for a random sample of the
 papers, a person writes the number by the same rule as the tool, or
-`none`. Judge the papers without a number too.
+`none`. Judge the papers without a number too. The workbook and the browser page
+are for yes / no items: for numbers, write this file yourself.
 
 - `means.csv`: the tool's own numbers (papers, papers with a number, mean,
   sd, median, smallest, largest), without a correction.
@@ -428,6 +459,17 @@ papers, a person writes the number by the same rule as the tool, or
   Report this one.
 - `mean_differences_ppi.csv` (with `--by`): each group's mean minus that of
   the first group.
+- `means_ppi_by_COLUMN.svg` (with `--by`): the means as a [figure](#figures). Each
+  number has its own axis.
+- `number_errors.csv` (with `--reference`): the judged papers in which the tool
+  gives another number than the person, misses one, or gives one that is not in the
+  paper. When `values.csv` of the batch run is next to the table, the
+  sentence of the tool's number is there too.
+
+Use `number_errors.csv` to understand the errors and to find slips of the person. When you
+change the profile after reading it, these papers can no longer be the
+reference: the tool is now better on them than on the others. Judge a new
+sample.
 
 Each mean is that of the papers that give a number. At least 10 judged
 papers with a number are needed in every group, and 10 judged papers in
@@ -518,10 +560,13 @@ The ids of `--reference` and `--known` are linked to those of the table as in
 
 ## All output files of map
 
-With `--numbers` there are only the files of [Means of numbers](#means-of-numbers---numbers).
+With `--numbers` there are only the files of [Means of numbers](#means-of-numbers---numbers), `paper_flow.csv` and
+`map_run.json`.
 
 | File | Written with | Content |
 |---|---|---|
+| `paper_flow.csv`, `map_run.json` | always | [what to report about the run](#what-to-report-about-the-run) |
+| `rates_ppi.svg`, `rates_ppi_by_COLUMN.svg`, `differences_ppi_by_COLUMN.svg` | `--reference`, the last two with `--by` | [figures](#figures) |
 | `rates.csv` | always | raw rates (Wilson interval); with `--accuracy` also the corrected ones |
 | `rates_ppi.csv` | `--reference` | PPI++ rates |
 | `differences_ppi.csv` | `--reference --by` | differences between groups, PPI++ |

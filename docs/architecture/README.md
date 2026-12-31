@@ -68,6 +68,8 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/ppi.py` | prediction-powered rates, DSL input | [outputs.md](outputs.md) |
 | `src/sampling.py` | random sample of a batch run to judge by hand | [outputs.md](outputs.md) |
 | `src/map_svg.py` | heat maps of co-occurrence | [outputs.md](outputs.md) |
+| `src/rates_svg.py` | figures of rates, means and differences with their intervals | [outputs.md](outputs.md) |
+| `src/run_record.py` | the record of a run, and the numbers of papers at each step | [outputs.md](outputs.md) |
 | `src/export_json.py`, `src/pdf_places.py`, `viewer/` | JSON export, places of the evidence in the PDF, browser viewer | [outputs.md](outputs.md) |
 | `annotation/make_workbook.py`, `annotate.py`, `records.py`, `agree.py`, `compare.py` | the reference standard: a workbook, or a page beside the paper (`viewer/annotate.html`), the agreement between people, and the comparison with the hits | [outputs.md](outputs.md) |
 | `src/rulebook.py` | the rule book for people | [outputs.md](outputs.md) |
@@ -93,7 +95,8 @@ Corpus scripts, packaging, evaluation and tests:
 - make_map.py is split by kind of work:
   accuracy.py has the statistics of `--accuracy` (Se / Sp / PPV, Rogan-Gladen,
   combined rates, the pair correction and their Monte Carlo
-  intervals), map_svg.py draws the heat maps, ppi.py has the PPI++ estimator
+  intervals), map_svg.py draws the heat maps and rates_svg.py the rates, run_record.py
+  writes map_run.json and counts the papers for paper_flow.csv, ppi.py has the PPI++ estimator
   (`--reference`), and make_map.py reads
   the tables, groups the papers and writes the files. batch.py takes
   item_accuracy and load_accuracy from accuracy.py.

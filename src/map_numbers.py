@@ -18,8 +18,12 @@ Output:
   papers, papers with a number, mean, sd, median, smallest, largest;
 - means_ppi.csv (--reference): the PPI++ mean (ppi.ppi_number) with a 95%
   interval, next to the mean of the judged papers alone;
+- means_ppi_by_COLUMN.svg (--reference and --by): their figure;
 - mean_differences_ppi.csv (--reference and --by): each group's PPI++
-  mean minus that of the first group.
+  mean minus that of the first group;
+- number_errors.csv (--reference): the judged papers for which the tool
+  and the person do not give the same;
+- paper_flow.csv: how many papers there are at each step (run_record.py).
 
 A mean says little about a number with a few very large values (sample
 sizes), and its interval, also that of the judged papers alone, is then
@@ -38,6 +42,8 @@ if __package__:
     from .accuracy import read_csv
     from .paper_values import NONE
     from .ppi import MIN_LABELLED, ppi_number, ppi_number_difference
+    from .rates_svg import group_figures, number
+    from .run_record import FLOW_COLUMNS, paper_flow
 else:
     from about import same_note_of
     from accuracy import read_csv
@@ -46,6 +52,8 @@ else:
                           read_table, strata_of, too_few, write)
     from paper_values import NONE
     from ppi import MIN_LABELLED, ppi_number, ppi_number_difference
+    from rates_svg import group_figures, number
+    from run_record import FLOW_COLUMNS, paper_flow
 
 MEAN_COLUMNS = ["column", "group_by", "group", "papers", "with_number", "mean", "sd", "median", "smallest",
                 "largest"]
@@ -57,6 +65,8 @@ DIFFERENCE_COLUMNS = ["column", "group_by", "group", "compared_with", "mean", "m
                       "difference", "ci_low", "ci_high", "note"]
 
 
+ERROR_COLUMNS = ["column", "paper_id", "kind", "reference", "tool", "difference", "page", "part", "sentence"]
+KINDS = ["another number", "missed", "not in the paper"]
 NO_INTERVAL = "no interval: the share of papers with a number is not clearly above 0; judge more papers"
 
 
@@ -120,6 +130,34 @@ def _estimate(pids, tool, judged, strata):
     return None, f"fewer than {MIN_LABELLED} judged papers with a number: no PPI mean", lab, unlab
 
 
+def number_errors(columns, tool, judged, values_path):
+    """The rows of number_errors.csv: judged papers in which the tool gives
+    another number, none, or one where the paper has none. The sentence of
+    the tool's number is from the values.csv of the batch run, if it is
+    there (used = 1)."""
+    source = {}
+    if values_path.is_file():
+        for r in read_csv(values_path):
+            if r.get("used") == "1":
+                source.setdefault((r["item"], r["paper_id"]), r)
+    out = []
+    for c in columns:
+        for p in tool[c]:
+            if p not in judged[c]:
+                continue
+            x, y = tool[c][p], judged[c][p]
+            if x == y or None not in (x, y) and math.isclose(x, y, rel_tol=1e-9):
+                continue
+            row = source.get((c, p), {}) if x is not None else {}
+            out.append(dict(column=c, paper_id=p, kind=KINDS[2 if y is None else 1 if x is None else 0],
+                            reference=NONE if y is None else _show(y), tool=NONE if x is None else _show(x),
+                            difference="" if None in (x, y) else _show(x - y),
+                            page=row.get("page", ""), part=row.get("part", ""), sentence=row.get("sentence", "")))
+    order = {c: k for k, c in enumerate(columns)}
+    return sorted(out, key=lambda r: (order[r["column"]], KINDS.index(r["kind"]),
+                                      -abs(float(r["difference"] or 0)), r["paper_id"]))
+
+
 def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), strata_column=None,
                 id_column="paper_id"):
     """Write the files into the folder out; returns the number of means."""
@@ -148,7 +186,10 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                              median=_show(median(n) if n else None),
                              smallest=_show(min(n, default=None)), largest=_show(max(n, default=None))))
     write(out / "means.csv", rows, MEAN_COLUMNS)
+    answered, table_ids = {c: set(tool[c]) for c in columns}, [r["paper_id"] for r in table]
+    run_papers = Path(table_path).parent / "papers.csv"
     if not reference_path:
+        write(out / "paper_flow.csv", paper_flow(table_ids, answered, {}, {}, None, run_papers), FLOW_COLUMNS)
         return len(rows)
     reference = read_csv(reference_path)
     if not reference or "paper_id" not in reference[0]:
@@ -157,6 +198,16 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
         raise MethodTraceError(f"{reference_path}: none of its columns is one of the table ({', '.join(columns)})")
     linked = link_reference(reference, [r["paper_id"] for r in table], reference_path)
     judged = _answers(linked, columns, reference_path)
+    write(out / "paper_flow.csv", paper_flow(table_ids, answered, {c: set(judged[c]) for c in columns}, linked,
+                                             reference_path, run_papers, strata), FLOW_COLUMNS)
+    errors = number_errors(columns, tool, judged, Path(table_path).parent / "values.csv")
+    write(out / "number_errors.csv", errors, ERROR_COLUMNS)
+    for c in columns:
+        both = sum(p in judged[c] for p in tool[c])
+        if both:
+            kinds = [sum(r["column"] == c and r["kind"] == k for r in errors) for k in KINDS]
+            print(f"{c}: the tool and the person give the same for {both - sum(kinds)} of {both} judged papers; "
+                  + ", ".join(f"{n} {k}" for n, k in zip(kinds, KINDS)) + " (number_errors.csv)", file=sys.stderr)
     ests, rows = {}, []
     for (column_by, group), pids in groups.items():
         for c in columns:
@@ -185,6 +236,12 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                            **{"lambda": _show(est["lam"])})
             rows.append(row)
     write(out / "means_ppi.csv", rows, PPI_MEAN_COLUMNS)
+    figures, told = group_figures(rows, "means_ppi", "ppi_mean", "Mean among the papers that give a number",
+                                  "Estimate with 95% interval in each group. Hover a group for the note.", number)
+    for name, svg in figures.items():
+        (out / name).write_text(svg, encoding="utf-8")
+    for text in told:
+        print(text, file=sys.stderr)
     if by:
         differences = []
         for column_by, values in compared_groups(groups):

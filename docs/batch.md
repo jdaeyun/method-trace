@@ -107,6 +107,8 @@ The output folder gets:
   papers, one row per value ([tables.md](tables.md#values-valuescsv)). No bundled profile has values.
 - `paper_values.csv` (when an entry of `values` has `per_paper`): one number per paper
   ([tables.md](tables.md#one-number-per-paper-paper_valuescsv)).
+- `batch_run.json`: the options, the versions and the SHA-256 of the profile and the
+  items file, [for a supplement](rates.md#what-to-report-about-the-run). The SHA-256 of each paper is in `papers.csv`.
 - `tables.csv` (with `--tables`): one row per table cell of every paper
   ([tables.md](tables.md)).
 
@@ -120,8 +122,8 @@ The output folder gets:
 
 - **To compare years or journals of XML papers**, give this file to `map`:
   `--papers results/papers.csv --by year`.
-- **For PDFs**, use the DOI to look up the rest, for example in OpenAlex or Crossref
-  (MethodTrace does not go online). It is taken from the file's description or the first
+- **For PDFs**, use the DOI to look up the rest: `corpus/add_details.py` does it
+  [with OpenAlex](corpus.md#look-up-the-year-and-journal-of-pdfs) (the `methodtrace` command itself does not go online). It is taken from the file's description or the first
   two pages. It stays empty when several DOIs stand there and none of them is clearly the paper's
   own, as in a letter on another paper.
 - The year can differ from that of a citation: an article that was online in 2023 and in

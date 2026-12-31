@@ -66,6 +66,7 @@ computer avoids the second question.
 | `paper_id` | the file name without its ending |
 | `file_sha256`, `tool_version` | which file was read, and by which version |
 | `input_type` | `pdf` or `xml` |
+| `about` | `title`, `doi`, `year`, `journal`; from a PDF only the `doi`, when it is clear ([more](batch.md#title-doi-year-and-papers-that-are-there-twice)); null where not known |
 | `methods_found` | whether the paper has a Methods part (with any `--parts`) |
 | `parts` | the parts asked for, or `all` |
 | `reading` | `status`: `ok`, `note` (see `notes`) or, for XML, `not checked` |

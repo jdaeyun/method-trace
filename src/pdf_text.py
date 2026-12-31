@@ -8,6 +8,7 @@ import hashlib
 import re
 
 if __package__:
+    from .about import about_pdf
     from .citations import numbered_entries
     from .pdf_doc import PdfDoc
     from .pdf_front import (
@@ -26,6 +27,7 @@ if __package__:
         split_sentences, Vocabulary)
     from .table_grid import TABLE_FAULT, cell_units, common_columns, continue_table, table_doubts, table_level
 else:
+    from about import about_pdf
     from citations import numbered_entries
     from pdf_doc import PdfDoc
     from pdf_front import (
@@ -69,7 +71,8 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
     (numbered headings chosen for the whole paper by numbered_chain
     instead of line by line). quality: if a dict, it gets the paper's
     text checks (pdf_quality.text_quality) under "text", or the error
-    of that check under "error"; and under "table_errors" the errors in
+    of that check under "error"; its DOI under "about"
+    (about.about_pdf); and under "table_errors" the errors in
     finding tables or making their cells (pdf_layout.read_layout), if any.
     Without quality these give a warning. boxes: if a dict, it gets the
     size of each page under "pages" (pdf_boxes.page_size) and under "floats"
@@ -88,6 +91,10 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
         if errors:
             report_table_errors(errors, path, quality)
         if quality is not None:
+            try:
+                quality["about"] = about_pdf(doc)
+            except Exception:                    # noqa: BLE001
+                pass            # its DOI stays empty
             try:
                 quality["text"] = text_quality(doc)
             except Exception as e:               # noqa: BLE001

@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 from xml.parsers import expat
 
 if __package__:
+    from .about import ABOUT
     from .letter_marks import LOWERED, RAISED, Letters
     from .pdf_front import mark_unheaded_introduction
     from .sentences import (SIGNS, TEN, TIMES, exponent_sign, normalise_hyphens, plain_letters,
@@ -24,6 +25,7 @@ if __package__:
     from .table_grid import TABLE_FAULT, cell_units, filled_columns, join_indent, label_cells
     from .table_heads import VALUE_START
 else:
+    from about import ABOUT
     from letter_marks import LOWERED, RAISED, Letters
     from pdf_front import mark_unheaded_introduction
     from sentences import (SIGNS, TEN, TIMES, exponent_sign, normalise_hyphens, plain_letters,
@@ -850,6 +852,37 @@ def parse_xml(source):
     return ET.fromstring(data)
 
 
+# dates that are not the publication of the article itself
+OTHER_DATES = {"pmc-release", "nihms-submitted", "epreprint", "preprint", "update", "updated", "corrected",
+               "retracted", "received", "accepted", "rev-recd"}
+
+
+
+def about_xml(root):
+    """{ABOUT: text} of a JATS article (its root element). year: the year in
+    which the article first appeared, the earliest of its publication dates.
+    A quarter of the articles have dates in two years or more, such as online
+    in 2023 and in an issue of 2024."""
+    out = dict.fromkeys(ABOUT, "")
+    journal = find_deep(root, "journal-title")
+    if journal is not None:
+        out["journal"] = text_of(journal)
+    meta = find_deep(root, "article-meta")
+    if meta is None:
+        return out
+    group = find(meta, "title-group")
+    title = find(group, "article-title") if group is not None else None
+    if title is not None:
+        out["title"] = text_of(title)
+    for el in findall(meta, "article-id"):
+        if el.get("pub-id-type") == "doi" and not out["doi"]:
+            out["doi"] = text_of(el)
+    years = [text_of(year) for date in findall(meta, "pub-date") for year in findall(date, "year")
+             if (date.get("pub-type") or date.get("date-type") or "") not in OTHER_DATES]
+    out["year"] = min((y for y in years if re.fullmatch(r"\d{4}", y)), default="")
+    return out
+
+
 def extract_sentences_xml(path, tables=None, table_text="rows", quality=None, boxes=None):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     Parts are as in pdf_text, plus "title" for the article title. Headings
@@ -860,7 +893,8 @@ def extract_sentences_xml(path, tables=None, table_text="rows", quality=None, bo
     " | ") or "cells" (table_grid.cell_units: "row label | column
     heading: cell"). quality: a dict that gets the errors in making the
     cells of tables under "table_errors", if any; without it they give a
-    warning. boxes: a dict that gets the root element under "article"."""
+    warning; and what the article says about itself under "about" (about_xml).
+    boxes: a dict that gets the root element under "article"."""
     root = parse_xml(path)
     if local(root.tag) != "article":
         # NCBI efetch wraps articles: <pmc-articleset><article>...
@@ -870,6 +904,8 @@ def extract_sentences_xml(path, tables=None, table_text="rows", quality=None, bo
     rows = reader.read()
     if boxes is not None:
         boxes["article"] = root
+    if quality is not None:
+        quality["about"] = about_xml(root)
     if reader.errors:
         report_table_errors(reader.errors, path, quality)
     mark_unheaded_introduction(rows)    # as in the PDF reader

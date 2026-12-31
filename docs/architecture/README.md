@@ -47,6 +47,7 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/letter_marks.py` | raised and lowered letters of PDF and XML sentences, for `parse` | [pdf.md](pdf.md) |
 | `src/pdf_tags.py` | tables from the tags of a tagged PDF | [tables-and-values.md](tables-and-values.md) |
 | `src/pdf_links.py` | citations from a PDF's internal links (opt-in) | [pdf.md](pdf.md) |
+| `src/about.py` | the DOI of a PDF, and papers that are there twice | [outputs.md](outputs.md) |
 | `src/xml_text.py` | JATS XML -> sentences (`XmlReader`) | [xml.md](xml.md) |
 | `src/table_grid.py` | table cells with their headings and row labels (`build`), doubtful tables | [tables-and-values.md](tables-and-values.md) |
 | `src/table_columns.py`, `src/table_rows.py`, `src/table_heads.py` | the columns, the rows and the header of a table, from positions | [tables-and-values.md](tables-and-values.md) |

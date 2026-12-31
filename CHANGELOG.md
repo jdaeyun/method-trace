@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
+## Unreleased
+
+- Corrected: in the cells of tables, a raised number after a number (a footnote or a citation) was read as more digits of
+  it: a 4 with footnote 1 was "41". It is now "4^1", for PDF and XML, in `tables.csv` and `methodtrace parse`, and
+  `values.csv` takes the 4 (January 2027).
+
 ## 0.9.1 - 2027-01-01
 
 A release of corrections. If you used one of these options with an earlier version, run `map` again:

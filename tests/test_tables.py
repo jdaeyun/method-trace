@@ -3963,7 +3963,7 @@ check("... and a row with a text in every column under a wide heading, not a gro
 
 
 # rows of the body with several lines
-from table_columns import cut_at_wide_spaces  # noqa: E402
+from table_columns import cut_at_wide_spaces, join_raised, number_ends  # noqa: E402
 from table_rows import full_lines, short_labels  # noqa: E402
 
 _three = [(50, 130), (200, 280), (300, 380)]
@@ -4074,6 +4074,11 @@ def spaced(*words, x=50.0, y=700.0):
 
 
 _columns = [(50, 110), (200, 230), (320, 350)]
+check("two numbers with footnote numbers are two cells, not one with its interval",
+      [number_ends(*pair) for pair in (("0.47^2", "0.51^3"), ("5^1 (3-7)", "9^1"), ("5^1", "(3-7)"))] == [True, True, False])
+check("a raised number of three digits on a line of its own is joined to its number",
+      [p["text"] for p in join_raised([dict(text="2021", left=50, bottom=100, right=66, top=108),
+                                       dict(text="^134", left=66, bottom=104, right=74, top=109)], 8.0)] == ["2021^134"])
 _heading = spaced(("Old", 200), ("trees", 214), ("n", 239), ("(%)", 245))
 _got = cut_at_wide_spaces([_heading], _columns, 8.0)
 check("a wide space with no column behind it does not cut a heading", [p["text"] for p in _got[0]] == ["Old trees n (%)"] and _got[1] == _columns, _got)
@@ -5209,5 +5214,55 @@ def _left_set(x, at=(200, 260, 340)):
 check("a heading at the left edge of its column stands over the next one too, which has none", _left_set(200) == [(2, 2)], _left_set(200))
 check("... not one in the middle of its column", _left_set(210) == [(2, 1)], _left_set(210))
 
+# XML: a raised number after a number in a cell gets a "^"
+_CELLS = [("a number with a footnote", "4<sup>1</sup>", "4^1"),
+          ("... with a link to it", '4<xref ref-type="table-fn" rid="f1"><sup>1</sup></xref>', "4^1"),
+          ("... inside the raised letters", '4<sup><xref ref-type="table-fn" rid="f1">1</xref></sup>', "4^1"),
+          ("... with two", "0.36%<sup>1,2</sup>", "0.36%^1,2"),
+          ("... with more after it", "25<sup>3</sup> (7)", "25^3 (7)"),
+          ("a space before it", "25 <sup>3</sup>", "25 3"),
+          ("a power of ten", "6 x 10<sup>5</sup>", "6 x 10^5"),
+          ("a list after a 10 is no exponent", "10<sup>12,13</sup>", "1012,13"),
+          ("a raised number after a word", "Elm<sup>2</sup>", "Elm2"),
+          ("a raised letter", "7.1<sup>a</sup>", "7.1a"),
+          ("a lowered number", "4<sub>1</sub>", "41"),
+          ("a citation has its brackets", '2011<sup><xref ref-type="bibr" rid="r1">13</xref></sup>', "2011[13]")]
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "raised.xml"
+    path.write_text(XML.replace("<p>Heterogeneity was high", "<p>We met 45<sup>1</sup> guests. Heterogeneity was high").replace(
+        "<tr><td>Mood</td><td>0.9</td><td>12%</td></tr>",
+        "".join(f"<tr><td>Ward {k}</td><td>{inner}</td><td>{k}%</td></tr>" for k, (_, inner, _) in enumerate(_CELLS))),
+        encoding="utf-8")
+    _got = {c["row_label"]: c["text"] for c in table_cells_xml_of(path) if c["col"] == 2 and c["role"] == "body"}
+    for k, (_name, _, _want) in enumerate(_CELLS):
+        check(f"XML cell: {_name}", _got.get(f"Ward {k}") == _want, _got.get(f"Ward {k}"))
+    _said = [u["sentence"] for u in extract_sentences_xml(path)]
+    check("... also in the text of the row", "Ward 0 | 4^1 | 0%" in _said, _said)
+    check("... and in the running text it is a plain number", "We met 451 guests." in _said, _said)
+
+import pdf_lines  # noqa: E402
+# The "^" has no size: a cell stands where it stood without it
+_number, _mark, _raised = ("4", 50, 100, 54, 108, 0), ("^", 54, 104, 54, 104, -1), ("1", 54, 104, 56, 108, 1)
+_got = [Line(chars).fragments() for chars in ([_number, _raised], [_number, _mark, _raised])]
+check("the mark of a raised number does not move its cell", _got == [[("41", 50, 100, 56, 108)], [("4^1", 50, 100, 56, 108)]], _got)
+# ... also at the start of a line, where pdfium may cut it; but after a 10 it is left to with_powers
+_got = []
+for _text in ("14", "10", "4%", "Elm"):
+    _chars = [(ch, 50 + 4 * k, 100, 54 + 4 * k, 108, k) for k, ch in enumerate(_text)]
+    _end = _chars[-1][3]
+    _next = [(ch, _end + 2 * k, 104, _end + 2 * k + 2, 108, 10 + k) for k, ch in enumerate("3,4")]
+    with mock.patch.object(pdf_lines, "char_origin", lambda textpage, k, angle=0: 104 if k >= 10 else 100):
+        _got.append([ln.text for ln in pdf_lines.with_raised_numbers(None, [Line(_chars), Line(_next)])])
+check("a raised number at the start of a line has its mark, not after a 10 or a word",
+      _got == [["14", "^3,4"], ["10", "3,4"], ["4%", "^3,4"], ["Elm", "3,4"]], _got)
+# A tagged table: pdfium may start a new line at a raised number; its "^" has no tag
+_lines = [text_line(text, x, y, size) for text, x, y, size in (
+    ("Hall", 50, 700, 8), ("Seeds", 200, 700, 8), ("Elm", 50, 688, 8), ("4", 200, 688, 8), ("^1", 204, 690, 5))]
+for _n, _ln in enumerate(_lines):
+    _ln.chars = [(*c[:5], -1 if c[0] == "^" else min(_n, 3)) for c in _ln.chars]
+_got = cells_from_tags(_lines, [[dict(row=n // 2 + 1, col=n % 2 + 1, row_span=1, col_span=1, head=n < 2, th=n < 2, mcids={n})
+                                 for n in range(4)]], list(range(4)))
+check("tagged table: the mark of a raised number on a line of its own stays in its cell",
+      [c["text"] for c in _got if c["col"] == 2] == ["Seeds", "4^1"], _got)
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

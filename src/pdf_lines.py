@@ -8,6 +8,7 @@ import ctypes
 import math
 import re
 from collections import Counter
+from copy import copy
 
 if __package__:
     from .pdf_signs import BOLD
@@ -110,7 +111,8 @@ class Line:
         out = []
         for a, b in spans or self.block_spans(gap, table):
             chars = [c for c in self.chars[a:b + 1]]
-            ink = [c for c in chars if not c[0].isspace()] or chars
+            # without the "^" that has no size (with_raised_numbers)
+            ink = [c for c in chars if not (c[0].isspace() or c[0] == "^" and c[1:3] == c[3:5])] or chars
             usual = sorted(c[4] - c[2] for c in ink)[len(ink) // 2]
             even = [c for c in ink if c[4] - c[2] <= TALL * usual]
             out.append(("".join(c[0] for c in chars).strip(),
@@ -290,6 +292,42 @@ def with_powers(textpage, chars):
     return out + chars[done:] if out else chars
 
 
+def with_raised_numbers(textpage, lines):
+    """The lines with a "^" between a number and a raised number right after
+    it: a "4" with footnote 1 is "4^1", not 41, and "2021" with citation 134
+    is "2021^134". For the cells of tables. A raised number may start a line
+    of its own: pdfium cuts a line there. A 10 is left to with_powers, which
+    tells an exponent from a list of citations. The "^" has no size, so the
+    cells stand where they stood without it."""
+    def raised(before, ch, angle):
+        """Whether the digit ch stands higher than the character before it, right after it and in smaller digits."""
+        low, high = (before[1:5], ch[1:5]) if not angle else (turn_box(before[1:5], angle), turn_box(ch[1:5], angle))
+        height = low[3] - low[1]
+        return (high[3] - high[1] <= SUP_HEIGHT * height and abs(high[0] - low[2]) <= height / 2
+                and POWER_RAISE * height <= char_origin(textpage, ch[5], angle)
+                - char_origin(textpage, before[5], angle) <= height)
+
+    out, last = [], []      # last: the last three characters of the line before
+    for line in lines:
+        chars, text = line.chars, "".join(c[0] for c in line.chars)
+        starts = [m.end() for m in NUMBER_GOES_ON.finditer(text) if not ENDS_IN_TEN.search(text[:m.end()])
+                  and raised(chars[m.end() - 1], chars[m.end()], line.angle)]
+        if last and text[:1] in DIGITS and (last[-1][0] in DIGITS or last[-1][0] == "%") and (
+                not ENDS_IN_TEN.search("".join(c[0] for c in last)) and raised(last[-1], chars[0], line.angle)):
+            starts = [0] + starts
+        last = [c for c in chars[-9:] if not c[0].isspace()][-3:]
+        if starts:
+            marked = copy(line)
+            marked.chars = list(chars)
+            for k in reversed(starts):
+                _, left, bottom, _, _, _ = chars[k]
+                marked.chars.insert(k, ("^", left, bottom, left, bottom, -1))
+            marked.text = "".join(c[0] for c in marked.chars).strip()
+            line = marked
+        out.append(line)
+    return out
+
+
 def join_powers(textpage, lines):
     """The lines (lists of characters) with the powers of ten marked
     (with_powers). Where pdfium starts a new line at the raised exponent,
@@ -448,6 +486,7 @@ def run_in_lines(textpage, chars, before, artifacts=(), body=None):
 # Powers of ten (with_powers)
 LINE_TEN = re.compile(TEN)
 ENDS_IN_TEN = re.compile(rf"{TEN}$")
+NUMBER_GOES_ON = re.compile(r"[0-9%](?=[0-9])")     # where a raised number may start (with_raised_numbers)
 EXPONENT = re.compile(r"[-+]?\d*")
 ENDS_IN_TIMES = re.compile(rf"[{TIMES}]\s?$")
 POWER_RAISE = 0.12      # x the height of the 10: an exponent stands at least so much higher

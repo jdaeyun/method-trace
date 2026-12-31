@@ -54,6 +54,11 @@ the same column heading and row label. A few papers lose signs (minus,
 less than) in their table cells; check values taken from a
 PDF against the PDF. Tables whose text is a picture are not read.
 
+A raised number right after a number is written with "^": a 4 with footnote 1 is `4^1`, not 41, and 0.47 with footnotes 1
+and 2 is `0.47^1,2`. This holds for PDF and XML. `values.csv` takes the number before the mark. A power of ten has the same
+mark (`10^5`). Raised letters and signs are written without one (`7.1a`, `7.1*`), as is a raised number after a
+word (`Elm2`). If the PDF or XML does not have the number raised, it cannot be told from the digits before it.
+
 ## Tables without a caption
 
 PDF tables without a caption on their page (the part of a long

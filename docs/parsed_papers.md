@@ -99,6 +99,7 @@ letter, `^` before a raised one, and braces around several. Other sentences do n
   citations there, raised or not, and are not marked.
 - A power of ten has its mark in `text` too ("10^5"). A character `_` or `^` that the paper
   itself prints looks the same as a mark.
+- In the cells of tables only a raised number after a number has its mark ("4^1", [tables.md](tables.md)).
 - Headings, captions and tables have no such form. The Markdown output has it with `--marked`.
 
 ### Where tables and figures stand

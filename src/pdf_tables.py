@@ -39,7 +39,7 @@ if __package__:
         apart, char_font, FILL_WHITE, GAP, heading_over_text, inside, is_prose,
         is_section_heading, join_lines, Line, OVERLAP, PROSE_LENGTH, PROSE_SIZE, same_size,
         SIDEWAYS,
-        statement_starts, table_letters, text_resumes, turn_box, upright)
+        statement_starts, table_letters, text_resumes, turn_box, upright, with_raised_numbers)
     from .pdf_signs import BOLD
     from .pdf_tags import cells_from_tags, same_tagged_table, starts_note, tagged_ids, tagged_tables
     from .section_names import common_part
@@ -54,7 +54,7 @@ else:
         apart, char_font, FILL_WHITE, GAP, heading_over_text, inside, is_prose,
         is_section_heading, join_lines, Line, OVERLAP, PROSE_LENGTH, PROSE_SIZE, same_size,
         SIDEWAYS,
-        statement_starts, table_letters, text_resumes, turn_box, upright)
+        statement_starts, table_letters, text_resumes, turn_box, upright, with_raised_numbers)
     from pdf_signs import BOLD
     from pdf_tags import cells_from_tags, same_tagged_table, starts_note, tagged_ids, tagged_tables
     from section_names import common_part
@@ -395,6 +395,8 @@ def table_cells(lines, page_rules, textpage=None, page_fills=(), close=True, sid
     first, with its rules. close: look for columns set close to each other
     too (table_columns.cut_at_wide_spaces); not to tell whether lines are a table.
     side: the angle of its caption."""
+    if textpage is not None:
+        lines = with_raised_numbers(textpage, lines)
     angles = Counter(ln.angle for ln in lines)
     angle = angles.most_common(1)[0][0] if angles else 0
     if side is not None and (upended_headings(lines, side)
@@ -1139,6 +1141,8 @@ class Sheet:
         """The cells of the tagged table that holds the lines, when they are
         better than cells (cells_from_tags); else cells."""
         tables, mcid_of = self.tags
+        if tables and self.textpage is not None:
+            lines = with_raised_numbers(self.textpage, lines)
         return (self.attempt(None, cells_from_tags, lines, tables, mcid_of, cells, later)
                 if tables else None) or cells
 

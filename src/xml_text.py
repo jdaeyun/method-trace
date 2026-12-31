@@ -200,17 +200,20 @@ CITE_START, CITE_END = "\ue000", "\ue001"
 
 
 RAISED_IN_MATH = {"mn", "mrow", "mo", "mstyle"}   # what may be the exponent of a MathML <msup>
+AFTER_NUMBER = re.compile(r"\d%?$")
 LOOK_BACK = 8           # pieces of text looked at for the "x 10" before an exponent
 
 
-def text_of(el, skip=FLOATS, cites=None):
+def text_of(el, skip=FLOATS, cites=None, cell=False):
     """All text in el, without the text of elements in skip, with spaces
     tidied. cites: if a list is given, each citation that is not a number
     ("Thomas and Harden, 2008": author-year style) is added to it as
     (text of the citation, [rid, ...], offset in the returned text), so
     it can be found in the reference list by its id (v0.39) and given to
     the sentence it stands in (not to an earlier sentence with the same
-    text, such as a search date "2007")."""
+    text, such as a search date "2007"). cell: el is a cell of a table; a
+    raised number right after a number gets a "^": "4<sup>1</sup>" is
+    "4^1", not 41 (pdf_lines.with_raised_numbers)."""
     parts = []
     found = []
 
@@ -250,6 +253,11 @@ def text_of(el, skip=FLOATS, cites=None):
                     if child.tail:
                         parts.append(child.tail)
                     continue
+                before = "".join(parts[-LOOK_BACK:])
+                if (cell and AFTER_NUMBER.search(before) and not ENDS_IN_TEN.search(before)
+                        and "".join(child.itertext())[:1].isdigit()
+                        and not any(c.get("ref-type") == "bibr" for c in child.iter())):
+                    parts.append("^")
             if name == "tex-math":
                 # beside the same formula in MathML it is not read
                 if not any(local(c.tag) == "math" for c in e):
@@ -462,7 +470,7 @@ def table_cells_xml(wrap):
                 for dr in range(rspan):
                     for dc in range(cspan):
                         taken.add((r + dr, col + dc))
-                text = normalise_hyphens(text_of(c, skip=set()))
+                text = normalise_hyphens(text_of(c, skip=set(), cell=True))
                 if text:
                     part_cells.append(dict(row=row_base + r, col=col, col_span=cspan,
                                            row_span=rspan, indent=cell_indent(c),
@@ -577,7 +585,7 @@ class XmlReader:
             for tr in (outside_cells(f, "tr")
                        if not by_cells else ()):
                 n_tr += 1
-                cells = [text_of(c, skip=set()) for c in tr if local(c.tag) in ("td", "th")]
+                cells = [text_of(c, skip=set(), cell=True) for c in tr if local(c.tag) in ("td", "th")]
                 row = normalise_hyphens(" | ".join(c for c in cells if c))
                 if row:
                     self.out.append(dict(page="", part="tables_figures", section=sec,

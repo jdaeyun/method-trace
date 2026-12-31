@@ -305,5 +305,14 @@ check("a power of ten with a decimal comma",
       [v[0] for v in values("I2 = 4,5 \u00d7 10^2 here", {"name": "I2", "pattern": I2, "decimal_comma": True})] == ["450"])
 check("... and raw is the whole number as written", values("I2 = 1.2 \u00d7 10^5 here")[0][4] == "1.2 \u00d7 10^5")
 
+# A number with a footnote or citation number after it, as in the cells of tables
+for _text, _want in [("I2 = 4^1 here", (4, None, None, "")), ("I2 = 0.47^2 (0.30-0.61)", (0.47, 0.3, 0.61, "")),
+                     ("I2 = 0.47^2 (95% CI 0.30 to 0.61)", (0.47, 0.3, 0.61, "")), ("I2 = 0.47 (0.30^1-0.61^2)", (0.47, 0.3, 0.61, "")),
+                     ("I2 = 12%^3 here", (12, None, None, "%")), ("I2 = 12^3% here", (12, None, None, "%")),
+                     ("I2 = 36^1,2 (30-41)", (36, 30, 41, "")), ("I2 of 2.5^3 to 4.1^3", (None, 2.5, 4.1, "")),
+                     ("I2 with ^3 = 7", (7, None, None, "")), ("I2 = 10^5 (10^4-10^6)", (100000, 10000, 1000000, ""))]:
+    _got = [(*(float(x) if x else None for x in v[:3]), v[3]) for v in values(_text)]
+    check(f"a raised number after it: {_text}", _got == [_want], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

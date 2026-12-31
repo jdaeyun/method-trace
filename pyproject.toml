@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "methodtrace"
 dynamic = ["version"]
-description = "Rule-based tool that finds where papers report their methods (default profile: transparency)"
+description = "Read research papers (PDF, JATS XML), find what they report with evidence sentences, and estimate corrected reporting rates"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "viewer/pdfjs/LICENSE"]

@@ -67,7 +67,8 @@ DIFFERENCE_COLUMNS = ["column", "group_by", "group", "compared_with", "mean", "m
 
 ERROR_COLUMNS = ["column", "paper_id", "kind", "reference", "tool", "difference", "page", "part", "sentence"]
 KINDS = ["another number", "missed", "not in the paper"]
-NO_INTERVAL = "no interval: the share of papers with a number is not clearly above 0; judge more papers"
+NO_INTERVAL = ("no interval: the share of papers with a number is not clearly above 0, or all numbers are the same; "
+               "judge more papers")
 
 
 def _show(x):

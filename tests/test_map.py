@@ -1423,6 +1423,43 @@ for _ in range(300):
     _e = ppi_among([([_paper() for _ in range(100)], [_paper()[2:] for _ in range(500)])])
     _hits += _e["ci_low"] <= 0.8 <= _e["ci_high"]
 check("among: the interval holds the true rate in about 95% of the samples", _hits >= 279, _hits)
+# "unclear" for the item in many eligible papers: the item is known for few, and the papers that are not
+# eligible do not make up for it. 40 not eligible; of 60 eligible 30 unclear, 18 with the item, 12 without
+_lab = [(0, None, 1, 0)] * 40 + [(1, None, 1, 0)] * 30 + [(1, 1, 1, 0)] * 18 + [(1, 0, 1, 0)] * 12
+_few = ppi_among([(_lab, [(1, 0)] * 500)])
+# "both - R eligible" with R = 0.6 over all 100 papers (an unclear one counted as the known ones are, n - 1 of
+# the 70 used), what 30 of 60 lacks, and the small-sample term, a known eligible paper counted twice
+_z = 42 * 0.6 * 0.4 / 69 / 100 + 0.6 ** 2 * (30 * 0.6 * 0.4 / 29) * (1 / 30 - 1 / 60)
+check("among: the variance with unclear eligible papers, next to papers that are not eligible",
+      _few["lam"] == 0 and close(_few["rate"], 0.6, 1e-9) and close(_few["eligible"], 0.6, 1e-9)
+      and close(_few["var"], (_z + (2 - 2 * 0.6 + 2 * 0.36) * 2 ** 2 / 100 ** 2) / 0.6 ** 2, 1e-9), _few)
+# a tool that finds 16 of the 18 and 2 of the 12, and the item in none of the others: lambda = the covariance with
+# the tool's value over the tool's variance, both with what 30 of 60 lacks. A = sum c a b - sum c a sum c b / N
+_lab = ([(0, None, 1, 0)] * 40 + [(1, None, 1, 0)] * 30 + [(1, 1, 1, 1)] * 16 + [(1, 1, 1, 0)] * 2
+        + [(1, 0, 1, 1)] * 2 + [(1, 0, 1, 0)] * 10)
+_few2 = ppi_among([(_lab, [(1, 0)] * 350 + [(1, 1)] * 150)])
+_lack, _c = 0.6 ** 2 * (1 / 30 - 1 / 60), 1.4        # 30 known eligible papers stand for 42 of the 70 used
+_top = _c * (16 * 0.4 - 2 * 0.6) / 69 / 100 + _lack * (16 * 0.4 - 2 * 0.6) / 29
+_ones = 150 + _c * 18
+_every = (_ones - _ones ** 2 / 570) / 569
+_bottom = _every / 100 + _lack * (18 - 18 ** 2 / 30) / 29 + _every / 500
+check("among: ... and lambda with them", close(_few2["lam"], _top / _bottom, 1e-9), (_few2["lam"], _top / _bottom))
+check("among: ... it is not smaller than that of the known eligible papers alone", _few["var"] > 0.6 * 0.4 / 30, _few)
+_lab, _unl = [(1, 1)] * 30 + [(1, 0)] * 6 + [(0, 1)] * 4 + [(0, 0)] * 40, [1] * 200 + [0] * 300
+_with = ppi_among([([(1, y, 1, f) for y, f in _lab] + [(1, None, 1, 1)] * 25, [(1, f) for f in _unl])])
+# (lambda can differ a little: the tool's variance is taken from the judged papers for the unclear part)
+check("among: with only eligible papers the unclear ones hardly change anything, and the judged papers' own rate not at all",
+      all(close(_with[k], _among[k], 1e-3) for k in ("rate", "ci_low", "ci_high"))
+      and all(close(_with[k], _among[k], 1e-12) for k in ("sample_rate", "sample_var", "sample_ci_low", "eligible")),
+      (_with, _among))
+random.seed(12)
+_hits = 0
+for _ in range(300):
+    _judged = [_paper() for _ in range(150)]
+    _judged = [(e, None if e and random.random() < 0.6 else y, a, f) for e, y, a, f in _judged]
+    _e = ppi_among([(_judged, [_paper()[2:] for _ in range(500)])])
+    _hits += _e["ci_low"] <= 0.8 <= _e["ci_high"]
+check("among: ... and the interval holds the true rate in about 95% of the samples with them too", _hits >= 279, _hits)
 
 check("exact interval: 5 of 50, 0 of 300 and 50 of 50 (Clopper and Pearson)",
       close(exact(5, 50)[0], 0.03328, 1e-5) and close(exact(5, 50)[1], 0.21814, 1e-5)

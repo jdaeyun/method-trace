@@ -3,6 +3,8 @@
 import contextlib
 import csv
 import io
+import random
+import statistics
 import sys
 import tempfile
 from pathlib import Path
@@ -176,8 +178,9 @@ check("the share of papers with a number", 0.7 < a["share"] < 0.9, a["share"])
 equal("fewer than 10 judged papers with a number: no estimate", ppi.ppi_number([(mixed[:11], others)]), None)
 equal("a stratum with fewer than 10 judged papers: no estimate",
       ppi.ppi_number([(mixed, others), (mixed[:9], others)]), None)
-equal("equal numbers: no width, no error",
-      [ppi.ppi_number([([(5.0, 5.0)] * 10, [5.0] * 4)])[k] for k in ("mean", "ci_low", "ci_high")], [5.0] * 3)
+equal("equal numbers: nothing shows how far off a wrong one would be, so no interval, and not one without a width",
+      [ppi.ppi_number([([(5.0, 5.0)] * 10, [5.0] * 4)])[k] for k in ("mean", "ci_low", "ci_high", "gain")],
+      [5.0, None, None, None])
 same = ppi.ppi_number([([(0.0, 0.0)] * 12, [0.0, 40.0, 0.0, 70.0] * 5)])
 equal("the judged numbers are all alike: no interval from them alone",
       [same[k] for k in ("sample_mean", "sample_ci_low", "sample_ci_high", "gain")], [0.0, None, None, None])
@@ -187,8 +190,21 @@ high = [(10.0 + k % 3, 18.0 + 2 * (k % 3)) for k in range(20)]      # a tool tha
 beyond = ppi.ppi_number([(high, [10.0 + k % 2 for k in range(200)])])
 near("the mean is not moved to the smallest number seen (10)", beyond["mean"],
      10.95 + beyond["lam"] * (10.5 - 19.9))
-check("... it is below it, and its interval is on both sides", 8 < beyond["ci_low"] < beyond["mean"] < 10
-      < beyond["ci_high"] < 11, beyond)
+check("... it is below it, and so can its interval be", 8 < beyond["ci_low"] < beyond["mean"] < 10
+      and beyond["mean"] < beyond["ci_high"] < 11, beyond)
+# judged 7 x 10, 7 x 11, 6 x 12: 49 pairs differ by 1, 42 by 1, 42 by 2. The tool's numbers (10 to 22) do not count
+_l, _rest = beyond["lam"], [y - beyond["lam"] * f for y, f in high]
+near("the small-sample term has the size of the differences of the judged numbers", beyond["var"],
+     _l ** 2 * 50 / 199 / 200 + statistics.variance(_rest) / 20
+     + 2 * ((49 + 42 + 42 * 4) / 133 + (10.95 - beyond["mean"]) ** 2) / 20 ** 2, 1e-9)
+# one unjudged paper of 400 whose number the tool misread by far
+_r = random.Random(4)
+_near = [_r.gauss(60, 10) for _ in range(440)]
+_clean = ppi.ppi_number([([(x, x) for x in _near[:40]], _near[40:])])
+_spoilt = ppi.ppi_number([([(x, x) for x in _near[:40]], _near[41:] + [1e6])])
+check("a number misread by far on an unjudged paper: about the judged papers' own mean and interval",
+      abs(_spoilt["mean"] - _spoilt["sample_mean"]) < 0.1 and _spoilt["ci_high"] - _spoilt["ci_low"]
+      < 1.15 * (_spoilt["sample_ci_high"] - _spoilt["sample_ci_low"]), (_clean, _spoilt))
 near("a difference is that of the two means shown", ppi.ppi_number_difference(beyond, same)[0], beyond["mean"])
 few = ppi.ppi_number([([(float(k % 7), 1.0) for k in range(10)] + [(None, 1.0)] * 400, [1.0] * 50)])
 check("numbers in 10 of 410 judged papers: an interval", few["ci_low"] < few["mean"] < few["ci_high"], few)
@@ -199,6 +215,12 @@ equal("too few papers with a number for an interval: none, and no error",
       (None, None, None, (None, None)))
 two = ppi.ppi_number([(ten, [0.0] * 30), ([(y + 20, 0.0) for y, _ in ten], [0.0] * 110)])
 near("strata are weighted by their papers (40 with mean 5.5, 120 with 25.5)", two["mean"], 20.5)
+# lambda 0. The variances of the judged numbers, the strata's shares (15 and 5 from 20.5) and the
+# small-sample term. It has no part for the distance of 20.5 from 15.5, the mean without the weights
+_ys = [y for y, _ in ten]
+near("... and their variance", two["var"],
+     (0.25 ** 2 + 0.75 ** 2) * statistics.variance(_ys) / 10 + (0.25 * 15 ** 2 + 0.75 * 5 ** 2) / 160
+     + (0.25 ** 3 + 0.75 ** 3) * 2 * 2 * statistics.variance(_ys + [y + 20 for y in _ys]) / 10 ** 2, 1e-9)
 # all numbers 10 in one stratum and 20 in the other, 10 of 50 papers judged in each: two wrong
 # numbers (off by 10) among 20 judged, and what the shares of the strata add for 100 papers
 far = ppi.ppi_number([([(x, x)] * 10, [x] * 40) for x in (10.0, 20.0)])

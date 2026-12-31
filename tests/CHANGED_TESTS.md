@@ -315,3 +315,5 @@ A reason says one of these, and what it rests on:
 - `test_tables.py: the next part of a tagged table keeps its tags, with the headings of the first part`:
   behaviour: the same; the header row is row 1 of page 2, so "Ward 13", the third ward, is in row 4.
 - `test_tables.py: tagged_cells`: same meaning: a helper; None in place of a tag now gives a text without one.
+- `tables_vs_xml.py: signs`: behaviour: powers of ten have a "^" now (CHANGELOG.md), and the minus of an
+  exponent ("10^-5") still counts as no sign of its own, as in "10-5" of the other tools.

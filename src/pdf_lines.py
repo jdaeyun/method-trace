@@ -12,9 +12,11 @@ from collections import Counter
 if __package__:
     from .pdf_signs import BOLD
     from .section_names import common_part
+    from .sentences import SIGNS, TEN, TIMES, exponent_sign
 else:
     from pdf_signs import BOLD
     from section_names import common_part
+    from sentences import SIGNS, TEN, TIMES, exponent_sign
 
 
 # a superscript citation may follow ("summarised below.12"), as in
@@ -242,6 +244,71 @@ def one_by_one(char):
     return [(c, left + i * step, bottom, left + (i + 1) * step, top, k) for i, c in enumerate(text)]
 
 
+def with_powers(textpage, chars):
+    """The characters of a line with a "^" before the exponent of each power
+    of ten, which pdfium gives as plain digits: "5 x 105 cells" -> "5 x 10^5
+    cells". An exponent stands higher than the 10, in smaller digits
+    (POWER_RAISE, SUP_HEIGHT); a minus before it becomes "-". Raised digits
+    before a raised comma, bracket or number ("10" and "12,13", "12)" or
+    "12 13") are citations."""
+    text = "".join(c[0] for c in chars)
+    if "10" not in text:
+        return chars
+    out, done = [], 0
+    for m in LINE_TEN.finditer(text):
+        end = m.end()
+        zero = chars[end - 1]
+        start = end + (text[end:end + 1] == " ")
+        if zero[5] < 0 or start >= len(chars):
+            continue
+        angle = char_angle(textpage, zero[5])
+        foot, box = char_origin(textpage, zero[5], angle), turn_box(zero[1:5], angle)
+        height = box[3] - box[1]
+
+        def raised(k):
+            """Whether character k stands higher, close to the one before it."""
+            if k >= len(chars) or chars[k][5] < 0 or height <= 0:
+                return False
+            place = turn_box(chars[k][1:5], angle)
+            return (POWER_RAISE * height <= char_origin(textpage, chars[k][5], angle) - foot <= height
+                    and abs(place[0] - turn_box(chars[k - 1][1:5], angle)[2]) <= height / 2
+                    and (text[k] in SIGNS or place[3] - place[1] <= SUP_HEIGHT * height))
+
+        sign = text[start] in SIGNS and raised(start)
+        first = last = start + sign
+        while last < len(chars) and text[last] in DIGITS and raised(last):
+            last += 1
+        alone = sign and first < len(chars) and text[first] in DIGITS and ENDS_IN_TIMES.search(text[:m.start()])
+        if not (1 <= last - first <= 3 or last == first and alone) or (
+                text[last:last + 1] in tuple(",)]") and raised(last)) or (
+                last > first and text[last:last + 1] == " " and text[last + 1:last + 2] in DIGITS and raised(last + 1)):
+            continue
+        out += chars[done:end] + [("^", zero[3], zero[2], zero[3], zero[4], -1)]
+        if sign:
+            out.append((exponent_sign(text[start]),) + tuple(chars[start][1:]))
+        done = first
+    return out + chars[done:] if out else chars
+
+
+def join_powers(textpage, lines):
+    """The lines (lists of characters) with the powers of ten marked
+    (with_powers). Where pdfium starts a new line at the raised exponent,
+    the exponent goes back to the line of its 10."""
+    out = []
+    for chars in lines:
+        end = "".join(c[0] for c in out[-1]).rstrip() if out else ""
+        if ENDS_IN_TEN.search(end):
+            n = len(end)
+            joined = with_powers(textpage, out[-1][:n] + chars)
+            if joined[n:n + 1] and joined[n][0] == "^":
+                stop = n + 1 + EXPONENT.match("".join(c[0] for c in joined[n + 1:])).end()
+                out[-1], chars = joined[:stop], joined[stop:]
+                if not "".join(c[0] for c in chars).strip():
+                    continue
+        out.append(with_powers(textpage, chars))
+    return out
+
+
 def page_lines(read, artifacts=False, signs=None, hidden=()):
     """The lines of a page (read: its pdf_doc.PageChars) as Line objects. The text is pdfium's own page
     text (as pdf_text reads it); each of its characters is matched to
@@ -318,6 +385,7 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
         lines = [[c for char in line for c in one_by_one(char)] for line in lines]
     if hidden:
         lines = [chars for chars in (without_hidden(line, hidden) for line in lines) if chars]
+    lines = join_powers(textpage, lines)
     out = []
     # with artifacts (a tagged PDF): each line's share of letters marked
     # /Artifact (Line.artifact), for drop_artifacts
@@ -370,6 +438,13 @@ def run_in_lines(textpage, chars, before, artifacts=(), body=None):
         out.append(ln)
     return out
 
+
+# Powers of ten (with_powers)
+LINE_TEN = re.compile(TEN)
+ENDS_IN_TEN = re.compile(rf"{TEN}$")
+EXPONENT = re.compile(r"[-+]?\d*")
+ENDS_IN_TIMES = re.compile(rf"[{TIMES}]\s?$")
+POWER_RAISE = 0.12      # x the height of the 10: an exponent stands at least so much higher
 
 # Line numbers in the margin (preprints, accepted manuscripts)
 DIGITS = frozenset("0123456789")
@@ -438,6 +513,14 @@ def drop_line_numbers(doc, all_lines):
                 page += run_in_lines(doc.textpage(n), rest, page[-1] if page else None, artifacts, body)
         out.append(page)
     return out
+
+
+def char_origin(textpage, k, angle=0):
+    """The height at which character k stands, in the frame of text turned by angle."""
+    import pypdfium2.raw as raw
+    x, y = ctypes.c_double(), ctypes.c_double()
+    raw.FPDFText_GetCharOrigin(textpage.raw, k, x, y)
+    return turn_box((x.value, y.value) * 2, angle)[1]
 
 
 def char_angle(textpage, k):

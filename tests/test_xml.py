@@ -1,6 +1,7 @@
 """Test the JATS XML reader with a made-up paper (no real paper is stored)."""
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -640,6 +641,47 @@ check("a paragraph in the caption of a box is text of the box",
       _rows[2:5] == [("methods", "Box 1 What the readers said", "Box 1 What the readers said", True),
                      ("methods", "Box 1 What the readers said", "They were asked in May.", False),
                      ("methods", "Box 1 What the readers said", '"I read at home."', False)], _rows[:6])
+
+# Powers of ten: the exponent, raised in the XML, keeps its place after "^"
+from sentences import normalise_hyphens  # noqa: E402
+from xml_text import tex_text, text_of  # noqa: E402
+
+
+def said(inner):
+    return text_of(ET.fromstring(f"<p>{inner}</p>"))
+
+
+for _name, _inner, _want in [
+        ("a power of ten", "5 \u00d7 10<sup>5</sup> seeds", "5 \u00d7 10^5 seeds"),
+        ("... with a minus sign", "p = 1.2 \u00d7 10<sup>\u22125</sup>.", "p = 1.2 \u00d7 10^-5."),
+        ("... with an en dash and a space", "10<sup>\u2013 7</sup> g", "10^-7 g"),
+        ("... with a plus sign", "10<sup>+2</sup> g", "10^+2 g"),
+        ("... in italics", "10<sup><italic>6</italic></sup> seeds", "10^6 seeds"),
+        ("... after a letter x", "5x10<sup>6</sup>, x10<sup>3</sup>", "5x10^6, x10^3"),
+        ("... after a letter x that starts the text", "x10<sup>3</sup>", "x10^3"),
+        ("... with a point in it", "10<sup>4.5</sup> seeds", "10^4.5 seeds"),
+        ("... a range", "10<sup>\u22126</sup>\u201310<sup>\u22128</sup> g", "10^-6\u201310^-8 g"),
+        ("... the sign raised alone", "1.2 \u00d7 10<sup>\u2212</sup>4 g", "1.2 \u00d7 10^-4 g"),
+        ("... sign and digit raised one by one", "about 10<sup>\u2212</sup><sup>4</sup> g", "about 10^-4 g"),
+        ("... in raised characters", "5 \u00d7 10\u2075 and 10\u207b\u00b9\u00b2 and 10-\u2076", "5 \u00d7 10^5 and 10^-12 and 10^-6"),
+        ("... in MathML", "<math><mn>3</mn><mo>\u00d7</mo><msup><mn>10</mn>\n<mrow><mo>\u2212</mo><mn>4</mn></mrow></msup></math>",
+         "3\u00d710^-4"),
+        ("... in MathML with a prefix", '<m:math xmlns:m="urn:m"><m:msup><m:mn>10</m:mn><m:mn>4</m:mn></m:msup></m:math>', "10^4"),
+        ("a square is no power of ten", "110<sup>2</sup> and 5 m<sup>2</sup> and 0.10<sup>3</sup>", "1102 and 5 m2 and 0.103"),
+        ("nor is the end of a name", "CD10<sup>+</sup> and IL-10<sup>3</sup> and CD10<sup>5</sup>", "CD10+ and IL-103 and CD105"),
+        ("nor a sign alone", "10<sup>+</sup> and 10<sup>\u2212</sup>/<sup>\u2212</sup> mice", "10+ and 10-/- mice"),
+        ("nor a sign before a digit of the line, without a times sign", "met 10<sup>\u2212</sup>4 men", "met 10-4 men"),
+        ("nor a ten that is raised or stands under an exponent of its own", "<math><mn>10</mn><msup><mn>2</mn><mn>3</mn></msup></math>", "1023"),
+        ("nor letters", "the 10<sup>th</sup> street", "the 10th street"),
+        ("nor a citation", 'in 10<sup><xref ref-type="bibr" rid="R3">3</xref></sup> towns', "in 10[3] towns"),
+        ("nor several numbers", "in 10<sup>3,4</sup> towns", "in 103,4 towns"),
+        ("nor a lowered number", "log10<sub>2</sub> and 10<sub>2</sub>", "log102 and 102")]:
+    _got = normalise_hyphens(said(_inner))
+    check(_name, _got == _want, (_got, _want))
+for _tex, _want in [(r"$$1.2 \times 10^{-5}$$", "1.2 \u00d7 10^-5"), ("10^6", "10^6"), (r"{10^{ - 3}}", "10^-3"), (r"{10}^{4}", "10^4"),
+                    ("I^2 = 10", "I2 = 10"), (r"x_{10}^2 + 110^{3}", "x102 + 1103"), (r"10^{\circ}C", "10\u00b0C")]:
+    _got = normalise_hyphens(tex_text(_tex))
+    check(f"TeX: {_tex}", _got == _want, _got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

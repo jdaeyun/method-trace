@@ -27,6 +27,10 @@ versions.
   - Numbered entries of a reference list without a heading are not taken for section headings.
   - Labels and numbers inside a flow chart are not taken for the text of a text box.
   - A letter and its accent are one character (Unicode NFC), in PDF and XML text.
+- Powers of ten are written with "^", in the text and the tables of PDF and XML papers: "5 × 10^5" and
+  "1.2 × 10^-7". Before, the raised exponent was plain digits ("5 × 105"), and a few exponents in PDFs were lost.
+  In values.csv the power is part of the number ("1.2 × 10^-5" is 0.000012). Other raised and lowered text stays
+  as it was.
 
 ## 0.7.0 - 2026-12-30
 

@@ -1052,6 +1052,20 @@ about as many papers better as worse).
   lines or more, and at most `ACROSS` (10%) of the lines of the page
   stand across the middle: title pages, pages of three columns and
   pages with formulas between the columns keep their order.
+- Powers of ten (pdf_lines `with_powers`, always on; text and tables): pdfium gives
+  "5 × 10⁵" as "5 × 105". After a 10 (sentences `TEN`: not "110", "0.10",
+  "CD10" or "IL-10") one to three digits, with or without a sign, are an
+  exponent when each stands >= `POWER_RAISE` (0.12) x the height of the 10
+  above it, but not more than that height (by the characters' origins), the digits are <= `SUP_HEIGHT`
+  (0.85) x as tall, and each follows close on the one before. A "^" with no
+  index and no width is put before it, so the text, the cells and the
+  sentences all have "10^5", and a minus or dash becomes "-". A sign raised
+  alone counts after a "×". Raised digits before a raised comma, bracket
+  or further number are citations. Where pdfium starts a new line at the
+  exponent, it goes back to the line of its 10 (`join_powers`). The
+  cells of a tagged table take the "^", which has no tag, from the character before.
+  Raised characters of their own ("10⁻⁵") get the same form in
+  sentences `plain_letters`, for PDF and XML.
 - Superscripts (`pdf_reading.superscripts`, pdf_lines
   `superscript_text`): a digit whose loose box
   starts >= 0.25 x the line's median letter height above the

@@ -15,7 +15,8 @@ from xml.parsers import expat
 
 if __package__:
     from .pdf_front import mark_unheaded_introduction
-    from .sentences import normalise_hyphens, plain_letters, split_sentences
+    from .sentences import (SIGNS, TEN, TIMES, exponent_sign, normalise_hyphens, plain_letters,
+                            split_sentences)
     from .pdf_quality import report_table_errors
     from .section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
     from .table_columns import is_value
@@ -23,7 +24,8 @@ if __package__:
     from .table_heads import VALUE_START
 else:
     from pdf_front import mark_unheaded_introduction
-    from sentences import normalise_hyphens, plain_letters, split_sentences
+    from sentences import (SIGNS, TEN, TIMES, exponent_sign, normalise_hyphens, plain_letters,
+                           split_sentences)
     from pdf_quality import report_table_errors
     from section_names import METHODS_LIKE, REFERENCE_TITLES, common_part, top_level_part
     from table_columns import is_value
@@ -97,6 +99,11 @@ TEX_SIGNS = {"pm": "±", "ge": "≥", "geq": "≥", "geqslant": "≥", "le": "�
              "omega": "ω", "Delta": "Δ", "circ": "°", "infty": "∞"}
 
 
+# "10^{-5}" or "{10}^{-5}", not "x_{10}^2"
+TEX_POWER = re.compile(rf"(?<!_)(?<!_\{{)({TEN})\s*\}}?\s*\^\s*\{{?\s*([{SIGNS}]?)\s*(?=\d)")
+CARET = "\ue010"        # stands for the "^" that stays while the others are taken out
+
+
 def _tex_sign(m):
     sign = TEX_SIGNS.get(m.group(1), " ")
     return sign + ("" if m.group(3) and (sign.isalpha() or sign == "°") else m.group(2))
@@ -111,7 +118,34 @@ def tex_text(tex):
     tex = body.group(1) if body else tex
     tex = re.sub(r"\\[,:;! ]|~", " ", tex)     # spaces
     tex = re.sub(r"\\([A-Za-z]+)(\s*)(?=(\w?))", _tex_sign, tex)
-    return re.sub(r"\s+", " ", re.sub(r"[\\${}^_]", "", tex)).strip()
+    # the only "^" that stays is that of a power of ten
+    tex = TEX_POWER.sub(rf"\g<1>{CARET}\g<2>", tex)
+    return re.sub(r"\s+", " ", re.sub(r"[\\${}^_]", "", tex)).strip().replace(CARET, "^")
+
+
+# Powers of ten: what stands before the exponent, and an exponent; a sign
+# may be raised alone ("10<sup>-</sup>5")
+ENDS_IN_TEN = re.compile(rf"{TEN}\s*$")
+EXPONENT = re.compile(rf"\s*([{SIGNS}]?)\s*(\d{{1,3}}(?![\d,]).*)", re.S)
+TIMES_TEN = re.compile(rf"[{TIMES}]\s*10\s*$")
+
+
+def exponent(before, child, inner, after):
+    """The exponent of a power of ten with "^" before it, if the text before
+    ends in 10 and the raised child (inner: its text) is its exponent, else
+    None: "5 x 10<sup>5</sup> cells" is "5 x 10^5 cells", not "5 x 105
+    cells". after: the element after child, or None."""
+    if not ENDS_IN_TEN.search(before) or any(local(c.tag) == "xref" for c in child.iter()):
+        return None
+    m = EXPONENT.fullmatch(inner)
+    if m:
+        return "^" + exponent_sign(m[1]) + m[2].rstrip()
+    sign = inner.strip()
+    if len(sign) == 1 and sign in SIGNS:
+        raised = after is not None and local(after.tag) == "sup" and not child.tail and (after.text or "")[:1].isdigit()
+        if raised or TIMES_TEN.search(before) and (child.tail or "")[:1].isdigit():
+            return "^" + exponent_sign(sign)
+    return None
 
 
 # The text of a citation by number: "3", "[3]", "3-5", "3,5"
@@ -159,6 +193,10 @@ def find_deep(el, name):
 CITE_START, CITE_END = "\ue000", "\ue001"
 
 
+RAISED_IN_MATH = {"mn", "mrow", "mo", "mstyle"}   # what may be the exponent of a MathML <msup>
+LOOK_BACK = 8           # pieces of text looked at for the "x 10" before an exponent
+
+
 def text_of(el, skip=FLOATS, cites=None):
     """All text in el, without the text of elements in skip, with spaces
     tidied. cites: if a list is given, each citation that is not a number
@@ -173,7 +211,7 @@ def text_of(el, skip=FLOATS, cites=None):
     def walk(e):
         if e.text:
             parts.append(e.text)
-        for child in e:
+        for n, child in enumerate(e):
             name = local(child.tag)
             if name == "xref" and child.get("ref-type") == "bibr":
                 cited = "".join(child.itertext()).strip()
@@ -192,6 +230,17 @@ def text_of(el, skip=FLOATS, cites=None):
                     parts.append(CITE_START)
                     walk(child)
                     parts.append(CITE_END)
+                    if child.tail:
+                        parts.append(child.tail)
+                    continue
+            if name == "sup" or name in RAISED_IN_MATH and child is not e[0] and local(e.tag) == "msup":
+                power = exponent("".join(parts[-LOOK_BACK:]), child, "".join(child.itertext()),
+                                 e[n + 1] if n + 1 < len(e) else None)
+                if power:
+                    while parts and not parts[-1].strip():
+                        parts.pop()
+                    parts[-1] = parts[-1].rstrip()
+                    parts.append(power)
                     if child.tail:
                         parts.append(child.tail)
                     continue

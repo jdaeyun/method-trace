@@ -37,7 +37,7 @@ NUMBER = re.compile(r"\b(?:table|tab\.?)\s*([a-z]?\d+|[ivx]{1,5}\b)", re.I)
 
 
 DASHES = re.compile("[\u2010-\u2015\u2212\ufe63\uff0d]")
-SIGNS = {"minus": re.compile(r"(?<![\w.)\]])-\s?\.?\d"), "plus-minus": re.compile("\u00b1"),
+SIGNS = {"minus": re.compile(r"(?<![\w.)\]^])-\s?\.?\d"), "plus-minus": re.compile("\u00b1"),
          "comparison": re.compile("[<>\u2264\u2265\u2a7d\u2a7e]")}
 
 

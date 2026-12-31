@@ -3565,5 +3565,54 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a small number at the start of another line is no exponent",
           _got == ["They live in 10", "5", "They sit in 10", "7", "They lie in 10", "8"], _got)
 
+# Raised numbers in the cells of tables: a "^" between a number and the footnote or citation after it
+_cells = [("a number with a footnote", power("4", "1", ""), "4^1"),
+          ("... with a decimal", power("0.47", "2", ""), "0.47^2"),
+          ("... with two footnotes", power("n = 36", "1,2", ""), "n = 36^1,2"),
+          ("... that start a line for pdfium", power("5", "1,2,3", ""), "5^1,2,3"),
+          ("... with a percent sign", power("12%", "3", ""), "12%^3"),
+          ("... with more after it", power("25", "3", " \\(7\\)"), "25^3 (7)"),
+          ("... twice in a cell", power("5.1", "1,2", " to 7.2") + power("", "3,4", " in all"), "5.1^1,2 to 7.2^3,4 in all"),
+          ("a year with a citation", power("Oakley 2011", "134", ""), "Oakley 2011^134"),
+          ("a power of ten", power("6 x 10", "5", ""), "6 x 10^5"),
+          ("a list of citations after a 10 is no exponent", power("two of 10", "12,13", ""), "two of 1012,13"),
+          ("a raised number after a word", power("Elm", "2", ""), "Elm2"),
+          ("a raised letter", power("7.1", "a", ""), "7.1a"),
+          ("a small number on the line", [("4", 0, 10), ("1", 0, 6)], "41"),
+          ("a large one over it", [("4", 0, 10), ("1", 4, 10)], "41"),
+          ("a lowered one", [("4", 0, 10), ("1", -3, 6)], "41")]     # at most 15: "Ward Z" stands below them
+with tempfile.TemporaryDirectory() as tmp:
+    _pdf = Path(tmp) / "raised.pdf"
+    make_layout_pdf(_pdf, [[("text", 72, 760, 10, "We counted them all. Table 1 lists the halls of the town and their seeds."),
+                            ("text", 72, 720, 10, "Table 1. Seeds of each hall"), ("rect", 72, 710, 400, 0),
+                            ("text", 72, 694, 10, "Hall"), ("text", 250, 694, 10, "Seeds"), ("text", 400, 694, 10, "Trees"),
+                            ("rect", 72, 688, 400, 0), ("rect", 72, 396, 400, 0), ("text", 72, 404, 10, "Ward Z"), ("text", 250, 404, 10, "3"), set_as(400, 404, [("7", 4, 6)])]
+                           + [piece for k, (_, pieces, _) in enumerate(_cells)
+                              for piece in (("text", 72, 668 - 16 * k, 10, f"Ward {'ABCDEFGHIJKLMNOP'[k]}"),
+                                            set_as(250, 668 - 16 * k, pieces), ("text", 400, 668 - 16 * k, 10, f"{k + 20}.5"))],
+                           [set_as(72, 700, power("The hall had 45", "1", " lamps in all.")),
+                            ("text", 72, 688, 10, "We report each of them in turn in the sections below here.")]])
+    _tables = []
+    _pages = [u["sentence"] for u in extract_sentences(_pdf, tables=_tables) if u["part"] != "tables_figures"]
+    _got = {c["row_label"]: c["text"] for t in _tables for c in t["cells"] if c["col"] == 2}
+    for k, (_name, _, _want) in enumerate(_cells):
+        check(f"PDF cell: {_name}", _got.get(f"Ward {'ABCDEFGHIJKLMNOP'[k]}") == _want, _got)
+    check("... not when it stands in the next column", [c["text"] for t in _tables for c in t["cells"] if c["row_label"] == "Ward Z" and c["col"] > 1]
+          == ["3", "7"], _tables)
+    # a table set sideways, and a small number in the next column that stands higher
+    _turned = [("raw", f"BT 0 1 -1 0 {x} {y} Tm " + " ".join(f"/F1 {size} Tf {rise} Ts ({text}) Tj" for text, rise, size in pieces) + " 0 Ts ET")
+               for k, row in enumerate([("Hall", [("Seeds", 0, 10)], [("Trees", 0, 10)]), ("Elm", power("4", "1", ""), [("20", 0, 10)]),
+                                        ("Oak", power("5.1", "1,2,3,4,5,6,7,8", ": tall"), [("21", 0, 10)]), ("Ash", [("31", 0, 10)], [("7", 4, 6)]),
+                                        ("Fir", power("6 x 10", "5", ""), [("22", 0, 10)])])
+               for x, y, pieces in ((140 + 16 * k, 60, [(row[0], 0, 10)]), (140 + 16 * k, 200, row[1]), (140 + 16 * k, 340, row[2]))]
+    make_layout_pdf(_pdf, [page1, [("raw", "BT /F1 10 Tf 0 1 -1 0 110 60 Tm (Table 1. Seeds of each hall) Tj ET"),
+                            ("rect", 120, 60, 0, 400), ("rect", 146, 60, 0, 400), ("rect", 212, 60, 0, 400)] + _turned])
+    _tables = []
+    extract_sentences(_pdf, tables=_tables)
+    _got = [c["text"] for t in _tables for c in t["cells"] if c["role"] == "body"]
+    check("... also in a table that is set sideways", _got == ["Elm", "4^1", "20", "Oak", "5.1^1,2,3,4,5,6,7,8: tall", "21", "Ash", "31", "7", "Fir", "6 x 10^5", "22"],
+          _tables)
+    check("... and in the running text it is a plain number", "The hall had 451 lamps in all." in _pages, _pages)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

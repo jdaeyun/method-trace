@@ -278,10 +278,12 @@ def _tagged_texts(lines, table, mcid_of):
     angle = angles.most_common(1)[0][0] if angles else 0
     for ln in lines:
         parts, last = {}, None
-        for ch in ln.chars:
-            n = owner.get(mcid_of[ch[5]]) if 0 <= ch[5] < len(mcid_of) else None
+        cells = [owner.get(mcid_of[ch[5]]) if 0 <= ch[5] < len(mcid_of) else None for ch in ln.chars]
+        for k, (ch, n) in enumerate(zip(ln.chars, cells)):
             if n is None and (ch[0].isspace() or ch[0] == "^"):
-                n = last    # a space without a tag, between two words of a cell, or the mark of a power
+                # a space without a tag, between two words of a cell, or the mark of a raised number (at the
+                # start of a line with the number)
+                n = last if k or ch[0] != "^" else next(iter(cells[1:]), None)
             last = n if n is not None else last
             if n is not None:
                 parts.setdefault(n, []).append(ch[0])
@@ -291,7 +293,9 @@ def _tagged_texts(lines, table, mcid_of):
                     extent[n] = (min(a, x0), max(b, x1))
         for n, chars in parts.items():
             piece = "".join(chars).strip()
-            if piece:
+            if piece[:1] == "^" and texts.get(n):
+                texts[n][-1] += piece
+            elif piece:
                 texts.setdefault(n, []).append(piece)
     return texts, extent
 

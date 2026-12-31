@@ -650,7 +650,8 @@ of the text and tables.
     One line is enough where two headings above all numbers of the column
     leave the same gap: a last column with a number in a line or two.
     `join_raised`: before all this, a raised or lowered sign of at most
-    `RAISED_LETTERS` (3) letters that pdfium gives as a piece of its own
+    `RAISED_LETTERS` (3) letters, or one of any length that starts with a "^" (pdf_lines `with_raised_numbers`),
+    that pdfium gives as a piece of its own
     is joined to the word it touches ("R" and "2": "R2"); its baseline
     is 0.2 to 0.7 heights off the word's. As a line of its own it was
     read before the word ("2 R").
@@ -769,7 +770,9 @@ of the text and tables.
   references) and not_parts, window (4 words), decimal_comma (false; without it,
   "1,234" is 1234); a power of ten belongs to the number before it
   (`POWER`: "1.2 × 10^-5", "10^3"; "10^3-4" is a range, 10^3 to 10^4,
-  but "10^3-1" is the value 10^3 alone);
+  but "10^3-1" is the value 10^3 alone); a footnote number after a
+  number (`NOTE_MARK`: "0.47^2 (0.30-0.61)") is no part of it, and what
+  follows (a "%", an interval, a range) is read as without it;
   matcher.load_profile checks them (`check_values`). batch writes
   values.csv (VALUE_COLUMNS) when the profile has values; run.run
   takes `values=[]` (and then reads tables too); run.py --values.

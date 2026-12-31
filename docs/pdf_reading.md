@@ -74,6 +74,9 @@ finds the exponent by its place, higher than the 10 and smaller. The same
 holds for XML. An exponent that the PDF itself has on the line in full
 size ("10-7") stays as it is.
 
+In the cells of tables, a raised number after any other number has the mark too: a 4 with footnote 1 is "4^1"
+([tables.md](tables.md)).
+
 Other raised digits in a PDF (superscripts) are plain digits in pdfium's
 text, so "I²" reads "I2" and a citation "statistic ³²" reads
 "statistic 32". With `pdf_reading: {superscripts: true}` the tool

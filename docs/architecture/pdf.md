@@ -1120,9 +1120,15 @@ about as many papers better as worse).
   alone counts after a "×". Raised digits before a raised comma, semicolon, bracket
   or further number are citations. Where pdfium starts a new line at the
   exponent, it goes back to the line of its 10 (`join_powers`). The
-  cells of a tagged table take the "^", which has no tag, from the character before.
+  cells of a tagged table take the "^", which has no tag, from the character before (at the start of a line: from the one after).
   Raised characters of their own ("10⁻⁵", up to three digits, not "10¹,²") get the same form in
   sentences `plain_letters`, for PDF and XML.
+- Raised numbers in table cells (pdf_lines `with_raised_numbers`, called by `table_cells` and for tagged tables): the same
+  distances (`POWER_RAISE`, `SUP_HEIGHT`) after any digit or "%": "4^1", "12%^3", "2011^134", also where pdfium starts a
+  line at the raised number. Not after a 10, which `with_powers` has judged. The lines of the running text do not change.
+  The "^" has no size and does not count for the bottom and top of a piece (`Line.fragments`), so columns and rows are
+  found as without it. (Setting the raised characters down to the line of the number was tried: tables whose cells are set in the
+  middle of their rows came out worse.)
 - Superscripts (`pdf_reading.superscripts`, pdf_lines
   `superscript_text`): a digit whose loose box
   starts >= 0.25 x the line's median letter height above the

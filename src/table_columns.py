@@ -78,7 +78,7 @@ VALUE_FIRST = re.compile(r"\W?\s?\d")
 # line ("61.50 (52.10," / "70.90)").
 _NUMBER = r"[<>\u2264\u2265=]?\s?[-\u2013\u2212+]?\s?(?:\d+(?:,\d{3})*(?:[.\u00b7]\d+)?|[.\u00b7]\d+)\s?%?"
 _DECIMAL = r"[<>\u2264\u2265]?[-\u2013\u2212+]?\d*[.\u00b7]\d+"
-_MARKS = r"\s?[*\u2020\u2021\u00a7#a-e]{0,4}"
+_MARKS = r"(?:\^\d{1,3}(?:,\d{1,3})*)?\s?[*\u2020\u2021\u00a7#a-e]{0,4}"
 _TO = r"\s?(?:[,;:\u2013\u2212~-]|to)\s?"
 _IN_BRACKETS = rf"[(\[]\s?(?:95\s?%\s?CI[:,]?\s?)?(?:{_NUMBER}{_TO})?(?:\u00b1\s?)?{_NUMBER}\s?[)\]]"
 WHOLE_VALUE = re.compile(rf"(?:^|\s){_NUMBER}{_MARKS}\s?(?:\u00b1\s?{_NUMBER}(?:\s?{_IN_BRACKETS})?|{_IN_BRACKETS}){_MARKS}$")
@@ -127,7 +127,7 @@ def join_raised(pieces, size):
     be read as a line of its own, before the word."""
     out, joined = [dict(p) for p in pieces], set()
     for p in out:
-        if len(p["text"].strip()) > RAISED_LETTERS:
+        if len(p["text"].strip()) > RAISED_LETTERS and p["text"][0] != "^":     # "^1,2,3" (pdf_lines.with_raised_numbers)
             continue
         for q in out:
             if (id(q) not in joined and q is not p and -INDENT * size <= p["left"] - q["right"] <= 0.15 * size

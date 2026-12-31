@@ -81,6 +81,8 @@ scripts in [development.md](development.md)).
   ("10^5.7 ± 0.1"), not "1st". A sign may be raised alone ("10<sup>-</sup>5"). A
   citation (`<xref>`) and a list of numbers ("3,4") are not exponents. In
   TeX the "^" after a 10 stays (`TEX_POWER`), all others are taken out.
+  In the cells of tables, a `<sup>` that starts with a digit gets a "^" right after any other number too ("4^1",
+  "0.36%^1,2"; `text_of` with `cell`), as in a PDF; not a link to the reference list, which has its brackets.
   Other raised and lowered text is written as it is ("m2", "CO2").
 - A paper without an "Introduction" heading: as in the PDF reader
   (`pdf_front.mark_unheaded_introduction`).

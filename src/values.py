@@ -128,6 +128,8 @@ MILLIONS = r"[1-9]\d{0,2}(?:,\d{3}){2,}(?!\d)"
 # between it and the number before it ("1.2 \u00d7 10^-5", "5x10^6")
 POWER = r"10\^[-+]?\d{1,3}(?:\.\d+)?"
 BEFORE_POWER = rf"\s?[{TIMES}]\s?"
+# a footnote or citation number after a number in a cell ("0.47^2", "12%^1,2")
+NOTE_MARK = r"\^\d{1,3}(?:,\d{1,3})*(?![\w.])"
 # the second of two exponents: "10^3-4" is from 10^3 to 10^4
 NEXT_EXPONENT = re.compile(rf"[-{MINUS}{DASHES}](\d{{1,2}})(?![\w.,^]|\s?[{TIMES}%])")
 
@@ -139,7 +141,7 @@ def number_regex(decimal_comma=False):
     decimal_comma only "1,234,567"). A power of ten after it is part of it."""
     dec = r"(?!·10\^)(?:[.·]" + (r"|," if decimal_comma else "") + r")\d+"      # "3·10^2" is 300
     whole = rf"(?:{MILLIONS if decimal_comma else THOUSANDS}|\d+)"
-    return rf"(?<![\w.])[-{MINUS}{DASHES}]?(?:{POWER}|{whole}(?:{dec})?(?:{BEFORE_POWER}{POWER})?)(?![\w])"
+    return rf"(?<![\w.^])[-{MINUS}{DASHES}]?(?:{POWER}|{whole}(?:{dec})?(?:{BEFORE_POWER}{POWER})?)(?![\w])"
 
 
 def to_float(text, decimal_comma=False):
@@ -183,7 +185,7 @@ class ValueReader:
         self.decimal_comma = bool(entry.get("decimal_comma", False))
         num = number_regex(self.decimal_comma)
         self.num = re.compile(num)
-        pct = r"\s?%?"
+        pct = rf"(?:{NOTE_MARK})?\s?%?(?:{NOTE_MARK})?"
         sep = rf"\s*(?:to|[-{DASHES},;])\s*"
         label = (r"(?:\d{2}(?:[.·]\d)?\s?%\s*)?(?:CI|CrI|UI|PI|confidence\s+intervals?|"
                  r"credible\s+intervals?|uncertainty\s+intervals?|prediction\s+intervals?)?"
@@ -200,7 +202,7 @@ class ValueReader:
             rf"{pct}\s*(?:to|[{DASHES}]|(?<!\s)-(?!\s))\s*(?P<hi>{num}){pct}", re.IGNORECASE)
         # "between 81% and 88%"
         self.between = re.compile(rf"{pct}\s+and\s+(?P<hi>{num}){pct}", re.IGNORECASE)
-        self.unit = re.compile(r"\s?%")
+        self.unit = re.compile(rf"(?:{NOTE_MARK})?\s?%")
 
     def number(self, text):
         return to_float(text, self.decimal_comma)

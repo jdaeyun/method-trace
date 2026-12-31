@@ -101,11 +101,12 @@ def read_paper(path, tables=None, table_text="rows", pdf_reading=None, quality=N
     quality: a dict that gets a PDF's text checks and the errors in
     reading tables (pdf_text.extract_sentences; for XML only the latter).
     boxes: a dict that gets where a PDF's tables, figures and formulas stand on their
-    pages (extract_sentences; for XML it stays empty)."""
+    pages, and its raised and lowered letters (extract_sentences); for XML the
+    article (extract_sentences_xml)."""
     if table_text not in TABLE_TEXT:
         raise ValueError(f"table_text must be one of {', '.join(TABLE_TEXT)}, not {table_text!r}")
     if Path(path).suffix.lower() in XML_SUFFIXES:
-        return extract_sentences_xml(path, tables=tables, table_text=table_text, quality=quality)
+        return extract_sentences_xml(path, tables=tables, table_text=table_text, quality=quality, boxes=boxes)
     # pypdfium2 is needed only for PDFs: XML runs work without it
     if __package__:
         from .pdf_text import extract_sentences

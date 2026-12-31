@@ -77,7 +77,8 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
     its rows and its table): (its box, that of its caption)}, None for one
     that was not found; and the formulas on lines of their own under
     "equations" (pdf_layout.equations), or the error in finding them under
-    "equation_error".
+    "equation_error"; and the letters of each page under "letters"
+    (letter_marks.page_letters), or the error under "letter_error".
 
     The PDF is opened once (pdf_doc.PdfDoc): the layout, outline, links
     and text checks share its pages and lines."""

@@ -11,22 +11,24 @@ references and footnotes are smaller).
 import re
 
 if __package__:
+    from .letter_marks import page_letters
     from .pdf_boxes import on_page, page_size
     from .pdf_captions import legend_open, legend_rest
     from .pdf_doc import opened
     from .pdf_equations import find_equations
     from .pdf_lines import (
         beside, body_font, body_size, char_origin, drop_line_numbers, is_prose, join_lines, line_room,
-        line_style, PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
+        line_style, PROSE_LENGTH, PROSE_SIZE, raised_number, SIDEWAYS, space_above, superscript_text, upright)
     from .pdf_tables import captions_below, find_floats, GOES_ON, is_grid
 else:
+    from letter_marks import page_letters
     from pdf_boxes import on_page, page_size
     from pdf_captions import legend_open, legend_rest
     from pdf_doc import opened
     from pdf_equations import find_equations
     from pdf_lines import (
         beside, body_font, body_size, char_origin, drop_line_numbers, is_prose, join_lines, line_room,
-        line_style, PROSE_LENGTH, PROSE_SIZE, SIDEWAYS, space_above, superscript_text, upright)
+        line_style, PROSE_LENGTH, PROSE_SIZE, raised_number, SIDEWAYS, space_above, superscript_text, upright)
     from pdf_tables import captions_below, find_floats, GOES_ON, is_grid
 
 
@@ -314,7 +316,9 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
     same: a page whose tables cannot be looked for keeps their text in the
     running text. boxes: a dict that gets the size of each page (page_size)
     under "pages" and the formulas (equations) under "equations", or the error
-    in finding them under "equation_error"; the floats then have the place of
+    in finding them under "equation_error"; the letters of the running text of
+    each page (letter_marks.page_letters) under "letters", or the error in
+    reading how they stand under "letter_error"; the floats then have the place of
     each (pdf_tables.FloatFinder.find_boxes) under bbox and caption_bbox."""
     with opened(path) as doc:
         pages = [doc.page(n) for n in range(len(doc))]
@@ -361,6 +365,11 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             running.append(kept)
             if reading_order or right_first(kept):
                 kept = xy_order(kept)
+            if boxes is not None and "letter_error" not in boxes:
+                try:
+                    boxes.setdefault("letters", []).append(page_letters(doc.textpage(n - 1), kept))
+                except Exception as e:                   # noqa: BLE001
+                    boxes["letter_error"] = e
             text_end = next((ln.text for ln in reversed(kept) if not repeated(ln.text)), text_end)
             texts.append("\n".join(superscript_text(ln) if superscripts else ln.text for ln in kept))
             page_styles = [dict(line_style(ln, body, font), run_in=ln.run_in_head,
@@ -371,6 +380,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
                 st["room"], st["lead"], st["firm"] = room, lead, firm
             for before, ln, st in zip(kept, kept[1:], page_styles[1:]):
                 st["beside"], st["above"] = beside(before, ln), space_above(before, ln)
+                if raised_number(before, ln):
+                    st["beside"], st["raised_number"] = 0, True
             styles.append(page_styles)
             named = caption_of(found, taken, lines, repeated) if begun else None
             if named:   # the caption stands under the last part

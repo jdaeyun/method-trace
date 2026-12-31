@@ -35,6 +35,13 @@ versions.
 - `methodtrace parse`: the JSON of a PDF lists where formulas on lines of their own stand (`equations`: page, box,
   number, the sentence before, the sentences that name it), for a person or a program that looks at the page. What a formula
   says is still not read ([parsed_papers.md](docs/parsed_papers.md#where-formulas-stand)). `--parts` knows `equations`.
+- `methodtrace parse`: in the JSON a sentence with raised or lowered letters has a second form with marks, `marked`:
+  "CO_2", "w_{ij}", "R^2", and "^{12}" for a raised citation, in PDF and XML papers. `text` stays as it was
+  ([parsed_papers.md](docs/parsed_papers.md#raised-and-lowered-letters)).
+- A raised number that stands on its own after a lowered or italic letter ("I" and "2" of "I2 = 0%") is no longer taken for a
+  page number and left out of the text of a PDF.
+- A raised citation after a closing quotation mark or a percent sign ends a sentence too: "... in the dark.’14 Some ...",
+  "... was 77%.3 Some ...".
 - "Eq.", "Eqs." and "Eqn." do not end a sentence, in PDF and XML text: "given in Eq. (5)" is one sentence.
 
 ## 0.7.0 - 2026-12-30

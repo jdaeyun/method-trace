@@ -20,7 +20,7 @@ JSON, one file per paper (docs/parsed_papers.md describes each field):
      "pages": [{"page": 1, "width": 595.3, "height": 841.9}],
      "sections": [{"part": "methods", "heading": "2.1 Interviews",
                    "sentences": [{"id": "s41", "page": 3,
-                                  "text": "Two authors coded the interviews."}]}],
+                                  "text": "We used R2.", "marked": "We used R^2."}]}],
      "tables": [{"id": "t1", "label": "Table 1", "page": 4,
                  "bbox": [56.7, 98.2, 290.4, 310.0],
                  "caption_bbox": [56.7, 80.1, 201.5, 90.3], "caption": "...",
@@ -56,6 +56,7 @@ from pathlib import Path
 if __package__:                 # installed (pipx / pip): methodtrace.parse
     from .batch import check_jobs, find_papers, in_parallel, paper_ids, quality, reading_error
     from .errors import MethodTraceError, reported
+    from .letter_marks import mark, xml_letters
     from .pdf_equations import link
     from .run import XML_SUFFIXES, read_paper, table_csv_rows
     from .version import __version__
@@ -64,6 +65,7 @@ else:                           # run as a script: python src/parse.py
     from batch import (check_jobs, find_papers, in_parallel, paper_ids,  # noqa: E402
                        quality, reading_error)
     from errors import MethodTraceError, reported  # noqa: E402
+    from letter_marks import mark, xml_letters  # noqa: E402
     from pdf_equations import link  # noqa: E402
     from run import XML_SUFFIXES, read_paper, table_csv_rows  # noqa: E402
     from version import __version__  # noqa: E402
@@ -151,6 +153,24 @@ def _floats(records, tables, boxes=None):
             [dict(id=f"f{k}", **f) for k, f in enumerate(figures, 1)])
 
 
+def mark_letters(sections, boxes):
+    """Give each sentence with raised or lowered letters its text with marks,
+    "marked" (letter_marks). boxes: what the reader has noted
+    (run.read_paper); an error in marking them goes there too (letter_error)."""
+    if "letter_error" in boxes:
+        return
+    sentences = [x for s in sections for x in s["sentences"]]
+    try:
+        pages = [xml_letters(boxes["article"])] if "article" in boxes else boxes.get("letters", [])
+        marks = mark([(x["page"], x["text"]) for x in sentences], pages) if pages else []
+    except Exception as e:                       # noqa: BLE001
+        boxes["letter_error"] = e
+        return
+    for x, marked in zip(sentences, marks):
+        if marked:
+            x["marked"] = marked
+
+
 def _equations(found, sections):
     """The formulas of a PDF (pdf_layout.equations) with the ids of the
     sentences that they belong to."""
@@ -162,8 +182,8 @@ def _equations(found, sections):
 def parse_paper(path, parts=None, paper_id=None, places=True):
     """The paper as a dict (the JSON at the top of this file). parts: the
     names of PARTS to keep, None for all; the ids do not depend on it.
-    places: look for where the tables, figures and formulas of a PDF stand. A
-    file that cannot be read raises the reader's error, one without any
+    places: look for where the tables, figures and formulas of a PDF stand,
+    and mark raised and lowered letters. A file that cannot be read raises the reader's error, one without any
     text a MethodTraceError."""
     path = Path(path)
     keep = set(parts or PARTS)
@@ -183,16 +203,19 @@ def parse_paper(path, parts=None, paper_id=None, places=True):
          references if x["part"] == "references" else text).append(x)
     all_tables, figures = _floats(floats, tables, boxes.get("floats"))
     sections = _sections(text)
+    mark_letters(sections, boxes)
     notes = [x for x in reading["reading_notes"].split("; ") if x]
     if "equation_error" in boxes:
         notes.append(f"the formulas could not be looked for ({type(boxes['equation_error']).__name__})")
+    if "letter_error" in boxes:
+        notes.append(f"raised and lowered letters could not be marked ({type(boxes['letter_error']).__name__})")
     return dict(
         format="methodtrace-paper", schema_version=1, paper_id=paper_id or path.stem,
         file_sha256=file_sha256(path), tool_version=__version__,
         input_type="pdf" if is_pdf else "xml",
         methods_found=any(x["part"] == "methods" for x in records),
         parts=[p for p in PARTS if p in keep] if parts else "all",
-        reading=dict(status="note" if "equation_error" in boxes else reading["reading"] or "not checked", notes=notes),
+        reading=dict(status="note" if {"equation_error", "letter_error"} & boxes.keys() else reading["reading"] or "not checked", notes=notes),
         pages=boxes.get("pages", []),
         sections=[s for s in sections if s["part"] in keep],
         tables=all_tables if "tables" in keep else [],

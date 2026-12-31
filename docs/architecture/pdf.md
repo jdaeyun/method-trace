@@ -724,6 +724,27 @@ tables, figures and notes in the margin) and leaves running headers out.
 column; else, at the top of a column, those of the lines before it, first without other formulas, then
 with them. `cited_numbers` reads "Eq. (3)", "Equations 1 and 2" and "Eqs. (3)-(5)" in the sentences.
 
+### Raised and lowered letters (`src/letter_marks.py`)
+
+Also only with `boxes`. The text of the sentences does not change, since the rules look for "CO2". The
+letters of the paper are collected a second time, each with how it stands, and the sentences are looked for
+among them.
+
+- `page_letters`: a letter of a PDF is raised or lowered when it is smaller than its line's
+  letters (`SMALL`) and its baseline (`char_origin`) is higher or lower than that of the five letters of the line before it
+  (`UP`, `DOWN`). Not of the whole line: one of pdfium's lines can hold two lines of the page. Letters hardly smaller,
+  and signs, whose boxes may have any height, need a larger distance (`MORE_UP`, `MORE_DOWN`). A letter that touches
+  a raised one and stands as high as it is raised too. A short line in smaller letters is compared with the line beside
+  it, since pdfium starts a new line at some of them.
+- `xml_letters`: `<sup>`, `<sub>`, the scripts of MathML, and `^` and `_` in TeX. Citations are not marked.
+- `mark`: a sentence is looked for by its letters and digits, on its page and the next, after the sentence before; when a note or
+  the end of a page stands in it, in pieces of 12 letters or more. Signs between the letters are compared one by one.
+
+An error is told in the notes on the reading.
+
+`raised_number` (pdf_lines) is not only for `parse`: pdfium gives a raised number after a lowered letter as a line of its own, which
+looks like a page number. When it stands right at the end of the line before, in smaller digits, it is joined to it.
+
 ## Headings by font and the outline
 
 - Headings by font (pdf_lines `line_style`): each line's font

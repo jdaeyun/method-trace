@@ -846,7 +846,7 @@ def parse_xml(source):
     return ET.fromstring(data)
 
 
-def extract_sentences_xml(path, tables=None, table_text="rows", quality=None):
+def extract_sentences_xml(path, tables=None, table_text="rows", quality=None, boxes=None):
     """Return a list of dicts: page, part, section, sentence, is_heading.
     Parts are as in pdf_text, plus "title" for the article title. Headings
     inside the abstract ("Methods" in a structured abstract) do not change
@@ -856,7 +856,7 @@ def extract_sentences_xml(path, tables=None, table_text="rows", quality=None):
     " | ") or "cells" (table_grid.cell_units: "row label | column
     heading: cell"). quality: a dict that gets the errors in making the
     cells of tables under "table_errors", if any; without it they give a
-    warning."""
+    warning. boxes: a dict that gets the root element under "article"."""
     root = parse_xml(path)
     if local(root.tag) != "article":
         # NCBI efetch wraps articles: <pmc-articleset><article>...
@@ -864,6 +864,8 @@ def extract_sentences_xml(path, tables=None, table_text="rows", quality=None):
         root = article if article is not None else root
     reader = XmlReader(root, tables, table_text)
     rows = reader.read()
+    if boxes is not None:
+        boxes["article"] = root
     if reader.errors:
         report_table_errors(reader.errors, path, quality)
     mark_unheaded_introduction(rows)    # as in the PDF reader

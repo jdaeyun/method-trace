@@ -62,7 +62,7 @@ def heading_part(line):
 # Superscript digits (pdf_reading.superscripts) may also be groups with a
 # space between ("appendix 1).\u00b2\u2074 \u00b2\u2075 The ...")
 SUP = r"[\u00b9\u00b2\u00b3\u2070\u2074-\u2079]"
-SUPERSCRIPT = (r"(?:(?<=[A-Za-z)][.!?])(?:\d{1,3}(?:[,–-]\d{1,3})*"
+SUPERSCRIPT = (r"(?:(?:(?<=[A-Za-z)%][.!?])|(?<=[.!?][\"'’”]))(?:\d{1,3}(?:[,–-]\d{1,3})*"
                r"|" + SUP + r"{1,3}(?:(?:[,–-]|\s)" + SUP + r"{1,3})*"
                r"|\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]))?")
 

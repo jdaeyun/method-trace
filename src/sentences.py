@@ -233,7 +233,9 @@ def plain_letters(text):
     ("10\u207b\u2075") as "10^-5" (used for PDF and XML text)."""
     if text.isascii():
         return text
-    text = unicodedata.normalize("NFC", text).translate(GREEK)
+    text = unicodedata.normalize("NFC", text)
+    if "\u2206" in text or "\u00b5" in text:
+        text = text.translate(GREEK)
     text = STYLED.sub(lambda m: unicodedata.normalize("NFKC", m.group()), text)
     if "10" in text:
         text = RAISED_POWER.sub(lambda m: f"{m[1]}^{exponent_sign(m[2])}{m[3].translate(RAISED)}", text)

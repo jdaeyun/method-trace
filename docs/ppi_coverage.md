@@ -10,8 +10,8 @@ a reference value.
 
 **These numbers are optimistic.** The sample is the development sample
 of the transparency profile: its rules were written and revised on these
-same papers, so the tool agrees with the reference better here than it
-will on new papers. A tool that agrees less gives a smaller lambda (the weight PPI++
+same papers, and much of the PDF reading was improved on them, so the
+tool agrees with the reference better here than it will on new papers. A tool that agrees less gives a smaller lambda (the weight PPI++
 gives the tool's values: the `lambda` column of `rates_ppi.csv`) and a
 width ratio nearer 1 (never above it in expectation); the coverage of
 the interval does not rest on the tool being good. Results on new
@@ -29,7 +29,7 @@ papers (a blind sample) are not yet available.
   definitions differ from ours in places (for example a "no funding"
   statement), which lowers the tool's agreement but not the validity of
   the coverage check: the truth is simply the label.
-- Tool: MethodTrace 0.2.1 (transparency profile 0.2.0), run on the
+- Tool: MethodTrace 0.8.0 (transparency profile 0.3.0), run on the
   JATS XML and, separately, on the PDF of each paper. The PPI++ intervals are
   those of `src/ppi.py` with its small-sample term 2/n^2 (0.3.0; see
   below); the sample alone has the Wilson interval, which one would use
@@ -61,10 +61,10 @@ papers (a blind sample) are not yet available.
 | coi | 100 | 0.932 | 0.937 | 0.954 / 0.101 | 0.971 / 0.072 | +0.004 | 0.71 |
 | coi | 200 | 0.932 | 0.937 | 0.956 / 0.071 | 0.978 / 0.043 | +0.002 | 0.60 |
 | coi | 300 | 0.932 | 0.937 | 0.946 / 0.057 | 0.965 / 0.032 | +0.002 | 0.56 |
-| fund | 50 | 0.547 | 0.532 | 0.952 / 0.264 | 0.992 / 0.170 | +0.001 | 0.64 |
-| fund | 100 | 0.547 | 0.532 | 0.950 / 0.191 | 0.979 / 0.107 | +0.000 | 0.56 |
-| fund | 200 | 0.547 | 0.532 | 0.952 / 0.136 | 0.963 / 0.071 | +0.000 | 0.52 |
-| fund | 300 | 0.547 | 0.532 | 0.948 / 0.112 | 0.959 / 0.057 | -0.000 | 0.51 |
+| fund | 50 | 0.547 | 0.529 | 0.952 / 0.264 | 0.994 / 0.169 | +0.001 | 0.64 |
+| fund | 100 | 0.547 | 0.529 | 0.950 / 0.191 | 0.980 / 0.107 | +0.000 | 0.56 |
+| fund | 200 | 0.547 | 0.529 | 0.952 / 0.136 | 0.961 / 0.071 | +0.000 | 0.52 |
+| fund | 300 | 0.547 | 0.529 | 0.948 / 0.112 | 0.959 / 0.056 | +0.000 | 0.51 |
 | reg | 50 | 0.054 | 0.068 | 0.946 / 0.133 | 1.000 / 0.108 | -0.009 | 0.81 |
 | reg | 100 | 0.054 | 0.068 | 0.929 / 0.092 | 0.978 / 0.072 | -0.005 | 0.79 |
 | reg | 200 | 0.054 | 0.068 | 0.956 / 0.064 | 0.970 / 0.045 | -0.003 | 0.70 |
@@ -90,10 +90,10 @@ papers (a blind sample) are not yet available.
 | coi | 50 | 0.932 | 0.937 | 0.949 / 0.144 | 0.969 / 0.120 | +0.009 | 0.84 |
 | coi | 100 | 0.932 | 0.937 | 0.971 / 0.101 | 0.985 / 0.077 | +0.005 | 0.77 |
 | coi | 200 | 0.932 | 0.937 | 0.974 / 0.071 | 0.991 / 0.051 | +0.003 | 0.72 |
-| fund | 25 | 0.547 | 0.532 | 0.961 / 0.357 | 0.994 / 0.292 | +0.004 | 0.82 |
-| fund | 50 | 0.547 | 0.532 | 0.950 / 0.264 | 0.994 / 0.179 | +0.001 | 0.68 |
-| fund | 100 | 0.547 | 0.532 | 0.961 / 0.191 | 0.995 / 0.121 | +0.001 | 0.64 |
-| fund | 200 | 0.547 | 0.532 | 0.976 / 0.136 | 0.998 / 0.090 | +0.000 | 0.66 |
+| fund | 25 | 0.547 | 0.529 | 0.961 / 0.357 | 0.996 / 0.290 | +0.004 | 0.81 |
+| fund | 50 | 0.547 | 0.529 | 0.950 / 0.264 | 0.994 / 0.178 | +0.001 | 0.68 |
+| fund | 100 | 0.547 | 0.529 | 0.961 / 0.191 | 0.995 / 0.121 | +0.001 | 0.63 |
+| fund | 200 | 0.547 | 0.529 | 0.976 / 0.136 | 0.997 / 0.090 | +0.000 | 0.66 |
 | reg | 25 | 0.054 | 0.068 | 0.964 / 0.195 | 1.000 / 0.159 | -0.015 | 0.81 |
 | reg | 50 | 0.054 | 0.068 | 0.956 / 0.133 | 1.000 / 0.109 | -0.008 | 0.82 |
 | reg | 100 | 0.054 | 0.068 | 0.947 / 0.092 | 0.983 / 0.076 | -0.005 | 0.83 |
@@ -130,20 +130,20 @@ items, positive for near-universal ones (coi), near 0 for a rate near
 
 | item | n | true rate | tool rate | sample alone: coverage / width | PPI++: coverage / width | PPI++ bias | width ratio |
 |---|---|---|---|---|---|---|---|
-| coi | 50 | 0.934 | 0.928 | 0.961 / 0.142 | 0.966 / 0.123 | +0.008 | 0.86 |
-| coi | 100 | 0.934 | 0.928 | 0.972 / 0.099 | 0.973 / 0.083 | +0.005 | 0.85 |
-| fund | 50 | 0.565 | 0.517 | 0.962 / 0.263 | 0.987 / 0.192 | -0.001 | 0.73 |
-| fund | 100 | 0.565 | 0.517 | 0.967 / 0.190 | 0.989 / 0.131 | +0.001 | 0.69 |
-| reg | 50 | 0.053 | 0.068 | 0.962 / 0.132 | 1.000 / 0.109 | -0.009 | 0.83 |
-| reg | 100 | 0.053 | 0.068 | 0.971 / 0.090 | 0.978 / 0.076 | -0.006 | 0.84 |
-| data | 50 | 0.128 | 0.149 | 0.981 / 0.183 | 0.981 / 0.162 | -0.008 | 0.88 |
-| data | 100 | 0.128 | 0.149 | 0.968 / 0.130 | 0.980 / 0.104 | -0.005 | 0.81 |
-| code | 50 | 0.036 | 0.032 | 0.971 / 0.116 | 1.000 / 0.090 | -0.008 | 0.77 |
-| code | 100 | 0.036 | 0.032 | 0.978 / 0.078 | 0.979 / 0.064 | -0.005 | 0.83 |
-| reporting | 50 | 0.061 | 0.068 | 0.964 / 0.140 | 0.965 / 0.113 | -0.008 | 0.81 |
-| reporting | 100 | 0.061 | 0.068 | 0.958 / 0.097 | 0.990 / 0.073 | -0.005 | 0.76 |
+| coi | 50 | 0.934 | 0.942 | 0.961 / 0.142 | 0.966 / 0.120 | +0.008 | 0.84 |
+| coi | 100 | 0.934 | 0.942 | 0.972 / 0.099 | 0.986 / 0.076 | +0.005 | 0.77 |
+| fund | 50 | 0.565 | 0.537 | 0.962 / 0.263 | 0.995 / 0.176 | +0.000 | 0.67 |
+| fund | 100 | 0.565 | 0.537 | 0.967 / 0.190 | 0.994 / 0.121 | +0.001 | 0.64 |
+| reg | 50 | 0.053 | 0.068 | 0.962 / 0.132 | 1.000 / 0.108 | -0.008 | 0.82 |
+| reg | 100 | 0.053 | 0.068 | 0.971 / 0.090 | 0.978 / 0.075 | -0.005 | 0.83 |
+| data | 50 | 0.128 | 0.159 | 0.981 / 0.183 | 0.978 / 0.162 | -0.008 | 0.89 |
+| data | 100 | 0.128 | 0.159 | 0.968 / 0.130 | 0.982 / 0.105 | -0.005 | 0.81 |
+| code | 50 | 0.036 | 0.033 | 0.971 / 0.116 | 1.000 / 0.088 | -0.008 | 0.76 |
+| code | 100 | 0.036 | 0.033 | 0.978 / 0.078 | 0.979 / 0.063 | -0.005 | 0.81 |
+| reporting | 50 | 0.061 | 0.069 | 0.964 / 0.140 | 0.965 / 0.112 | -0.008 | 0.80 |
+| reporting | 100 | 0.061 | 0.069 | 0.958 / 0.097 | 0.993 / 0.072 | -0.005 | 0.75 |
 
-The tool's own rate of fund on PDFs (0.517) is well below the true rate
+The tool's own rate of fund on PDFs (0.537) is below the true rate
 (0.565): read alone, it would be biased. PPI++ removes that bias.
 
 ## What this shows, and what changed
@@ -173,3 +173,9 @@ The tool's own rate of fund on PDFs (0.517) is well below the true rate
   few papers are judged, so PPI++ looked better than it is: with 25 papers
   the ratio for fund was given as 0.65 instead of 0.82. The PPI++
   intervals are the same as before.
+- Up to 0.7.0 the tables were made with the results of 0.2.1, and so were
+  the comparisons in the points above. On the XML almost nothing is
+  different with 0.8.0 (only fund, by 0.01 at most in the width ratio). On PDFs the tool now agrees
+  better with the reference: its rate of fund was 0.517, and with 100 judged
+  papers the width ratio was 0.85 for coi and 0.69 for fund (now 0.77 and
+  0.64).

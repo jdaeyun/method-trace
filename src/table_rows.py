@@ -1231,6 +1231,9 @@ def bracket_rows(rows, cols, size):
     brackets under each estimate may be rows of their own."""
     out = rows[:1]
     for row in rows[1:]:
+        if sum("(" in p["text"] or "[" in p["text"] for p in row) < 2:
+            out.append(row)         # most rows
+            continue
         above, below = ({}, {})
         for r, cells in ((out[-1], above), (row, below)):
             for c in {_span(p, cols) for p in r}:

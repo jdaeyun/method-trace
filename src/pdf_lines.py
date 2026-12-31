@@ -294,9 +294,8 @@ def join_powers(textpage, lines):
     """The lines (lists of characters) with the powers of ten marked
     (with_powers). Where pdfium starts a new line at the raised exponent,
     the exponent goes back to the line of its 10."""
-    out = []
+    out, end = [], ""       # end: the text of the last line
     for chars in lines:
-        end = "".join(c[0] for c in out[-1]).rstrip() if out else ""
         if ENDS_IN_TEN.search(end):
             n = len(end)
             joined = with_powers(textpage, out[-1][:n] + chars)
@@ -304,8 +303,14 @@ def join_powers(textpage, lines):
                 stop = n + 1 + EXPONENT.match("".join(c[0] for c in joined[n + 1:])).end()
                 out[-1], chars = joined[:stop], joined[stop:]
                 if not "".join(c[0] for c in chars).strip():
+                    end = "".join(c[0] for c in out[-1]).rstrip()
                     continue
-        out.append(with_powers(textpage, chars))
+        text = "".join(c[0] for c in chars)
+        if "10" in text:
+            chars = with_powers(textpage, chars)
+            text = "".join(c[0] for c in chars)
+        out.append(chars)
+        end = text.rstrip()
     return out
 
 
@@ -594,6 +599,7 @@ def split_jumps(textpage, chars):
 
 
 CAPTION_NAME = r"(?:e?Table|TABLE|e?Figure|FIGURE|Fig\.?)\s*(?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z]))"
+CAPTION_STARTS = ("e", "T", "F")        # the first letters of CAPTION_NAME
 TWO_CAPTIONS = re.compile(rf"\s*{CAPTION_NAME}.*?\s(?={CAPTION_NAME}(?:\s*[.:|]|\s+\(?[A-Z]|\s+\(?cont|\s*$))")
 CAPTIONS_APART = 1.5     # ... with a gap this many heights wide before the second
 
@@ -625,6 +631,8 @@ class CaptionsBeside:
 
     def second_caption(self, chars):
         """The place of the second caption of a line, or None."""
+        if next((c[0][:1] for c in chars if not c[0].isspace()), "") not in CAPTION_STARTS:
+            return None         # most lines
         text = "".join(c[0] for c in chars)
         found = TWO_CAPTIONS.match(text)
         if not found or len(text) != len(chars):

@@ -5,7 +5,26 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
-## Unreleased
+## 0.8.0 - 2026-12-31
+
+The largest changes since 0.7.0, with what to change in your own work:
+
+- Powers of ten are written with "^": "5 × 10^5", not "5 × 105". So the text of sentences, `tables.csv` and `values.csv`
+  can differ from 0.7.0. Read the papers of one study with one version.
+- `tables.csv` and `values.csv` have a new column, `table_level`, after `table_check`: which tables to compare with the
+  PDF first. The JSON of `export` has it as `level` and has `schema_version` 5. Scripts that read these need a look.
+- The increment sign and the micro sign are the Greek letters Δ and μ, in the text of PDF and XML papers and in the tables.
+- `methodtrace parse` says where formulas stand in a PDF, marks raised and lowered letters (`marked`), gives the `level` of
+  each table, and can write to standard output (`--out -`).
+- MethodTrace can be used from Python: `import methodtrace`.
+- There is a page for the people who judge papers: [docs/judging.md](docs/judging.md).
+- The rules of the bundled profiles are the same.
+
+How this release reads PDFs next to 0.7.0 is in
+[docs/pdf_vs_xml.md](docs/pdf_vs_xml.md). Accuracy of the judgements on new
+papers has not been measured yet.
+
+All changes:
 
 - Tables of PDFs:
   - A heading over two lines that lie in two header rows ("Crude OR" over "(95% CI)") stands over its
@@ -35,9 +54,8 @@ versions.
     and the micro sign (U+00B5) are the Greek letters Δ and μ.
 - Powers of ten are written with "^", in the text and the tables of PDF and XML papers: "5 × 10^5" and
   "1.2 × 10^-7". Before, the raised exponent was plain digits ("5 × 105"), and a few exponents in PDFs were lost.
-  In values.csv the power is part of the number ("1.2 × 10^-5" is 0.000012, "10^3-4" is from 1000 to 10000, but "10^3-1" is 1000). Other raised and lowered text stays
-  as it was.
-
+  In values.csv the power is part of the number ("1.2 × 10^-5" is 0.000012, "10^3-4" is from 1000 to 10000, but
+  "10^3-1" is 1000). Other raised and lowered text stays as it was.
 - `methodtrace parse`: the JSON of a PDF lists where formulas on lines of their own stand (`equations`: page, box,
   number, the sentence before, the sentences that name it), for a person or a program that looks at the page. What a formula
   says is still not read ([parsed_papers.md](docs/parsed_papers.md#where-formulas-stand)). `--parts` knows `equations`.
@@ -58,6 +76,8 @@ versions.
 - "Eq.", "Eqs." and "Eqn." do not end a sentence, in PDF and XML text: "given in Eq. (5)" is one sentence.
 - [docs/judging.md](docs/judging.md): a page for the people who judge papers, without Python and without knowing
   MethodTrace. The page of `annotate` links to it.
+- [docs/ppi_coverage.md](docs/ppi_coverage.md) has the results of this release; its tables were made with 0.2.1 before. The coverage
+  of the PPI++ intervals is as it was, and those from PDFs are a little narrower.
 
 ## 0.7.0 - 2026-12-30
 

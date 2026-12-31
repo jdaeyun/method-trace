@@ -27,6 +27,9 @@ JSON, one file per paper (docs/parsed_papers.md describes each field):
                  "notes": "...", "check": "", "cells": [{"row": 1, ...}]}],
      "figures": [{"id": "f1", "label": "Figure 1", "page": 5, "bbox": null,
                   "caption_bbox": [306.1, 402.7, 540.2, 433.0], "caption": "..."}],
+     "equations": [{"id": "e1", "number": "3", "page": 4,
+                    "bbox": [120.0, 301.5, 540.1, 330.2],
+                    "after": "s52", "cited_by": ["s52", "s60"]}],
      "references": ["..."]}
 
 Markdown has the same content to read: a heading per section, each
@@ -53,6 +56,7 @@ from pathlib import Path
 if __package__:                 # installed (pipx / pip): methodtrace.parse
     from .batch import check_jobs, find_papers, in_parallel, paper_ids, quality, reading_error
     from .errors import MethodTraceError, reported
+    from .pdf_equations import link
     from .run import XML_SUFFIXES, read_paper, table_csv_rows
     from .version import __version__
 else:                           # run as a script: python src/parse.py
@@ -60,13 +64,14 @@ else:                           # run as a script: python src/parse.py
     from batch import (check_jobs, find_papers, in_parallel, paper_ids,  # noqa: E402
                        quality, reading_error)
     from errors import MethodTraceError, reported  # noqa: E402
+    from pdf_equations import link  # noqa: E402
     from run import XML_SUFFIXES, read_paper, table_csv_rows  # noqa: E402
     from version import __version__  # noqa: E402
 
 # the parts of the running text, as the readers name them
 TEXT_PARTS = ["title", "abstract", "keywords", "introduction", "methods", "results", "discussion",
               "back_matter", "other", "unknown"]
-PARTS = TEXT_PARTS + ["tables", "figures", "references"]
+PARTS = TEXT_PARTS + ["tables", "figures", "equations", "references"]
 FORMATS = {".json": "json", ".md": "md", ".markdown": "md"}
 CELL_KEYS = ["row", "col", "row_span", "col_span", "role", "header", "row_group", "row_label", "text"]
 PAPER_COLUMNS = ["paper_id", "file", "output", "input_type", "methods_found", "sentences",
@@ -146,10 +151,18 @@ def _floats(records, tables, boxes=None):
             [dict(id=f"f{k}", **f) for k, f in enumerate(figures, 1)])
 
 
+def _equations(found, sections):
+    """The formulas of a PDF (pdf_layout.equations) with the ids of the
+    sentences that they belong to."""
+    links = link(found, [x for s in sections for x in s["sentences"]])
+    return [dict(id=f"e{k}", number=e["number"], page=e["page"], bbox=e["bbox"], after=after, cited_by=cited)
+            for k, (e, (after, cited)) in enumerate(zip(found, links), 1)]
+
+
 def parse_paper(path, parts=None, paper_id=None, places=True):
     """The paper as a dict (the JSON at the top of this file). parts: the
     names of PARTS to keep, None for all; the ids do not depend on it.
-    places: look for where the tables and figures of a PDF stand. A
+    places: look for where the tables, figures and formulas of a PDF stand. A
     file that cannot be read raises the reader's error, one without any
     text a MethodTraceError."""
     path = Path(path)
@@ -169,18 +182,22 @@ def parse_paper(path, parts=None, paper_id=None, places=True):
         (floats if x["part"] == "tables_figures" else
          references if x["part"] == "references" else text).append(x)
     all_tables, figures = _floats(floats, tables, boxes.get("floats"))
+    sections = _sections(text)
+    notes = [x for x in reading["reading_notes"].split("; ") if x]
+    if "equation_error" in boxes:
+        notes.append(f"the formulas could not be looked for ({type(boxes['equation_error']).__name__})")
     return dict(
         format="methodtrace-paper", schema_version=1, paper_id=paper_id or path.stem,
         file_sha256=file_sha256(path), tool_version=__version__,
         input_type="pdf" if is_pdf else "xml",
         methods_found=any(x["part"] == "methods" for x in records),
         parts=[p for p in PARTS if p in keep] if parts else "all",
-        reading=dict(status=reading["reading"] or "not checked",
-                     notes=[x for x in reading["reading_notes"].split("; ") if x]),
+        reading=dict(status="note" if "equation_error" in boxes else reading["reading"] or "not checked", notes=notes),
         pages=boxes.get("pages", []),
-        sections=[s for s in _sections(text) if s["part"] in keep],
+        sections=[s for s in sections if s["part"] in keep],
         tables=all_tables if "tables" in keep else [],
         figures=figures if "figures" in keep else [],
+        equations=_equations(boxes.get("equations", []), sections) if "equations" in keep else [],
         references=([x["sentence"] for x in references if not x["is_heading"]]
                     if "references" in keep else []))
 

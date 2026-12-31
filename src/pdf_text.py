@@ -75,7 +75,9 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
     size of each page under "pages" (pdf_boxes.page_size) and under "floats"
     where each table and figure stands: {its number among them ("float" of
     its rows and its table): (its box, that of its caption)}, None for one
-    that was not found.
+    that was not found; and the formulas on lines of their own under
+    "equations" (pdf_layout.equations), or the error in finding them under
+    "equation_error".
 
     The PDF is opened once (pdf_doc.PdfDoc): the layout, outline, links
     and text checks share its pages and lines."""
@@ -94,11 +96,9 @@ def extract_sentences(path, tables=None, table_text="rows", pdf_reading=None,
 
 def _extract_sentences(path, tables, table_text, pdf_reading, errors, boxes=None):
     """extract_sentences for path, a file or an open pdf_doc.PdfDoc."""
-    sizes = None if boxes is None else []
-    pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading, errors, sizes)
+    pages, floats, repeated, styles = read_pages_and_floats(path, pdf_reading, errors, boxes)
     if boxes is not None:
-        boxes.update(pages=sizes, floats={number: (fl.get("bbox"), fl.get("caption_bbox"))
-                                          for number, fl in enumerate(floats, 1)})
+        boxes["floats"] = {number: (fl.get("bbox"), fl.get("caption_bbox")) for number, fl in enumerate(floats, 1)}
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
     flat, flat_styles = flat_lines(pages, repeated, styles, vocab)

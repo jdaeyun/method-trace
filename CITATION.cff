@@ -5,15 +5,20 @@ message: >-
 type: software
 title: MethodTrace
 abstract: >-
-  A rule-based tool that finds where research papers report their
-  methods, tools and procedures, with the evidence sentences for each
-  result. The default profile covers transparency indicators
-  (competing interests, funding, registration, data and code
-  sharing, reporting guidelines); draft profiles for
-  method-specific reporting (thematic synthesis, GRADE-CERQual, target
-  trial emulation) are on hold. Accuracy on new
-  papers has not been measured yet. Reporting rates over many papers can
-  be corrected for the tool's error with a sample judged by a person.
+  MethodTrace is a tool for meta-research on how research papers report
+  their methods and practices. It reads papers (PDF or JATS XML) into
+  text by section and tables with their headings, on an ordinary
+  computer, without a GPU or a language model. It finds reported items
+  with rules that can be read and changed, and gives the evidence
+  sentences for each; the default items are transparency statements
+  (competing interests, funding, registration, data and code sharing,
+  reporting guidelines). People can check the evidence beside the PDF
+  and judge a random sample of the papers. From the automatic results
+  for all papers and this sample, it estimates how often each item is
+  reported, with confidence intervals, corrected for the tool's error
+  by prediction-powered inference (PPI++). Results of other
+  classifiers can be corrected in the same way. The accuracy of the
+  rules on new papers has not been measured yet.
 authors:
   - family-names: Jeong
     given-names: Dae Yun
@@ -29,7 +34,8 @@ keywords:
   - transparency
   - open science
   - research reporting
-  - qualitative evidence synthesis
-  - thematic synthesis
   - systematic reviews
   - text mining
+  - PDF extraction
+  - table extraction
+  - prediction-powered inference

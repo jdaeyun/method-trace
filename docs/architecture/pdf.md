@@ -696,6 +696,34 @@ An error in either is one of the page's table errors, and its boxes are None.
   sheet) into points from the top left corner of the page as shown, with
   `FPDF_PageToDevice`, so `/Rotate` and `/CropBox` are right.
 
+### Where formulas stand (`src/pdf_equations.py`)
+
+Only with `boxes`, like the figures, and after the pages have been read: no text, table or
+judgement changes. An error is told in the notes on the reading. A PDF has no
+formulas, only characters with their places, so they are found from what they are not:
+running text. `find_equations` gets the lines of running text of each page (without
+tables, figures and notes in the margin) and leaves running headers out.
+
+- The columns are where the long lines of running text start and end
+  (`columns`), looked for in the whole paper: a page full of formulas shows them badly.
+- Lines are cut into pieces at wide spaces and jumps (`pieces`). Pieces with words
+  that stand side by side are rows; those with three words or more, or that begin like
+  a sentence at the left edge, are running text, with what stands in or beside them (`text_rows`).
+  Rows are compared by the baselines of their characters (`char_origin`), not by their boxes, which are
+  taller for some fonts.
+- The other pieces that stand close together, without a row of text between them, are one
+  block (`blocks`), cut between two numbers (`by_number`). A block is a formula
+  (`equation`) when it has a number at the right end of its column, or a sign of a relation
+  or a sum, and no words of a sentence; and when it has a number or an indent, or stands apart
+  from the text above. No such signs: those of a P value, a limit or another value ("HR = 0.94").
+- Pages without such a sign or number are left out at once (`may_have_one`).
+- The box goes around the pieces, but not into the rows of text above and below.
+
+`link` finds the sentences. The one before the formula has the last 30 letters (or
+20, or 12) that stand before it, on its page or one beside it: those of the text above it in its
+column; else, at the top of a column, those of the lines before it, first without other formulas, then
+with them. `cited_numbers` reads "Eq. (3)", "Equations 1 and 2" and "Eqs. (3)-(5)" in the sentences.
+
 ## Headings by font and the outline
 
 - Headings by font (pdf_lines `line_style`): each line's font

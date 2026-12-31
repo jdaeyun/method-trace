@@ -22,7 +22,7 @@ folder, it is a folder with one file per paper and `papers.csv`.
 
 `--parts` keeps only the parts named, with commas between them: `title`,
 `abstract`, `keywords`, `introduction`, `methods`, `results`, `discussion`,
-`back_matter`, `other`, `unknown`, `tables`, `figures`, `references`.
+`back_matter`, `other`, `unknown`, `tables`, `figures`, `equations`, `references`.
 Tables stand apart from the text around them: for the Methods with the
 tables of the paper give `methods,tables`. In a PDF, what stands before the
 first heading is `unknown`.
@@ -57,6 +57,7 @@ computer avoids the second question.
 | `tables` | `id` (`t1` ...), `label`, `page`, `bbox`, `caption_bbox` ([where it stands](#where-tables-and-figures-stand)), `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `cells` |
 | `tables[].cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_group` (the names the row stands under: "Sex" for "Male"), `row_label`, `text` |
 | `figures` | `id` (`f1` ...), `label`, `page`, `bbox`, `caption_bbox`, `caption` |
+| `equations` | the formulas on lines of their own in a PDF ([where they stand](#where-formulas-stand)): `id` (`e1` ...), `number` ("3" for "(3)", or empty), `page`, `bbox`, `after`, `cited_by`; empty for XML |
 | `references` | the entries of the reference list as text |
 
 The ids do not depend on `--parts` or `--format`, but they do on the version
@@ -104,12 +105,37 @@ for x in paper["tables"] + paper["figures"]:
   what can be seen of it) or, in a figure of many panels, miss one. Leave a margin,
   and look at some of the pictures before you use them.
 
+### Where formulas stand
+
+The tool does not read formulas: in the sentences their characters come out in
+a wrong order. `equations` says where the formulas on lines of their own stand in a PDF, so
+that a person, or a program that reads pictures, can look there, and which
+sentences belong to them. (Formulas within a line of text are not listed.)
+
+    {"id": "e2", "number": "2", "page": 4, "bbox": [120.0, 301.5, 540.1, 330.2],
+     "after": "s52", "cited_by": ["s52", "s60"]}
+
+- `bbox` has the form of that of the [tables](#where-tables-and-figures-stand): the
+  same few lines of code cut out the picture. The number is inside.
+- `after` is the sentence that stands before the formula, often the one that says what it
+  is for. It can go on with the formula's characters and the "where ..." after them.
+  null: not found.
+- `cited_by` are the sentences that name the formula by its number, with a word such as
+  "Eq.", "Equation" or "Formula" before it ("Eqs. (3)-(5)" names three). A number alone,
+  "from (3) we get", is not used, because it may be a citation or an item of a list.
+  A number that two formulas have is not linked.
+
+This is found from the layout alone and is not exact. Several formulas under each other without
+numbers may share a box, one over many lines may be split, some are missed, and a few entries
+are no formulas (a line with a sign such as "=" that stands apart from the text). Look at
+the pictures before you use them. For XML the list is empty: XML has no pages.
+
 ### Markdown
 
 The same content to read: a heading for each section with its part, each
 sentence after its id, and the tables as Markdown tables. The header rows of
 a table are one line ("Keepers / Night"), and a row label over several rows is
-repeated in each. Pages and boxes are in the JSON only.
+repeated in each. Pages, boxes and `equations` are in the JSON only.
 
     ## 2.1 Interviews (methods)
 

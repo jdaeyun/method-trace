@@ -100,7 +100,7 @@ def read_paper(path, tables=None, table_text="rows", pdf_reading=None, quality=N
     the profile's PDF reading options (PDF_READING; ignored for XML).
     quality: a dict that gets a PDF's text checks and the errors in
     reading tables (pdf_text.extract_sentences; for XML only the latter).
-    boxes: a dict that gets where a PDF's tables and figures stand on their
+    boxes: a dict that gets where a PDF's tables, figures and formulas stand on their
     pages (extract_sentences; for XML it stays empty)."""
     if table_text not in TABLE_TEXT:
         raise ValueError(f"table_text must be one of {', '.join(TABLE_TEXT)}, not {table_text!r}")

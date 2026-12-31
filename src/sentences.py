@@ -28,8 +28,8 @@ ABBREVIATIONS = {
     "ltd", "inc", "corp", "co", "reg", "ver", "dept", "univ",
     "jan", "feb", "mar", "apr", "aug", "sept", "oct", "nov", "dec",
     "mr", "ms", "mrs",
-    # December 2026: "the U.S. Department of Defense"
-    "u.s", "u.k",
+    # December 2026: "the U.S. Department of Defense", "given in Eq. (5)"
+    "u.s", "u.k", "eq", "eqs", "eqn", "eqns",
 }
 
 # the common heading names and the part each starts (section_names)

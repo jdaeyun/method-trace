@@ -532,6 +532,30 @@ If the papers were not chosen with equal probability, give `--strata COLUMN` to 
 each group's judged share, or `--sample-prob` / `--sample-prob-column` (not both). A
 group, or a table, with no judged paper is refused: its probability would be 0.
 
+In R, with an item called `ITEM` and a trend over the column `year` of `--papers`:
+
+```r
+# remotes::install_github("naoki-egami/dsl")
+library(dsl)
+d <- read.csv("map/dsl_input.csv", fileEncoding = "UTF-8-BOM")
+fit <- dsl(model = "lm", formula = ITEM ~ year,        # or model = "logit"
+           predicted_var = "ITEM", prediction = "ITEM_pred",
+           labeled = "ITEM_labelled", sample_prob = "ITEM_sample_prob",
+           data = d)
+summary(fit)
+```
+
+- Give `ITEM_labelled` and `ITEM_sample_prob`, not `labelled` and `sample_prob`. With a judged paper that has
+  "unclear" for the item, `labelled` stops with an error, but `sample_prob` can give a wrong result without one:
+  when the papers were judged by strata and "unclear" is more common in some of them.
+- Without `sample_prob`, `dsl` takes all papers as equally likely to be judged. That is wrong with strata that were
+  judged at different rates.
+- Two items in one regression (`predicted_var = c("A", "B")`): a paper counts as judged only when both have a value, and
+  `dsl` stops when only one has. Empty both first: `d[is.na(d$A) | is.na(d$B), c("A", "B")] <- NA`, and leave out
+  `labeled`. The probability is then that of having both values. With a simple random sample `sample_prob` can be left
+  out; with strata in a column `STRATUM` it is `d$both_prob <- ave(as.numeric(!is.na(d$A)), d$STRATUM)`.
+- `cluster = "journal"` gives standard errors for papers grouped by a column of `--papers`.
+
 ## Without a random sample
 
 With Se and Sp from another evaluation sample, `--accuracy` corrects the raw rates

@@ -189,10 +189,19 @@ got = mark([(1, "The lamps of CO2 were out."), (1, "All the halls had CO2 in the
 check("each sentence has the marks of its own place", got == ["The lamps of CO_2 were out.", None], got)
 got = mark([(1, "All the halls had CO2 in them."), (1, "The lamps of CO2 were out.")], [PAGE])
 check("a sentence that the reader moved behind a later one is found too", got == [None, "The lamps of CO_2 were out."], got)
+got = mark([(1, "The salt had Na+."), (1, "+5% of the lamps were out.")],
+           [letters(("The salt had Na", ""), ("+", "^"), (". +5% of the lamps were out.", ""))])
+check("a sign at the start of a sentence is not the raised one at the end of the sentence before",
+      got == ["The salt had Na^+.", None], got)
+got = mark([(1, "The salt had Na+."), (1, "*Of all halls.")],
+           [letters(("The salt had Na", ""), ("+", "^"), (".", ""), ("*", "^"), ("Of all halls.", ""))])
+check("... and has its own mark", got == ["The salt had Na^+.", "^*Of all halls."], got)
 got = mark([(1, "A soft CO2.")], [letters(("A so\ue09d CO", ""), ("2", "_"), (".", ""))])
 check("letters that a font joins are spelled out, as in the sentence", got == ["A soft CO_2."], got)
 got = mark([(1, "TGF-\u03b2 of CO2.")], [letters(("TGF-\u00df of CO", ""), ("2", "_"), (".", ""))])
 check("a sharp s that stands for a beta is one, as in the sentence", got == ["TGF-\u03b2 of CO_2."], got)
+got = mark([(1, "The \u0394 of CO2.")], [letters(("The \u2206 of CO", ""), ("2", "_"), (".", ""))])
+check("... and the increment sign is a Greek letter", got == ["The \u0394 of CO_2."], got)
 got = mark([(1, "They saw 10^-5 lamps.")], [letters(("They saw 10-", ""), ("5", "^"), (" lamps.", ""))])
 check("a power of ten has its mark, also when its sign is not raised", got == [None], got)
 TWICE = letters(("See CO2. ", ""), ("See CO", ""), ("2", "_"), (". ", ""))

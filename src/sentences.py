@@ -221,14 +221,19 @@ def exponent_sign(sign):
     return sign if sign in ("", "+") else "+" if sign == "\u207a" else "-"
 
 
+# signs that look like a Greek letter and are given for it: fonts call the letter
+# "Delta" U+2206 (the increment sign) and "mu" U+00B5 (the micro sign)
+GREEK = str.maketrans({"\u2206": "\u0394", "\u00b5": "\u03bc"})
+
+
 def plain_letters(text):
     """The text with STYLED characters as plain letters and digits, a
     letter with its accent as one character (NFC: "e" + U+0301 is U+00E9),
-    a beta for each SHARP_S, and a power of ten in raised characters
+    the Greek letters of GREEK, a beta for each SHARP_S, and a power of ten in raised characters
     ("10\u207b\u2075") as "10^-5" (used for PDF and XML text)."""
     if text.isascii():
         return text
-    text = unicodedata.normalize("NFC", text)
+    text = unicodedata.normalize("NFC", text).translate(GREEK)
     text = STYLED.sub(lambda m: unicodedata.normalize("NFKC", m.group()), text)
     if "10" in text:
         text = RAISED_POWER.sub(lambda m: f"{m[1]}^{exponent_sign(m[2])}{m[3].translate(RAISED)}", text)

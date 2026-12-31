@@ -390,9 +390,10 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
     # with artifacts (a tagged PDF): each line's share of letters marked
     # /Artifact (Line.artifact), for drop_artifacts
     artifacts = artifact_chars(read) if artifacts else set()
-    body = first_font(textpage, lines)
+    body, captions = first_font(textpage, lines), CaptionsBeside()
     for chars in lines:
-        for turn in [p for t in split_turns(textpage, chars) for p in split_jumps(textpage, t)]:
+        for turn in [p for t in split_turns(textpage, chars) for j in split_jumps(textpage, t)
+                     for p in captions.split(j)]:
             out += run_in_lines(textpage, turn, out[-1] if out else None, artifacts, body)
     return out
 
@@ -590,6 +591,47 @@ def split_jumps(textpage, chars):
         last, before = box, k
     pieces.append(chars[start:])
     return pieces
+
+
+CAPTION_NAME = r"(?:e?Table|TABLE|e?Figure|FIGURE|Fig\.?)\s*(?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z]))"
+TWO_CAPTIONS = re.compile(rf"\s*{CAPTION_NAME}.*?\s(?={CAPTION_NAME}(?:\s*[.:|]|\s+\(?[A-Z]|\s+\(?cont|\s*$))")
+CAPTIONS_APART = 1.5     # ... with a gap this many heights wide before the second
+
+
+class CaptionsBeside:
+    """Cuts a line of pdfium's with two captions side by side ("Table 1 Trees
+    of the towns" in the left column of a page, "Table 1 (Continued)" in the
+    right one) before the second, and the lines after it at the same place,
+    where they have a gap, up to one that runs over it."""
+
+    def __init__(self):
+        self.edge = None
+
+    def split(self, chars):
+        k = self.second_caption(chars)
+        if k:
+            self.edge = chars[k][1]
+        elif self.edge is not None:
+            ink = [n for n, c in enumerate(chars) if not c[0].isspace()]
+            k = next((n for n in ink if chars[n][1] >= self.edge - (chars[n][4] - chars[n][2])), 0)
+            left, right = [n for n in ink if n < k], [n for n in ink if n >= k]
+            if not left or not right:
+                return [chars]
+            if (max(chars[n][3] for n in left) > self.edge - (chars[k][4] - chars[k][2])
+                    or min(chars[n][1] for n in right) < chars[k][1]):
+                self.edge = None
+                return [chars]
+        return [chars[:k], chars[k:]] if k else [chars]
+
+    def second_caption(self, chars):
+        """The place of the second caption of a line, or None."""
+        text = "".join(c[0] for c in chars)
+        found = TWO_CAPTIONS.match(text)
+        if not found or len(text) != len(chars):
+            return None
+        k = found.end()
+        before = next(c for c in reversed(chars[:k]) if not c[0].isspace())
+        return k if chars[k][1] - before[3] > CAPTIONS_APART * max(before[4] - before[2], 1.0) else None
 
 
 def upright(line):

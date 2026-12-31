@@ -1212,6 +1212,15 @@ check("doubts: more than half of the columns have no heading, in a table of four
       == [["most columns without a heading"], ["most columns without a heading"], [],
           ["most columns without a heading"], [], []],
       [bare(3), bare(1, 3), bare(1, 3, 4), bare(3, width=4), bare(3, width=3), bare(1, 3, width=4)])
+_over = dict(r3c1=dict(col_span=2))      # "Pain 1" over the column of its "4"
+check("doubts: two texts in one place", first(cells_of(SOUND, **_over)) == ["two texts in one place"], first(cells_of(SOUND, **_over)))
+check("... also under a cell over two rows", first(cells_of(SOUND, r3c2=dict(row_span=2))) == ["two texts in one place"])
+check("... and in the headings", first(cells_of(SOUND, r1c2=dict(col_span=2))) == ["two texts in one place"])
+check("... not in the last rows, where they are notes",
+      [first(cells_of(SOUND, **{f"r{r}c1": dict(col_span=2) for r in rows})) for rows in ((7,), (6, 7), (3, 7))]
+      == [[], [], ["two texts in one place"]])
+_cells = cells_of(SOUND[:3] + [["Pain", None, "5"]] + SOUND[4:], r4c1=dict(col_span=2))
+check("... nor for a text over several columns alone", first(_cells) == [], first(_cells))
 _long = ["Halls that are open to", "all people of the town", "Halls that are open in", "the first week of May"]
 _plain = [["Item", "Who"]] + [[f"Pain {k}", "Nobody"] for k in range(6)]
 _with = lambda *texts, **k: first(cells_of(_plain + [[f"Day {n}", t] for n, t in enumerate(texts)], **k))  # noqa: E731
@@ -4100,6 +4109,34 @@ for _name, _rows_of in (("no bracket is open", (("Oak", "leaves (dried)", "12"),
 _got = _closed(("Oak (a tree", "leaves", "12"), ("of the wood)", None, None), ("Elm", "bark", "14"))
 check("... in the column of the labels too", _got == [["Oak (a tree", "of the wood)", "leaves", "12"], ["Elm", "bark", "14"]], _got)
 
+from table_rows import bracket_rows  # noqa: E402
+
+
+def _bracketed(*rows, apart=10):
+    """The texts of the rows of a table of a label and three values, the lines apart points from each other."""
+    lines = [[piece(text, x, 600 - apart * k) for text, x in zip(row, (50, 150, 210, 270)) if text] for k, row in enumerate(rows)]
+    return [[p["text"] for p in sorted(row, key=lambda p: (p["left"], -p["top"]))]
+            for row in bracket_rows(lines, [(50, 140), (150, 200), (210, 260), (270, 330)], 8.0)]
+
+
+_got = _bracketed(("Lamps out", "495", "432", "843"), ("before noon, n (%)", "(3.9%)", "(0.7%)", "(3.4%)"), ("Lamps lit", "7", "8", "9"))
+check("values in brackets under their numbers are in one row, when the label goes on",
+      _got == [["Lamps out", "before noon, n (%)", "495", "(3.9%)", "432", "(0.7%)", "843", "(3.4%)"], ["Lamps lit", "7", "8", "9"]], _got)
+_got = _bracketed(("Light", "88.6", "88.4", "87.1 (72.5, 95.6)"), (None, "(73.8, 95.2)", "(74.3, 94.9)", None))
+check("... without a label, when another column has both on one line",
+      _got == [["Light", "88.6", "(73.8, 95.2)", "88.4", "(74.3, 94.9)", "87.1 (72.5, 95.6)"]], _got)
+for _name, _rows_of, _apart in (
+        ("a row has a label of its own", (("Lamps", "495", "432", "843"), ("Share", "(3.9%)", "(0.7%)", "(3.4%)")), 10),
+        ("nothing shows that a row without a label goes on", (("Age", "0.35", "0.46", "0.26"), (None, "(0.05)", "(0.06)", "(0.07)")), 10),
+        ("the number of another column stands alone", (("Age", "0.35", "0.46", "88"), (None, "(0.05)", "(0.06)", None)), 10),
+        ("the row above has brackets too", (("Lamps out", "4 (2)", "3 (1)", "5 (1)"), ("before noon", "(3.9)", "(0.7)", "(3.4)")), 10),
+        ("one value has no brackets", (("Lamps out", "495", "432", "843"), ("before noon", "(3.9)", "(0.7)", "34")), 10),
+        ("only one value is there", (("Lamps out", "495", None, None), ("before noon", "(3.9)", None, None)), 10),
+        ("there is no value above", (("Lamps out", "495", None, "843"), ("before noon", "(3.9)", "(0.7)", "(3.4)")), 10),
+        ("the row is far below", (("Lamps out", "495", "432", "843"), ("before noon", "(3.9)", "(0.7)", "(3.4)")), 16)):
+    _got = _bracketed(*_rows_of, apart=_apart)
+    check(f"... not when {_name}", _got == [[t for t in row if t] for row in _rows_of], _got)
+
 from table_rows import lines_as_rows, rows_that_go_on  # noqa: E402
 
 _THREE = [(50, 140), (150, 250), (260, 290)]
@@ -4981,6 +5018,37 @@ _page = [("text", 60, 710, 8, "Table 1. Trees of the towns"), *_half(60, "a"), *
 _got = [[c for c in cells if c[-2:] in (" a", " b")] for _, _, cells in _tables_of(_page)]
 check("two parts of a table side by side in a paper have their own rows",
       _got == [[f"{name} {letter}" for name in _towns] for letter in "ab"], _got)
+
+from pdf_lines import CaptionsBeside  # noqa: E402
+
+# ... also when both captions, and the rows of both parts, are lines of pdfium's that go over the whole page
+_captions = [("text", 60, 710, 8, "Table 1. Trees of the towns"), ("text", 330, 710, 8, "Table 1. (Continued)")]
+_a, _b = _half(60, "a"), _half(330, "b")
+for _name, _parts in (("one part after the other", _a + _b), ("row by row", [t for k in range(0, len(_a), 3) for t in _a[k:k + 3] + _b[k:k + 3]])):
+    _got = _tables_of(_captions + _parts)
+    check(f"two captions on one line are two, {_name}",
+          [[c for c in cells if c[-2:] in (" a", " b")] for _, _, cells in _got] == [[f"{name} {letter}" for name in _towns] for letter in "ab"], _got)
+
+
+def _cut(*lines):
+    """The texts of lines ((text, x), ...) after CaptionsBeside, each letter 4 points wide and 8 high."""
+    beside, out = CaptionsBeside(), []
+    for line in lines:
+        chars = [(c, x + 4 * k, 0, x + 4 * k + 4, 8, 1) for text, x in line for k, c in enumerate(text + " ")]
+        out.append(["".join(c[0] for c in piece).strip() for piece in beside.split(chars)])
+    return out
+
+
+_two = (("Table 1 Trees", 60), ("Table 1 (Continued)", 330))
+_got = _cut(_two, (("Ayton 5", 60), ("Beford 7", 330)), (("Cewick 5", 60),), (("Dunham 7", 330),), (("Ayton 5", 60), ("Beford 7", 326)))
+check("the lines after two captions side by side are cut at the same place",
+      _got == [["Table 1 Trees", "Table 1 (Continued)"], ["Ayton 5", "Beford 7"], ["Cewick 5"], ["Dunham 7"], ["Ayton 5", "Beford 7"]], _got)
+_line = "Hall 5 of the town with all of its lamps, which stand in rows from the door to the gate"
+_got = _cut(_two, ((_line, 60),), (("Ayton 5", 60), ("Beford 7", 330)))
+check("... up to one that runs over it", _got[1:] == [[_line], ["Ayton 5 Beford 7"]], _got)
+_got = [len(line) for line in _cut((("Table 1 Trees and", 60), ("Table 2 Lamps", 134)), (("Trees", 60), ("Table 1 (Continued)", 330)),
+                                   (("Table 1 Trees", 60), ("Table 1 has more", 330)), (("Ayton 5", 60), ("Beford 7", 330)))]
+check("... not without a gap, a first caption or a second one, nor the lines after that", _got == [1, 1, 1, 1], _got)
 
 # a table with its caption under the last part, on the next page
 _part1 = [("text", x, 700 - 14 * k, 8, t) for k, row in enumerate([("Town", "Oaks", "Elms"), *_town_rows[0]]) for x, t in zip((60, 220, 380), row)]

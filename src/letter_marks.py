@@ -19,10 +19,10 @@ from functools import lru_cache
 
 if __package__:
     from .pdf_lines import char_origin, upright
-    from .sentences import HYPHENS, LIGATURES
+    from .sentences import GREEK, HYPHENS, LIGATURES
 else:                           # run as a script: python src/parse.py
     from pdf_lines import char_origin, upright
-    from sentences import HYPHENS, LIGATURES
+    from sentences import GREEK, HYPHENS, LIGATURES
 
 RAISED, LOWERED = "^", "_"
 # x the letter height of the line
@@ -45,7 +45,7 @@ PIECE = 12          # letters a piece of a sentence has at least, when it is not
 def _plain(char):
     """The letters and digits of a character, small and without accents: a
     list. The readers write a sharp s as a beta where it stands for one."""
-    char = LIGATURES.get(char, char).replace("\u00df", "\u03b2")
+    char = LIGATURES.get(char, char).replace("\u00df", "\u03b2").translate(GREEK)
     return [c for c in unicodedata.normalize("NFKD", char).lower() if c.isalnum()]
 
 
@@ -227,8 +227,9 @@ def mark(sentences, pages):
         found = [""] * len(sentence)
         for n, at, size in pieces:
             first = at + size
-            if n == 0:      # signs before the first letter: "*Note"
-                _stand(found, plain, 0, index[0], signs.get(at - 1, []))
+            before = len("".join(plain[:index[0]].split())) if n == 0 else 0
+            if before:      # signs before the first letter ("*Note"); others there end the sentence before
+                _stand(found, plain, 0, index[0], signs.get(at - 1, [])[-before:])
             if not marks[at:at + size].strip() and marked_signs.isdisjoint(range(at, at + size)):
                 continue
             for j in range(size):

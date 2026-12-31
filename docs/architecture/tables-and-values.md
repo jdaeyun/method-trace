@@ -361,6 +361,13 @@ of the text and tables.
     opens, up to `BRACKET_LINES` (3) rows above (`open_brackets`: "leaves
     (dried" over "in spring)"). The whole rows become one, unless both have
     a label or values in the same column: then only the cell goes up.
+    A row with two values or more that all stand in brackets ("(3.9%)",
+    "(1.2-3.4)") is joined to the row right above, if that has numbers without
+    brackets in these columns (`bracket_rows`), when its label goes on
+    from the one above ("Death" over "before 30 days, n (%)"), or when it has
+    no label and another column above has both on one line. Without such a
+    sign it stays a row: standard errors under estimates are often rows of
+    their own.
     A cell that stands over rows still ends at the row it ended at
     (`rows_left`).
     Tried and left out for rows: cutting at every label that starts with a
@@ -761,7 +768,8 @@ of the text and tables.
   phrases, expanded by phrases.expand_phrases), parts (default all but
   references) and not_parts, window (4 words), decimal_comma (false; without it,
   "1,234" is 1234); a power of ten belongs to the number before it
-  (`POWER`: "1.2 × 10^-5", "10^3"; "10^3-4" is a range, 10^3 to 10^4);
+  (`POWER`: "1.2 × 10^-5", "10^3"; "10^3-4" is a range, 10^3 to 10^4,
+  but "10^3-1" is the value 10^3 alone);
   matcher.load_profile checks them (`check_values`). batch writes
   values.csv (VALUE_COLUMNS) when the profile has values; run.run
   takes `values=[]` (and then reads tables too); run.py --values.

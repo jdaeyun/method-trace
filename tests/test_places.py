@@ -53,6 +53,8 @@ def look(ops, sentence, page=1, before="", after="", **more):
 
 check("letters: small, without accents and marks, joined letters apart",
       letters("Caf\u00e9 \ufb01ve-2.")[0] == "cafefive2", letters("Caf\u00e9 \ufb01ve-2."))
+check("... a Greek letter is one also when the font gives a sign like it",
+      letters("\u2206T 5 \u00b5m")[0] == letters("\u0394T 5 \u03bcm")[0] == "\u03b4t5\u03bcm", letters("\u2206T 5 \u00b5m"))
 
 # one sentence in two lines, the first with others, a word cut at the line end
 _two = [text(72, 700, "We looked at tea. The codes were made by two of the re-"), text(72, 686, "searchers in one room. They had cake.")]

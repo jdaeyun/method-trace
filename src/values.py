@@ -204,6 +204,8 @@ class ValueReader:
         rg = self.range.match(text, m.end()) if not iv else None
         begin, caret, power = m.group(0).partition("10^")
         higher = NEXT_EXPONENT.match(text, m.end()) if power.isdigit() else None
+        if higher and int(higher[1]) <= int(power):     # "10^3-1" is no range: the power alone
+            return out
         if higher:
             out.update(lower=out["value"], upper=self.number(begin + caret + higher[1]), value=None, end=higher.end())
             return out

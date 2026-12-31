@@ -110,6 +110,16 @@ def run_main(*args):
     return code or 0, out.getvalue(), err.getvalue()
 
 
+def main_returns(*args):
+    """Whether parse.main comes back without SystemExit."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            parse.main([str(a) for a in args])
+        except SystemExit:
+            return False
+    return True
+
+
 def texts(paper):
     return [x["text"] for s in paper["sections"] for x in s["sentences"]]
 
@@ -328,6 +338,7 @@ with tempfile.TemporaryDirectory() as d:
     # --- --out - ---
     code, said, told = run_main(d / "lamps.pdf", "--out", "-")
     check("--out -: the JSON and nothing else on standard output", code == 0 and json.loads(said) == lamps and not told, (said[:80], told))
+    check("... and main returns, as for a file", main_returns(d / "lamps.pdf", "--out", "-"))
     code, said, told = run_main(d / "in" / "letter.xml", "--out", "-", "--format", "md", "--parts", "methods")
     check("... Markdown, and what the person has to know on the error output",
           code == 0 and said.startswith("# letter\n") and "no Methods part" in told, (said, told))

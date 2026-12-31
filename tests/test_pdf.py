@@ -1378,7 +1378,8 @@ from sentences import _tidy  # noqa: E402
 check("joined letters and mathematical letters are read as plain ones",
       [_tidy(x) for x in ("the \ufb01rst di\ufb00erent wards, a\ufb04icted", "\U0001d6d8\u00b2 (df)", "\U0001d45d < \U0001d7ce.05",
                           "\u210e and x\u00b2 at 5 \u00b5m")]
-      == ["the first different wards, afflicted", "\u03c7\u00b2 (df)", "p < 0.05", "h and x\u00b2 at 5 \u00b5m"])
+      == ["the first different wards, afflicted", "\u03c7\u00b2 (df)", "p < 0.05", "h and x\u00b2 at 5 \u03bcm"])
+check("... and the increment sign as the Greek letter that it stands for", _tidy("\u2206T of 2") == "\u0394T of 2", _tidy("\u2206T of 2"))
 check("a sharp s in place of a beta",
       [_tidy(x) for x in ("TGF-\u00df1 and IL-1\u00df", "A\u00df42/A\u00df40", "the \u00df-cells", "Amyloid-\u00df rose", "(\u00df = 0.2)")]
       == ["TGF-\u03b21 and IL-1\u03b2", "A\u03b242/A\u03b240", "the \u03b2-cells", "Amyloid-\u03b2 rose", "(\u03b2 = 0.2)"])

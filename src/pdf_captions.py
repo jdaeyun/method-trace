@@ -74,6 +74,8 @@ def is_caption(lines, k, body):
     if k > 0:
         before = lines[k - 1]
         far = before.bottom - lines[k].top > 0.6 * max(lines[k].size, 1.0) or before.top < lines[k].bottom
+        # ... or beside it, in the next column of the page (pdf_lines.split_captions)
+        far = far or lines[k].left - before.right > CAPTION_GAP * max(lines[k].size, 1.0)
         if not (SENTENCE_END.search(before.text) or before.text.endswith(":") or far
                 or not same_size(before.size, lines[k].size) or wide_gap(before, CAPTION_GAP)):
             return None     # the words go on from the line before (not from the cells of a table)

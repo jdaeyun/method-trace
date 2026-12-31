@@ -320,6 +320,8 @@ A reason says one of these, and what it rests on:
 - `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `pdf_equations` and `letter_marks`.
 - `test_cli.py: all modules import as a package`: same meaning: `__init__` is no module to import by its name; it has a check of its own.
 - `test_export.py: format and schema version`: behaviour: a table has its `level`, so the format has a new version (docs/batch.md).
+- `test_pdf.py: joined letters and mathematical letters are read as plain ones`: behaviour: the micro sign becomes the Greek letter that it stands for, in PDF and XML text (docs/architecture/pdf.md, `GREEK`).
+- `test_values.py: f'... {_text}'`: wrong test: "10^4-3" was given as a range from 10000 to 1000. `lower` cannot be above `upper`, and an exponent that does not go up shows no range, so the value is 10^4 alone.
 - `test_places.py: the viewer reads this schema version`: behaviour: the same; files of version 4 can be opened as before.
 - `test_letter_marks.py: f'article: {name}'`: same meaning: five cases were added to the list; the others are unchanged.
 - `test_xml.py: _name`: same meaning: five cases were added to the list; the others are unchanged.

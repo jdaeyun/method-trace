@@ -667,16 +667,51 @@ def ppi_among(strata):
                         if not x[0] or x[1] is not None)
         cells = {x: c * n / len(lab) * (eligible / known if x[0] else 1) for x, c in cells.items()}
         parts.append((n, known, len(lab) + len(unlab), cells,
-                      Counter((fa, fa * fb) for fa, fb in unlab)))
+                      Counter((fa, fa * fb) for fa, fb in unlab), eligible - known))
     if sum(p[1] for p in parts) < MIN_LABELLED:
         return None
     return _among(parts)
 
 
+def _with_unclear(m, judged, n, known, unclear, big_n):
+    """The matrices m of a stratum (see _among) when unclear of its eligible
+    judged papers have no yes / no for the item. judged: [(values, count)],
+    the known eligible papers counted for the others too. That gives the
+    right means but not their variance: the variance over n + unclear
+    papers does not know that the item was seen on known of the eligible
+    ones only. As for a sample of a sample (double sampling), it lacks
+
+        W^2 cov(eligible papers) (1 / known - 1 / (known + unclear)),
+
+    W = the share of eligible papers among the judged ones. Returned are
+    matrices that give the full variance when divided by n, an "every"
+    that does so for lam when multiplied by 1 / n + 1 / big_n, and as
+    "add" what the small-sample term is multiplied by: a disagreement on a
+    known eligible paper counts for the unclear ones too, 1 / papers
+    x eligible / known in place of 1 / n."""
+    eligible, papers = known + unclear, n + unclear
+    mine = [(x, c) for x, c in judged if x[0]]
+    each = known / sum(c for _, c in mine)
+    cells, ref, own = [c * each for _, c in mine], [x[:2] for x, _ in mine], [x[2:] for x, _ in mine]
+    more = (eligible / papers) ** 2 * (1 / known - 1 / eligible)
+
+    def full(name, xs, ys):
+        extra = _cov_counts(cells, xs, ys, 2)
+        return [[n * (m[name][j][k] / papers + more * extra[j][k]) for k in (0, 1)] for j in (0, 1)]
+    out = dict(m, yy=full("yy", ref, ref), yf=full("yf", ref, own), ff=full("ff", own, own),
+               add=(n * eligible / (papers * known)) ** 2)
+    if big_n:
+        extra = full("every", own, own)
+        out["every"] = [[(extra[j][k] / n + m["every"][j][k] / big_n) / (1 / n + 1 / big_n)
+                         for k in (0, 1)] for j in (0, 1)]
+    return out
+
+
 def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone_interval=None, limits=True):
     """ppi_among from counts: parts = [(judged papers used, eligible ones
     of them, papers of the stratum, {(eligible, both, tool eligible, tool
-    both): count}, {(tool eligible, tool both): count})]. For ppi_number:
+    both): count}, {(tool eligible, tool both): count}, judged papers left
+    out: eligible but unclear for the item)]. For ppi_number:
     small, the small-sample term of the two shares (times 1 / n^2); z, the
     quantile of the interval; alone_interval, that of the judged papers
     alone from its estimate (default: Wilson's for one stratum); limits
@@ -685,7 +720,7 @@ def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone
     w = [p[2] / total for p in parts]
     ns, big_ns = [p[0] for p in parts], [sum(p[4].values()) for p in parts]
     ms, tool = [], []
-    for (n, _, _, judged, others), big_n in zip(parts, big_ns):
+    for (n, known, _, judged, others, unclear), big_n in zip(parts, big_ns):
         judged, others = sorted(judged.items()), sorted(others.items())
         lab, unl = [c for _, c in judged], [c for _, c in others]
         ref, own, rest = [x[:2] for x, _ in judged], [x[2:] for x, _ in judged], [x for x, _ in others]
@@ -696,7 +731,9 @@ def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone
         ms.append(dict(yy=_cov_counts(lab, ref, ref, 2), yf=_cov_counts(lab, ref, own, 2),
                        ff=_cov_counts(lab, own, own, 2), every=every,
                        uu=_cov_counts(unl, rest, rest, 2) if big_n >= 2 else every,
-                       y=mean(lab, ref, n), f=mean(lab, own, n), u=mean(unl, rest, big_n)))
+                       y=mean(lab, ref, n), f=mean(lab, own, n), u=mean(unl, rest, big_n), add=1))
+        if unclear:
+            ms[-1] = _with_unclear(ms[-1], judged, n, known, unclear, big_n)
         tool += own + rest
 
     def shares(lam):
@@ -710,7 +747,7 @@ def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone
                     cov[j][k] += wi * wi * (
                         (x * x * m["uu"][j][k] / big_n if big_n else 0.0)
                         + (m["yy"][j][k] - x * (m["yf"][j][k] + m["yf"][k][j]) + x * x * m["ff"][j][k]) / n
-                        + wi * small[j][k] / (n * n))
+                        + wi * m["add"] * small[j][k] / (n * n))
         return est, cov
 
     def ratio(lam):
@@ -768,13 +805,14 @@ def ppi_number(strata):
     item: the mean is the ratio of two means, both with the same lam.
     Different from there: the small-sample term. For 0 / 1 values a
     disagreement is always 1; here it is counted as large as the difference
-    of two papers' numbers usually is (_square_difference, 1 for 0 / 1
+    of two judged papers' numbers usually is (_square_difference, 1 for 0 / 1
     values). The t quantile with (judged papers with a number - 1) degrees
     of freedom, also for the judged papers alone. And no limits: the mean
     and its interval may lie beyond the numbers seen.
 
     Returns dict(mean, ci_low, ci_high (both None when the share of papers
-    with a number is not clearly above 0), var, lam, n, N, n_number
+    with a number is not clearly above 0, or all numbers, judged and the
+    tool's, are equal), var, lam, n, N, n_number
     (judged papers with a number), share (of papers that give a number),
     sample_mean, sample_ci_low, sample_ci_high, gain (these three None when
     all judged numbers are equal), sd (of the judged numbers), strata), or
@@ -792,11 +830,16 @@ def ppi_number(strata):
     def scaled(x):
         return (0, 0.0) if x is None else (1, (x - low) / width)
     parts = [(len(lab), sum(y is not None for y, _ in lab), len(lab) + len(unlab),
-              Counter(scaled(y) + scaled(f) for y, f in lab), Counter(map(scaled, unlab)))
+              Counter(scaled(y) + scaled(f) for y, f in lab), Counter(map(scaled, unlab)), 0)
              for lab, unlab in strata]
     # a paper wrongly taken as one with a number adds a number like the mean
-    r = (_mean(judged) - low) / width
-    size = _square_difference(judged + tool) / width ** 2
+    # (that of the judged papers alone, with the strata weighted)
+    weights = [(p[2] / p[0], [y for y, _ in lab if y is not None]) for p, (lab, _) in zip(parts, strata)]
+    r = (sum(w * (y - low) for w, ys in weights for y in ys)
+         / sum(w * len(ys) for w, ys in weights) / width)
+    # the tool's numbers only when the judged ones are all alike: one that it
+    # misread by far must not widen the interval
+    size = (_square_difference(judged) or _square_difference(judged + tool)) / width ** 2
     small = ((PSEUDO, PSEUDO * r), (PSEUDO * r, PSEUDO * (size + r * r)))
     t = _t_quantile(len(judged) - 1)
 
@@ -811,6 +854,8 @@ def ppi_number(strata):
     if not _var(judged):    # all alike: no interval from them alone, not one without a width
         back.update(sample_ci_low=None, sample_ci_high=None)
         est["gain"] = None
+    if not size:            # the tool's numbers too: none at all
+        back.update(ci_low=None, ci_high=None)
     return dict(mean=back["rate"], ci_low=back["ci_low"], ci_high=back["ci_high"],
                 var=est["var"] * width ** 2, lam=est["lam"], n=est["n"], N=est["N"], n_number=len(judged),
                 share=est["eligible"], sample_mean=back["sample_rate"], sample_ci_low=back["sample_ci_low"],

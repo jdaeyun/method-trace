@@ -346,7 +346,13 @@ files. Formulas, reasons and simulations:
 - Ours, not part of the published methods: the small-sample term 2/n^2
   (`PSEUDO`; `_PAIR_PSEUDO` for pairs), and in `_cluster_interval` G / (G - 1),
   that term by effective clusters and the t quantile (`_t_quantile`, a series,
-  so that no package is needed).
+  so that no package is needed). In `ppi_number` that term has the size of the
+  differences of the judged numbers (`_square_difference`), never of the tool's
+  unless the judged ones are all equal.
+- `--eligible` with "unclear" for the item: the known eligible papers are
+  counted for the unclear ones (`ppi_among`), and `_with_unclear` adds the
+  variance that such counts hide. Do not take the variance from the raised
+  counts alone.
 - `--strata`: one lambda for all strata (`_tuning`). The strata's rates are
   weighted before they are kept within 0 and 1 (raw_rate), so errors of strata
   near 0 or 1 can cancel. The variance has a part for the strata's shares of the

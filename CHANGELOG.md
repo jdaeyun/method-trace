@@ -12,8 +12,15 @@ versions.
   differences, co-occurrence, `--eligible` and `--numbers` now have this part of the variance too. The estimates are the same.
   Where the strata are alike nothing changes much; the more they differ, the wider the intervals become. Results
   without `--strata`, and the `cluster_` columns, are as before ([docs/statistics.md](docs/statistics.md); December 2026).
+- Corrected: with `--eligible`, the 95% intervals of the PPI++ rates were too narrow when some eligible papers were
+  judged "unclear" for the item and other judged papers were not eligible. The more "unclear", the larger the error; with
+  none, nothing changes. The rates change little (only by the weight of the tool's values) (December 2026).
+- Corrected: `--numbers`: one number that the tool misread by far, on any paper, made the interval of the PPI++ mean very
+  wide. The size of a typical error is now taken from the judged numbers. With `--strata` the interval was also too wide
+  when the strata have different means and were not judged in proportion to their size. When all numbers are equal
+  there is no interval, in place of one without a width. The means are the same (December 2026).
 - [docs/statistics.md](docs/statistics.md) names earlier work on the small-sample term: "double sampling" with a fallible
-  classification, and exact intervals for it; the same for strata, clusters and co-occurrence, with the limits of the term there.
+  classification, and exact intervals for it; the same for strata, clusters, co-occurrence and group differences, with the limits of the term there.
   It also says how PPI++ relates to the regression estimate of survey sampling (December 2026).
 - New page [docs/pdf_parser_no_ai.md](docs/pdf_parser_no_ai.md): an article on how the PDF reader was made, what it is
   built from and how it compares with other tools (December 2026).

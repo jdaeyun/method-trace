@@ -339,3 +339,10 @@ A reason says one of these, and what it rests on:
 - `test_website.py: no script and no picture in them`: behaviour: a page of the web site can have
   pictures (CHANGELOG.md). That there is no script is still checked, and a new check says that every
   picture is on the site itself.
+- `test_numbers.py: ... but one by PPI++, as far below the mean as above it`: behaviour: this check is unchanged; the one
+  before it ("equal numbers: no width, no error") is counted with it. When all numbers are equal, the judged ones and the
+  tool's, there is no interval, as for the judged papers alone, in place of one without a width, which would claim
+  that the mean is known exactly (docs/statistics.md, "Means of numbers").
+- `test_numbers.py: ... it is below it, and its interval is on both sides`: behaviour: the size of the small-sample term
+  comes from the judged numbers (10 to 12), no longer also from the tool's (up to 22), so the interval is narrower. It may
+  still lie below the smallest number, which is what the check is about; a new check has the variance worked out by hand.

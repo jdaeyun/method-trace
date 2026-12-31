@@ -739,6 +739,42 @@ check("ppi_pair: with strata, share of both = ppi_stratified of the product",
       abs(ppi_pair(_two)["share_both"]
           - ppi_stratified([([(x[0] * x[1], x[2] * x[3]) for x in lab],
                              [x[0] * x[1] for x in unl]) for lab, unl in _two])["rate"]) < 1e-9)
+# the shares of the strata are estimates too: another sample of 1900 papers would not have half of
+# them in each. Nobody has the item in one stratum and all have it in the other, 50 judged in each,
+# so nothing else varies: 2 / 100^2 and 0.5 x 0.5^2 + 0.5 x 0.5^2 over 1900
+from ppi import ppi_cluster  # noqa: E402
+_none, _every = ([(0, 0)] * 50, [0] * 900), ([(1, 1)] * 50, [1] * 900)
+_far = ppi_stratified([_none, _every])
+check("ppi strata: the variance has a part for the strata's shares of the papers",
+      close(_far["rate"], 0.5, 1e-12) and close(_far["var"], 2 / 100 ** 2 + 0.25 / 1900, 1e-12), _far)
+check("... as ppi_cluster has it, with a cluster for each paper", close(
+    _far["var"] - 2 / 100 ** 2, (lambda e: (e["var"] - e["small"]) * 1899 / 1900)(ppi_cluster(
+        [([(y, f, (s, "judged", k)) for k, (y, f) in enumerate(lab)], [(f, (s, k)) for k, f in enumerate(unl)])
+         for s, (lab, unl) in enumerate([_none, _every])])), 1e-12))
+# 10 judged of 30 papers, 6 with the item, and 10 of 80, 3 with it
+_mix = ppi_stratified([([(1, 1)] * 6 + [(0, 0)] * 4, [1] * 5 + [0] * 15), ([(1, 1)] * 3 + [(0, 0)] * 7, [1] * 30 + [0] * 40)])
+_w1, _w2, _own = 30 / 110, 80 / 110, (30 * 0.6 + 80 * 0.3) / 110
+_own_var = (_w1 ** 2 * (0.24 / 9) + _w2 ** 2 * (0.21 / 9) + 2 * (_w1 ** 3 + _w2 ** 3) / 100
+            + (_w1 * (0.6 - _own) ** 2 + _w2 * (0.3 - _own) ** 2) / 110)
+check("... also in the interval of the judged papers alone, from their own rates",
+      close(_mix["sample_rate"], _own, 1e-9) and close(_mix["sample_ci_high"], _own + _Z * _own_var ** 0.5, 1e-9),
+      (_mix, _own, _own_var))
+# three strata: both items, only a, neither. An end R of the interval of "b given a" solves (both -
+# R a)^2 = z^2 var, where both - R a is 1 - R, -R and 0 in the strata, (1 - 2 R) / 3 in all
+_three = ppi_pair([([(a, b, 0, 0)] * 50, [(0, 0)] * 450) for a, b in ((1, 1), (1, 0), (0, 0))])
+
+
+def _on_end(end):
+    """0 for an end of that interval: 3 x 500 papers, 150 judged."""
+    middle = (1 - 2 * end) / 3
+    shares = ((1 - end - middle) ** 2 + (-end - middle) ** 2 + middle ** 2) / 3 / 1500
+    return middle ** 2 - _Z ** 2 * (shares + 2 * (1 - end + end ** 2) / 150 ** 2)
+
+
+check("ppi_pair: the part for the strata's shares, also between two rates",
+      close(_three["b_given_a"], 0.5, 1e-9) and _three["b_given_a_ci_low"] < 0.49 and _three["b_given_a_ci_high"] > 0.51
+      and close(_on_end(_three["b_given_a_ci_low"]), 0, 1e-9) and close(_on_end(_three["b_given_a_ci_high"]), 0, 1e-9),
+      _three)
 check("ppi_pair: one unjudged paper, and strata with few judged papers",
       ppi_pair([(_l, _u[:1])])["phi"] is not None
       and ppi_pair([(_l, _u), (_l[:5], _u)]) is None)
@@ -1368,6 +1404,11 @@ _left = [(1, 0, 0, 0)] * 3 + [(0, None, 0, 0)] * 27
 _two = ppi_among([(_kept, [(1, 0)] * 80), (_left, [(0, 0)] * 270)])
 check("among: strata count by their size, also in the share of eligible papers",
       close(_two["rate"], 0.1 / 0.275, 1e-9) and close(_two["eligible"], 0.275, 1e-9) and _two["strata"] == 2, _two)
+# all eligible, nobody with the item in one stratum, all in the other. The small-sample term of
+# "both - R eligible" is (2 - 2 R + 2 R^2) / n^2 with R = 0.5
+_far = ppi_among([([(1, y, 1, y)] * 50, [(1, y)] * 900) for y in (0, 1)])
+check("among: the part for the strata's shares of the papers",
+      close(_far["rate"], 0.5, 1e-12) and close(_far["var"], 1.5 / 100 ** 2 + 0.25 / 1900, 1e-12), _far)
 check("among: too few judged papers, too few eligible ones, or none with a yes / no: no rate",
       ppi_among([(_kept[:9], [])]) is None and ppi_among([(_left, [(0, 0)] * 270)]) is None
       and ppi_among([(_kept, []), ([(1, None, 0, 0)] * 2 + [(0, None, 0, 0)] * 20, [])]) is None)

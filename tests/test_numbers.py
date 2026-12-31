@@ -199,6 +199,10 @@ equal("too few papers with a number for an interval: none, and no error",
       (None, None, None, (None, None)))
 two = ppi.ppi_number([(ten, [0.0] * 30), ([(y + 20, 0.0) for y, _ in ten], [0.0] * 110)])
 near("strata are weighted by their papers (40 with mean 5.5, 120 with 25.5)", two["mean"], 20.5)
+# all numbers 10 in one stratum and 20 in the other, 10 of 50 papers judged in each: two wrong
+# numbers (off by 10) among 20 judged, and what the shares of the strata add for 100 papers
+far = ppi.ppi_number([([(x, x)] * 10, [x] * 40) for x in (10.0, 20.0)])
+near("... and these shares are estimates too: 2 x 10^2 / 20^2 + 5^2 / 100", far["var"], 0.75)
 near("a wrong number counts as the usual difference of two papers", ppi._square_difference([0, 1, 1, 0, 1]), 1.0)
 near("... (values 0, 0, 10, 20: 5 pairs that differ, 100, 100, 400, 400, 100)",
      ppi._square_difference([0, 0, 10, 20]), 220.0)

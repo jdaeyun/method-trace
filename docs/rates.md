@@ -333,7 +333,8 @@ that do not.
   tool may be better in one group than in another.
 - **If the sample was drawn within groups** (say 20 papers of each year, from
   years of different sizes), add `--strata COLUMN`. Each group is then estimated on
-  its own and weighted by its size. Without it a simple random sample is assumed.
+  its own and weighted by its size. The interval takes into account that another
+  sample of papers would have other shares of each group. Without it a simple random sample is assumed.
 - **`--strata` with `--by`** needs 10 judged papers in every stratum of every
   group: `--strata year --by journal` needs them for every year of every journal.
   For many small groups use [`--dsl`](#regressions---dsl).

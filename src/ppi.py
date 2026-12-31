@@ -253,12 +253,25 @@ def _from_moments(labelled, big_n, mean_u, var_u, var_f, limit, lam, weight):
                 gain=_gain(alone, ends))
 
 
+def _between(w, means, total):
+    """Covariance matrix of the weighted means of strata that their shares
+    of the papers add. w: the shares; means: [tuple of a stratum's means];
+    total: papers in all. The papers are a sample of the literature, so
+    another one would have other shares: sum W (m_h - m)(m_h - m)' / total,
+    0 for one stratum or equal means."""
+    size = range(len(means[0]))
+    middle = [sum(wi * m[j] for wi, m in zip(w, means)) for j in size]
+    return [[sum(wi * (m[j] - middle[j]) * (m[k] - middle[k]) for wi, m in zip(w, means)) / total
+             for k in size] for j in size]
+
+
 def ppi_stratified(strata):
     """PPI++ rate when the judged papers were drawn by strata (e.g. the
     same number per year): strata = [(labelled, unlabelled)], one pair
     per stratum. Each stratum is corrected by its own judged papers and
     the rate is the strata's mean weighted by their share of the papers,
-    W_h = (n_h + N_h) / sum; variance sum W_h^2 var_h. A stratum whose
+    W_h = (n_h + N_h) / sum; variance sum W_h^2 var_h, and that of the
+    shares W_h themselves (_between). A stratum whose
     papers were drawn with another chance than the rest is so counted
     with its own weight, not with its share of the judged papers.
     The strata's own estimates are weighted before they are kept within 0
@@ -293,9 +306,11 @@ def ppi_stratified(strata):
                   _limit(min(map(min, tool)), max(map(max, tool))))
     ests = [_estimate(lab, unlab, lam, wi) for (lab, unlab), wi in zip(strata, w)]
     rate = sum(wi * e["raw_rate"] for wi, e in zip(w, ests))
-    var = sum(wi * wi * e["var"] for wi, e in zip(w, ests))
+    # what the shares add, to the estimate and to the judged papers' own rate
+    shares = _between(w, [(e["raw_rate"], e["sample_rate"]) for e in ests], total)
+    var = sum(wi * wi * e["var"] for wi, e in zip(w, ests)) + shares[0][0]
     sample = sum(wi * e["sample_rate"] for wi, e in zip(w, ests))
-    sample_var = sum(wi * wi * e["sample_var"] for wi, e in zip(w, ests))
+    sample_var = sum(wi * wi * e["sample_var"] for wi, e in zip(w, ests)) + shares[1][1]
     half, s_half = Z * math.sqrt(var), Z * math.sqrt(sample_var)
     ends, alone = ((_clip(x - h), _clip(x + h)) for x, h in ((rate, half), (sample, s_half)))
     return dict(rate=_clip(rate), raw_rate=rate, ci_low=ends[0], ci_high=ends[1],
@@ -504,8 +519,8 @@ def _pair_moments(labelled, unlabelled):
 def _pair_means(strata):
     """PPI++ estimates of (rate of a, rate of b, share with both) and
     their covariance matrix over the strata (see _pair_moments): weights,
-    lam (one per mean, for all strata) and small-sample term as in
-    ppi_stratified."""
+    lam (one per mean, for all strata), small-sample term and variance of
+    the strata's shares as in ppi_stratified."""
     ms = [_pair_moments(lab, unlab) for lab, unlab in strata]
     total = sum(m["n"] + m["N"] for m in ms)
     w = [(m["n"] + m["N"]) / total for m in ms]
@@ -514,13 +529,14 @@ def _pair_means(strata):
                       [m["n"] for m in ms], [m["N"] for m in ms], w,
                       _limit(min(x[j] for x in tool), max(x[j] for x in tool)))
               for j in range(3)]
-    est, cov = [0.0] * 3, [[0.0] * 3 for _ in range(3)]
-    for wi, m in zip(w, ms):
+    lams = [common if m["N"] else [0.0] * 3 for m in ms]
+    means = [[lam[j] * (m["mean_u"][j] - m["mean_f"][j]) + m["mean_y"][j] for j in range(3)]
+             for lam, m in zip(lams, ms)]
+    est, cov = [sum(wi * m[j] for wi, m in zip(w, means)) for j in range(3)], _between(w, means, total)
+    for wi, m, lam in zip(w, ms, lams):
         n, big_n = m["n"], m["N"]
-        lam = common if big_n else [0.0] * 3
         yy, yf, ff, uu = m["yy"], m["yf"], m["ff"], m["uu"]
         for j in range(3):
-            est[j] += wi * (lam[j] * (m["mean_u"][j] - m["mean_f"][j]) + m["mean_y"][j])
             for k in range(3):
                 cov[j][k] += wi * wi * (
                     (lam[j] * lam[k] * uu[j][k] / big_n if big_n else 0.0)
@@ -685,11 +701,11 @@ def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone
 
     def shares(lam):
         """(the two shares, their covariance matrix) with one lam."""
-        est, cov = [0.0] * 2, [[0.0] * 2 for _ in range(2)]
-        for wi, n, big_n, m in zip(w, ns, big_ns, ms):
-            x = lam if big_n else 0.0
+        lams = [lam if big_n else 0.0 for big_n in big_ns]
+        means = [[x * (m["u"][j] - m["f"][j]) + m["y"][j] for j in (0, 1)] for x, m in zip(lams, ms)]
+        est, cov = [sum(wi * m[j] for wi, m in zip(w, means)) for j in (0, 1)], _between(w, means, total)
+        for wi, n, big_n, m, x in zip(w, ns, big_ns, ms, lams):
             for j in (0, 1):
-                est[j] += wi * (x * (m["u"][j] - m["f"][j]) + m["y"][j])
                 for k in (0, 1):
                     cov[j][k] += wi * wi * (
                         (x * x * m["uu"][j][k] / big_n if big_n else 0.0)

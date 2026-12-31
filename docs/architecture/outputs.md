@@ -349,7 +349,9 @@ files. Formulas, reasons and simulations:
   so that no package is needed).
 - `--strata`: one lambda for all strata (`_tuning`). The strata's rates are
   weighted before they are kept within 0 and 1 (raw_rate), so errors of strata
-  near 0 or 1 can cancel. A stratum with no paper read has weight 0 and is left
+  near 0 or 1 can cancel. The variance has a part for the strata's shares of the
+  papers, which are estimates too (`_between`, also for pairs, `--eligible` and
+  `--numbers`; `ppi_cluster` has it in its sums). A stratum with no paper read has weight 0 and is left
   out; one stratum left is plain PPI++. Without the option a note on stderr says
   that a simple random sample is assumed. The sample alone has the normal
   interval then, since Wilson's is for one sample.

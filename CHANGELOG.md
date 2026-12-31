@@ -7,6 +7,11 @@ versions.
 
 ## Unreleased
 
+- Corrected: with `--strata`, the 95% intervals were too narrow when the strata have different rates or means. The strata's
+  shares of the papers were taken as known, though another sample of papers would have others. The intervals of the rates, their
+  differences, co-occurrence, `--eligible` and `--numbers` now have this part of the variance too. The estimates are the same.
+  Where the strata are alike nothing changes much; the more they differ, the wider the intervals become. Results
+  without `--strata`, and the `cluster_` columns, are as before ([docs/statistics.md](docs/statistics.md); December 2026).
 - New page [docs/pdf_parser_no_ai.md](docs/pdf_parser_no_ai.md): an article on how the PDF reader was made, what it is
   built from and how it compares with other tools (December 2026).
 - Web site: pages can have pictures, and a link to a page shows its title, first paragraph and picture on sites that

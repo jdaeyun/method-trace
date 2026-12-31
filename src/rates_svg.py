@@ -29,27 +29,42 @@ CHAR = 6.2              # px of a character at 11 px, on average
 def ticks(low, high, about=5):
     """Round numbers from low or just below it to high or just above it."""
     if not high > low:
-        low, high = low - 1, high + 1
+        room = max(1, abs(low) / 1000)      # 1 is nothing beside a very large number
+        low, high = low - room, high + room
     raw = (high - low) / about
     power = 10 ** math.floor(math.log10(raw))
     step = next(s * power for s in (1, 2, 5, 10) if s * power >= raw * 0.999)
     first, last = math.floor(low / step + 1e-9), math.ceil(high / step - 1e-9)
-    return [round(k * step, 12) for k in range(first, last + 1)]
+    # to the size of a step, not to a fixed number of decimals: a step can be 1e-14
+    digits = max(0, -math.floor(math.log10(step)))
+    return [round(k * step, digits) + 0.0 for k in range(first, last + 1)]
 
 
-def percent(x):
+# how a value is written; more: further digits, for an axis with small steps
+def percent(x, more=0):
     """A share as a whole percentage."""
-    return f"{100 * x:.0f}%"
+    return f"{100 * x:.{more}f}%"
 
 
-def points(x):
+def points(x, more=0):
     """A difference of shares in percentage points, with its sign."""
-    text = f"{100 * x:+.0f}"
-    return "0" if text in ("+0", "-0") else text.replace("-", "\u2212")
+    text = f"{100 * x:+.{more}f}"
+    return "0" if not float(text) else text.replace("-", "\u2212")
 
 
-def number(x):
-    return f"{x:.4g}".replace("-", "\u2212")
+def number(x, more=0):
+    # 12345 and not 1.234e+04
+    return (f"{x:.{more}f}" if 1e4 <= abs(x) < 1e15 else f"{x:.{4 + more}g}").replace("-", "\u2212")
+
+
+def tick_labels(marks, show):
+    """The words at the ticks, with as many digits as it takes to tell them
+    apart: 2010 and 2010.5, not 2010 twice."""
+    for more in range(13):
+        labels = [show(x, more) for x in marks]
+        if len(set(labels)) == len(labels):
+            break
+    return labels
 
 
 def file_part(text):
@@ -131,9 +146,9 @@ def forest_svg(rows, title, subtitle, name, show=percent, limits=None, zero=Fals
         return left + (x - low) / (high - low) * plot
     out = _start(width, bottom + 34, title, subtitle)
     out += _key(60, name) if both else []
-    for x in marks:
+    for x, text in zip(marks, tick_labels(marks, show)):
         out.append(_line(at(x), top - 4, at(x), bottom, GRID))
-        out.append(_text(at(x), bottom + 16, show(x), MUTED, " text-anchor='middle'"))
+        out.append(_text(at(x), bottom + 16, text, MUTED, " text-anchor='middle'"))
     if zero:
         out.append(_line(at(0), top - 4, at(0), bottom, AXIS, 1.5))
     for k, (r, value) in enumerate(zip(rows, values)):
@@ -166,7 +181,13 @@ def panels_svg(panels, groups, title, subtitle, name, show=percent, limits=None)
     if turned and longest * CHAR <= 90 and len(groups) <= 4:
         slot, turned = longest * CHAR + 10, False
     below = 14 + (min(longest, 30) * CHAR * 0.75 if turned else 8)
-    height, axis, gap = 120, 44, 22
+    axes = []
+    for _, rows in panels:
+        seen = [x for r in rows.values() for e in (r.get("est"), r.get("alone")) if e for x in e if x is not None]
+        marks = ticks(*(limits or (min(seen, default=0.0), max(seen, default=1.0))), 4)
+        axes.append((marks, tick_labels(marks, show)))
+    height, gap = 120, 22
+    axis = max(44, 12 + CHAR * max(len(text) for _, texts in axes for text in texts))
     plot = max(110, slot * len(groups))
     slot = plot / len(groups)
     across = max(1, min(4, int(900 // (axis + plot + gap)), len(panels)))
@@ -177,9 +198,7 @@ def panels_svg(panels, groups, title, subtitle, name, show=percent, limits=None)
     for k, (label, rows) in enumerate(panels):
         x0 = 12 + (k % across) * (axis + plot + gap) + axis
         y0 = 80 + (k // across) * step + 26
-        seen = [x for r in rows.values() for e in (r.get("est"), r.get("alone")) if e for x in e if x is not None]
-        low, high = limits or (min(seen, default=0.0), max(seen, default=1.0))
-        marks = ticks(low, high, 4)
+        marks, texts = axes[k]
         low, high = marks[0], marks[-1]
 
         def at(v, y0=y0, low=low, high=high):
@@ -188,9 +207,9 @@ def panels_svg(panels, groups, title, subtitle, name, show=percent, limits=None)
         short = label if len(label) <= room else label[:room - 3] + "..."
         out.append(f"<g><title>{html.escape(label)}</title>"
                    + _text(x0 - axis, y0 - 12, short, more=" font-weight='bold'") + "</g>")
-        for v in marks:
+        for v, text in zip(marks, texts):
             out.append(_line(x0, at(v), x0 + plot, at(v), GRID))
-            out.append(_text(x0 - 6, at(v) + 4, show(v), MUTED, " text-anchor='end'"))
+            out.append(_text(x0 - 6, at(v) + 4, text, MUTED, " text-anchor='end'"))
         for j, g in enumerate(groups):
             x = x0 + (j + 0.5) * slot
             row = rows.get(g)

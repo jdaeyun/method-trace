@@ -614,6 +614,10 @@ items:
   await page.keyboard.press("Enter");
   check("number: it is saved in one form, and the keys work again", await field().inputValue() === "-48.5" && await count() === "done" && !/Only the number/.test(await card("I2").textContent())
     && await card("I2").locator('[data-answer="yes"]').evaluate((e) => e === document.activeElement), [await field().inputValue(), await count()]);
+  await field().fill("48.5%");
+  await page.keyboard.press("Enter");
+  const kept = [await card("I2").textContent(), await count()];
+  check("number: a slip does not take away the number that is saved, and the page says so", /Not saved: -48\.5 stays\./.test(kept[0]) && kept[1] === "done", kept);
   await page.reload();
   await page.waitForSelector(".item");
   await page.locator("#papers button", { hasText: first }).first().click();
@@ -639,6 +643,10 @@ items:
   await page.setInputFiles("#csv", wrong);
   await page.waitForFunction(() => /answers taken/.test(document.getElementById("saved").textContent));
   check("number: a CSV with something else in its place: that row is left out", /; 1 rows left out/.test(await page.textContent("#saved")) && await field().inputValue() === "61", await page.textContent("#saved"));
+  fs.writeFileSync(wrong, text.replace(",yes,61,", ",yes,62.50,").replace(/20\d\d-\d\d-\d\dT/g, "2099-01-01T"));
+  await page.setInputFiles("#csv", wrong);
+  await page.waitForFunction(() => document.getElementById("I2-value").value !== "61");
+  check("number: a CSV with it in another form: taken in the form the page saves", await field().inputValue() === "62.5", await field().inputValue());
   const final = path.join(DIR, "numbers_final.csv");
   execFileSync(PYTHON, [cli, "agree", one, two, "--items", items, "--final", final, "--folder", papers]);
   if (running()) await stop();

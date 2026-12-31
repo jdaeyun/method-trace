@@ -25,7 +25,7 @@ versions.
   `agree` says how often two people gave the same number, `compare --values` how often the tool did, and
   `compare --reference-numbers` writes the reference for `map --numbers`. See [docs/rates.md](docs/rates.md#judge-numbers).
 - `map --reference` draws the rates with their intervals (`rates_ppi.svg`), and with `--by` the groups side by side and
-  the differences. See [docs/rates.md](docs/rates.md#figures).
+  the differences. See [docs/rates.md](docs/rates.md#figures). The numbers at an axis have as many digits as they need to differ.
 - `map --numbers --reference` lists the judged papers in which the tool and the person differ (`number_errors.csv`).
 - `map` writes `paper_flow.csv` (how many papers there are at each step) and `map_run.json` (options, versions, SHA-256 of the
   input files, messages); `batch` writes `batch_run.json`. See [docs/rates.md](docs/rates.md#what-to-report-about-the-run).

@@ -124,7 +124,7 @@ function onePage(data) {
         r.comment = `Definition changed (items ${data.items_version}): please check this row.` + (r.comment ? " " + r.comment : "");
         changed++;
       }
-      put(r.paper_id, r.item_id, { values: Object.fromEntries(FILLED.map((c) => [c, r[c] || ""])), annotator: r.annotator, saved_at: r.saved_at, at: Date.now() });
+      put(r.paper_id, r.item_id, { values: Object.fromEntries(FILLED.map((c) => [c, c === "value" ? tidyNumber(r[c] || "") : r[c] || ""])), annotator: r.annotator, saved_at: r.saved_at, at: Date.now() });
       taken++;
     }
     if (!data.annotator && body.some((r) => r.annotator)) name(body.find((r) => r.annotator).annotator);
@@ -410,9 +410,11 @@ function fill(k) {
     row("value", el("span", { class: "number" }, text("value", { inputmode: "decimal", autocomplete: "off", placeholder: "e.g. 48.5",
       onchange: (ev) => {
         const got = tidyNumber(ev.target.value);
-        wrong.textContent = got === null ? "Only the number, such as 48.5: no unit, no % sign, a point for the decimals. Not saved." : "";
-        if (got !== null) ev.target.value = got;
-        if ((got || "") !== (rec.value || "")) set({ value: got || "" });
+        // a slip of the pen does not take away the number that is saved
+        wrong.textContent = got !== null ? "" : "Only the number, such as 48.5: no unit, no % sign, a point for the decimals. Not saved" + (rec.value ? `: ${rec.value} stays.` : ".");
+        if (got === null) return;
+        ev.target.value = got;
+        if (got !== (rec.value || "")) set({ value: got });
       },
       onkeydown: (ev) => {
         if (ev.key !== "Enter") return;

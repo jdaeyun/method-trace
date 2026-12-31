@@ -402,16 +402,19 @@ def to_settle(rows, eligible=None):
 
 
 def table(rows, several):
-    """The numbers in short, as text."""
+    """The numbers in short, as text. For which number two people gave there is alpha, no kappa."""
+    beyond = "alpha" if several else "kappa"
+    numbers = any(r["mode"] == NUMBER for r in rows)
     def share(row, name):
         if not row.get(name):
             return "-"
         ends = [row.get(name + part) for part in ("_ci_low", "_ci_high")]
         return f"{float(row[name]):.2f}" + (f" ({float(ends[0]):.2f} to {float(ends[1]):.2f})" if all(ends) else "")
-    shown = {"agreement": "agreement", "alpha" if several else "kappa": "alpha" if several else "kappa",
+    shown = {"agreement": "agreement", beyond: beyond + (" (number: alpha)" if numbers and not several else ""),
              "agreement_yes": "on yes", "agreement_no": "on no"}
     lines = [["item", "papers", *shown.values()]]
-    lines += [[r["item_id"] + (f" ({r['mode']})" if r["mode"] in (STRICT, NUMBER) else ""), str(r["papers"])] + [share(r, n) for n in shown]
+    lines += [[r["item_id"] + (f" ({r['mode']})" if r["mode"] in (STRICT, NUMBER) else ""), str(r["papers"])] + [
+        share(r, "alpha" if n == "kappa" and r["mode"] == NUMBER else n) for n in shown]
               for r in rows if not several or r["people"] == ALL]
     wide = [max(len(x[k]) for x in lines) for k in range(len(lines[0]))]
     return "\n".join("  ".join(v.ljust(w) for v, w in zip(x, wide)).rstrip() for x in lines)

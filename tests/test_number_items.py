@@ -136,12 +136,17 @@ with tempfile.TemporaryDirectory() as tmp:
     equal("... and which number, in the papers where both gave one", [rows["I2", "number"][c] for c in ("people", "papers", "both_yes", "kappa", "alpha_ci_low")], ["AB, CD", "3", "", "", ""])
     check("... the same in 2 of 3, with an interval", rows["I2", "number"]["agreement"] == "0.6667" and 0 < float(rows["I2", "number"]["agreement_ci_low"]) < 0.2, rows["I2", "number"])
     check("... alpha: near 1, since 60 and 60.5 are close", float(rows["I2", "number"]["alpha"]) > 0.999, rows["I2", "number"])
-    check("... no such row for a yes / no item, and one in the table printed", ("tea", "number") not in rows and "I2 (number)" in out, out)
+    check("... no such row for a yes / no item", ("tea", "number") not in rows, rows.keys())
+    line = next((x for x in out.splitlines() if x.startswith("I2 (number)")), "")
+    check("... in the table printed: alpha, in the column of kappa, which says so", "kappa (number: alpha)" in out and "0.67 (0.09 to 0.99)  1.00" in line, out)
     final = {(r["paper_id"], r["item_id"]): r for r in read(tmp / "final.csv")}
     equal("final: the same number is final, another one or a number against none is to settle",
           [(final[f"p{k}", "I2"]["settled_by"], final[f"p{k}", "I2"]["value"]) for k in (1, 2, 3, 4, 6)],
           [("agreement", "48"), ("discussion", ""), ("agreement", ""), ("discussion", ""), ("agreement", "7")])
     equal("... with what each had said", [final["p2", "I2"][f"person{n}_value"] for n in (1, 2)], ["60", "60.5"])
+    plain_table = agree.table([dict(item_id="tea", mode="all", people="AB, CD", papers=3, agreement="0.6667", kappa="0.4")], False)
+    equal("... and kappa alone without such an item", [x.split() for x in plain_table.splitlines()],
+          [["item", "papers", "agreement", "kappa", "on", "yes", "on", "no"], ["tea", "3", "0.67", "0.40", "-", "-"]])
     three = tmp / "three.csv"
     run("agree", ab, cd, ef, "--items", items, "--out", three)
     first = next(r for r in read(three) if r["mode"] == "number")

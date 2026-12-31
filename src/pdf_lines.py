@@ -910,6 +910,21 @@ def beside(before, line):
     return int(gap > BESIDE_GAP * size)
 
 
+def raised_number(before, line):
+    """Whether a line of digits alone is a raised or lowered number right at the
+    end of the line before ("I" / "2" / "= 0%"), not a page number."""
+    if (not ALONE_NUMBER.fullmatch(line.text) or before.angle or line.angle or not before.chars
+            or line.size > SMALLER_NUMBER * before.size):
+        return False
+    gap = line.left - max(c[3] for c in before.chars if not c[0].isspace()) if before.text else before.size
+    shared = min(before.top, line.top) - max(before.bottom, line.bottom)
+    return abs(gap) <= 0.3 * before.size and shared >= 0.3 * line.size
+
+
+ALONE_NUMBER = re.compile(r"\d{1,4}")
+SMALLER_NUMBER = 0.97   # x the size of the line before
+
+
 def baseline(line):
     """The height on the page of the line that its letters stand on: the
     middle one of their lower edges."""

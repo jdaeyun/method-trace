@@ -219,6 +219,8 @@ the corpus scripts write store such text as text, not as a formula.
   "eTable 1", "Extended Data Table 1"; `TABLE_LABEL`), else a figure.
 - `equations` come from the same `boxes` ([pdf.md](pdf.md#where-formulas-stand-srcpdf_equationspy)); `_equations`
   gives them the ids of their sentences.
+- `marked` comes from them too: `mark_letters` looks for each sentence among the letters of its page, or of the
+  article ([pdf.md](pdf.md#raised-and-lowered-letters-srcletter_markspy)). `text` stays as the rules see it.
 - `pages`, `bbox` and `caption_bbox` come from the `boxes` of
   `run.read_paper`, a dict that only `parse` with JSON as output gives. Batch,
   run and Markdown do not look for the boxes of figures and captions; those of tables are

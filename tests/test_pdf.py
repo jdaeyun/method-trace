@@ -59,6 +59,11 @@ check("split: U.S. does not end a sentence",
 check("split: superscript citation",
       [s for _, s in split_sentences("Data went into Dedoose.35 We then met. It was 3.5 Hz.")]
       == ["Data went into Dedoose.35", "We then met.", "It was 3.5 Hz."])
+for name, text, wanted in (("a closing quotation mark", "They felt \u2018in the dark.\u201914 Some of them left.", ["They felt \u2018in the dark.\u201914", "Some of them left."]),
+                           ("a percent sign", "The share was 77%.3 Some of them left.", ["The share was 77%.3", "Some of them left."]),
+                           ("a number: that is a decimal", "The mean was 1.73 Hz.", ["The mean was 1.73 Hz."]),
+                           ("a number, before a capital", "The mean was 1.73 Hz and 3.5 Then it fell.", ["The mean was 1.73 Hz and 3.5 Then it fell."])):
+    check(f"split: superscript citation after {name}", [s for _, s in split_sentences(text)] == wanted, split_sentences(text))
 check("split: a bracketed citation after a question does not start a sentence",
       [s for _, s in split_sentences("Were methods described?) [34]. Next one.")]
       == ["Were methods described?) [34].", "Next one."])

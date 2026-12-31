@@ -53,7 +53,7 @@ computer avoids the second question.
 | `reading` | `status`: `ok`, `note` (see `notes`) or, for XML, `not checked` |
 | `pages` | for a PDF `page` (from 1), `width` and `height` in points, of every page; empty for XML |
 | `sections` | in the order of the text: `part`, `heading` (empty if there is none), `sentences` |
-| `sections[].sentences` | `id` (`s1`, `s2` ... through the whole paper), `page` (null for XML), `text` |
+| `sections[].sentences` | `id` (`s1`, `s2` ... through the whole paper), `page` (null for XML), `text`; and `marked` if the sentence has [raised or lowered letters](#raised-and-lowered-letters) |
 | `tables` | `id` (`t1` ...), `label`, `page`, `bbox`, `caption_bbox` ([where it stands](#where-tables-and-figures-stand)), `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `cells` |
 | `tables[].cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_group` (the names the row stands under: "Sex" for "Male"), `row_label`, `text` |
 | `figures` | `id` (`f1` ...), `label`, `page`, `bbox`, `caption_bbox`, `caption` |
@@ -63,6 +63,24 @@ computer avoids the second question.
 The ids do not depend on `--parts` or `--format`, but they do on the version
 of the tool. Paragraphs are not marked: the readers do not keep where they
 end. How well PDFs are read is in [pdf_vs_xml.md](pdf_vs_xml.md).
+
+### Raised and lowered letters
+
+`text` has raised and lowered letters as plain ones: "CO2", "R2", and "coded12" for a raised
+citation. A sentence with such letters has a second form, `marked`, as in TeX: `_` before a lowered
+letter, `^` before a raised one, and braces around several. Other sentences do not have the field.
+
+    {"id": "s60", "page": 4, "text": "The weight wij fell with CO2 (R2 = 0.4).12",
+     "marked": "The weight w_{ij} fell with CO_2 (R^2 = 0.4).^{12}"}
+
+- Give a model `marked` where there is one: it can then tell a citation from a number. To check
+  that evidence is in the paper, compare it with `text`.
+- In a PDF this is found from the size and the place of the letters, and some are missed or wrong,
+  most of all inside formulas. In XML it is what the publisher marked; numbers in `[12]` are
+  citations there, raised or not, and are not marked.
+- A power of ten has its mark in `text` too ("10^5"). A character `_` or `^` that the paper
+  itself prints looks the same as a mark.
+- Headings, captions and tables have no such form, nor has the Markdown output.
 
 ### Where tables and figures stand
 
@@ -135,7 +153,7 @@ the pictures before you use them. For XML the list is empty: XML has no pages.
 The same content to read: a heading for each section with its part, each
 sentence after its id, and the tables as Markdown tables. The header rows of
 a table are one line ("Keepers / Night"), and a row label over several rows is
-repeated in each. Pages, boxes and `equations` are in the JSON only.
+repeated in each. Pages, boxes, `equations` and `marked` are in the JSON only.
 
     ## 2.1 Interviews (methods)
 

@@ -82,8 +82,9 @@ def page_lines(pages, repeated=None, styles=None):
                     ln = ln[:pos + 1]
                     break
                 pos = ln.find(BREAK, pos + 1)
-            if ln and not re.fullmatch(r"\d{1,4}", ln) and (
-                    k not in edges or _norm(ln) not in repeated):
+            number = re.fullmatch(r"\d{1,4}", ln) and not (
+                styles is not None and k < len(styles[n]) and styles[n][k].get("raised_number"))
+            if ln and not number and (k not in edges or _norm(ln) not in repeated):
                 keep.append(ln)
                 if styles is not None:
                     page_styles = styles[n]

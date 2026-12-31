@@ -27,6 +27,7 @@ measured there apply to the judgements written here:
 """
 
 LENIENT, STRICT, ALL = "lenient", "strict", "all"
+NUMBER = "number"       # kind of an item whose answer is a number
 # The parts a sentence can be in (pdf_text / xml_text), for match.parts
 try:
     from .profile_options import PART_NAMES  # noqa: F401
@@ -111,10 +112,28 @@ def match_problems(profile, items):
     return out
 
 
+def number_items(items):
+    """The items that ask for a number (kind: number) and not only for yes
+    or no, retired ones too. The tool's numbers are in paper_values.csv, in the
+    column with the item's id, so such an item has no `match`. ValueError
+    for another kind, or a number item with match or eligibility."""
+    out = []
+    for item in items:
+        if item.get("kind") is None:
+            continue
+        if item["kind"] != NUMBER:
+            raise ValueError(f"item {item.get('id')}: kind must be {NUMBER}, or left out for a yes / no item")
+        if item.get("match") or item.get("eligibility"):
+            raise ValueError(f"item {item.get('id')}: a {NUMBER} item has no match and no eligibility")
+        out.append(item)
+    return out
+
+
 def judged_items(items):
     """Items the tool judges: active, with a match. A match without a
     dimension, or whose parts is not a list of part names (PART_NAMES),
     is refused (ValueError)."""
+    number_items(items)
     chosen = [i for i in items if i.get("match") and i.get("status") == "active"]
     for item in chosen:
         if not isinstance(item["match"], dict) or not item["match"].get("dimension"):

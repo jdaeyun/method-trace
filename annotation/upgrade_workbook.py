@@ -161,7 +161,7 @@ def upgrade(old_path, new_path, items_path=HERE / "items_transparency.yaml", dro
     old_rows = [r for r in sheet_rows(old["Records"]) if r.get("paper_id")]
     def same(item):
         then = old_items.get(item["id"], {})
-        return all((then.get(f) or "") == (item.get(f) or "") for f in DEFINITION)
+        return all((then.get(f) or "") == (item.get(f) or "") for f in (*DEFINITION, "kind"))
     items, records, changed, added, dropped = plan(spec, old_rows, same, drop)
 
     make_workbook(new_path, [p["paper_id"] for p in papers],

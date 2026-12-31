@@ -11,14 +11,17 @@ import csv
 import hashlib
 import io
 import os
+import re
 import sys
 from pathlib import Path
 
 if __package__:                 # installed: methodtrace.annotation.records
     from ..errors import MethodTraceError
+    from ..judge import NUMBER, number_items
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
     from errors import MethodTraceError  # noqa: E402
+    from judge import NUMBER, number_items  # noqa: E402
 
 RECORD_COLUMNS = [
     # (header, width, filled by the annotator)
@@ -27,6 +30,7 @@ RECORD_COLUMNS = [
     ("label", 44, False),
     ("status", 9, False),
     ("reported", 11, True),
+    ("value", 10, True),        # the number, for items with kind: number
     ("tool_names", 20, True),
     ("use_basis", 11, True),
     ("page", 7, True),
@@ -40,6 +44,7 @@ RECORD_COLUMNS = [
 ]
 # columns that belong to some items only: {column: test on the items}
 ITEM_COLUMNS = {
+    "value": lambda items: any(i.get("kind") == NUMBER for i in items),
     "tool_names": lambda items: any(i.get("group") == "tools" for i in items),
     "use_basis": lambda items: any(i.get("group") == "tools" for i in items),
     "analysis_step": lambda items: any(i["id"].startswith("check_analysis") for i in items),
@@ -54,9 +59,12 @@ CHOICES = {"reported": ["yes", "no", "unclear", "n/a"], "use_basis": ["stated", 
            "analysis_step": ANALYSIS_STEPS, "outside_methods": ["yes"]}
 CSV_ONLY = ["annotator", "saved_at", "file", "file_sha256", "items_file", "items_version", "definition"]
 CSV_COLUMNS = [c[0] for c in RECORD_COLUMNS] + CSV_ONLY
+LATER = {"value"}       # columns that files of older releases do not have
 FILLED = [c for c, _, fill in RECORD_COLUMNS if fill]
 # what to write in a column, for the workbook and the page
 HELP = {
+    "value": "Items that ask for a number, with yes only: the number as the paper gives it, such as 48.5 or -0.2, "
+        "without a unit or % sign and with a point for the decimals. For a paper that gives none: no.",
     "tool_names": "For tool items: the software named, e.g. NVivo 12. Several: separate with ; "
         "(semicolon).",
     "use_basis": "Tool items only (except tool_use_unspecified): stated = the sentence that "
@@ -93,7 +101,46 @@ def definition(item):
     """A short name for what an item asks (its label, reported_if and
     not_if): another one when a word of them changes."""
     text = "\0".join(" ".join(str(item.get(k) or "").split()) for k in DEFINITION)
+    text += "\0" + item["kind"] if item.get("kind") else ""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def tidy_number(text):
+    """A number as it is saved ("48.50" -> "48.5"), or None for a text that is
+    not only a number: "48%", "48,5", "about 48"."""
+    text = str(text).strip().replace("\u2212", "-")
+    if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]{1,2})?", text):
+        return None
+    return f"{float(text) + 0.0:.15g}"
+
+
+def tidy_numbers(records, items):
+    """Bring the records ({(paper id, item id): record}) of number items to
+    yes with a value, no, unclear or n/a, in place. A value without an answer
+    is a yes. Returns warnings for what does not go together: a yes without
+    a number counts as not answered, a number beside another answer is left out."""
+    numbers, out = {i["id"] for i in number_items(items)}, []
+    for (paper, item), rec in records.items():
+        given = "" if rec.get("value") is None else str(rec["value"]).strip()
+        value = tidy_number(given) if given else ""
+        if item not in numbers:
+            if given:
+                out.append(f"{paper} {item}: value = {given!r}, but the item does not ask for a number (left out)")
+            rec["value"] = ""
+            continue
+        if value is None:
+            out.append(f"{paper} {item}: value = {given!r} is not a number such as 48.5, without a unit or % sign (left out)")
+            value = ""
+        if value and not rec.get("reported"):
+            rec["reported"] = "yes"
+        elif value and rec["reported"] != "yes":
+            out.append(f"{paper} {item}: a number, but reported = {rec['reported']} (the number is left out)")
+            value = ""
+        elif rec.get("reported") == "yes" and not value:
+            out.append(f"{paper} {item}: reported yes but no number (left out)")
+            rec["reported"] = ""
+        rec["value"] = value
+    return out
 
 
 def eligibility_item(items):
@@ -122,10 +169,11 @@ def write_sample(path, rows):
         w.writerows(rows)
 
 
-def next_commands(out, args, eligible=None):
+def next_commands(out, args, items):
     """The compare and map commands for a sample drawn with --from-batch,
-    for the options of `workbook` and `annotate`. eligible: the item on
-    eligibility."""
+    for the options of `workbook` and `annotate`."""
+    eligible, numbers = eligibility_item(items), number_items(items)
+    yes_no = len(numbers) + bool(eligible) < len(items)
     out, results = Path(out), Path(args.from_batch)
     reference = out.with_name(out.stem + "_reference.csv")
     same_items = f" --items {args.items}" if args.items else ""
@@ -134,10 +182,20 @@ def next_commands(out, args, eligible=None):
         strata = f" --papers {args.papers_file or results / 'papers.csv'} --strata {args.strata}"
         if args.id_column != "paper_id":
             strata += f" --id-column {args.id_column}"
-    return (f"  methodtrace compare {out} {results / 'hits'}/*.csv --papers "
-            f"{results / 'papers.csv'}{same_items} --reference-table {reference}\n"
-            f"  methodtrace map {results / 'paper_item_table.csv'} --out map/ --reference "
-            f"{reference}{strata}{f' --eligible {eligible}' if eligible else ''}{same_items}")
+    compare = f"  methodtrace compare {out}"
+    if yes_no:
+        compare += f" {results / 'hits'}/*.csv"
+    compare += f" --papers {results / 'papers.csv'}{same_items}"
+    lines = []
+    if yes_no:
+        compare += f" --reference-table {reference}"
+        lines.append(f"  methodtrace map {results / 'paper_item_table.csv'} --out map/ --reference "
+                     f"{reference}{strata}{f' --eligible {eligible}' if eligible else ''}{same_items}")
+    if numbers:
+        values, mine = results / "paper_values.csv", out.with_name(out.stem + "_numbers.csv")
+        compare += f" --values {values} --reference-numbers {mine}"
+        lines.append(f"  methodtrace map {values} --numbers --out map_numbers/ --reference {mine}{strata}")
+    return "\n".join([compare] + lines)
 
 
 def sampling_options(ap):
@@ -213,7 +271,7 @@ class RecordsFile:
             raise MethodTraceError(f"{self.path} is not a UTF-8 file (saved from Excel? use "
                                    "\"CSV UTF-8\")") from None
         rows = csv.DictReader(io.StringIO(text, newline=""))
-        missing = [c for c in CSV_COLUMNS if c not in (rows.fieldnames or [])]
+        missing = [c for c in CSV_COLUMNS if c not in (rows.fieldnames or []) and c not in LATER]
         if missing:
             raise MethodTraceError(f"{self.path} is not a file of methodtrace annotate (no column "
                                    f"{', '.join(missing)})")
@@ -272,4 +330,9 @@ def tidy_value(column, value):
     value = " ".join("".join(ch if ch.isprintable() else " " for ch in value).split())
     if column in CHOICES and value and value not in CHOICES[column]:
         raise NotSaved(f"{column} is {value!r}, not one of {', '.join(CHOICES[column])}")
+    if column == "value" and value:
+        number = tidy_number(value)
+        if number is None:
+            raise NotSaved(f"value is {value!r}, not a number such as 48.5, without a unit or % sign")
+        return number
     return value

@@ -16,7 +16,9 @@ said yes or no: how often they gave the same answer, Cohen's kappa,
 Krippendorff's alpha, and the agreement on "yes" and on "no" by themselves,
 each with a 95% interval (docs/statistics.md). With three or more people a
 row "all" comes first, with alpha over all of them; not everybody has to
-judge every paper. An answer "unclear" or "n/a" is counted apart. An item is not
+judge every paper. An item that asks for a number (kind: number in the items
+file) has a second row, number, over the papers in which both gave one: how
+often it was the same, and alpha for numbers. An answer "unclear" or "n/a" is counted apart. An item is not
 asked in a paper that a person judged not eligible (eligibility: true in
 the items file).
 
@@ -39,23 +41,23 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if __package__:                 # installed: methodtrace.annotation.agree
     from ..errors import MethodTraceError, reported
-    from ..judge import STRICT, modes
+    from ..judge import NUMBER, STRICT, modes
     from ..paths import items_file, items_label
     from ..ppi import Z, exact
     from .annotate import DEFAULT_ITEMS, file_sha256, load_items, named_papers
     from .compare import read_records
     from .records import (CHOICES, CSV_COLUMNS, FILLED, NotSaved, RecordsFile, decision_columns, definition,
-                          eligibility_item, seen_from, tidy_value)
+                          eligibility_item, seen_from, tidy_numbers, tidy_value)
 else:                           # python annotation/agree.py
     sys.path[:0] = [str(HERE.parent / "src"), str(HERE)]
     from errors import MethodTraceError, reported  # noqa: E402
-    from judge import STRICT, modes  # noqa: E402
+    from judge import NUMBER, STRICT, modes  # noqa: E402
     from paths import items_file, items_label  # noqa: E402
     from ppi import Z, exact  # noqa: E402
     from annotate import DEFAULT_ITEMS, file_sha256, load_items, named_papers  # noqa: E402
     from compare import read_records  # noqa: E402
     from records import (CHOICES, CSV_COLUMNS, FILLED, NotSaved, RecordsFile, decision_columns,  # noqa: E402
-                         definition, eligibility_item, seen_from, tidy_value)
+                         definition, eligibility_item, seen_from, tidy_numbers, tidy_value)
 
 MEASURES = ["agreement", "kappa", "alpha", "agreement_yes", "agreement_no"]
 COLUMNS = (["item_id", "mode", "people", "judged", "unclear_or_na", "papers", "both_yes", "first_only", "second_only", "both_no"]
@@ -177,10 +179,53 @@ def all_row(answers):
                 agreement_no=(2 * no / (2 * no + differ),) if no + differ else None)
 
 
+def number_alpha(papers):
+    """Krippendorff's alpha for numbers (interval data) of [[the numbers
+    given for one paper]], those with one number do not count. None when all
+    numbers are the same.
+
+    1 - (N - 1) / N x sum of m S / (m - 1) / S_all, where S is the sum of the
+    squared distances from the mean, in a paper with m numbers and over all N
+    numbers. Without an interval: one large slip of the pen decides it, and
+    then no simple interval holds."""
+    papers = [p for p in papers if len(p) > 1]
+
+    def spread(numbers):
+        middle = math.fsum(numbers) / len(numbers)
+        return math.fsum((x - middle) ** 2 for x in numbers)
+    every = [x for p in papers for x in p]
+    if len(set(every)) < 2:
+        return None
+    within = math.fsum(len(p) * spread(p) / (len(p) - 1) for p in papers)
+    return 1 - (len(every) - 1) / len(every) * within / spread(every)
+
+
+def number_row(papers, two):
+    """The numbers of an item that asks for a number, over the papers in
+    which two or more people gave one: how often it was the same, and alpha. two:
+    these are the answers of two people."""
+    papers = [p for p in papers if len(p) > 1]
+    pairs = [x == y for p in papers for x, y in combinations(p, 2)]
+    same = sum(pairs)
+    return dict(papers=len(papers), alpha=(number_alpha(papers),) if number_alpha(papers) is not None else None,
+                agreement=(same / len(pairs), *(exact(same, len(pairs)) if two else ())) if pairs else None)
+
+
 def agreement_rows(items, names, papers):
     """The rows of --out. papers: [[answers of each person]], answers =
     {item id: record} (empty: the person did not judge the paper)."""
     rows = []
+
+    def add(item, mode, found):
+        for people, got in found:
+            row = dict(item_id=item["id"], mode=mode, people=people)
+            for name, value in got.items():
+                if name in MEASURES:
+                    row.update({name + part: f"{v:.4f}" for part, v in zip(("", "_ci_low", "_ci_high"), value or ())})
+                else:
+                    row[name] = value
+            rows.append(row)
+    twos = [(f"{names[j]}, {names[k]}", j, k) for j, k in combinations(range(len(names)), 2)]
     for item in items:
         for mode in modes(item):
             def said(record):
@@ -192,16 +237,13 @@ def agreement_rows(items, names, papers):
             if len(names) > 2:
                 several = [[x for x in g if x != ""] for g in given]
                 found.append((ALL, all_row([g for g in several if len(g) > 1])))
-            found += [(f"{names[j]}, {names[k]}", pair_row([(g[j], g[k]) for g in given if g[j] != "" and g[k] != ""]))
-                      for j, k in combinations(range(len(names)), 2)]
-            for people, got in found:
-                row = dict(item_id=item["id"], mode=mode, people=people)
-                for name, value in got.items():
-                    if name in MEASURES:
-                        row.update({name + part: f"{v:.4f}" for part, v in zip(("", "_ci_low", "_ci_high"), value or ())})
-                    else:
-                        row[name] = value
-                rows.append(row)
+            found += [(people, pair_row([(g[j], g[k]) for g in given if g[j] != "" and g[k] != ""])) for people, j, k in twos]
+            add(item, mode, found)
+        if item.get("kind") == NUMBER:
+            given = [[float(p[item["id"]]["value"]) if p.get(item["id"], {}).get("value") else None for p in paper] for paper in papers]
+            found = [(ALL, number_row([[x for x in g if x is not None] for g in given], False))] if len(names) > 2 else []
+            found += [(people, number_row([[g[j], g[k]] for g in given if None not in (g[j], g[k])], True)) for people, j, k in twos]
+            add(item, NUMBER, found)
     return rows
 
 
@@ -264,6 +306,9 @@ def load(paths, items_path, warnings):
         raise MethodTraceError(f"The files and the items file {path} do not have the same items ({', '.join(sorted(odd))}). Give "
                                "the items file they were started with (--items), or bring them to one items file with methodtrace "
                                "upgrade-workbook.")
+    for judge in judges:
+        warnings += [f"{judge.path.name}: {line}" for line in tidy_numbers(
+            {(p, i): r for p, rows in judge.records.items() for i, r in rows.items()}, items)]
     other = sorted(i for i in asked[0] if len({j.definitions[i] for j in judges if i in j.definitions}) > 1)
     if other:
         warnings.append(f"the people were given different definitions of {', '.join(other)}: they did not answer the same question")
@@ -291,7 +336,7 @@ def settle(given, asked=True):
     first = given[0]
     if len(given) == 1 and first:
         return "one person", first
-    if not all(given) or first["reported"] == "unclear" or any(x[c] != first[c] for x in given for c in CHOICES):
+    if not all(given) or first["reported"] == "unclear" or any(x[c] != first[c] for x in given for c in (*CHOICES, "value")):
         return "discussion", None
     return "agreement", next((x for x in given if any(x[c] for c in PLACE)), first)
 
@@ -366,7 +411,7 @@ def table(rows, several):
     shown = {"agreement": "agreement", "alpha" if several else "kappa": "alpha" if several else "kappa",
              "agreement_yes": "on yes", "agreement_no": "on no"}
     lines = [["item", "papers", *shown.values()]]
-    lines += [[r["item_id"] + (" (strict)" if r["mode"] == STRICT else ""), str(r["papers"])] + [share(r, n) for n in shown]
+    lines += [[r["item_id"] + (f" ({r['mode']})" if r["mode"] in (STRICT, NUMBER) else ""), str(r["papers"])] + [share(r, n) for n in shown]
               for r in rows if not several or r["people"] == ALL]
     wide = [max(len(x[k]) for x in lines) for k in range(len(lines[0]))]
     return "\n".join("  ".join(v.ljust(w) for v, w in zip(x, wide)).rstrip() for x in lines)

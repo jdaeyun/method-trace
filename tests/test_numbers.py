@@ -13,7 +13,7 @@ import cli  # noqa: E402
 import ppi  # noqa: E402
 from batch import batch  # noqa: E402
 from errors import MethodTraceError  # noqa: E402
-from map_numbers import map_numbers  # noqa: E402
+from map_numbers import NO_INTERVAL, map_numbers  # noqa: E402
 from matcher import load_profile  # noqa: E402
 from paper_values import check_per_paper, paper_line, paper_value  # noqa: E402
 from rulebook import value_lines  # noqa: E402
@@ -114,6 +114,7 @@ equal("... nor a number above 1", paper_value([row("results", "0.45", unit=""), 
 head = row("tables_figures", "0.4", unit="", source="table", sentence="I2 (%): 0.4")
 head["start"] = 8
 equal("... nor one in the heading of its cell", paper_value([head], SHARES)[0], 0.4)
+equal("... nor when one is below 0", paper_value([row("results", "0.5", unit=""), row("results", "-0.5", unit="")], SHARES)[0], 0.5)
 equal("... 0 and 1 alone say nothing", paper_value([row("results", "1", unit="")], SHARES)[0], 1.0)
 
 profile = {"values": [dict(I2, per_paper=RULE), dict(name="Q", pattern="Q")]}
@@ -144,6 +145,7 @@ check("the rule book says how the number is chosen",
 # --- ppi.ppi_number ---
 ten = [(float(k), 0.0) for k in range(1, 11)]       # a tool that always says 0
 est = ppi.ppi_number([(ten, [0.0] * 30)])
+base_of_ten = est
 near("a tool that says nothing: the judged papers' own mean", est["mean"], 5.5)
 near("... lambda 0", est["lam"], 0.0)
 near("... and their t interval (sd 3.02765, t 2.26216, 10 papers)", est["sample_ci_high"], 5.5 + 2.16585, 2e-3)
@@ -179,8 +181,22 @@ equal("equal numbers: no width, no error",
 same = ppi.ppi_number([([(0.0, 0.0)] * 12, [0.0, 40.0, 0.0, 70.0] * 5)])
 equal("the judged numbers are all alike: no interval from them alone",
       [same[k] for k in ("sample_mean", "sample_ci_low", "sample_ci_high", "gain")], [0.0, None, None, None])
-check("... but one by PPI++, upwards from the smallest value seen",
-      same["ci_low"] == same["mean"] == 0 and 5 < same["ci_high"] < 40, same)
+check("... but one by PPI++, as far below the mean as above it",
+      same["mean"] == 0 and 5 < same["ci_high"] < 40 and abs(same["ci_low"] + same["ci_high"]) < 1e-9, same)
+high = [(10.0 + k % 3, 18.0 + 2 * (k % 3)) for k in range(20)]      # a tool that is 8 to 10 too high here
+beyond = ppi.ppi_number([(high, [10.0 + k % 2 for k in range(200)])])
+near("the mean is not moved to the smallest number seen (10)", beyond["mean"],
+     10.95 + beyond["lam"] * (10.5 - 19.9))
+check("... it is below it, and its interval is on both sides", 8 < beyond["ci_low"] < beyond["mean"] < 10
+      < beyond["ci_high"] < 11, beyond)
+near("a difference is that of the two means shown", ppi.ppi_number_difference(beyond, same)[0], beyond["mean"])
+few = ppi.ppi_number([([(float(k % 7), 1.0) for k in range(10)] + [(None, 1.0)] * 400, [1.0] * 50)])
+check("numbers in 10 of 410 judged papers: an interval", few["ci_low"] < few["mean"] < few["ci_high"], few)
+wide = ppi.ppi_number([([(float(k % 7), None) for k in range(10)], []),
+                       ([(None, None)] * 10, [None] * 4000)])
+equal("too few papers with a number for an interval: none, and no error",
+      (wide["ci_low"], wide["ci_high"], wide["gain"], ppi.ppi_number_difference(wide, base_of_ten)[1:]),
+      (None, None, None, (None, None)))
 two = ppi.ppi_number([(ten, [0.0] * 30), ([(y + 20, 0.0) for y, _ in ten], [0.0] * 110)])
 near("strata are weighted by their papers (40 with mean 5.5, 120 with 25.5)", two["mean"], 20.5)
 near("a wrong number counts as the usual difference of two papers", ppi._square_difference([0, 1, 1, 0, 1]), 1.0)
@@ -278,6 +294,20 @@ with tempfile.TemporaryDirectory() as tmp:
            ("", False, "2 of 2 strata with fewer than 10 judged papers:"),
            ("", False, "2 of 2 strata with fewer than 10 judged papers:")])
     map_numbers(tmp / "t.csv", tmp / "map3")
+    err = io.StringIO()
+    (tmp / "twice").mkdir()
+    save(tmp / "twice" / "t.csv", ["paper_id", "I2"], [["a", "12"], ["b", "12"], ["c", "40"]])
+    save(tmp / "twice" / "papers.csv", ["paper_id", "same_as"], [["a", ""], ["b", "a"], ["c", ""]])
+    with contextlib.redirect_stderr(err):
+        map_numbers(tmp / "twice" / "t.csv", tmp / "map5")
+    check("a paper that is there twice in the batch run is named", "b" in err.getvalue() and "twice" in err.getvalue(), err.getvalue())
+    save(tmp / "wide.csv", ["paper_id", "I2"], [[f"q{k}", 5 if k == 50 else "none"] for k in range(60)])
+    save(tmp / "wide_ref.csv", ["paper_id", "I2"], [[f"q{k}", k if k < 10 else "none"] for k in range(20)])
+    save(tmp / "wide_papers.csv", ["paper_id", "s"], [[f"q{k}", "x" if k < 10 else "y"] for k in range(60)])
+    map_numbers(tmp / "wide.csv", tmp / "map6", tmp / "wide_ref.csv", tmp / "wide_papers.csv", (), "s")
+    got = read(tmp / "map6" / "means_ppi.csv")[0]
+    equal("means_ppi.csv: a mean without an interval says why",
+          (got["ppi_mean"] != "", got["ppi_ci_low"], got["ppi_ci_high"], NO_INTERVAL in got["note"]), (True, "", "", True))
     equal("without --reference: means.csv only", sorted(p.name for p in (tmp / "map3").iterdir()), ["means.csv"])
 
     save(tmp / "bad.csv", ["paper_id", "I2"], [["p1", "12"], ["p2", "about 30"]])

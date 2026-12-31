@@ -533,10 +533,17 @@ def _pair_means(strata):
 def _ratio_interval(top, bottom, v_top, v_bottom, cov, least=0.0, z=Z):
     """Fieller 95% interval of top / bottom within least and 1: the ratios
     r with (top - r bottom)^2 <= z^2 var(top - r bottom); least to 1 when
-    the bottom is not clearly above 0 and nothing is ruled out."""
+    the bottom is not clearly above 0 and nothing is ruled out. With least
+    None there are no limits: (None, None) when the bottom is not clearly
+    above 0, since the interval then has no end on one side or both."""
     a = bottom * bottom - z * z * v_bottom
     b = -2 * (top * bottom - z * z * cov)
     c = top * top - z * z * v_top
+    if least is None:
+        if a <= 0:
+            return None, None
+        half = math.sqrt(max(0.0, b * b - 4 * a * c))
+        return (-b - half) / (2 * a), (-b + half) / (2 * a)
     ends = [r for r in (least, 1.0) if a * r * r + b * r + c <= 0]
     disc = b * b - 4 * a * c
     if a and disc >= 0:
@@ -650,13 +657,14 @@ def ppi_among(strata):
     return _among(parts)
 
 
-def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone_interval=None):
+def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone_interval=None, limits=True):
     """ppi_among from counts: parts = [(judged papers used, eligible ones
     of them, papers of the stratum, {(eligible, both, tool eligible, tool
     both): count}, {(tool eligible, tool both): count})]. For ppi_number:
     small, the small-sample term of the two shares (times 1 / n^2); z, the
     quantile of the interval; alone_interval, that of the judged papers
-    alone from its estimate (default: Wilson's for one stratum)."""
+    alone from its estimate (default: Wilson's for one stratum); limits
+    False, the ratio is no rate, so it is not kept within 0 and 1."""
     total = sum(p[2] for p in parts)
     w = [p[2] / total for p in parts]
     ns, big_ns = [p[0] for p in parts], [sum(p[4].values()) for p in parts]
@@ -694,9 +702,11 @@ def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone
         if eligible <= 0:
             return None
         r = both / eligible
-        low, high = _ratio_interval(both, eligible, v[1][1], v[0][0], v[0][1], z=z)
-        value = _clip(r)
-        return dict(rate=value, raw_rate=r, ci_low=min(low, value), ci_high=max(high, value),
+        low, high = _ratio_interval(both, eligible, v[1][1], v[0][0], v[0][1], 0.0 if limits else None, z)
+        value = _clip(r) if limits else r
+        if limits:
+            low, high = min(low, value), max(high, value)
+        return dict(rate=value, raw_rate=r, ci_low=low, ci_high=high,
                     var=(v[1][1] - 2 * r * v[0][1] + r * r * v[0][0]) / (eligible * eligible),
                     clamped=not 0.0 <= r <= 1.0, lam=lam, eligible=_clip(eligible))
 
@@ -718,7 +728,7 @@ def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone
     more = dict(strata=len(parts)) if len(parts) > 1 else {}
     return dict(out, **more, n=sum(ns), N=sum(big_ns), n_eligible=known,
                 sample_rate=alone["rate"], sample_var=alone["var"], sample_ci_low=ends[0][0],
-                sample_ci_high=ends[0][1], gain=_gain(*ends))
+                sample_ci_high=ends[0][1], gain=None if None in ends[0] + ends[1] else _gain(*ends))
 
 
 def _square_difference(xs):
@@ -743,10 +753,12 @@ def ppi_number(strata):
     Different from there: the small-sample term. For 0 / 1 values a
     disagreement is always 1; here it is counted as large as the difference
     of two papers' numbers usually is (_square_difference, 1 for 0 / 1
-    values). And the t quantile with (judged papers with a number - 1)
-    degrees of freedom, also for the judged papers alone.
+    values). The t quantile with (judged papers with a number - 1) degrees
+    of freedom, also for the judged papers alone. And no limits: the mean
+    and its interval may lie beyond the numbers seen.
 
-    Returns dict(mean, raw_rate, ci_low, ci_high, var, lam, n, N, n_number
+    Returns dict(mean, ci_low, ci_high (both None when the share of papers
+    with a number is not clearly above 0), var, lam, n, N, n_number
     (judged papers with a number), share (of papers that give a number),
     sample_mean, sample_ci_low, sample_ci_high, gain (these three None when
     all judged numbers are equal), sd (of the judged numbers), strata), or
@@ -777,13 +789,13 @@ def ppi_number(strata):
         var = e["var"] if len(parts) > 1 else _var(judged) / width ** 2 / len(judged)
         half = t * math.sqrt(var)
         return e["raw_rate"] - half, e["raw_rate"] + half
-    est = _among(parts, small, t, alone)
-    back = {k: low + width * est[k] for k in ("rate", "raw_rate", "ci_low", "ci_high", "sample_rate",
-                                              "sample_ci_low", "sample_ci_high")}
+    est = _among(parts, small, t, alone, limits=False)
+    back = {k: None if est[k] is None else low + width * est[k]
+            for k in ("rate", "ci_low", "ci_high", "sample_rate", "sample_ci_low", "sample_ci_high")}
     if not _var(judged):    # all alike: no interval from them alone, not one without a width
         back.update(sample_ci_low=None, sample_ci_high=None)
         est["gain"] = None
-    return dict(mean=back["rate"], raw_rate=back["raw_rate"], ci_low=back["ci_low"], ci_high=back["ci_high"],
+    return dict(mean=back["rate"], ci_low=back["ci_low"], ci_high=back["ci_high"],
                 var=est["var"] * width ** 2, lam=est["lam"], n=est["n"], N=est["N"], n_number=len(judged),
                 share=est["eligible"], sample_mean=back["sample_rate"], sample_ci_low=back["sample_ci_low"],
                 sample_ci_high=back["sample_ci_high"], gain=est["gain"], sd=math.sqrt(_var(judged)),
@@ -793,8 +805,11 @@ def ppi_number(strata):
 def ppi_number_difference(est, base):
     """(difference, ci_low, ci_high) of two groups' ppi_number estimates
     (est minus base): the variances add, as in ppi_difference; the t
-    quantile is that of the group with fewer judged numbers."""
-    d = est["raw_rate"] - base["raw_rate"]
+    quantile is that of the group with fewer judged numbers. No interval
+    (None, None) when a group has none."""
+    d = est["mean"] - base["mean"]
+    if est["ci_low"] is None or base["ci_low"] is None:
+        return d, None, None
     t = _t_quantile(min(est["n_number"], base["n_number"]) - 1)
     half = t * math.sqrt(est["var"] + base["var"])
     return d, d - half, d + half

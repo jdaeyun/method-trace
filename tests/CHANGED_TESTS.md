@@ -328,3 +328,5 @@ A reason says one of these, and what it rests on:
 - `test_cli.py: all modules import as a package`: behaviour: the list has the new module `about`.
 - `test_pdf_links.py: extract_sentences: the same sentences with the text checks asked for`: behaviour: what is asked for with the text checks now also has the paper's DOI, empty here (docs/batch.md, `papers.csv`).
 - `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `paper_values` and `map_numbers`.
+- `test_cli.py: import methodtrace: the names for Python programs`: behaviour: four more functions of `ppi.py` can be imported from the package.
+- `test_numbers.py: ... but one by PPI++, upwards from the smallest value seen`: wrong test: it expected the interval of a mean to stop at the smallest number seen. A mean is no rate: the interval now goes as far below it as above it.

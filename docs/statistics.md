@@ -300,11 +300,12 @@ A number that papers report, such as $`I^2`$, is compared by its mean among the 
 \mu = \frac{E[E\,Y]}{E[E]}.
 ```
 
-The estimate and the common weight $`\hat{\lambda}`$ are those of `ppi_among`, on a scale from 0 (the smallest value seen) to 1 (the largest). This changes nothing but the unit. Three things differ:
+The estimate and the common weight $`\hat{\lambda}`$ are those of `ppi_among`, on a scale from 0 (the smallest value seen) to 1 (the largest). This changes nothing but the unit. Four things differ:
 
 - *The small-sample term.* For $`0/1`$ values, $`2/n^2`$ stands for two more papers on which the tool and the reference disagree, and a disagreement is always 1. For numbers it can have any size. Here it counts as large as the difference between two papers' numbers usually is: the term is $`2 s^2 / n^2`$, where $`s^2`$ is the mean of $`(x_i - x_j)^2`$ over the pairs of papers with different values. For $`0/1`$ values $`s^2 = 1`$, so it is the same term.
 - *The interval* is Fieller's with the $`t`$ quantile for (judged papers with a number $`- 1`$) degrees of freedom. The judged papers alone have the usual $`t`$ interval of a mean.
-- *Too few papers*: no mean with fewer than `MIN_LABELLED` judged papers in a stratum, or `MIN_LABELLED` with a number in all.
+- *No limits.* A rate is kept within 0 and 1. A mean is not kept within the numbers seen: after the correction it can lie below the smallest one, and so can its interval. The interval of a number such as $`I^2`$ can therefore reach below 0 or above 100, like the usual $`t`$ interval of a mean.
+- *Too few papers*: no interval when the share of papers with a number is not clearly above 0 (Fieller's interval then has no end), and no mean with fewer than `MIN_LABELLED` judged papers in a stratum, or `MIN_LABELLED` with a number in all.
 
 Why the term is needed: when a tool is nearly always right, 20 or 30 judged papers often show none of its errors. If these errors all go the same way (a cut-off taken for the result, high values missed), the mean is off, and nothing in the sample says so.
 

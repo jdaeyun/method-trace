@@ -162,6 +162,13 @@ for _main, _args in ((_cli.main, ["run", "no_such_profile", "x.xml", "out.csv"])
     check(f"{_main.__module__}.main reports it as a message and exits",
           isinstance(_code, str) and "Profile not found: no_such_profile" in _code, _code)
 
+# a file that is not there: its name, and no traceback
+for _args in (["map", "no_such_table.csv", "--out", "x"], ["agree", "no_such_a.csv", "no_such_b.csv"],
+              ["rulebook", "no_such_profile.yaml"]):
+    code, out = cli(*_args)
+    check(f"{_args[0]}: a file that is not there is named, without a traceback",
+          code == 1 and _args[1] in out and "Traceback" not in out and len(out.strip().splitlines()) == 1, out)
+
 # a paper without Methods: only a profile that reads nothing else is left without text
 import tempfile as _tf  # noqa: E402
 with _tf.TemporaryDirectory() as _d:

@@ -29,7 +29,8 @@ papers (a blind sample) are not yet available.
   definitions differ from ours in places (for example a "no funding"
   statement), which lowers the tool's agreement but not the validity of
   the coverage check: the truth is simply the label.
-- Tool: MethodTrace 0.8.0 (transparency profile 0.3.0), run on the
+- Tool: MethodTrace 0.8.0 (transparency profile 0.3.0; 0.9.0 has the same rules
+  and the same formulas for rates), run on the
   JATS XML and, separately, on the PDF of each paper. The PPI++ intervals are
   those of `src/ppi.py` with its small-sample term 2/n^2 (0.3.0; see
   below); the sample alone has the Wilson interval, which one would use

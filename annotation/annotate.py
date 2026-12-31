@@ -402,7 +402,7 @@ def go_on(args):
     changed = [i["id"] for i in items if asked[i["id"]] != definition(i)]
     if changed:
         print(f"Warning: the definition of {', '.join(changed)} is not the one the records were started with "
-              f"(version {used['items_version']} of the items file, now {spec.get('version')}). methodtrace "
+              f"(version {used['items_version']} of the items file, now {spec.get('version') or 'without a version'}). methodtrace "
               "upgrade-workbook makes a new file in which the answers to them are marked.", file=sys.stderr)
     return Annotation(records, items, spec, args.annotator, args.folder)
 

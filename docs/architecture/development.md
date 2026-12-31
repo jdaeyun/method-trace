@@ -63,7 +63,7 @@ checked.
   list where a mapping belongs, a missing key or a pattern that is not
   valid is refused with the file and the place, not while papers are read. Only the main functions, decorated with
   `@reported` (run, batch, map, export, rulebook and the `methodtrace`
-  command), turn it into the message and exit status 1, with no
+  command), turn it, and a FileNotFoundError, into the message and exit status 1, with no
   traceback.
 - `src/paths.py`: where the bundled profiles and items files are (the
   installed package first, then the repository: installed, the folder

@@ -87,14 +87,15 @@ def plan(spec, old_rows, same, drop):
 
 def comment_of(rec, changed, version):
     """The comment of a copied row: what to check, then the old comment."""
+    items = f"items {version}" if version else "new items file"
     if rec.get("not_moved") and not rec.get("moved_from"):
-        note = f"Also filled: {', '.join(rec['not_moved'])}, not copied (items {version}): please check this row."
+        note = f"Also filled: {', '.join(rec['not_moved'])}, not copied ({items}): please check this row."
     elif rec.get("moved_from"):
         also = f" (also filled: {', '.join(rec['not_moved'])}, not copied)" if rec.get("not_moved") else ""
-        note = (f"Moved from {rec['moved_from']}{also} (items {version}): the definition "
+        note = (f"Moved from {rec['moved_from']}{also} ({items}): the definition "
                 f"changed, please check this row.")
     elif changed:
-        note = f"Definition changed (items {version}): please check this row."
+        note = f"Definition changed ({items}): please check this row."
     else:
         return rec.get("comment")
     return f"{note} {rec['comment']}" if rec.get("comment") else note
@@ -157,7 +158,7 @@ def upgrade(old_path, new_path, items_path=HERE / "items_transparency.yaml", dro
     papers = [r for r in sheet_rows(old["Papers"]) if r.get("paper_id")]
     old_items = {r["id"]: r for r in sheet_rows(old["Items"]) if r.get("id")}
     spec = yaml.safe_load(Path(items_path).read_text(encoding="utf-8"))
-    version = spec["version"]
+    version = spec.get("version", "")
     old_rows = [r for r in sheet_rows(old["Records"]) if r.get("paper_id")]
     def same(item):
         then = old_items.get(item["id"], {})

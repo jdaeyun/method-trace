@@ -33,7 +33,8 @@ Central; how well PDFs from elsewhere are read has not been measured.
   2026). The new rules since then were written on other papers, but
   after the results of the release before on this sample were known: they
   showed that tables were the weak point, and most new rules are for tables.
-- Tool: MethodTrace 0.8.0 (the package as built before the release),
+- Tool: MethodTrace 0.8.0 (the package as built before the release; 0.9.0 reads text and tables
+  with the same code, so these results hold for it too),
   pypdfium2 5.16.1, pypdf 7.4.2,
   Python 3.13.18, default options. Both formats read with
 

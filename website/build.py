@@ -13,8 +13,10 @@ files of the repository name.
 
 The build stops when a page of docs/ is not in PAGES, a link or an anchor
 leads nowhere, or a formula cannot be read. The pages have no script and ask
-nothing of another site; the formulas are set here, by KaTeX. How the site is
-published: .github/workflows/pages.yml.
+nothing of another site; the formulas are set here, by KaTeX, and pictures are
+PNG files in docs/. Each page names its title, first paragraph and first
+picture for the sites that link to it (og:title ...). How the site is published:
+.github/workflows/pages.yml.
 """
 import argparse
 import html
@@ -35,6 +37,7 @@ from annotate import one_page  # noqa: E402
 from export_json import html_page  # noqa: E402
 
 REPO = "https://github.com/jdaeyun/method-trace"
+SITE = "https://jdaeyun.github.io/method-trace/"
 # (heading in the menu, [(source, title in the menu)]); docs/architecture/ is for
 # people who change the code, and stays on GitHub
 PAGES = [
@@ -49,6 +52,7 @@ PAGES = [
     ("How well it works", [("docs/evaluation.md", "Evaluation"), ("docs/pdf_vs_xml.md", "PDF against XML"),
                            ("docs/pdf_tools.md", "Other PDF tools"), ("docs/statistics.md", "Statistics"),
                            ("docs/ppi_coverage.md", "Coverage of the intervals")]),
+    ("Articles", [("docs/pdf_parser_no_ai.md", "A PDF parser that uses no AI")]),
 ]
 APPS = [("annotate/", "Judge papers"), ("viewer/", "Viewer")]
 SOURCES = [source for _, pages in PAGES for source, _ in pages]
@@ -113,23 +117,44 @@ def link_target(href, source, ref):
     return f"{REPO}/{kind}/{ref}/{path}" + (f"#{anchor}" if anchor else ""), None
 
 
+def plain(token):
+    """The words of a heading or paragraph, without its marks."""
+    return "".join(" " if t.type == "softbreak" else t.content for t in token.children
+                   if t.type in ("text", "code_inline", "math", "softbreak"))
+
+
+def picture(token, source):
+    """The place of a picture on the site: a PNG file of docs/, where it
+    lies beside the pages as it does there."""
+    src = token.attrGet("src")
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(source), src))
+    if not (path.startswith("docs/") and path.endswith(".png") and (ROOT / path).is_file()):
+        raise BuildError(f"{source}: the picture {src} is not a PNG file in docs/")
+    if not token.content.strip():
+        raise BuildError(f"{source}: the picture {src} has no text that says what it shows")
+    return path[len("docs/"):]
+
+
 def render(source, ref):
     """{html, headings: [(level, anchor, text)], links: [(page, anchor)],
-    formulas} of a page"""
+    formulas, pictures: [place], about: the first paragraph as plain text}
+    of a page"""
     md = MarkdownIt("commonmark", {"html": False}).enable("table").use(math_plugin)
     text = (ROOT / source).read_text(encoding="utf-8")
     if source == "README.md":       # the badges are pictures of other sites
         text = re.sub(r"^\[!\[.*\n", "", text, flags=re.M)
-    tokens, seen, headings, links = md.parse(text), {}, [], []
+    tokens, seen, headings, links, pictures = md.parse(text), {}, [], [], []
+    about = next((plain(tokens[k + 1]) for k, token in enumerate(tokens) if token.type == "paragraph_open"), "")
     for k, token in enumerate(tokens):
         if token.type == "heading_open":
-            words = "".join(t.content for t in tokens[k + 1].children if t.type in ("text", "code_inline", "math"))
+            words = plain(tokens[k + 1])
             anchor = slug(words, seen)
             token.attrSet("id", anchor)
             headings.append((int(token.tag[1]), anchor, words))
         for child in token.children or []:
             if child.type == "image":
-                raise BuildError(f"{source}: a picture, which the site does not have yet")
+                pictures.append(picture(child, source))
+                child.attrSet("src", pictures[-1])
             if child.type == "link_open":
                 href, check = link_target(child.attrGet("href"), source, ref)
                 child.attrSet("href", href)
@@ -137,7 +162,7 @@ def render(source, ref):
                     links.append(check)
     body = md.renderer.render(tokens, md.options, {})
     body = body.replace("<table>", '<div class="wide"><table>').replace("</table>", "</table></div>")
-    return dict(html=body, headings=headings, links=links, formulas=md.formulas)
+    return dict(html=body, headings=headings, links=links, formulas=md.formulas, pictures=pictures, about=about)
 
 
 def set_formulas(formulas):
@@ -191,14 +216,21 @@ def page_html(source, page, version, math, ref):
     body = page["html"].replace("</h1>\n", "</h1>\n" + inside, 1)
     style = '<link rel="stylesheet" href="katex/katex.min.css">\n' if math else ""
     name = "" if title == "MethodTrace" else " – MethodTrace"
+    images = "; img-src 'self'" if page["pictures"] else ""
+    # what other sites show for a link to the page
+    card = [("og:title", title), ("og:description", page["about"]), ("og:type", "article"), ("og:site_name", "MethodTrace"),
+            ("og:url", SITE + ("" if source == "README.md" else out_name(source)))]
+    if page["pictures"]:
+        card.append(("og:image", SITE + page["pictures"][0]))
+    card = "".join(f'<meta property="{key}" content="{html.escape(value)}">\n' for key, value in card)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'{images}; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}{name}</title>
-{style}<link rel="stylesheet" href="style.css">
+{card}{style}<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <nav id="menu" aria-label="Pages">{menu(source)}</nav>
@@ -240,6 +272,9 @@ def build(out, ref):
         here = [next(done) for _ in page["formulas"]]
         page["html"] = re.sub("\0(\\d+)\0", lambda m: here[int(m[1])], page["html"])
         (out / out_name(source)).write_text(page_html(source, page, version, bool(here), ref), encoding="utf-8")
+        for place in page["pictures"]:
+            (out / place).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / "docs" / place, out / place)
     shutil.copy(Path(__file__).with_name("style.css"), out / "style.css")
     fonts = out / "katex" / "fonts"
     fonts.mkdir(parents=True)

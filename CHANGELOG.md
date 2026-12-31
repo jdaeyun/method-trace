@@ -5,6 +5,13 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
+## Unreleased
+
+- New page [docs/pdf_parser_no_ai.md](docs/pdf_parser_no_ai.md): an article on how the PDF reader was made, what it is
+  built from and how it compares with other tools (December 2026).
+- Web site: pages can have pictures, and a link to a page shows its title, first paragraph and picture on sites that
+  read Open Graph tags (December 2026).
+
 ## 0.9.0 - 2026-12-31
 
 The largest changes since 0.8.0, with what to change in your own work:

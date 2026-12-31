@@ -26,6 +26,7 @@ li > p { margin: 6px 0; }
 code { background: var(--code); border-radius: 4px; padding: 1px 4px; font: 0.875em/1.5 ui-monospace, Consolas, Menlo, monospace; overflow-wrap: anywhere; }
 pre { background: var(--code); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
 pre code { background: none; padding: 0; overflow-wrap: normal; }
+img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
 blockquote { margin: 16px 0; padding: 2px 16px; border-left: 4px solid var(--accent); background: var(--panel); }
 .wide { overflow-x: auto; margin: 14px 0; }
 table { border-collapse: collapse; font-size: 14px; }

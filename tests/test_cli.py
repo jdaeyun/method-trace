@@ -63,7 +63,7 @@ modules = ["version", "matcher", "pdf_text", "pdf_layout", "pdf_links", "xml_tex
            "supplements", "errors", "pdf_doc", "pdf_signs", "pdf_shapes", "cli", "ppi", "section_names", "sampling",
            "parse", "sentences", "pdf_boxes", "pdf_equations", "letter_marks", "pdf_places", "pdf_lines", "pdf_captions", "pdf_tags", "pdf_tables", "pdf_headings", "pdf_front",
            "pdf_sections", "table_columns", "table_rows", "table_heads"]
-assert sorted(modules) == sorted(p.stem for p in (ROOT / "src").glob("*.py")), "list every module"
+assert sorted([*modules, "__init__"]) == sorted(p.stem for p in (ROOT / "src").glob("*.py")), "list every module"
 failed = []
 for m in modules:
     try:
@@ -71,6 +71,26 @@ for m in modules:
     except Exception as e:  # noqa: BLE001
         failed.append(f"{m}: {e}")
 check("all modules import as a package", not failed, failed)
+
+# the names for Python programs (src/__init__.py), in a process of its own: nothing is loaded before it is used
+code = """
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("methodtrace", sys.argv[1], submodule_search_locations=[sys.argv[2]])
+sys.modules["methodtrace"] = methodtrace = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(methodtrace)
+print(sorted(m for m in sys.modules if m.startswith("methodtrace")))
+print(methodtrace.markdown(methodtrace.parse_paper(sys.argv[3])).splitlines()[0])
+print(methodtrace.__version__, issubclass(methodtrace.MethodTraceError, Exception), round(methodtrace.ppi_mean([(1, 1), (0, 0)] * 10, [1, 0] * 50)["rate"], 3))
+print([n for n in methodtrace.__all__ if not getattr(methodtrace, n) or n not in dir(methodtrace)], hasattr(methodtrace, "lamps"))
+from methodtrace import *
+print(parse_paper is methodtrace.parse_paper, sorted(methodtrace.__all__))
+"""
+done = subprocess.run([sys.executable, "-c", code, ROOT / "src" / "__init__.py", ROOT / "src", ROOT / "examples" / "papers" / "example_a.xml"],
+                      capture_output=True, text=True)
+check("import methodtrace: the names for Python programs", done.stdout.splitlines() == [
+    "['methodtrace']", "# example_a", f"{sys.modules['methodtrace.version'].__version__} True 0.5", "[] False",
+    "True ['MethodTraceError', '__version__', 'markdown', 'parse_paper', 'ppi_cluster', 'ppi_difference', 'ppi_mean', 'ppi_stratified']"],
+    done.stdout + done.stderr)
 failed = []
 for m in ("annotate", "records", "agree"):       # they need no openpyxl
     try:

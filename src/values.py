@@ -108,6 +108,8 @@ MILLIONS = r"[1-9]\d{0,2}(?:,\d{3}){2,}(?!\d)"
 # between it and the number before it ("1.2 \u00d7 10^-5", "5x10^6")
 POWER = r"10\^[-+]?\d{1,3}(?:\.\d+)?"
 BEFORE_POWER = rf"\s?[{TIMES}]\s?"
+# the second of two exponents: "10^3-4" is from 10^3 to 10^4
+NEXT_EXPONENT = re.compile(rf"[-{MINUS}{DASHES}](\d{{1,2}})(?![\w.,^]|\s?[{TIMES}%])")
 
 
 def number_regex(decimal_comma=False):
@@ -115,7 +117,7 @@ def number_regex(decimal_comma=False):
     dot, and with decimal_comma a comma: "75,3", "0,123"). Commas between
     groups of three digits are thousands separators ("1,234"; with
     decimal_comma only "1,234,567"). A power of ten after it is part of it."""
-    dec = r"(?:[.·]" + (r"|," if decimal_comma else "") + r")\d+(?![\d^])"     # not "3·10^2"
+    dec = r"(?!·10\^)(?:[.·]" + (r"|," if decimal_comma else "") + r")\d+"      # "3·10^2" is 300
     whole = rf"(?:{MILLIONS if decimal_comma else THOUSANDS}|\d+)"
     return rf"(?<![\w.])[-{MINUS}{DASHES}]?(?:{POWER}|{whole}(?:{dec})?(?:{BEFORE_POWER}{POWER})?)(?![\w])"
 
@@ -129,11 +131,13 @@ def to_float(text, decimal_comma=False):
     power = re.search(rf"(?:{BEFORE_POWER})?10\^(.+)$", t)
     if power:       # as decimals: 1.2 x 0.00001 is not quite 0.000012
         number = t[:power.start()]
-        number = to_float(number + "1" if number in ("", "-") else number, decimal_comma)
+        number = to_float(number + "1" if number in ("", "-", "+") else number, decimal_comma)
+        if number is None:
+            return None
         try:
             value = (number * 10 ** float(power[1]) if "." in power[1]
                      else float(Decimal(repr(number)).scaleb(int(power[1]))))
-        except (TypeError, ValueError, OverflowError):
+        except (ValueError, ArithmeticError):        # no number, or too large a power
             return None
         return value if abs(value) < float("inf") else None
     if not decimal_comma or t.count(",") > 1:
@@ -198,6 +202,11 @@ class ValueReader:
             out["unit"] = "%"
         iv = self.interval.match(text, m.end())
         rg = self.range.match(text, m.end()) if not iv else None
+        begin, caret, power = m.group(0).partition("10^")
+        higher = NEXT_EXPONENT.match(text, m.end()) if power.isdigit() else None
+        if higher:
+            out.update(lower=out["value"], upper=self.number(begin + caret + higher[1]), value=None, end=higher.end())
+            return out
         if iv:
             lo, hi = ("lo", "hi") if iv.group("lo") else ("lo2", "hi2")
             out.update(lower=self.number(iv.group(lo)), upper=self.number(iv.group(hi)),

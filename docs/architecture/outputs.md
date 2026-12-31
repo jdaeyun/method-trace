@@ -141,9 +141,11 @@ the corpus scripts write store such text as text, not as a formula.
   the row below, in 5% of the body cells (`texts_going_on`: a text of more
   than 12 characters without an end over one that starts with a small letter
   or a closing sign, not in a column where most texts start with a small
-  letter, such as a list of terms); one row of body cells or none, while a
-  rule with the ends of the table's rules lies more than `CUT_GAP` (5) text
-  heights below it, with lines between (`pdf_tables.rules_go_on`). reading_tagged
+  letter, such as a list of terms); one row of body cells or none, while
+  rules with the ends of the table's rules lie below it, before the next
+  caption: the first one more than `CUT_GAP` (5) text heights away with lines
+  between, or lines in two of the spaces between them, as in a table with a rule after
+  each row (`pdf_tables.rules_go_on`). reading_tagged
   (yes / no) says whether the PDF calls itself tagged; it is no reason.
   Half of a
   paper's tables, two or more, are a reason ("doubtful tables"), under
@@ -343,7 +345,8 @@ files. Formulas, reasons and simulations:
 ## Export and viewer
 
 - `src/export_json.py` (`methodtrace export`): a batch output folder ->
-  one JSON file (format `methodtrace-review`, `schema_version` 4: 4 added
+  one JSON file (format `methodtrace-review`, `schema_version` 5: 5 added the level of
+  a table; 4 added
   file_sha256, file_size, places and tables, and has the file's name without its folder, which
   can hold a person's name; 3 has se,
   sp and ppv on each mode of an item, where 1 and 2 had tiers; 1 had no

@@ -184,7 +184,7 @@ accuracy. For that, judge a sample without seeing the results
 ([rates.md](rates.md#judge-a-random-sample)). `viewer/index.html` also opens a JSON file written with
 `--out`. When the batch folder has `values.csv`, each paper's values
 are in the JSON too, and the viewer shows them in a table under the
-items ("values taken out"). The JSON (format `methodtrace-review`, `schema_version` 4) is
+items ("values taken out"). The JSON (format `methodtrace-review`, `schema_version` 5) is
 described in `src/export_json.py`; other programs can read it too. Both
 files hold sentences from the papers: share them only as the papers'
 licences allow.
@@ -235,15 +235,16 @@ the page:
 The viewer then has a tab "Tables": each table as the tool read it, and with
 "Show in the PDF" the page beside it, with the table framed. Point at a cell
 to see which column heading, row group and row label it was given. "↻" turns
-the pages for tables printed sideways. The list can be cut down to the
-tables that the tool itself doubts (`table_check`). Do not rely on that
-alone: in our comparison with XML only 33% of the tables with a wrong grid
+the pages for tables printed sideways. "Show" cuts the list
+down to one level of [`table_level`](tables.md#table-cells-tablescsv): begin with the doubtful
+tables, go on with the ordinary ones, and look at a sample of the clear ones. The
+list on the left then counts the tables of this level. Do not stop after the doubtful ones: in our comparison with XML only 33% of the tables with a wrong grid
 had such a mark
 ([pdf_vs_xml.md](pdf_vs_xml.md#compared-with-earlier-releases)).
 
 "Usable" and "needs correction", with a note, are for your own use of the
 tables. "Export table checks (CSV)" writes them with the table's name, page
-and place, the columns `paper_id`, `table`, `page`, `left`, `top`, `right`
+and place and its level, the columns `paper_id`, `table`, `page`, `left`, `top`, `right`
 and `bottom` of [tables.csv](tables.md), so the tables to leave out or to
 correct can be found there. The tool does not change a table for them.
 

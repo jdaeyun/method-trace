@@ -71,10 +71,12 @@ NUMBER = re.compile(r"[(\[]\s*(?:Eq(?:uation|n)?\b\.?\s*)?((?:[A-Z]{1,2}[.\s]?)?
 ENDS_WITH_NUMBER = re.compile(rf"(?:{NUMBER.pattern})\s*$")
 LEAD = (30, 20, 12)     # letters before a formula by which its sentence is found: the more the surer
 PROSE = re.compile(r"\b[a-z]{2,}\b.*\b[a-z]{2,}\b|^[A-Za-z][a-z]+[:,]?$")   # a line with words, no part of a formula
-ONE = r"[(\[]?\s*(?:[A-Z]{1,2}[.\s]?)?\d{1,3}(?:[.\u2013-]\d{1,3})*\s?(?:[a-z]\b)?['\u2032*]?\s*[)\]]?"
+# ("in 2 models": only capitals belong to a number)
+ONE = r"[(\[]?\s*(?-i:[A-Z]{1,2}[.\s]?)?\d{1,3}(?:[.\u2013-]\d{1,3})*(?:[A-Za-z]\b)?['\u2032*]?\s*[)\]]?"
 # "Eq. (3)", "Equations 3 and 4", "Eqs. (3)-(5)"
 CITES = re.compile(rf"\b(?:Eqs?|Eqns?|Equations?|Formulas?|Formulae)\b\.?\s*({ONE}(?:\s*(?:,\s*and|,|;|and|&|to|[\u2013-])\s*{ONE})*)", re.I)
-RANGE = re.compile(r"(\d+)[)\]]?\s*(?:to|[\u2013-])\s*[(\[]?(\d+)(?![\da-z])")
+# ... of numbers that differ in the last part only: "(3)-(5)", "(2.1) to (2.4)", "A1-A3"
+RANGE = re.compile(r"(?<![\w.])((?:[A-Z]{1,2}[.\s]?)?(?:\d+\.)*)(\d+)[)\]]?\s*(?:to|[\u2013-])\s*[(\[]?\1(\d+)(?![\da-z]|\.\d)")
 LONGEST_RANGE = 30
 
 
@@ -334,9 +336,9 @@ def cited_numbers(text, known):
     for m in CITES.finditer(text):
         whole = [plain_number(x) for x in re.findall(ONE, m.group(1))]
         out.update(x for x in whole if x in known)
-        for a, b in RANGE.findall(m.group(1)):
-            if f"{a}-{b}" not in known and 0 < int(b) - int(a) <= LONGEST_RANGE:
-                out.update(str(k) for k in range(int(a), int(b) + 1) if str(k) in known)
+        for start, a, b in RANGE.findall(m.group(1)):
+            if plain_number(f"{start}{a}-{b}") not in known and 0 < int(b) - int(a) <= LONGEST_RANGE:
+                out.update(known.intersection(plain_number(f"{start}{k}") for k in range(int(a), int(b) + 1)))
     return out
 
 
@@ -402,10 +404,11 @@ def equation(block, text, left, right, body):
     if (OTHER.search(said) or len(re.sub(r"\W", "", said)) < 2
             or not number and (SENTENCE.search(said) or not RELATION.search(VALUES.sub("", said)))):
         return []
-    # where its first row stands: not a raised letter
-    top = max([p.base for p in own if p.size >= SMALL * body and not p.tall] or [p.base for p in own])
+    # where its first and its last row stand: not a raised letter
+    bases = [p.base for p in own if p.size >= SMALL * body and not p.tall] or [p.base for p in own]
+    top, bottom = max(bases), min(bases)
     above = min((r.base for r in text if r.base > top), default=None)
-    below = max((r.base for r in text if r.base < top), default=None)
+    below = max((r.base for r in text if r.base < bottom), default=None)
     apart = above is not None and above - top > APART * usual_distance(text)
     if min(p.left for p in own) - left < INDENT * body and not number and not apart:
         return []
@@ -413,9 +416,9 @@ def equation(block, text, left, right, body):
     high = max(min(p.top, p.base + (1 + MIDDLE) * body) if not p.tall else min(p.top, p.base + 2 * body) for p in block)
     low = min(max(p.bottom, p.base - MIDDLE * body) if not p.tall else max(p.bottom, p.base - TALL * body) for p in block)
     if above is not None:
-        high = min(high, above - DOWN * body)
+        high = max(min(high, above - DOWN * body), top)
     if below is not None:
-        low = max(low, below + UP * body)
+        low = min(max(low, below + UP * body), bottom)
     over = [r.text for r in text if r.base > top][-3:]
     return [dict(lines=sorted({p.line for p in block}), number=number, text=said, before=" ".join(over),
                  box=(min(p.left for p in block), low, max(p.right for p in block), high))]

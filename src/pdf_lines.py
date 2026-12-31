@@ -280,7 +280,7 @@ def with_powers(textpage, chars):
             last += 1
         alone = sign and first < len(chars) and text[first] in DIGITS and ENDS_IN_TIMES.search(text[:m.start()])
         if not (1 <= last - first <= 3 or last == first and alone) or (
-                text[last:last + 1] in tuple(",)]") and raised(last)) or (
+                text[last:last + 1] in tuple(",;)]") and raised(last)) or (
                 last > first and text[last:last + 1] == " " and text[last + 1:last + 2] in DIGITS and raised(last + 1)):
             continue
         out += chars[done:end] + [("^", zero[3], zero[2], zero[3], zero[4], -1)]

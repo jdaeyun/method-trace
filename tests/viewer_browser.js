@@ -170,6 +170,16 @@ async function look(browser) {
   const [tables] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
   const checks = fs.readFileSync(await tables.path(), "utf8").split("\n");
   check("the notes on the tables are exported, with their place", checks.length === 2 && /^three,Table 1[^,]*,3,[\d.]+,[\d.]+,[\d.]+,[\d.]+,.*,needs correction,row 2$/.test(checks[1]), checks);
+  // one level of table_level at a time: the made-up tables have a clear layout, that of the XML has none
+  const choose = (value) => page.selectOption("#content .controls select", value);
+  const counts = () => page.locator("aside li button .count").allTextContents();
+  check("a table has a mark of its level", (await page.locator("details.item summary .chip.accuracy").allTextContents()).join() === "clear layout");
+  check("the level is exported too", checks[0].includes(",table_check,table_level,check,note") && checks[1].includes(",clear,needs correction,"), checks);
+  await choose("clear");
+  check("one level: the list counts its tables", (await counts()).join() === "none,0/1 checked,1/1 checked", await counts());
+  await choose("doubtful");
+  check("... and only they are shown", (await counts()).join() === "none,none,none" && await page.locator("details.item").count() === 0, await counts());
+  await choose("all");
   await pick("four");
   check("a table read from XML is shown without a PDF", await page.isHidden("#pdf") && await table.locator(".grid td").count() === 2
     && await page.locator(".toPdf").count() === 0);

@@ -293,6 +293,14 @@ for _text, _want in [("I2 = 1.2 \u00d7 10^-5 here", ("0.000012", "", "")), ("I2 
                      ("I2 = 3 \u00d7 10 here", ("3", "", "")), ("I2 = 9 \u00d7 10^400 here", ("", "", ""))]:
     _got = [tuple(float(x) if x else "" for x in v[:3]) for v in values(_text)]
     check(f"power of ten: {_text}", _got == [tuple(float(x) if x else "" for x in _want)], _got)
+for _text, _want in [("I2 = 10^3-4 here", (None, 1000, 10000)), ("I2 = 1.2 \u00d7 10^3\u20134 here", (None, 1200, 12000)),
+                     ("I2 = 10^3\u2013500 here", (None, 1000, 500)), ("I2 = 10^4-3 here", (None, 10000, 1000)), ("I2 = 10^2\u201310^3 here", (None, 100, 1000)),
+                     ("I2 = 5.25^a here", (5.25, None, None)), ("I2 = 5.0^2 here", (5, None, None))]:
+    _got = [tuple(float(x) if x else None for x in v[:3]) for v in values(_text)]
+    check(f"... {_text}", _got == [_want], _got)
+from values import to_float  # noqa: E402
+_got = [to_float(x) for x in ("+10^5", "-10^5", "--10^5", "10^999999999999", "lamps 10^3", "lamps 10^2.5")]
+check("a sign alone before a power of ten, and what is no number", _got == [100000, -100000, None, None, None, None], _got)
 check("a power of ten with a decimal comma",
       [v[0] for v in values("I2 = 4,5 \u00d7 10^2 here", {"name": "I2", "pattern": I2, "decimal_comma": True})] == ["450"])
 check("... and raw is the whole number as written", values("I2 = 1.2 \u00d7 10^5 here")[0][4] == "1.2 \u00d7 10^5")

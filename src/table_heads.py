@@ -900,7 +900,7 @@ def wrapped_headings(lines, lower, spans, cols, rules, size):
     lower: the lines of the header rows below."""
     def meet(p, q):
         return min(p["right"], q["right"]) > max(p["left"], q["left"])
-    every, found = lines + lower, {}
+    every, found, whole = lines + lower, {}, {}     # whole: the pieces of a heading from this one down
     for n, line in reversed(list(enumerate(lines))):
         for p in line if n + 1 < len(every) else ():
             q = _rest_under(p, line, every[n + 1], rules, size)
@@ -912,8 +912,9 @@ def wrapped_headings(lines, lower, spans, cols, rules, size):
                    and not any(meet(h, o) for above in every[:m] for h in above if h is not p and h is not q)
                    for m in range(n + 2, len(every)) for o in every[m]):
                 continue
-            found[id(p)] = found[id(q)] = _span(dict(left=min(p["left"], q["left"]),
-                                                     right=max(p["right"], q["right"])), cols)
+            own = whole[id(p)] = [p] + whole.get(id(q), [q])
+            over = _span(dict(left=min(o["left"] for o in own), right=max(o["right"] for o in own)), cols)
+            found.update((id(o), over) for o in own)
     return {k: v for k, v in found.items() if k in spans}
 
 

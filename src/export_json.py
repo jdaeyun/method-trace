@@ -21,9 +21,9 @@ and each judgement points to the hit rows behind it. Items with
 --supplements) rows with supplement_cue "yes", as the batch does; those rows are added to the
 evidence with part "supplement" and the file name in section.
 
-The JSON (format "methodtrace-review", schema_version 4):
+The JSON (format "methodtrace-review", schema_version 5):
 
-    {"format": "methodtrace-review", "schema_version": 4,
+    {"format": "methodtrace-review", "schema_version": 5,
      "versions": {"tool": ..., "profile": ..., "items": ...},
      "items": [{"id", "label", "group", "reported_if", "not_if",
                 "person_decides", "modes": [{"mode", "column", "se", "sp",
@@ -46,7 +46,7 @@ The JSON (format "methodtrace-review", schema_version 4):
                              "col", "row_group", "row_label"}],
                  "tables": [{"id", "label", "page", "box": [left, top,
                              right, bottom], "caption", "check",
-                             "cells": [{"row", "col", "row_span", "col_span",
+                             "level", "cells": [{"row", "col", "row_span", "col_span",
                                         "role", "header", "row_group",
                                         "row_label", "text"}]}],
                  "results": [{"item_id", "mode", "column", "found",
@@ -68,11 +68,11 @@ numbers stay as the text values.csv has, and start / end are offsets
 in "sentence". tables ([] without --tables) are those of tables.csv (batch
 --tables); a table that goes on on another page has an entry for each part.
 box is the place on the page in points from the top left corner, null for XML;
-check is the column table_check. se, sp and ppv are the text of item_accuracy.csv (empty
+check and level are the columns table_check and table_level. se, sp and ppv are the text of item_accuracy.csv (empty
 without --accuracy). Schema 1 had no values and no table, row, col;
 schemas 1 and 2 had a "tier" in place of se, sp and ppv, and in each
 result; 1 to 3 had no file_sha256, file_size, places and tables, and the whole
-path in file.
+path in file; 4 had no level.
 
 The JSON holds sentences from the papers: keep it out of public
 repositories unless the licences of the papers allow it.
@@ -106,7 +106,7 @@ else:                           # run as a script: python src/export_json.py
 
 # PDF.js in viewer/pdfjs/, for pages of one file
 VIEWER_LIBRARY = ("pdf.min.js", "pdf.worker.min.js")
-FORMAT, SCHEMA_VERSION = "methodtrace-review", 4
+FORMAT, SCHEMA_VERSION = "methodtrace-review", 5
 VALUE_FIELDS = ("relation", "value", "lower", "upper", "unit", "raw", "source", "page",
                 "part", "section", "sentence", "start", "end", "table", "table_caption",
                 "row", "col", "row_group", "row_label")
@@ -234,7 +234,7 @@ def _tables_by_paper(folder):
             if key != last or (cell["row"], cell["col"]) < at:
                 found = out.setdefault(c["paper_id"], [])
                 found.append(dict(id=len(found), label=c["table"], page=c["page"], box=box,
-                                  caption=c["caption"], check=c.get("table_check", ""), cells=[]))
+                                  caption=c["caption"], check=c.get("table_check", ""), level=c.get("table_level", ""), cells=[]))
             found[-1]["cells"].append(cell)
             last, at = key, (cell["row"], cell["col"])
     return out

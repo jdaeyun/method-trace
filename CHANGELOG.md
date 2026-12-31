@@ -15,7 +15,8 @@ versions.
   - Tagged PDFs: the headings printed again on the next page, which often have no tag, are read from
     the page. Before, the first row of values there could be taken for the headings. When the tags
     leave out cells, the table is rebuilt from the positions of its letters.
-  - `table_check` has one more sign: a table with one row whose rules go on further down the page.
+  - `table_check` has one more sign: a table with one row whose rules go on further down the page, or
+    with rules after each row below it.
   - tables.csv and values.csv have a new column, `table_level`: `clear` for a table with a plain layout,
     `doubtful` for one with a `table_check`, `ordinary` for the rest. It helps to decide which tables to
     compare with the PDF first ([tables.md](docs/tables.md#table-cells-tablescsv)).
@@ -29,7 +30,7 @@ versions.
   - A letter and its accent are one character (Unicode NFC), in PDF and XML text.
 - Powers of ten are written with "^", in the text and the tables of PDF and XML papers: "5 × 10^5" and
   "1.2 × 10^-7". Before, the raised exponent was plain digits ("5 × 105"), and a few exponents in PDFs were lost.
-  In values.csv the power is part of the number ("1.2 × 10^-5" is 0.000012). Other raised and lowered text stays
+  In values.csv the power is part of the number ("1.2 × 10^-5" is 0.000012, "10^3-4" is from 1000 to 10000). Other raised and lowered text stays
   as it was.
 
 - `methodtrace parse`: the JSON of a PDF lists where formulas on lines of their own stand (`equations`: page, box,
@@ -38,6 +39,13 @@ versions.
 - `methodtrace parse`: in the JSON a sentence with raised or lowered letters has a second form with marks, `marked`:
   "CO_2", "w_{ij}", "R^2", and "^{12}" for a raised citation, in PDF and XML papers. `text` stays as it was
   ([parsed_papers.md](docs/parsed_papers.md#raised-and-lowered-letters)).
+- `methodtrace parse`: the tables of a PDF have `level` (the `table_level` of tables.csv), to choose which tables to show to a
+  person or to a model that reads pictures ([parsed_papers.md](docs/parsed_papers.md#which-tables-to-look-at)). `--marked`
+  writes the Markdown with "R^2" and "CO_2". `--out -` writes one paper to standard output.
+- MethodTrace can be used from Python: `import methodtrace`, then `methodtrace.parse_paper("paper.pdf")`, `markdown`, and
+  the functions of the corrected rates ([parsed_papers.md](docs/parsed_papers.md#from-python)).
+- The viewer shows the level of each table and can list one level at a time, the doubtful ones first; the exported checks
+  have it too. The JSON of `export` has `level` on a table and `schema_version` 5.
 - A raised number that stands on its own after a lowered or italic letter ("I" and "2" of "I2 = 0%") is no longer taken for a
   page number and left out of the text of a PDF.
 - A raised citation after a closing quotation mark or a percent sign ends a sentence too: "... in the dark.’14 Some ...",

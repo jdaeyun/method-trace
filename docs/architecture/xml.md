@@ -77,7 +77,8 @@ scripts in [development.md](development.md)).
   `<msup>`, after a text that ends in 10 (sentences `TEN`: not "110",
   "0.10", "CD10" or "IL-10") is written with "^" when it is a number of up
   to three digits, with or without a sign ("10^5", "10^-5"; any minus or
-  dash becomes "-"). A sign may be raised alone ("10<sup>-</sup>5"). A
+  dash before it becomes "-"), a decimal, a range ("10^3–4") or one with its error
+  ("10^5.7 ± 0.1"), not "1st". A sign may be raised alone ("10<sup>-</sup>5"). A
   citation (`<xref>`) and a list of numbers ("3,4") are not exponents. In
   TeX the "^" after a 10 stays (`TEX_POWER`), all others are taken out.
   Other raised and lowered text is written as it is ("m2", "CO2").

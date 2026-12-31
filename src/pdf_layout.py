@@ -362,9 +362,9 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             if body and use_artifacts:
                 kept = drop_artifacts(kept, body)
             kept = drop_margin_notes(kept, body) if body else kept
-            running.append(kept)
             if reading_order or right_first(kept):
                 kept = xy_order(kept)
+            running.append(kept)
             if boxes is not None and "letter_error" not in boxes:
                 try:
                     boxes.setdefault("letters", []).append(page_letters(doc.textpage(n - 1), kept))

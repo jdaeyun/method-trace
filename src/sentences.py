@@ -211,7 +211,9 @@ TEN = r"(?:(?<![^\W_])(?<![.,])(?<![^\W\d_]-)|(?<=[\s\d(][xX\u0445\u0425])|(?<=^
 SIGNS = "-+\u2010\u2011\u2012\u2013\u2212"       # of an exponent: hyphens, a dash, a minus
 TIMES = "\u00d7xX\u0445\u0425*\u00b7\u22c5\u2219\u2217\u2022"     # written between a number and its power of ten
 RAISED = str.maketrans("\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079", "0123456789")
-RAISED_POWER = re.compile(f"({TEN})\\^?([{SIGNS}\u207a\u207b]?)([\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+)")
+_RAISED = "[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]"
+# (raised numbers with a comma or a dash between them, "10" and "1,2", are citations)
+RAISED_POWER = re.compile(f"({TEN})\\^?([{SIGNS}\u207a\u207b]?)({_RAISED}{{1,3}})(?!{_RAISED}|[{SIGNS}\u207b,;]\\s?{_RAISED})")
 
 
 def exponent_sign(sign):

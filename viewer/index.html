@@ -217,7 +217,7 @@ function loadText(text, name) {
     try { data = JSON.parse(text); } catch (err) { return fail("This file is not JSON."); }
     if (!data || data.format !== "methodtrace-review") return fail("This JSON was not written by methodtrace export.");
     // schema 1: no values, no table / row / col; 1 to 3: no places in the PDF
-    if (![1, 2, 3, 4].includes(data.schema_version)) return fail(data.schema_version > 4 ?
+    if (![1, 2, 3, 4, 5].includes(data.schema_version)) return fail(data.schema_version > 5 ?
       "This file is from a newer MethodTrace (schema " + data.schema_version + "). Update the viewer." :
       "This file has no schema version this viewer knows.");
     if (!Array.isArray(data.papers) || !data.papers.length) return fail("This file has no papers.");
@@ -275,10 +275,10 @@ function setCheck(paperId, r, field, value) {
 }
 $("export").addEventListener("click", () => state.view === "table" ? exportTables() : exportChecks());
 function exportTables() {
-  const rows = [["paper_id", "table", "page", "left", "top", "right", "bottom", "table_check", "check", "note"]];
+  const rows = [["paper_id", "table", "page", "left", "top", "right", "bottom", "table_check", "table_level", "check", "note"]];
   for (const p of state.withTables) for (const t of tablesOf(p)) {
     const c = state.checks[checkKey(p.id, t)];
-    if (c) rows.push([p.id, t.label, t.page, ...(t.box || ["", "", "", ""]), t.check, c.verdict || "", c.note || ""]);
+    if (c) rows.push([p.id, t.label, t.page, ...(t.box || ["", "", "", ""]), t.check, levelOf(t), c.verdict || "", c.note || ""]);
   }
   download(rows, "methodtrace_table_checks.csv");
 }
@@ -539,9 +539,15 @@ function renderItem() {
 
 // ---------- the tables as they were read ----------
 const tablesOf = (paper) => paper.tables || [];
+// how plain its layout is (table_level); a table from XML has none, one of an older export only the doubt
+const LEVELS = [["doubtful", "Doubtful (the tool names a doubt)"], ["ordinary", "Ordinary layout"], ["clear", "Clear layout"]];
+const levelOf = (t) => t.level || (t.check ? "doubtful" : "");
+const isChecked = (p, t) => Boolean((state.checks[checkKey(p.id, t)] || {}).verdict);
 function sideTables() {
-  const done = (p) => tablesOf(p).filter((t) => (state.checks[checkKey(p.id, t)] || {}).verdict).length;
-  sideList(state.withTables.map((p, i) => ({ index: i, name: p.id, count: `${done(p)}/${tablesOf(p).length} checked` })),
+  // with a level chosen, only its tables count, so that they can be checked level by level
+  const of = (p) => tablesOf(p).filter((t) => !LEVELS.some(([v]) => v === state.showTables) || levelOf(t) === state.showTables);
+  sideList(state.withTables.map((p, i) => ({ index: i, name: p.id,
+    count: of(p).length ? `${of(p).filter((t) => isChecked(p, t)).length}/${of(p).length} checked` : "none" })),
     state.table, (i) => {
       state.table = i; render(); $("content").scrollTop = 0;
       const p = state.withTables[i];
@@ -552,11 +558,10 @@ function renderTables() {
   sideTables();
   const p = state.withTables[state.table];
   const show = el("select", { "aria-label": "Show" },
-    ...[["all", "All tables"], ["doubt", "With a doubt of the tool"], ["unchecked", "Not checked yet"]]
+    ...[["all", "All tables"], ...LEVELS, ["unchecked", "Not checked yet"]]
       .map(([v, t]) => el("option", { value: v, selected: state.showTables === v }, t)));
   show.addEventListener("change", () => { state.showTables = show.value; renderTables(); });
-  const kept = tablesOf(p).filter((t) => state.showTables === "doubt" ? t.check :
-    state.showTables === "unchecked" ? !(state.checks[checkKey(p.id, t)] || {}).verdict : true);
+  const kept = tablesOf(p).filter((t) => state.showTables === "all" || (state.showTables === "unchecked" ? !isChecked(p, t) : levelOf(t) === state.showTables));
   $("content").replaceChildren(el("h2", {}, p.id),
     el("div", { class: "paperinfo" }, p.file, p.input_type === "pdf" ? null : " · read from XML: its tables come with their cells, there are no pages to show"),
     el("div", { class: "controls" }, el("label", {}, "Show ", show)),
@@ -570,7 +575,8 @@ function tableBlock(paper, t, open) {
   const body = el("div", { class: "body" });
   const det = el("details", { class: "item", "data-table": paper.id + "\u0001" + t.id },
     el("summary", {}, el("span", { class: "label" }, t.label), t.page !== "" ? el("span", { class: "how" }, "p. " + t.page) : null,
-      t.check ? el("span", { class: "chip neg", title: "Why the tool doubts its reading" }, t.check) : null,
+      t.check ? el("span", { class: "chip neg", title: "Why the tool doubts its reading" }, t.check) :
+        levelOf(t) ? el("span", { class: "chip accuracy", title: "How plain the layout is, not whether the cells are right" }, levelOf(t) + " layout") : null,
       el("span", { class: "chip check", hidden: !c.verdict }, c.verdict ? "checked: " + c.verdict : "")), body);
   // the cells are laid out when the table is opened
   const fill = () => {

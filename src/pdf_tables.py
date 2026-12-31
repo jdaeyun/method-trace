@@ -827,21 +827,26 @@ def is_box_text(line, body):
 
 def rules_go_on(lines, rows, low, cells, rules):
     """Whether a table (rows: its lines, low: where it ends) with one row
-    of body cells or none seems to end too early: a rule with the same ends
-    as one of its own (FRAME_EDGE) lies more than CUT_GAP text heights
-    below it, and lines stand between."""
-    if len({c["row"] for c in cells if c["role"] == "body"}) > 1 or not rows:
+    of body cells or none seems to end too early: below it and above the
+    next caption are rules with the same ends as one of its own (FRAME_EDGE)
+    and lines before them. The first one is more than CUT_GAP text heights
+    away (a near one may close the table), or lines stand in two or more of
+    the spaces between the rules: the table has one after each row. The
+    lines of a table turned sideways do not lie between such rules."""
+    if len({c["row"] for c in cells if c["role"] == "body"}) > 1 or not rows or rows[0].angle in SIDEWAYS:
         return False
     size = max(ln.size for ln in rows)
     left, right = min(ln.left for ln in rows), max(ln.right for ln in rows)
     full = [r for r in rules if r[0] <= left + size and r[2] >= right - size]
-    own = [r for r in full if r[1] >= low - CUT_EDGE]
-    below = [r for r in full if r[1] < low - CUT_EDGE
-             and any(abs(r[0] - o[0]) <= FRAME_EDGE and abs(r[2] - o[2]) <= FRAME_EDGE for o in own)]
-    if not below or low - max(r[1] for r in below) <= CUT_GAP * size:
-        return False
-    end = min(r[1] for r in below)
-    return any(end < ln.bottom < low and left <= (ln.left + ln.right) / 2 <= right for ln in lines)
+    # (not one far above it, of another table or the head of the page)
+    top = max(ln.top for ln in rows) + CUT_GAP * size
+    own = [r for r in full if low - CUT_EDGE <= r[1] <= top]
+    others = [ln for ln in lines if ln.bottom < low and left <= (ln.left + ln.right) / 2 <= right]
+    end = max((ln.top for ln in others if CAPTION_START.match(ln.text)), default=0)
+    below = sorted((r[1] for r in full if end < r[1] < low - CUT_EDGE
+                    and any(abs(r[0] - o[0]) <= FRAME_EDGE and abs(r[2] - o[2]) <= FRAME_EDGE for o in own)), reverse=True)
+    filled = sum(any(b < ln.bottom < a for ln in others) for a, b in zip([low, *below], below))
+    return filled > 1 or filled == 1 and low - below[0] > CUT_GAP * size
 
 
 def under_columns(lines, rows):

@@ -302,7 +302,9 @@ of the text and tables.
     values, `MIDDLE_OFF`, 0.35 of the distance of the rows): one cell, which
     goes to the first of these rows. Used when `centred_labels` finds nothing
     and two groups or more are like this, and not when two lines of the first
-    column stand on the lines of rows: they are the labels of two rows.
+    column stand on the lines of rows: they are the labels of two rows. (Tried
+    and left out: allowing it between four rows or more, where a label of two
+    lines may stand beside two of them; more tables became wrong than right.)
     Where neither finds a table of such labels, single ones are looked at
     (`off_line_cells`): the lines of a tall label beside rows of values
     ("Nutritional qual-" / "ity" / "indicators") come into the rows they
@@ -519,7 +521,7 @@ of the text and tables.
     own text: without this the upper line, alone in its row, looks like a
     heading over all columns up to the next one. Not when they name a group
     ("Halls" over "(n = 12)"): a heading further down, over another of its
-    columns, has no other one over it.
+    columns, has no other one over it. The lines of a heading of three get one place.
     A heading "95% CI" or "confidence interval" also stands over the next
     column when both hold values, no heading of its row or below names the
     next one, and the headings above stand over both or neither
@@ -759,7 +761,7 @@ of the text and tables.
   phrases, expanded by phrases.expand_phrases), parts (default all but
   references) and not_parts, window (4 words), decimal_comma (false; without it,
   "1,234" is 1234); a power of ten belongs to the number before it
-  (`POWER`: "1.2 × 10^-5", "10^3");
+  (`POWER`: "1.2 × 10^-5", "10^3"; "10^3-4" is a range, 10^3 to 10^4);
   matcher.load_profile checks them (`check_values`). batch writes
   values.csv (VALUE_COLUMNS) when the profile has values; run.run
   takes `values=[]` (and then reads tables too); run.py --values.

@@ -291,7 +291,7 @@ unknown before the first heading that sets a part (see `section_part`):
   of a part or a statement. They get the part "unknown", also when the
   introduction has no heading, and a sentence that they interrupt goes on
   after them when the line there starts with a small letter (a title or
-  "Original Article" may stand there too). Tried and left out: moving them to the front of the page
+  "Original Article" may stand there too), or ends there when nothing follows. Tried and left out: moving them to the front of the page
   (title, abstract and statements were read wrongly in some papers), and
   leaving out small notes beside the running text as those above and below
   it are (`drop_margin_notes`): statements on funding and data stand there.
@@ -722,7 +722,8 @@ tables, figures and notes in the margin) and leaves running headers out.
 `link` finds the sentences. The one before the formula has the last 30 letters (or
 20, or 12) that stand before it, on its page or one beside it: those of the text above it in its
 column; else, at the top of a column, those of the lines before it, first without other formulas, then
-with them. `cited_numbers` reads "Eq. (3)", "Equations 1 and 2" and "Eqs. (3)-(5)" in the sentences.
+with them. `cited_numbers` reads "Eq. (3)", "Equations 1 and 2", "Eqs. (3)-(5)" and "(2.1)-(2.4)" in the
+sentences; the letters of a number are capitals ("Eq. A1", not "equations in 2 models").
 
 ### Raised and lowered letters (`src/letter_marks.py`)
 
@@ -736,14 +737,16 @@ among them.
   and signs, whose boxes may have any height, need a larger distance (`MORE_UP`, `MORE_DOWN`). A letter that touches
   a raised one and stands as high as it is raised too. A short line in smaller letters is compared with the line beside
   it, since pdfium starts a new line at some of them.
-- `xml_letters`: `<sup>`, `<sub>`, the scripts of MathML, and `^` and `_` in TeX. Citations are not marked.
+- `xml_letters` (`xml_text.py`): `<sup>`, `<sub>`, the scripts of MathML, and `^` and `_` in TeX, outside tables, figures
+  and the reference list. Citations are not marked.
 - `mark`: a sentence is looked for by its letters and digits, on its page and the next, after the sentence before; when a note or
   the end of a page stands in it, in pieces of 12 letters or more. Signs between the letters are compared one by one.
 
 An error is told in the notes on the reading.
 
 `raised_number` (pdf_lines) is not only for `parse`: pdfium gives a raised number after a lowered letter as a line of its own, which
-looks like a page number. When it stands right at the end of the line before, in smaller digits, it is joined to it.
+looks like a page number. When it stands right at the end of the line before, in smaller digits, it is joined to it,
+also near the edge of a page, unless that line is left out as a header or footer.
 
 ## Headings by font and the outline
 
@@ -1056,7 +1059,7 @@ about as many papers better as worse).
   with only a space and a title that is not a common or
   methods-like name is weak: <= 8 words, no comma, cannot start a
   chain) before the reference list; an entry of a reference list, with
-  "et al." or two authors with initials (`is_entry`), is none (quotation
+  "et al." or two authors with initials (`is_entry`; two names, not "Phase I, Phase II"), is none (quotation
   marks are no sign: headings have them too); a line whose number is its
   page and whose title comes back with other numbers is a running
   footer; a top-level running-text-style line is left out as
@@ -1109,11 +1112,11 @@ about as many papers better as worse).
   (0.85) x as tall, and each follows close on the one before. A "^" with no
   index and no width is put before it, so the text, the cells and the
   sentences all have "10^5", and a minus or dash becomes "-". A sign raised
-  alone counts after a "×". Raised digits before a raised comma, bracket
+  alone counts after a "×". Raised digits before a raised comma, semicolon, bracket
   or further number are citations. Where pdfium starts a new line at the
   exponent, it goes back to the line of its 10 (`join_powers`). The
   cells of a tagged table take the "^", which has no tag, from the character before.
-  Raised characters of their own ("10⁻⁵") get the same form in
+  Raised characters of their own ("10⁻⁵", up to three digits, not "10¹,²") get the same form in
   sentences `plain_letters`, for PDF and XML.
 - Superscripts (`pdf_reading.superscripts`, pdf_lines
   `superscript_text`): a digit whose loose box

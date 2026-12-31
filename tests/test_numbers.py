@@ -308,7 +308,7 @@ with tempfile.TemporaryDirectory() as tmp:
     got = read(tmp / "map6" / "means_ppi.csv")[0]
     equal("means_ppi.csv: a mean without an interval says why",
           (got["ppi_mean"] != "", got["ppi_ci_low"], got["ppi_ci_high"], NO_INTERVAL in got["note"]), (True, "", "", True))
-    equal("without --reference: means.csv only", sorted(p.name for p in (tmp / "map3").iterdir()), ["means.csv"])
+    equal("without --reference: no means_ppi.csv", sorted(p.name for p in (tmp / "map3").iterdir()), ["means.csv", "paper_flow.csv"])
 
     save(tmp / "bad.csv", ["paper_id", "I2"], [["p1", "12"], ["p2", "about 30"]])
     refused("a cell that is no number", lambda: map_numbers(tmp / "bad.csv", tmp / "m"), "'about 30' is not a number")

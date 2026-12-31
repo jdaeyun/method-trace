@@ -3,7 +3,8 @@
 Scripts around the tool, how it is packaged, and how changes are
 checked.
 
-- Corpus scripts: sample_openalex.py, fetch_xml.py (Europe PMC),
+- Corpus scripts: sample_openalex.py, add_details.py (year, journal, ISSN and publisher by DOI, from OpenAlex:
+  50 DOIs in one request; one with a comma or a | by itself, since these end a value in a filter), fetch_xml.py (Europe PMC),
   fetch_aws.py (PMC AWS bucket, all files of an article), media_text.py
   (figures by OCR, supplements; for checking only; the readers are those
   of src/supplements.py), order_frame.py

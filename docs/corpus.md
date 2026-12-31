@@ -53,6 +53,24 @@ where something is reported, not as exact text.
 
     python corpus/media_text.py corpus_data/aws_media/PMC1234567 corpus_data/aws_media_text/PMC1234567.csv
 
+## Look up the year and journal of PDFs
+
+A PDF does not say in a clear way when and where it was published. Its DOI is mostly found
+(column `doi` of `papers.csv`), and this script looks it up in OpenAlex:
+
+    python corpus/add_details.py results/papers.csv --out papers_info.csv
+
+The new file has all columns of `papers.csv`, the empty cells of `title`, `year` and
+`journal` filled, and `issn` and `publisher`. Give it to
+`map` as `--papers papers_info.csv`, for `--by year` or `--cluster issn`.
+
+- A value from an XML file stays. There `year` is the first publication date; in
+  OpenAlex it can differ by a year for a few papers.
+- A paper without a DOI, or one that OpenAlex does not have, stays empty; `details` says which.
+  `map` puts these papers in the group "(empty)". Fill in the cells by hand if there are only a few.
+- The script sends the DOIs to OpenAlex, and nothing else.
+- `papers_info.meta.json` has the date and the counts, since OpenAlex changes.
+
 ## Screen the sample
 
 For a sample stratified by year, put the frame in a fixed random order

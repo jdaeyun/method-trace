@@ -50,6 +50,10 @@ column of the table itself can be used too, e.g. --by other_braun_clarke
 
 Output (in MAP_FOLDER):
 
+- paper_flow.csv: how many papers there are at each step, from the table
+  to the judged ones (run_record.py).
+- map_run.json: the options of the command, the versions and the SHA-256
+  of the input files (run_record.py).
 - rates.csv: for each item (and group): papers, papers where the tool
   found the item, the raw rate with a Wilson 95% interval, and with
   --accuracy the rate corrected for the measured error (Rogan-Gladen:
@@ -59,7 +63,9 @@ Output (in MAP_FOLDER):
   the numbers repeat). An item whose Se or Sp was not measured, or with
   Se + Sp not above 1, gets no corrected rate (the note says so).
 - rates_ppi.csv (with --reference): the PPI++ rate of each item (and
-  group); see below.
+  group); see below. rates_ppi.svg is its figure, and with --by
+  rates_ppi_by_COLUMN.svg and differences_ppi_by_COLUMN.svg
+  (rates_svg.py).
 - differences_ppi.csv (with --reference and --by): each group's PPI++
   rate minus that of the first group, with a 95% interval. Each group is
   corrected by its own judged papers, so the tool's error may differ
@@ -186,6 +192,8 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                       ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair, ppi_stratified,
                       screening, split_among, split_clusters, split_pairs, split_values, tool_value)
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
+    from .rates_svg import rate_figures
+    from .run_record import FLOW_COLUMNS, paper_flow, tee_errors, write_record
 else:                           # run as a script: python src/make_map.py
     sys.path.insert(0, str(HERE))
     from about import same_note_of  # noqa: E402
@@ -200,6 +208,8 @@ else:                           # run as a script: python src/make_map.py
                      ppi_stratified, screening, split_among, split_clusters, split_pairs,
                      split_values, tool_value)
     from paths import DEFAULT_ITEMS as _ITEMS, items_for_output  # noqa: E402
+    from rates_svg import rate_figures  # noqa: E402
+    from run_record import FLOW_COLUMNS, paper_flow, tee_errors, write_record  # noqa: E402
 # None if no items file is there (person_decides items then unknown)
 DEFAULT_ITEMS = _ITEMS if _ITEMS.exists() else None
 
@@ -1120,7 +1130,8 @@ def check_sampling(table, meta, columns, papers_path, reference, dsl, sample_pro
 
 def write_ppi(out, table, columns, groups, reference, person, strata, clusters, scored, by, cluster_column,
               among=None):
-    """rates_ppi.csv and differences_ppi.csv, and with a screening screening.csv."""
+    """rates_ppi.csv and differences_ppi.csv with their figures, and with a
+    screening screening.csv."""
     rows = ppi_rates(table, columns, groups, reference, person, strata, clusters, scored, among)
     write(out / "rates_ppi.csv", rows, PPI_COLUMNS)
     empty = sum(r["ppi_rate"] == "" for r in rows)
@@ -1129,10 +1140,15 @@ def write_ppi(out, table, columns, groups, reference, person, strata, clusters, 
               f"{MIN_LABELLED} judged papers in the group"
               + (" or in one of its strata" if strata else "")
               + "; see note). For many small groups or a trend use --dsl")
+    differences = []
     if by:
-        write(out / "differences_ppi.csv",
-              ppi_differences(table, columns, groups, reference, strata, clusters, among),
-              PPI_DIFFERENCE_COLUMNS)
+        differences = ppi_differences(table, columns, groups, reference, strata, clusters, among)
+        write(out / "differences_ppi.csv", differences, PPI_DIFFERENCE_COLUMNS)
+    figures, told = rate_figures(rows, differences, among["column"] if among else "")
+    for name, svg in figures.items():
+        (out / name).write_text(svg, encoding="utf-8")
+    for text in told:
+        _tell(text)
     if among and among["screened"]:
         write(out / "screening.csv", screening_rows(table, columns, reference, strata, among),
               SCREENING_COLUMNS)
@@ -1247,6 +1263,12 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     groups = groups_of(table, meta, by)
     strata = strata_of(table, meta, strata_column)
     clusters = clusters_of(table, meta, cluster_column)
+    answered = {c: {r["paper_id"] for r in table if tool_value(r.get(c)) is not None} for c in columns}
+    judged = {c: {p for p, r in reference.items() if r.get(c) in ("0", "1")} for c in columns}
+    write(out / "paper_flow.csv",
+          paper_flow([r["paper_id"] for r in table], answered, judged, reference,
+                     reference_path, Path(table_path).parent / "papers.csv", strata, among),
+          FLOW_COLUMNS)
     if reference:
         write_ppi(out, table, columns, groups, reference, person, strata, clusters, scored, by, cluster_column,
                   among)
@@ -1351,6 +1373,14 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=2010, help="seed of the Monte Carlo intervals")
     ap.add_argument("--draws", type=int, default=4000, help="Monte Carlo draws per rate")
     args = ap.parse_args(argv)
+    with tee_errors() as messages:
+        items = _run(args)
+    write_record(args.out, "map", dict(vars(args), items=items), files=("table", "reference", "accuracy", "known", "papers", "items"),
+                 messages=messages)
+
+
+def _run(args):
+    """What main does with its arguments. Returns the items file used."""
     if args.numbers:
         if __package__:
             from .map_numbers import map_numbers
@@ -1367,7 +1397,7 @@ def main(argv=None):
         n = map_numbers(args.table, args.out, args.reference, args.papers, args.by, args.strata, args.id_column)
         print(f"{n} means. Output in {args.out}."
               + (" Means to report: means_ppi.csv (means.csv has the tool's own)." if args.reference else ""))
-        return
+        return None
     items_path = _items_of(args.items, args.table)
     rate_rows, pairs = make_map(args.table, args.out, args.accuracy, args.papers, args.by,
                                 args.strict, args.seed, args.draws, args.id_column,
@@ -1382,6 +1412,7 @@ def main(argv=None):
     print(f"{len(rate_rows)} rates, {len(pairs)} item pairs. Output in {args.out}."
           + (" Rates to report: rates_ppi.csv (rates.csv has the raw rates)."
              if args.reference else ""))
+    return items_path
 
 
 if __name__ == "__main__":

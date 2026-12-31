@@ -21,6 +21,13 @@ versions.
   from the tool and a judged random sample. See [docs/rates.md](docs/rates.md#means-of-numbers---numbers).
 - `values.csv`: the P value in "I2 (p = 0.02)" is no longer taken for the I2 (`p_values: true` in the entry takes it, for a name
   such as "significant"), and "between 60% and 85%" is a range.
+- `map --reference` draws the rates with their intervals (`rates_ppi.svg`), and with `--by` the groups side by side and
+  the differences. See [docs/rates.md](docs/rates.md#figures).
+- `map --numbers --reference` lists the judged papers in which the tool and the person differ (`number_errors.csv`).
+- `map` writes `paper_flow.csv` (how many papers there are at each step) and `map_run.json` (options, versions, SHA-256 of the
+  input files, messages); `batch` writes `batch_run.json`. See [docs/rates.md](docs/rates.md#what-to-report-about-the-run).
+- `corpus/add_details.py` looks up the year, journal, ISSN and publisher of papers by their DOI in OpenAlex, for PDFs.
+  See [docs/corpus.md](docs/corpus.md#look-up-the-year-and-journal-of-pdfs).
 - For Python programs, `methodtrace` also has `ppi_among`, `ppi_pair`, `ppi_number` and `ppi_number_difference`.
 
 ## 0.8.0 - 2026-12-31

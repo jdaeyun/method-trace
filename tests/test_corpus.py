@@ -473,5 +473,67 @@ no_front = b"<article xml:lang='en' article-type='x'><body><journal-title>Cited<
 got = draw_years.check(dict(xml=no_front, pdf_key="a.pdf"), {})
 check("draw_years: a journal named in the text of an XML without a front is not its journal", got["journal"] == "", got)
 
+# --- add_details.py: year and journal by DOI ---
+import add_details  # noqa: E402
+import csv as _csv  # noqa: E402
+import json as _json  # noqa: E402
+
+check("DOI: one form", [add_details.plain_doi(x) for x in ("https://doi.org/10.1/AB", "doi: 10.1/ab", " 10.1/ab ", None)]
+      == ["10.1/ab", "10.1/ab", "10.1/ab", ""])
+WORKS = {f"10.1/{k}": dict(id=f"https://openalex.org/W{k}", doi=f"https://doi.org/10.1/{k}", title=f"Tea  {k}",
+                           publication_year=2000 + k, primary_location=dict(source=dict(
+                               display_name="J of Tea", issn_l="1234-5678", host_organization_name="Tea Press")))
+         for k in range(60)}
+asked, alone = [], []
+
+
+def fake_works(url):
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["filter"][0]
+    dois = query.partition(":")[2].split("|")
+    asked.append(len(dois))
+    return {"results": [WORKS[d] for d in dois if d in WORKS]}
+
+
+def fake_one(url):
+    alone.append(urllib.parse.unquote(urllib.parse.urlparse(url).path).split("doi:")[1])
+    return dict(id="https://openalex.org/W99", publication_year=1996) if "sici" in url else {}
+
+
+got = add_details.look_up([*WORKS, "10.1/3", "10.9/none", "10.1/(sici)4:361,b|c", "10.1/x|y"], fake_works, fake_one)
+check("look_up: 50 at a time, each DOI once; one with a comma or | by itself",
+      asked == [50, 11] and alone == ["10.1/(sici)4:361,b|c", "10.1/x|y"], (asked, alone))
+check("look_up: what is not there is left out", set(got) == {*WORKS, "10.1/(sici)4:361,b|c"}, len(got))
+_rows = add_details.add_details([dict(paper_id="a", doi="10.1/5", title="", year="", journal=""),
+                                 dict(paper_id="b", doi="10.1/6", title="Own", year="1999", journal=""),
+                                 dict(paper_id="c", doi="10.9/none", title="", year="", journal=""), dict(paper_id="d", doi="")], got)
+check("empty cells are filled", [_rows[0][c] for c in ("title", "year", "journal", "issn", "publisher", "openalex_id")]
+      == ["Tea 5", "2005", "J of Tea", "1234-5678", "Tea Press", "W5"], _rows[0])
+check("... a value from the XML stays", [_rows[1][c] for c in ("title", "year", "journal")] == ["Own", "1999", "J of Tea"]
+      and _rows[1]["details"] == "from OpenAlex: journal, issn, publisher, openalex_id", _rows[1])
+check("... and a paper without an answer stays empty, with the reason",
+      [(r["year"], r["details"]) for r in _rows[2:]] == [("", "not in OpenAlex"), ("", "no DOI")], _rows[2:])
+with tempfile.TemporaryDirectory() as _d:
+    _d = Path(_d)
+    (_d / "papers.csv").write_text("paper_id,doi,year,methods_words\nx,10.1/7,,120\ny,,2011,80\n", encoding="utf-8")
+    _real, add_details.look_up = add_details.look_up, lambda dois: _real(dois, fake_works, fake_one)
+    add_details.main([str(_d / "papers.csv"), "--out", str(_d / "info.csv")])
+    add_details.look_up = _real
+    with open(_d / "info.csv", encoding="utf-8-sig", newline="") as _f:
+        _got = list(_csv.DictReader(_f))
+    check("add_details: every column of the input, and the new ones",
+          [(r["paper_id"], r["year"], r["methods_words"], r["issn"]) for r in _got]
+          == [("x", "2007", "120", "1234-5678"), ("y", "2011", "80", "")], _got)
+    _meta = _json.loads((_d / "info.meta.json").read_text(encoding="utf-8"))
+    check("... and the counts", [_meta[k] for k in ("papers", "found", "not_in_openalex", "no_doi", "without_year")]
+          == [2, 1, 0, 1, 0], _meta)
+    _said = []
+    for _args in ([str(_d / "papers.csv"), "--out", str(_d / "papers.csv")], [str(_d / "info.csv"), "--out", str(_d / "b.csv")]):
+        try:
+            add_details.main(_args)
+        except SystemExit as e:
+            _said.append(str(e))
+    check("refused: the input as output, and a file that has the columns already",
+          len(_said) == 2 and "another file" in _said[0] and "already has the columns issn" in _said[1], _said)
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

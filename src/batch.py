@@ -103,6 +103,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.batch
     from .profile_options import reads_only_methods
     from .run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,
                       table_csv_rows)
+    from .run_record import write_record
     from .supplements import search_supplements, supplement_folder, write_supplement_hits
     from .paper_values import numbers_too, paper_line
     from .values import VALUE_COLUMNS
@@ -121,6 +122,7 @@ else:                           # run as a script: python src/batch.py
     from profile_options import reads_only_methods  # noqa: E402
     from run import (TABLE_COLUMNS, XML_SUFFIXES, choose_items, resolve_profile, run,  # noqa: E402
                      table_csv_rows)
+    from run_record import write_record  # noqa: E402
     from supplements import (search_supplements, supplement_folder,  # noqa: E402
                              write_supplement_hits)
     from paper_values import numbers_too, paper_line  # noqa: E402
@@ -628,6 +630,11 @@ def main(argv=None):
     note = same_note(paper_rows)
     if note:
         print(note, file=sys.stderr)
+    profile = resolve_profile(args.profile)
+    options = dict(vars(args), profile=profile, items=choose_items(args.items, load_profile(profile)), inputs=None,
+                   supplements=args.supplements and Path(args.supplements))
+    write_record(args.out, "batch", options, files=("profile", "items", "accuracy"), messages=[note] if note else [],
+                 more=dict(papers=len(paper_rows), papers_not_read=errors))
 
 
 if __name__ == "__main__":

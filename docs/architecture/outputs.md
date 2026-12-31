@@ -309,6 +309,20 @@ files. Formulas, reasons and simulations:
   only with use_basis stated, and a reference yes only with use_basis stated
   (else it is no), as in the strict results; the `mode` column says which.
 
+### Figures, paper flow and the record of a run
+
+- `src/rates_svg.py` draws from the rows that are written to the CSV files, so a figure cannot
+  differ from its table. `forest_svg` has one row per item, `panels_svg` one small
+  chart per item with the groups side by side. The axis of rates is always 0% to 100%; that of
+  differences and means comes from the numbers. Two kinds of dots differ in
+  fill and size, not only in color, for print.
+- `run_record.paper_flow`: a paper is read when the tool has a value for any item, and judged
+  when it is in the reference and read. With `--eligible` a value is only needed for the
+  papers judged eligible.
+- `run_record.write_record` takes folders out of the options and messages, so that a
+  published record does not show a user's name. `out` and `jobs` are left out: they do not change
+  the results. `tee_errors` keeps what `map` writes to standard error.
+
 ### With a judged random sample (`--reference`)
 
 | File | Functions in ppi.py |

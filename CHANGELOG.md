@@ -5,6 +5,13 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
+## Unreleased
+
+- Docs: [docs/statistics.md](docs/statistics.md) gives the reasons for choices that it had only stated (January 2027): why the estimate of
+  PPI++ is not moved, why the term for pairs of items does not follow the estimated rates, how the term for clusters belongs
+  together with the warning for rare values, and why some simulated settings are not counted. New there: the bootstrap, tried and left
+  out. No formula has changed.
+
 ## 0.9.2 - 2027-01-01
 
 A release for the reading of PDFs and tables. What to change in your own work:

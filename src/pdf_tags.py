@@ -134,7 +134,7 @@ def tagged_tables(page):
                         continue
                     while (r, col) in taken:
                         col += 1
-                    cs, rs = _span_attr(td, "ColSpan"), _span_attr(td, "RowSpan")
+                    cs, rs = _span_attr(td, "ColSpan"), min(_span_attr(td, "RowSpan"), len(rows) - r + 1)
                     for dr in range(rs):
                         for dc in range(cs):
                             taken.add((r + dr, col + dc))
@@ -215,6 +215,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
     # cell in the tagged table, the key of texts, extent and place
     filled = sorted({c["row"] for n, c in enumerate(table) if texts.get(n)})
     renum = {r: k for k, r in enumerate(filled, 1)}
+    spans = {n: max(1, sum(r in renum for r in range(c["row"], c["row"] + c["row_span"]))) for n, c in enumerate(table)}
     rows = {k: [] for k in renum.values()}
     for n, c in enumerate(table):
         if c["row"] in renum:
@@ -226,7 +227,7 @@ def cells_from_tags(lines, tables, mcid_of, grid=None, later=False):
     for r in rows:
         for n, c in rows[r]:
             col, span = place.get(n, (c["col"], c["col_span"]))
-            out.append(dict(row=r, col=col, col_span=span, row_span=c["row_span"],
+            out.append(dict(row=r, col=col, col_span=span, row_span=spans[n],
                             role="header" if r in head else "body",
                             indent=round((extent[n][0] - left) / size, 1) if n in extent else 0,
                             text=join_lines(texts.get(n, []))))
@@ -264,7 +265,7 @@ def _tagged_table_of(lines, tables, mcid_of):
         end = len(lines)
         while end > 0 and inside_of[end - 1] < TAG_OUT * max(count[end - 1], 1):
             end -= 1
-        if sum(inside_of) > most and sum(inside_of[:end]) >= TAG_COVER * sum(count[:end]):
+        if end and sum(inside_of) > most and sum(inside_of[:end]) >= TAG_COVER * sum(count[:end]):
             best, most = (cells, end, inside_of), sum(inside_of)
     return best
 
@@ -347,11 +348,18 @@ def _tagged_place(extent, col_span, columns):
     a, b = extent
     keys = [k for k, _ in columns]
     hit = [k for k, (x, y) in columns if min(b, y) - max(a, x) > 0]
-    if hit and len(hit) < col_span <= len(columns):
+    if len(hit) < col_span <= len(columns):
         # a short heading centred over the columns of its span:
         # the columns around it whose middle is nearest to its own
-        first, last = keys.index(hit[0]), keys.index(hit[-1])
-        starts = range(max(0, last - col_span + 1), min(first, len(keys) - col_span) + 1)
+        if hit:
+            first, last = keys.index(hit[0]), keys.index(hit[-1])
+            starts = range(max(0, last - col_span + 1), min(first, len(keys) - col_span) + 1)
+        else:       # in the space between two of them
+            starts = [s for s in range(len(keys) - col_span + 1)
+                      if columns[s][1][1] <= a and b <= columns[s + col_span - 1][1][0]
+                      or columns[s][1][0] <= a and b <= columns[s + col_span - 1][1][1]]
+        # a column without a text in these rows has no place here, but its number
+        starts = [s for s in starts if keys[s + col_span - 1] - keys[s] < col_span] or starts
         if starts:
             s = min(starts, key=lambda s: abs(columns[s][1][0] + columns[s + col_span - 1][1][1] - a - b))
             hit = keys[s:s + col_span]
@@ -482,7 +490,8 @@ def places_from_grid(cells, grid):
         wrong = [k for k, (a, b) in enumerate(zip(old, new))
                  if any(columns(a) & columns(o) for j, o in enumerate(old) if j != k)
                  or a[0] == 1 < a[1] and b and b[0] > 1]
-        places = [b or a for a, b in zip(old, new)]
+        # another heading over several columns that has only one in the grid keeps its own
+        places = [a if b and k not in wrong and b[1] < a[1] else b or a for k, (a, b) in enumerate(zip(old, new))]
         if (wrong and all(new[k] and (new[k][1] > 1 or 1 in (old[k][0], old[k][1])) for k in wrong)
                 and sum(p[1] for p in places) == len(set().union(*map(columns, places)))):
             for c, (col, span) in zip(row, places):

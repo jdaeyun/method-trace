@@ -239,5 +239,8 @@ for name, module, function in (("page", __import__("pdf_layout"), "page_letters"
     check(f"an error ({name}): the text is there, with a note", [x["text"] for s in found["sections"] for x in s["sentences"]] == PAGE_FULL
           and found["reading"] == dict(status="note", notes=["raised and lowered letters could not be marked (ValueError)"]), found["reading"])
 
+got = mark([(1, "They saw 10^+5 lamps.")], [letters(("They saw 10+", ""), ("5", "^"), (" lamps.", ""))])
+check("a power of ten with a plus has its mark once", got == [None], got)
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

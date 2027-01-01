@@ -329,7 +329,7 @@ def notes_by_look(lines, rules):
         if (looks_like_note(ln, order[k - 1]) and ln.left <= left + 2 * usual
                 and not any(o is not ln and len(o.text) > NOTE_MARK
                             and o.bottom < (ln.top + ln.bottom) / 2 < o.top for o in order)):
-            while k > RULED_LINES and len(order[k - 1].text) <= 2 and order[k - 1].bottom < ln.top:
+            while k >= RULED_LINES and len(order[k - 1].text) <= 2 and order[k - 1].bottom < ln.top:
                 k -= 1      # its mark ("a"), set as a line of its own
             cut = k
             break
@@ -540,7 +540,8 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
     rules). Not on the first page (title, authors and abstract
     boxes between rules). Rules close together (a header rule)
     belong to one table; a gap between rules that holds only running text
-    ends it, and so does an empty gap. Returns a list of (line indices, cells); the label is set by
+    ends it, and so does an empty gap. Rules that do not lie over each other,
+    and lines beside the rules, are another column of the page. Returns a list of (line indices, cells); the label is set by
     read_layout (a table continued from an earlier page, or none)."""
     free = [k for k, ln in enumerate(lines) if k not in taken and not repeated(ln.text)]
     # numbers that stand on page after page show no table (the numbers at the
@@ -560,25 +561,36 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
     if len(wide) < 2:
         return []
 
-    def between(top, bottom, free=free):
-        return [k for k in free if bottom < (lines[k].top + lines[k].bottom) / 2 < top]
+    def over(x0, x1, ks):
+        return [k for k in ks if min(lines[k].right, x1) - max(lines[k].left, x0)
+                > 0.5 * (lines[k].right - lines[k].left)]
 
-    out, i = [], 0
-    while i < len(wide) - 1:
-        j = i
+    def between(top, bottom, x0, x1, free=free):
+        return over(x0, x1, [k for k in free if bottom < (lines[k].top + lines[k].bottom) / 2 < top])
+
+    out, done = [], set()       # done: the rules of the tables before, but for the last of each
+    for i in range(len(wide) - 1):
+        if i in done:
+            continue
+        j, (x0, _, x1) = i, wide[i]
         # extend down while the band to the next rule is not running text
-        while j + 1 < len(wide):
-            band = between(wide[j][1], wide[j + 1][1])
+        for n in range(i + 1, len(wide)):
+            a, y, b = wide[n]
+            if min(b, x1) <= max(a, x0):
+                continue        # a rule of the other column
+            a, b = min(a, x0), max(b, x1)
+            band = between(wide[j][1], y, a, b)
             # an empty gap between rules (not a double rule) ends the table
-            if not band and wide[j][1] - wide[j + 1][1] > RULED_DOUBLE:
+            if not band and wide[j][1] - y > RULED_DOUBLE:
                 break
             if band and sum(is_prose(lines[k], body) for k in band) > RULED_PROSE * len(band):
                 break
-            j += 1
+            done.add(j)
+            j, x0, x1 = n, a, b
         if j > i:
-            ks = between(wide[i][1], wide[j][1])
+            ks = between(wide[i][1], wide[j][1], x0, x1)
             if wide[j] in ends:
-                ks = headings_over(lines, free, ks, wide[i][1]) + ks
+                ks = headings_over(lines, over(x0, x1, free), ks, wide[i][1]) + ks
             prose = sum(is_prose(lines[k], body) for k in ks)
             refs = sum(bool(REFERENCE_LINE.search(lines[k].text)) for k in ks)
             small = sum(lines[k].size < PROSE_SIZE * body for k in ks)
@@ -598,9 +610,8 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
                 if len(cols) >= 2 and len(body_rows) >= 2 and not text_columns:
                     if any(part_heading_line(lines[k], body) for k in ks):
                         ks = [k for k in ks if not part_heading_line(lines[k], body)]
-                    ks = sorted(ks + between(wide[i][1], wide[j][1], numbers))
+                    ks = sorted(ks + between(wide[i][1], wide[j][1], x0, x1, numbers))
                     out.append((ks, table_cells([lines[k] for k in ks], page_rules, textpage, page_fills)))
-        i = max(j, i + 1)
     return out
 
 
@@ -734,7 +745,10 @@ def lines_by_place(lines, up, tables, taken, body):
         fl["table_lines"] = [ln for ln in fl["table_lines"] if index[id(ln)] not in gone]
         fl["lines"] = [ln.text for ln in fl["table_lines"]]
     moved = {k for _, k in above}
-    highest = max((ln.top for k, ln in enumerate(up) if k not in moved), default=0)
+    highest = {}    # angle -> the top of the highest line
+    for k, ln in enumerate(up):
+        if k not in moved:
+            highest[ln.angle] = max(ln.top, highest.get(ln.angle, ln.top))
     for fl, k in above:
         ln = up[k]
         near = [o for o in tables if o is not fl and o["table_lines"] and not o.get("own_side")
@@ -746,7 +760,7 @@ def lines_by_place(lines, up, tables, taken, body):
             owner = min(near, key=lambda o: o["top"])
             owner["table_lines"].append(lines[k])
             owner["lines"].append(lines[k].text)
-        elif ln.size >= PROSE_SIZE * body or ln.top < highest:
+        elif ln.size >= PROSE_SIZE * body or ln.top < highest.get(ln.angle, ln.top):
             taken.discard(k)
 
 
@@ -1220,7 +1234,8 @@ class FloatFinder:
                 continue
             end = self.end_of_caption(k, kind)
             self.taken.update(range(k, end))
-            if any(f["label"] == lines[k].text for f in self.floats):
+            if any(f["label"] == lines[k].text and f["left"] < lines[k].right and lines[k].left < f["right"]
+                   and f["bottom"] < lines[k].top and lines[k].bottom < f["top"] for f in self.floats):
                 # the same caption twice (a shadow or an overprint): one is enough
                 k = end
                 continue

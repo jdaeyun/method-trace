@@ -24,6 +24,8 @@ else:
     from pdf_lines import first_word, OVERLAP, PROSE_LENGTH, PROSE_SIZE, same_size, SENTENCE_END
 
 
+# "2", "S1", "IV", "1a", "1.2", "1-1": the number of a table as its caption has it
+TABLE_NUMBER = r"[A-Za-z]?\d+(?:[.\u2010-\u2013-]\d+)*(?:[A-Za-z](?![A-Za-z]))?|[IVX]{1,5}(?![A-Za-z])"
 CAPTION_START = re.compile(
     r"^(e?Table|TABLE|e?Figure|FIGURE|Fig\.?)\s*((?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))"
     r"(\s*[.:|]|\s+\(?[A-Z]|\s+\(?cont(inued)?\b|\s*$)")
@@ -225,7 +227,7 @@ def title_end(lines, k, body):
         # A caption in the size of the running text cannot be told from
         # it by size: only its first line, or the line after a bare
         # label ("Table 2" / "Table 2.")
-        j = wrapped_caption(lines, k, k + 2 if title else k + 1)
+        j = wrapped_caption(lines, k, k + 2 if title and title.blocks == 1 and not wide_gap(title, CAPTION_GAP) else k + 1)
         return legend_end(lines, k, j, body) if figure else j
     j = k + 1
     if figure:

@@ -38,6 +38,11 @@ are still in the PDF (joined_tables), and give the letters back
 import ctypes
 import re
 
+if __package__:
+    from .pdf_doc import ALL_FORMS
+else:
+    from pdf_doc import ALL_FORMS
+
 # Names of bold fonts: "Helvetica-Bold", "MyriadPro-Semibold", "AdvTT12ab.B", "AdvTT12ab.BI"
 BOLD = re.compile(r"bold|black|heavy|semib|demi|[.-]BI?$|-Bd", re.I)
 
@@ -179,13 +184,26 @@ def code_names(encoding):
     return names
 
 
+def font_resources(page):
+    """The fonts of a pypdf page, with those of its forms (pages within the
+    page), down to ALL_FORMS levels, each form once."""
+    out, seen, left = [], set(), [(page, 1)]
+    while left:
+        holder, level = left.pop(0)
+        resources = _value(holder.get("/Resources")) or {}
+        out += map(_value, (_value(resources.get("/Font")) or {}).values())
+        for form in map(_value, (_value(resources.get("/XObject")) or {}).values()) if level < ALL_FORMS else ():
+            if form.get("/Subtype") == "/Form" and id(form) not in seen:
+                seen.add(id(form))
+                left.append((form, level + 1))
+    return out
+
+
 def font_tables(page):
     """{font name: [{code: glyph name}, ...]} of the SIGNS fonts of a
     pypdf page: a list, since two subsets of a font may be on one page."""
-    resources = _value(page.get("/Resources")) or {}
     tables = {}
-    for font in (_value(resources.get("/Font")) or {}).values():
-        font = _value(font)
+    for font in font_resources(page):
         name = SUBSET.sub("", str(font.get("/BaseFont", "")).lstrip("/"))
         if name in SIGNS:
             tables.setdefault(name, []).append(code_names(_value(font.get("/Encoding"))))
@@ -238,10 +256,8 @@ def joined_tables(page):
     page, for the fonts that have a glyph of joined letters (JOINED) whose
     character is only its first letter, or that has none: these glyphs and
     those of the single letters given for them. width: in letter sizes."""
-    resources = _value(page.get("/Resources")) or {}
     tables = {}
-    for font in (_value(resources.get("/Font")) or {}).values():
-        font = _value(font)
+    for font in font_resources(page):
         names = code_names(_value(font.get("/Encoding")))
         names = {code: name.split(".")[0] for code, name in names.items()}
         joined = {code: name.replace("_", "") for code, name in names.items() if JOINED.fullmatch(name)}

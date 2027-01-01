@@ -105,6 +105,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a sign that was read is not a lost sign, an odd or an unmapped character",
           (q["lost_signs"], q["odd_chars"], q["unmapped_chars"]) == (0, 0, 0), q)
 
+    # the same font in a form (a page within the page), once in another form
+    sign_pdf(pdf, lines, {"F2": (SYMBOL, "1 /C0 /C21 /C6")}, form=True)
+    check("signs of a font that only a form of the page names", read(pdf) == want, read(pdf))
     sign_pdf(pdf, lines, {"F2": (SYMBOL, "1 /C6 /C20 /C0")})
     check("the same codes with other names are other signs",
           read(pdf)[0] == "Mean \u00b10.67 and 2.1 \u2212 0.4 here", read(pdf))

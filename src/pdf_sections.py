@@ -1005,7 +1005,7 @@ class SectionReader:
         return (line.endswith(".") and self.sentence_ended() and len(line) <= 120 and line[:1].isupper()
                 and st["styled"] and not st.get("rest")
                 and sum(same_style(st["key"], k) for k in self.run_in_keys) >= 2
-                and not same_style(st["key"], self.styles[i - 1]["key"])
+                and not (i and same_style(st["key"], self.styles[i - 1]["key"]))
                 and len(line.split()) > 1 and not CAPTION.match(line)
                 and text_follows(self.flat, self.styles, i))
 
@@ -1026,7 +1026,7 @@ class SectionReader:
                 and not CAPTION.match(line) and len(line) <= LONG_HEADING
                 and self.sentence_ended() and next_line and next_line[:1].isupper()
                 and self.styles[i + 1].get("styled") is False
-                and not same_style(st["key"], self.styles[i - 1]["key"]))
+                and not (i and same_style(st["key"], self.styles[i - 1]["key"])))
 
     def may_be_note(self, i, part):
         """A back-matter heading at line i inside part may be a note there,

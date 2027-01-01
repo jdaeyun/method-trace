@@ -684,7 +684,9 @@ of the text and tables.
     they fit: no text of the part may lie across the gap between two of them
     (`fitted_columns`). A later part ("Table 2 (continued)") without its own header
     gets the first part's header if the column count matches
-    (`continue_table`). Measured on the 44 PDF / XML pairs
+    (`continue_table`). Parts of one table have the same number, with its letter, its part and the "e"
+    before it (`table_number`: "Table 1a", "Table 1.2" and "eTable 1" are tables of their own), and no
+    two different titles (`other_title`: a second Table 1, of a supplement in the same file, is another table). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 131 of 131 tables; XML body cells
     with the same text 85%, also same heading and row label 72%,
     inside a larger PDF cell 7%. The development PDFs (2023 sample)
@@ -696,7 +698,8 @@ of the text and tables.
     `TAG_COVER` (80%) of the letters of the table's lines (by
     marked-content id, `PageChars.mcids`; of several, the one with the
     most letters: some files tag the heading row as a table of its own);
-    else the grid from positions is used. The last rows of one cell each,
+    else the grid from positions is used. The cells come in the order of their rows and columns,
+    whatever the order of the tags. The last rows of one cell each,
     from one that starts as a note does (`starts_note`), are notes. A cell's text = its letters in the order of the lines.
     Rows without text are left out. Header rows = those in THead; else
     the leading rows of TH cells only; else the leading rows whose

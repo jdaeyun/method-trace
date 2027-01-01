@@ -210,5 +210,13 @@ check("... on the second line, in a box stored upside down", _got == ("as shown 
 _got = [in_box(200, 699, 220, 711), in_box(10, 699, 40, 711), in_box(84, 692, 101, 698)]
 check("... none beside or between the lines", _got == [None] * 3, _got)
 
+# a ligature before the citation, and mathematical letters: the sentence has them as plain letters
+for _name, _before, _sentence in (("joined letters", "The rise was signi\ufb01cant", "The rise was significant [12] in towns."),
+                                  ("... a private sign for them", "The rise was signi\ue103cant", "The rise was significant [12] in towns."),
+                                  ("... mathematical letters", "the size \U0001d45b", "We saw the size n [12] in towns.")):
+    _placed = place_links([dict(page=1, sentence=_sentence, is_heading=False, part="methods")],
+                          [dict(name="a", text="[12]", page=1, before=_before, after="in towns")], {"a": 1})[0].get("link_cites", [])
+    check(f"place_links: {_name} before a citation", [(c[1], c[2]) for c in _placed] == [("[12]", _sentence.index("["))], _placed)
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

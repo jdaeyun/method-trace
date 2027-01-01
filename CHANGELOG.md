@@ -22,6 +22,31 @@ versions.
 - Docs: [docs/statistics.md](docs/statistics.md) and [docs/rates.md](docs/rates.md) said wrongly when `screening.csv` has no values with
   `--strata`: it is when the papers kept, or those left out, are in more than one stratum. Also more exact: which judged papers
   count with `--eligible`, and the interval of the judged numbers alone with `--strata` (January 2027).
+- Tables of PDFs (January 2027):
+  - Corrected: a table in one column of a page with two columns was missed or mixed with the other column when
+    it has no caption that the reader knows, as in many papers that are not in English. Lines beside the rules of a table are not its
+    rows now, and two tables side by side are two.
+  - Corrected: "Table 1a" and "Table 1b", "Table 1" and "eTable 1", "Table 1.1" and "Table 1.2", and two tables with the same number and
+    different titles were taken for parts of one table, so the second one could get the headings of the first.
+  - Corrected: a column with few texts after a column with few texts was lost, and its texts went to the next column.
+  - Corrected: a caption that a page has at two places ("Table 1 (Continued)" in both columns) gave one table, not two.
+  - Corrected: in tagged PDFs, a short heading over two columns could stand over one, an empty heading cell could push the next
+    heading one column to the right, a cell over an empty row was one row too high, and a tagged cell could claim rows that the table does
+    not have. The cells come in the order of their places, so the viewer does not show one such table as two.
+  - Smaller ones: a raised letter kept when its cell is cut in two, a row of headings under a bare "Table 2" that became the title, and
+    the letter of a note under a table of two lines.
+- Reading of PDFs (January 2027):
+  - Corrected: a DOI that is broken at a hyphen at the end of a line lost what comes after it.
+  - Corrected: `reading_image_pages` counts a scanned page also when its picture is in a form (a page within the page), and not a
+    small logo in one.
+  - Corrected: the viewer marks sentences also in fonts that do not say their letters, and with mathematical letters.
+  - Corrected: words with the hyphen U+2010, or with a soft hyphen in them, count when a word broken at a line end is joined.
+  - Corrected: after two captions side by side, rows of a table further down the page were cut in two at the same place.
+  - Corrected: a link to a reference after a word with joined letters ("fi") was not found in its sentence.
+  - Corrected: signs of fonts that only a form of the page names are read.
+  - Corrected: a text after the word "Abstract" that is too long for an abstract is left as it was; before, it lost the word.
+  - Smaller ones: `reading_order` keeps the first heading of a right column that starts a little higher in its column; "10^+5" is not marked
+    twice; joined letters that the reader knows do not count as garbled.
 - Corrected: in XML papers, a section on supplementary files inside the Introduction made the rest of the Introduction, and sections after it
   whose names say nothing, back matter (January 2027).
 - Corrected: `values.csv` had a row without a number for a power too large for one ("10^500"). There is no such row now (January 2027).

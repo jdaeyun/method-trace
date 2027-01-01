@@ -291,5 +291,39 @@ with tempfile.TemporaryDirectory() as tmp:
     check("tables.csv of an older version has no level", [t["level"] for t in found] == ["", ""], found)
     check("... a cell in two parts does not end its table", [[c["text"] for c in t["cells"]] for t in one] == [["tea", "cup", "pot"]], one)
 
+# characters whose text is not that of pdfium's list: the sentences have what the reader makes of them
+class _Doc:
+    """The part of a PdfDoc that a page of Finder uses, with these codes, 10 points a character, and signs."""
+
+    def __init__(self, codes, signs=()):
+        self.codes, self.boxes, self._signs = codes, [(72 + 10 * k, 700, 80 + 10 * k, 710) for k in range(len(codes))], dict(signs)
+
+    def __len__(self):
+        return 1
+
+    def chars(self, n):
+        return self
+
+    def signs(self, n):
+        return self._signs
+
+
+def found(codes, sentence, signs=()):
+    """The letters of the sentence that are found on the page, from first to last, or None."""
+    from pdf_places import _Page
+    doc = _Doc(codes, signs)
+    doc.page = lambda n: None
+    page = _Page(doc, 0)
+    at = page.letters.find(letters(sentence)[0])
+    return None if at < 0 else (page.index[at], page.index[at + len(letters(sentence)[0]) - 1])
+
+
+_shifted = [3 if c == " " else ord(c) - 29 for c in "Tea was made."]
+check("a font whose codes are glyph numbers: the letters that the reader makes of them",
+      found(_shifted, "Tea was made.", {k: c for k, c in enumerate("Tea was made.")}) == (0, 11),
+      found(_shifted, "Tea was made.", {k: c for k, c in enumerate("Tea was made.")}))
+_pairs = [int.from_bytes("\U0001d45b is 7".encode("utf-16-be")[k:k + 2], "big") for k in range(0, 14, 2)]
+check("a mathematical letter in two parts of the list is one letter", found(_pairs, "n is 7") == (0, 6), found(_pairs, "n is 7"))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

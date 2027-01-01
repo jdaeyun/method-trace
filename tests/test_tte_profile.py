@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from matcher import load_profile, search  # noqa: E402
+from matcher import keep_parts, load_profile, search  # noqa: E402
 
 profile = load_profile(ROOT / "config/profiles/target_trial_emulation.yaml")
 
@@ -65,11 +65,29 @@ CASES = [
      {("guidelines", "STROBE")}),
     ("Analyses were done in R version 4.3.1 and SAS 9.4.",
      {("software", "R"), ("software", "SAS")}),
+    # where the data come from
+    ("Data were obtained from the national prescription registry.", {("data_source", "Data source")}),
+    ("The data source was a claims database of one region.", {("data_source", "Data source")}),
+    ("We used electronic health records of twelve clinics.", {("data_source", "Data source")}),
+    ("Data on diet were not in the registry.", set()),
+    ("We did not collect new data.", set()),
+    # a negation reaches into the brackets (bracket_isolates_negation: false)
+    ("We did not adjust for the differences (inverse probability weighting).", set()),
+    ("We adjusted for the differences (inverse probability weighting).",
+     {("confounding", "Inverse probability weighting")}),
+]
+# the parts that are read: the Methods, and a section on availability for that alone
+PLACED = [
+    ("Hazard ratios were estimated with Cox regression.", "Results", "results", set()),
+    ("The data are available on request.", "Acknowledgements", "back_matter", set()),
+    ("The data are available on request.", "Data availability", "back_matter", {("availability", "Data available")}),
+    ("An E-value was computed for the main estimate.", "Data availability", "back_matter", set()),
 ]
 
 failed = 0
-for sentence, want in CASES:
-    rows = search([sentence], profile, sections=["Methods"], parts=["methods"])
+CASES = [(sentence, "Methods", "methods", want) for sentence, want in CASES] + PLACED
+for sentence, section, part, want in CASES:
+    rows = keep_parts(search([sentence], profile, sections=[section], parts=[part]), profile)
     # rows marked as a possible negation do not count (as in judge.py)
     got = {(r["dimension"], r["item"]) for r in rows if not r.get("negation_suspected")}
     if got != want:

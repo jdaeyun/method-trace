@@ -4,6 +4,7 @@ import contextlib
 import csv
 import io
 import random
+import statistics
 import sys
 import tempfile
 from pathlib import Path
@@ -104,7 +105,7 @@ for people, share in (((0, 1, 2), 2 / 3), ((0, 1), 1 / 3)):
         mean["y"] += share * p * y
         mean["d"] += share * p * 2 * y * (m - y) / (m - 1)
 true_alpha = 1 - mean["d"] * mean["m"] / (2 * mean["y"] * (mean["m"] - mean["y"]))
-held = [0, 0]
+held, found, widths = [0, 0], ([], []), [0.0, 0.0]
 for _ in range(600):
     cells, papers = [0, 0, 0, 0], {}
     for _ in range(60):
@@ -117,7 +118,11 @@ for _ in range(600):
         papers[key] = papers.get(key, 0) + 1
     for n, (got, true) in enumerate(((agree.kappa(*cells), true_kappa), (agree.alpha(papers), true_alpha))):
         held[n] += got[1] <= true <= got[2]
+        found[n].append(got[0])
+        widths[n] += (got[2] - got[1]) / 600
 check("the 95% intervals of kappa and alpha hold the true value in about 95% of 600 samples", min(held) >= 552, held)
+spread = [2 * 1.96 * statistics.stdev(x) for x in found]
+check("... and are not much wider than the values found in these samples are spread", all(w < 1.15 * s for w, s in zip(widths, spread)), (widths, spread))
 
 row = agree.pair_row([(True, True)] * 6 + [(True, False)] * 3 + [(False, True)] + [(False, False)] * 10 + [(None, True), (False, None)])
 check("two people: the counts, and unclear apart",

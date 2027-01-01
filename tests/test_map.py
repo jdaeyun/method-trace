@@ -18,7 +18,7 @@ checks = []
 
 def check(name, ok, detail=""):
     ok = bool(ok)
-    checks.append(ok)
+    checks.append(bool(ok))
     print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
 
 
@@ -643,13 +643,18 @@ _dd = ppi_difference(_d2, _d1)
 check("ppi_difference: rate minus rate, variances added",
       abs(_dd[0] - (_d2["raw_rate"] - _d1["raw_rate"])) < 1e-12
       and abs((_dd[2] - _dd[1]) / 2 - _Zd * (_d1["var"] + _d2["var"]) ** 0.5) < 1e-12, _dd)
-_held = 0
+_held, _wide = 0, 0.0
 for _ in range(400):
     _lo, _hi = ppi_difference(ppi_mean(*_stratum(0.4, 40, 300, 0.3)),
                               ppi_mean(*_stratum(0.4, 40, 300, 0.02)))[1:]
     _held += _lo <= 0 <= _hi
+    _wide += (_hi - _lo) / 400
 check("ppi_difference: no false change when the tool is worse in one group",
       _held / 400 > 0.93, _held / 400)
+# one group: var(y) = 0.24, less cov(y, f) ** 2 / var(f) x 300 / 340 that the tool explains, over 40 judged papers:
+# 0.00518 with errors in 30%, 0.00114 with 2%; and 2 / 40 ** 2 in each group (docs/statistics.md, the small-sample term).
+# The interval is 2 x 1.96 x the root of their sum wide: 0.368
+check("... and the interval is as wide as that takes, no wider", 0.95 * 0.368 < _wide < 1.05 * 0.368, _wide)
 
 # PPI++ co-occurrence: the share of both is ppi_mean of the product; the
 # intervals hold the true values although the tool's errors on the two
@@ -681,13 +686,17 @@ check("ppi_pair: share of both = ppi_mean of the product",
           for e, k in (("", "rate"), ("_ci_low", "ci_low"), ("_ci_high", "ci_high"))),
       (_pp, _pm1))
 _true = dict(share_both=0.2, b_given_a=0.5, a_given_b=0.5, phi=(0.2 - 0.16) / 0.24)
-_in = dict.fromkeys(_true, 0)
+_in, _width = dict.fromkeys(_true, 0), dict.fromkeys(_true, 0.0)
 for _ in range(300):
     _e = ppi_pair([_pairs(60, 300, 0.2, 0.2, 0.2)])
     for _k, _v in _true.items():
         _in[_k] += _e[_k + "_ci_low"] <= _v <= _e[_k + "_ci_high"]
+        _width[_k] += (_e[_k + "_ci_high"] - _e[_k + "_ci_low"]) / 300
 check("ppi_pair: intervals hold the true values with errors shared by the items",
       min(_in.values()) / 300 > 0.92, _in)
+# without the tool: 2 x 1.96 x the root of 0.16 / 60 + 2 / 60 ** 2, of that over the 0.4 with the condition, and about 2 x 1.96 / 60 ** 0.5 for phi
+_alone = dict(share_both=0.223, b_given_a=0.463, a_given_b=0.463, phi=0.506)
+check("... and narrower than those of the judged papers alone", all(0 < _width[k] < _alone[k] for k in _true), _width)
 _no_a = ppi_pair([([(0, 1, 0, 1), (0, 0, 0, 0)] * 10, [(0, 1)] * 30)])
 check("ppi_pair: an item nobody reports: no share given it, no phi",
       _no_a["b_given_a"] is None and _no_a["phi"] is None and _no_a["phi_ci_low"] is None
@@ -1103,7 +1112,7 @@ check("ppi_cluster_difference: no interval when one group has few clusters",
 # intervals that hold the rate of all journals (0.5). The variance between
 # journals, 0.25 x 0.5 / 100, is more than that PPI++ counts (about 0.0008),
 # so PPI++ should hold it in about 78%
-_rng, _hit, _hit_plain = random.Random(11), 0, 0
+_rng, _hit, _hit_plain, _wide = random.Random(11), 0, 0, 0.0
 for _ in range(300):
     _papers = []
     for _c in range(100):
@@ -1116,9 +1125,13 @@ for _ in range(300):
     _est = ppi.ppi_cluster([(_lab, _unl)])
     _plain = ppi_mean([x[:2] for x in _lab], [f for f, _ in _unl])
     _hit += _est["ci_low"] <= 0.5 <= _est["ci_high"]
+    _wide += (_est["ci_high"] - _est["ci_low"]) / 300
     _hit_plain += _plain["ci_low"] <= 0.5 <= _plain["ci_high"]
 check("ppi_cluster: covers the rate of all journals where PPI++ does not",
       _hit / 300 > 0.91 and _hit_plain / 300 < 0.85, (_hit / 300, _hit_plain / 300))
+# the judged papers alone: 0.25 x 0.5 / 100 between journals, 0.125 / 800 within them and about 0.25 x (1 / 200 - 1 / 800)
+# for the papers not judged, with t of 99 degrees of freedom: 2 x 1.984 x 0.00234 ** 0.5
+check("... with intervals narrower than those of the judged papers alone", 0 < _wide < 0.192, _wide)
 
 # --cluster: 60 papers of 2 years in 30 journals of 2 (one paper of each
 # year), one paper without a journal; 40 judged
@@ -1232,9 +1245,8 @@ for _k in range(400):
 _lab, _unl = _sc[:80], [f for _, f in _sc[80:]]
 _e = ppi_mean(_lab, _unl)
 _all = [f for _, f in _lab] + _unl
-_lam = (statistics.covariance([y for y, _ in _lab], [f for _, f in _lab])
-        / ((1 + 80 / 320) * statistics.variance(_all))
-        if hasattr(statistics, "covariance") else _e["lam"])
+_cov = sum((y - sum(y for y, _ in _lab) / 80) * (f - sum(f for _, f in _lab) / 80) for y, f in _lab) / 79
+_lam = _cov / ((1 + 80 / 320) * statistics.variance(_all))
 _r = [y - _lam * f for y, f in _lab]
 check("ppi: scores: rate, lambda and variance by hand",
       0 < _lam < 1 and abs(_e["lam"] - _lam) < 1e-12
@@ -1547,8 +1559,10 @@ with tempfile.TemporaryDirectory() as _t:
     check("--eligible with its column in the table itself: the same rates, and it is not an item",
           _read("rates_ppi.csv") == _before and {r["column"] for r in _read("rates.csv")} == {"x", "z"}, _read("rates_ppi.csv")[:2])
     make_map(_table, _d / "map2", reference_path=_refs, items_path=None, eligible="ok")
+    with open(_d / "map2" / "rates_ppi.csv", encoding="utf-8-sig", newline="") as _f:
+        _rates = list(csv.DictReader(_f))
     check("--eligible without a screening column: all papers count for the tool, and there is no screening.csv",
-          not (_d / "map2" / "screening.csv").exists() and "x" in (_d / "map2" / "rates_ppi.csv").read_text(encoding="utf-8"))
+          not (_d / "map2" / "screening.csv").exists() and {r["column"]: r["ppi_rate"] != "" for r in _rates} == {"x": True, "z": True}, _rates)
 
     def _refuse(name, words, **options):
         try:

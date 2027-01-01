@@ -20,9 +20,9 @@ for n, case in enumerate(cases, 1):
     ok = set(got) == set(case["items"])
     if ok and "stage" in case:
         ok = all(r["stage"] == case["stage"] for r in rows)
-    if ok and "negation" in case:
-        # true or false for every row, or the items that are negated
-        want = case["negation"]
+    if ok:
+        # true or false for every row, or the items that are negated; not given: none is
+        want = case.get("negation", False)
         ok = all(r["negation_suspected"] == (r["item"] in want if isinstance(want, list) else want)
                  for r in rows)
     if ok and "rows" in case:

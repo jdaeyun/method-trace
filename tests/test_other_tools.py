@@ -307,9 +307,10 @@ for wrong in ("mine", "=run", "mine="):
     try:
         with contextlib.redirect_stderr(said):
             tools.main(["compare", "no.csv", "no", "mine=run", wrong, "--out", "no"])
-    except SystemExit:
-        pass
-    check(f"a run given as {wrong!r} is refused", f"not {wrong!r}" in said.getvalue(), said.getvalue())
+        code = "not refused"
+    except SystemExit as e:
+        code = e.code
+    check(f"a run given as {wrong!r} is refused", code == 2 and f"not {wrong!r}" in said.getvalue(), (code, said.getvalue()))
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

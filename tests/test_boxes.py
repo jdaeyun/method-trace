@@ -23,7 +23,7 @@ checks = []
 
 def check(name, ok, detail=""):
     ok = bool(ok)
-    checks.append(ok)
+    checks.append(bool(ok))
     print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
 
 
@@ -156,6 +156,14 @@ check("a page that is cut: from the corner of what is shown",
 got = paper([[PLAN, CAPTION] + BODY], page_keys="/Rotate 180")
 check("a page that is shown turned round: as it is shown", near(got["figures"][0]["bbox"], [312, 500, 512, 650]),
       got["figures"])
+# a quarter to the right: from the left as far as it was from below, from the top as far as it was from the left;
+# to the left: 842 - y from the left, 612 - x from the top
+for turn, size, box in ((90, (842.0, 612.0), [500, 100, 650, 300]), (270, (842.0, 612.0), [192, 312, 342, 512])):
+    got = paper([[PLAN, CAPTION] + BODY], page_keys=f"/Rotate {turn}")
+    check(f"a page that is shown turned by {turn} degrees", [(p["width"], p["height"]) for p in got["pages"]] == [size]
+          and near(got["figures"][0]["bbox"], box), (got["pages"], got["figures"]))
+got = paper([[("raw", "q 200 0 0 150 100 500 cm BI /W 2 /H 2 /CS /G /BPC 8 ID \x10\x40\x50\x20 EI Q"), CAPTION] + BODY])
+check("a figure that is a picture", near(got["figures"][0]["bbox"], PLAN_BOX), got["figures"])
 got = paper([[("raw", "q 0.5 0 0 0.5 100 500 cm /Fm Do Q"), CAPTION] + BODY], form="0 0 400 300 re S 40 40 90 90 re S")
 check("a drawing in a page within the page, at half its size", near(got["figures"][0]["bbox"], PLAN_BOX),
       got["figures"])

@@ -63,7 +63,7 @@ toy_items = [dict(id="I2", kind="number", status="active"), dict(id="tau2", kind
              dict(id="later", status="draft")]
 found = unanswered({"values": [dict(name="I2", per_paper={"take": "first"}), dict(name="tau2")]}, toy_items)
 ok = found == ["tau2", "k", "funding"]
-checks.append(ok)
+checks.append(bool(ok))
 print(("ok  " if ok else "NG  ") + "an active item needs a match, a number one value per paper, eligibility nothing"
       + ("" if ok else f"\n    {found}"))
 
@@ -74,7 +74,7 @@ found = supplement_problems(toy, toy_items)
 ok = len(found) == 1 and "supplement_pattern" in found[0][1]
 toy["dimensions"]["levels"][0]["supplement_pattern"] = r"\w"
 ok = ok and not supplement_problems(toy, toy_items)
-checks.append(ok)
+checks.append(bool(ok))
 print(("ok  " if ok else "NG  ") + "supplements: true needs a supplement_pattern")
 
 # CITATION.cff names the same version as the code (a release updates both).
@@ -93,7 +93,7 @@ cited = str(citation.get("version"))
 ok = (cited == code_version or (dev is not None and re.fullmatch(r"\d+\.\d+\.\d+", cited)
                                  and numbers(dev.group(1)) > numbers(cited))) \
     and citation.get("license") == "MIT"
-checks.append(ok)
+checks.append(bool(ok))
 print(("ok  " if ok else "NG  ") + "CITATION.cff version and license"
       + ("" if ok else f"\n    CITATION.cff {citation.get('version')!r}, "
                        f"src/version.py {code_version!r}"))
@@ -123,7 +123,7 @@ for page in sorted(path for path in known if path.suffix == ".md" and path.exist
         if target.resolve() not in known:
             missing.append(f"{page.relative_to(ROOT)}: {link}")
 ok = links > 0 and not missing
-checks.append(ok)
+checks.append(bool(ok))
 print(("ok  " if ok else "NG  ") + "links to files of the repository lead to files in git"
       + ("" if ok else "\n    " + "\n    ".join(missing or ["no link found"])))
 
@@ -146,7 +146,7 @@ for page in sorted(path for path in known if path.suffix == ".md" and path.exist
         if not target.exists() or name not in headings(target):
             missing.append(f"{page.relative_to(ROOT)}: {link}#{name}")
 ok = links > 0 and not missing
-checks.append(ok)
+checks.append(bool(ok))
 print(("ok  " if ok else "NG  ") + "links to a heading lead to a heading of that page"
       + ("" if ok else "\n    " + "\n    ".join(missing or ["no link found"])))
 

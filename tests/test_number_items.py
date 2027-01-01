@@ -41,8 +41,9 @@ def refused(name, words, what, *args):
     try:
         got = what(*args)
     except (Exception, SystemExit) as e:        # noqa: BLE001  (which one: seen by its words)
-        got = str(e)
-    check(name, isinstance(got, str) and words in got, got)
+        check(name, words in str(e), e)
+    else:
+        check(name, False, f"not refused: {got!r}")
 
 
 def read(path):
@@ -269,8 +270,8 @@ with tempfile.TemporaryDirectory() as tmp:
     out, err, code = run("workbook", tmp / "drawn2.xlsx", "--from-batch", batch, "--sample", "3", "--items", only)
     old = tmp / "old.yaml"
     old.write_text(yaml.safe_dump(dict(version="1.0", items=[ITEMS[1], dict(ITEMS[2], status="retired")])), encoding="utf-8")
-    check("... and none for a number that is no longer asked",
-          "--numbers" not in run("workbook", tmp / "drawn3.xlsx", "--from-batch", batch, "--sample", "3", "--items", old)[0])
+    said, err, code = run("workbook", tmp / "drawn3.xlsx", "--from-batch", batch, "--sample", "3", "--items", old)
+    check("... and none for a number that is no longer asked", code is None and "drawn3.xlsx" in said and "--numbers" not in said, (said, err, code))
     check("... and only these when there is nothing else to judge", "hits" not in out and "paper_item_table" not in out and "--numbers" in out, out)
 
 print(f"{sum(checks)}/{len(checks)} passed")

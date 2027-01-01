@@ -1,10 +1,16 @@
 """Tests for evaluation/arxiv/ (latex_cells.py, groundtex.py,
-single_tables.py) with made-up tables, papers and PDFs."""
+run_tool.py, single_tables.py) with made-up tables, papers and PDFs."""
+import contextlib
 import csv
+import email.policy
+import http.server
 import io
 import json
 import sys
 import tempfile
+import threading
+import types
+from email.parser import BytesParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +18,7 @@ sys.path[:0] = [str(ROOT / d) for d in ("evaluation/arxiv", "evaluation", "tests
 import groundtex  # noqa: E402
 import latex_cells  # noqa: E402
 import other_tools  # noqa: E402
+import run_tool  # noqa: E402
 import single_tables  # noqa: E402
 import pypdfium2  # noqa: E402
 from make_pdf import make_layout_pdf, make_pdf  # noqa: E402
@@ -240,6 +247,61 @@ with tempfile.TemporaryDirectory() as tmp:
     drawn = other_tools.read_csv(tmp / "s.csv")
     check("sample: 6 and 20 different papers",
           [r["set"] for r in drawn] == ["development"] * 6 + ["final"] * 20 and len({r["id"] for r in drawn}) == 26)
+
+# --- the run of another tool ---------------------------------------------------------------------
+class Grobid(http.server.BaseHTTPRequestHandler):
+    """Answers as GROBID does; the second paper is one that it cannot read."""
+    asked = []
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        fields = BytesParser(policy=email.policy.HTTP).parsebytes(
+            b"Content-Type: " + self.headers["Content-Type"].encode() + b"\r\n\r\n" + body).iter_parts()
+        fields = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True) for p in fields}
+        self.asked.append((self.path, fields))
+        bad = fields["input"] == b"%PDF two"
+        self.send_response(500 if bad else 200)
+        self.end_headers()
+        self.wfile.write(b"" if bad else "<TEI>T\u00fcr</TEI>".encode())
+
+    def log_message(self, *args):
+        pass
+
+
+def run_of(*args):
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        run_tool.main([str(a) for a in args])
+    return [line.rsplit(",", 1) for line in said.getvalue().splitlines()]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "pdf").mkdir()
+    for name in ("one", "two", "three"):
+        (tmp / "pdf" / f"{name}.pdf").write_bytes(b"%PDF " + name.encode())
+    (tmp / "pdf" / "notes.txt").write_text("no paper", encoding="utf-8")
+    (tmp / "out").mkdir()
+    (tmp / "out" / "three.xml").write_text("read before", encoding="utf-8")
+    server = http.server.HTTPServer(("127.0.0.1", 0), Grobid)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    said = run_of("grobid", tmp / "pdf", tmp / "out", "--url", f"http://127.0.0.1:{server.server_port}/")
+    server.shutdown()
+    server.server_close()
+    check("run_tool: GROBID gets each PDF that has no answer yet, with the options of the comparison",
+          Grobid.asked == [("/api/processFulltextDocument", {"consolidateHeader": b"0", "consolidateCitations": b"0", "teiCoordinates": b"figure",
+                                                             "input": b"%PDF " + name}) for name in (b"one", b"two")], Grobid.asked)
+    check("run_tool: what it says is kept as it is; a PDF that fails does not end the run and has no file",
+          {p.name: p.read_text(encoding="utf-8") for p in (tmp / "out").iterdir()} == {"one.xml": "<TEI>T\u00fcr</TEI>", "three.xml": "read before"})
+    check("run_tool: a line for each PDF with its state and the seconds", [line for line, _ in said]
+          == ["one,200", "two,HTTPError: HTTP Error 500: Internal Server Error"] and all(0 <= float(s) < 60 for _, s in said), said)
+    made_up = types.ModuleType("pymupdf4llm")
+    made_up.to_json = lambda path, use_ocr: json.dumps([Path(path).stem, use_ocr])
+    sys.modules["pymupdf4llm"] = made_up
+    said = run_of("pymupdf4llm", tmp / "pdf", tmp / "new", "--threads", "1")
+    del sys.modules["pymupdf4llm"]
+    check("run_tool: a tool of Python, without OCR, to .json", [line for line, _ in said] == ["one,ok", "three,ok", "two,ok"]
+          and {p.name: json.loads(p.read_text(encoding="utf-8")) for p in (tmp / "new").iterdir()}
+          == {f"{name}.json": [name, False] for name in ("one", "two", "three")}, said)
 
 # --- single tables -------------------------------------------------------------------------------
 SINGLE = [dict(type="text", data="The readers of the north came early in the morning."),

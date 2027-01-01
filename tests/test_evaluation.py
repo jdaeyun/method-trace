@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 sys.path.insert(0, str(ROOT / "annotation"))
 from diff_runs import cell_changes, row_changes  # noqa: E402
 from make_workbook import make_workbook  # noqa: E402
-from pdf_vs_xml import compare_pair  # noqa: E402
+from pdf_vs_xml import compare_pair, main as pair_main  # noqa: E402
 from run_sets import load_sets, main as run_main  # noqa: E402
 from structure_vs_xml import compare as structure_compare  # noqa: E402
 
@@ -141,7 +141,8 @@ with tempfile.TemporaryDirectory() as tmp:
         encoding="utf-8")
     (tmp / "sets_supp.yaml").write_text(
         "profile: thematic_synthesis\n"
-        "sets:\n  annotated: {input: v1, workbook: book_supp.xlsx, supplements: supp}\n",
+        "sets:\n  annotated: {input: v1, workbook: book_supp.xlsx, supplements: supp}\n"
+        "  text_alone: {input: v1, workbook: book_supp.xlsx}\n",
         encoding="utf-8")
     check("sets file: supplements folder read relative to its folder",
           load_sets(tmp / "sets_supp.yaml")[0]["annotated"]["supplements"].resolve()
@@ -150,14 +151,14 @@ with tempfile.TemporaryDirectory() as tmp:
         run_main([str(tmp / "sets_supp.yaml"), "--out", str(tmp / "run_supp")])
     with open(tmp / "run_supp" / "annotated.results.csv", encoding="utf-8-sig") as f:
         prisma = next(r for r in csv.DictReader(f) if r["item_id"] == "guideline_prisma")
-    with open(tmp / "run1" / "annotated.results.csv", encoding="utf-8-sig") as f:
+    with open(tmp / "run_supp" / "text_alone.results.csv", encoding="utf-8-sig") as f:
         prisma_text = next(r for r in csv.DictReader(f) if r["item_id"] == "guideline_prisma")
     summary_supp = (tmp / "run_supp" / "summary.csv").read_text(encoding="utf-8-sig")
     check("run with supplements: the checklist file counts, a mention does not",
           (tmp / "run_supp" / "annotated" / "supplement_hits" / "paper_a.csv").is_file()
           and (prisma["TP"], prisma["FP"], prisma["TN"]) == ("1", "0", "1")
-          and prisma_text["n"] == "0" and summary_supp.splitlines()[0].endswith(",supplements")
-          and summary_supp.splitlines()[1].endswith(",yes"), (prisma, summary_supp))
+          and (prisma_text["TP"], prisma_text["FN"], prisma_text["TN"]) == ("0", "1", "1") and summary_supp.splitlines()[0].endswith(",supplements")
+          and summary_supp.splitlines()[1].endswith(",yes"), (prisma, prisma_text, summary_supp))
     (tmp / "sets_nosupp.yaml").write_text(
         "sets:\n  annotated: {input: v1, supplements: missing}\n", encoding="utf-8")
     try:
@@ -197,6 +198,20 @@ with tempfile.TemporaryDirectory() as tmp:
     check("pdf_vs_xml counts (same input: all cells in both)",
           counts["papers"] == 2 and counts["pdf_only"] == counts["xml_only"] == 0
           and counts["both"] > 0 and not one_input, counts)
+    for name, rows in (("pdf", ["a,1,1,0,1,,1", "b,0,1,1,0,,0", "c,1,1,1,1,,1"]), ("xml", ["a,1,0,0,0,1,1", "b,1,1,1,0,1,0", "d,1,1,1,1,1,1"])):
+        (tmp / "pair" / name).mkdir(parents=True)
+        (tmp / "pair" / name / "paper_item_table.csv").write_text("\n".join(["paper_id,tea,milk,cup,cup_strict,pot,jar", *rows]) + "\n", encoding="utf-8")
+    counts, one_input = compare_pair(tmp / "pair", "pdf", "xml")
+    # a: tea and jar in both, milk from the PDF only; b: milk and cup in both, tea from the XML only
+    check("... counted by hand; not a strict column, an empty cell, or a paper of one input",
+          counts == dict(papers=2, both=4, pdf_only=1, xml_only=1)
+          and one_input == [("pdf", "a", "milk", "pdf_only"), ("pdf", "b", "tea", "xml_only")], (counts, one_input))
+    (tmp / "pair.yaml").write_text("sets:\n  pdf: {input: v1}\n  xml: {input: v2}\npdf_xml_pairs:\n  - [pdf, xml]\n  - [pdf, xml]\n", encoding="utf-8")
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        pair_main([str(tmp / "pair"), str(tmp / "pair.yaml"), "-v"])
+    check("pdf_vs_xml.py: the cells of each pair, and the sum of all pairs",
+          said.getvalue().count("    pdf a milk pdf_only\n") == 2
+          and said.getvalue().endswith(f"All pairs: {dict(papers=4, both=8, pdf_only=2, xml_only=2)}\n"), said.getvalue())
 
     # structure_vs_xml: made-up sentence files. The PDF text has the
     # Methods heading with a section number, a running header, the table

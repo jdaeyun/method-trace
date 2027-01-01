@@ -446,6 +446,32 @@ with tempfile.TemporaryDirectory() as tmp:
           read["untagged"].get((4, 1), {}).get("text") == "Gamma study 2010",
           sorted((k, c["text"]) for k, c in read["untagged"].items()))
 
+# the same from a whole PDF: heading rows in a group (THead) with cells over two rows and two columns
+_heads = [marked(0, 74, 696, "Town"), marked(1, 174, 696, "Visits in the year"), marked(2, 174, 684, "Men"), marked(3, 274, 684, "Women")]
+_tree = [("THead", [[("TD", 0, {"RowSpan": 2}), ("TD", 1, {"ColSpan": 2})], [("TD", 2), ("TD", 3)]]), ("TBody", [])]
+for k, name in enumerate(("Alpha", "Beta", "Gamma")):
+    _heads += [marked(4 + 3 * k + n, x, 668 - 12 * k, text) for n, (x, text) in enumerate(((74, name), (174, f"1{k}"), (274, f"4{k}")))]
+    _tree[1][1].append([("TD", 4 + 3 * k + n) for n in range(3)])
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "t.pdf", [[*tagged_page[:2], ("text", 72, 712, 9, "Table 1. Made-up towns"), *_heads, *tagged_page[-2:]]], tables={0: [_tree]})
+    _found = []
+    extract_sentences(Path(tmp) / "t.pdf", tables=_found)
+_got = [(c["row"], c["col"], c["row_span"], c["col_span"], c["role"], c["text"]) for t in _found for c in t["cells"]]
+check("tagged table: the rows of THead are its headings, with their spans",
+      _got == [(1, 1, 2, 1, "header", "Town"), (1, 2, 1, 2, "header", "Visits in the year"), (2, 2, 1, 1, "header", "Men"), (2, 3, 1, 1, "header", "Women")]
+      + [(3 + k, 1 + n, 1, 1, "body", text) for k, name in enumerate(("Alpha", "Beta", "Gamma")) for n, text in enumerate((name, f"1{k}", f"4{k}"))], _got)
+
+# ... two lines of headings, one in each column: without the group only the first would be one
+_heads = [marked(3 * r + n, x, y, text) for r, (y, row) in enumerate(((696, ("Town", "Homes", "Visits")), (684, ("name", "open", "paid")), (666, ("Alpha", "12", "40")), (654, ("Beta", "13", "41"))))
+          for n, (x, text) in enumerate(zip((74, 174, 274), row))]
+_tree = [[("TD", 3 * r + n) for n in range(3)] for r in range(4)]
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "t.pdf", [[*tagged_page[:2], ("text", 72, 712, 9, "Table 1. Made-up towns"), *_heads, *tagged_page[-2:]]], tables={0: [[("THead", _tree[:2]), ("TBody", _tree[2:])]]})
+    _found = []
+    extract_sentences(Path(tmp) / "t.pdf", tables=_found)
+_got = [(c["row"], c["text"]) for t in _found for c in t["cells"] if c["role"] == "header"]
+check("... all of them, also when each stands over one column", _got == [(1, "Town"), (1, "Homes"), (1, "Visits"), (2, "name"), (2, "open"), (2, "paid")], _got)
+
 # Columns: lines of one wide piece (group rows) do not join two columns
 rows3 = [piece("Study", 50, 700), piece("Year", 150, 700), piece("I2", 250, 700)]
 y = 690
@@ -771,6 +797,24 @@ check("a header on a coloured band ends where the colour ends",
       heads(_cells) == [(1, 1, 1, "Town (name)"), (1, 2, 1, "Homes (n)"), (1, 3, 1, "Visits (n)")], heads(_cells))
 _cells = build(_rows, fills=[(45, 610, 280, 712, BLUE)])
 check("a colour behind the whole table tells nothing", heads(_cells) == heads(build(_rows)), heads(_cells))
+
+# ... drawn in a PDF; a white band and a black one are none
+def headings_on(*band):
+    """The headings of a table whose first two lines stand on this band."""
+    ops = [("text", 72, 712, 9, "Table 1. Made-up towns"), *band]
+    for y, row in [(696, ("Town", "Homes", "Visits")), (686, ("(name)", "(n)", "(n)"))] + [
+            (670 - 12 * k, (name, str(12 + k), str(40 + k))) for k, name in enumerate(("Alpha", "Beta", "Gamma", "Delta", "Eta"))]:
+        ops += [("text", x, y, 8, text) for x, text in zip((74, 174, 274), row)]
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "t.pdf", [[*tagged_page[:2], *ops, ("text", 72, 560, 10, "The towns were small, and the homes in them were old.")]])
+        found = []
+        extract_sentences(Path(tmp) / "t.pdf", tables=found)
+    return [c["text"] for t in found for c in t["cells"] if c["role"] == "header"]
+
+
+_got = [headings_on(*band) for band in ([("fill", 70, 683, 260, 22, (0.7, 0.8, 0.95))], [("fill", 70, 683, 260, 22, (1, 1, 1))],
+                                        [("fill", 70, 683, 260, 22, (0, 0, 0))], [])]
+check("... also from the page: the headings on a coloured band", _got == [["Town (name)", "Homes (n)", "Visits (n)"]] + [["Town", "Homes", "Visits"]] * 3, _got)
 
 # the last line on the band, under a rule, is a group of rows
 _rows = [piece("Town", 50, 700), piece("Homes", 150, 700), piece("Visits", 250, 700), piece("In the north", 50, 686)]
@@ -5007,8 +5051,8 @@ check("a table with more lines in its headings, set up the page, than in its row
 # in letters as large as the text of the paper the lines turned sideways alone show the next part
 _large = [[("raw", op[1].replace("/F1 8 Tf", "/F1 10 Tf")) for op in page] for page in _pages[:2]]
 _got = _tables_of(*_large)
-check("... also in letters as large as the running text", [(p, name, "Ayton" in c or "North b" in c or "North a" in c) for p, name, c in _got]
-      == [(2, "Table 1", True), (3, "Table 1", True)], _got)
+check("... also in letters as large as the running text", [(p, name, [x for x in c if x[-2:] in (" a", " b")]) for p, name, c in _got]
+      == [(2, "Table 1", [f"{name} a" for name in _towns]), (3, "Table 1", [f"{name} b" for name in _towns])], _got)
 
 # the parts of a table side by side in the two columns of a page, the second caption last in the file
 

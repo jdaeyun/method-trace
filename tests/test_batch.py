@@ -17,7 +17,7 @@ checks = []
 
 
 def check(name, ok, detail=""):
-    checks.append(ok)
+    checks.append(bool(ok))
     print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
 
 
@@ -77,7 +77,7 @@ PAPER = """<?xml version="1.0" encoding="UTF-8"?>
 </body></article>
 """
 NO_METHODS = """<?xml version="1.0"?>
-<article><body><sec><title>Introduction</title><p>Text only.</p></sec></body></article>
+<article><body><sec><title>Introduction</title><p>Many reviews use NVivo for coding.</p></sec></body></article>
 """
 
 with tempfile.TemporaryDirectory() as tmp:

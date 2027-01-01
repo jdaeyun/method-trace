@@ -61,7 +61,8 @@ left out: the l of an italic "fl" goes below the line too. The fonts are
 looked up once for a page, from its text objects (`page_fonts`), which
 takes little time beside asking for the font of each character; the
 glyph names are looked at only on a page with a font of `SIGNS` or
-`MISREAD`.
+`MISREAD`, also where only a form of the page (a page within the page) names it
+(`font_resources`).
 Some fonts have no Unicode values at all: pdfium then gives the number
 of each glyph instead of a letter ("WKH" and other characters for a
 word). In many fonts these numbers follow one standard order
@@ -462,7 +463,8 @@ unknown before the first heading that sets a part (see `section_part`):
   it when the other one has them all (`lines_beside`: "Table 2" and "Table
   2. Continued"), unless a line lies in both columns. (When pdfium gives both
   captions as one line, page_lines cuts it before the second, and the lines
-  after it at the same place: `CaptionsBeside`.) Then the rules of the page show rows
+  after it at the same place: `CaptionsBeside`; up to a line that runs over it, `ONE_SIDED`, 8, lines on one
+  side only, or an empty space of `FAR_BELOW`, 10, heights.) Then the rules of the page show rows
   that were left out (`lines_between_rules`): in many papers the letters
   of a table are about as large as the running text, and a row of text
   looks like the text that goes on. The rules of one table have the same
@@ -1015,7 +1017,9 @@ about as many papers better as worse).
   (`RULED_WIDTH`; the span of the lines not taken by captioned
   floats), with >= 3 such lines between the top and the bottom
   rule, at most 30% of them prose, < 30% reference-like
-  (`REFERENCE_LINE`) and no "Box N" line. The table runs down from
+  (`REFERENCE_LINE`) and no "Box N" line. Rules belong together when they lie over
+  each other, and a line is between them when more than half of its width is: a table in
+  one column of the page is read without the other column. The table runs down from
   rule to rule and ends at a band of prose or at an empty band
   between rules more than 4 points apart (`RULED_DOUBLE`: rules
   closer than that are one double rule). Its grid needs >= 2
@@ -1115,7 +1119,8 @@ about as many papers better as worse).
   of <= 3 lines set apart by a gap of 0.5 x the median line size
   are not cut: the top band goes first and the bottom band last,
   each in pdfium's order, wherever pdfium put them (a heading at
-  the top of a page is not a header). A region is cut down at its
+  the top of a page is not a header; nor are the first lines of the right column when they
+  stand less than 1.5 x the size higher, `XY_TOP_GAP`, and start where its next line does, `starts_column`). A region is cut down at its
   widest gap between columns (>= 0.5 x size, no line crossing;
   always preferred), else across at its widest row gap (>= 0.2 x
   size) next to a wide line (>= 60% of the region), else the

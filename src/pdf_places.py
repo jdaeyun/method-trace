@@ -32,8 +32,8 @@ NEAR = 40           # letters of the sentences before and after that are compare
 
 
 def letters(text):
-    """(the letters and digits of a text, in small letters and without
-    accents; the index in the text of each)."""
+    """(the letters and digits of a text, or of a list of texts, in small
+    letters and without accents; the index in it of each)."""
     out, index = [], []
     for k, char in enumerate(text):
         for c in unicodedata.normalize("NFKD", char.translate(GREEK)).lower():
@@ -48,13 +48,18 @@ class _Page:
 
     def __init__(self, doc, n):
         self.chars, self.page, self.number = doc.chars(n), doc.page(n), n + 1
-        self.text = "".join(map(chr, self.chars.codes))
+        self.text = [chr(code) for code in self.chars.codes]
+        for k, (high, low) in enumerate(zip(self.chars.codes, self.chars.codes[1:])):
+            if 0xD800 <= high <= 0xDBFF and 0xDC00 <= low <= 0xDFFF:     # one character in two parts
+                self.text[k:k + 2] = chr(0x10000 + ((high - 0xD800) << 10) + low - 0xDC00), ""
+        for k, sign in doc.signs(n).items():        # as the sentences have them (pdf_lines.page_lines)
+            self.text[k] = sign
         self.letters, self.index = letters(self.text)
 
     def whole_word(self, start, end):
         """Whether no letter stands right before or after the letters start to end."""
         first, last = self.index[start], self.index[end - 1]
-        return not self.text[max(first - 1, 0):first].isalpha() and not self.text[last + 1:last + 2].isalpha()
+        return not any(text.isalpha() for text in self.text[max(first - 1, 0):first] + self.text[last + 1:last + 2])
 
     def boxes(self, start, end):
         """A box for each line of the letters start to end."""

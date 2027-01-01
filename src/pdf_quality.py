@@ -52,13 +52,15 @@ import warnings
 from collections import Counter
 
 if __package__:
-    from .pdf_doc import ALL_FORMS, opened, page_objects
+    from .pdf_boxes import moved, placed_objects
+    from .pdf_doc import opened
     from .pdf_signs import GLYPH_CHARS
-    from .sentences import spell_ligatures
+    from .sentences import LIGATURES, spell_ligatures
 else:
-    from pdf_doc import ALL_FORMS, opened, page_objects
+    from pdf_boxes import moved, placed_objects
+    from pdf_doc import opened
     from pdf_signs import GLYPH_CHARS
-    from sentences import spell_ligatures
+    from sentences import LIGATURES, spell_ligatures
 
 MIN_PAGE_CHARS = 200     # a page with fewer visible characters has almost no text
 IMAGE_SHARE = 0.5        # a picture over this share of the page
@@ -108,6 +110,8 @@ NOT_ODD = {"\ufffe", "\x02"}
 
 def _odd(ch):
     o = ord(ch)
+    if ch in LIGATURES:
+        return False            # read as its letters (sentences.spell_ligatures)
     if 0xE000 <= o <= 0xF8FF or o >= 0xF0000 or ch == "\ufffd":
         return True
     return unicodedata.category(ch) == "Cc" and ch not in NOT_ODD
@@ -200,10 +204,10 @@ def _has_page_picture(page, raw):
     area = page.get_width() * page.get_height()
     covered = 0.0
     box = [ctypes.c_float() for _ in range(4)]
-    for obj, kind in page_objects(page, ALL_FORMS):
+    for obj, kind, place in placed_objects(page):
         if kind != raw.FPDF_PAGEOBJ_IMAGE or not raw.FPDFPageObj_GetBounds(obj, *box):
             continue
-        left, bottom, right, top = (v.value for v in box)
+        left, bottom, right, top = moved([v.value for v in box], place)
         # abs: a flipped picture has its top below its bottom
         covered += abs((right - left) * (top - bottom))
         if area and covered > IMAGE_SHARE * area:

@@ -38,6 +38,8 @@ def _clean(doi):
 
 def dois(text):
     """The DOIs of papers written in a text, in order."""
+    # pdfium gives one of these for a hyphen at the end of a line, and no line end
+    text = text.replace("\ufffe", "-").replace("\x02", "-")
     text = BROKEN.sub(r"\1", AFTER_SLASH.sub(r"\1", text))
     return [d for d in map(_clean, DOI.findall(text))
             if len(d.split("/", 1)[1]) >= SHORTEST and not NOT_A_PAPER.search(d)]

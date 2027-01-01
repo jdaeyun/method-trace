@@ -192,5 +192,26 @@ with tempfile.TemporaryDirectory() as tmp:
                  csv.DictReader(open(out / "paper_item_table.csv", encoding="utf-8-sig")))
           == ["good", "scan", "short"])
 
+# a picture in a form (a page within the page): its place on the page is that of the form
+def image_pages(draws, form):
+    """image_pages of a page that draws this form, with a picture Im1 in it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        objects = ["<< /Type /Catalog /Pages 2 0 R >>", None,
+                   "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\n"
+                   "stream\n\x80\nendstream",
+                   "<< /Type /XObject /Subtype /Form /BBox [0 0 2000 2000] /Resources << /XObject << /Im1 3 0 R >> >> "
+                   f"/Length {len(form)} >>\nstream\n{form}\nendstream",
+                   f"<< /Length {len(draws)} >>\nstream\n{draws}\nendstream",
+                   "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /XObject << /Fm1 4 0 R >> >> /Contents 5 0 R >>"]
+        _write(Path(tmp) / "form.pdf", objects, ["6 0 R"])
+        return text_quality(Path(tmp) / "form.pdf")["image_pages"]
+
+
+_got = image_pages("q 600 0 0 780 6 31 cm /Fm1 Do Q", "q 1 0 0 1 0 0 cm /Im1 Do Q")
+check("a scan in a form that the page makes large is a picture over the page", _got == 1, _got)
+_got = image_pages("q 0.05 0 0 0.05 6 31 cm /Fm1 Do Q", "q 1900 0 0 1900 0 0 cm /Im1 Do Q")
+check("... a logo in a form that it makes small is not", _got == 0, _got)
+check("joined letters that the reader spells out are not odd", [_odd(c) for c in "\ue103\ue104\ue09d\ue098\ue001"] == [False] * 4 + [True])
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

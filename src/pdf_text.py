@@ -10,6 +10,7 @@ import re
 if __package__:
     from .about import about_pdf
     from .citations import numbered_entries
+    from .pdf_captions import TABLE_NUMBER
     from .pdf_doc import PdfDoc
     from .pdf_front import (
         abstract_block, abstract_words, block_rows, mark_first_heading, mark_parts, notes_to_title_page)
@@ -29,6 +30,7 @@ if __package__:
 else:
     from about import about_pdf
     from citations import numbered_entries
+    from pdf_captions import TABLE_NUMBER
     from pdf_doc import PdfDoc
     from pdf_front import (
         abstract_block, abstract_words, block_rows, mark_first_heading, mark_parts, notes_to_title_page)
@@ -164,7 +166,26 @@ def add_link_citations(path, out):
             s["link_targets"] = {c[0]: targets[c[0]] for c in s["link_cites"]}
 
 
-TABLE_NUMBER_LABEL = re.compile(r"^(?:e?Table|TABLE)\s*((?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))")
+TABLE_NUMBER_LABEL = re.compile(rf"^(?:e?Table|TABLE)\s*({TABLE_NUMBER})")
+CONTINUED = re.compile(r"\bcont(?:inued|inues|inuation|'?d)?\b", re.I)
+SAME_TITLE = 20     # letters and digits at the start of two captions that show whether they are one title
+
+
+def table_number(label):
+    """The number of a table from its caption ("e1" for "eTable 1"), or None."""
+    m = TABLE_NUMBER_LABEL.match(label)
+    return ("e" * label.startswith("e") + m.group(1).upper()) if m else None
+
+
+def other_title(caption, later):
+    """Whether two captions with the same number have titles of their own, and
+    none of them says that it goes on: two tables, not one."""
+    if CONTINUED.search(caption) or CONTINUED.search(later):
+        return False
+    first, second = (re.sub(r"[\W_]+", "", TABLE_NUMBER_LABEL.sub("", text)).lower()[:SAME_TITLE]
+                     for text in (caption, later))
+    n = min(len(first), len(second))
+    return n > 0 and first[:n] != second[:n]
 
 
 def tidy_float(text, vocab):
@@ -194,20 +215,23 @@ def table_rows(floats, vocab, errors=None):
                 errors.append((page, e))
             return default, type(e).__name__
 
-    def number_of(fl):
-        m = TABLE_NUMBER_LABEL.match(fl["label"])
-        return m.group(1) if m else None
-    grids = {}        # table number -> the places of its parts among the floats
+    grids = {}        # first part of a table -> the places of its parts among the floats
+    latest = {}       # table number -> the first part of the last table with it
+    first_of = {}     # place among the floats -> that of the first part of its table
     for number, fl in enumerate(floats, 1):
-        if fl["kind"] == "table" and number_of(fl):
-            grids.setdefault(number_of(fl), []).append(number)
+        key = table_number(fl["label"]) if fl["kind"] == "table" else None
+        if key:
+            if key not in latest or other_title(floats[latest[key] - 1]["caption"], fl["caption"]):
+                latest[key] = number
+            first_of[number] = latest[key]
+            grids.setdefault(latest[key], []).append(number)
     same = {}         # place among the floats -> cells, for tables in parts
     for places in grids.values():
         if len(places) > 1:
             parts = [floats[n - 1].get("cells", []) for n in places]
             same.update(zip(places, attempt(floats[places[0] - 1]["page"], parts, common_columns, parts)[0]))
     out = []
-    first_parts = {}  # table number -> cells of its first part
+    first_parts = {}  # place among the floats -> cells, of the first parts
     for number, fl in enumerate(floats, 1):
         if fl["kind"] != "table":
             continue
@@ -215,7 +239,7 @@ def table_rows(floats, vocab, errors=None):
         for c in same.get(number, fl.get("cells", [])):
             cells.append(dict(c, text=tidy(c["text"]), header=tidy(c["header"]),
                               row_label=tidy(c["row_label"]), row_group=tidy(c.get("row_group", ""))))
-        key, fault = number_of(fl), ""
+        key, fault = first_of.get(number), ""
         if key in first_parts:
             cells, fault = attempt(fl["page"], cells, continue_table, first_parts[key], cells)
         elif key:

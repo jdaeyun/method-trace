@@ -442,9 +442,13 @@ def page_lines(read, artifacts=False, signs=None, hidden=()):
 
 
 def first_font(textpage, lines):
-    """The font in which most lines of the page start, or None."""
-    first = (next((c[5] for c in chars if c[0].isalpha() and c[5] >= 0), None) for chars in lines)
-    fonts = Counter(SUBSET.sub("", char_font(textpage, k) or "") for k in first if k is not None)
+    """The font in which most of the page's text starts its lines (a long line
+    counts for more than a label in a figure), or None."""
+    fonts = Counter()
+    for chars in lines:
+        k = next((c[5] for c in chars if c[0].isalpha() and c[5] >= 0), None)
+        if k is not None:
+            fonts[SUBSET.sub("", char_font(textpage, k) or "")] += len(chars)
     return fonts.most_common(1)[0][0] if fonts else None
 
 
@@ -452,14 +456,14 @@ def run_in_lines(textpage, chars, before, artifacts=(), body=None):
     """The Line of these characters, or the two of a run-in heading and
     the text after it (split_run_in, _last_line_cut). before: the Line
     before them, or None; artifacts: the indices marked /Artifact; body:
-    the font in which most lines of the page start (first_font)."""
+    the font of the page's running text (first_font)."""
     out = []
     starts = before is None or bool(SENTENCE_END.search(before.text))
     if not starts and before.font and len(before.text) <= RUN_IN_CHARS:
         last = first_letter(reversed(chars))
         # the line before is a heading, not the text of this line
         starts = bool(last) and SUBSET.sub("", char_font(textpage, last[5]) or "") != before.font
-    pieces = split_run_in(textpage, chars, starts)
+    pieces = split_run_in(textpage, chars, starts, body)
     if len(pieces) == 1 and before and before.font not in (None, body) and not before.run_in_rest:
         cut = _last_line_cut(textpage, chars, before)
         pieces = [chars[:cut], chars[cut:]] if cut else pieces
@@ -702,7 +706,7 @@ def first_letter(chars):
     return next((c for c in chars if c[0].isalpha() and c[5] >= 0), None)
 
 
-def split_run_in(textpage, chars, starts=False):
+def split_run_in(textpage, chars, starts=False, body=None):
     """The characters of one line, split after a run-in heading
     ("Data source. We used ...", "Methods: We searched ..."): the line
     starts with a capital letter (or a number, "2.4. Data analysis."), a
@@ -724,7 +728,8 @@ def split_run_in(textpage, chars, starts=False):
     text = "".join(c[0] for c in chars)
     cut = (_stop_cut(textpage, chars, letters, head_font, text, starts)
            or _back_matter_cut(textpage, chars, letters, head_font, text)
-           or (_bold_cut(textpage, chars, letters, head_font, text) if starts else None))
+           or (_bold_cut(textpage, chars, letters, head_font, text) if starts else None)
+           or (_level_cut(textpage, chars, letters, body, text) if starts else None))
     return [chars[:cut], chars[cut:]] if cut else [chars]
 
 
@@ -823,6 +828,38 @@ def _bold_cut(textpage, chars, letters, head_font, text):
             or head.isupper() and " " not in head or NO_RUN_IN.match(head) or common_part(head.rstrip(".: "))
             or not re.match(r"[(\[\"'\u2018\u201c]*[A-Z0-9]", text[cut:])
             or any(char_font(textpage, chars[k][5]) == head_font for k in letters if k > change)):
+        return None
+    return cut
+
+
+# "2.1.3 ": the number of a subheading, which no list and no sentence starts with
+SUBHEADING_NUMBER = re.compile(r"\s*\d{1,2}(?:\.\d{1,2}){1,3}\.?\s+(?=[A-Z])")
+TEXT_LETTERS = 8        # so many letters after a heading are in the font of the text
+TEXT_WORDS = 4          # so many words of it, half of them in small letters: a sentence starts
+
+
+def _level_cut(textpage, chars, letters, body, text):
+    """Where a numbered subheading in a font of its own ends, without a stop
+    and in letters that need not be bold ("2.1.3 Choice of the gardens We
+    visited ...", the heading in italics), or None: all letters after its number up
+    to the first change of font are in one font, and the text after it is in
+    the font of the running text (body; not "2.2 Growth of Malus domestica", the
+    species in italics) and reads like a sentence (not "2.6 In vitro Growth
+    Rate", the first words in italics)."""
+    m = SUBHEADING_NUMBER.match(text)
+    if not m:
+        return None
+    title = [k for k in letters if k >= m.end()]
+    fonts = [SUBSET.sub("", char_font(textpage, chars[k][5]) or "") for k in title[:LONG_RUN_IN_CHARS + TEXT_LETTERS]]
+    change = next((n for n, f in enumerate(fonts) if f != fonts[0]), None)
+    after = fonts[change:change + TEXT_LETTERS] if change else []
+    if not change or change < 4 or len(after) < TEXT_LETTERS or set(after) != {body}:
+        return None
+    cut = title[change]
+    head, rest = text[m.end():cut].strip(), re.findall(r"[^\W\d_][\w'\u2019-]*", text[cut:])
+    if (not text[cut].isupper() or len(head.split()) > LONG_RUN_IN_WORDS or head[-1] in ",;("
+            or head[-1] not in ".:?" and (len(rest) < TEXT_WORDS
+                                          or 2 * sum(w[0].islower() for w in rest) < len(rest))):
         return None
     return cut
 

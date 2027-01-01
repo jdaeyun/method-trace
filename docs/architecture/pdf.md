@@ -214,6 +214,9 @@ unknown before the first heading that sets a part (see `section_part`):
   line ending with "?" is a list item. A numbered common heading
   ("3 | RESULTS") is taken even if a list before it pushed the count
   too far, and the count starts again from it.
+- Subheadings with a letter for a number ("a Sampling", "b Counts";
+  `lettered_headings`): lines of one look of their own after page 1, each over
+  running text, whose letters follow each other, two or more from "a" on.
 - In the introduction, keywords, a numbered section with another name
   ("other": "3 | THE
   REVIEW" then "3.1 | Design"; the XML reader does the same) or
@@ -325,6 +328,13 @@ unknown before the first heading that sets a part (see `section_part`):
 - "STAR Methods" and "Method details" (Cell Press) are common names of
   the Methods; "STAR Methods" also ends the reference list it is
   printed after (`LATE_METHODS`).
+- An appendix after the reference list ends the list (`starts_appendix`): a
+  heading that starts with the letter A for a number ("A Proofs",
+  "A.1 Lemmas"), with "Appendix", or has a back-matter name ("7
+  Supplementary Material"), set in the look of the paper's headings or of
+  the heading of the list itself. Not the names of an entry ("A. Ash, The
+  ..."). From there to the end everything is back_matter, as in the XML
+  reader, also under a heading such as "Results".
 - After the reference list, "Table N" / "Figure N" start their own section.
 
 ## Tables, figures and layout (`src/pdf_layout.py`)
@@ -437,7 +447,13 @@ unknown before the first heading that sets a part (see `section_part`):
   line of the caption is its end; a line above the caption goes to the
   table above when it lies in it or right under it (its notes), is left
   out when it is a running head (small, with nothing above it), and else
-  goes back to the running text. Before that, a table whose caption stands
+  goes back to the running text. When neither way gives a grid and the
+  caption stands right under a rule, the lines between that rule and the
+  highest one with the same two ends (`SAME_END`, 2 points) are tried
+  (`ruled_above`): here the rules are the evidence, so the letters may have
+  the size of the running text, and on a page turned sideways the rules are
+  turned with the text. A caption, a line of another table or an empty gap
+  between two rules ends it. Before that, a table whose caption stands
   beside another one, in the next column of the page, gets the lines under
   it when the other one has them all (`lines_beside`: "Table 2" and "Table
   2. Continued"), unless a line lies in both columns. (When pdfium gives both
@@ -485,7 +501,8 @@ unknown before the first heading that sets a part (see `section_part`):
   line's smallest space, or > 3 heights (justified text is one
   block). Running headers are never taken, nor is a whole number alone on
   one of the first or last 3 lines of the page (the page number); inside
-  the page such a number is a cell (`PAGE_EDGE`, `number_cell`). A repeated
+  the page such a number is a cell (`PAGE_EDGE`, `number_cell`), in tables
+  above, below and beside their caption (`outside_text`). A repeated
   line of several pieces right after a caption, with another line close
   below, is no running head either: the same column headings stand in
   table after table (`headings_again`). A line that starts to the right of
@@ -581,7 +598,12 @@ unknown before the first heading that sets a part (see `section_part`):
   registration** ..."), keywords, dates, a single short form in capitals,
   and lines at the edge of a page ("8 | Journal | Smith et al"). Italic
   headings without a stop are not split: the first words of a sentence may
-  be in italics (names of species).
+  be in italics (names of species). One exception is a line that starts with
+  the number of a subheading ("2.1.3 *Choice of the halls* We visited ...";
+  `_level_cut`), where a paragraph may start: it is split where the font of
+  the running text starts, if the text after it reads like a sentence (4
+  words or more, half of them in small letters; not "2.6 *In vitro* Growth
+  Rate") or the heading ends in a stop.
   After a number, the text may start in the heading's font ("*2.1. Mite
   sampling. Varroa destructor* was ...", a species in italics too); not if
   the letters in that font end in a stop or a colon themselves.
@@ -591,7 +613,8 @@ unknown before the first heading that sets a part (see `section_part`):
   characters or more, stands right above, is no caption or one of its lines
   (`Line.of_caption`: right below the one before, so not the first line of
   the next column), does not end a sentence, and is not in the font in
-  which most lines of the page start (`first_font`; without this, the titles
+  which most of the page's text starts its lines (`first_font`, by the length
+  of the lines: a figure may have more labels than the text has lines; without this, the titles
   in a reference list were split from their journals in italics). The heading
   ends in a stop, a colon, a question mark or a dash, or is bold.
   The back-matter titles include "data availability", "code
@@ -1063,16 +1086,20 @@ about as many papers better as worse).
   numbered_heading tests without the order; a top-level number
   with only a space and a title that is not a common or
   methods-like name is weak: <= 8 words, no comma, cannot start a
-  chain) before the reference list; an entry of a reference list, with
+  chain, unless it is set in a font of its own and larger than the running
+  text: `larger_letters`) before the reference list; an entry of a reference list, with
   "et al." or two authors with initials (`is_entry`; two names, not "Phase I, Phase II"), is none (quotation
   marks are no sign: headings have them too); a line whose number is its
   page and whose title comes back with other numbers is a running
-  footer; a top-level running-text-style line is left out as
+  footer, and so is a numbered heading with the page's number after it that
+  also stands without it; a top-level running-text-style line is left out as
   before. Score: 1 per heading, +0.5 for a common or methods-like
   name, minus 0.4 per skipped heading (`chain_step`: 2.2 after
   2.1.4 skips none, 3.4.1 after 3.3 skips one; at most 2 per
   step), a chain not starting at 1 pays for the numbers before
-  it. The chain needs >= 2 headings and one named heading, else
+  it. The chain needs >= 2 headings and one named heading, or
+  `UNNAMED_CHAIN` (4) top-level ones in one look and larger than the running
+  text (`one_look`), else
   the paper keeps the line-by-line rule (and its numbered lists
   of subsections). A line repeating a chosen heading on the same
   page is a heading too; a numbered common name off the chain is

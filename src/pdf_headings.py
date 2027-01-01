@@ -119,6 +119,10 @@ def numbered_heading(line, top):
 CHAIN_GAP = 0.4
 CHAIN_NAMED = 0.5
 CHAIN_MAX_GAP = 2
+UNNAMED_CHAIN = 4       # top-level headings of a chain in which no name is known (one_look)
+
+# "a Sampling of the trees", "B. Counts"
+LETTER_NUMBER = re.compile(r"^([a-z]|[A-Z])[.)]?\s+[A-Z][^\W\d_]{2}")
 
 
 def chain_step(prev, nums):
@@ -180,14 +184,19 @@ def numbered_chain(flat, flat_styles, styled, end):
     numbers = {}
     for i, (nums, title, _) in found:
         numbers.setdefault(re.sub(r"\d", "", title).lower(), set()).add(tuple(nums))
+    titles = {(tuple(nums), title) for _, (nums, title, _) in found}
     cands = []
     for i, (nums, title, weak) in found:
         if nums == [flat[i][0]] and len(numbers[re.sub(r"\d", "", title).lower()]) > 1:
             continue
+        m = re.match(rf"(.*\S)\s+{flat[i][0]}$", title)
+        if m and (tuple(nums), m.group(1)) in titles:
+            continue        # the running header of the section, with the page number after it
         if styled and flat_styles[i]["styled"] is False and len(nums) == 1 and not common_part(title):
             continue
         named = bool(common_part(title)) or bool(METHODS_LIKE.search(title))
-        cands.append((i, nums, 1 + (CHAIN_NAMED if named else 0), weak))
+        # the first heading of a paper may have a name of its own ("1 Rooms of the town")
+        cands.append((i, nums, 1 + (CHAIN_NAMED if named else 0), weak and not larger_letters(flat_styles[i])))
     best, back = [], []
     for k, (i, nums, gain, weak) in enumerate(cands):
         skipped = sum(nums) - len(nums)  # 1 or 1.1 start at no cost
@@ -212,11 +221,48 @@ def numbered_chain(flat, flat_styles, styled, end):
         chosen.add(cands[k][0])
         k = back[k]
     # a chain without a common or methods-like name is a numbered list
-    # (an appendix of codes, footnotes), not the paper's headings
-    if len(chosen) < 2 or not any(gain > 1 for i, _, gain, _ in cands if i in chosen):
+    # (an appendix of codes, footnotes), not the paper's headings, unless it is
+    # set like the headings of a paper
+    if len(chosen) < 2 or not any(gain > 1 for i, _, gain, _ in cands if i in chosen) and not one_look(
+            [(flat[i][1], flat_styles[i]) for i, nums, _, _ in cands if i in chosen and len(nums) == 1]):
         return set()
     texts = {(flat[i][0], flat[i][1]) for i in chosen}
     return chosen | {i for i, _, _, _ in cands if (flat[i][0], flat[i][1]) in texts}
+
+
+def larger_letters(style):
+    """Whether a line is in a font of its own and larger than the running text."""
+    return bool(style.get("styled")) and (style.get("size") or 0) > 1.03 * (style.get("body") or 0)
+
+
+def one_look(lines):
+    """Whether the numbered lines [(line, style)], UNNAMED_CHAIN or more, are
+    all set in one look and in letters larger than the running text."""
+    looks = [heading_look(line, st) for line, st in lines]
+    return (len(lines) >= UNNAMED_CHAIN and looks[0] is not None
+            and all(look is not None and same_style(look[0], looks[0][0]) for look in looks)
+            and all(larger_letters(st) for _, st in lines))
+
+
+def lettered_headings(flat, styles):
+    """The indices of the subheadings that have a letter for a number ("a
+    Sampling", "b Counts", "B. Counts"): lines of one look, after page 1, each on a line of
+    its own over running text, whose letters go a, b, c (and start again
+    at a), two or more in a row."""
+    found, last = set(), None       # last: (index, letter, style) of the line before in the row
+    for i, (page, line) in enumerate(flat):
+        m, st = LETTER_NUMBER.match(line), styles[i]
+        if (not m or page == 1 or not st.get("styled") or not heading_size(st) or len(line) > LONG_HEADING
+                or any(st.get(n) for n in ("run_in", "rest", "sideways")) or re.search(r"[.,;:]$", line)
+                or not text_follows(flat, styles, i)):
+            continue
+        letter = m.group(1)
+        if last and ord(letter) == ord(last[1]) + 1 and same_style(st["key"], last[2]["key"]):
+            found |= {last[0], i}
+        elif letter.lower() != "a":
+            continue
+        last = (i, letter, st)
+    return found
 
 
 def in_small_print(style):

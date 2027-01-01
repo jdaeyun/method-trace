@@ -108,8 +108,8 @@ def zip_paragraphs(path):
     out = []
     with zipfile.ZipFile(path) as z:
         names = [n for n in z.namelist()
-                 if n == "word/document.xml"
-                 or re.match(r"(ppt/slides/slide\d+|word/(footnotes|endnotes))\.xml$", n)]
+                 # without case, as in xlsx_paragraphs
+                 if re.match(r"(word/document|ppt/slides/slide\d+|word/(footnotes|endnotes))\.xml$", n, re.I)]
         for name in sorted(names, key=_natural):
             out += [text for text in _paragraph_texts(parse_xml(read_part(z, name)))
                     if text.strip()]
@@ -164,7 +164,7 @@ def xlsx_paragraphs(path):
         strings = next((n for n in names if n.lower() == "xl/sharedstrings.xml"), None)
         if strings:
             for si in parse_xml(read_part(z, strings)):
-                shared.append("".join(t.text or "" for t in si.iter() if local(t.tag) == "t"))
+                shared.append(_string(si))
         sheets = [n for n in names if re.match(r"xl/worksheets/sheet\d+\.xml$", n, re.I)]
         for name in sorted(sheets, key=_natural):
             for row in parse_xml(read_part(z, name)).iter():
@@ -177,10 +177,16 @@ def xlsx_paragraphs(path):
     return out
 
 
+def _string(el):
+    """The text of a string of a workbook, without the phonetic guides
+    (rPh: how Japanese words are read) that Excel keeps beside it."""
+    return "".join((t.text or "") if local(t.tag) == "t" else _string(t) for t in el if local(t.tag) != "rPh")
+
+
 def _cell_text(cell, shared):
     kind = cell.get("t", "")
     if kind == "inlineStr":
-        return "".join(t.text or "" for t in cell.iter() if local(t.tag) == "t")
+        return _string(cell)
     value = next((v.text for v in cell if local(v.tag) == "v"), None)
     if value is None:
         return ""

@@ -112,10 +112,11 @@ def task(annotation, name):
                          for pid, items in annotation.answers().items()}
     # only the name of a file: its folder is the business of this computer
     data["items_file"] = Path(data["items_file"]).name
-    data["papers"] = [{"id": pid, "file": Path(names[pid]["file"]).name, "file_sha256": sha256,
+    data["papers"] = [{"id": pid, "file": file, "file_sha256": sha256,
                        "file_size": path.stat().st_size if path else None,
-                       "type": "pdf" if names[pid]["file"].lower().endswith(".pdf") else "xml"}
-                      for pid, path, sha256 in annotation.papers]
+                       "type": "pdf" if file.lower().endswith(".pdf") else "xml"}
+                      for pid, path, sha256 in annotation.papers
+                      for file in [Path(names[pid]["file"] or path or "").name]]
     return data
 
 
@@ -167,10 +168,16 @@ class Annotation:
         first = {}
         for r in records.rows:
             first.setdefault(r["paper_id"], r)
-        self.papers = [(pid, self._path(r, folder), r["file_sha256"]) for pid, r in first.items()]
+        # the records of a workbook name no file (agree --final): by the id then
+        ids = dict(named_papers([folder])) if folder and not all(r["file"] for r in first.values()) else {}
+        self.papers = [(pid, self._path(r, folder, ids), r["file_sha256"]) for pid, r in first.items()]
 
-    def _path(self, row, folder):
-        """The file of a paper: where it was, or by its name in folder."""
+    def _path(self, row, folder, ids):
+        """The file of a paper: where it was, or by its name in folder.
+        ids: {paper id: path} of the papers in folder, for a row without a
+        file."""
+        if not row["file"]:
+            return Path(ids[row["paper_id"]]) if row["paper_id"] in ids else None
         places = [self.records.path.parent / row["file"]]
         if folder:
             places.append(Path(folder) / Path(row["file"]).name)
@@ -237,10 +244,10 @@ class Annotation:
             self.records.save(request["paper"], request["item"], request["values"], self.annotator, now)
 
     def paper(self, number):
-        """(bytes, same as at the start) of the paper with this number."""
+        """(bytes, same as at the start, as far as is known) of the paper with this number."""
         _, path, sha256 = self.papers[number]
         data = path.read_bytes()
-        return data, hashlib.sha256(data).hexdigest() == sha256
+        return data, not sha256 or hashlib.sha256(data).hexdigest() == sha256
 
 
 def handler(annotation, token):
@@ -421,7 +428,7 @@ def main(argv=None):
                                     f"{DEFAULT_ITEMS}; with --from-batch the one the batch used; for a file "
                                     "started before, its own)")
     ap.add_argument("--annotator", default="", metavar="NAME", help="who judges: written beside each answer")
-    ap.add_argument("--folder", help="look here, by their names, for papers that have moved")
+    ap.add_argument("--folder", help="look here, by their names, for papers that have moved (by their ids, for records that name no file)")
     ap.add_argument("--html", metavar="PAGE.html",
                     help="write the page to this file instead, for a person without Python. It has the list of "
                          "papers and the items, not the papers and no answers")

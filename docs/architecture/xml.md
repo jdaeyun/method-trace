@@ -27,7 +27,8 @@ scripts in [development.md](development.md)).
   (same rules as for PDF: common names, methods-like names), without
   a number or a stop written into it ("3. Results", "Methods:"). A
   top-level section with another name is "other"; a methods-like
-  subsection in introduction / other / unknown starts methods.
+  subsection in introduction / other / unknown starts methods, and the sections
+  after it go on in them; a back-matter subsection there ("Additional file") ends with itself.
 - Headings in the abstract and the back matter do not change the part.
   The article title is part "title".
 - A box (`<boxed-text>`, `box`) is running text of the part that it stands

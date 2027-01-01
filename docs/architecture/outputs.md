@@ -85,7 +85,7 @@ the corpus scripts write store such text as text, not as a formula.
   judge.found_with_supplements (judge.supplement_item: the item without
   match parts).
   Readers: docx/pptx and xlsx (part names in any case) from the XML in the zip (standard
-  library; a part that unpacks to more than 200 MB is not read, so a zip
+  library; of a word in a workbook not its reading in kana, `rPh`; a part that unpacks to more than 200 MB is not read, so a zip
   bomb is "not read", not a full memory; in docx / pptx a tab or line break is a space, a no-break hyphen "-", and a text
   box is a paragraph of its own, read once: not inside its anchor
   paragraph and not again from mc:Fallback), PDF through pdf_text.extract_sentences (parts set to
@@ -318,7 +318,8 @@ files. Formulas, reasons and simulations:
   fill and size, not only in color, for print.
 - `run_record.paper_flow`: a paper is read when the tool has a value for any item, and judged
   when it is in the reference and read. With `--eligible` a value is only needed for the
-  papers judged eligible.
+  papers judged eligible. Of a reference that has only the column on eligibility, screening.csv is
+  made; without a screening it is refused.
 - `run_record.write_record` takes folders out of the options and messages, so that a
   published record does not show a user's name. `out` and `jobs` are left out: they do not change
   the results. `tee_errors` keeps what `map` writes to standard error.

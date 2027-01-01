@@ -352,3 +352,5 @@ A reason says one of these, and what it rests on:
   `per_paper`; for all others the check asks what it asked before, and a new check has made-up items of each kind.
 - `test_pdf.py: cut_of`: same meaning; the helper also takes the font of the running text, which the new checks need. The checks
   that used it before do not give it.
+- `test_values.py: f'power of ten: {_text}'`: behaviour: in the case "9 × 10^400": a power too large for a number gives no row; before, it gave a row
+  without a number (CHANGELOG.md).

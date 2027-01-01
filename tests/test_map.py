@@ -1547,6 +1547,12 @@ with tempfile.TemporaryDirectory() as _t:
     _refuse("--eligible needs the person's word on eligibility", ["not a column of --reference"], eligible="year")
     for _option in (dict(dsl=True), dict(cluster_column="year"), dict(accuracy_path=_refs)):
         _refuse(f"--eligible is refused with {next(iter(_option)).split('_')[0]}", ["cannot be used with --" + next(iter(_option)).split("_")[0]], **_option)
+    _alone = _csv("alone.csv", [{k: r[k] for k in ("paper_id", "ok")} for r in _judged])
+    _refuse("--eligible is refused when --reference has no item of the table beside it", ["alone.csv", "none of its columns is an item", "x, z"],
+            reference_path=_alone, papers_path=None)
+    make_map(_table, _d / "map", strata_column="ok", **{**_options, "reference_path": _alone})
+    _now = {r["measure"]: r["value"] for r in _read("screening.csv")}
+    check("... with a screening it is enough for screening.csv", _now == {m: r["value"] for m, r in _screen.items()}, _now)
     _refuse("a paper without a word of the screening is refused", ["1 papers", "p399"], papers_path=_csv("info2.csv", [
         dict(paper_id=f"p{k}", ok=int(k < 100)) for k in range(399)]))
 

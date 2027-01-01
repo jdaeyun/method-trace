@@ -688,5 +688,23 @@ for _tex, _want in [(r"$$1.2 \times 10^{-5}$$", "1.2 \u00d7 10^-5"), ("10^6", "1
     _got = normalise_hyphens(tex_text(_tex))
     check(f"TeX: {_tex}", _got == _want, _got)
 
+# a back-matter section in the Introduction, or under a heading that says nothing
+def parts_of(body):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "parts.xml"
+        path.write_text(f"<article><body>{body}</body></article>", encoding="utf-8")
+        return {x["sentence"]: x["part"] for x in extract_sentences_xml(path) if not x["is_heading"]}
+
+
+_file = '<sec sec-type="supplementary-material"><title>Additional file</title><p>A map.</p></sec>'
+_got = parts_of(f'<sec sec-type="intro"><title>Introduction</title><p>Tea is old.</p>{_file}<p>Towns have halls.</p><sec><title>Our aim</title><p>We count cups.</p></sec></sec>'
+                '<sec><title>The halls</title><p>Halls are warm.</p></sec>')
+check("back matter in the Introduction does not go on after it", _got == {
+    "Tea is old.": "introduction", "A map.": "back_matter", "Towns have halls.": "introduction", "We count cups.": "introduction", "Halls are warm.": "other"}, _got)
+_got = parts_of('<sec sec-type="intro"><title>Introduction</title><p>Tea is old.</p><sec><title>Methods</title><p>We asked.</p></sec><sec><title>The halls</title><p>Halls are warm.</p></sec></sec>')
+check("... Methods that start in it do", _got == {"Tea is old.": "introduction", "We asked.": "methods", "Halls are warm.": "methods"}, _got)
+_got = parts_of('<sec><title>Funding</title><p>None.</p></sec><sec><title>The halls</title><p>Halls are warm.</p></sec>')
+check("... and back matter at the top level does", _got == {"None.": "back_matter", "Halls are warm.": "back_matter"}, _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

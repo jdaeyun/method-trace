@@ -297,6 +297,23 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # --- the page as one file ---
     (papers / "tea.pdf").write_bytes((tmp / "tea.pdf").read_bytes())
+    # records that name no file, as agree --final makes of two workbooks
+    bare = tmp / "bare.csv"
+    rows = [dict(r, file="", file_sha256="") for r in read(book)]
+    with open(bare, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    (tmp / "both").mkdir()
+    for name, place in (("cup.xml", papers), ("tea.pdf", tmp)):
+        (tmp / "both" / name).write_bytes((place / name).read_bytes())
+    job = annotate.go_on(options(bare, folder=str(tmp / "both")))
+    check("records that name no file: the papers are found in --folder by their ids",
+          [(p["id"], p["type"], p["file"]) for p in job.data()["papers"]] == [("cup", "xml", "cup.xml"), ("tea", "pdf", "tea.pdf")], job.data()["papers"])
+    check("... and nothing says that they are other files", [job.paper(n)[1] for n in (0, 1)] == [True, True])
+    check("... their names are in the page without Python", [(p["type"], p["file"], p["file_size"]) for p in annotate.task(job, "x.csv")["papers"]]
+          == [("xml", "cup.xml", 10), ("pdf", "tea.pdf", len((tmp / "tea.pdf").read_bytes()))], annotate.task(job, "x.csv")["papers"])
+    check("... without --folder they are not found", [p["type"] for p in annotate.go_on(options(bare)).data()["papers"]] == [None, None])
     made = tmp / "pages" / "ask.html"
     before = book.read_bytes()
     out, stop = run(annotate.main, book, "--html", made)

@@ -250,14 +250,14 @@ async function alone(browser) {
   const made = path.join(DIR, "set.html"), cli = path.join(ROOT, "src", "cli.py");
   execFileSync(PYTHON, [cli, "annotate", RECORDS, "--html", made]);       // RECORDS has answers by now
   const sent = [], errors = [];
-  const open = async () => {
+  const open = async (file = made) => {
     const context = await browser.newContext({ viewport: { width: 1400, height: 800 }, acceptDownloads: true });
     context.setDefaultTimeout(10000);
     const page = await context.newPage();
     page.on("request", (r) => { if (!/^(file|blob|data):/.test(r.url())) sent.push(r.url()); });
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-    await page.goto(pathToFileURL(made).href);
+    await page.goto(pathToFileURL(file).href);
     await page.waitForSelector(".item");
     return page;
   };
@@ -299,6 +299,19 @@ async function alone(browser) {
   await pick(page, "one");
   check("one file: opened again, the answers and the name are there", await pressed(page) === 2 && await page.inputValue("#who") === "CD"
     && await page.inputValue("#coi-comment") === 'says "none", in two lines', await pressed(page));
+
+  // a page made where the papers are not: their sizes are not in it
+  const far = path.join(DIR, "far", "deep", "records.csv"), gone = path.join(DIR, "gone.html");
+  fs.mkdirSync(path.dirname(far), { recursive: true });
+  fs.copyFileSync(RECORDS, far);
+  execFileSync(PYTHON, [cli, "annotate", far, "--html", gone], { stdio: "ignore" });
+  const unsized = await open(gone);
+  await pick(unsized, "one");
+  await chooseFolder(unsized, path.join(DIR, "files", "other"));
+  await unsized.waitForSelector(".page canvas");
+  check("one file: ... also when the page was made without the papers", await unsized.evaluate(() => state.data.papers.every((p) => p.file_size === null))
+    && await status(unsized) === "", await status(unsized));
+  await unsized.context().close();
 
   // the papers of someone else: another name, other contents, or not there
   await chooseFolder(page, path.join(DIR, "files", "other"));
@@ -577,6 +590,15 @@ async function eligible(browser) {
   await page.reload();
   await page.waitForSelector(".item");
   check("opened again, a paper that is not eligible is done: the next one is shown", await page.locator("#papers li").nth(1).locator('button[aria-current="true"]').count() === 1, await page.textContent("#papers"));
+  // found only outside the Methods, then yes after all: the box goes when it is no longer ticked
+  await answer("target", "yes");
+  await answer("cup", "no");
+  await page.check("#cup-outside_methods");
+  await answer("cup", "yes");
+  await page.click("#cup-outside_methods");
+  check("the mark for outside the Methods goes, and the focus is on the answers", await page.locator("#cup-outside_methods").count() === 0
+    && await page.evaluate(() => document.activeElement.closest(".item")?.dataset.item + " " + document.activeElement.dataset.answer) === "cup yes",
+    await page.evaluate(() => document.activeElement.outerHTML.slice(0, 200)));
   check("eligibility: no errors on the page", errors.length === 0, errors);
   await context.close();
 }

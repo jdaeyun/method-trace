@@ -11,6 +11,19 @@ versions.
   PPI++ is not moved, why the term for pairs of items does not follow the estimated rates, how the term for clusters belongs
   together with the warning for rare values, and why some simulated settings are not counted. New there: the bootstrap, tried and left
   out. No formula has changed.
+- Corrected: in XML papers, a section on supplementary files inside the Introduction made the rest of the Introduction, and sections after it
+  whose names say nothing, back matter (January 2027).
+- Corrected: `values.csv` had a row without a number for a power too large for one ("10^500"). There is no such row now (January 2027).
+- Corrected: `annotate --folder` finds the papers by their ids when the file names none, as after `agree --final` for two workbooks
+  (January 2027).
+- Corrected: the page for judging stopped with an error when "Only outside the Methods" was taken away after the answer had changed; and
+  the page as one file finds a renamed paper also when it was made without the papers (January 2027).
+- `map --numbers`: a column where no paper gives a number is in `means.csv`, with 0. Before, it was left out without a word (January 2027).
+- `map --eligible`: a reference without any item is refused. Before, `rates_ppi.csv` was empty. With a filter, `screening.csv` is still
+  made from it (January 2027).
+- Corrected: supplementary workbooks in Japanese had the reading of each word in kana after it, and a .docx or .pptx whose parts are
+  named in capitals was empty (January 2027).
+- Corrected: "Figures 3 and A1-3" lost Figure 3 (`include_cited_floats`; January 2027).
 
 ## 0.9.2 - 2027-01-01
 

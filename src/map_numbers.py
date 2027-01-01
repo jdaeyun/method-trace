@@ -111,6 +111,11 @@ def _is_number(text):
         return False
 
 
+def _only_none(cells):
+    """Whether a column has `none` and no other answer: no paper gives its number."""
+    return NONE in cells and all(x == NONE or x in NO_JUDGEMENT for x in cells)
+
+
 def _estimate(pids, tool, judged, strata):
     """(ppi_number or None, why not, judged, unjudged) of one column in one group."""
     parts = {}
@@ -183,7 +188,7 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
         print(same, file=sys.stderr)
     meta = read_meta(papers_path, id_column, False) if papers_path else {}
     columns = [c for c in table[0] if c not in ("paper_id", None, *by, strata_column)
-               and any(_is_number(r[c]) for r in table)]
+               and (any(_is_number(r[c]) for r in table) or _only_none([(r[c] or "").strip().lower() for r in table]))]
     if not columns:
         raise MethodTraceError(f"{table_path} has no column with numbers")
     tool = answers({r["paper_id"]: r for r in table}, columns, table_path)

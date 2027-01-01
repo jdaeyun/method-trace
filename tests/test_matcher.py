@@ -145,5 +145,13 @@ got = assign_stage(["We coded the text."], 0, "We coded the text.", "", {"dimens
 if got != ("unassigned", "", "none"):
     failed += 1
     print(f"NG assign_stage without stages: {got}")
+from matcher import float_labels  # noqa: E402
+for text, want in [("See Figures 3 and A1\u20133.", ["3", "A1", "A2", "A3"]), ("See Figures A1\u20133.", ["A1", "A2", "A3"]), ("See Figures 1, 3-5 and S2.", ["1", "3", "4", "5", "S2"]),
+                   ("See Figures A2\u2013B1 and 7.", ["7", "A2", "B1"]), ("See Figures a1 to a3 and 2.", ["2", "A1", "A2", "A3"]), ("See Figures 1\u201390.", ["1", "90"])]:
+    cases.append(text)
+    got = sorted(float_labels(text))
+    if got != [("figure", x) for x in want]:
+        failed += 1
+        print(f"NG float_labels {text}: {got}")
 print(f"{len(cases) - failed}/{len(cases)} passed")
 sys.exit(1 if failed else 0)

@@ -290,9 +290,9 @@ for _text, _want in [("I2 = 1.2 \u00d7 10^-5 here", ("0.000012", "", "")), ("I2 
                      ("I2 = 0.00001 \u00d7 10^3 here", ("0.01", "", "")), ("I2 = 10^0.5 here", ("3.1622776601683795", "", "")),
                      ("I2 from 10^2 to 10^4 here", ("", "100", "10000")),
                      ("I2 = 2 \u00d7 10^3 (95% CI 1 \u00d7 10^3 to 4 \u00d7 10^3)", ("2000", "1000", "4000")),
-                     ("I2 = 3 \u00d7 10 here", ("3", "", "")), ("I2 = 9 \u00d7 10^400 here", ("", "", ""))]:
+                     ("I2 = 3 \u00d7 10 here", ("3", "", "")), ("I2 = 9 \u00d7 10^400 here", None)]:
     _got = [tuple(float(x) if x else "" for x in v[:3]) for v in values(_text)]
-    check(f"power of ten: {_text}", _got == [tuple(float(x) if x else "" for x in _want)], _got)
+    check(f"power of ten: {_text}", _got == ([tuple(float(x) if x else "" for x in _want)] if _want else []), _got)
 for _text, _want in [("I2 = 10^3-4 here", (None, 1000, 10000)), ("I2 = 1.2 \u00d7 10^3\u20134 here", (None, 1200, 12000)),
                      ("I2 = 10^3\u2013500 here", (None, 1000, 500)), ("I2 = 10^4-3 here", (10000, None, None)), ("I2 = 10^3\u20133 here", (1000, None, None)), ("I2 = 10^2\u201310^3 here", (None, 100, 1000)),
                      ("I2 = 5.25^a here", (5.25, None, None)), ("I2 = 5.0^2 here", (5, None, None))]:
@@ -331,6 +331,12 @@ _got = [(r["value"], r["lower"], r["upper"], r["raw"]) for r in extract_values([
 check("... in a cell whose column has the name", _got == [("12", "", "", "12"), ("4", "", "", "4%"), ("", "12", "47", "12^1-47")], _got)
 _got = [values(t)[0][4] for t in ("I2 of 2.5 to 4.1 here", "I2 of 2.5 to 4.1 % here", "I2 = 12^1-2 here")]
 check("raw ends with the value, not with the space after it", _got == ["2.5 to 4.1", "2.5 to 4.1 %", "12"], _got)
+
+# a power too large for a number, alone and as an end of a range
+_got = [values(f"I2 = {t} here") for t in ("10^500", "10^2 to 10^500", "3 to 10^500", "10^500-3")]
+check("no row without a number", _got == [[]] * 4, _got)
+_got = [v[:3] for v in values("I2 = 10^500 here; I2 = 48% here")]
+check("... the next value of the sentence has one", _got == [("48", "", "")], _got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

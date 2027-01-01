@@ -288,6 +288,16 @@ with tempfile.TemporaryDirectory() as tmp:
           [("a", "12", "1"), ("a", "50", ""), ("a", "48", ""), ("b", "50", ""), ("b", "48", "1"), ("c", "50", "")])
     (tmp / "q.yaml").write_text(text + PROFILE[:PROFILE.index("    per_paper")], encoding="utf-8")
     batch(tmp / "q.yaml", [tmp / "a.xml"], tmp / "out2", log=None)
+    # a column where no paper gives the number, one of words with "none" among them, and one that is empty
+    save(tmp / "few.csv", ["paper_id", "I2", "Q", "funder", "left"],
+         [["a", "12", "none", "none", ""], ["b", "none", "None ", "a town", ""], ["c", "", "unclear", "", ""]])
+    map_numbers(tmp / "few.csv", tmp / "few")
+    equal("means.csv: a column where every paper read gives none is there, with 0",
+          [(r["column"], r["papers"], r["with_number"], r["mean"]) for r in read(tmp / "few" / "means.csv")], [("I2", "2", "1", "12"), ("Q", "2", "0", "")])
+    save(tmp / "few_ref.csv", ["paper_id", "I2", "Q"], [["a", "12", "none"], ["b", "none", "4"]])
+    map_numbers(tmp / "few.csv", tmp / "few", tmp / "few_ref.csv")
+    equal("... a number that a person found there is an error of the tool",
+          [(r["column"], r["paper_id"], r["kind"]) for r in read(tmp / "few" / "number_errors.csv")], [("Q", "b", "missed")])
     check("no paper_values.csv without per_paper", not (tmp / "out2" / "paper_values.csv").exists())
     check("load_profile takes per_paper", load_profile(tmp / "p.yaml")["values"][0]["per_paper"]["take"] == "first")
 

@@ -122,7 +122,7 @@ It is for judging; to look at the tool's results use the
 | papers or folders in place of `--from-batch` | judge papers you name |
 | `--items items_ts` | the items of another profile (with `--from-batch`: the ones the batch used) |
 | `--annotator NAME` | written beside each answer. For a second person use [another file](#two-or-more-people-agree) |
-| `--folder FOLDER` | look here for papers that have moved since the start |
+| `--folder FOLDER` | look here for papers that have moved since the start, by their names, or by their ids when the file names none (the final answers of two workbooks) |
 | `--no-browser`, `--port N` | only print the address; use this port |
 | `--html PAGE.html`, `--task TASK.json` | a page for someone without Python ([below](#someone-without-python)) |
 
@@ -378,7 +378,7 @@ it is eligible, and `--eligible` gives the rates among the eligible papers only.
 judged papers must be eligible and have a yes or no for the item, in each group too. `rates.csv` and `cooccurrence.csv` count what the tool
 found in the papers the filter kept, without correction. There is no `cooccurrence_ppi.csv`.
 
-`screening.csv` says how good the filter was:
+`screening.csv` says how good the filter was. For it alone, a reference with only the column on eligibility is enough:
 
 | `measure` | Meaning |
 |---|---|

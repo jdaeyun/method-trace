@@ -771,7 +771,7 @@ of the text and tables.
   statistics. Profile key `values`: entries with name, pattern (or
   phrases, expanded by phrases.expand_phrases), parts (default all but
   references) and not_parts, window (4 words), decimal_comma (false; without it,
-  "1,234" is 1234); a power of ten belongs to the number before it
+  "1,234" is 1234); a power too large for a number ("10^500") is no value; a power of ten belongs to the number before it
   (`POWER`: "1.2 × 10^-5", "10^3"; "10^3-4" is a range, 10^3 to 10^4,
   but "10^3-1" is the value 10^3 alone); a footnote number after a
   number (`NOTE_MARK`: "0.47^2 (0.30-0.61)") is no part of it, and what

@@ -627,16 +627,17 @@ class XmlReader:
                 # > "Searching"), and later sections continue in it, as in a
                 # PDF. A subsection of the Methods with sec-type
                 # "supplementary-material" must not turn the rest of the
-                # Methods into back matter.
+                # Methods into back matter, nor one of the Introduction the
+                # rest of the paper.
                 loose = state["part"] in ("unknown", "introduction", "other")
-                if state.get("top", False) or loose:
+                if state.get("top", False) or loose and part != "back_matter":
                     state["part"] = part
                 if title:
                     state["section"] = title
                     self.add(title, part, title, heading=True)
                 inner = dict(state, part=part, top=False)
                 self.block(child, inner, fixed_part)
-                if loose:
+                if loose and inner["part"] != "back_matter":
                     state["part"] = inner["part"]
                 state["section"] = inner["section"]
             elif name in ("title", "label"):

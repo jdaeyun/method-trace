@@ -69,8 +69,8 @@ function onePage(data) {
   // [file, it is the one the records were started with (null: not known)]
   async function find(paper) {
     const named = files.filter((f) => f.name.toLowerCase() === paper.file.toLowerCase());
-    if (!window.crypto || !crypto.subtle) return [named[0], null];
-    const others = files.filter((f) => !named.includes(f) && f.size === paper.file_size);
+    if (!paper.file_sha256 || !window.crypto || !crypto.subtle) return [named[0], null];
+    const others = files.filter((f) => !named.includes(f) && (!paper.file_size || f.size === paper.file_size));
     for (const f of [...named, ...others]) if (await hash(f) === paper.file_sha256) return [f, true];
     return [named[0], false];
   }
@@ -433,7 +433,7 @@ function fill(k) {
     const outside = el("input", { id: id("outside_methods"), type: "checkbox", onchange: (ev) => {
       set({ outside_methods: ev.target.checked ? "yes" : "" });
       fill(k);
-      focusOn($(id("outside_methods")));
+      focusOn($(id("outside_methods")) || card(k).querySelector("[data-answer]"));      // after another answer the box goes with its mark
     } });
     outside.checked = rec.outside_methods === "yes";
     row("outside_methods", outside, rec.reported === "no" && state.data.methods_only);

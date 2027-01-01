@@ -922,25 +922,25 @@ FLOAT_LABEL = re.compile(r"\b(Fig(?:ure)?s?\.?|Tables?)\s*([A-Z]?\d+)"
                          r"((?:\s*(?:,|and|&|–|-|to)\s*[A-Z]?\d+)*)", re.I)
 
 
+FLOAT_RANGE = re.compile(r"(?<![A-Za-z\d])([A-Z]?\d+)\s*(?:–|-|to)\s*([A-Z]?\d+)", re.I)
+
+
 def float_labels(text):
     """Figures and tables named in text, as ("figure", "1"), ("table", "3")
     or ("figure", "S1"). Ranges ("Figures 1–3") are expanded."""
     out = set()
     for m in FLOAT_LABEL.finditer(text):
         kind = "table" if m.group(1).lower().startswith("table") else "figure"
-        labels = [m.group(2).upper()] + [x.upper() for x in re.findall(r"[A-Z]?\d+", m.group(3), re.I)]
-        out.update((kind, x) for x in labels)
-        for a, sep, b in re.findall(r"(?<![A-Za-z\d])([A-Z]?\d+)\s*(–|-|to)\s*([A-Z]?\d+)",
-                                    m.group(2) + m.group(3), re.I):
-            pa, pb = a.rstrip("0123456789").upper(), b.rstrip("0123456789").upper()
-            x, y = int(a[len(pa):]), int(b[len(pb):])
-            if pa and not pb:
-                # "Figures A1–3" is A1 to A3, not Figures 1 to 3
-                out.discard((kind, str(y)))
-                out.add((kind, f"{pa}{y}"))
-                pb = pa
+        labels = m.group(2) + m.group(3)
+        for span in FLOAT_RANGE.finditer(labels):
+            a, b = span.group(1).upper(), span.group(2).upper()
+            pa, pb = a.rstrip("0123456789"), b.rstrip("0123456789")
+            pb = pb or pa       # "Figures A1–3" is A1 to A3, not Figures 1 to 3
+            x, y = int(a[len(pa):]), int(b.lstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+            out.update([(kind, f"{pa}{x}"), (kind, f"{pb}{y}")])
             if pa == pb and x < y <= x + 20:
                 out.update((kind, f"{pa}{k}") for k in range(x, y + 1))
+        out.update((kind, x.upper()) for x in re.findall(r"[A-Z]?\d+", FLOAT_RANGE.sub(" ", labels), re.I))
     return out
 
 

@@ -310,6 +310,12 @@ with tempfile.TemporaryDirectory() as tmp:
         got = read(tmp / "book.csv")
         check("a workbook and a CSV", stop is None and "mn 2, AB 7; by two or more: 2." in said and (got[0]["page"], got[0]["file"], got[0]["reported"])
               == ("3", "papers/p1.xml", "yes") and got[1]["settled_by"] == D, (said, stop, got[:2]))
+        second = tmp / "op.xlsx"
+        second.write_bytes(book.read_bytes())
+        said, stop = run(agree.main, book, second, "--items", tmp / "own.yaml", "--final", tmp / "books.csv")
+        job = annotate.go_on(type("Options", (), dict(records=str(tmp / "books.csv"), items=str(tmp / "own.yaml"), annotator="", folder=str(tmp / "papers")))())
+        check("two workbooks, settled without --folder: annotate --folder finds the papers", stop is None and {r["file"] for r in read(tmp / "books.csv")} == {""}
+              and [p["file"] for p in job.data()["papers"]] == ["p1.xml", "p2.xml"], (said, stop, job.data()["papers"]))
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

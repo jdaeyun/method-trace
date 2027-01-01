@@ -1257,6 +1257,11 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
                                "are counted by it, the others corrected")
     reference = read_values(reference_path, table, columns + ([eligible] if eligible else []))
     among = eligibility(table, meta, eligible, reference) if eligible else None
+    if among and not any(c in r for r in reference.values() for c in columns):
+        none = f"{reference_path}: beside {eligible}, none of its columns is an item of the table"
+        if not among["screened"]:
+            raise MethodTraceError(f"{none} ({', '.join(columns[:5])}{' ...' if len(columns) > 5 else ''})")
+        _tell(f"{none}: screening.csv is about the filter, and there are no PPI rates of the items")
     known = read_values(known_path, table, columns)
     check_sampling(table, meta, columns, papers_path, reference, dsl, sample_prob, sample_prob_column,
                    strata_column, cluster_column)

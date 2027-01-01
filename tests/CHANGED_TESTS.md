@@ -355,3 +355,5 @@ A reason says one of these, and what it rests on:
   journal the variance of the difference is the sum of the two (docs/statistics.md, Cluster-Robust PPI++, Differences).
 - `test_pdf.py: cut_of`: same meaning; the helper also takes the font of the running text, which the new checks need. The checks
   that used it before do not give it.
+- `test_values.py: f'power of ten: {_text}'`: behaviour: in the case "9 × 10^400": a power too large for a number gives no row; before, it gave a row
+  without a number (CHANGELOG.md).

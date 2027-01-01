@@ -353,5 +353,20 @@ check("a PDF supplement is read as the profile says",
       _seen == [dict(table_text="cells", pdf_reading={"reading_order": True, "heading_numbers": False}),
                 dict(table_text="rows", pdf_reading={})], _seen)
 
+# the reading of a word in kana that Excel keeps beside it, and part names in other letters
+from supplements import xlsx_paragraphs, zip_paragraphs  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    _read = '<r><t>\u89e3\u6790</t></r><r><t>\u624b\u6cd5</t></r><rPh sb="0" eb="2"><t>\u30ab\u30a4\u30bb\u30ad</t></rPh><phoneticPr fontId="1"/>'
+    with zipfile.ZipFile(Path(tmp) / "a.xlsx", "w") as z:
+        z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{S}"><si>{_read}</si></sst>')
+        z.writestr("xl/worksheets/sheet1.xml", f'<worksheet xmlns="{S}"><sheetData><row r="1"><c t="s"><v>0</v></c><c t="inlineStr"><is>{_read}</is></c></row></sheetData></worksheet>')
+    _got = xlsx_paragraphs(Path(tmp) / "a.xlsx")
+    check("a workbook: the text of a cell without its reading in kana", _got == ["\u89e3\u6790\u624b\u6cd5 | \u89e3\u6790\u624b\u6cd5"], _got)
+    with zipfile.ZipFile(Path(tmp) / "a.docx", "w") as z:
+        for _name, _text in (("Word/Document.xml", "The halls."), ("word/FootNotes.xml", "A note."), ("word/document.xml.rels", "no")):
+            z.writestr(_name, f'<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t>{_text}</w:t></w:r></w:p></w:body></w:document>')
+    _got = zip_paragraphs(Path(tmp) / "a.docx")
+    check("a document whose parts are named in other letters is read", sorted(_got) == ["A note.", "The halls."], _got)
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

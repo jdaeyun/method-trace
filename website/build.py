@@ -50,7 +50,8 @@ PAGES = [
     ("What it looks for", [("docs/rulebook_transparency.md", "Transparency"), ("docs/rulebook_ts.md", "Thematic synthesis"),
                            ("docs/rulebook_tte.md", "Target trial emulation"), ("docs/rulebook_cerqual.md", "GRADE-CERQual")]),
     ("How well it works", [("docs/evaluation.md", "Evaluation"), ("docs/pdf_vs_xml.md", "PDF against XML"),
-                           ("docs/pdf_tools.md", "Other PDF tools"), ("docs/statistics.md", "Statistics"),
+                           ("docs/pdf_tools.md", "Other PDF tools"),
+                           ("docs/pdf_tools_arxiv.md", "The same on arXiv papers"), ("docs/statistics.md", "Statistics"),
                            ("docs/ppi_coverage.md", "Coverage of the intervals")]),
     ("Articles", [("docs/pdf_parser_no_ai.md", "A PDF parser that uses no AI")]),
 ]

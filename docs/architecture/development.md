@@ -115,7 +115,13 @@ checked.
   for measuring: do not write or change a rule on them, and leave their
   ids out of later draws (`draw_years.py --exclude`). other_tools.py
   (writes the output of GROBID, Docling, PyMuPDF4LLM or pypdfium2 in the form of a
-  batch run and measures all against the XML; docs/pdf_tools.md). The sets file with real paths stays outside the
+  batch run and measures all against the XML; docs/pdf_tools.md).
+  `evaluation/arxiv/` has the comparison on arXiv papers (docs/pdf_tools_arxiv.md; steps in its README.md):
+  groundtex.py (whole papers: sample, fetch, the truth in the form of a
+  batch run, other_tools.py with a few rules of its own), single_tables.py
+  (single tables on pages of their own, with and without a caption), latex_cells.py (the cells of a
+  LaTeX tabular) and run_tool.py (the other tools with the settings used).
+  Its papers marked "final" in docs/pdf_tools_arxiv/papers.csv are for measuring, as the 2600 are. The sets file with real paths stays outside the
   repository. This is how rule changes are checked: one change at a
   time, on the annotated and the unannotated sets (CLAUDE.md, Tests).
 - `examples/`: four made-up papers (XML, written for the example; the

@@ -7,6 +7,8 @@ versions.
 
 ## Unreleased
 
+- Docs: MethodTrace, GROBID, Docling and PyMuPDF4LLM compared on 100 papers from arXiv and on single tables
+  (docs/pdf_tools_arxiv.md; January 2027), with the scripts to repeat it in evaluation/arxiv/.
 - Corrected: in the cells of tables, a raised number after a number (a footnote or a citation) was read as more digits of
   it: a 4 with footnote 1 was "41". It is now "4^1", for PDF and XML, in `tables.csv` and `methodtrace parse`, and
   `values.csv` takes the 4 (January 2027).

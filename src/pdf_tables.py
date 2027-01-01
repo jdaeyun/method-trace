@@ -1017,32 +1017,41 @@ def within_rules(lines, above, fl, taken, body, repeated, rules):
 
 
 SAME_END = 2.0      # points: rules of one table end at the same place
+LARGER_LETTERS = 1.2        # x the letters of the caption: a heading, no cell
 
 
 def ruled_above(up, at, taken, repeated, rules):
     """The indices of the lines between the rules of a table whose caption
     (line at) stands right under its last rule: up to the highest rule with
-    the same two ends, as long as no caption and no wide gap without a line
-    stands between two of them. The rules are the evidence, so the letters may
-    have the size of the running text. up, rules: turned upright (upright)."""
+    the same two ends, as long as no caption, no heading in larger letters and no wide gap without a line
+    stands between two of them. Only lines over the width of the rules count:
+    beside the table, the running text of the other column may stand. The
+    rules are the evidence, so the letters may have the size of the running
+    text. up, rules: turned upright (upright)."""
     caption, size = up[at], max(up[at].size, 1.0)
     free = [k for k, ln in enumerate(up) if k != at and ln.angle == caption.angle
             and not outside_text(up, k, repeated)]
 
     def between(low, high):
-        return [k for k in free if low < (up[k].top + up[k].bottom) / 2 < high]
+        return [k for k in free if low < (up[k].top + up[k].bottom) / 2 < high
+                and up[k].right > left and up[k].left < right]
     over = sorted((r for r in rules if r[1] >= caption.top - OVERLAP * size
                    and r[0] < caption.right and r[2] > caption.left), key=lambda r: r[1])
-    if not over or over[0][1] - caption.top > SIDE_GAP * size or between(caption.top, over[0][1]):
+    if not over:
         return []
     left, low, right = over[0]
+    if low - caption.top > SIDE_GAP * size or between(caption.top, low):
+        return []
     out, high = [], low
     for x0, y, x1 in over[1:]:
         if abs(x0 - left) > SAME_END or abs(x1 - right) > SAME_END:
             continue
         band = between(high, y)
         if (not band and y - high > RULED_DOUBLE or any(k in taken for k in band)
-                or any(CAPTION_START.match(up[k].text) for k in band)):
+                or any(CAPTION_START.match(up[k].text) for k in band)
+                # a line that goes on beside the table, a heading: the rules part the sections of the running text
+                or any(up[k].left < left - size or up[k].right > right + size or up[k].size > LARGER_LETTERS * size
+                       for k in band)):
             break
         out, high = out + band, y
     return sorted(out)

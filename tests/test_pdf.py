@@ -3674,6 +3674,11 @@ check("... with their text", {r["part"] for r in _rows if r["page"] == 2 and "Pe
       <= {"methods", "back_matter"}, _rows[-3:])
 _parts, _ = after_list(("Appendix C: Plan of the Rooms", 12, "bold"), _text)
 check("... so does one that is called an appendix", _parts.get("Appendix C: Plan of the Rooms") == "back_matter", _parts)
+for _name in ("Appendix A.", "Appendix. Plan of the rooms."):
+    _parts, _ = after_list((_name, 12, "bold"), _text)
+    check(f"... also with a full stop at its end: {_name}", _parts.get(_name) == "back_matter", _parts)
+_parts, _ = after_list(("Appendix A shows the rooms.", 12, "bold"), _text)
+check("... but not a sentence", _parts.get("Appendix A shows the rooms.") != "back_matter", _parts)
 _parts, _ = after_list(("3 Supplementary Material", 12, "bold"), _text)
 check("... and a back-matter heading with the next number", _parts.get("3 Supplementary Material") == "back_matter", _parts)
 _parts, _ = after_list(("A Questions of the Survey", 10), _text)

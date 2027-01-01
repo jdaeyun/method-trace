@@ -130,6 +130,11 @@ POWER = r"10\^[-+]?\d{1,3}(?:\.\d+)?"
 BEFORE_POWER = rf"\s?[{TIMES}]\s?"
 # a footnote or citation number after a number in a cell ("0.47^2", "12%^1,2")
 NOTE_MARK = r"\^\d{1,3}(?:,\d{1,3})*(?![\w.])"
+# footnotes, also with a range among them ("^1-3", "^1,3-5"), and the last number of it (mask_notes)
+NOTE_LIST = re.compile(rf"\^\d{{1,3}}(?:[-{MINUS}{DASHES},]\d{{1,3}})*(?![\w.%^])")
+NOTE_RANGE = re.compile(rf"[-{MINUS}{DASHES}](\d+)$")
+FIRST_NOTE = re.compile(r"\^\d+")
+ENDS_IN_TEN = re.compile(r"(?<!\d)10$")
 # the second of two exponents: "10^3-4" is from 10^3 to 10^4
 NEXT_EXPONENT = re.compile(rf"[-{MINUS}{DASHES}](\d{{1,2}})(?![\w.,^]|\s?[{TIMES}%])")
 
@@ -185,7 +190,7 @@ class ValueReader:
         self.decimal_comma = bool(entry.get("decimal_comma", False))
         num = number_regex(self.decimal_comma)
         self.num = re.compile(num)
-        pct = rf"(?:{NOTE_MARK})?\s?%?(?:{NOTE_MARK})?"
+        pct = rf"(?:{NOTE_MARK})?(?:\s?%)?(?:{NOTE_MARK})?"
         sep = rf"\s*(?:to|[-{DASHES},;])\s*"
         label = (r"(?:\d{2}(?:[.·]\d)?\s?%\s*)?(?:CI|CrI|UI|PI|confidence\s+intervals?|"
                  r"credible\s+intervals?|uncertainty\s+intervals?|prediction\s+intervals?)?"
@@ -203,6 +208,7 @@ class ValueReader:
         # "between 81% and 88%"
         self.between = re.compile(rf"{pct}\s+and\s+(?P<hi>{num}){pct}", re.IGNORECASE)
         self.unit = re.compile(rf"(?:{NOTE_MARK})?\s?%")
+        self.before_note = re.compile(rf"({num})(?:\s?%)?\s?$")      # the number before a note (mask_notes)
 
     def number(self, text):
         return to_float(text, self.decimal_comma)
@@ -281,7 +287,7 @@ def values_in_text(text, entry, reader, delimiters, keep_brackets=False):
         return []
     # mask every name match, so its own digits are not values, and
     # numbered citations ("I2 statistic [27]")
-    masked = mask_spans(text, [n.span() for n in names] + citation_spans(text))
+    masked = mask_notes(mask_spans(text, [n.span() for n in names] + citation_spans(text)), reader)
     window = entry.get("window", 4)
     out, used = [], set()
     for n in names:
@@ -311,6 +317,28 @@ def mask_spans(text, spans):
         for i in range(*span):
             masked[i] = " "
     return "".join(masked)
+
+
+def mask_notes(text, reader):
+    """text without the numbers of footnotes that could be read as values: all
+    of them where they stand after no number ("I2^1,2 = 47%", the name
+    masked before), and after a number the range among them ("12^1-2").
+    "12^1-47" may be a range of values, from 12 (note 1) to 47: the last number
+    is a note's if it is not larger than the value, or if the value has
+    decimals and it has none."""
+    spans = []
+    for m in NOTE_LIST.finditer(text):
+        if ENDS_IN_TEN.search(text[:m.start()]):      # a power of ten ("5x10^6", "10^3-4")
+            continue
+        before = reader.before_note.search(text, 0, m.start())
+        last = NOTE_RANGE.search(m.group(0))
+        if not before:
+            spans.append(m.span())
+        elif last:
+            value = reader.number(before.group(1))
+            if value is not None and (int(last.group(1)) <= value or value != int(value)):
+                spans.append((FIRST_NOTE.match(text, m.start()).end(), m.end()))      # "12^1" is left
+    return mask_spans(text, spans)
 
 
 def interval_after_value(text, citation):
@@ -398,7 +426,7 @@ def extract_values(items, tables, profile, meta=None):
                 elif pattern.search(head) or (c["col"] != 1 and pattern.search(c["row_label"])):
                     # a numbered citation in the cell is not its value
                     # ("[12] 75%"), as in running text
-                    masked = mask_spans(c["text"], citation_spans(c["text"]))
+                    masked = mask_notes(mask_spans(c["text"], citation_spans(c["text"])), reader)
                     v = reader.read(masked, 0)
                     found = [v] if v and (entry.get("p_values") or not is_p_value(masked, v, 0)) else []
                 else:

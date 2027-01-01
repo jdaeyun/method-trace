@@ -40,10 +40,10 @@ Papers that the batch could not read (damaged PDF, scanned PDF without a text la
 ### Missing reference judgements (`unclear`, `n/a`, empty)
 In a filled reference-standard workbook, a row marked `unclear`, `n/a` or left blank has no binary (`0`/`1`) reference value for that item:
 - `annotation/compare.py` drops the row from that item's $`2 \times 2`$ table (and from pairwise/group checks involving it).
-- `make_map --known` treats the paper as one with only the tool's value for that item in `rates.csv` and `differences.csv`.
-- `make_map --reference` (PPI++) counts the paper among the unjudged papers for that item (recording the count in `judged_no_value`) and assumes missingness is at random (MAR) conditional on the stratum.
+- `methodtrace map --known` treats the paper as one with only the tool's value for that item in `rates.csv` and `differences.csv`.
+- `methodtrace map --reference` (PPI++) counts the paper among the unjudged papers for that item (recording the count in `judged_no_value`) and assumes missingness is at random (MAR) conditional on the stratum.
 - With `--eligible`, the item of a paper that is not eligible is not needed, and an eligible paper without a value is represented by the other eligible judged papers of its stratum (Section 3).
-- `make_map --dsl` sets `COL_labelled = 0` for that item and adjusts the item-specific selection probability `COL_sample_prob` accordingly (Section 3).
+- `methodtrace map --dsl` sets `COL_labelled = 0` for that item and adjusts the item-specific selection probability `COL_sample_prob` accordingly (Section 3).
 
 Throughout this document, $`z = \Phi^{-1}(0.975) \approx 1.959964`$ (`Z = 1.959963984540054`).
 
@@ -684,7 +684,7 @@ Two exact stratified permutation checks are computed by **convolving four indepe
 
 ## 7. Agreement between annotators (`annotation/agree.py`)
 
-Code: `annotation/agree.py` (`pair_row`, `all_row`, `kappa`, `alpha`, `specific`). For each item, over the papers for which at least two people said yes or no. The people are taken as given and the papers as a random sample, so an interval says how the numbers would vary with other papers, not with other people. A paper with `unclear` or `n/a` of either person is left out and counted.
+Code: `annotation/agree.py` (`pair_row`, `all_row`, `kappa`, `alpha`, `specific`). For each item, over the papers for which at least two people said yes or no. The people are taken as given and the papers as a random sample, so an interval says how the numbers would vary with other papers, not with other people. For two people, a paper with `unclear` or `n/a` of either is left out and counted (`unclear_or_na`). In the row `all`, of three or more people, only these answers are left out: the paper still counts in `papers` when two others said yes or no, and in `unclear_or_na` too, so `papers` and `unclear_or_na` can add up to more than `judged`.
 
 ### Two people
 With $`a`$ papers called yes by both, $`b`$ and $`c`$ by one only, $`d`$ no by both and $`n = a + b + c + d`$:
@@ -692,7 +692,7 @@ With $`a`$ papers called yes by both, $`b`$ and $`c`$ by one only, $`d`$ no by b
 - *Agreement*: $`(a + d)/n`$ with its Clopper-Pearson interval.
 - *Agreement on yes and on no* (Cicchetti and Feinstein, 1990): $`2a/(2a + b + c)`$ and $`2d/(2d + b + c)`$. With $`g = a/(a + b + c)`$ the first is $`2g/(1 + g)`$, which rises with $`g`$; its interval is the Clopper-Pearson interval of $`g`$ put into it.
 - *Cohen's kappa* (1960): $`\hat{\kappa} = 1 - (b + c)/(n\,\hat{q})`$ with $`\hat{q} = \hat{p}_1(1 - \hat{p}_2) + \hat{p}_2(1 - \hat{p}_1)`$, the share of papers on which they would differ by chance ($`\hat{p}_1 = (a+b)/n`$, $`\hat{p}_2 = (a+c)/n`$). There is none when both gave the same one answer to every paper ($`\hat{q} = 0`$).
-- *Its interval* is the large-sample one of Fleiss, Cohen and Everitt (1969), computed after $`1/2`$ is added to each of the four counts, and widened to $`\hat{\kappa}`$ if that lies outside. Without the $`1/2`$ it fails for rare items and near-perfect agreement: with $`b + c = 0`$ its width is 0. In a simulation over 3,100 settings (20 to 300 papers; 3% to 97% yes; two people with errors of 0.2% to 25% each) it held the true value in 95% of the samples in the median setting and in 90% in the lowest; the usual interval in 91% and 9%.
+- *Its interval* is the large-sample one of Fleiss, Cohen and Everitt (1969), computed after $`1/2`$ is added to each of the four counts, and widened to $`\hat{\kappa}`$ if that lies outside. It is centred on the value with these counts, as the Agresti-Coull interval is, so with few papers it is not symmetric around $`\hat{\kappa}`$. Without the $`1/2`$ it fails for rare items and near-perfect agreement: with $`b + c = 0`$ its width is 0. In a simulation over 3,100 settings (20 to 300 papers; 3% to 97% yes; two people with errors of 0.2% to 25% each) it held the true value in 95% of the samples in the median setting and in 90% in the lowest; the usual interval in 91% and 9%.
 
 ### Any number of people
 *Krippendorff's alpha* (2004) for two categories. Let $`m_u \ge 2`$ be the number of yes / no answers to paper $`u`$ and $`y_u`$ the yes among them. With the sums over the papers $`M = \sum m_u`$, $`Y = \sum y_u`$, $`N = M - Y`$ and $`D = \sum 2y_u(m_u - y_u)/(m_u - 1)`$:
@@ -702,7 +702,7 @@ With $`a`$ papers called yes by both, $`b`$ and $`c`$ by one only, $`d`$ no by b
 ```
 
 - Papers may have different numbers of answers, and those of different people. For two people $`\hat{\alpha}`$ is close to $`\hat{\kappa}`$; it differs when one says yes more often than the other, which kappa takes as part of chance and alpha as disagreement.
-- *Its interval* comes from the delta method for $`DM/(2YN)`$ with the papers as independent units, after two papers with as many answers as the paper with most are added: $`1/2`$ with yes only, $`1/2`$ with no only, $`1`$ with half of each. For two people these are the counts added for kappa. In a simulation over 3,300 settings (2, 3, 4 or 6 people; 20 to 300 papers; everybody judges all papers, each paper has two of the people, or answers are missing at random; some papers hard for all) it held the true value in 95% of the samples in the median setting and in 89.5% in the lowest.
+- *Its interval* comes from the delta method for $`DM/(2YN)`$ with the papers as independent units, after two papers with as many answers as the paper with most are added: $`1/2`$ with yes only, $`1/2`$ with no only, $`1`$ with half of each. For two people these are the counts added for kappa, and here too the interval is not symmetric around the estimate. When a few papers have many more answers than the others (a pilot by the whole team), the added papers weigh more and the lower end moves down: 40 papers judged by two people, 20 yes, 16 no and 4 on which they differ, give $`0.80`$ ($`0.56`$ to $`0.96`$); one more paper that ten people call yes gives $`0.82`$ ($`0.53`$ to $`0.97`$). In a simulation over 3,300 settings (2, 3, 4 or 6 people; 20 to 300 papers; everybody judges all papers, each paper has two of the people, or answers are missing at random; some papers hard for all) it held the true value in 95% of the samples in the median setting and in 89.5% in the lowest; such a pilot was not among them.
 - *Agreement* in the row `all` is that of all pairs of answers to the same paper, in all, on yes and on no. It has no interval: pairs of the same paper are not independent.
 
 ### Numbers

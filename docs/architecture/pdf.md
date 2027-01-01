@@ -452,8 +452,12 @@ unknown before the first heading that sets a part (see `section_part`):
   highest one with the same two ends (`SAME_END`, 2 points) are tried
   (`ruled_above`): here the rules are the evidence, so the letters may have
   the size of the running text, and on a page turned sideways the rules are
-  turned with the text. A caption, a line of another table or an empty gap
-  between two rules ends it. Before that, a table whose caption stands
+  turned with the text. Only lines over the width of the rules count, as the
+  running text of the other column may stand beside them. A caption, a line
+  of another table, one that goes on over the ends of the rules, one in
+  letters over `LARGER_LETTERS` (1.2) times those of the caption (a heading:
+  such rules part the sections of a page) or an empty gap between two rules
+  ends it. Before that, a table whose caption stands
   beside another one, in the next column of the page, gets the lines under
   it when the other one has them all (`lines_beside`: "Table 2" and "Table
   2. Continued"), unless a line lies in both columns. (When pdfium gives both
@@ -1152,7 +1156,7 @@ about as many papers better as worse).
   sentences `plain_letters`, for PDF and XML.
 - Raised numbers in table cells (pdf_lines `with_raised_numbers`, called by `table_cells` and for tagged tables): the same
   distances (`POWER_RAISE`, `SUP_HEIGHT`) after any digit or "%": "4^1", "12%^3", "2011^134", also where pdfium starts a
-  line at the raised number. Not after a 10, which `with_powers` has judged. The lines of the running text do not change.
+  line at the raised number (not when the line before runs in another direction). Not after a 10, which `with_powers` has judged. The lines of the running text do not change.
   The "^" has no size and does not count for the bottom and top of a piece (`Line.fragments`), so columns and rows are
   found as without it. (Setting the raised characters down to the line of the number was tried: tables whose cells are set in the
   middle of their rows came out worse.)

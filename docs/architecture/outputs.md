@@ -346,7 +346,9 @@ files. Formulas, reasons and simulations:
 - Ours, not part of the published methods: the small-sample term 2/n^2
   (`PSEUDO`; `_PAIR_PSEUDO` for pairs), and in `_cluster_interval` G / (G - 1),
   that term by effective clusters and the t quantile (`_t_quantile`, a series,
-  so that no package is needed). In `ppi_number` that term has the size of the
+  so that no package is needed). For a difference each group has its own G / (G - 1).
+  In `ppi_among` and `ppi_number` lambda is at most 1 when the tool's 0 / 1 value of
+  the divisor varies (`_among`). In `ppi_number` that term has the size of the
   differences of the judged numbers (`_square_difference`), never of the tool's
   unless the judged ones are all equal.
 - `--eligible` with "unclear" for the item: the known eligible papers are

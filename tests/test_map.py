@@ -1090,7 +1090,12 @@ check("ppi_cluster_difference: what a journal does in both groups cancels",
       _same[0] == 0 and close(_same[2], 2.2622 * 0.02 ** 0.5)
       and close(_same[1], -_same[2], 1e-9), _same)
 check("ppi_cluster_difference: other journals: the variances add",
-      close(_apart[2], 2.2622 * (20 / 19 * 20 * 0.0025 + 0.02) ** 0.5), _apart)
+      close(_apart[2], 2.2622 * (10 / 9 * 20 * 0.0025 + 0.02) ** 0.5), _apart)
+# 10 journals against 20 others of 2 papers, half of them with the item: errors of 1 / 20 and 1 / 40 a journal
+_twenty = ppi.ppi_cluster([([(k % 2, k % 2, 50 + k) for k in range(20) for _ in (0, 1)], [])])
+_uneven = ppi.ppi_cluster_difference(_g, _twenty)
+check("ppi_cluster_difference: each group has its own G / (G - 1)",
+      close(_uneven[2], 2.2622 * (10 / 9 * 10 * 0.0025 + 2 / 200 + 20 / 19 * 20 * 0.025 ** 2 + 2 / 800) ** 0.5), _uneven)
 check("ppi_cluster_difference: no interval when one group has few clusters",
       ppi.ppi_cluster_difference(_g, ppi.ppi_cluster([(_one_big, [(0, 0)] * 30)]))[1:]
       == (None, None))
@@ -1409,6 +1414,11 @@ check("among: strata count by their size, also in the share of eligible papers",
 _far = ppi_among([([(1, y, 1, y)] * 50, [(1, y)] * 900) for y in (0, 1)])
 check("among: the part for the strata's shares of the papers",
       close(_far["rate"], 0.5, 1e-12) and close(_far["var"], 1.5 / 100 ** 2 + 0.25 / 1900, 1e-12), _far)
+# the screening keeps 12 papers, all eligible and with the item, and leaves out 2 eligible ones without it: "both - R
+# eligible" is best predicted with lambda = 2.5, but the same lambda weights the share of eligible papers (0.6 kept)
+_narrow = ppi_among([([(1, 1, 1, 1)] * 12 + [(1, 0, 0, 0)] * 2 + [(0, None, 0, 0)] * 6, [(1, 1)] * 600 + [(0, 0)] * 400)])
+check("among: lambda is not above 1 when the screening left papers out",
+      _narrow["lam"] == 1 and close(_narrow["eligible"], 0.6 + 2 / 20, 1e-9) and close(_narrow["rate"], 0.6 / 0.7, 1e-9), _narrow)
 check("among: too few judged papers, too few eligible ones, or none with a yes / no: no rate",
       ppi_among([(_kept[:9], [])]) is None and ppi_among([(_left, [(0, 0)] * 270)]) is None
       and ppi_among([(_kept, []), ([(1, None, 0, 0)] * 2 + [(0, None, 0, 0)] * 20, [])]) is None)
@@ -1480,6 +1490,9 @@ _s = screening((150, 160, 2000), (0, 300, 8000))
 check("screening: none missed among those judged is not none missed",
       _s["missed"][0] == 0 and 90 < _s["missed"][2] < 100 and _s["found"][0] == _s["found"][2] == 1
       and 0.94 < _s["found"][1] < 0.96, _s)
+_s = screening((0, 20, 100), (5, 20, 100))["found"]
+check("screening: no eligible paper among those kept: the share found is 0, and so is the lower end",
+      _s[:2] == (0, 0) and 0.3 < _s[2] < 0.6, _s)
 check("screening: no eligible paper at all, and too few judged ones",
       screening((0, 20, 100), (0, 20, 100))["found"] is None and screening((9, 9, 100), (0, 20, 100)) is None)
 

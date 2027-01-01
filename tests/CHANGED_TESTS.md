@@ -350,6 +350,9 @@ A reason says one of these, and what it rests on:
   one with `kind: number`, whose number comes from an entry of `values`, and the one on eligibility, which a person decides
   (docs/rates.md). None of the bundled files has such an item yet. A number item now needs an entry with its id and
   `per_paper`; for all others the check asks what it asked before, and a new check has made-up items of each kind.
+- `test_map.py: ppi_cluster_difference: other journals: the variances add`: wrong test: for two groups of 10 other journals
+  each it expected 20 / 19, the G / (G - 1) of all 20. The variance of each group has 10 / 9, and for groups without a common
+  journal the variance of the difference is the sum of the two (docs/statistics.md, Cluster-Robust PPI++, Differences).
 - `test_pdf.py: cut_of`: same meaning; the helper also takes the font of the running text, which the new checks need. The checks
   that used it before do not give it.
 - `test_values.py: f'power of ten: {_text}'`: behaviour: in the case "9 × 10^400": a power too large for a number gives no row; before, it gave a row

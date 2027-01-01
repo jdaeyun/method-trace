@@ -10,7 +10,18 @@ versions.
 - Docs: [docs/statistics.md](docs/statistics.md) gives the reasons for choices that it had only stated (January 2027): why the estimate of
   PPI++ is not moved, why the term for pairs of items does not follow the estimated rates, how the term for clusters belongs
   together with the warning for rare values, and why some simulated settings are not counted. New there: the bootstrap, tried and left
-  out. No formula has changed.
+  out. This did not change a formula.
+- Corrected: with `--eligible` and `--numbers`, the weight of the tool (`lambda`) could be far above 1 when the tool found no number in
+  some papers, or a filter left papers out. This happened for very rare and nearly universal items, where it was small, and for
+  numbers that the tool had all near their mean: there the interval could be missing or far too wide, and the mean far off. The weight
+  is now at most 1 in these cases. Other results stay the same (January 2027; docs/statistics.md, `ppi_among`).
+- Changed: for the difference of two groups with `--cluster`, each group has its own factor G / (G - 1). With the same clusters in both
+  groups nothing changes; when no cluster is in both, the interval is wider, by at most 5% (January 2027).
+- Corrected: in `screening.csv`, the lower end of `found` is exactly 0 when no judged paper among those kept is eligible. It was
+  a little above, which the three decimals of the file did not show (January 2027).
+- Docs: [docs/statistics.md](docs/statistics.md) and [docs/rates.md](docs/rates.md) said wrongly when `screening.csv` has no values with
+  `--strata`: it is when the papers kept, or those left out, are in more than one stratum. Also more exact: which judged papers
+  count with `--eligible`, and the interval of the judged numbers alone with `--strata` (January 2027).
 - Corrected: in XML papers, a section on supplementary files inside the Introduction made the rest of the Introduction, and sections after it
   whose names say nothing, back matter (January 2027).
 - Corrected: `values.csv` had a row without a number for a power too large for one ("10^500"). There is no such row now (January 2027).

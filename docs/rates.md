@@ -375,7 +375,7 @@ it is eligible, and `--eligible` gives the rates among the eligible papers only.
 
 `rates_ppi.csv` and `differences_ppi.csv` are then about the eligible papers, wherever the filter put them.
 `judged_eligible` counts those judged, and `eligible_share` is their share of all papers. At least 10
-judged papers must be eligible, in each group too. `rates.csv` and `cooccurrence.csv` count what the tool
+judged papers must be eligible and have a yes or no for the item, in each group too. `rates.csv` and `cooccurrence.csv` count what the tool
 found in the papers the filter kept, without correction. There is no `cooccurrence_ppi.csv`.
 
 `screening.csv` says how good the filter was. For it alone, a reference with only the column on eligibility is enough:
@@ -393,8 +393,8 @@ precise: each eligible paper found among those left out stands for many.
 
 - Without a filter, judge a simple random sample of all papers and leave out `--strata`. The
   rates are still among the eligible papers, and there is no `screening.csv`.
-- With `--strata` by another column (a year), the rates are right too. `screening.csv` is then empty when a
-  stratum has both papers kept and papers left out.
+- With `--strata` by another column (a year), the rates are right too. `screening.csv` then has no values
+  when the papers kept, or those left out, are in more than one stratum.
 - The filter should not use the items you measure. If it keeps papers *because* they
   name their funding, it mostly finds eligible papers that do, and the judged ones among the rest have to
   carry the correction.

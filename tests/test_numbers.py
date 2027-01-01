@@ -205,6 +205,16 @@ _spoilt = ppi.ppi_number([([(x, x) for x in _near[:40]], _near[41:] + [1e6])])
 check("a number misread by far on an unjudged paper: about the judged papers' own mean and interval",
       abs(_spoilt["mean"] - _spoilt["sample_mean"]) < 0.1 and _spoilt["ci_high"] - _spoilt["ci_low"]
       < 1.15 * (_spoilt["sample_ci_high"] - _spoilt["sample_ci_low"]), (_clean, _spoilt))
+# a tool whose numbers all lie near 50: 50 and a tenth of the distance from it
+_wide_open = [(float(y), 50 + (y - 50) / 10) for y in range(0, 101, 5)]
+_squeezed = ppi.ppi_number([(_wide_open, [f for _, f in _wide_open] * 40)])
+check("numbers in a narrow band, one for every paper: lambda makes up for it", 9 < _squeezed["lam"] < 10.1, _squeezed)
+_gaps = ppi.ppi_number([(_wide_open + [(None, None)] * 5 + [(50.0, None)] * 2 + [(None, 50.0)] * 2,
+                         ([f for _, f in _wide_open] + [None] * 7) * 40)])
+check("... but it is not above 1 when the tool finds no number in some papers: it weights their share too",
+      _gaps["lam"] == 1 and 30 < _gaps["ci_low"] < 50 < _gaps["ci_high"] < 70, _gaps)
+# the tool finds a number in 21 of 28 unjudged papers, and in as many judged ones as have one (23 of 30)
+near("... so the share of papers with a number stays right", _gaps["share"], 21 / 28, 1e-9)
 near("a difference is that of the two means shown", ppi.ppi_number_difference(beyond, same)[0], beyond["mean"])
 few = ppi.ppi_number([([(float(k % 7), 1.0) for k in range(10)] + [(None, 1.0)] * 400, [1.0] * 50)])
 check("numbers in 10 of 410 judged papers: an interval", few["ci_low"] < few["mean"] < few["ci_high"], few)

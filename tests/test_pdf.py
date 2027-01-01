@@ -45,7 +45,7 @@ checks = []
 
 
 def check(name, ok, detail=""):
-    checks.append(ok)
+    checks.append(bool(ok))
     if not ok:
         print(f"NG {name} {detail}")
 
@@ -1595,8 +1595,12 @@ _rows = read(page(("A made-up title", 16), ("Doe J, Roe R", 10), _text, _abstrac
 _found = {r["part"] for r in _rows if "asked about its library" in r["sentence"]}
 check("an abstract without a heading is found by its letter size, wherever the page has it",
       _found == {"abstract"}, _rows)
+_rows = read(page(("A made-up title", 16), ("Doe J, Roe R", 10), _text, ("Most of the people who were asked said that they", 10), _abstract,
+                  ("came to read the news, and not for the books.", 10), _text),
+             page(("Methods", 12, "bold"), _text, ("Results", 12, "bold"), _text))
 check("... and the running text around it is joined",
-      not any(r["part"] == "abstract" and "with their children, " in r["sentence"] for r in _rows))
+      [r["sentence"] for r in _rows if "Most of the people" in r["sentence"] or "the news" in r["sentence"]]
+      == ["Most of the people who were asked said that they came to read the news, and not for the books."], _rows)
 
 _rows = read(page(("Introduction", 12, "bold"), _text,
                   (["Supported by the Made-up Library Fund.", "Disclosures: None declared."], 7), _text),
@@ -3336,7 +3340,7 @@ check("addresses at the foot of a column of the introduction have no part",
       _part_of(_rows, "Newtown") == ["unknown"] and _part_of(_rows, "University") == ["unknown"], _rows)
 check("... and the sentence that they interrupt is whole, after them",
       _part_of(_rows, _before + " " + _short) == ["introduction"] and _places[0][0] < _places[1][0], _rows)
-check("... no mark of them is left in the rows", all(set(r) == set(_rows[0]) for r in _rows), _rows[:1])
+check("... no mark of them is left in the rows", not [r for r in _rows if "address" in r], _rows[:1])
 _rows = _columns("Reading rooms and their keepers")
 check("... it does not go on with a line that starts with a capital letter, such as a title",
       [r["sentence"] for r in _rows if _before in r["sentence"]] == [_before] and _part_of(_rows, "Reading rooms") == ["introduction"], _rows)
@@ -3540,6 +3544,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # one on a page: pdfium may start a new line after a raised letter
     make_layout_pdf(_pdf, [[set_as(72, 700, pieces)] for _, pieces, _ in _lines])
     _got = read_pages_and_floats(_pdf)[0]
+    check("PDF: each of these lines has its page", len(_got) == len(_lines), len(_got))
     for (_name, _, _want), _page_text in zip(_lines, _got):
         check(f"PDF: {_name}", "".join(_page_text.split()) == _want.replace(" ", ""), _page_text)
     _sup = read_pages_and_floats(_pdf, {"superscripts": True})[0][0]
@@ -3671,7 +3676,7 @@ check("an appendix with a letter for a number ends the reference list",
 check("... and the headings after it stay in the appendices, whatever they are called",
       _parts.get("Results") == "back_matter", _parts)
 check("... with their text", {r["part"] for r in _rows if r["page"] == 2 and "People" in r["sentence"] and not r["is_heading"]}
-      <= {"methods", "back_matter"}, _rows[-3:])
+      == {"methods", "back_matter"}, _rows[-3:])
 _parts, _ = after_list(("Appendix C: Plan of the Rooms", 12, "bold"), _text)
 check("... so does one that is called an appendix", _parts.get("Appendix C: Plan of the Rooms") == "back_matter", _parts)
 for _name in ("Appendix A.", "Appendix. Plan of the rooms."):
@@ -3744,6 +3749,26 @@ _both = [(686 - 14 * n, (72, "Elm"), (300, "Gas lamp")) for n in range(20)]
 check("... a long pair of tables is cut to its last line", split_lines(_caps[0], *_both)[1:] == [["Elm", "Gas lamp"]] * 20, split_lines(_caps[0], *_both))
 check("... nor one after many lines on one side", len(split_lines(*_caps, *_one_side, (560, *_last))[-1]) == 1, split_lines(*_caps, *_one_side, (560, *_last)))
 check("... after a few it is", len(split_lines(*_caps, *_one_side[:5], (602, *_last))[-1]) == 2, split_lines(*_caps, *_one_side[:5], (602, *_last)))
+
+# the bookmarks of the PDF: a heading that the file has between two lines of a sentence
+def with_outline(*outline):
+    """Whether the made-up heading of a section is one, and the sentence around it."""
+    heading, lines = "The halls in the past", [text for text in BODY * 7]
+    first = [("A made-up title", 16), ("Methods", 12, "bold"), (lines[:7], 10), (heading, 10, "bold"), (lines[7:], 10)]
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "p.pdf", [page(*first), page(("Results", 12, "bold"), _text)], outline=outline)
+        rows = extract_sentences(Path(tmp) / "p.pdf")
+    return [(r["is_heading"], r["sentence"] == heading) for r in rows if heading in r["sentence"]]
+
+
+_got = [with_outline(*marks) for marks in ([], [("The halls in the past", 0)], [("The halls in the past", 1)], [("The halls in the past", None)])]
+check("a heading between two lines of a sentence is found by the bookmarks of the PDF, on the page they name",
+      _got == [[(False, False)], [(True, True)], [(False, False)], [(True, True)]], _got)
+
+# letters set one by one with the space between them (TJ): a small move is none, a large one is a space
+_rows = read([("raw", "BT /F1 10 Tf 1 0 0 1 72 700 Tm [(The) -278 (to) 20 (wn) -278 (rea) 15 (ds)] TJ ET"),
+              ("raw", "BT /F1 10 Tf 1 0 0 1 72 660 Tm [(W) 80 (a) 20 (ter) -2000 (Books)] TJ ET")])
+check("words of pieces that are moved a little", [r["sentence"] for r in _rows] == ["The town reads", "Water Books"], _rows)
 
 # the first line of a paper (its first page is a picture) has no line before it: not the last one of the paper
 _ask = ("Why do people read at home?", 11, "bold")

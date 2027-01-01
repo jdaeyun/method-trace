@@ -7,7 +7,8 @@ A test says what the tool should do. When a test fails, the code is
 fixed, not the test (docs/architecture/development.md, "Changing a
 test"). This script finds every statement of the tests and every case of
 cases.yaml that is in BASE and is gone or different now: an expected
-value, an input, a condition, a whole check. The scripts that measure
+value, an input, a condition, a whole check. The browser tests (.js) are
+read too, by their statements (js_statements). The scripts that measure
 the tool (MEASURES) are read in the same way: a new definition of a
 measure moves its numbers as well as a better tool does. New tests,
 moved ones, comments, docstrings, names of imports and layout do not
@@ -40,8 +41,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 REASONS = "tests/CHANGED_TESTS.md"
-MEASURES = ("evaluation/structure_vs_xml.py", "evaluation/tables_vs_xml.py",
-            "evaluation/pdf_vs_xml.py", "annotation/compare.py")
+# where the scripts that measure the tool are: all of evaluation/, and the accuracy against the judgements
+MEASURES = ("evaluation", "annotation/compare.py")
 # not a reason
 EMPTY = re.compile(r"^\W*(reason|todo|tbd|fix(ed)? tests?|update[ds]? tests?|\W*)\W*$", re.I)
 
@@ -229,7 +230,100 @@ def cases(source):
              " ".join(c["s"]) if isinstance(c, dict) and "s" in c else str(c)[:80]) for c in data]
 
 
+JS_TOKEN = re.compile(r"""(?P<gap>\s+|//[^\n]*|/\*.*?\*/)|(?P<text>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')
+    |(?P<word>[\w$]+)|(?P<sign>=>|[=!]==?|[-+*/%]=|&&|\|\||.)""", re.S | re.X)
+JS_REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/\w*")
+JS_OPEN, JS_CLOSE = {"(", "[", "{"}, {")", "]", "}"}
+
+
+def template_end(source, at):
+    """Where the template string that starts at this place ends, over each
+    ${...} with the strings in it."""
+    at, depth = at + 1, 0
+    while depth or source[at] != "`":
+        if source[at] == "\\":
+            at += 1
+        elif not depth:
+            if source.startswith("${", at):
+                depth, at = 1, at + 1
+        elif source[at] == "`":
+            at = template_end(source, at)
+        elif source[at] in "\"'":
+            at = JS_TOKEN.match(source, at).end() - 1
+        else:
+            depth += {"{": 1, "}": -1}.get(source[at], 0)
+        at += 1
+    return at
+
+
+def js_tokens(source):
+    """The tokens of a JavaScript file, without comments and spaces. A
+    string, a regular expression and a template string are one token."""
+    out, at = [], 0
+    while at < len(source):
+        if source[at] == "`":
+            end = template_end(source, at)
+            out.append(source[at:end + 1])
+            at = end + 1
+            continue
+        # a "/" after a value divides; else it starts a regular expression
+        if source[at] == "/" and source[at:at + 2] not in ("//", "/*") and not (
+                out and (re.fullmatch(r"[\w$]+|[)\]}]", out[-1]) or out[-1][0] in "\"'`")
+                and out[-1] not in ("return", "typeof", "case")):
+            m = JS_REGEX.match(source, at)
+        else:
+            m = JS_TOKEN.match(source, at)
+        if m.lastgroup != "gap":
+            out.append(m.group())
+        at = m.end()
+    return out
+
+
+def js_checks(source):
+    """[(name, condition)] of the check(...) calls of a JavaScript file, each
+    a list of tokens."""
+    tokens, out = js_tokens(source), []
+    for k in range(len(tokens) - 1):
+        if tokens[k] != "check" or tokens[k + 1] != "(" or k and tokens[k - 1] == ".":     # page.check("#box")
+            continue
+        parts, depth = [[]], 0
+        for t in tokens[k + 2:]:
+            if t in JS_CLOSE and not depth:
+                break
+            depth += (t in JS_OPEN) - (t in JS_CLOSE)
+            if t == "," and not depth:
+                parts.append([])
+            else:
+                parts[-1].append(t)
+        out.append((parts + [[]])[:2])
+    return out
+
+
+def js_statements(source):
+    """[(text, label)] of the statements of a JavaScript file: what stands
+    between ";", "{" and "}" outside of round and square brackets, so that a
+    check with all it holds is one. Labels as for statements()."""
+    found, now, depth = [], [], 0
+    for t in js_tokens(source) + [";"]:
+        depth += (t in ("(", "[")) - (t in (")", "]"))
+        if depth or t not in (";", "{", "}"):
+            now.append(t)
+        elif now:
+            found.append(" ".join(now))
+            now = []
+    label, out = "the end of the file", []
+    for text in reversed(found):
+        m = re.match(r"(?:await )?check \( (.*)", text, re.S)
+        if m:
+            name = js_checks(text)[0][0]
+            label = name[0][1:-1] if len(name) == 1 and name[0][0] in "\"'`" else " ".join(name)
+        out.append((text, label))
+    return out[::-1]
+
+
 def read(path, source):
+    if path.endswith(".js"):
+        return js_statements(source)
     return cases(source) if path.endswith(".yaml") else statements(source)
 
 
@@ -251,7 +345,22 @@ def changed(path, old, new):
         if not added:        # renamed: the new statement most like it
             added = difflib.get_close_matches(texts[-1], [t for t, _ in extra], n=1, cutoff=0.5)
         out[label] = (texts, added)
-    if not new or path.endswith(".yaml"):
+    if new and path.endswith(".js"):
+        # the steps of a browser test follow each other: one at another place is a change too
+        both = [[], []]
+        for side, here, there in ((0, before, after), (1, after, before)):
+            pairs = Counter(t for t, _ in there)
+            for text, label in here:
+                if pairs[text] > 0:
+                    pairs[text] -= 1
+                    both[side].append((text, label))
+        steps = difflib.SequenceMatcher(None, *([t for t, _ in side] for side in both), autojunk=False)
+        for kind, a, b, _, _ in steps.get_opcodes():
+            for text, label in both[0][a:b] if kind != "equal" else ():
+                texts, added = out.setdefault(label, ([], []))
+                texts.append(text)
+                added.append(text + "    (at another place)")
+    if not new or not path.endswith(".py"):
         return out
     # checks with the same text and another input
     gone = Counter(t for texts, _ in out.values() for t in texts)
@@ -279,9 +388,10 @@ def changed(path, old, new):
 
 def reasons(old, new):
     """{label: reason} of the lines added to CHANGED_TESTS.md."""
-    known, out = Counter((old or "").splitlines()), {}
-    entries = re.split(r"(?m)^(?=[-#])", new or "")
-    was = Counter(re.split(r"(?m)^(?=[-#])", old or "")) if known else Counter()
+    def split(text):        # without the empty line before a heading, which a release puts between them
+        return [entry.strip() for entry in re.split(r"(?m)^(?=[-#])", text)]
+    out, entries = {}, split(new or "")
+    was = Counter(split(old or ""))
     for entry in entries:
         m = re.match(r"- `(.+?)`:(.*)", entry, re.S)
         if was[entry] > 0:
@@ -305,7 +415,7 @@ def main():
         return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
                               encoding="utf-8", check=True).stdout
     paths = [p for p in git("ls-tree", "-r", "--name-only", base, "--", "tests", *MEASURES).splitlines()
-             if p in MEASURES or re.fullmatch(r"tests/(\w+\.py|\w+\.yaml)", p)]
+             if re.fullmatch(r"tests/\w+\.(py|yaml|js)|(evaluation|annotation)/.*\.py", p)]
     has_list = git("ls-tree", "--name-only", base, "--", REASONS).strip()
     given = reasons(git("show", f"{base}:{REASONS}") if has_list else "",
                     (ROOT / REASONS).read_text(encoding="utf-8") if (ROOT / REASONS).exists() else "")

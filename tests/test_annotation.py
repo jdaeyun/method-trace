@@ -14,7 +14,7 @@ checks = []
 
 
 def check(name, ok, detail=""):
-    checks.append(ok)
+    checks.append(bool(ok))
     if not ok:
         print(f"NG {name} {detail}")
 
@@ -262,7 +262,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ref = {r["paper_id"]: r for r in csv.DictReader(f)}
     check("reference table: one row per paper, reference values as 1 / 0 / empty",
           sorted(ref) == ["paper-a", "paper-b"]
-          and ref["paper-a"]["guideline_entreq"] in ("1", "0")
+          and ref["paper-a"]["guideline_entreq"] == "1"
           and ref["paper-b"]["guideline_entreq"] == ""
           and all(v in ("0", "1", "") for r in ref.values() for k, v in r.items()
                   if k != "paper_id"), ref)

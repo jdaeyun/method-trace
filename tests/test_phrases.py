@@ -15,7 +15,7 @@ checks = []
 
 def check(name, ok, detail=""):
     ok = bool(ok)
-    checks.append(ok)
+    checks.append(bool(ok))
     print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
 
 
@@ -163,11 +163,11 @@ except PhraseError as e:
 import time as _time  # noqa: E402
 for ph in ("higher order ... theme", "higher ...9 theme"):
     pattern = re.compile(to_regex(ph), re.I)
-    started = _time.time()
+    started = _time.perf_counter()
     for text in ("higher order " + "-" * 400 + " x", "higher order " + "a-" * 400 + " x"):
         pattern.search(text)
-    check(f"{ph}: a run of hyphens is searched quickly", _time.time() - started < 1,
-          _time.time() - started)
+    check(f"{ph}: a run of hyphens is searched quickly", _time.perf_counter() - started < 1,
+          _time.perf_counter() - started)
 pattern = re.compile(to_regex("higher order ...1 theme"), re.I)
 check("a skipped word holds no hyphen: well-known is two words",
       pattern.search("higher order known theme")

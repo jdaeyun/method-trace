@@ -96,8 +96,8 @@ async function look(browser) {
   await page.click("#pdf-in");
   check("the page can be made larger", Math.abs(await wide() / before - 1.25) < 0.01, [before, await wide()]);
   await page.click("#pdf-back");
-  await page.waitForFunction(() => document.getElementById("pdf-page").textContent === "1 / 2");
-  check("the page before", true);
+  await page.waitForFunction(() => document.getElementById("pdf-page").textContent !== "2 / 2");
+  check("the page before", (await page.textContent("#pdf-page")) === "1 / 2", await page.textContent("#pdf-page"));
   check("the bar at the top stays in view", await page.$eval("header", (e) => e.getBoundingClientRect().top) === 0);
 
   await pick("three");
@@ -212,7 +212,7 @@ async function look(browser) {
   await alone.setInputFiles("#file", at("review.json"));
   await alone.click('aside li button:has-text("one")');
   await chooseFolder(alone, at("papers"));
-  if (await alone.isHidden("#pdf")) await alone.click(".paperinfo .toPdf");
+  check("viewer/index.html with a JSON file: the folder alone opens the PDF of the paper shown", await alone.isVisible("#pdf"));
   check("viewer/index.html with a JSON file shows PDFs too", /one\.pdf: the file the tool read/.test(await settled(alone)), await status(alone));
 
   check("nothing was asked for on the network", sent.length === 0, sent);

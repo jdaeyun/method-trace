@@ -1,6 +1,8 @@
 """Checks for website/build.py: the texts of docs/ as web pages. They need
 website/requirements.txt, and the build needs Node and KaTeX; without them
-they are skipped (GitHub Actions has a job with both)."""
+they are skipped, but not with REQUIRE_WEBSITE=1 (GitHub Actions has a job
+with both)."""
+import os
 import re
 import sys
 import tempfile
@@ -8,9 +10,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "website"))
+REQUIRED = os.environ.get("REQUIRE_WEBSITE") == "1"
 try:
     import markdown_it  # noqa: F401
 except ImportError:
+    if REQUIRED:
+        raise
     print("skip: markdown-it-py is not installed (website/requirements.txt)")
     print("0/0 passed")
     sys.exit(0)
@@ -108,6 +113,8 @@ check("... and none where there is none", "img-src" not in plain and "og:image" 
 try:
     build.katex()
 except build.BuildError as e:
+    if REQUIRED:
+        raise
     print(f"skip: the whole site ({e})")
 else:
     with tempfile.TemporaryDirectory() as tmp:

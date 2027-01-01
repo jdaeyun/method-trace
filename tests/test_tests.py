@@ -1,5 +1,5 @@
-"""Tests about the tests: a check accepts one result only, and
-compare_tests.py finds what a change does to the tests."""
+"""Tests about the tests: a check accepts one result only, also in the
+browser tests, and compare_tests.py finds what a change does to the tests."""
 import ast
 import contextlib
 import io
@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import MappingProxyType
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -28,13 +29,32 @@ def either(node):
     return isinstance(node, ast.UnaryOp) and either(node.operand)
 
 
+def both(node):
+    """Whether a condition needs one thing and another (A and B): a failure
+    that needs two faults accepts one of them."""
+    if isinstance(node, ast.BoolOp):
+        return isinstance(node.op, ast.And) or any(both(v) for v in node.values)
+    return isinstance(node, ast.UnaryOp) and either(node.operand)
+
+
+def counts_failure(node):
+    """Whether a statement is "failed += 1"."""
+    return isinstance(node, ast.AugAssign) and getattr(node.target, "id", "") == "failed"
+
+
 def weak(source):
     """Checks that cannot fail, or that accept two results: [(line, why)].
     check(name, True) is right in an except block (the error is what is
-    expected), when check(name, False) ends the try block."""
+    expected), when check(name, False) ends the try block. Where there is no
+    check(): "if WRONG: failed += 1"."""
     tree, out = ast.parse(source), []
     expected = {id(n) for h in ast.walk(tree) if isinstance(h, ast.ExceptHandler) for n in ast.walk(h)}
     for node in ast.walk(tree):
+        if isinstance(node, ast.If) and any(map(counts_failure, node.body)):
+            if both(node.test):
+                out.append((node.lineno, "accepts one thing or another"))
+            if isinstance(node.test, ast.Constant) and not node.test.value:
+                out.append((node.lineno, "cannot fail"))
         if not (isinstance(node, ast.Call) and getattr(node.func, "id", "") == "check"
                 and len(node.args) > 1):
             continue
@@ -46,9 +66,35 @@ def weak(source):
     return out
 
 
+def weak_js(source):
+    """The same for a JavaScript file: [(name of the check, why)]."""
+    out = []
+    for name, ok in ct.js_checks(source):
+        depth = 0
+        for token in ok:
+            depth += (token in ct.JS_OPEN) - (token in ct.JS_CLOSE)
+            if token == "||" and not depth:
+                out.append((" ".join(name), "accepts one thing or another"))
+                break
+        if "".join(ok) in ("true", "!0", "!false", "1", ""):
+            out.append((" ".join(name), "cannot fail"))
+    return out
+
+
 check("weak checks are found", weak('check("a", x == 1 or x == 2)\ncheck("b", True)\ncheck("c", x == 1)\n'
                                     'try:\n    f()\n    check("d", False)\nexcept ValueError:\n    check("d", True)\n')
       == [(1, "accepts one thing or another"), (2, "cannot fail")])
+check("... also where failures are counted without check()", weak(
+    "if got != want:\n    failed += 1\nif a != 1 and b != 1:\n    failed += 1\nif not (a == 1 or a == 2):\n    failed += 1\n"
+    "if a != 1 or b != 1:\n    failed += 1\nif False:\n    failed += 1\nif a and b:\n    x = 1\n")
+      == [(3, "accepts one thing or another"), (5, "accepts one thing or another"), (9, "cannot fail")])
+check("... and in the browser tests", weak_js(
+    'check("a", x === 1 || x === 2);\ncheck("b", true);\ncheck("c", /a||b/.test(x) && (await f(1, 2) || "||") === "a,b", x);\n'
+    '// check("d", true)\nawait page.check("#box"); check("e, f", true, x); const s = `check("g", true)`;\n')
+      == [('"a"', "accepts one thing or another"), ('"b"', "cannot fail"), ('"e, f"', "cannot fail")])
+for path in sorted(HERE.glob("*.js")):
+    found = weak_js(path.read_text(encoding="utf-8"))
+    check(f"{path.name}: every check can fail and accepts one result", not found, found)
 for path in sorted(HERE.glob("test_*.py")):
     source = path.read_text(encoding="utf-8")
     found = weak(source)
@@ -91,6 +137,36 @@ check("a file taken out", names("") == ["a cat", "a dog", "each", "large", "smal
 check("a case of cases.yaml", names('- {s: ["One."], items: []}\n- {s: ["Two."], items: []}\n',
                                     '- {s: ["One."], items: [X]}\n- {s: ["Two."], items: []}\n',
                                     "tests/cases.yaml") == ["One."])
+
+# a browser test: a check is one statement, with all it holds
+SCRIPT = """"use strict";
+const made = (n) => `row ${n ? `no. ${n}` : "}`"} {`;      // a "quoted" { word
+async function look(page) {
+  await page.click("#next");
+  check("the next row", /^row; "2"/.test(await page.textContent("#name")), [1, 2]);
+  for (const x of rows) { total += x / 2; count /= 2; }
+  check(`all ${rows.length}`, total === 6);
+}
+"""
+
+
+def script(old, new):
+    assert SCRIPT.count(old) == 1, old
+    return names(SCRIPT.replace(old, new), SCRIPT, "tests/x.js")
+
+
+check("the statements of a browser test", [t for t, _ in ct.js_statements(SCRIPT)] == [
+    '"use strict"', 'const made = ( n ) => `row ${n ? `no. ${n}` : "}`"} {`', "async function look ( page )",
+    'await page . click ( "#next" )', 'check ( "the next row" , /^row; "2"/ . test ( await page . textContent ( "#name" ) ) , [ 1 , 2 ] )',
+    "for ( const x of rows )", "total += x / 2", "count /= 2", "check ( `all ${rows.length}` , total === 6 )"], ct.js_statements(SCRIPT))
+check("a browser test: another layout and comment", script('// a "quoted" { word\n', "\n\n  /* check(1); */") == [])
+check("... a new check", script('  for (const x', '  check("new", 1 === 1);\n  for (const x') == [])
+check("... another expected value", [script('"2"/', '"3"/'), script("=== 6", ">= 6")] == [["the next row"], ["`all ${rows.length}`"[1:-1]]],
+      [script('"2"/', '"3"/'), script("=== 6", ">= 6")])
+check("... a step before it taken out", script('  await page.click("#next");\n', "") == ["the next row"])
+check("... a step put after it", names(SCRIPT.replace('  await page.click("#next");\n', "").replace("  check(`all", '  await page.click("#next");\n  check(`all'),
+                                         SCRIPT, "tests/x.js") == ["the next row"])
+check("... a check taken out", script("  check(`all ${rows.length}`, total === 6);\n", "") == ["all ${rows.length}"])
 
 # the same check with another input, although every old statement is still there
 SHARED = '''rows = [1, 2]
@@ -172,9 +248,10 @@ check("what is no reason", [bool(ct.EMPTY.match(t)) for t in
       == [True] * 5 + [False])
 
 
-def run(reason):
+def run(reason, others=MappingProxyType({})):
     """main() in a repository whose last commit has OLD, with a changed
-    test and this line in the list: (exit status, what it printed)."""
+    test and this line in the list: (exit status, what it printed).
+    others: {path: text} of files of the last commit that are gone now."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "tests").mkdir()
@@ -184,9 +261,14 @@ def run(reason):
                             "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
         git("init", "-q")
         (root / "tests" / "test_x.py").write_text(OLD, encoding="utf-8")
+        for place, text in others.items():
+            (root / place).parent.mkdir(parents=True, exist_ok=True)
+            (root / place).write_text(text, encoding="utf-8")
         git("add", ".")
         git("commit", "-q", "-m", "old")
         (root / "tests" / "test_x.py").write_text(OLD.replace("[1, 2]", "[1]"), encoding="utf-8")
+        for place in others:
+            (root / place).unlink()
         (root / "tests" / "CHANGED_TESTS.md").write_text("# List\n\n" + reason, encoding="utf-8")
         summary = root / "summary.md"
         kept = ct.ROOT, sys.argv, os.environ.get("GITHUB_STEP_SUMMARY")
@@ -212,6 +294,12 @@ code, out, summary = run("- `test_x.py: small`: f gives the first only, as the m
 check("... with a reason passes, and the summary shows the old and the new test",
       code == 0 and "as the manual says" in summary and "- check('small', f(size) == [1, 2])" in summary
       and "+ check('small', f(size) == [1])" in summary, (code, out))
+
+_others = {p: "size = 1\n" for p in ("evaluation/one.py", "evaluation/arxiv/two.py", "annotation/compare.py", "annotation/other.py", "src/three.py")}
+code, out, _ = run("- `test_x.py: small`: f gives the first only, as the manual says\n", {**_others, "tests/four.js": 'check("five", x === 1);\n'})
+check("... browser tests and every script that measures the tool are looked at, other code is not",
+      code == 1 and [line for line in out.splitlines() if line.endswith("`: ")]
+      == [f"- `{n}`: " for n in ("compare.py: how the cases are judged", "two.py: how the cases are judged", "one.py: how the cases are judged", "four.js: five")], out)
 
 # two checks with the same text, of which one gets another input: the unchanged
 # one keeps its pair wherever it stands, and the statement named is the one that changed

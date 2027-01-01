@@ -30,7 +30,7 @@ def raises(f):
 
 def check(name, ok, detail=""):
     ok = bool(ok)
-    checks.append(ok)
+    checks.append(bool(ok))
     print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
 
 
@@ -114,7 +114,19 @@ with tempfile.TemporaryDirectory() as tmp:
         check("pdf_doc: text_quality and the layout give the same from a PdfDoc",
               text_quality(doc) == text_quality(good)
               and read_pages_and_floats(doc)[0] == read_pages_and_floats(good)[0])
-        check("pdf_doc: outline_titles of a PdfDoc", outline_titles(doc) == outline_titles(good))
+    marked = Path(tmp) / "bookmarks.pdf"
+    make_layout_pdf(marked, [[("text", 72, 700, 10, f"Page {k}")] for k in (1, 2, 3)],
+                    outline=[("2.1 Study (design)", 1), ("Results", 2), ("Results", 0), ("Extra", None), ("No", 0)])
+    titles = {"21studydesign": {2}, "studydesign": {2}, "results": {1, 3}, "extra": set()}
+    with PdfDoc(marked) as doc:
+        check("pdf_doc: outline_titles of a PdfDoc: the bookmarks and their pages; not a title of two letters",
+              (outline_titles(doc), outline_titles(marked), outline_titles(good)) == (titles, titles, {}), outline_titles(doc))
+    make_layout_pdf(Path(tmp) / "actions.pdf", [
+        [("text", 72, 700, 10, "See [3] and the web page."), ("link", 90, 695, 104, 712, {"page": 1, "x": 70, "y": 650}),
+         ("link", 130, 695, 170, 712, {"uri": "https://example.org/a"})], [("text", 72, 700, 10, "3. A book.")]])
+    links, _ = read_links(Path(tmp) / "actions.pdf")
+    check("read_links: a link with an action that goes to a point is one, a link to the web is not",
+          [(ln["text"], ln["name"], ln["dest_page"], ln["dest_x"], ln["dest_y"]) for ln in links] == [("[3]", "", 2, 70, 650)], links)
     with opened(good) as doc:
         pass
     check("pdf_doc: opened(path) closes the document it opened",

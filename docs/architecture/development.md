@@ -231,12 +231,14 @@ where the code happens to land.
   the right value was found without the tool). Loosening a condition,
   taking a case out, and changing an input count as changes.
 - **A check accepts one result** (no "A or B") and can fail; nothing
-  stands after a test file's exit. `tests/test_tests.py` checks this.
-- **A measure is a goal too**: when `structure_vs_xml.py`,
-  `tables_vs_xml.py`, `pdf_vs_xml.py` or `compare.py` counts in another
+  stands after a test file's exit. `tests/test_tests.py` checks this,
+  in the browser tests (`.js`) too.
+- **A measure is a goal too**: when a script in `evaluation/` or
+  `annotation/compare.py` counts in another
   way, the numbers before and after are both measured in the new way,
   and the report says how much of the change comes from the measure.
-- Every changed test goes in `tests/CHANGED_TESTS.md` with its reason.
+- Every changed test goes in `tests/CHANGED_TESTS.md`, under
+  "Unreleased", with its reason.
   `tests/compare_tests.py BASE` lists them, also a check whose text is
   the same but whose input now comes from another statement; the job
   `changed-tests` fails a pull request that lacks one, and shows the old

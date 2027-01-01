@@ -102,7 +102,7 @@ only, as does the month of a change. A new module goes in the module table of
   comments keeps its version.
 - A release: set the new version in `src/version.py` and in
   `CITATION.cff` (`version`, `date-released`; tests/test_consistency.py
-  checks they match), move "Unreleased" in CHANGELOG.md to the version,
+  checks they match), move "Unreleased" in CHANGELOG.md and in tests/CHANGED_TESTS.md to the version,
   merge, then make a GitHub release with tag vX.Y.Z. Zenodo archives
   each release and gives it a DOI (the concept DOI covers all
   versions); add the DOI to CITATION.cff and the README once known.

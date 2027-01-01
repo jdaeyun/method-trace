@@ -4,7 +4,7 @@ A test says what the tool should do. When one fails, the code is fixed,
 not the test. This list has every test, test case and measure
 (`evaluation/`, `annotation/compare.py`) that was changed or taken out
 after it was written, with the reason. `python tests/compare_tests.py
-origin/main` finds them and prints the lines to add; a pull request
+origin/main` finds them and prints the lines to add under "Unreleased"; a pull request
 fails without them. The rules are in
 [development.md](../docs/architecture/development.md#changing-a-test).
 
@@ -18,10 +18,171 @@ A reason says one of these, and what it rests on:
 - **same meaning**: renamed, moved into a helper, stricter.
 
 ## Unreleased
+
+- `test_map.py: ppi_cluster_difference: other journals: the variances add`: wrong test: for two groups of 10 other journals
+  each it expected 20 / 19, the G / (G - 1) of all 20. The variance of each group has 10 / 9, and for groups without a common
+  journal the variance of the difference is the sum of the two (docs/statistics.md, Cluster-Robust PPI++, Differences).
+- `test_values.py: f'power of ten: {_text}'`: behaviour: in the case "9 × 10^400": a power too large for a number gives no row; before, it gave a row
+  without a number (CHANGELOG.md).
+- `annotate_browser.js: the page lists the papers and the items`: same meaning: `savedBy` takes the words "Saved in" away after each wait and waits until nothing is on its way, so that a wait cannot end with the words of the save before it.
+- `annotate_browser.js: number: one is taken over with its number`: same meaning: `savedBy` takes the words "Saved in" away after each wait and waits until nothing is on its way, so that a wait cannot end with the words of the save before it.
+- `annotate_browser.js: settle: only papers and items with something to settle are shown`: same meaning: `savedBy` takes the words "Saved in" away after each wait and waits until nothing is on its way, so that a wait cannot end with the words of the save before it. The first two papers have changed places (see "settle: all done").
+- `annotate_browser.js: number: the server saves it too`: same meaning: `savedBy` takes the words "Saved in" away after each wait and waits until nothing is on its way, so that a wait cannot end with the words of the save before it. The loop that read the file again and again is not needed any more.
+- `annotate_browser.js: settle: all done, it opens at the first paper that had something`: wrong test: the test itself had gone to that paper before it looked; it now looks right after the page is loaded anew. And the paper was the first of all, so a page that always opens at the first would have passed: one without anything to settle now stands before it.
+- `annotate_browser.js: settle: keys change nothing in a paper that is settled`: same meaning: the first two papers have changed places (see the line above).
+- `cases.yaml: Coding was done on paper rather than in NVivo.`: same meaning: stricter: names the items that are negated; until now the case did not look at the negation. By the words: what stands after "not", "no" or "rather than" in its clause is negated.
+- `cases.yaml: No studies were excluded on the basis of quality.`: same meaning: stricter: names the items that are negated; until now the case did not look at the negation. By the words: what stands after "not", "no" or "rather than" in its clause is negated; that nothing was excluded is itself stated.
+- `cases.yaml: We chose thematic synthesis rather than meta-ethnography or critical interpretive synthesis.`: same meaning: stricter: names the items that are negated; until now the case did not look at the negation. By the words: what stands after "not", "no" or "rather than" in its clause is negated, both of them.
+- `cases.yaml: Studies were not excluded or weighted on the basis of the quality of reporting assessment.`: same meaning: stricter: names the items that are negated; until now the case did not look at the negation. By the words: what stands after "not", "no" or "rather than" in its clause is negated; that nothing was excluded is itself stated.
+- `cases.yaml: No studies were excluded as a result of the quality assessment.`: same meaning: stricter: names the items that are negated; until now the case did not look at the negation. By the words: what stands after "not", "no" or "rather than" in its clause is negated; that nothing was excluded is itself stated.
+- `cases.yaml: No papers were excluded based on quality, but lower quality studies were given less weight in the discussion.`: same meaning: stricter: names the items that are negated; until now the case did not look at the negation. By the words: what stands after "not", "no" or "rather than" in its clause is negated; not the sensitivity analysis after "but".
+- `cases.yaml: Where they could not reach consensus, a third author was consulted.`: same meaning: stricter: names the items that are negated; until now the case did not look at the negation. By the words: what stands after "not", "no" or "rather than" in its clause is negated; not the third person, in the main clause.
+- `choose_folder.js: the end of the file`: same meaning: waits as before; an error of `setInputFiles` that comes after the page has the folder is no longer thrown from nowhere.
+- `compare_tests.py: text_of`: behaviour: all of `evaluation/` and the browser tests are looked at, not three scripts and the Python tests alone (docs/architecture/development.md).
+- `compare_tests.py: main`: behaviour: all of `evaluation/` and the browser tests are looked at, not three scripts and the Python tests alone (docs/architecture/development.md).
+- `compare_tests.py: changed`: behaviour: a browser test is compared by its statements and their order; Python files as before.
+- `compare_tests.py: reasons`: same meaning: an empty line after an entry, as before the heading of a release, does not make it a new one.
+- `make_pdf.py: make_pdf`: wrong test: the font F2, which no test used, pointed to the text of the first page.
+- `make_pdf.py: make_layout_pdf`: same meaning: draws what it drew before; new are bookmarks, filled rectangles, links with an action, and groups of rows and spans in tables.
+- `make_pdf.py: _structure`: same meaning: the tables are written by `_group`, which also writes groups of rows.
+- `test_about.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_annotation.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_batch.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_boxes.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_citations.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_cli.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_corpus.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_equations.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_examples.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_export.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_letter_marks.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_map.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_numbers.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_parse.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_pdf.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_pdf_links.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_pdf_quality.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_pdf_signs.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_phrases.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_places.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_profile_options.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_rulebook.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_study_outputs.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_supplements.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_table_errors.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_tte_pipeline.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_xml.py: check`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_consistency.py: numbers`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_consistency.py: headings`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_consistency.py: how the cases are judged`: same meaning: `bool(ok)`, so that a check that gets no True or False is counted too, and does not stop the count at the end.
+- `test_agree.py: the 95% intervals of kappa and alpha hold the true value in about 95% of 600 samples`: same meaning: the same samples, condition and true values; the values and widths found are kept for the new check after it.
+- `test_annotation.py: reference table: one row per paper, reference values as 1 / 0 / empty`: wrong test: accepted 1 or 0; the person wrote "Yes ", so it is 1.
+- `test_batch.py: folder: papers only, sorted, no subfolders`: wrong test: the paper without Methods did not name NVivo at all, so that "NVivo in the introduction is not counted" could not fail; its introduction names it now.
+- `test_cerqual_profile.py: how the cases are judged`: same meaning: stricter: rows are also taken through `keep_parts`, as in a run, so that the parts the profile reads are tested too; the sentences and wanted rows from before are unchanged.
+- `test_transparency_profile.py: how the cases are judged`: same meaning: stricter: rows are also taken through `keep_parts`, as in a run, so that the parts the profile reads are tested too; the sentences and wanted rows from before are unchanged.
+- `test_tte_profile.py: how the cases are judged`: same meaning: stricter: rows are also taken through `keep_parts`, as in a run, so that the parts the profile reads are tested too; the sentences and wanted rows from before are unchanged.
+- `test_matcher.py: how the cases are judged`: same meaning: stricter: a case that does not say what is negated means that nothing is.
+- `test_evaluation.py: sets file: supplements folder read relative to its folder`: same meaning: a second set, the same papers and judgements without the supplements.
+- `test_evaluation.py: run with supplements: the checklist file counts, a mention does not`: wrong test: the run without supplements had no judgement on PRISMA at all, so its count was 0 whatever the tool did. With the judgements: paper_a has it in the checklist only, so it is missed (FN 1), and paper_b has none (TN 1).
+- `test_map.py: ppi_difference: no false change when the tool is worse in one group`: same meaning: the same samples and condition; the widths are kept for the new check after it.
+- `test_map.py: ppi_pair: intervals hold the true values with errors shared by the items`: same meaning: the same samples and condition; the widths are kept for the new check after it.
+- `test_map.py: ppi_cluster: covers the rate of all journals where PPI++ does not`: same meaning: the same samples and condition; the widths are kept for the new check after it.
+- `test_map.py: ppi: scores: rate, lambda and variance by hand`: wrong test: without `statistics.covariance` (Python 3.9) lambda was compared with itself; the covariance is now written out.
+- `test_map.py: --eligible without a screening column: all papers count for the tool, and there is no screening.csv`: wrong test: looked for the letter x anywhere in the file, which "max" or "approx" would have given too; now both items have a rate.
+- `test_number_items.py: refused`: wrong test: a function that gave back a text with these words passed; only an error does now.
+- `test_number_items.py: name`: wrong test: a function that gave back a text with these words passed; only an error does now.
+- `test_number_items.py: ... and none for a number that is no longer asked`: wrong test: passed also when the command failed and said nothing; it has to end well and name the workbook.
+- `test_other_tools.py: f'a run given as {wrong!r} is refused'`: wrong test: passed also when the command went on after its message; it has to end with the status 2 of a wrong argument.
+- `test_pdf.py: ... and the running text around it is joined`: wrong test: looked for words that the page does not have, so it could not fail; a sentence of the running text now goes on after the abstract, and has to be whole.
+- `test_pdf.py: ... no mark of them is left in the rows`: wrong test: compared the rows with each other, which all rows with the mark would have passed; now no row has it.
+- `test_pdf.py: ... with their text`: wrong test: passed also when no text was found; the page has the text of the Methods and of the appendix.
+- `test_pdf_links.py: pdf_doc: outline_titles of a PdfDoc`: wrong test: compared nothing with nothing, as the PDF had no bookmarks; now a PDF with five, and the pages they name.
+- `test_phrases.py: f'{ph}: a run of hyphens is searched quickly'`: same meaning: a clock that is not set back while the test runs.
+- `test_tables.py: ... also in letters as large as the running text`: wrong test: accepted any one of three texts, of which one was in no table; now the names of all five towns on each page.
+- `test_tests.py: run`: same meaning: can also put other files in the made-up repository; without them as before.
+- `viewer_browser.js: the page before`: wrong test: `true`, which cannot fail; now the page that is shown.
+- `viewer_browser.js: viewer/index.html with a JSON file shows PDFs too`: wrong test: when the PDF did not open, the test clicked for it; that it opens by itself is now a check.
+
+## 0.9.2
+
+- `test_pdf.py: cut_of`: same meaning; the helper also takes the font of the running text, which the new checks need. The checks
+  that used it before do not give it.
+
+## 0.9.1
+
+- `test_website.py: no script and no picture in them`: behaviour: a page of the web site can have
+  pictures (CHANGELOG.md). That there is no script is still checked, and a new check says that every
+  picture is on the site itself.
+- `test_numbers.py: ... but one by PPI++, as far below the mean as above it`: behaviour: this check is unchanged; the one
+  before it ("equal numbers: no width, no error") is counted with it. When all numbers are equal, the judged ones and the
+  tool's, there is no interval, as for the judged papers alone, in place of one without a width, which would claim
+  that the mean is known exactly (docs/statistics.md, "Means of numbers").
+- `test_numbers.py: ... it is below it, and its interval is on both sides`: behaviour: the size of the small-sample term
+  comes from the judged numbers (10 to 12), no longer also from the tool's (up to 22), so the interval is narrower. It may
+  still lie below the smallest number, which is what the check is about; a new check has the variance worked out by hand.
+- `test_consistency.py: numbers`: wrong test: "every active item has a match" was also asked of items that may have none:
+  one with `kind: number`, whose number comes from an entry of `values`, and the one on eligibility, which a person decides
+  (docs/rates.md). None of the bundled files has such an item yet. A number item now needs an entry with its id and
+  `per_paper`; for all others the check asks what it asked before, and a new check has made-up items of each kind.
+
+## 0.9.0
+
+- `test_cli.py: all modules import as a package`: behaviour: the list has the new module `about`.
+- `test_pdf_links.py: extract_sentences: the same sentences with the text checks asked for`: behaviour: what is asked for with the text checks now also has the paper's DOI, empty here (docs/batch.md, `papers.csv`).
+- `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `paper_values` and `map_numbers`.
+- `test_cli.py: import methodtrace: the names for Python programs`: behaviour: four more functions of `ppi.py` can be imported from the package.
+- `test_numbers.py: ... but one by PPI++, upwards from the smallest value seen`: wrong test: it expected the interval of a mean to stop at the smallest number seen. A mean is no rate: the interval now goes as far below it as above it.
+- `test_numbers.py: command`: behaviour: every map also writes `paper_flow.csv`, the numbers of papers at each step, so the check on the files without `--reference` has it (its name is new too).
+- `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `rates_svg` and `run_record`.
+- `compare.py: reference_table`: behaviour: an item that asks for a number (`kind: number`, new) is not in the table of 1 / 0; its numbers go to `--reference-numbers`. Yes / no items are written as before.
+- `compare.py: main`: behaviour: new options `--values` and `--reference-numbers` for these items. The hits files can be left out only with one of them, and the results of yes / no items are counted and printed as before.
+- `test_study_outputs.py: ... and in short`: behaviour: the line also gives the share of papers with the same number and its Clopper-Pearson interval (2 of 6: 33%, 4% to 78%); the counts are the same.
+- `test_number_items.py: ... no such row for a yes / no item, and one in the table printed`: same meaning: now two checks; the second also asks for the alpha in that row, which was printed as "-".
+
+## 0.8.0
+
+- `test_tables.py: ... not for a later part of a table`: behaviour: headings printed again without a tag
+  are read from the page (CHANGELOG.md), so the part has a header row above its six rows; the check names
+  the text and the role of each row now.
+- `test_tables.py: the next part of a tagged table keeps its tags, with the headings of the first part`:
+  behaviour: the same; the header row is row 1 of page 2, so "Ward 13", the third ward, is in row 4.
+- `test_tables.py: tagged_cells`: same meaning: a helper; None in place of a tag now gives a text without one.
+- `tables_vs_xml.py: signs`: behaviour: powers of ten have a "^" now (CHANGELOG.md), and the minus of an
+  exponent ("10^-5") still counts as no sign of its own, as in "10-5" of the other tools.
+- `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `pdf_equations` and `letter_marks`.
+- `test_cli.py: all modules import as a package`: same meaning: `__init__` is no module to import by its name; it has a check of its own.
+- `test_export.py: format and schema version`: behaviour: a table has its `level`, so the format has a new version (docs/batch.md).
+- `test_pdf.py: joined letters and mathematical letters are read as plain ones`: behaviour: the micro sign becomes the Greek letter that it stands for, in PDF and XML text (docs/architecture/pdf.md, `GREEK`).
+- `test_values.py: f'... {_text}'`: wrong test: "10^4-3" was given as a range from 10000 to 1000. `lower` cannot be above `upper`, and an exponent that does not go up shows no range, so the value is 10^4 alone.
+- `test_places.py: the viewer reads this schema version`: behaviour: the same; files of version 4 can be opened as before.
+- `test_letter_marks.py: f'article: {name}'`: same meaning: five cases were added to the list; the others are unchanged.
+- `test_xml.py: _name`: same meaning: five cases were added to the list; the others are unchanged.
+
+## 0.7.0
+
 - `test_annotate.py: only these parts`: behaviour: the data of a page without the server has `schema_version`, so that a page can refuse a task that is newer than itself (docs/rates.md, `--task`).
 - `test_annotate.py: the page is not told how the tool looks for an item`: behaviour: each item has `definition`, a hash of the words the person reads, so that answers to an older definition can be marked (docs/rates.md, `upgrade-workbook`).
 - `compare.py: read_records`: same meaning: the rows of a workbook are read as before, in `record_rows`; a CSV of `methodtrace annotate` can be given too (CHANGELOG.md).
 - `compare.py: main`: same meaning: a help text, and a CSV that is not such a file is refused with a message; the counting is unchanged.
+- `test_export.py: format and schema version`: behaviour: the JSON has the places of the evidence
+  in the PDF, so its version is 4 (CHANGELOG.md).
+- `test_cli.py: all modules import as a package`: behaviour: the list of modules has the new
+  one, `pdf_places` (docs/architecture/outputs.md); the others are unchanged.
+- `viewer_files.py: paper`: behaviour: the viewer shows tables too (CHANGELOG.md), so the
+  second page can have one below its text; without `below` the page is as before.
+- `viewer_files.py: main`: behaviour: the made-up papers have tables, one of them printed
+  sideways, and batch and export are run with `--tables`; what the papers had stays.
+- `test_annotate.py: the page has only these parts`: behaviour: the page is told which item is on
+  eligibility, and what several people had said (`decide`, `methodtrace agree`; CHANGELOG.md), so its
+  data have two more parts; the others are unchanged.
+- `test_cli.py: the annotation page imports as a package`: same meaning: one more module that must
+  import without openpyxl, `agree`; the others are unchanged.
+- `annotate_browser.js: settle, one file: the CSV has the same columns, the settled answers and those of each person`:
+  behaviour: a page without the server has only the name of the items file (CHANGELOG.md), so that column is left out here
+  and has a check of its own; the rest is unchanged.
+
+## 0.6.0
+
 - `test_profile_options.py: f'{name} is refused when the profile is loaded'`: same meaning: two
   cases (a pattern that is `false`, and one that is an empty list) were added to the list; the
   others are unchanged.
@@ -50,6 +211,22 @@ A reason says one of these, and what it rests on:
 - `test_corpus.py: OpenAlex: a read that times out is tried again`: same meaning: the
   retries moved from `sample_openalex` to `web` (CHANGELOG.md). Only the module that
   the test replaces functions in is different.
+- `test_profile_options.py: f'{name} is refused when the profile is loaded'`: same meaning: four
+  cases were added to the list; the cases of before are unchanged.
+- `test_tables.py: ... nor at an edge of it`: behaviour: a heading at the left
+  edge of its column now stands over the columns right of it that have no name
+  (CHANGELOG.md). It has a new name, and a new check asks for the right edge.
+- `test_tables.py: ... nor half a height off the left edge of its own column`:
+  behaviour: the same rule; a new check has 0.75 heights, which is too far.
+- `test_map.py: --cluster: few clusters are named in the note`: behaviour: the note now
+  warns by the clusters with the rarer value, not below 50 clusters (CHANGELOG.md). Here
+  they are 6.7 of 20, enough. A new check with this name part has an item of every sixth
+  journal, which is warned of.
+- `test_map.py: --cluster: differences_ppi.csv has the cluster-robust difference`:
+  behaviour: the same rule: no warning here; the new check looks at the note of a
+  difference too.
+
+## 0.5.0
 
 - `test_tables.py: f'places from the page: {_name}'`:
   same meaning: two more cases, of a heading that starts at the first column
@@ -169,6 +346,44 @@ A reason says one of these, and what it rests on:
 - `test_tables.py: doubts: tables.csv says why, papers.csv counts the tables`:
   behaviour: only the names, as in the entry above on "a normal PDF has no
   reason".
+- `test_pdf.py: cut_of`: same meaning: the helper takes one more argument,
+  whether a paragraph may start on the line (True, as before, when it is not
+  given), because a bold heading without a stop is only split off there.
+- `test_tables.py: spanned`: same meaning: the tagged table of these checks was
+  a header row alone, so it had fewer columns than the grid. It now has a row
+  of values with as many columns as the grid (or with another number, in the
+  new check). The expected values are the same.
+- `test_cli.py: all modules import as a package`: behaviour: there are new
+  modules, `pdf_shapes` and `parse`, and the check lists every module.
+- `compare.py: pair_errors`: behaviour: `pair_errors` itself is as before. The
+  line is in `reference_table`, which also writes the items without `match`
+  (CHANGELOG.md). They have no tool value, so no count or measure uses them.
+- `test_cli.py: all modules import as a package`: behaviour: `pdf_text`,
+  `pdf_layout` and `table_grid` were split into more modules (CHANGELOG.md), and
+  the check lists every module.
+- `test_pdf_quality.py: the names of the columns`: behaviour: papers.csv has the
+  new column `reading_lost_letters` (CHANGELOG.md, docs/architecture/outputs.md).
+- `test_pdf.py: sideways text given as one line is cut where the next line starts`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: the size of a sideways line is its height along the text`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: font_of`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: cut_of`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: is_bolder`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_pdf.py: last_line_cut`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
+- `test_tables.py: on_two_pages`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
+- `test_tables.py: drawn_lines`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
+- `test_tables.py: ... also from the lines drawn on the page`: same meaning: a function that it calls or replaces moved from
+  `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
+
+## 0.4.0
+
 - `compare_tests.py: changed`: wrong test: of two checks with the same text, a
   changed one could take the pair of an unchanged one that stands elsewhere, and
   the list then named two statements that belong to neither. Now the unchanged
@@ -203,6 +418,9 @@ A reason says one of these, and what it rests on:
   tables"), as the XML of the development papers has such headings. The
   check looked at the number of header rows; it now looks at the three
   headings with their words, which still needs both bold lines.
+
+## 0.3.0
+
 - `test_map.py: phi legend: the hatched box follows the scale`: same meaning,
   stricter: the distance is 80 (one label's width), as `map_svg.py` draws it;
   the limit was raised from under 80 to under 100 when the test failed at
@@ -244,116 +462,3 @@ A reason says one of these, and what it rests on:
   (another font program, content before the lines, all in a form). Without
   the new arguments it writes the same PDF, and the checks that were there
   are unchanged.
-- `test_pdf.py: cut_of`: same meaning: the helper takes one more argument,
-  whether a paragraph may start on the line (True, as before, when it is not
-  given), because a bold heading without a stop is only split off there.
-- `test_tables.py: spanned`: same meaning: the tagged table of these checks was
-  a header row alone, so it had fewer columns than the grid. It now has a row
-  of values with as many columns as the grid (or with another number, in the
-  new check). The expected values are the same.
-- `test_cli.py: all modules import as a package`: behaviour: there are new
-  modules, `pdf_shapes` and `parse`, and the check lists every module.
-- `compare.py: pair_errors`: behaviour: `pair_errors` itself is as before. The
-  line is in `reference_table`, which also writes the items without `match`
-  (CHANGELOG.md). They have no tool value, so no count or measure uses them.
-- `test_cli.py: all modules import as a package`: behaviour: `pdf_text`,
-  `pdf_layout` and `table_grid` were split into more modules (CHANGELOG.md), and
-  the check lists every module.
-- `test_pdf_quality.py: the names of the columns`: behaviour: papers.csv has the
-  new column `reading_lost_letters` (CHANGELOG.md, docs/architecture/outputs.md).
-- `test_pdf.py: sideways text given as one line is cut where the next line starts`: same meaning: a function that it calls or replaces moved from
-  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
-- `test_pdf.py: the size of a sideways line is its height along the text`: same meaning: a function that it calls or replaces moved from
-  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
-- `test_pdf.py: font_of`: same meaning: a function that it calls or replaces moved from
-  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
-- `test_pdf.py: cut_of`: same meaning: a function that it calls or replaces moved from
-  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
-- `test_pdf.py: is_bolder`: same meaning: a function that it calls or replaces moved from
-  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
-- `test_pdf.py: last_line_cut`: same meaning: a function that it calls or replaces moved from
-  `pdf_layout` to `pdf_lines` (CHANGELOG.md). Only the module's name is different.
-- `test_tables.py: on_two_pages`: same meaning: a function that it calls or replaces moved from
-  `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
-- `test_tables.py: drawn_lines`: same meaning: a function that it calls or replaces moved from
-  `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
-- `test_tables.py: ... also from the lines drawn on the page`: same meaning: a function that it calls or replaces moved from
-  `pdf_layout` to `pdf_tables` (CHANGELOG.md). Only the module's name is different.
-- `test_profile_options.py: f'{name} is refused when the profile is loaded'`: same meaning: four
-  cases were added to the list; the cases of before are unchanged.
-- `test_tables.py: ... nor at an edge of it`: behaviour: a heading at the left
-  edge of its column now stands over the columns right of it that have no name
-  (CHANGELOG.md). It has a new name, and a new check asks for the right edge.
-- `test_tables.py: ... nor half a height off the left edge of its own column`:
-  behaviour: the same rule; a new check has 0.75 heights, which is too far.
-- `test_map.py: --cluster: few clusters are named in the note`: behaviour: the note now
-  warns by the clusters with the rarer value, not below 50 clusters (CHANGELOG.md). Here
-  they are 6.7 of 20, enough. A new check with this name part has an item of every sixth
-  journal, which is warned of.
-- `test_map.py: --cluster: differences_ppi.csv has the cluster-robust difference`:
-  behaviour: the same rule: no warning here; the new check looks at the note of a
-  difference too.
-- `test_export.py: format and schema version`: behaviour: the JSON has the places of the evidence
-  in the PDF, so its version is 4 (CHANGELOG.md).
-- `test_cli.py: all modules import as a package`: behaviour: the list of modules has the new
-  one, `pdf_places` (docs/architecture/outputs.md); the others are unchanged.
-- `viewer_files.py: paper`: behaviour: the viewer shows tables too (CHANGELOG.md), so the
-  second page can have one below its text; without `below` the page is as before.
-- `viewer_files.py: main`: behaviour: the made-up papers have tables, one of them printed
-  sideways, and batch and export are run with `--tables`; what the papers had stays.
-- `test_annotate.py: the page has only these parts`: behaviour: the page is told which item is on
-  eligibility, and what several people had said (`decide`, `methodtrace agree`; CHANGELOG.md), so its
-  data have two more parts; the others are unchanged.
-- `test_cli.py: the annotation page imports as a package`: same meaning: one more module that must
-  import without openpyxl, `agree`; the others are unchanged.
-- `annotate_browser.js: settle, one file: the CSV has the same columns, the settled answers and those of each person`:
-  behaviour: a page without the server has only the name of the items file (CHANGELOG.md), so that column is left out here
-  and has a check of its own; the rest is unchanged.
-- `test_tables.py: ... not for a later part of a table`: behaviour: headings printed again without a tag
-  are read from the page (CHANGELOG.md), so the part has a header row above its six rows; the check names
-  the text and the role of each row now.
-- `test_tables.py: the next part of a tagged table keeps its tags, with the headings of the first part`:
-  behaviour: the same; the header row is row 1 of page 2, so "Ward 13", the third ward, is in row 4.
-- `test_tables.py: tagged_cells`: same meaning: a helper; None in place of a tag now gives a text without one.
-- `tables_vs_xml.py: signs`: behaviour: powers of ten have a "^" now (CHANGELOG.md), and the minus of an
-  exponent ("10^-5") still counts as no sign of its own, as in "10-5" of the other tools.
-- `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `pdf_equations` and `letter_marks`.
-- `test_cli.py: all modules import as a package`: same meaning: `__init__` is no module to import by its name; it has a check of its own.
-- `test_export.py: format and schema version`: behaviour: a table has its `level`, so the format has a new version (docs/batch.md).
-- `test_pdf.py: joined letters and mathematical letters are read as plain ones`: behaviour: the micro sign becomes the Greek letter that it stands for, in PDF and XML text (docs/architecture/pdf.md, `GREEK`).
-- `test_values.py: f'... {_text}'`: wrong test: "10^4-3" was given as a range from 10000 to 1000. `lower` cannot be above `upper`, and an exponent that does not go up shows no range, so the value is 10^4 alone.
-- `test_places.py: the viewer reads this schema version`: behaviour: the same; files of version 4 can be opened as before.
-- `test_letter_marks.py: f'article: {name}'`: same meaning: five cases were added to the list; the others are unchanged.
-- `test_xml.py: _name`: same meaning: five cases were added to the list; the others are unchanged.
-- `test_cli.py: all modules import as a package`: behaviour: the list has the new module `about`.
-- `test_pdf_links.py: extract_sentences: the same sentences with the text checks asked for`: behaviour: what is asked for with the text checks now also has the paper's DOI, empty here (docs/batch.md, `papers.csv`).
-- `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `paper_values` and `map_numbers`.
-- `test_cli.py: import methodtrace: the names for Python programs`: behaviour: four more functions of `ppi.py` can be imported from the package.
-- `test_numbers.py: ... but one by PPI++, upwards from the smallest value seen`: wrong test: it expected the interval of a mean to stop at the smallest number seen. A mean is no rate: the interval now goes as far below it as above it.
-- `test_numbers.py: command`: behaviour: every map also writes `paper_flow.csv`, the numbers of papers at each step, so the check on the files without `--reference` has it (its name is new too).
-- `test_cli.py: all modules import as a package`: behaviour: the list has the new modules `rates_svg` and `run_record`.
-- `compare.py: reference_table`: behaviour: an item that asks for a number (`kind: number`, new) is not in the table of 1 / 0; its numbers go to `--reference-numbers`. Yes / no items are written as before.
-- `compare.py: main`: behaviour: new options `--values` and `--reference-numbers` for these items. The hits files can be left out only with one of them, and the results of yes / no items are counted and printed as before.
-- `test_study_outputs.py: ... and in short`: behaviour: the line also gives the share of papers with the same number and its Clopper-Pearson interval (2 of 6: 33%, 4% to 78%); the counts are the same.
-- `test_number_items.py: ... no such row for a yes / no item, and one in the table printed`: same meaning: now two checks; the second also asks for the alpha in that row, which was printed as "-".
-- `test_website.py: no script and no picture in them`: behaviour: a page of the web site can have
-  pictures (CHANGELOG.md). That there is no script is still checked, and a new check says that every
-  picture is on the site itself.
-- `test_numbers.py: ... but one by PPI++, as far below the mean as above it`: behaviour: this check is unchanged; the one
-  before it ("equal numbers: no width, no error") is counted with it. When all numbers are equal, the judged ones and the
-  tool's, there is no interval, as for the judged papers alone, in place of one without a width, which would claim
-  that the mean is known exactly (docs/statistics.md, "Means of numbers").
-- `test_numbers.py: ... it is below it, and its interval is on both sides`: behaviour: the size of the small-sample term
-  comes from the judged numbers (10 to 12), no longer also from the tool's (up to 22), so the interval is narrower. It may
-  still lie below the smallest number, which is what the check is about; a new check has the variance worked out by hand.
-- `test_consistency.py: numbers`: wrong test: "every active item has a match" was also asked of items that may have none:
-  one with `kind: number`, whose number comes from an entry of `values`, and the one on eligibility, which a person decides
-  (docs/rates.md). None of the bundled files has such an item yet. A number item now needs an entry with its id and
-  `per_paper`; for all others the check asks what it asked before, and a new check has made-up items of each kind.
-- `test_map.py: ppi_cluster_difference: other journals: the variances add`: wrong test: for two groups of 10 other journals
-  each it expected 20 / 19, the G / (G - 1) of all 20. The variance of each group has 10 / 9, and for groups without a common
-  journal the variance of the difference is the sum of the two (docs/statistics.md, Cluster-Robust PPI++, Differences).
-- `test_pdf.py: cut_of`: same meaning; the helper also takes the font of the running text, which the new checks need. The checks
-  that used it before do not give it.
-- `test_values.py: f'power of ten: {_text}'`: behaviour: in the case "9 × 10^400": a power too large for a number gives no row; before, it gave a row
-  without a number (CHANGELOG.md).

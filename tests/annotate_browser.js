@@ -29,6 +29,14 @@ const check = (name, ok, detail) => {
 const saved = (file = RECORDS) => JSON.parse(execFileSync(PYTHON, ["-c",
   "import csv, json, sys\nprint(json.dumps({r['paper_id'] + ' ' + r['item_id']: r for r in csv.DictReader(open(sys.argv[1], encoding='utf-8-sig', newline=''))}))",
   file], { encoding: "utf8" }));
+// waits until the page has told that all is saved, and takes these words away: the next wait
+// needs them anew, so it does not end with those of the save before it
+const savedBy = (page) => page.waitForFunction(() => {
+  const told = document.getElementById("saved");
+  if (saving || waiting.size || !/^Saved in/.test(told.textContent)) return false;
+  told.textContent = "";
+  return true;
+});
 // start `methodtrace annotate`; its address
 const start = (...more) => new Promise((done, failedTo) => {
   server = spawn(PYTHON, [path.join(ROOT, "src", "cli.py"), "annotate", RECORDS, "--no-browser", ...more]);
@@ -64,7 +72,7 @@ async function look(browser) {
   let url = await start(path.join(DIR, "files", "papers"), "--annotator", "AB");
   const home = new URL(url).origin;
   await page.goto(url);
-  const done = () => page.waitForFunction(() => /^Saved in/.test(document.getElementById("saved").textContent));
+  const done = () => savedBy(page);
   const text = (where) => page.textContent(where);
   const item = (id) => page.locator(`.item[data-item="${id}"]`);
   const pick = async (name) => {
@@ -679,13 +687,12 @@ items:
   await page.waitForSelector(".item:not(.settled)");
   check("number: two numbers are settled together", (await card("I2").locator(".gave").allTextContents()).join() === "yes: 60,yes: 61" && await card("cup").isHidden(), await card("I2").textContent());
   await card("I2").locator('[data-take="1"]').click();
-  await page.waitForFunction(() => /^Saved in/.test(document.getElementById("saved").textContent));
+  await savedBy(page);
   const row = saved(final)[first + " I2"];
   check("number: one is taken over with its number", row.reported === "yes" && row.value === "61" && row.person1_value === "60" && await count() === "done", row);
   await page.locator('[id="I2-value"]').fill("60.25");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => /^Saved in/.test(document.getElementById("saved").textContent));
-  for (let k = 0; k < 50 && saved(final)[first + " I2"].value !== "60.25"; k++) await page.waitForTimeout(100);
+  await savedBy(page);
   check("number: the server saves it too", saved(final)[first + " I2"].value === "60.25", saved(final)[first + " I2"]);
   check("number: no errors on the page", errors.length === 0, errors);
   await context.close();
@@ -694,13 +701,13 @@ items:
 // the final answers of three people (methodtrace agree --final): with the server, then as one file
 async function settle(browser) {
   const items = path.join(DIR, "own.yaml"), cli = path.join(ROOT, "src", "cli.py"), papers = path.join(DIR, "files", "papers"), final = path.join(DIR, "final.csv");
-  // target, cup, pot of the papers four, one, three, two
-  const said = { AB: ["yes yes no", "no - -", "unclear no yes", "yes yes no"], CD: ["yes no no", "no - -", "unclear no no", "no - -"], EF: ["yes yes no", "", "", ""] };
+  // target, cup, pot of the papers one, four, three, two: nobody has to settle anything in the first
+  const said = { AB: ["no - -", "yes yes no", "unclear no yes", "yes yes no"], CD: ["no - -", "yes no no", "unclear no no", "no - -"], EF: ["", "yes yes no", "", ""] };
   execFileSync(PYTHON, ["-c", `import json, sys; sys.path[:0] = [sys.argv[1] + "/annotation", sys.argv[1] + "/src"]
 import annotate, records
 from pathlib import Path
 items, spec = annotate.load_items(sys.argv[3])
-order = ["four", "one", "three", "two"]
+order = ["one", "four", "three", "two"]
 for name, said in json.loads(sys.argv[5]).items():
     papers = sorted(annotate.named_papers([sys.argv[4]]), key=lambda p: order.index(p[0]) if p[0] in order else 9)[:4]
     r = records.RecordsFile(Path(sys.argv[2]) / (name + ".csv"), annotate.new_rows(papers, items, Path(sys.argv[2]) / "x.csv", sys.argv[3], "1.0"))
@@ -720,7 +727,7 @@ for name, said in json.loads(sys.argv[5]).items():
   await page.waitForSelector(".item:not(.settled)");
   const seen = () => page.locator("#papers li:visible button").evaluateAll((all) => all.map((b) => b.firstChild.textContent + " " + b.querySelector(".count").textContent));
   const cards = () => page.locator(".item:visible").evaluateAll((all) => all.map((c) => c.dataset.item));
-  const save = () => page.waitForFunction(() => /^Saved in/.test(document.getElementById("saved").textContent));
+  const save = () => savedBy(page);
   check("settle: only papers and items with something to settle are shown", (await seen()).join() === "four 0/1,three 0/2,two 0/3" && (await cards()).join() === "cup", [await seen(), await cards()]);
   const cup = page.locator('.item[data-item="cup"]');
   check("settle: what each person had said", (await cup.locator(".gave").allTextContents()).join() === "yes,no,yes" && /AB: yes · Results\s*AB read of a cup/.test(await cup.locator(".said").textContent()), await cup.locator(".said").textContent());
@@ -753,14 +760,14 @@ for name, said in json.loads(sys.argv[5]).items():
   check("settle: not eligible, so nothing else is asked", (await seen()).join() === "four done,three done,two done" && /^3 of 3 papers settled · .*: 1/.test(await page.textContent("#meta")), [await seen(), await page.textContent("#meta")]);
   await page.reload();
   await page.waitForSelector(".item:not(.settled)");
+  check("settle: all done, it opens at the first paper that had something", /^four/.test(await page.textContent("#name")), await page.textContent("#name"));
   row = saved(final);
-  await page.evaluate(() => showPaper(1));      // not in the list: nothing is open in it
+  await page.evaluate(() => showPaper(0));      // not in the list: nothing is open in it
   await page.keyboard.press("y");
-  await page.evaluate(() => showPaper(0));
+  await page.evaluate(() => showPaper(1));
   await page.keyboard.press("u");
   await save();
   check("settle: keys change nothing in a paper that is settled", JSON.stringify(saved(final)["one target"]) === JSON.stringify(row["one target"]) && saved(final)["four cup"].reported === "unclear", saved(final)["one target"]);
-  check("settle: all done, it opens at the first paper that had something", /^four/.test(await page.textContent("#name")), await page.textContent("#name"));
   await stop();
 
   // the same as one file

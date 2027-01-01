@@ -8,7 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from matcher import load_profile, search  # noqa: E402
+from matcher import keep_parts, load_profile, search  # noqa: E402
+from supplements import mark_cues  # noqa: E402
 
 profile = load_profile(ROOT / "config/profiles/cerqual.yaml")
 
@@ -83,11 +84,14 @@ CASES = [
     ("Coherence was judged as consistency within and across studies.", "Methods", "methods",
      {("fidelity_signals", "Coherence as consistency across studies")}),
     ("Results were consistent across studies.", "Results", "results", set()),
+    # all parts are read but the references
+    ("The CERQual approach was applied.", "References", "references", set()),
+    ("The CERQual approach was applied.", "Table 2", "tables_figures", CERQ),
 ]
 
 failed = 0
 # the 2018 series cited by first author and year, with the work in the
-# reference list
+# reference list; so is the paper of 2015
 REF = ("Lewin S, Booth A, Glenton C, et al. Applying GRADE-CERQual to qualitative evidence "
        "synthesis findings: introduction to the series. Implement Sci. 2018;13:2.")
 CITED = (("We followed the guidance (Lewin et al., 2018).", True),
@@ -97,20 +101,43 @@ CITED = (("We followed the guidance (Lewin et al., 2018).", True),
          ("As Munthe-Kaas, Glenton, et al. (2018) describe.", True),
          ("We followed Lewin, Smith, Jones and Brown (2018).", False),
          ("We followed the guidance (Lewin et al., 2015).", False))
-for text, want in CITED:
-    rows = search([text, REF], profile, sections=["Methods", "References"],
-                  parts=["methods", "references"])
-    got = any(r["item"] == "Implementation Science series (2018)" and r["sentence"] == text
-              for r in rows)
+REF_2015 = ("Lewin S, Glenton C, Munthe-Kaas H, et al. Using qualitative evidence in decision making for "
+            "health and social interventions: an approach to assess confidence. PLoS Med. 2015;12:e1.")
+CITED_2015 = (("We followed the guidance (Lewin et al., 2015).", True),
+              ("As Lewin (2015) writes, each finding is judged.", True),
+              ("We followed the guidance (Lewin et al., 2018).", False),
+              ("We followed the guidance (Booth et al., 2015).", False))
+for cited, ref, item in ((CITED, REF, "Implementation Science series (2018)"),
+                         (CITED_2015, REF_2015, "Lewin et al. 2015"),
+                         ([(text, False) for text, _ in CITED_2015], "Booth A. Another book. 2015.", "Lewin et al. 2015")):
+    for text, want in cited:
+        rows = search([text, ref], profile, sections=["Methods", "References"],
+                      parts=["methods", "references"])
+        got = any(r["item"] == item and r["sentence"] == text for r in keep_parts(rows, profile))
+        if got != want:
+            failed += 1
+            print(f"NG cited, {item}: {text} -> {got} (want {want})")
+# a supplementary file: the levels and the two tables count with every match, a name or a component does not
+IN_A_FILE = (("No or very minor concerns about coherence and relevance",
+              {"No or very minor concerns": "yes", "Coherence": "", "Relevance": ""}),
+             ("Minor, moderate and serious concerns", {"Minor concerns": "yes", "Moderate concerns": "yes", "Serious concerns": "yes"}),
+             ("High, moderate, low or very low confidence",
+              {"High confidence": "yes", "Moderate confidence": "yes", "Low confidence": "yes", "Very low confidence": "yes"}),
+             ("CERQual Evidence Profile", {"Evidence Profile": "yes", "CERQual named": ""}),
+             ("Summary of Qualitative Findings table", {"Summary of Qualitative Findings": "yes"}),
+             ("Summary of findings table", {"Summary of findings table (other name)": ""}))
+for text, want in IN_A_FILE:
+    rows = mark_cues(search([text], profile, sections=["S2_Profile"], parts=["supplement"]), profile)
+    got = {r["item"]: r["supplement_cue"] for r in rows if r["dimension"] != "words"}
     if got != want:
         failed += 1
-        print(f"NG cited 2018: {text} -> {got} (want {want})")
+        print(f"NG in a file: {text} -> {got} (want {want})")
 for sentence, section, part, want in CASES:
     rows = search([sentence], profile, sections=[section], parts=[part])
-    got = {(r["dimension"], r["item"]) for r in rows if not r.get("negation_suspected")}
+    got = {(r["dimension"], r["item"]) for r in keep_parts(rows, profile) if not r.get("negation_suspected")}
     if got != want:
         failed += 1
         print(f"NG {sentence} -> {sorted(got)} (want {sorted(want)})")
-total = len(CASES) + len(CITED)
+total = len(CASES) + len(CITED) + 2 * len(CITED_2015) + len(IN_A_FILE)
 print(f"{total - failed}/{total} passed")
 sys.exit(1 if failed else 0)

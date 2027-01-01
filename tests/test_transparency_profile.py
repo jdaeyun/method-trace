@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from matcher import load_profile, search  # noqa: E402
+from matcher import keep_parts, load_profile, search  # noqa: E402
 
 profile = load_profile(ROOT / "config/profiles/transparency.yaml")
 
@@ -162,12 +162,20 @@ CASES = [
     ("Example Council 98765", "Financing information", "back_matter",
      {("funding", "Funding section")}),
     ("Independent budgets were not planned in the region.", "Financing", "methods", set()),
+    # the parts that are read (include_parts): not the references or the tables and figures,
+    # but for a guideline in the caption of a figure
+    ("This work was supported by the Example Foundation.", "References", "references", set()),
+    ("This work was supported by the Example Foundation.", "Table 1", "tables_figures", set()),
+    ("CONSORT flow diagram of the trial.", "Table 1", "tables_figures", set()),
+    ("CONSORT flow diagram of the trial.", "Figure 1", "tables_figures",
+     {("reporting_guideline", "Reporting guideline followed")}),
+    ("This work was supported by the Example Foundation.", "Figure 1", "tables_figures", set()),
 ]
 
 failed = 0
 for sentence, section, part, want in CASES:
     rows = search([sentence], profile, sections=[section], parts=[part])
-    got = {(r["dimension"], r["item"]) for r in rows if not r.get("negation_suspected")}
+    got = {(r["dimension"], r["item"]) for r in keep_parts(rows, profile) if not r.get("negation_suspected")}
     if got != want:
         failed += 1
         print(f"NG {sentence} -> {sorted(got)} (want {sorted(want)})")

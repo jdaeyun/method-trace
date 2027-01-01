@@ -1,5 +1,6 @@
 # items: items that must match (empty means nothing may match)
-# stage, negation, rows (number of rows), uses (use of each tool): optional
+# negation: the items that are negated (true: all; not given: none)
+# stage, rows (number of rows), uses (use of each tool): optional
 - {s: ["We used NVivo 12 for line-by-line coding."], items: ["Term: line-by-line coding", NVivo, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
 - {s: ["Line by line coding was done in ATLAS.ti."], items: ["Term: line-by-line coding", ATLAS.ti, "Stage 1: line-by-line coding"], stage: stage_1_line_by_line}
 - {s: ["Descriptive themes were developed using MAXQDA."], items: ["Term: descriptive themes", MAXQDA, "Stage 2: descriptive themes"], stage: stage_2_descriptive}
@@ -78,7 +79,7 @@
 - {s: ["Codes were grouped into ‘descriptive’ themes and then ‘analytical’ themes."], items: ["Term: descriptive themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
 - {s: ["We developed descriptive and analytical themes."], items: ["Term: descriptive themes", "Term: analytical themes", "Stage 2: descriptive themes", "Stage 3: analytical themes"]}
 - {s: ["Initial line-by-line coding was used, and codes were merged until no new codes were found."], items: ["Term: line-by-line coding", "Stage 1: line-by-line coding"], negation: false}
-- {s: ["Coding was done on paper rather than in NVivo."], items: [Manual, NVivo]}
+- {s: ["Coding was done on paper rather than in NVivo."], items: [Manual, NVivo], negation: [NVivo]}
 - {s: ["Coding was done on paper rather than in software."], items: [Manual], negation: false}
 - {s: ["We did not keep a coding frame."], items: [Codebook / Coding tree], negation: true}
 - {s: ["The coding scheme was refined twice."], items: [Codebook / Coding tree]}
@@ -141,14 +142,14 @@
 - {s: ["Study quality was appraised using the CASP checklist for qualitative research."], items: [CASP]}
 - {s: ["We used the JBI Critical Appraisal Checklist and the MMAT for mixed methods studies."], items: [JBI, MMAT]}
 - {s: ["Quality was assessed with the criteria of Hawker et al. [12]."], items: [Hawker et al., Other cited criteria]}
-- {s: ["No studies were excluded on the basis of quality."], items: [Excluded on quality, Not excluded on quality]}
+- {s: ["No studies were excluded on the basis of quality."], items: [Excluded on quality, Not excluded on quality], negation: [Excluded on quality]}
 - {s: ["Two low quality studies were excluded from the synthesis."], items: [Excluded on quality]}
 - {s: ["Studies were excluded on the basis of poor methodological quality."], items: [Excluded on quality]}
 - {s: ["A sensitivity analysis was carried out without the lower quality studies."], items: [Sensitivity analysis]}
 - {s: ["We followed the six phases of Braun and Clarke."], items: [Braun & Clarke]}
 - {s: ["We used a best fit framework synthesis approach."], items: [Framework synthesis / analysis]}
 - {s: ["The meta-aggregative approach of the JBI was not used."], items: [Meta-aggregation, JBI], negation: true}
-- {s: ["We chose thematic synthesis rather than meta-ethnography or critical interpretive synthesis."], items: [Meta-ethnography, Critical interpretive synthesis]}
+- {s: ["We chose thematic synthesis rather than meta-ethnography or critical interpretive synthesis."], items: [Meta-ethnography, Critical interpretive synthesis], negation: [Meta-ethnography, Critical interpretive synthesis]}
 - {s: ["A narrative synthesis was used for the quantitative studies."], items: [Narrative synthesis]}
 - {s: ["Codes were compared using techniques from grounded theory."], items: [Grounded theory]}
 - {s: ["We used directed content analysis (Hsieh and Shannon)."], items: [Content analysis]}
@@ -169,9 +170,9 @@
 - {s: ["Gough's Weight of Evidence framework was used to assess paper quality."], items: [Weight of Evidence (Gough)]}
 - {s: ["We excluded studies from the synthesis if they were rated low on both dimensions."], items: [Excluded on quality]}
 - {s: ["Studies were included if they used qualitative methods; and were deemed of sufficient quality."], items: [Excluded on quality]}
-- {s: ["Studies were not excluded or weighted on the basis of the quality of reporting assessment."], items: [Excluded on quality, Not excluded on quality]}
+- {s: ["Studies were not excluded or weighted on the basis of the quality of reporting assessment."], items: [Excluded on quality, Not excluded on quality], negation: [Excluded on quality]}
 - {s: ["The assessment was not used to exclude studies."], items: [Not excluded on quality]}
-- {s: ["No studies were excluded as a result of the quality assessment."], items: [Excluded on quality, Not excluded on quality]}
+- {s: ["No studies were excluded as a result of the quality assessment."], items: [Excluded on quality, Not excluded on quality], negation: [Excluded on quality]}
 - {s: ["We found it difficult to exclude studies on the basis of methodological quality."], items: [Not excluded on quality]}
 - {s: ["We decided to err on the side of inclusion."], items: [Not excluded on quality]}
 - {s: ["Any design was considered, including phenomenology, grounded theory, or ethnography."], items: []}
@@ -188,7 +189,7 @@
 - {s: ["A sensitivity analysis of the pooled effect sizes was done."], items: []}
 - {s: ["We used Framework methods of data management (Ritchie and Lewis)."], items: [Framework synthesis / analysis]}
 - {s: ["Studies using qualitative analysis (for instance, thematic analysis, and grounded theory) were included."], items: []}
-- {s: ["No papers were excluded based on quality, but lower quality studies were given less weight in the discussion."], items: [Excluded on quality, Not excluded on quality, Sensitivity analysis]}
+- {s: ["No papers were excluded based on quality, but lower quality studies were given less weight in the discussion."], items: [Excluded on quality, Not excluded on quality, Sensitivity analysis], negation: [Excluded on quality]}
 - {s: ["Studies of weak quality were not included in the initial analysis but were revisited after analysis of high quality studies."], items: [Sensitivity analysis], negation: false}
 # profile 0.11.0 (post-evaluation revision 2; made-up sentences)
 - {s: ["Quotations were entered into HyperRESEARCH for coding."], items: [HyperRESEARCH], uses: {HyperRESEARCH: analysis}}
@@ -269,7 +270,7 @@
 - {s: ["Such themes can be explored individually and together."], items: []}
 - {s: ["Each author individually assessed the quality of each study."], items: [Independent], uses: {Independent: selection}}
 - {s: ["Stigma has rarely been discussed in the social science literature."], items: []}
-- {s: ["Where they could not reach consensus, a third author was consulted."], items: [Discussed, Third person]}
+- {s: ["Where they could not reach consensus, a third author was consulted."], items: [Discussed, Third person], negation: [Discussed]}
 # 0.1.0: for checking, the section heading names the stage before the sentences around it
 - {s: ["Each study was coded twice.", "Two reviewers worked independently on each study."], sections: [Quality appraisal, Quality appraisal], items: [Independent], uses: {Independent: selection}, bases: {Independent: context}}
 - {s: ["Records were screened in pairs.", "We used Covidence."], sections: [Data synthesis, Data synthesis], items: [Covidence], uses: {Covidence: screening}, bases: {Covidence: context}}

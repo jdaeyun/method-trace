@@ -15,7 +15,7 @@ checks = []
 
 def check(name, ok, detail=""):
     ok = bool(ok)
-    checks.append(ok)
+    checks.append(bool(ok))
     print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {detail}"))
 
 

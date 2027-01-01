@@ -756,7 +756,7 @@ check("part-heading style: none when every candidate is on one page",
 
 # xy_order: a column cut that would leave a part empty (lines with their
 # right edge left of their left edge) ends instead of recursing for ever
-from pdf_layout import xy_order  # noqa: E402
+from pdf_layout import CONTINUED_FROM, xy_order  # noqa: E402
 from pdf_lines import Line  # noqa: E402
 odd = [Line([("a", 100.0, 700.0, 10.0, 710.0, 0)]), Line([("b", 300.0, 700.0, 50.0, 710.0, 1)])]
 check("xy_order ends with inverted boxes", len(xy_order(odd)) == 2)
@@ -3705,6 +3705,59 @@ _styles = [dict(key=("Bold", 14), size=14, body=10, styled=True) if ln[0].isdigi
            for _, ln in _flat]
 _got = numbered_chain(_flat, _styles, True, len(_flat))
 check("a section's running header with the page number after it is not its heading", _got == {0, 3, 5}, _got)
+
+# the vocabulary has the words as the lines are tidied
+_got = [Vocabulary([t]).hyphenated for t in ("the follow-up of towns", "the follow\u2010up of towns", "the follow\u2011up of towns", "the fol\u00adlow-up of towns")]
+check("words with other hyphens, or a soft one, are in the vocabulary", _got == [{"follow-up"}] * 4, _got)
+
+# the right column starts with a heading a little higher than the left one
+_right2 = [text_line("Results", 320, 709)] + [text_line(f"Right line {k} of the text", 320, 692 - 14 * k) for k in range(9)]
+_left2 = [text_line(f"Left line {k} of the text", 72, 693 - 14 * k) for k in range(10)]
+_got = [ln.text for ln in xy_order(_right2 + _left2)]
+check("xy_order: the first line of the right column, a little higher, stays in its column",
+      _got.index("Results") == 10 and _got[0].startswith("Left line 0"), _got)
+_over2 = [text_line("A running head that stands over both of the columns of the page, as they do", 72, 709)]
+_got = [ln.text for ln in xy_order(_right2[1:] + _left2 + _over2)]
+check("... a line over both columns goes first", _got[0].startswith("A running head"), _got)
+_got = [ln.text for ln in xy_order([text_line("Page 7", 500, 726)] + _right2 + _left2)]
+check("... and a page number in one corner, with a space under it", _got[0] == "Page 7", _got)
+
+# two captions side by side, then a table over the whole page
+from pdf_lines import CaptionsBeside  # noqa: E402
+
+
+def split_lines(*lines):
+    """The texts that CaptionsBeside makes of lines: (bottom, (x, text), ...)."""
+    beside_, out = CaptionsBeside(), []
+    for y, *parts_ in lines:
+        chars = [(ch, x + 5 * k, y, x + 5 * k + 5, y + 10, k) for x, text in parts_ for k, ch in enumerate(text + " ")]
+        out.append(["".join(c[0] for c in piece).strip() for piece in beside_.split(chars)])
+    return out
+
+
+_caps = [(700, (72, "Table 1 Trees of towns"), (300, "Table 2 Lamps of towns")), (686, (72, "Elm"), (300, "Gas lamp"))]
+_last = ((72, "Variable"), (300, "Mean (SD)"))
+check("the lines under two captions side by side are cut there", split_lines(*_caps, (672, *_last))[-1] == ["Variable", "Mean (SD)"], split_lines(*_caps, (672, *_last)))
+check("... not one far below them", len(split_lines(*_caps, (500, *_last))[-1]) == 1, split_lines(*_caps, (500, *_last)))
+_one_side = [(672 - 14 * k, (72, f"Line {k} of the left")) for k in range(8)]
+_both = [(686 - 14 * n, (72, "Elm"), (300, "Gas lamp")) for n in range(20)]
+check("... a long pair of tables is cut to its last line", split_lines(_caps[0], *_both)[1:] == [["Elm", "Gas lamp"]] * 20, split_lines(_caps[0], *_both))
+check("... nor one after many lines on one side", len(split_lines(*_caps, *_one_side, (560, *_last))[-1]) == 1, split_lines(*_caps, *_one_side, (560, *_last)))
+check("... after a few it is", len(split_lines(*_caps, *_one_side[:5], (602, *_last))[-1]) == 2, split_lines(*_caps, *_one_side[:5], (602, *_last)))
+
+# the first line of a paper (its first page is a picture) has no line before it: not the last one of the paper
+_ask = ("Why do people read at home?", 11, "bold")
+_rows = read([], page(_ask, _text, ("Introduction", 12, "bold"), _text), page(("Methods", 12, "bold"), _text, ("Town Library Press of the Whole County", 11, "bold")))
+check("a question in the first line is a heading, also when the last line of the paper has its look",
+      [r["is_heading"] for r in _rows if r["sentence"] == _ask[0]] == [True], [(r["sentence"], r["is_heading"]) for r in _rows][:4])
+
+# a text after the word Abstract that is too long to be one: nothing is changed
+_long = " ".join(["The people of the town were asked how they read at home."] * 70)      # 11 words each: 770
+_ab = [_row("A. Smith Abstract: " + _long, "unknown"), _row("Introduction", "introduction", True)]
+_was = [dict(r) for r in _ab]
+mark_plain_abstract(_ab)
+check("a text after the word Abstract that is too long for one leaves the rows as they are", _ab == _was, [r["sentence"][:30] for r in _ab])
+check("a caption says it goes on: the whole number, with its letter", [CONTINUED_FROM.match(t)[1] for t in ("Table 1a (continued)", "Table 1.2 continued", "Table 12")] == ["Table 1a", "Table 1.2", "Table 12"])
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

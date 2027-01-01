@@ -189,7 +189,7 @@ def _written(text, how):
         while end < len(text) and how[end] == how[k]:
             end += 1
         run = text[k:end]
-        if how[k] and not (how[k] == RAISED and re.search(r"\^-?$", text[:k])):      # "10^5" has it already
+        if how[k] and not (how[k] == RAISED and re.search(r"\^[-+]?$", text[:k])):      # "10^5" has it already
             run = how[k] + (run if len(run) == 1 else "{" + run + "}")
         out.append(run)
         k = end

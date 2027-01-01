@@ -343,10 +343,10 @@ def spans_to_next(cells, n):
     the last (n): the text of a heading does not reach over all of its
     columns when it is set at their left. Changes the cells."""
     heads = [c for c in cells if c["role"] == "header"]
+    named = filled_columns(heads)
     for c in heads:
         if c["col_span"] < 2 or c["col"] == 1:
             continue
-        named = filled_columns(heads)
         end = c["col"] + c["col_span"]
         while end <= n and end not in named:
             end += 1
@@ -491,13 +491,16 @@ def join_indent(cells):
     names stand among them and cells right of nearly all), or no column follows.
     Again for a deeper indent."""
     while True:
-        first, second = ([c for c in cells if c["col"] == k] for k in (1, 2))
+        first, second = ([c for c in cells if c["col"] == k and c["text"].strip()] for k in (1, 2))
         beside = {r for c in first if c["col_span"] == 1 for r in range(c["row"], c["row"] + c["row_span"])}
         if (not first or not second or any(c["role"] == "header" for c in second)
                 or any(r in beside for c in second for r in range(c["row"], c["row"] + c["row_span"]))
                 or 2 * sum(is_value(c["text"]) for c in second) > len(second) and not labels_with_ages(second, cells)
                 or not any(c["col"] > 2 for c in cells)):
             return cells
+        # an empty cell before a label makes room for it
+        inner = {c["row"] for c in second}
+        cells = [c for c in cells if c["col"] > 1 or c["text"].strip() or c["row"] not in inner]
         cells = [dict(c, col=c["col"] - 1, indent=c.get("indent", 0) + 1) if c["col"] > 1 else dict(c, col_span=max(1, c["col_span"] - 1))
                  for c in cells]
 
@@ -523,7 +526,7 @@ def label_cells(cells):
                 headings.setdefault(col, []).append(c["text"])
     labels, beside = {}, {}     # beside: the first row of the label
     for c in cells:
-        if c["role"] == "body" and c["col"] == 1:
+        if c["role"] == "body" and c["col"] == 1 and c["text"]:
             for r in range(c["row"], c["row"] + c["row_span"]):
                 labels[r] = c["text"]
                 beside[r] = c["row"]
@@ -611,6 +614,13 @@ def tagged_header(cells):
     heading as well). So is it when the first column has no heading yet:
     a row whose first column is empty too, or one with a text in each
     column under a heading over several columns."""
+    # an empty heading cell under the place of another heading of its row is none
+    named = {}
+    for c in cells:
+        if c["role"] == "header" and c["text"].strip():
+            named.setdefault(c["row"], set()).update(range(c["col"], c["col"] + c["col_span"]))
+    cells = [c for c in cells if c["role"] != "header" or c["text"].strip()
+             or not named.get(c["row"], set()) & set(range(c["col"], c["col"] + c["col_span"]))]
     grid = [c for c in cells if c["role"] != "note"]
     width = max((c["col"] + c["col_span"] - 1 for c in grid), default=0)
     head = [c for c in grid if c["role"] == "header"]
@@ -635,9 +645,11 @@ def tagged_header(cells):
         if not (wide and (not label or any(c["col"] == 1 for c in wide))
                 or not named and (not label or wide and len(row) == width)):
             break
-        for c in row:
-            c["role"] = "header"
-    return label_cells(join_indent(name_row(cells)))
+        for c in grid:
+            if c["row"] == last + 1:
+                c["role"] = "header"        # the empty ones too
+    # in the order of their places, also where the tags have another (tables.csv, export_json)
+    return sorted(label_cells(join_indent(name_row(cells))), key=lambda c: (c["row"], c["col"]))
 
 
 def fitted_columns(cols, part):

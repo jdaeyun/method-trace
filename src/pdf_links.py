@@ -20,9 +20,11 @@ import re
 if __package__:                 # installed (pipx / pip): methodtrace.pdf_links
     from .citations import PLAIN_DIGITS, expand
     from .pdf_doc import opened
+    from .sentences import plain_letters, spell_ligatures
 else:                           # run as a script
     from citations import PLAIN_DIGITS, expand
     from pdf_doc import opened
+    from sentences import plain_letters, spell_ligatures
 
 LINK_AGREEMENT = 0.8   # share of checkable links that must agree with their text
 CONTEXT = 30           # characters kept before and after a link's text
@@ -240,8 +242,9 @@ def resolve_targets(links, lines, numbered, ref_pages=None):
 
 
 def _norm(text):
-    """Letters and digits only, lower case, with a map back to positions."""
-    keep, where = [], []
+    """Letters and digits only, lower case, with a map back to positions
+    (of the text with plain letters, as the sentences have them)."""
+    text, keep, where = spell_ligatures(plain_letters(text)), [], []
     for k, ch in enumerate(text.translate(PLAIN_DIGITS)):
         if ch.isalnum():
             keep.append(ch.lower())

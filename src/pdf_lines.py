@@ -11,10 +11,12 @@ from collections import Counter
 from copy import copy
 
 if __package__:
+    from .pdf_doc import ALL_FORMS
     from .pdf_signs import BOLD
     from .section_names import common_part
     from .sentences import SIGNS, TEN, TIMES, exponent_sign
 else:
+    from pdf_doc import ALL_FORMS
     from pdf_signs import BOLD
     from section_names import common_part
     from sentences import SIGNS, TEN, TIMES, exponent_sign
@@ -181,7 +183,8 @@ def hidden_chars(page, chars):
             if kind == raw.FPDF_PAGEOBJ_FORM:
                 m = raw.FS_MATRIX()
                 raw.FPDFPageObj_GetMatrix(obj, m)
-                forms.append((raw.FPDFFormObj_CountObjects(obj), raw.FPDFFormObj_GetObject, obj, (m,) + matrices))
+                if len(matrices) + 1 < ALL_FORMS:       # not a form within itself without end
+                    forms.append((raw.FPDFFormObj_CountObjects(obj), raw.FPDFFormObj_GetObject, obj, (m,) + matrices))
                 continue
             if kind == raw.FPDF_PAGEOBJ_TEXT:
                 continue
@@ -646,31 +649,42 @@ CAPTION_NAME = r"(?:e?Table|TABLE|e?Figure|FIGURE|Fig\.?)\s*(?:[A-Za-z]?\d+|[IVX
 CAPTION_STARTS = ("e", "T", "F")        # the first letters of CAPTION_NAME
 TWO_CAPTIONS = re.compile(rf"\s*{CAPTION_NAME}.*?\s(?={CAPTION_NAME}(?:\s*[.:|]|\s+\(?[A-Z]|\s+\(?cont|\s*$))")
 CAPTIONS_APART = 1.5     # ... with a gap this many heights wide before the second
+ONE_SIDED = 8            # so many lines on one side only, one after the other, end the two columns,
+FAR_BELOW = 10.0         # ... and so does a line this many heights below the last one with both
 
 
 class CaptionsBeside:
     """Cuts a line of pdfium's with two captions side by side ("Table 1 Trees
     of the towns" in the left column of a page, "Table 1 (Continued)" in the
     right one) before the second, and the lines after it at the same place,
-    where they have a gap, up to one that runs over it."""
+    where they have a gap, up to one that runs over it. They end too after
+    ONE_SIDED lines on one side only, or a space of FAR_BELOW heights: a table over
+    the whole page below them keeps its rows."""
 
     def __init__(self):
-        self.edge = None
+        self.edge, self.low, self.alone = None, None, 0    # low: the bottom of the last line cut
 
     def split(self, chars):
         k = self.second_caption(chars)
         if k:
-            self.edge = chars[k][1]
+            self.edge, self.low, self.alone = chars[k][1], min(c[2] for c in chars[k:] if not c[0].isspace()), 0
         elif self.edge is not None:
             ink = [n for n, c in enumerate(chars) if not c[0].isspace()]
             k = next((n for n in ink if chars[n][1] >= self.edge - (chars[n][4] - chars[n][2])), 0)
             left, right = [n for n in ink if n < k], [n for n in ink if n >= k]
             if not left or not right:
+                self.alone += bool(ink)
+                if self.alone >= ONE_SIDED:
+                    self.edge = None
+                return [chars]
+            if self.low - max(chars[n][4] for n in ink) > FAR_BELOW * (chars[k][4] - chars[k][2]):
+                self.edge = None
                 return [chars]
             if (max(chars[n][3] for n in left) > self.edge - (chars[k][4] - chars[k][2])
                     or min(chars[n][1] for n in right) < chars[k][1]):
                 self.edge = None
                 return [chars]
+            self.low, self.alone = min(chars[n][2] for n in ink), 0
         return [chars[:k], chars[k:]] if k else [chars]
 
     def second_caption(self, chars):

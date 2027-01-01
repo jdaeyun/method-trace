@@ -13,7 +13,7 @@ import re
 if __package__:
     from .letter_marks import page_letters
     from .pdf_boxes import on_page, page_size
-    from .pdf_captions import legend_open, legend_rest
+    from .pdf_captions import legend_open, legend_rest, TABLE_NUMBER
     from .pdf_doc import opened
     from .pdf_equations import find_equations
     from .pdf_lines import (
@@ -23,7 +23,7 @@ if __package__:
 else:
     from letter_marks import page_letters
     from pdf_boxes import on_page, page_size
-    from pdf_captions import legend_open, legend_rest
+    from pdf_captions import legend_open, legend_rest, TABLE_NUMBER
     from pdf_doc import opened
     from pdf_equations import find_equations
     from pdf_lines import (
@@ -33,7 +33,7 @@ else:
 
 
 # "Table 2", "TABLE A1" at the start of a table's label (for continuations)
-CONTINUED_FROM = re.compile(r"^((?:e?Table|TABLE)\s*(?:[A-Za-z]?\d+|[IVX]{1,5}(?![A-Za-z])))")
+CONTINUED_FROM = re.compile(rf"^((?:e?Table|TABLE)\s*(?:{TABLE_NUMBER}))")
 RULED_CONTINUED = "(continued)"
 
 # Reading order by recursive XY-cut (pdf_reading.reading_order): a gap
@@ -44,6 +44,7 @@ XY_COLUMN_GAP = 0.5
 XY_ROW_GAP = 0.2
 XY_WIDE = 0.6
 XY_MARGIN = 0.5
+XY_TOP_GAP = 1.5        # ... by less than this it may be the heading of the right column
 XY_MARGIN_LINES = 3
 
 # A small line above or below the running text of its page that names a
@@ -125,6 +126,15 @@ def drop_margin_notes(lines, body):
                     and is_page_note(ln.text))]
 
 
+def starts_column(order, n, size):
+    """Whether the n highest lines of a page (order: from the top) are the
+    start of its right column, not a running head over it: they start where
+    the next line in their half of the page does."""
+    middle = (min(ln.left for ln in order) + max(ln.right for ln in order)) / 2
+    column = next((ln.left for ln in order[n:] if ln.left > middle), None)
+    return column is not None and all(ln.left > middle and abs(ln.left - column) < 0.3 * size for ln in order[:n])
+
+
 def xy_order(lines):
     """The lines of a page in reading order by recursive XY-cut. A region
     is cut down at its widest gap between columns that no line crosses
@@ -135,7 +145,8 @@ def xy_order(lines):
     pdfium's order. Turned lines (angle not 0) keep their order and go
     last. The top and bottom bands of at most XY_MARGIN_LINES lines set
     apart by a gap of XY_MARGIN x the size (headers, footers, page
-    numbers) are not cut: the top band goes first and the bottom band
+    numbers; not the first lines of a right column that starts a little
+    higher than the left one: starts_column) are not cut: the top band goes first and the bottom band
     last, each in pdfium's order."""
     flat = [ln for ln in lines if not ln.angle]
     turned = [ln for ln in lines if ln.angle]
@@ -147,7 +158,10 @@ def xy_order(lines):
         edge = None
         for n, k in enumerate(order[:XY_MARGIN_LINES + 1]):
             ln = flat[k]
-            if edge is not None and n and (edge - ln.top if sign > 0 else ln.bottom - edge) >= XY_MARGIN * size:
+            gap = 0 if edge is None else edge - ln.top if sign > 0 else ln.bottom - edge
+            if gap >= XY_MARGIN * size:
+                if sign > 0 and gap < XY_TOP_GAP * size and starts_column([flat[j] for j in order], n, size):
+                    break
                 bands[sign].update(order[:n])
                 break
             near = ln.bottom if sign > 0 else ln.top

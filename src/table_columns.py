@@ -124,7 +124,8 @@ def _lines(pieces, size):
 def join_raised(pieces, size):
     """The pieces, with a raised or lowered sign joined to the word it
     touches ("R" and a "2" on a baseline of its own: "R2"); else it would
-    be read as a line of its own, before the word."""
+    be read as a line of its own, before the word. It is joined to the last of the piece's words too
+    (cut_piece makes the text anew from them)."""
     out, joined = [dict(p) for p in pieces], set()
     for p in out:
         if len(p["text"].strip()) > RAISED_LETTERS and p["text"][0] != "^":     # "^1,2,3" (pdf_lines.with_raised_numbers)
@@ -136,6 +137,9 @@ def join_raised(pieces, size):
                     and 0.2 * size <= abs(p["bottom"] - q["bottom"]) <= 0.7 * size):
                 q["text"] = q["text"].rstrip() + p["text"].strip()
                 q["right"] = max(q["right"], p["right"])
+                if q.get("words"):
+                    last = q["words"][-1]
+                    q["words"] = [*q["words"][:-1], (last[0] + p["text"].strip(), last[1], max(last[2], p["right"]))]
                 joined.add(id(p))
                 break
     return [p for p in out if id(p) not in joined]
@@ -147,35 +151,47 @@ def columns(pieces, size, few=False, river=RIVER_WIDTH):
     edges (no rounding to whole points, which narrowed close gaps). A gap
     that no piece at all covers also ends a column with a few pieces only
     (no more than may cross a gap): two of them, or one in a table of a
-    few lines (few)."""
+    few lines (few). A piece alone between two such gaps is no column; the
+    first one is taken to the next column, the last one to that before it."""
     if not pieces:
         return []
-    left = min(p["left"] for p in pieces)
-    right = max(p["right"] for p in pieces)
-    # at an edge where one piece ends and another begins, the end first
-    events = sorted([(p["left"], 1) for p in pieces] + [(p["right"], -1) for p in pieces],
-                    key=lambda e: (e[0], e[1]))
     # one piece may cross a gap (a heading over two columns)
     allowed = max(1, int(RIVER_SHARE * len(pieces)))
-    cols, start, cover, low, empty = [], left, 0, None, None
-    for x, step in events:
-        before, cover = cover, cover + step
-        if not before and low is None and empty is not None and x - empty >= river * size:
-            own = sum(p["left"] >= start and p["right"] <= empty for p in pieces)
-            if own > 1 or (own and few):
-                cols.append((start, empty))
-                start = x
-        if not cover:
-            empty = x
-        if before > allowed >= cover:
-            low = x  # a gap starts
-        elif before <= allowed < cover and low is not None:
-            if x - low >= river * size and low > start and x < right:
-                cols.append((start, low))
-                start = x
-            low = None
-    cols.append((start, right))
-    return cols
+    blocks, end = [], float("-inf")     # the pieces between two gaps that none covers
+    for p in sorted(pieces, key=lambda p: p["left"]):
+        if p["left"] - end >= river * size:
+            blocks.append([])
+        blocks[-1].append(p)
+        end = max(end, p["right"])
+    cols, start = [], None              # start: the left end of pieces that wait for a column
+    for n, held in enumerate(blocks):
+        left, right = min(p["left"] for p in held), max(p["right"] for p in held)
+        # at an edge where one piece ends and another begins, the end first
+        events = sorted([(p["left"], 1) for p in held] + [(p["right"], -1) for p in held])
+        found, at, cover, low, dense = [], None, 0, None, False
+        for x, step in events:
+            before, cover = cover, cover + step
+            if before > allowed >= cover:
+                low = x  # a gap starts
+            elif before <= allowed < cover:
+                if low is None:
+                    at, dense = left if not cols and start is None else x, True
+                elif x - low >= river * size and low > at:
+                    found.append((at, low))
+                    at = x
+                low = None
+        if dense:
+            found.append((at, low if low is not None and n < len(blocks) - 1 else right))
+        elif len(held) > 1 or few:
+            found = [(left, right)]
+        elif cols and n == len(blocks) - 1:
+            cols[-1] = (cols[-1][0], right)
+        elif not cols and start is None:
+            start = left
+        if found and start is not None:
+            found[0], start = (start, found[0][1]), None
+        cols += found
+    return cols or [(start, max(p["right"] for p in pieces))]
 
 
 def _span(piece, cols):
@@ -245,7 +261,7 @@ def split_columns(cols, lines, size, river=RIVER_WIDTH):
         best = None
         for x in sorted({b for _, b in gaps}):
             ends = [a for a, b in gaps if a < x <= b]
-            if len(ends) < fewest or x - max(ends) < river * size:
+            if len(ends) < fewest or x - max(ends) < river * size or not left < max(ends) < x < right:
                 continue
             after = [p["text"].strip() for ps in two for p in ps if x <= p["left"] < x + 6 * size]
             if (sum(is_value(text) or bool(VALUE_FIRST.match(text)) for text in after) >= 0.6 * len(ends)

@@ -170,6 +170,26 @@ def unseen(obj, colour, mode, stroke):
     return True
 
 
+def placed_objects(page):
+    """(object, kind, matrix) of what a page draws, with that of its forms
+    (pages within the page) in place of them; matrix: what moves the
+    object's own box to the page (moved)."""
+    import pypdfium2.raw as raw
+
+    def walk(count, get, holder, place, level):
+        for k in range(count(holder)):
+            obj = get(holder, k)
+            kind = raw.FPDFPageObj_GetType(obj)
+            if kind == raw.FPDF_PAGEOBJ_FORM:
+                m = raw.FS_MATRIX()
+                if level < ALL_FORMS and raw.FPDFPageObj_GetMatrix(obj, m):
+                    yield from walk(raw.FPDFFormObj_CountObjects, raw.FPDFFormObj_GetObject, obj,
+                                    times((m.a, m.b, m.c, m.d, m.e, m.f), place), level + 1)
+            else:
+                yield obj, kind, place
+    return walk(raw.FPDFPage_CountObjects, raw.FPDFPage_GetObject, page.raw, (1, 0, 0, 1, 0, 0), 1)
+
+
 def shapes(page, share):
     """The boxes of the paths and pictures that can be seen on a page. A
     form, a page within the page, is looked into: a file may hold the whole
@@ -180,22 +200,12 @@ def shapes(page, share):
     found = []
     box = [ctypes.c_float() for _ in range(4)]
     colour, mode, stroke = [ctypes.c_uint() for _ in range(4)], ctypes.c_int(), ctypes.c_int()
-
-    def walk(count, get, holder, place, level):
-        for k in range(count(holder)):
-            obj = get(holder, k)
-            kind = raw.FPDFPageObj_GetType(obj)
-            if kind == raw.FPDF_PAGEOBJ_FORM:
-                m = raw.FS_MATRIX()
-                if level < ALL_FORMS and raw.FPDFPageObj_GetMatrix(obj, m):
-                    walk(raw.FPDFFormObj_CountObjects, raw.FPDFFormObj_GetObject, obj,
-                         times((m.a, m.b, m.c, m.d, m.e, m.f), place), level + 1)
-            elif kind in (raw.FPDF_PAGEOBJ_PATH, raw.FPDF_PAGEOBJ_IMAGE) and raw.FPDFPageObj_GetBounds(obj, *box):
-                left, bottom, right, top = moved([v.value for v in box], place)
-                if ((right - left >= 1 or top - bottom >= 1) and (right - left) * (top - bottom) < share * width * height
-                        and not (kind == raw.FPDF_PAGEOBJ_PATH and unseen(obj, colour, mode, stroke))):
-                    found.append([left, bottom, right, top])
-    walk(raw.FPDFPage_CountObjects, raw.FPDFPage_GetObject, page.raw, (1, 0, 0, 1, 0, 0), 1)
+    for obj, kind, place in placed_objects(page):
+        if kind in (raw.FPDF_PAGEOBJ_PATH, raw.FPDF_PAGEOBJ_IMAGE) and raw.FPDFPageObj_GetBounds(obj, *box):
+            left, bottom, right, top = moved([v.value for v in box], place)
+            if ((right - left >= 1 or top - bottom >= 1) and (right - left) * (top - bottom) < share * width * height
+                    and not (kind == raw.FPDF_PAGEOBJ_PATH and unseen(obj, colour, mode, stroke))):
+                found.append([left, bottom, right, top])
     return found
 
 

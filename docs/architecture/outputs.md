@@ -20,6 +20,7 @@ the corpus scripts write store such text as text, not as a formula.
 - For a PDF only the DOI (`about.about_pdf`): that of the file's description, else that of page 1
   or, if it has none, page 2: the only DOI there, or the only one of several that is also on
   another of the first four pages. Else none: a wrong DOI would join two papers.
+  A DOI broken at a hyphen at a line end keeps the hyphen (`dois`).
 - `about.mark_same` fills same_as when all papers are read: the first paper with the same
   file_sha256 or DOI. `same_note` is what batch, parse, sampling.py and make_map.py tell (the
   last two from the papers.csv of the run). Nothing is left out for it.
@@ -400,7 +401,8 @@ files. Formulas, reasons and simulations:
 - `src/pdf_places.py`: where the evidence sentences of a paper stand in its
   PDF, for the marks in the viewer. The hits have the page of a sentence,
   not its place, and the sentence is made of tidied lines. So it is looked
-  for by its letters and digits alone (`letters`): in one piece (`_whole`;
+  for by its letters and digits alone (`letters`; those of a font without letters as the
+  reader has them, `PdfDoc.signs`): in one piece (`_whole`;
   where the words stand on the page more than once, whole words first, then
   the place with the same `NEAR` letters before and after), else in pieces
   of `PIECE` letters or more, on this page and the next: the longest first, then

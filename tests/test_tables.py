@@ -5361,5 +5361,167 @@ check("a column of whole numbers, each alone in its line, stays in a table over 
 _numbers = [text_line(text, 72, 700 - 12 * k, 10) for k, text in enumerate(["12", "Hall", "Elm", "3", "Oak", "Ash", "Fir", "Yew", "7"])]
 _found = [k for k in range(9) if outside_text(_numbers, k, lambda text: text.isdigit())]
 check("... a number on the first or last lines of the page is a page number", _found == [0, 8], _found)
+
+# Review 34: tables with a letter or a part in their number, tables in the columns of a page, and tags
+def _two_tables(first, second, later_head=("Town", "Halls")):
+    """(roles of the first row, headings of the last cell) of the second of two tables of two columns."""
+    def made(head, *rows):
+        return label_cells([cell(r, c, text, "header" if r == 1 else "body") for r, row in enumerate([head, *rows], 1) for c, text in enumerate(row, 1)])
+    _cells = [made(("Tree", "Seeds"), ("Oak", "12"), ("Elm", "14")), made(later_head, ("Ayton", "3"), ("Beford", "5"))]
+    got = table_rows([dict(kind="table", label=text.partition("|")[0], caption=text.replace("|", " "), page=n, cells=cells)
+                      for n, (text, cells) in enumerate(zip((first, second), _cells), 1)], Vocabulary([""]))[1]["cells"]
+    return [c["role"] for c in got if c["row"] == min(c["row"] for c in got)], got[-1]["header"]
+
+
+_own, _goes = (["header"] * 2, "Halls"), (["body"] * 2, "Seeds")
+_got = [_two_tables(a, b) for a, b in (("Table 1a", "Table 1b"), ("Table 1", "eTable 1"), ("Table 1.1", "Table 1.2"), ("Table 2-1", "Table 2-2"))]
+check("Table 1a and 1b, Table 1 and eTable 1, Table 1.1 and 1.2, Table 2-1 and 2-2 are tables of their own", _got == [_own] * 4, _got)
+_got = [_two_tables(a, b) for a, b in (("Table 1a", "Table 1A (continued)"), ("Table 1", "TABLE 1Continued"), ("Table 1.", "Table 1."),
+                                      ("Table 1.|Trees of the town", "Table 1.|(cont.) Halls"), ("Table 1.|Trees of the town", "Table 1.|Trees of the to"))]
+check("... a later part with the same number goes on: it says so, has no title or the same one", _got == [_goes] * 5, _got)
+_got = _two_tables("Table 1.|Trees of the town", "Table 1.|Halls of the town")
+check("... not one with the same number and another title (a supplement)", _got == _own, _got)
+_got = _two_tables("Table 1 (Continued)", "Table 1.|Trees of the town")
+check("... a first part that says it goes on has no title", _got == _goes, _got)
+
+_hall_rows = [("Town", "Oaks", "Elms"), ("Ayton", "11", "17"), ("Beford", "21", "27"), ("Cewick", "31", "37"), ("Deham", "41", "47")]
+
+
+def _beside_text(*right, rules=(), size=8.0):
+    """The rows of the tables without a caption on a page with one in the left
+    column, next to lines (text, x, top, size) in the right one."""
+    lines = [text_line(t, x, 694 - 12 * k, size) for k, row in enumerate(_hall_rows) for t, x in zip(row, (50, 140, 210))]
+    lines += [text_line(*x) for x in right]
+    found = ruled_tables(None, lines, 10.0, set(), lambda t: False,
+                         page_rules=[(50, y, 250, y + 0.5) for y in (698, 683, 634)] + list(rules))
+    return [[[c["text"] for c in cells if c["row"] == r] for r in sorted({c["row"] for c in cells})] for _, cells in found]
+
+
+_halls_read = [[list(row) for row in _hall_rows]]
+_asked = "The people of the town were asked what they thought of it."
+_got = [_beside_text(*[(_asked, 300, 694 - 12 * k, 10) for k in range(n)], size=size) for n, size in ((4, 8.0), (1, 10.0))]
+check("a table between rules in the left column: the lines of the right one are not its rows", _got == [_halls_read] * 2, _got)
+_mills = [("Mill", "Wheels"), ("North", "51"), ("South", "61"), ("West", "71")]
+_got = _beside_text(*[(t, x, 688 - 12 * k, 8) for k, row in enumerate(_mills) for t, x in zip(row, (300, 420))],
+                    rules=[(300, y, 500, y + 0.5) for y in (692, 677, 640)])
+check("... two tables side by side, with rules at other heights", sorted(_got) == sorted(_halls_read + [[list(row) for row in _mills]]), _got)
+
+# a column with few texts between others
+_few = [dict(piece(t, x, 700 - 10 * k), right=r) for k in range(50)
+        for t, x, r in [("Oak", 10, 40)] * (k < 30) + [("5", 70, 90)] * (k < 3) + [("7", 160, 190), ("8", 220, 250), ("9", 280, 310)]]
+_got = columns(_few, 8.0)
+check("a column with three texts in a table of 183 is one, also after another column", _got == [(10, 40), (70, 90), (160, 190), (220, 250), (280, 310)], _got)
+_got = columns([p for p in _few if p["text"] != "5" or p["bottom"] == 700], 8.0)
+check("... one text alone is none", _got == [(10, 40), (160, 190), (220, 250), (280, 310)], _got)
+_got = columns([dict(p, left=-p["right"], right=-p["left"]) for p in _few if p["text"] != "7"], 8.0)
+check("... a column of three texts next to last", _got == [(-310, -280), (-250, -220), (-90, -70), (-40, -10)], _got)
+
+# a raised letter stays when its piece is cut at a wide space
+_raised = [dict(piece("1.23 4.56", 150, 700), right=200, words=[("1.23", 150, 166), ("4.56", 184, 200)]), dict(piece("a", 200, 704, 5, 3))]
+_got = [(p["text"], p["left"], p["right"]) for p in cut_at_wide_spaces(join_raised(_raised, 8.0), [(150, 166), (184, 203)], 8.0)[0]]
+check("a raised letter stays when its piece is cut at a wide space", _got == [("1.23", 150, 166), ("4.56a", 184, 203)], _got)
+check("... and the pieces given are not changed", _raised[0]["words"][-1] == ("4.56", 184, 200), _raised)
+
+# a tagged table that holds one letter of the lines
+_lines = [text_line(text, x, 712 - 12 * r, 8) for r, row in enumerate(_hall_rows) for text, x in zip(row, (50, 140, 210))]
+for _n, _ln in enumerate(_lines):
+    _ln.chars = [(*c[:5], 99 if (_n, k) == (6, 0) else 0) for k, c in enumerate(_ln.chars)]
+_stray = [dict(row=r, col=1, row_span=1, col_span=1, head=False, th=False, mcids={m}) for r, m in ((1, 99), (2, 98))]
+for _ln in _lines[9:10]:
+    _ln.chars[0] = (*_ln.chars[0][:5], 98)
+_got = cells_from_tags(_lines, [_stray], list(range(100)))
+check("a tagged table with one letter of two lines is not that of the lines", _got is None, _got)
+
+# a bare label in the size of the running text over a rule and the headings
+_heads8 = text_line("Town Oaks Elms", 50, 686, 8, (1, 2))
+_got = [title_end([text_line("Table 2", 50, 700, 10), ln, text_line("Ayton 11 17", 50, 674, 8, (1, 2))], 0, 10.0)
+        for ln in (_heads8, text_line("Trees of each town", 50, 686, 8), text_line("Trees of each town", 50, 688, 10))]
+check("under a bare label, a row of headings is no title; a line in one piece is", _got == [1, 2, 2], _got)
+
+# rows without a text, and cells over several rows
+_rowed = [(1, 1, 1, "Tree"), (1, 2, 1, "Seeds"), (2, 1, 3, "Oak"), (2, 2, 1, "12"), (3, 2, 1, ""), (4, 2, 1, "14"), (5, 1, 1, "Elm"), (5, 2, 1, "16")]
+_lines, _cells = [], []
+for _n, (_r, _c, _high, _text) in enumerate(_rowed):
+    _cells.append(dict(row=_r, col=_c, row_span=_high, col_span=1, head=_r == 1, th=_r == 1, mcids={_n}))
+    if _text:
+        _ln = text_line(_text, 50 if _c == 1 else 200, 712 - 12 * _r, 8)
+        _ln.chars = [(*c[:5], _n) for c in _ln.chars]
+        _lines.append(_ln)
+_got = [(c["row"], c["row_span"], c["text"], c["row_label"]) for c in cells_from_tags(_lines, [_cells], list(range(9))) if c["text"]]
+check("a cell over an empty tagged row, which is left out, has one row less", _got == [
+    (1, 1, "Tree", ""), (1, 1, "Seeds", ""), (2, 2, "Oak", "Oak"), (2, 1, "12", "Oak"), (3, 1, "14", "Oak"), (4, 1, "Elm", "Elm"), (4, 1, "16", "Elm")], _got)
+
+from pdf_tags import _tagged_place  # noqa: E402
+_places = [(1, (50, 90)), (2, (150, 180)), (3, (230, 260)), (4, (310, 340))]
+_got = [_tagged_place((195, 215), 2, _places), _tagged_place((275, 295), 2, _places), _tagged_place((195, 215), 1, _places)]
+check("a short heading between two columns stands over both, by its tag", _got == [(2, 2), (3, 2), (2, 1)], _got)
+_got = [_tagged_place((312, 330), 2, [_places[0], _places[2], _places[3]]), _tagged_place((240, 250), 2, [_places[0], _places[2], _places[3]])]
+check("... two columns are two when a column without texts lies further left", _got == [(3, 2)] * 2, _got)
+
+_got = [(c["col"], c["text"]) for c in tagged_header([cell(1, 1, "", "header"), cell(1, 2, "Trees", "header", 2), cell(1, 3, "", "header"),
+                                                      cell(1, 4, "Halls", "header"), cell(1, 5, "", "header"), *(cell(r, c, f"{r}{c}") for r in (2, 3, 4) for c in range(1, 6))])
+        if c["role"] == "header"]
+check("an empty heading cell under a heading over two columns does not push the next one to the right",
+      _got == [(1, ""), (2, "Trees"), (4, "Halls"), (5, "")], _got)
+_got = [c["role"] for c in tagged_header([cell(1, 1, "", "header"), cell(1, 2, "Trees", "header", 2), cell(2, 1, ""), cell(2, 2, "Oaks"), cell(2, 3, "Elms"),
+                                          *(cell(r, c, f"{r}{c}") for r in (3, 4, 5) for c in (1, 2, 3))]) if c["row"] == 2]
+check("the row made a header row has all its cells in it", _got == ["header"] * 3, _got)
+
+_empties = _grid([(1, "Item", 2), (3, "Group A"), (4, "Group B")], [(1, "Sex"), (2, ""), (3, ""), (4, "")],
+                 [(1, ""), (2, "Male"), (3, "31"), (4, "42")], [(1, ""), (2, "Female"), (3, "33"), (4, "44")])
+_got = [(c["row"], c["col"], c["text"], c["row_label"]) for c in tagged_header(_empties) if c["text"]]
+check("the indent of the labels is no column either when its cells are there, empty", _got == [
+    (1, 1, "Item", ""), (1, 2, "Group A", ""), (1, 3, "Group B", ""), (2, 1, "Sex", "Sex"), (3, 1, "Male", "Male"), (3, 2, "31", "Male"), (3, 3, "42", "Male"),
+    (4, 1, "Female", "Female"), (4, 2, "33", "Female"), (4, 3, "44", "Female")], _got)
+_high = [dict(cell(2, 1, "Oak"), row_span=2), cell(2, 2, "12"), cell(3, 1, ""), cell(3, 2, "14"), cell(4, 1, ""), cell(4, 3, "9")]
+_got = [c["row_label"] for c in label_cells([cell(1, 1, "Tree", "header"), cell(1, 2, "Seeds", "header"), *_high]) if c["text"] in ("12", "14", "9")]
+check("an empty cell under a label of two rows does not take its place", _got == ["Oak", "Oak", ""], _got)
+
+_got = moved([(1, 1, "Hall"), (2, 2, "Tea"), (3, 1, "Milk"), (5, 2, "Ale")], [(1, 1, "Hall"), (2, 2, "Tea"), (4, 1, "Milk"), (5, 1, "Ale")])
+check("a heading beside a wrong one keeps its columns where the page shows it over one of them",
+      _got == [(1, 1, "Hall"), (2, 2, "Tea"), (4, 1, "Milk"), (5, 2, "Ale")], _got)
+
+from table_grid import spans_to_next  # noqa: E402
+_heads2 = [cell(1, 2, "Trees", "header", 2), cell(2, 2, "Seeds", "header", 2), cell(1, 5, "Halls", "header")]
+spans_to_next(_heads2, 5)
+check("headings of two rows over the same columns both go on to the next one", [c["col_span"] for c in _heads2] == [3, 3, 1], _heads2)
+
+_got = [(c["row"], c["col"]) for c in tagged_header([cell(1, 1, "Tree", "header"), cell(1, 2, "Seeds", "header"), cell(2, 2, "12"), cell(2, 1, "Oak"), cell(4, 1, "Fir"), cell(3, 1, "Elm")])]
+check("the cells of a tagged table come in the order of their places, whatever the order of the tags",
+      _got == [(1, 1), (1, 2), (2, 1), (2, 2), (3, 1), (4, 1)], _got)
+_lines = [text_line("Tree", 50, 700, 8), text_line("Seeds", 150, 700, 8), text_line("Oak", 50, 688, 8), text_line("12", 150, 688, 8)]
+for _n, _ln in enumerate(_lines):
+    _ln.chars = [(*c[:5], _n) for c in _ln.chars]
+_got = [c["row_span"] for c in cells_from_tags(_lines, [[dict(row=n // 2 + 1, col=n % 2 + 1, row_span=1000 if n == 2 else 1, col_span=1, head=n < 2, th=n < 2, mcids={n})
+                                                         for n in range(4)]], list(range(4)))]
+check("a tagged cell over more rows than the table has ends with it", _got == [1, 1, 1, 1], _got)
+
+_two_rows = [text_line("Hall 1 is open", 50, 700, 8), text_line("Hall 2 is open", 50, 688, 8)]
+_got = [ln.text for ln in split_notes(_two_rows + [text_line("a", 50, 666, 8), text_line(_note, 56, 663, 8)], [])[1]]
+check("the mark of a note goes with it also under a table of two lines", _got == ["a", _note], _got)
+
+# a text turned on its side says nothing about the highest line of the page
+_lines = [text_line(_name3, 50, 700, 10), *(text_line(f"Hall {k}", 50, 690 - 12 * k, 8) for k in (1, 2, 3)), text_line("Journal of Halls", 50, 780, 8), text_line("Downloaded in May", 50, 900, 8)]
+_lines[-1].angle = 90
+_table = dict(at=0, end=1, table_lines=_lines[1:5], label=_name3, caption=_name3, top=700, bottom=690)
+_taken = set(range(5))
+lines_by_place(_lines, _lines, [_table], _taken, 10.0)
+check("the running head of a page with a text on its side is one", 4 in _taken and [ln.text for ln in _table["table_lines"]] == _rows3, (_taken, _table["table_lines"]))
+
+# the same caption twice on a page: another part of the table, or an overprint
+_same_name = "Table 1. Readers of the towns"
+_got = [len(table_page(*[("text", 72, y, 10, _same_name)] + [("text", x, y - 16 - 12 * k, 8, t) for k in range(rows) for x, t in ((72, f"Hall {k}"), (172, f"{k}5"), (272, f"{k}6"))],
+                       caption=_same_name)[0]) for y, rows in ((790, 4), (700.5, 0))]
+check("a caption that stands at two places of a page has two tables, one printed over itself has one", _got == [2, 1], _got)
+
+# a value that stands beside its column makes no column of no width
+_far = [[dict(left=0, right=30 + k, text=f"Town {k}"), dict(left=104, right=114, text=f"{k}.5")] for k in range(6)]
+check("split_columns: each column has a width", all(a < b for a, b in split_columns([(0, 100), (120, 160)], _far, 10.0)), split_columns([(0, 100), (120, 160)], _far, 10.0))
+# an empty cell before a label of the second column, written as a cell
+_blank = [dict(row=r, col=c, col_span=2 if text == "Item" else 1, row_span=1, role="header" if r == 1 else "body", text=text)
+          for r, c, text in ((1, 1, "Item"), (1, 3, "Group A"), (2, 1, "Sex"), (3, 1, ""), (3, 2, "Male"), (3, 3, "31"), (4, 1, ""), (4, 2, "Female"), (4, 3, "42"))]
+_got = [(c["row"], c["col"]) for c in join_indent(_blank)]
+check("join_indent: an empty cell before a label leaves one cell in a place", len(_got) == len(set(_got)) and [c["text"] for c in join_indent(_blank) if c["text"] == ""] == [], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

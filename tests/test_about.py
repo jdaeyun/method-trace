@@ -197,5 +197,9 @@ with tempfile.TemporaryDirectory() as d:
     out, err = command("map", d / "run" / "paper_item_table.csv", "--out", d / "map")
     check("the papers.csv of an older version is read", "there twice" not in err and (d / "map" / "rates.csv").is_file(), err)
 
+# the sign that pdfium gives for a hyphen at the end of a line, with nothing of the line end
+equal("a DOI broken at a hyphen at a line end", dois("https://doi.org/10.1234/s17\ufffe021-00017-5"), ["10.1234/s17-021-00017-5"])
+equal("... with the older sign for it", dois("doi:10.1234/s17\x02021-00017-5"), ["10.1234/s17-021-00017-5"])
+
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

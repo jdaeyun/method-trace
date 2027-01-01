@@ -261,7 +261,9 @@ class Vocabulary:
     is part of the word."""
 
     def __init__(self, pages):
-        text = spell_ligatures(plain_letters("\n".join(pages)))
+        # as the lines are tidied before they are joined (_tidy)
+        text = re.sub("\u00ad(?=[\r\n]|$)", BREAK, "\n".join(pages).replace("\u200b", "")).replace("\u00ad", "")
+        text = spell_ligatures(plain_letters(text)).translate(HYPHENS)
         clean = re.sub(r"\S*" + BREAK + r"\S*", " ", text)  # drop broken words
         clean = re.sub(r"\S*-\s*[\r\n]+\S*", " ", clean)     # and words broken by a plain hyphen
         self.hyphenated = set()

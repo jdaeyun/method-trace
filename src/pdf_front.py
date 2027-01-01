@@ -451,7 +451,8 @@ def follows_abstract(row):
 def abstract_from_word(rows, page1):
     """The rows from the word "Abstract" inside a line of page 1 to what
     follows an abstract, or []. What stands before the word becomes a row
-    of its own."""
+    of its own. None, and no row changed, when that is too long for an
+    abstract (NAMED_ABSTRACT_WORDS)."""
     for k, r in enumerate(page1):
         m = ABSTRACT_WORD.search(r["sentence"])
         if not m or r["part"] != "unknown" or r["is_heading"]:
@@ -464,6 +465,11 @@ def abstract_from_word(rows, page1):
         if end is None or end <= first or not (follows_abstract(page1[end]) or (
                 m.start() == 0 and inside and page1[end]["part"] == "back_matter")):
             return []
+        words = sum(len(q["sentence"].split()) for q in page1[first:end])
+        if inside:
+            words -= len(r["sentence"][:m.end()].split())
+        if words > NAMED_ABSTRACT_WORDS:
+            return None
         if inside:
             before = r["sentence"][:m.start()].rstrip()
             if before:
@@ -518,11 +524,12 @@ def mark_plain_abstract(rows):
         return
     page1 = [r for r in rows if r["page"] == 1]
     found = abstract_from_word(rows, page1)
-    most = NAMED_ABSTRACT_WORDS if found else PLAIN_ABSTRACT_WORDS
-    found = found or abstract_from_block(rows, page1)
-    if sum(len(r["sentence"].split()) for r in found) <= most:
-        for r in found:
-            r["part"] = "abstract"
+    if found == []:
+        found = abstract_from_block(rows, page1)
+        if sum(len(r["sentence"].split()) for r in found) > PLAIN_ABSTRACT_WORDS:
+            return
+    for r in found or ():
+        r["part"] = "abstract"
 
 
 INTRODUCTION_WORDS = 100

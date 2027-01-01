@@ -6,6 +6,8 @@ outputs/
 !docs/pdf_vs_xml/sample.csv
 !docs/pdf_vs_xml/summary.csv
 !docs/pdf_tools/summary.csv
+!docs/pdf_tools_arxiv/papers.csv
+!docs/pdf_tools_arxiv/summary.csv
 __pycache__/
 annotation_data/
 *.xlsx

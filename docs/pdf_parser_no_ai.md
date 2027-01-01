@@ -64,6 +64,7 @@ Please read this table with care:
 - **I made the test, and I made one of the tools.** The measures are my own, and they may favor MethodTrace.
 - **My early version lost.** Release 0.3.0 got the grid right in 68% of the tables, and Docling got 73%. I then worked on tables, using other papers. I wrote no rules from the 200 papers, but I did know the scores. So this is not a blind test.
 - **About half of the grid difference from Docling comes from tables printed sideways.** On upright tables alone, the difference is within the margin of error.
+- **On papers from arXiv it is closer.** My rules were written on medical papers. On 100 papers of other fields, set in LaTeX, Docling's headings were right more often than mine (97% against 93%; 95% against 78% if heads like "Proof." count as wrong), and PyMuPDF4LLM found more of the table cells (93% against 85%). My cells were still right most often (96%), and my grids were about as good as Docling's. [The details](pdf_tools_arxiv.md).
 - **The other tools do things that mine cannot.** Docling reads scans and Word files, and it is faster with a GPU. GROBID is made for references, and tables are a side job for it.
 
 The [full comparison](pdf_tools.md) has the intervals, the versions, and the list of papers.

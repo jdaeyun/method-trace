@@ -44,8 +44,9 @@ often each item's 1 / 0 agrees with a person who read the paper.
   [pdf_vs_xml.md](pdf_vs_xml.md).
   GROBID, Docling and PyMuPDF4LLM on 200 of these papers, and which tool
   suits which work: [pdf_tools.md](pdf_tools.md).
-  How well PDF reading works on PDFs of journals that are not in PubMed
-  Central has not been measured.
+- **PDF reading is also compared with papers set from their LaTeX source**: the same four tools on 100 papers from arXiv, of
+  five fields, and on single tables: [pdf_tools_arxiv.md](pdf_tools_arxiv.md). How well it works on PDFs of journals
+  that are not in PubMed Central has not been measured.
 
 To repeat the development checks on your own annotated papers, see
 [Check a rule change on your check sets](architecture/development.md#check-a-rule-change-on-your-check-sets).

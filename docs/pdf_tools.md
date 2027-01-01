@@ -17,7 +17,9 @@ running text, headings and tables.
   the most table cells, kept the grid of the most tables, and more often gave
   the cells the right column heading and row label than Docling. It is
   written for research articles and has not been measured on other
-  documents.
+  documents. For papers that are not in
+  PubMed Central, Docling is the better choice when the headings and the structure must be right
+  ([measured on arXiv papers](pdf_tools_arxiv.md)).
 - **Docling**: scanned PDFs (it has OCR), other file formats such as Word
   and slides, and documents that are not research articles. **That is
   what it is made for and is not compared here.** On these papers

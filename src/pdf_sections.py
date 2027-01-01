@@ -315,7 +315,8 @@ ENDED_PARTS = {"discussion", "back_matter"}
 # the reference list
 APPENDIX_NUMBER = re.compile(r"^(?:(?:Appendix|APPENDIX)\s+)?(?:[A-Z]|\d{1,2})(?:\.\d{1,2})*[.:]?\s+(?=[A-Z])")
 APPENDIX_HEADING = re.compile(r"^(?:A(?:\.1)?[.:]?\s+(?!(?:\S+ ){0,3}?\S+,)[A-Z][^\W\d_]{2}|"
-                              r"(?:Appendix|APPENDIX|Appendices|APPENDICES)\b(?!.*[.,;]$))")
+                              r"(?:Appendix|APPENDIX|Appendices|APPENDICES)\b"
+                              r"(?:(?:\s+[A-Z\d](?:\.\d+)*)?[.:](?:\s+[A-Z]|$)|(?!.*[.,;]$)))")      # no sentence
 
 # Cell Press prints its methods after the reference list: this heading ends
 # the list

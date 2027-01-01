@@ -772,7 +772,10 @@ of the text and tables.
   (`POWER`: "1.2 × 10^-5", "10^3"; "10^3-4" is a range, 10^3 to 10^4,
   but "10^3-1" is the value 10^3 alone); a footnote number after a
   number (`NOTE_MARK`: "0.47^2 (0.30-0.61)") is no part of it, and what
-  follows (a "%", an interval, a range) is read as without it;
+  follows (a "%", an interval, a range) is read as without it. Footnotes
+  before the number ("I2^1,2 = 47%") and ranges of them ("12^1-2") are
+  masked (`mask_notes`); "12^1-47" stays a range of values, 12 to 47, as
+  the last number is larger and both are whole;
   matcher.load_profile checks them (`check_values`). batch writes
   values.csv (VALUE_COLUMNS) when the profile has values; run.run
   takes `values=[]` (and then reads tables too); run.py --values.

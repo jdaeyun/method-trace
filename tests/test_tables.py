@@ -5255,6 +5255,15 @@ for _text in ("14", "10", "4%", "Elm"):
         _got.append([ln.text for ln in pdf_lines.with_raised_numbers(None, [Line(_chars), Line(_next)])])
 check("a raised number at the start of a line has its mark, not after a 10 or a word",
       _got == [["14", "^3,4"], ["10", "3,4"], ["4%", "^3,4"], ["Elm", "3,4"]], _got)
+# ... nor after a line that runs in another direction, or next to a character that is not in pdfium's list (index -1)
+_got = []
+for _angle, _low, _high in ((0, 1, 10), (90, 1, 10), (0, -1, 10), (0, 1, -1)):
+    _ends = Line([("1", 50, 100, 54, 108, 0), ("4", 54, 100, 58, 108, _low)])
+    _ends.angle = _angle
+    with mock.patch.object(pdf_lines, "char_origin", lambda textpage, k, angle=0: {10: 104, 0: 100, 1: 100}.get(k, 104 if _high < 0 else 100)):
+        _got.append([ln.text for ln in pdf_lines.with_raised_numbers(None, [_ends, Line([("3", 58, 104, 60, 108, _high)])])])
+check("... nor after a line in another direction or next to a character without a place",
+      _got == [["14", "^3"], ["14", "3"], ["14", "3"], ["14", "3"]], _got)
 # A tagged table: pdfium may start a new line at a raised number; its "^" has no tag
 _lines = [text_line(text, x, y, size) for text, x, y, size in (
     ("Hall", 50, 700, 8), ("Seeds", 200, 700, 8), ("Elm", 50, 688, 8), ("4", 200, 688, 8), ("^1", 204, 690, 5))]
@@ -5319,6 +5328,27 @@ check("... nor when a line stands between them", over(_three, _up + [text_line("
 check("... nor the lines of another table", over(_three, taken={1}) == [])
 _two = _up[:2] + [text_line("Table 2. Trees of each hall", 72, 722, 10), _up[3]]
 check("... nor over another caption", over(_three, _two) == [], over(_three, _two))
+
+# ... the text of the other column of the page is beside the rules, whatever its height
+_beside = [text_line("as we said of it", 400, y, 10) for y in (764, 750, 741, 728, 715, 702, 689, 680, 667)]
+_found = over(_three, _up + _beside)
+check("... nor the running text beside the rules, which does not keep the table from being read", _found == [0, 1, 2], _found)
+_wide = _up[:2] + [text_line("as we said of the halls of the town and of the trees in the yards behind them, all of them", 72, 722, 10), _up[3]]
+check("... nor a line that goes on over the ends of the rules", _wide[2].right > 400 and over(_three, _wide) == [], over(_three, _wide))
+_titled = _up[:2] + [text_line("Trees", 72, 722, 13), _up[3]]
+check("... nor a heading in larger letters: such rules part the sections of a page", over(_three, _titled) == [], over(_three, _titled))
+_words = [a + b for a in ("red", "blue", "green", "grey", "pink") for b in ("bird", "leaf", "wood", "lamp", "moon", "hill", "pond", "gate", "bell", "ship")]
+_rows = _halls + [("All the halls of the town in the years of the long war",)]
+_left = ([("rect", 54, y, 240, 0) for y in (760, 744, 675)]
+         + [("text", 54 + 80 * c, 748 - 13 * r, 10, text) for r, row in enumerate(_rows) for c, text in enumerate(row)]
+         + [("text", 54, 656, 10, "Table 1. Seeds of each hall")]
+         + [("text", 54, 628 - 12 * k, 10, f"{_words[k + 30]} people of the town were asked twice.")
+            for k in range(20)])
+for _up_by in (0, 6):
+    _found = grids_in(PROSE, _left + [("text", 320, 762 + _up_by - 12 * k, 10, f"{word} people of the town were asked twice.")
+                                      for k, word in enumerate(_words[:30])], PROSE)
+    check(f"a table over its caption in the left column of a page, the lines of the right one {_up_by} points higher",
+          _found == [[list(row) for row in _rows]], _found)
 
 # Whole numbers alone in their line are cells, not page numbers
 _counted = [["Group", "Halls", "Kept"], ["2", "Elm and Oak", "Ash"], ["3", "Fir and Yew", "Box"], ["4", "Bay and Ivy", "Fig"],

@@ -12,6 +12,8 @@ from sample_openalex import (abstract_text, pmcid_of, row_of, sample,  # noqa: E
 import fetch_xml  # noqa: E402
 from make_screening import hints_for, list_formula, load_config  # noqa: E402
 import tempfile  # noqa: E402
+import urllib.error  # noqa: E402
+from unittest import mock  # noqa: E402
 
 checks = []
 
@@ -534,6 +536,21 @@ with tempfile.TemporaryDirectory() as _d:
             _said.append(str(e))
     check("refused: the input as output, and a file that has the columns already",
           len(_said) == 2 and "another file" in _said[0] and "already has the columns issn" in _said[1], _said)
+
+
+def refused(code):
+    """What one_work does when the server answers with this code: its result, or the message it stops with."""
+    url = "https://x/works/doi:10.1234/made,up?select=id&api_key=made-up-key&mailto=m%40x.org"
+    with mock.patch.object(add_details.web, "get", side_effect=urllib.error.HTTPError(url, code, "", {}, None)):
+        try:
+            return add_details.one_work(url)
+        except SystemExit as stop:
+            return str(stop)
+
+
+_got = [refused(code) for code in (404, 401, 503)]
+check("an error for a single paper names the address without the key and the e-mail address", _got == [{}] + [
+    f"OpenAlex error {code} for https://x/works/doi:10.1234/made,up?select=id" for code in (401, 503)], _got)
 
 print(f"\n{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

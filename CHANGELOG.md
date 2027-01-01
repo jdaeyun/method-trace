@@ -10,6 +10,11 @@ versions.
 - Corrected: in the cells of tables, a raised number after a number (a footnote or a citation) was read as more digits of
   it: a 4 with footnote 1 was "41". It is now "4^1", for PDF and XML, in `tables.csv` and `methodtrace parse`, and
   `values.csv` takes the 4 (January 2027).
+- Corrected: `values.csv` took the number of a footnote for the value when several stood before it ("I2^1,2 = 47%" was 2),
+  and for the end of a range when a range of them stood after it ("12^1-2" was 12 to 2). The `raw` column no longer ends
+  in a space after a range (January 2027).
+- Corrected: when OpenAlex refused a single paper, `corpus/add_details.py` showed the address with your `OPENALEX_API_KEY`
+  and `OPENALEX_MAILTO` in its error message. If such a message is in a log that others can read, get a new key (January 2027).
 - PDF: papers set as on arXiv are read better (January 2027):
   - a table whose caption stands below it, in letters of the size of the running text, is found by its rules, also on a page
     turned sideways;

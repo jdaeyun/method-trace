@@ -183,7 +183,7 @@ definition is not clear.
 
 | Column | Meaning |
 |---|---|
-| `judged`, `unclear_or_na`, `papers` | papers both answered; those with an "unclear" or "n/a"; the others, on which the numbers are based |
+| `judged`, `unclear_or_na`, `papers` | papers both answered; those with an "unclear" or "n/a"; the others, on which the numbers are based. In a row `all`: papers two or more answered; those with an "unclear" or "n/a" of anyone; those with two or more yes / no answers. A paper can be in both of the last two |
 | `both_yes`, `first_only`, `second_only`, `both_no` | the counts. If one of the two says yes much more often, they read the definition differently |
 | `agreement` | share of papers with the same answer |
 | `kappa` | Cohen's kappa: agreement beyond chance (1 full, 0 chance only) |

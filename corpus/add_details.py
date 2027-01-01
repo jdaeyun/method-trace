@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import web  # noqa: E402
-from sample_openalex import API, build_url, get_json, short_id  # noqa: E402
+from sample_openalex import API, build_url, get_json, short_id, without_key  # noqa: E402
 
 AT_ONCE = 50            # OpenAlex takes up to 100 values in one filter; the URL must not be too long
 SELECT = "id,doi,title,publication_year,primary_location"
@@ -51,7 +51,7 @@ def one_work(url):
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return {}
-        raise SystemExit(f"OpenAlex error {error.code} for {url}")
+        raise SystemExit(f"OpenAlex error {error.code} for {without_key(url)}")
     except web.ERRORS as error:
         raise SystemExit(f"Cannot reach OpenAlex: {web.reason(error)}")
 

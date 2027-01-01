@@ -314,5 +314,23 @@ for _text, _want in [("I2 = 4^1 here", (4, None, None, "")), ("I2 = 0.47^2 (0.30
     _got = [(*(float(x) if x else None for x in v[:3]), v[3]) for v in values(_text)]
     check(f"a raised number after it: {_text}", _got == [_want], _got)
 
+# Several footnotes, and a range of them: before the value, and after it
+for _text, _want in [("I2^1,2 = 47%", (47, None, None, "%")), ("I2 with ^1,2 = 7", (7, None, None, "")),
+                     ("I2^1-3 = 47%", (47, None, None, "%")), ("I2 = 12^1-2 here", (12, None, None, "")),
+                     ("I2 = 12^1\u20133 here", (12, None, None, "")), ("I2 = 4^1-2 (1-9)", (4, 1, 9, "")),
+                     ("I2 = 12%^1-2 here", (12, None, None, "%")), ("I2 = 12^1,3-5 (10-14)", (12, 10, 14, "")),
+                     ("I2 = 2.5^1-3 here", (2.5, None, None, "")), ("I2 = 50-60^1-2 here", (None, 50, 60, "")),
+                     ("I2 = 12^1-47 here", (None, 12, 47, "")), ("I2 = 12%^1-47% here", (None, 12, 47, "%")),
+                     ("I2 = -5^1-3 here", (None, -5, 3, "")),
+                     ("I2 = 0.30^1-0.61^2 here", (None, 0.3, 0.61, "")), ("I2 = 5 \u00d7 10^3-4 here", (None, 5000, 50000, ""))]:
+    _got = [(*(float(x) if x else None for x in v[:3]), v[3]) for v in values(_text)]
+    check(f"several raised numbers: {_text}", _got == [_want], _got)
+_noted = dict(table="Table 3", page=6, caption="", cells=[
+    dict(row=k, col=2, role="body", header="I2", row_label="Hall", text=text) for k, text in enumerate(("12^1-2", "4%^1,2", "12^1-47"), 2)])
+_got = [(r["value"], r["lower"], r["upper"], r["raw"]) for r in extract_values([], [_noted], PROFILE)]
+check("... in a cell whose column has the name", _got == [("12", "", "", "12"), ("4", "", "", "4%"), ("", "12", "47", "12^1-47")], _got)
+_got = [values(t)[0][4] for t in ("I2 of 2.5 to 4.1 here", "I2 of 2.5 to 4.1 % here", "I2 = 12^1-2 here")]
+check("raw ends with the value, not with the space after it", _got == ["2.5 to 4.1", "2.5 to 4.1 %", "12"], _got)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

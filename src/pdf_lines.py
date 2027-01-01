@@ -303,19 +303,20 @@ def with_raised_numbers(textpage, lines):
         """Whether the digit ch stands higher than the character before it, right after it and in smaller digits."""
         low, high = (before[1:5], ch[1:5]) if not angle else (turn_box(before[1:5], angle), turn_box(ch[1:5], angle))
         height = low[3] - low[1]
-        return (high[3] - high[1] <= SUP_HEIGHT * height and abs(high[0] - low[2]) <= height / 2
+        return (height > 0 and before[5] >= 0 and ch[5] >= 0        # both in pdfium's list
+                and high[3] - high[1] <= SUP_HEIGHT * height and abs(high[0] - low[2]) <= height / 2
                 and POWER_RAISE * height <= char_origin(textpage, ch[5], angle)
                 - char_origin(textpage, before[5], angle) <= height)
 
-    out, last = [], []      # last: the last three characters of the line before
+    out, last, turn = [], [], None      # last: the last three characters of the line before, turn: its angle
     for line in lines:
         chars, text = line.chars, "".join(c[0] for c in line.chars)
         starts = [m.end() for m in NUMBER_GOES_ON.finditer(text) if not ENDS_IN_TEN.search(text[:m.end()])
                   and raised(chars[m.end() - 1], chars[m.end()], line.angle)]
-        if last and text[:1] in DIGITS and (last[-1][0] in DIGITS or last[-1][0] == "%") and (
+        if last and turn == line.angle and text[:1] in DIGITS and (last[-1][0] in DIGITS or last[-1][0] == "%") and (
                 not ENDS_IN_TEN.search("".join(c[0] for c in last)) and raised(last[-1], chars[0], line.angle)):
             starts = [0] + starts
-        last = [c for c in chars[-9:] if not c[0].isspace()][-3:]
+        last, turn = [c for c in chars[-9:] if not c[0].isspace()][-3:], line.angle
         if starts:
             marked = copy(line)
             marked.chars = list(chars)

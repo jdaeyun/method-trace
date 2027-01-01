@@ -5,10 +5,27 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
-## Unreleased
+## 0.9.2 - 2027-01-01
+
+A release for the reading of PDFs and tables. What to change in your own work:
+
+- **If you use numbers from tables** (`tables.csv`, `values.csv`, `map --numbers`), read the papers again. Before, a 4 with
+  the raised footnote 1 was "41"; it is now "4^1" in `tables.csv`, and `values.csv` takes the 4.
+- **If you looked up papers with `corpus/add_details.py`** and OpenAlex refused one, your key may stand in the error message. If others
+  can read that log, get a new key.
+- Papers set as on arXiv are read better: tables over their captions, appendices, numbered headings.
+- The rules of the bundled profiles are the same.
+
+How this release reads PDFs of medical papers is in [docs/pdf_vs_xml.md](docs/pdf_vs_xml.md) (nearly as 0.9.1 does), and how it reads papers
+from arXiv in [docs/pdf_tools_arxiv.md](docs/pdf_tools_arxiv.md). Accuracy of the judgements on new papers has
+not been measured yet.
+
+All changes:
 
 - Docs: MethodTrace, GROBID, Docling and PyMuPDF4LLM compared on 100 papers from arXiv and on single tables
   (docs/pdf_tools_arxiv.md; January 2027), with the scripts to repeat it in evaluation/arxiv/.
+- Docs: [pdf_vs_xml.md](docs/pdf_vs_xml.md) and [pdf_tools.md](docs/pdf_tools.md) have the results of this release, and
+  [the article on the PDF reader](docs/pdf_parser_no_ai.md) those on arXiv papers (January 2027).
 - Corrected: in the cells of tables, a raised number after a number (a footnote or a citation) was read as more digits of
   it: a 4 with footnote 1 was "41". It is now "4^1", for PDF and XML, in `tables.csv` and `methodtrace parse`, and
   `values.csv` takes the 4 (January 2027).

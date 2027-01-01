@@ -52,10 +52,10 @@ Many open-access papers come as both a PDF and an XML file tagged by the publish
 |---|---|---|---|---|
 | Mean time per paper, no GPU | **0.5 s** | 18.6 s | 4.5 s | 2.1 s |
 | Table cells found | **96%** | 85% | 90% | 47% |
-| Table cells that are right | **93%** | 87% | 85% | 80% |
+| Table cells that are right | **94%** | 87% | 85% | 80% |
 | Tables with the right grid | **81%** | 74% | 71% | 31% |
 | Headings found | **95%** | 82% | 80% | 80% |
-| Headings that are right | 81% | 82% | 82% | **88%** |
+| Headings that are right | 82% | 82% | 82% | **88%** |
 
 "The right grid" means that at least 90% of the cells that are neighbors in the XML are also neighbors in the output. Times are from 20 of the papers, on a 4-core cloud machine: MethodTrace used one core, the others up to four.
 
@@ -64,10 +64,25 @@ Please read this table with care:
 - **I made the test, and I made one of the tools.** The measures are my own, and they may favor MethodTrace.
 - **My early version lost.** Release 0.3.0 got the grid right in 68% of the tables, and Docling got 73%. I then worked on tables, using other papers. I wrote no rules from the 200 papers, but I did know the scores. So this is not a blind test.
 - **About half of the grid difference from Docling comes from tables printed sideways.** On upright tables alone, the difference is within the margin of error.
-- **On papers from arXiv it is closer.** My rules were written on medical papers. On 100 papers of other fields, set in LaTeX, Docling's headings were right more often than mine (97% against 93%; 95% against 78% if heads like "Proof." count as wrong), and PyMuPDF4LLM found more of the table cells (93% against 85%). My cells were still right most often (96%), and my grids were about as good as Docling's. [The details](pdf_tools_arxiv.md).
 - **The other tools do things that mine cannot.** Docling reads scans and Word files, and it is faster with a GPU. GROBID is made for references, and tables are a side job for it.
 
 The [full comparison](pdf_tools.md) has the intervals, the versions, and the list of papers.
+
+## Outside medicine, try Docling first
+
+My rules were written on medical papers, so I ran the same kind of test on 100 papers from arXiv: computer science, math, physics, statistics, economics, and a few neighbors. This time the answer key was the LaTeX source.
+
+| | MethodTrace | Docling | PyMuPDF4LLM | GROBID |
+|---|---|---|---|---|
+| Table cells found | 85% | 85% | **93%** | 35% |
+| Table cells that are right | **96%** | 91% | 86% | 75% |
+| Tables with the right grid | **78%** | 76% | 68% | 7% |
+| Headings found | 89% | **93%** | 89% | 89% |
+| Headings that are right | 93% | **97%** | 96% | 92% |
+
+Docling is better at headings, and it does not need a caption to find a table. My tool does, most of the time. Our difference in the grid is well within the margin of error. My tool also reports "Theorem 1." and "Proof." as headings. I did not count those here; if they count as wrong, my 93% drops to 78%, and Docling's 97% to 95%.
+
+So if your papers are not in PubMed Central and you want the structure right, take Docling. I would still use my tool when the numbers in the tables matter most, or when there are very many papers and no GPU. One more thing to know: I had improved my rules on other arXiv papers before this test, and the other tools did not get that chance. [The details are here](pdf_tools_arxiv.md).
 
 ## If the parts are old, why now?
 
@@ -108,7 +123,7 @@ For many jobs, you should. But rules have a few advantages:
 - **No scans.** The PDF must have real text in it. Knowing nine math signs by their shape does not count as OCR.
 - **No math.** It records where a formula is, not what it says.
 - **Research papers in English only.** I have not measured anything else.
-- **About one table in five has a badly broken grid.** Others have smaller errors. The tool marks tables that look doubtful, but it does not catch them all. Check important numbers against the PDF.
+- **Some tables come out wrong.** In both tests, about one table in five did not get the right grid. In a larger set of medical papers, about one in twenty was badly broken. The tool marks tables that look doubtful, but it does not catch them all. Check important numbers against the PDF.
 - **If you can get the XML, use the XML.** MethodTrace reads that too (JATS, the format of PubMed Central).
 
 ## Try to break it
@@ -117,4 +132,4 @@ It is MIT licensed: [github.com/jdaeyun/method-trace](https://github.com/jdaeyun
 
 The most useful thing you can send me is a paper that it reads badly. A DOI and a table number in an [issue](https://github.com/jdaeyun/method-trace/issues) are enough.
 
-*Dae Yun Jeong, December 2026. Written for release 0.9.0.*
+*Dae Yun Jeong, January 2027. Written for release 0.9.2.*

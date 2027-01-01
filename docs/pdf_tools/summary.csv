@@ -14,16 +14,16 @@ in_order,GROBID,200,0.9782,0.9734,0.9821,journals,0.9872
 in_order,Docling,200,0.9877,0.9851,0.9899,journals,0.9934
 in_order,PyMuPDF4LLM,200,0.9795,0.9748,0.9833,journals,0.9904
 in_order,Plain text,200,0.9871,0.9843,0.9894,journals,0.9931
-headings_found,MethodTrace,200,0.9490,0.9329,0.9614,journals,1.0000
+headings_found,MethodTrace,200,0.9499,0.9343,0.9620,journals,1.0000
 headings_found,GROBID,200,0.8039,0.7798,0.8260,journals,0.8429
 headings_found,Docling,200,0.8207,0.7709,0.8616,journals,0.9187
 headings_found,PyMuPDF4LLM,200,0.7959,0.7450,0.8388,journals,0.9000
 headings_found,Plain text,200,0.0000,0.0000,0.0238,journals,0.0000
-headings_right,MethodTrace,200,0.8743,0.8488,0.8961,journals,0.9117
+headings_right,MethodTrace,200,0.8751,0.8497,0.8967,journals,0.9117
 headings_right,GROBID,200,0.9208,0.8988,0.9384,journals,0.9592
 headings_right,Docling,200,0.8804,0.8588,0.8992,journals,0.9000
 headings_right,PyMuPDF4LLM,200,0.8708,0.8393,0.8969,journals,0.9091
-headings_right_all,MethodTrace,200,0.8143,0.7913,0.8352,journals,0.8462
+headings_right_all,MethodTrace,200,0.8151,0.7922,0.8359,journals,0.8462
 headings_right_all,GROBID,200,0.8815,0.8544,0.9042,journals,0.9231
 headings_right_all,Docling,200,0.8214,0.8022,0.8391,journals,0.8286
 headings_right_all,PyMuPDF4LLM,200,0.8165,0.7852,0.8442,journals,0.8462
@@ -36,23 +36,23 @@ tables_right,MethodTrace,146,0.9388,0.8999,0.9632,journals,1.0000
 tables_right,GROBID,119,0.9497,0.9071,0.9733,journals,1.0000
 tables_right,Docling,145,0.9278,0.8873,0.9545,journals,1.0000
 tables_right,PyMuPDF4LLM,148,0.9315,0.8935,0.9566,journals,1.0000
-cells_found,MethodTrace,141,0.9570,0.9334,0.9725,journals,1.0000
+cells_found,MethodTrace,141,0.9606,0.9396,0.9745,journals,1.0000
 cells_found,GROBID,141,0.4730,0.3932,0.5541,journals,0.5000
 cells_found,Docling,141,0.8481,0.7714,0.9023,journals,0.9857
 cells_found,PyMuPDF4LLM,141,0.9018,0.8639,0.9301,journals,0.9880
 cells_found,Plain text,141,0.0000,0.0000,0.0333,journals,0.0000
-cells_found_signs,MethodTrace,141,0.9555,0.9320,0.9712,journals,1.0000
+cells_found_signs,MethodTrace,141,0.9591,0.9382,0.9732,journals,1.0000
 cells_found_signs,GROBID,141,0.4705,0.3908,0.5517,journals,0.5000
 cells_found_signs,Docling,141,0.8409,0.7631,0.8966,journals,0.9760
 cells_found_signs,PyMuPDF4LLM,141,0.8894,0.8462,0.9216,journals,0.9853
 cells_found_signs,Plain text,141,0.0000,0.0000,0.0333,journals,0.0000
-cells_right,MethodTrace,146,0.9301,0.8936,0.9547,journals,0.9964
+cells_right,MethodTrace,146,0.9359,0.9038,0.9577,journals,0.9964
 cells_right,GROBID,119,0.7993,0.7479,0.8424,journals,0.8667
 cells_right,Docling,145,0.8737,0.8114,0.9175,journals,0.9854
 cells_right,PyMuPDF4LLM,148,0.8535,0.8095,0.8887,journals,0.9385
-cells_placed,MethodTrace,141,0.8220,0.7488,0.8774,journals,0.9759
+cells_placed,MethodTrace,141,0.8287,0.7569,0.8826,journals,0.9759
 cells_placed,Docling,141,0.6529,0.5561,0.7385,journals,0.8519
-grid_right,MethodTrace,141,0.8091,0.7473,0.8586,journals,1.0000
+grid_right,MethodTrace,141,0.8122,0.7518,0.8606,journals,1.0000
 grid_right,GROBID,141,0.3088,0.2436,0.3826,journals,0.2000
 grid_right,Docling,141,0.7348,0.6703,0.7906,journals,1.0000
 grid_right,PyMuPDF4LLM,141,0.7094,0.6473,0.7645,journals,1.0000

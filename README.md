@@ -14,7 +14,7 @@ The design, the validation strategy and all final decisions are the
 author's. The code was written with Claude Code; Antigravity was used as
 an aid for code review.
 
-> **Status (release 0.9.1): experimental. Accuracy on new papers has not
+> **Status (release 0.9.2): experimental. Accuracy on new papers has not
 > been measured yet.** Check the result for a single paper against its
 > evidence sentences; "no hit" does not mean "not reported". For rates
 > over many papers, judge a random sample of them and use
@@ -47,12 +47,12 @@ What is particular to it:
 - **Rules that can be read and changed.** They are patterns in YAML files.
   The same versions give the same output on every run.
 - **Light.** An ordinary computer is enough, without a GPU or an API: about
-  0.4 seconds per PDF (300 papers of 11 pages on average, one core of a
-  2.1 GHz server). No text leaves the computer.
+  0.5 seconds per PDF (300 papers of 11 pages on average, one core of a
+  2.6 GHz server). No text leaves the computer.
 - **PDF reading measured against XML.** On 2000 research articles, drawn at
-  random and read with release 0.8.0 (0.9.1 reads papers in the same way), 99% of the running text was found,
+  random and read with release 0.9.2, 99% of the running text was found,
   96.3% of the words were in the same part as in the XML of the same
-  paper, and 97% of the table cells had the same text, but only 85.5% also
+  paper, and 97% of the table cells had the same text, but only 85.6% also
   the same column heading and row label
   ([docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md)).
   Use the XML when there is one.

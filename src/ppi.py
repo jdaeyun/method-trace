@@ -351,16 +351,21 @@ def _effective(weights):
     return sum(weights) ** 2 / square if square else 0.0
 
 
-def _cluster_interval(estimate, sums, small, effective, low):
+def _cluster_interval(estimate, sums, small, effective, low, minus=()):
     """(variance, ci_low, ci_high) of an estimate whose error is the sum
     of the clusters' errors, sums = {cluster: error}: G / (G - 1) x sum of
     squares + small, with the t quantile of effective - 1 degrees of
-    freedom; the ends kept within low and 1. (None, None, None) with
-    fewer than MIN_CLUSTERS effective clusters."""
+    freedom; the ends kept within low and 1. For a difference, minus has
+    the errors of the other group: each group's errors are multiplied by
+    the root of its own G / (G - 1) before they are subtracted. (None,
+    None, None) with fewer than MIN_CLUSTERS effective clusters."""
     if effective < MIN_CLUSTERS:
         return None, None, None
-    g = len(sums)
-    var = g / (g - 1) * sum(s * s for s in sums.values()) + small
+    errors = {}
+    for sign, part in ((1, sums), (-1, minus)):
+        for c in part:
+            errors[c] = errors.get(c, 0.0) + sign * math.sqrt(len(part) / (len(part) - 1)) * part[c]
+    var = sum(s * s for s in errors.values()) + small
     half = _t_quantile(effective - 1) * math.sqrt(var)
     return var, max(low, min(1.0, estimate - half)), max(low, min(1.0, estimate + half))
 
@@ -464,11 +469,8 @@ def ppi_cluster_difference(est, base):
     those of the group with fewer effective clusters; the ends are None
     when it has fewer than MIN_CLUSTERS."""
     d = est["raw_rate"] - base["raw_rate"]
-    sums = dict(est["sums"])
-    for c, s in base["sums"].items():
-        sums[c] = sums.get(c, 0.0) - s
-    _, low, high = _cluster_interval(d, sums, est["small"] + base["small"],
-                                     min(est["effective"], base["effective"]), -1.0)
+    _, low, high = _cluster_interval(d, est["sums"], est["small"] + base["small"],
+                                     min(est["effective"], base["effective"]), -1.0, base["sums"])
     return min(1.0, max(-1.0, d)), low, high
 
 
@@ -769,8 +771,13 @@ def _among(parts, small=((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)), z=Z, alone
     alone = ratio(0.0)
     r = alone["rate"]
     values = [x[1] - r * x[0] for x in tool]
-    lam = _tuning([along(m["yf"], r) for m in ms], [along(m["every"], r) for m in ms], ns, big_ns, w,
-                  _limit(min(values), max(values)))
+    limit = _limit(min(values), max(values))
+    # both - r eligible can lie in a narrow band, but the same lam also
+    # weights the share of eligible papers, a 0 / 1 value: no more than 1
+    # for it (when the tool has the same for all papers, lam does nothing there)
+    if len({x[0] for x in tool}) > 1:
+        limit = min(1.0, limit)
+    lam = _tuning([along(m["yf"], r) for m in ms], [along(m["every"], r) for m in ms], ns, big_ns, w, limit)
     out = ratio(lam) or alone
     known = sum(p[1] for p in parts)
     if alone_interval:
@@ -910,7 +917,7 @@ def screening(kept, left_out):
             low, high = (x, high) if a * p1 - b * p0 + off > 0 else (low, x)
         return (low + high) / 2
     both = m1 * p1 + m0 * p0
-    out["found"] = (m1 * p1 / both, end(False), 1.0 if not k0 else end(True)) if both else None
+    out["found"] = (m1 * p1 / both, end(False) if k1 else 0.0, end(True) if k0 else 1.0) if both else None
     return out
 
 

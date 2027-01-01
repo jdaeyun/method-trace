@@ -10,6 +10,18 @@ versions.
 - Corrected: in the cells of tables, a raised number after a number (a footnote or a citation) was read as more digits of
   it: a 4 with footnote 1 was "41". It is now "4^1", for PDF and XML, in `tables.csv` and `methodtrace parse`, and
   `values.csv` takes the 4 (January 2027).
+- PDF: papers set as on arXiv are read better (January 2027):
+  - a table whose caption stands below it, in letters of the size of the running text, is found by its rules, also on a page
+    turned sideways;
+  - a column of whole numbers alone in their lines (the labels of the rows) is no longer taken for page numbers in a table that
+    stands above its caption;
+  - appendices after the reference list ("A Proofs", "Appendix C: ...") are back matter with their headings, not entries of the
+    list;
+  - subheadings with a letter for a number ("a Sampling", "b Counts") are headings;
+  - a numbered subheading in a font of its own ends where the running text starts on its line ("2.1.3 Choice of the halls We
+    visited ...");
+  - numbered headings are found in a paper in which none has a common name ("1 Rooms", "2 Doors"), and the running header of a
+    section with its page number is not one.
 
 ## 0.9.1 - 2027-01-01
 

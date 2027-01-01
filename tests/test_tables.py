@@ -5264,5 +5264,72 @@ _got = cells_from_tags(_lines, [[dict(row=n // 2 + 1, col=n % 2 + 1, row_span=1,
                                  for n in range(4)]], list(range(4)))
 check("tagged table: the mark of a raised number on a line of its own stays in its cell",
       [c["text"] for c in _got if c["col"] == 2] == ["Seeds", "4^1"], _got)
+from pdf_tables import outside_text, ruled_above  # noqa: E402
+
+# A table between rules with its caption under the last rule, in letters of the running text
+_halls = [("Hall", "Seeds", "Trees"), ("Elm", "14", "31"), ("Oak", "25", "42"), ("Ash", "36", "53"), ("Fir", "47", "64")]
+
+
+def over_caption(rows):
+    """A page with rows [(x, y, text)] between rules, the caption right under the last one, and running text."""
+    return ([("rect", 72, y, 300, 0) for y in (760, 744, 688)] + [("text", x, y, 10, text) for x, y, text in rows]
+            + [("text", 72, 672, 10, "Table 1. Seeds of each hall")]
+            + [("text", 72, 640 - 14 * k, 10, _prose[0][4]) for k in range(12)])
+
+
+def grids_in(*pages):
+    """The rows of each table with "Table" in its label."""
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "g.pdf", list(pages))
+        found = read_pages_and_floats(Path(tmp) / "g.pdf", None)[1]
+    out = []
+    for f in found:
+        if f["kind"] == "table" and f["label"].startswith("Table"):
+            rows = {}
+            for c in f["cells"]:
+                rows.setdefault(c["row"], []).append(c["text"])
+            out.append([rows[r] for r in sorted(rows)])
+    return out
+
+
+_want = [list(row) for row in _halls]
+_found = grids_in(PROSE, over_caption([(72 + 100 * c, 748 - 13 * r, text) for r, row in enumerate(_halls)
+                                       for c, text in enumerate(row)]), PROSE)
+check("a table between rules right over its caption, in letters of the running text, is read", _found == [_want], _found)
+_side = [("rect", x, 72, 0, 300) for x in (82, 98, 154)] + [
+    ("raw", f"BT /F1 10 Tf 0 1 -1 0 {x} {y} Tm ({text}) Tj ET") for x, y, text in
+    [(94 + 13 * r, 72 + 100 * c, text) for r, row in enumerate(_halls) for c, text in enumerate(row)]
+    + [(170, 72, "Table 1. Seeds of each hall")]]
+_found = grids_in(PROSE, _side, PROSE)
+check("... also on a page turned sideways", _found == [_want], _found)
+_up = [text_line("Hall", 72, 756, 10), text_line("Elm", 72, 735, 10), text_line("Oak", 72, 722, 10),
+       text_line("Table 1. Seeds of each hall", 72, 672, 10)]
+
+
+def over(rules, lines=_up, taken=(), at=3, repeated=lambda text: False):
+    return ruled_above(lines, at, set(taken), repeated, rules)
+
+
+_three = [(72, 760, 372), (72, 744, 372), (72, 688, 372)]
+check("... its lines are those between the rules with the same ends", over(_three) == [0, 1, 2], over(_three))
+check("... not up to a rule of another width", over([(72, 790, 200), (72, 760, 300), (72, 744, 372), (72, 688, 372)]) == [1, 2],
+      over([(72, 790, 200), (72, 760, 300), (72, 744, 372), (72, 688, 372)]))
+check("... nothing when the last rule stands far over the caption", over([(72, 800, 372), (72, 780, 372), (72, 716, 372)]) == [])
+check("... nor when a line stands between them", over(_three, _up + [text_line("as we said", 72, 680, 10)]) == [])
+check("... nor the lines of another table", over(_three, taken={1}) == [])
+_two = _up[:2] + [text_line("Table 2. Trees of each hall", 72, 722, 10), _up[3]]
+check("... nor over another caption", over(_three, _two) == [], over(_three, _two))
+
+# Whole numbers alone in their line are cells, not page numbers
+_counted = [["Group", "Halls", "Kept"], ["2", "Elm and Oak", "Ash"], ["3", "Fir and Yew", "Box"], ["4", "Bay and Ivy", "Fig"],
+            ["5", "Nut and Pear", "Plum"]]
+_order = [(0, c) for c in range(3)] + [(r, 0) for r in range(1, 5)] + [(r, c) for r in range(1, 5) for c in (1, 2)]
+_page = ([("text", 72, y, 10, text) for y, text in ((828, "Made-up Journal of Halls"), (816, "Spring"))]
+         + over_caption([((72, 220, 300)[c], 748 - 13 * r, _counted[r][c]) for r, c in _order]))
+_found = grids_in(PROSE, _page, PROSE)
+check("a column of whole numbers, each alone in its line, stays in a table over its caption", _found == [_counted], _found)
+_numbers = [text_line(text, 72, 700 - 12 * k, 10) for k, text in enumerate(["12", "Hall", "Elm", "3", "Oak", "Ash", "Fir", "Yew", "7"])]
+_found = [k for k in range(9) if outside_text(_numbers, k, lambda text: text.isdigit())]
+check("... a number on the first or last lines of the page is a page number", _found == [0, 8], _found)
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

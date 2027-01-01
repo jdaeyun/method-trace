@@ -350,3 +350,5 @@ A reason says one of these, and what it rests on:
   one with `kind: number`, whose number comes from an entry of `values`, and the one on eligibility, which a person decides
   (docs/rates.md). None of the bundled files has such an item yet. A number item now needs an entry with its id and
   `per_paper`; for all others the check asks what it asked before, and a new check has made-up items of each kind.
+- `test_pdf.py: cut_of`: same meaning; the helper also takes the font of the running text, which the new checks need. The checks
+  that used it before do not give it.

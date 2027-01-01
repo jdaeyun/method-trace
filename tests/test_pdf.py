@@ -595,7 +595,7 @@ check("a numbered line: with its number or without it",
       and not outline_heading("2.1 Data analysis", 5, outline))
 
 # Numbered headings chosen for the whole paper (pdf_reading.heading_numbers)
-from pdf_headings import chain_step  # noqa: E402
+from pdf_headings import chain_step, numbered_chain  # noqa: E402
 from pdf_text import extract_sentences  # noqa: E402
 
 check("chain: 2 after 1.3, 2.2 after 2.1.4, 3.4.1 after 3.3 skips one",
@@ -2099,14 +2099,14 @@ check("a longer heading at the start of a paragraph, right under another heading
       [r["sentence"] for r in _rows if r["page"] == 2][:4])
 
 
-def cut_of(pieces, starts=True):
+def cut_of(pieces, starts=True, body=None):
     """The text of a run-in heading in a line made of (text, font name) pieces, or None.
-    starts: a paragraph may start there."""
+    starts: a paragraph may start there. body: the font of the running text."""
     names = [font for text, font in pieces for _ in text]
     chars = [(ch, 5.0 * k, 0.0, 5.0 * k + 5, 10, k) for k, ch in enumerate("".join(text for text, _ in pieces))]
     kept, pdf_lines.char_font = pdf_lines.char_font, lambda textpage, k: names[k]
     try:
-        out = pdf_lines.split_run_in(None, chars, starts)
+        out = pdf_lines.split_run_in(None, chars, starts, body)
     finally:
         pdf_lines.char_font = kept
     return "".join(c[0] for c in out[0]).strip() if len(out) > 1 else None
@@ -3613,6 +3613,93 @@ with tempfile.TemporaryDirectory() as tmp:
     check("... also in a table that is set sideways", _got == ["Elm", "4^1", "20", "Oak", "5.1^1,2,3,4,5,6,7,8: tall", "21", "Ash", "31", "7", "Fir", "6 x 10^5", "22"],
           _tables)
     check("... and in the running text it is a plain number", "The hall had 451 lamps in all." in _pages, _pages)
+
+# Numbered subheadings in a font of their own, without a stop, and the text on their line
+def level_cut(pieces, body="Roman", starts=True):
+    """cut_of with the font of the running text; the names of bold fonts start with "Bold"."""
+    names = [font for text, font in pieces for _ in text]
+    kept, pdf_lines.bolder = pdf_lines.bolder, lambda textpage, a, b: names[a].startswith("Bold") and not names[b].startswith("Bold")
+    try:
+        return cut_of(pieces, starts, body)
+    finally:
+        pdf_lines.bolder = kept
+
+
+_asked = (" We asked the people who came there", "Roman")
+check("a numbered subheading that is not bold ends where the running text starts",
+      level_cut([("2.1.3 ", "Roman"), ("Choice of the halls", "Slanted"), _asked]) == "2.1.3 Choice of the halls",
+      level_cut([("2.1.3 ", "Roman"), ("Choice of the halls", "Slanted"), _asked]))
+check("... only where a paragraph may start",
+      level_cut([("2.1.3 ", "Roman"), ("Choice of the halls", "Slanted"), _asked], starts=False) is None)
+check("... and only with the number of a subheading",
+      [level_cut([(number, "Roman"), ("Choice of the halls", "Slanted"), _asked]) for number in ("", "3 ", "3. ")] == [None] * 3)
+check("... not before a name in italics that is a part of the heading",
+      level_cut([("2.2 Care of the young ", "Bold"), ("Malus sylvestris trees", "BoldSlanted")]) is None)
+check("... nor after one that the heading starts with",
+      level_cut([("2.6 ", "Roman"), ("In vitro", "Slanted"), (" Growth of Seeds and Loss of Leaves", "Roman")]) is None)
+check("... nor when its font comes back",
+      level_cut([("2.6 ", "Roman"), ("Choice", "Slanted"), (" We as", "Roman"), ("ked the people", "Slanted"), _asked]) is None)
+check("... a few words after a heading that ends in a stop are its text",
+      level_cut([("3.4. ", "Roman"), ("Money for Books: The Halls", "Slanted"), (". Town Halls: one", "Roman")])
+      == "3.4. Money for Books: The Halls.",
+      level_cut([("3.4. ", "Roman"), ("Money for Books: The Halls", "Slanted"), (". Town Halls: one", "Roman")]))
+
+_labels = [[(ch, 0, 0, 1, 1, k) for ch in "Hall"] for k in range(5)]
+_wide_line = [[(ch, 0, 0, 1, 1, 9) for ch in "The people of the town were asked about it"]]
+_kept, pdf_lines.char_font = pdf_lines.char_font, lambda textpage, k: "ABCDEF+Roman" if k == 9 else "Labels"
+try:
+    _got = pdf_lines.first_font(None, _labels + _wide_line)
+finally:
+    pdf_lines.char_font = _kept
+check("the font of a page is that of its text, not of many short labels in a figure", _got == "Roman", _got)
+
+# Appendices after the reference list
+_sources = [f"{n}. {name} A. A made-up book about town {n}. Town Press. {1990 + n}." for n, name in
+            enumerate(("Ash", "Birch", "Cedar", "Elm", "Fir", "Hazel"), 1)]
+
+
+def after_list(*blocks, size=10):
+    """The parts of the headings of a paper whose reference list is followed by blocks."""
+    rows = read(page(("A made-up title", 16), ("1 Introduction", 12, "bold"), _text),
+                page(("2 Methods", 12, "bold"), _text, ("References", 12, "bold"), (_sources, size), *blocks))
+    return parts(rows), rows
+
+
+_parts, _rows = after_list(("A Questions of the Survey", 12, "bold"), _text, ("Results", 12, "bold"), _text)
+check("an appendix with a letter for a number ends the reference list",
+      _parts.get("A Questions of the Survey") == "back_matter", _parts)
+check("... and the headings after it stay in the appendices, whatever they are called",
+      _parts.get("Results") == "back_matter", _parts)
+check("... with their text", {r["part"] for r in _rows if r["page"] == 2 and "People" in r["sentence"] and not r["is_heading"]}
+      <= {"methods", "back_matter"}, _rows[-3:])
+_parts, _ = after_list(("Appendix C: Plan of the Rooms", 12, "bold"), _text)
+check("... so does one that is called an appendix", _parts.get("Appendix C: Plan of the Rooms") == "back_matter", _parts)
+_parts, _ = after_list(("3 Supplementary Material", 12, "bold"), _text)
+check("... and a back-matter heading with the next number", _parts.get("3 Supplementary Material") == "back_matter", _parts)
+_parts, _ = after_list(("A Questions of the Survey", 10), _text)
+check("... not a line in the letters of the running text", "A Questions of the Survey" not in _parts, _parts)
+_parts, _ = after_list(("A. Ash, The halls of a made-up town", 12, "bold"), _text)
+check("... nor the names of an entry", "back_matter" not in _parts.values(), _parts)
+
+# Subheadings with a letter for a number
+_lettered = [("2 Methods", 12, "bold"), _text, ("a Halls", 10.5, "bold"), _text, ("b Visits to them", 10.5, "bold"), _text]
+_got = [r["sentence"] for r in read(page(("A made-up title", 16), ("1 Introduction", 12, "bold"), _text), page(*_lettered)) if r["is_heading"]]
+check("subheadings with the letters a and b for numbers are headings", _got[-2:] == ["a Halls", "b Visits to them"], _got)
+_got = [r["sentence"] for r in read(page(("A made-up title", 16), ("1 Introduction", 12, "bold"), _text),
+                                    page(*_lettered[:4], ("d Visits to them", 10.5, "bold"), _text)) if r["is_heading"]]
+check("... not when the letters do not follow each other", _got[-1:] == ["2 Methods"], _got)
+
+# A paper whose numbered headings have no common name
+_named = ["1 Rooms", "2 Doors and Gates", "3 Lamps", "4 Chairs of Wood"]
+_got = read(page(("A made-up title", 16), _text, (_named[0], 14, "bold"), _text, (_named[1], 14, "bold"), _text),
+            page((_named[2], 14, "bold"), _text, (_named[3], 14, "bold"), _text))
+check("numbered headings in one large look are headings, though none has a common name",
+      [r["sentence"] for r in _got if r["is_heading"] and r["sentence"][0].isdigit()] == _named, [r["sentence"] for r in _got if r["is_heading"]])
+_flat = [(1, "1 Rooms"), (1, "People came."), (2, "2 Doors 2"), (2, "2 Doors"), (2, "People came."), (3, "3 Results"), (3, "People came.")]
+_styles = [dict(key=("Bold", 14), size=14, body=10, styled=True) if ln[0].isdigit() else dict(key=("Roman", 10), size=10, body=10, styled=False)
+           for _, ln in _flat]
+_got = numbered_chain(_flat, _styles, True, len(_flat))
+check("a section's running header with the page number after it is not its heading", _got == {0, 3, 5}, _got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

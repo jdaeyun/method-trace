@@ -614,6 +614,11 @@ def number_cell(lines, k):
     return bool(BARE_NUMBER.fullmatch(lines[k].text.strip())) and PAGE_EDGE <= k < len(lines) - PAGE_EDGE
 
 
+def outside_text(lines, k, repeated):
+    """Whether line k is a running header or footer or a page number."""
+    return repeated(lines[k].text) and not number_cell(lines, k)
+
+
 def headings_again(lines, k, end, repeated):
     """Whether the repeated line k is the first line of a table and not a
     running head or foot: it comes right after the caption (which ends at
@@ -929,7 +934,7 @@ def small_block(lines, top, taken, body, repeated, is_heading_text, sides=None):
     table's rows before its caption). sides: (left, right), only lines
     that reach between them count."""
     free = [k for k, ln in enumerate(lines)
-            if k not in taken and not repeated(ln.text) and (ln.top + ln.bottom) / 2 < top
+            if k not in taken and not outside_text(lines, k, repeated) and (ln.top + ln.bottom) / 2 < top
             and (sides is None or (ln.right > sides[0] and ln.left < sides[1]))]
     ends = [lines[k].top for k in free
             if is_prose(lines[k], body) or is_section_heading(lines[k], body)
@@ -959,7 +964,7 @@ def lines_above(lines, fl, taken, body, repeated, is_heading_text, gap=ABOVE_GAP
     captions = caption_lines(lines, body)
     for k in sorted(range(len(lines)), key=lambda k: lines[k].bottom):
         ln = lines[k]
-        if (k in taken or repeated(ln.text) or ln.bottom < fl["top"] - OVERLAP * ln.size
+        if (k in taken or outside_text(lines, k, repeated) or ln.bottom < fl["top"] - OVERLAP * ln.size
                 or ln.right <= left or ln.left >= right):
             if k in taken and ln.bottom > fl["top"] and ln.right > left and ln.left < right:
                 break  # another table or figure
@@ -1005,10 +1010,42 @@ def within_rules(lines, above, fl, taken, body, repeated, rules):
     left, right = min([left] + [r[0] for r in own if r[1] <= top + 1]), max(
         [right] + [r[2] for r in own if r[1] <= top + 1])
     more = [k for k, ln in enumerate(lines) if k not in taken and k not in above
-            and not repeated(ln.text) and not is_prose(ln, body)
+            and not outside_text(lines, k, repeated) and not is_prose(ln, body)
             and fl["top"] < (ln.top + ln.bottom) / 2 < top
             and left - size <= ln.left and ln.right <= right + size]
     return sorted(list(above) + more)
+
+
+SAME_END = 2.0      # points: rules of one table end at the same place
+
+
+def ruled_above(up, at, taken, repeated, rules):
+    """The indices of the lines between the rules of a table whose caption
+    (line at) stands right under its last rule: up to the highest rule with
+    the same two ends, as long as no caption and no wide gap without a line
+    stands between two of them. The rules are the evidence, so the letters may
+    have the size of the running text. up, rules: turned upright (upright)."""
+    caption, size = up[at], max(up[at].size, 1.0)
+    free = [k for k, ln in enumerate(up) if k != at and ln.angle == caption.angle
+            and not outside_text(up, k, repeated)]
+
+    def between(low, high):
+        return [k for k in free if low < (up[k].top + up[k].bottom) / 2 < high]
+    over = sorted((r for r in rules if r[1] >= caption.top - OVERLAP * size
+                   and r[0] < caption.right and r[2] > caption.left), key=lambda r: r[1])
+    if not over or over[0][1] - caption.top > SIDE_GAP * size or between(caption.top, over[0][1]):
+        return []
+    left, low, right = over[0]
+    out, high = [], low
+    for x0, y, x1 in over[1:]:
+        if abs(x0 - left) > SAME_END or abs(x1 - right) > SAME_END:
+            continue
+        band = between(high, y)
+        if (not band and y - high > RULED_DOUBLE or any(k in taken for k in band)
+                or any(CAPTION_START.match(up[k].text) for k in band)):
+            break
+        out, high = out + band, y
+    return sorted(out)
 
 
 def rows_below(lines, fl, body, is_heading_text):
@@ -1064,14 +1101,14 @@ def sideways_block(lines, up, at, taken, repeated):
     low = max((m for k, m in middle.items() if m < caption.bottom and CAPTION_START.match(lines[k].text)),
               default=float("-inf"))
     return [k for k, m in middle.items() if low < m < caption.bottom
-            and k not in taken and not repeated(lines[k].text)]
+            and k not in taken and not outside_text(lines, k, repeated)]
 
 
 def sideways_page(lines, up, taken, repeated):
     """The lines (indices) of a page turned sideways: those of a table that
     goes on over it, when most lines of the page run up or down and none of
     them is a caption. up: the lines turned (upright)."""
-    free = [k for k, ln in enumerate(lines) if not repeated(ln.text)]
+    free = [k for k in range(len(lines)) if not outside_text(lines, k, repeated)]
     side = Counter(lines[k].angle for k in free).most_common(1)[0][0] if free else 0
     if side not in SIDEWAYS or any(CAPTION_START.match(up[k].text) for k in free if lines[k].angle == side):
         return []
@@ -1319,6 +1356,16 @@ class FloatFinder:
                 fl["lines"] = [ln.text for ln in self.pick(above)] + fl["lines"]
                 self.taken.update(above)
                 return self.pick(above), cells
+            angle = self.up[fl["at"]].angle
+            rules = self.sheet.drawn[0]
+            ruled = ruled_above(self.up, fl["at"], self.taken, self.repeated,
+                                joined_rules([turn_box(r, angle) for r in rules] if angle in SIDEWAYS else rules))
+            cells = self.sheet.grid(self.pick(ruled), angle)
+            if is_grid(cells):
+                fl["lines"] = [ln.text for ln in self.pick(ruled)] + fl["lines"]
+                fl["own_side"] = True
+                self.taken.update(ruled)
+                return self.pick(ruled), cells
         own = [ln for ln in rows if not CONTINUES.fullmatch(ln.text.strip())]
         cells = self.sheet.block_grid(own + self.pick(block))
         if block and is_grid(cells):

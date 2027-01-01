@@ -9,7 +9,8 @@ if __package__:
         FOOT_NOTE, INTERESTS_NOTE, KEYWORDS_LINE, SIZED_LINE, text_after_abstract, title_page_end)
     from .pdf_headings import (
         AWARD, BODY_PARTS, CAPTION, chain_candidate, close_size, FINISHED, HEADING_LENGTH, heading_look,
-        in_capitals, in_heading_look, in_small_print, is_heading, LONG_HEADING, nested_looks,
+        in_capitals, in_heading_look, in_small_print, is_entry, is_heading, lettered_headings, LONG_HEADING,
+        nested_looks,
         NOT_HEADING_END, numbered_chain, numbered_heading, numbered_with_stop, outline_heading,
         part_heading_lines, same_look, same_style, small_start, spaced_line, stands_alone, text_follows,
         top_level_look)
@@ -23,7 +24,8 @@ else:
         FOOT_NOTE, INTERESTS_NOTE, KEYWORDS_LINE, SIZED_LINE, text_after_abstract, title_page_end)
     from pdf_headings import (
         AWARD, BODY_PARTS, CAPTION, chain_candidate, close_size, FINISHED, HEADING_LENGTH, heading_look,
-        in_capitals, in_heading_look, in_small_print, is_heading, LONG_HEADING, nested_looks,
+        in_capitals, in_heading_look, in_small_print, is_entry, is_heading, lettered_headings, LONG_HEADING,
+        nested_looks,
         NOT_HEADING_END, numbered_chain, numbered_heading, numbered_with_stop, outline_heading,
         part_heading_lines, same_look, same_style, small_start, spaced_line, stands_alone, text_follows,
         top_level_look)
@@ -308,6 +310,12 @@ def later_body_heading(flat, i, part):
 # parts has started or it is the last such heading (in a review with
 # headings of its own, a table column is called "References" too).
 ENDED_PARTS = {"discussion", "back_matter"}
+
+# "A Proofs", "B.2 Training", "Appendix C: Interview guide": an appendix after
+# the reference list
+APPENDIX_NUMBER = re.compile(r"^(?:(?:Appendix|APPENDIX)\s+)?(?:[A-Z]|\d{1,2})(?:\.\d{1,2})*[.:]?\s+(?=[A-Z])")
+APPENDIX_HEADING = re.compile(r"^(?:A(?:\.1)?[.:]?\s+(?!(?:\S+ ){0,3}?\S+,)[A-Z][^\W\d_]{2}|"
+                              r"(?:Appendix|APPENDIX|Appendices|APPENDICES)\b(?!.*[.,;]$))")
 
 # Cell Press prints its methods after the reference list: this heading ends
 # the list
@@ -689,6 +697,7 @@ class SectionReader:
                 or (flat[self.unheaded_refs][0] == 1 and n_pages > 1)):   # so does the text
             self.unheaded_refs = None
         self.chain = heading_chain(flat, flat_styles, styled, n_pages) if heading_numbers else None
+        self.lettered = lettered_headings(flat, flat_styles)
         self.title_page = title_page_end(flat)
         # where the reading is
         self.out = []
@@ -699,6 +708,8 @@ class SectionReader:
         self.block = None           # page 1 before any part: (letter size, running-text size) of the buffer
         self.in_references = self.after_references = False
         self.refs_page = None       # the page where the reference list started
+        self.refs_look = None       # how its heading is set
+        self.appendix = False       # inside the appendices after that list
         self.legend_page = 0        # the page of the figure whose legend was read last, after that list
         self.top = None             # number of the last numbered top-level section
         self.list_top = None        # number of the last item of a numbered list of subsections
@@ -884,6 +895,13 @@ class SectionReader:
             else:
                 self.buffer, self.marks = line, [(0, page)]
             return True
+        if self.starts_appendix(i):
+            # the appendices: back matter, whatever their own headings are called
+            self.flush()
+            self.in_references, self.part, self.section = False, "back_matter", normalise_hyphens(line)
+            self.appendix, self.part_from, self.early_end = True, i, None
+            self.add_heading(page)
+            return True
         if LATE_METHODS.match(line.strip()) and not sideways:
             self.flush()
             self.in_references, self.part, self.section = False, "methods", normalise_hyphens(line)
@@ -903,6 +921,19 @@ class SectionReader:
             self.part, self.section = "tables_figures", CAPTION.match(line).group(0)
         return False
 
+    def starts_appendix(self, i):
+        """Whether line i, after the reference list, is the heading of an
+        appendix: it has a letter for a number, or is called so, and is set
+        like the heading of the list or another heading of the paper."""
+        line, st = self.flat[i][1], self.styles[i]
+        title = APPENDIX_NUMBER.sub("", line)
+        if (not APPENDIX_HEADING.match(line) and common_part(title) != "back_matter"
+                or len(line) > LONG_HEADING or is_entry(line)):
+            return False
+        look = heading_look(title, st)
+        return (in_heading_look(line, st, self.looks) or not any(st.get(n) for n in ("run_in", "rest", "sideways"))
+                and same_look(look, self.refs_look))
+
     # headings
 
     def read_heading(self, i):
@@ -919,7 +950,7 @@ class SectionReader:
                                                    self.styles[i + 1].get("beside") is not None),
                                           refs_ok=page > 1 and i > self.last_body and (
                                               i >= self.last_refs or self.part in ENDED_PARTS))
-        heading = heading or page > 1 and (
+        heading = heading or i in self.lettered or page > 1 and (
             self.in_look_of_headings(i) or self.refs_page is None and (
                 self.run_in_fills_line(i) or self.long_run_in(i, next_line)
                 or self.sentence_ended() and (stands_alone(self.flat, self.styles, i)
@@ -1050,6 +1081,7 @@ class SectionReader:
         if is_refs:
             # the body is over: no part to go back to after a note
             self.in_references, self.part, self.resume = True, "references", None
+            self.refs_look, self.appendix = heading_look(line, self.styles[i]), False
         elif list_heading:
             self.list_top = numbered[0][0]
         else:
@@ -1107,6 +1139,8 @@ class SectionReader:
         page, line = self.flat[i]
         if self.late_name(title, page):
             return "back_matter"
+        if self.appendix:
+            return self.part
         part = part_after_heading(title, self.part, numbered, new_top, i, page, self.part_lines)
         look = heading_look(line, self.styles[i])
         if common_part(title) == "introduction":

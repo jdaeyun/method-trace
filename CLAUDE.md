@@ -92,6 +92,8 @@ only, as does the month of a change. A new module goes in the module table of
   its items file (`annotation/items*.yaml`) carry their own
   `version`. Every output row has `tool_version` and `profile_version`.
 - List changes in CHANGELOG.md.
+- `docs/versions.md` says what each number of a version may change, and which
+  names of commands, files and columns stay until the next middle number.
 - Between releases: the code and
   any YAML file whose rules changed carry a development version of the
   next release (e.g. "0.3.0.dev0"), so output made from main is not taken

@@ -47,7 +47,7 @@ PAGES = [
              ("docs/profiles.md", "Profiles"),
              ("docs/pdf_reading.md", "How PDFs are read"), ("docs/parsed_papers.md", "Texts for other programs"),
              ("docs/r.md", "From R"),
-             ("docs/corpus.md", "Build a set of papers")]),
+             ("docs/corpus.md", "Build a set of papers"), ("docs/versions.md", "What a new version changes")]),
     ("What it looks for", [("docs/rulebook_transparency.md", "Transparency")]),
     ("How well it works", [("docs/evaluation.md", "Evaluation"), ("docs/pdf_vs_xml.md", "PDF against XML"),
                            ("docs/pdf_tools.md", "Other PDF tools"),

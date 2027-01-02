@@ -25,10 +25,12 @@ papers (a blind sample) are not yet available.
   `labels_oa_reporting.csv` for the reporting guideline), English papers
   only (954 of 1000 by the article's declared language; 911 with a PDF).
   The labels were made by that package's maintainer; those for coi, fund
-  and data were reconciled against that package's detector. The label
-  definitions differ from ours in places (for example a "no funding"
-  statement), which lowers the tool's agreement but not the validity of
-  the coverage check: the truth is simply the label.
+  and data were reconciled against that package's detector. Its
+  definitions have the same meaning as ours, but some labels do not
+  follow them: for example, some papers that only say they had no funding
+  are labelled as funded. The labels are used as they are. Such labels
+  lower the tool's agreement but not the validity of the coverage check:
+  the truth is simply the label.
 - Tool: MethodTrace 0.8.0 (transparency profile 0.3.0; 0.10.0 gives the same
   judgements on all these papers but for Funding in two of the PDFs, and has the
   same formulas for these rates), run on the

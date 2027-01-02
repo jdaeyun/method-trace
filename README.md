@@ -130,7 +130,7 @@ it is on main. Running the scripts from the repository, and the tests:
 3. Turn the filled workbook into reference values. This also shows where the
    tool was wrong:
 
-        methodtrace compare judged.xlsx results/hits/*.csv --papers results/papers.csv --reference-table judged_reference.csv
+        methodtrace compare judged.xlsx results/hits/ --papers results/papers.csv --reference-table judged_reference.csv
 
 4. Estimate how often each item is reported, corrected with the sample. The
    rates to report are in `map/rates_ppi.csv`:
@@ -199,8 +199,8 @@ Zenodo with its own DOI; the DOI
 [10.5281/zenodo.25194295](https://doi.org/10.5281/zenodo.25194295)
 stands for all versions and leads to the newest. To cite one version,
 use the DOI of that version on its Zenodo page. Results depend on the tool version and on the
-profile version, which every output row records (`tool_version`,
-`profile_version`): report both.
+profile version: report both. They are in `papers.csv` of every batch (`tool_version`,
+`profile_version`).
 
 ## License
 

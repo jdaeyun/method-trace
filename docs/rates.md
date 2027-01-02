@@ -223,7 +223,7 @@ question. The formulas are in [statistics.md](statistics.md#7-agreement-between-
 
 ## From the workbook to reference values
 
-    methodtrace compare annotation_data/judged.xlsx results/hits/*.csv \
+    methodtrace compare annotation_data/judged.xlsx results/hits/ \
         --papers results/papers.csv --reference-table annotation_data/judged_reference.csv
 
 `judged_reference.csv` has `paper_id` and a column of 1 / 0 for each item.
@@ -287,7 +287,7 @@ Two files are for the Methods section or a supplement:
   stratum. It starts with the table: how many papers a search found, and how many
   you left out by hand, is yours to add (in a PRISMA flow diagram, for example).
 - `map_run.json`: the options, the versions, the SHA-256 of the input files, and
-  the messages of the command. `batch` writes the same as `batch_run.json`.
+  the messages of the command. `batch` writes the same as `batch_run.json`, with the versions of the profile and the items file.
   Files are named without their folder. There is no date in it, so that the same
   run gives the same file.
 
@@ -321,9 +321,8 @@ More on this, and the conditions: [parsed_papers.md](parsed_papers.md).
 `--by COLUMN` gives rates for each value of a column, such as year, period, field
 or journal. The column is in `--papers` or in the table itself (for papers read from XML, the
 run's [`papers.csv`](batch.md#title-doi-year-and-papers-that-are-there-twice) has `year` and `journal`; for
-PDFs, [look them up by DOI](corpus.md#look-up-the-year-and-journal-of-pdfs)): `--by
-other_braun_clarke` gives rates in papers that cite Braun & Clarke and in those
-that do not.
+PDFs, [look them up by DOI](corpus.md#look-up-the-year-and-journal-of-pdfs)): `--by reg`
+gives rates in papers that name a registration and in those that do not.
 
     methodtrace map results/paper_item_table.csv --out map/ \
         --reference annotation_data/judged_reference.csv --papers papers_info.csv --by year
@@ -568,7 +567,7 @@ summary(fit)
 With Se and Sp from another evaluation sample, `--accuracy` corrects the raw rates
 (Rogan-Gladen):
 
-    methodtrace compare annotation_data/standard.xlsx results_eval/hits/*.csv \
+    methodtrace compare annotation_data/standard.xlsx results_eval/hits/ \
         --papers results_eval/papers.csv --results annotation_data/evaluation_results.csv
     methodtrace map results/paper_item_table.csv --out map/ \
         --accuracy annotation_data/evaluation_results.csv
@@ -659,7 +658,7 @@ It has the items of `annotation/items_transparency.yaml`. For another profile gi
 
 **See where the tool was wrong**:
 
-    methodtrace compare annotation_data/standard.xlsx results/hits/*.csv --papers results/papers.csv \
+    methodtrace compare annotation_data/standard.xlsx results/hits/ --papers results/papers.csv \
         --out annotation_data/disagreements.csv --results annotation_data/evaluation_results.csv
 
 The file can also be the CSV of [`annotate`](#in-the-browser-beside-the-paper).

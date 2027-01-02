@@ -22,8 +22,8 @@ rebuilt from the positions of their text. By default
 only tables with a caption ("Table 2 ...") on their page or between rules ([below](#tables-without-a-caption)) are found. The column `table_check` (also in
 values.csv) says why a PDF table should be looked at by hand, such as
 wide spaces inside its cells (columns not separated?); it is empty for
-the others. It is a hint, not a guarantee: two thirds of the
-wrongly read tables have no mark ([pdf_vs_xml.md](pdf_vs_xml.md)).
+the others. It is a hint, not a guarantee: three fifths of the
+tables with a wrong grid have no mark ([pdf_vs_xml.md](pdf_vs_xml.md)).
 
 The column `table_level` (also in values.csv) sorts the PDF tables by how
 easy their layout is to read, to help you decide which to check first:
@@ -80,7 +80,7 @@ running text).
 ## How tables are matched
 
 How tables are matched is set in the profile with `table_text`.
-`rows` (the default, used by every bundled profile) reads a table row by
+`rows` (the default, used by the bundled profile) reads a table row by
 row (XML) or line by line (PDF). `cells` matches one unit per body
 cell, "row label | column heading: cell" ("Pain | I2: 30%"), so an
 item named in the row label or the heading and its value in the
@@ -137,7 +137,7 @@ protocol). With `per_paper`, `batch` picks it by your rule:
 ```yaml
 values:
   - name: I2
-    phrases: [I2, I², I-squared]
+    phrases: [I2, I², I squared]  # a space is a hyphen or a dash too
     window: 6
     per_paper:
       take: first             # first, median, smallest or largest

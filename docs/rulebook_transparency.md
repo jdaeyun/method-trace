@@ -1,6 +1,6 @@
 # Rule book: Transparency indicators (whole paper)
 
-Profile version 0.10.1.dev0, items version 0.10.1.dev0. Made with `methodtrace rulebook` from `transparency.yaml` and `items_transparency.yaml`; do not edit by hand (change the profile or the items and make it again).
+Profile version 0.11.0.dev0, items version 0.11.0.dev0. Made with `methodtrace rulebook` from `transparency.yaml` and `items_transparency.yaml`; do not edit by hand (change the profile or the items and make it again).
 
 How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. `{{name}}` is a piece that several patterns share (see Shared patterns). A row is counted only in the parts of the paper listed in `include_parts`, in no cited figures or tables (`include_cited_floats` is empty) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for any profile entries that no active item uses (such as entries kept for draft or retired items); the paper x item table counts active items only.
 
@@ -14,6 +14,22 @@ Id `coi`; status active.
 
 **Not if:** No such statement anywhere in the paper.
 
+**Counts, for example:**
+
+- `The authors declare no competing interests.`
+- `None.` (section "Conflicts of interest")
+- `A.B. has received speaker fees from Example Pharma.` (section "Competing interests")
+- `The authors have no conflicts of interest to disclose.` (section "Acknowledgements")
+- `Both authors own shares in the company that makes the device; they report no other potential conflict of interest.`
+- `Nothing to declare.` (section "Declaration of interests")
+
+**Does not count, for example:**
+
+- `The interest of the patients came first.` (part discussion)
+- `Conflicts between nurses and families were rare.` (part results)
+- `This study was funded by the Example Trust.` (section "Funding")
+- `Competing risks were handled with the Fine and Gray model.` (part methods)
+
 **What the tool counts** (dimension `coi`):
 
 Any entry of the dimension (see `coi` under Other dimensions): Competing interests statement, Competing interests section.
@@ -25,6 +41,25 @@ Id `fund`; status active.
 **Reported if:** The paper says who paid for the study (a grant, a funder, a sponsor, a company, the authors' own institution, or the authors themselves, as in "self-funded").
 
 **Not if:** "No specific funding", "unfunded", only the open-access fee was paid ("Open access funding provided by ..."), or no statement.
+
+**Counts, for example:**
+
+- `This study was funded by the Example Trust (grant 1234).`
+- `Example Research Council, grant number AB-123.` (section "Funding")
+- `This work was supported by a scholarship of the University of Example to A.B.` (section "Acknowledgements")
+- `The authors received no external funding, and the study was self-funded.` (section "Funding")
+- `This trial was sponsored by Example Pharma.` (part methods)
+- `The Example Trust paid for the study. The funder had no role in its design.` (section "Funding")
+
+**Does not count, for example:**
+
+- `This research received no specific grant from any funding agency.` (section "Funding")
+- `None.` (section "Funding")
+- `Open access funding provided by the University of Example.` (section "Funding")
+- `The authors confirm that this study was not self-funded.` (section "Funding")
+- `Most of the included trials were funded by industry.` (part results)
+- `We thank our colleagues, who supported us with their advice.` (section "Acknowledgements")
+- `Families received financial support from the city.` (part results)
 
 **What the tool counts** (dimension `funding`):
 
@@ -40,6 +75,23 @@ Id `reg`; status active.
 
 **Not if:** Only citing a registered trial of others as background.
 
+**Counts, for example:**
+
+- `The trial was registered at ClinicalTrials.gov (NCT01234567).`
+- `The protocol of this review was registered in PROSPERO (CRD42020123456).`
+- `We preregistered the hypotheses and the analysis plan on the Open Science Framework.` (part methods)
+- `NCT01234567.` (section "Trial registration")
+- `The trial, which was registered via ClinicalTrials.gov, enrolled 50 adults.` (part methods)
+
+**Does not count, for example:**
+
+- `The protocol of this review was not registered.` (part methods)
+- `Patients were registered at the clinic by a nurse.` (part methods)
+- `The images were registered to a standard brain.` (part methods)
+- `A trial of another group (NCT07654321) is still under way.` (part discussion)
+- `All participants were registered nurses.` (part methods)
+- `We searched ClinicalTrials.gov and PROSPERO for ongoing studies.` (part methods)
+
 **What the tool counts** (dimension `registration`):
 
 Any entry of the dimension (see `registration` under Other dimensions): Registry identifier, Registered.
@@ -52,6 +104,25 @@ Id `data`; status active.
 
 **Not if:** "Publicly available" or "will be made available" with no place named, "on reasonable request", "available from the authors", only after an approval or an application (with no deposit named), only the data of others (a public database, the cited studies), or no statement.
 
+**Counts, for example:**
+
+- `The data of this study are available in Dryad at https://doi.org/10.5061/dryad.example.` (section "Data availability")
+- `All data are included in this article and its supplementary files.` (section "Data availability")
+- `The sequences were deposited in GenBank under accession number AB123456.` (part methods)
+- `The data will be deposited in Zenodo after publication.` (section "Data availability")
+- `The dataset is available on GitHub (https://github.com/example/halls).` (part methods)
+
+**Does not count, for example:**
+
+- `The data are available from the corresponding author on reasonable request.` (section "Data availability")
+- `The data supporting the findings of this study are publicly available.` (section "Data availability")
+- `The data will be made available after publication.` (section "Data availability")
+- `The data are available after approval by the ethics board.` (section "Data availability")
+- `The data cannot be shared because of the privacy of the participants.` (section "Data availability")
+- `Not applicable.` (section "Data availability")
+- `No new data were created in this study.` (section "Data availability")
+- `We used publicly available data from the UK Biobank.` (part methods)
+
 **What the tool counts** (dimension `data_sharing`):
 
 Any entry of the dimension (see `data_sharing` under Other dimensions): Data in a repository or accession, Data in a repository or accession, Accession number, Data in the article or its supplements, Data availability section.
@@ -63,6 +134,23 @@ Id `code`; status active.
 **Reported if:** The authors' own analysis code is available (a repository or a supplement).
 
 **Not if:** "On request", or only naming the software used.
+
+**Counts, for example:**
+
+- `The analysis code is available at https://github.com/example/halls.` (section "Code availability")
+- `All analysis code is provided in the supplementary material.` (section "Code availability")
+- `All code used in this study has been deposited in Zenodo.` (section "Data availability")
+- `Our Stata code can be found on the Open Science Framework (https://osf.io/ab12c).` (part methods)
+- `Data and code are available at https://osf.io/ab12c.` (section "Data availability")
+
+**Does not count, for example:**
+
+- `The code is available from the authors on request.` (section "Code availability")
+- `The analyses were done in R 4.3 with the package lme4.` (part methods)
+- `Two researchers developed the codes and the code book.` (part methods)
+- `Diagnoses were identified with ICD-10 codes (Supplementary Table 1).` (part methods)
+- `This paper does not report original code.` (section "Code availability")
+- `Not applicable.` (section "Code availability")
 
 **What the tool counts** (dimension `code_sharing`):
 
@@ -77,6 +165,20 @@ Id `reporting`; status active.
 **Reported if:** The paper says it followed or reported according to a reporting guideline (CONSORT, PRISMA, STROBE, COREQ, ARRIVE, ...).
 
 **Not if:** A guideline only cited or discussed, or used to assess the reporting of other studies.
+
+**Counts, for example:**
+
+- `This review is reported according to the PRISMA statement.` (part methods)
+- `We followed the CONSORT guideline.` (part methods)
+- `The study was conducted and reported in line with the STROBE checklist.` (part methods)
+- `Figure 1 shows the PRISMA flow diagram.` (part results)
+- `The COREQ checklist is given in Supplementary File 1.` (part methods)
+
+**Does not count, for example:**
+
+- `Journals should ask authors to follow CONSORT.` (part discussion)
+- `The review was done with the methods of the Cochrane Handbook.` (part methods)
+- `The nurses agreed on a care pathway before the study.` (part methods)
 
 **What the tool counts** (dimension `reporting_guideline`):
 
@@ -208,8 +310,10 @@ Somebody paid for the study: a funder, a grant, the authors' institution, or the
     - `\b(a|this|our)\s+(\w+\s+)?self[\s-]?(funded|financed|sponsored)\s+(study|research|project|work|trial|survey)\b` ("this is a self-funded study")
     - `\b(authors?|investigators?|researchers?)\b[^.]{0,60}\b(own|personal)\s+(funds|funding|money|savings)\b` ("the authors paid with their own funds")
     - `\bour\s+(own|personal)\s+(funds|funding|money|savings)\b`
+- Not counted when the sentence has:
+  - `\b(not|neither|never)\s+(\w+\s+){0,3}self[\s-]?(funded|financed|sponsored)\b` ("was not self-funded")
 - Never in the parts: introduction, results, discussion.
-- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+- Negation: not checked (the negation is part of the item).
 
 **Funding section**: the text of a section titled so: the funder and award number alone (money to an author's institution, or an author's employer, is a competing interest, not the study's funding)
 
@@ -220,7 +324,7 @@ Somebody paid for the study: a funder, a grant, the authors' institution, or the
     - `\binstitutions?\s+of\s+(one\s+or\s+more\s+of\s+)?the\s+authors?\b`
     - `\bauthors?\b[^.]{0,30}\b(is|are|was|were)\s+(an?\s+)?employees?\b`
     - `\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|support|sources?)\b` (as in {{no_funding}}, and "no support", "no sources")
-    - `\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared|receive)\b`
+    - `\bnot\s+(\w+\s+){0,3}(self[\s-])?(funded|supported|received|declared|receive)\b` ("has not received", "was not self-funded")
     - `\b(none|nil|n/?a|not\s+applicable)\.?\s*$` ("None.", "Not applicable" at the end of the sentence)
     - `^\W*none\b`
     - `\bunfunded\b`
@@ -303,7 +407,7 @@ The study itself (or the trial it analyses) was registered
     - `\b(review\s+)?board\b`
     - `\bIRB\b`
     - `\bpre-?registration\s+(\w+\s+){0,4}(programm?es?|education|courses?|students?|training|curricul\w+|nurs\w+|midwi\w+|degrees?|level)\b` ("pre-registration nursing students")
-    - `\b(women|men|children|people|individuals|residents|who|which|results?|images?|scans?|volumes?|data)\s+(was|were|are|is)\s+(\w+\s+)?registered\b(?!\s+(with|in|at|on|to)\s+(the\s+)?(ClinicalTrials|PROSPERO|OSF|Open))` ("images were registered", "women were registered")
+    - `\b(women|men|children|people|individuals|residents|who|which|results?|images?|scans?|volumes?|data)\s+(was|were|are|is)\s+(\w+\s+)?registered\b(?!\s+(\w+ly\s+)?(with|in|at|on|to|by|via|through|under)\s+(the\s+)?(ClinicalTrials|PROSPERO|OSF|Open|AsPredicted|INPLASY))` ("images were registered", "women were registered" (not "which was registered in PROSPERO"))
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ### `data_sharing`
@@ -426,9 +530,9 @@ The data of this study are available: a repository or accession, a supplement, o
     - `{{data_already_public}}` ("we used publicly available data")
     - `{{will_not_be_public}}` ("not publicly available", "cannot be shared")
     - `{{no_data_made}}` ("does not include any data")
-    - `^(?!.*(https?://|doi\.org/|osf\.io/|\b(article|paper|manuscript|text)\b|supplement|supporting|additional\s+file)).*(\brequests?\b|\b(with|through|contact\w*|e-?mail\w*(\s+to)?)\s+(the\s+)?(\w+\s+)?(corresponding\s+|lead\s+)?(authors?|contact)\b)` (a request in other words: "through the corresponding author")
+    - `^(?!.*({{in_the_paper}}|https?://|doi\.org/|osf\.io/|supplement|additional\s+file)).*(\brequests?\b|\b(with|through|contact\w*|e-?mail\w*(\s+to)?)\s+(the\s+)?(\w+\s+)?(corresponding\s+|lead\s+)?(authors?|contact)\b)` (a request in other words: "through the corresponding author")
     - `{{outside_the_paper}}.*(\b(upon|after|on|with|subject\s+to|requir\w+|following|contingent\s+on|obtain\w*)\s+(\w+\s+){0,3}(approv\w+|permission|consent|agreement)\b|\bqualified\s+researchers\b|\bavailable\s+(only\s+)?(for|to)\s+(\w+\s+)?(staff|members|employees)\b)` (an approval is needed: "after approval by the ethics board")
-    - `{{outside_the_paper}}.*(\b(in|from|at|within)\s+(the\s+)?(\w+\s+)?(cited|included|corresponding|original|primary|referenced)\s+(\w+\s+)?(references|publications|papers|articles|studies|sources)\b|\breferences\s+(section|list|to\s+open)\b)` (the data are in the studies cited: "in the original publications")
+    - `^(?!.*https?://){{outside_the_paper}}.*(\b(in|from|at|within)\s+(the\s+)?(\w+\s+)?(cited|included|corresponding|original|primary|referenced)\s+(\w+\s+)?(references|publications|papers|articles|studies|sources)\b|\breferences\s+(section|list|to\s+open)\b)` (the data are in the studies cited: "in the original publications" (with an address they are somewhere else))
     - `\bpublicly\s+accessible\s+(data|datasets?|databases?)\b`
     - `\b(publicly|openly)\s+(accessible|available)\s+data\s+sets?\b`
     - `{{public_database_used}}` (a public database is named, and no deposit or accession)
@@ -722,6 +826,15 @@ a registration, protocol or checklist is shared, not data
 
 - `^(?!.*\b(data(\s*sets?)?|datasets?|materials?|files?)\b).*\b((pre-?)?regist(ered|ration)|protocols?|checklists?)\b`
 
+### `{{in_the_paper}}`
+
+the paper itself, or a part of it, as the place ("the data of this article" is not one)
+
+- `\b(in|within|into|with|inside|part\s+of|accompany\w*|throughout)\s+((the|this|our|its|their)\s+)?((main|present|current|published|full|final|body\s+of\s+the)\s+)*(articles?|papers?|manuscripts?|text)\b` ("in this article", "included in article", "within the main text", "part of this paper")
+- `\b(main|full)\s+text\b`
+- `\bsupporting\s+(\w+\s+)?(information|files?|materials?|documents?|documentation|tables?|figures?|appendi\w+)\b` ("supporting information" (not "data supporting this study"))
+- `(?-i:\bESI\b|\bS\d+\s+(Data|File|Dataset|Table))` ("the ESI", "S1 Data")
+
 ### `{{place_named}}`
 
 a place where the data are, or can be: an address, an identifier, the paper itself, a name after "in" or "from"
@@ -731,7 +844,8 @@ a place where the data are, or can be: an address, an identifier, the paper itse
 - `\bdoi\b`
 - `\b10\.\d{4}`
 - `\[\d` (a reference, "[12]")
-- `\b(articles?|papers?|manuscript|text|tables?|figures?|appendi\w+|supplement\w*|supporting|additional\s+(files?|materials?)|accessions?|PRJ\w+\d|GSE\d+|GitHub|GitLab|osf|Zenodo|figshare|Dryad|Dataverse|Mendeley|web\s*(site|page)s?|address|below|urls?|portal|homepage|archives?|links?|(available|found)\s+here)\b` (the paper and its parts, repositories, a web site)
+- `{{in_the_paper}}` (the paper itself, or a part of it, as the place ("the data of this article" is not one))
+- `\b(tables?|figures?|appendi\w+|supplement\w*|additional\s+(files?|materials?)|accessions?|PRJ\w+\d|GSE\d+|GitHub|GitLab|osf|Zenodo|figshare|Dryad|Dataverse|Mendeley|web\s*(site|page)s?|address|below|urls?|portal|homepage|archives?|links?|(available|found)\s+here)\b` (the parts of a paper, repositories, a web site)
 - `\b(in|within)\s+(this|the)\s+(published\s+)?(review|publication|report)\b` ("in this report")
 - `\b(institutional|university|our|journal)\s+(\w+\s+)?repositor` ("our institutional repository")
 - `(?-i:\b([Ii]n|[Aa]t|[Ff]rom|[Vv]ia|[Tt]hrough|[Uu]nder|[Oo]n|[Bb]y|[Tt]o|[Ww]ith|[Uu]sing)\s+(the\s+)?([a-z]+\s+){0,3}(?!January|February|March|April|May|June|July|August|September|October|November|December|COVID|Covid)[A-Z]|\([A-Z]{3,})` (a name with a capital after "in", "from", "via" ..., or an acronym in brackets)
@@ -746,13 +860,13 @@ a place where the data are, or can be: an address, an identifier, the paper itse
 
 "The data can be made available after the trial has ended." (the same)
 
-- `^(?!.*({{place_named}}))(?=.*[.;)]\W*$).*\bbe\s+((made|publicly|freely|openly|fully)\s+){1,3}(available|accessible|shared|released|deposited|uploaded|published|open)\b[^.]{0,60}\b(when|once|after|upon|following)\b`
+- `^(?!.*({{place_named}}))(?=.*[.;)]\W*$).*\bbe\s+((made|publicly|freely|openly|fully)\s+){0,3}(available|accessible|shared|released|deposited|uploaded|published|open)\b[^.]{0,60}\b(when|once|after|upon|following)\b`
 
 ### `{{outside_the_paper}}`
 
 a sentence that names neither the paper, its supplement nor a deposit
 
-- `^(?!.*(\b(article|paper|manuscript|text|deposited|accession|repositor\w+)\b|doi\.org/|osf\.io/|supplement|supporting|additional\s+file))`
+- `^(?!.*({{in_the_paper}}|\b(deposited|accession|repositor\w+)\b|doi\.org/|osf\.io/|supplement|additional\s+file))`
 
 ### `{{no_own_code}}`
 

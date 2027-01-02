@@ -1,5 +1,5 @@
 """Test src/rulebook.py (the rule book made from the profile and the
-items) and that docs/rulebook_ts.md is up to date."""
+items) and that docs/rulebook_transparency.md is up to date."""
 import os
 import re
 import subprocess

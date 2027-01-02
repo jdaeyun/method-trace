@@ -306,7 +306,7 @@ items:
     methodtrace batch transparency papers/ --out results/
     methodtrace workbook judged.xlsx --from-batch results/ --sample 100 --items my_items.yaml
     (fill in the workbook)
-    methodtrace compare judged.xlsx results/hits/*.csv --papers results/papers.csv \
+    methodtrace compare judged.xlsx results/hits/ --papers results/papers.csv \
         --items my_items.yaml --reference-table judged.csv
     methodtrace map llm.csv --reference judged.csv --out map/
 

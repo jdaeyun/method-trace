@@ -14,9 +14,9 @@ when a paper looks wrong.
   not change this: it helps find a heading, but the part still follows
   the heading's name (a methods-like name starts the Methods part; see
   pdf.md). Check with `--all-parts`.
-- Known dictionary issue: "free codes were grouped into descriptive themes"
+- Known dictionary issue (the draft `tests/profiles/thematic_synthesis.yaml`): "free codes were grouped into descriptive themes"
   gives stage 1 and stage 2 rows, and tool hits in it are `unassigned`.
-- Known use error: "exported to EndNote, and duplicates were removed and
+- Known use error (the same draft): "exported to EndNote, and duplicates were removed and
   then imported into Covidence" gives Covidence `reference_management`
   (it was the screening tool; the section heading says Screening): its
   own clause has no use word, so the nearest one in the sentence is
@@ -53,6 +53,11 @@ when a paper looks wrong.
   as "in the cited publications" and by the names of some large public databases
   (UK Biobank, TCGA, NHANES, MIMIC, SEER, ...), so those of another database count as
   data shared when they stand in a data availability statement.
+  Words for the thing itself, where it is not about the paper, count: "conflicts of interest between parents and schools",
+  "we noted whether each trial had a statement on competing interests", "few of the included trials followed the CONSORT statement". Missed:
+  a trial number without words of registration near it ("a secondary analysis of the LAMP trial (NCT01234567)"), data that "can be downloaded
+  from" an address, and scripts "given in Supplementary File 2" outside a section on code. Such errors are what the
+  judged sample corrects in the rates (docs/rates.md); a rule is added only for an error seen in more than one paper.
 - Not done yet in the tool: OCR of scanned PDFs, figures and table
   images (only corpus/media_text.py, for checking; on hold).
 - Supplements (batch --supplements): for most items a supplement hit

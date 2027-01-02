@@ -47,19 +47,30 @@ OPENS = re.compile(r"(?:^|(?<!\\)\||(?<!\\)\((?:\?(?::|=|!|<=|<!|P<\w+>|[a-z]*(?
 CLOSES = re.compile(r"$|\)|\|")
 
 
-def top_level(pattern):
-    """Where "|" stands outside groups and character classes."""
-    out, depth, in_class, escape = [], 0, False, False
+def outside_classes(pattern):
+    """(place, character) of a pattern, without what is escaped and without the
+    character classes."""
+    opened, escape = None, False        # opened: where the class began
     for i, ch in enumerate(pattern):
         if escape:
             escape = False
         elif ch == "\\":
             escape = True
-        elif in_class:
-            in_class = ch != "]"
+        elif opened is not None:
+            # a "]" that comes first is a member: "[]a]", "[^]a]"
+            if ch == "]" and pattern[opened + 1:i] not in ("", "^"):
+                opened = None
         elif ch == "[":
-            in_class = True
-        elif ch == "(":
+            opened = i
+        else:
+            yield i, ch
+
+
+def top_level(pattern):
+    """Where "|" stands outside groups and character classes."""
+    out, depth = [], 0
+    for i, ch in outside_classes(pattern):
+        if ch == "(":
             depth += 1
         elif ch == ")":
             depth -= 1
@@ -113,6 +124,9 @@ def join_patterns(profile):
     profile = copy.deepcopy(profile)
     profile.pop(SHARED, None)
 
+    def given(holder, key):         # (an empty list is refused, not left out)
+        return holder.get(key) not in (None, "")
+
     def join(where, holder, key):
         if not isinstance(holder[key], (str, list)):
             return              # (refused with the patterns: profile_options.patterns)
@@ -132,24 +146,25 @@ def join_patterns(profile):
         except ValueError as e:
             raise ValueError(str(e) if str(e).startswith(SHARED) else f"{SHARED}, {name}: {e}") from None
     for key in PROFILE_PATTERNS:
-        if profile.get(key):
+        if given(profile, key):
             join(key, profile, key)
     for name in profile.get("dimension_sections") or {}:
         join(f"dimension_sections, {name}", profile["dimension_sections"], name)
     rules = profile.get("scope_rules") or {}
     for key in SCOPE_PATTERNS:
-        if rules.get(key):
+        if given(rules, key):
             join(f"scope_rules.{key}", rules, key)
     for name, entries in (profile.get("dimensions") or {}).items():
         for entry in entries or []:
             where = f"dimension {name}, {entry['name']}: "
             for key in ENTRY_PATTERNS:
-                if entry.get(key):
+                # (an empty `pattern` is refused with the phrases beside it: phrases.expand_phrases)
+                if given(entry, key) and (key, entry[key]) != ("pattern", []):
                     join(where + key, entry, key)
-            if isinstance(entry.get("unless_list"), dict) and entry["unless_list"].get("pattern"):
+            if isinstance(entry.get("unless_list"), dict) and given(entry["unless_list"], "pattern"):
                 join(where + "unless_list", entry["unless_list"], "pattern")
     for entry in profile.get("values") or []:
-        if entry.get("pattern"):
+        if given(entry, "pattern"):
             join(f"values, {entry['name']}: pattern", entry, "pattern")
     for stage in profile.get("stages") or []:
         for key in ("exact_patterns", "ordinal_patterns"):
@@ -159,6 +174,6 @@ def join_patterns(profile):
             where = f"{vocab}, {use['id']}: "
             each(where + "patterns", use.get("patterns"))
             for key in ("object_lead", "object_stop"):
-                if use.get(key):
+                if given(use, key):
                     join(where + key, use, key)
     return profile

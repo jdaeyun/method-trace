@@ -10,9 +10,9 @@ repository, `python src/run.py`, `python src/batch.py`,
 same options.
 
 The examples below use the default profile, `transparency`. For another
-profile write its name in its place; `workbook` and `upgrade-workbook`
-then also need its `--items` file (the other commands find the items file
-the batch recorded). What is said of tool uses, stages, `ITEM_strict` and the
+profile write its name in its place. The commands that read a batch find its items file
+by themselves; a `workbook` for papers named one by one, and `upgrade-workbook`, need `--items`
+([which items file a command uses](profiles.md#which-items-file-a-command-uses)). What is said of tool uses, stages, `ITEM_strict` and the
 citation of Thomas & Harden concerns profiles with such items
 ([an example](../tests/profiles/README.md)).
 
@@ -105,11 +105,10 @@ The output folder gets:
   on the parts the profile reads, include_parts, only). Use an empty output folder: a `hits/` folder with
   files of other papers is refused, since compare would read them.
 - `values.csv` (when the profile has `values`): numbers taken out of the
-  papers, one row per value ([tables.md](tables.md#values-valuescsv)). No bundled profile has values.
+  papers, one row per value ([tables.md](tables.md#values-valuescsv)). The bundled profile has no values.
 - `paper_values.csv` (when an entry of `values` has `per_paper`): one number per paper
   ([tables.md](tables.md#one-number-per-paper-paper_valuescsv)).
-- `batch_run.json`: the options, the versions and the SHA-256 of the profile and the
-  items file, [for a supplement](rates.md#what-to-report-about-the-run). The SHA-256 of each paper is in `papers.csv`.
+- `batch_run.json`: the options, the versions of the tool, the profile and the items file, and the SHA-256 of these two, [for a supplement](rates.md#what-to-report-about-the-run). The SHA-256 of each paper is in `papers.csv`.
 - `tables.csv` (with `--tables`): one row per table cell of every paper
   ([tables.md](tables.md)).
 
@@ -259,9 +258,9 @@ to see which column heading, row group and row label it was given. "↻" turns
 the pages for tables printed sideways. "Show" cuts the list
 down to one level of [`table_level`](tables.md#table-cells-tablescsv): begin with the doubtful
 tables, go on with the ordinary ones, and look at a sample of the clear ones. The
-list on the left then counts the tables of this level. Do not stop after the doubtful ones: in our comparison with XML only 33% of the tables with a wrong grid
+list on the left then counts the tables of this level. Do not stop after the doubtful ones: in our comparison with XML only 38% of the tables with a wrong grid
 had such a mark
-([pdf_vs_xml.md](pdf_vs_xml.md#compared-with-earlier-releases)).
+([pdf_vs_xml.md](pdf_vs_xml.md)).
 
 "Usable" and "needs correction", with a note, are for your own use of the
 tables. "Export table checks (CSV)" writes them with the table's name, page

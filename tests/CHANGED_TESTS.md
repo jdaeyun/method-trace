@@ -27,7 +27,16 @@ A reason says one of these, and what it rests on:
 - `test_export.py: batch on the examples`: same meaning: the same papers and the same profile, both at their new place.
 - `test_transparency_profile.py: how the cases are judged`: same meaning: the sentences of two new lists (words that are, or are not, a place for the
   data) are counted in the total too. The cases are judged as before. Since January 2027 the quoted examples in the comments of the profile are tried as well, each one a case more; the cases from before are unchanged. They are read by `src/check_rules.py` now, in the same way as before by the test itself.
-- `compare.py: main`: same meaning: only the example in the help text of `--items` is another.
+- `compare.py: main`: same meaning: only the example in the help text of `--items` is another, and the hits/ folder can stand for the files in it
+  (the same files are read).
+- `test_check_rules.py: f'comment {comment!r}'`: same meaning: three more comments, the others as before.
+- `test_r_page.py: run_page`: same meaning: the code that looks at what the page leaves behind also tries `as_grid` on one more table; what it kept before is as it was.
+- `test_versions.py: the page names the columns of five files`: behaviour: docs/versions.md promises the columns of `rates_ppi.csv` and
+  `differences_ppi.csv` too; they are compared with what `map` writes, as the others are.
+- `test_versions.py: f'{command[0]} runs'`: same meaning: one more command, a `map` with judged papers.
+- `test_versions.py: f'{name} has the columns that the page promises'`: same meaning: the two new files come from that command; the others as before.
+- `test_worked_example.py: commands`: behaviour: the page starts `fill_workbook.py` with `pipx run`, as a Python beside pipx has no openpyxl (docs/worked_example.md).
+  The test runs the script with its own Python.
 - `run_sets.py: items_of`: behaviour: the items file a profile names is looked for beside the profile first (docs/profiles.md).
 - `test_annotate.py: tool items ask for the tool and the basis`: same meaning: the same profile or items file, now in `tests/profiles/`.
 - `test_annotate.py: another items file is refused`: same meaning: the same profile or items file, now in `tests/profiles/`.

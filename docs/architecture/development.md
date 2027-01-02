@@ -55,7 +55,7 @@ checked.
   (`profile_options.check_shape`, `check_options`, `patterns`): broken YAML, a
   list where a mapping belongs, a missing key or a pattern that is not
   valid is refused with the file and the place, not while papers are read. Only the main functions, decorated with
-  `@reported` (run, batch, map, export, rulebook and the `methodtrace`
+  `@reported` (run, batch, parse, map, export, rulebook, check_rules, make_workbook, annotate, agree and the `methodtrace`
   command), turn it, and a FileNotFoundError, into the message and exit status 1, with no
   traceback.
 - `src/paths.py`: where the bundled profiles and items files are (the
@@ -148,7 +148,9 @@ Tested with Python 3.9.25, 3.10.20, 3.11.18, 3.12.3 and 3.13.18 on Linux
 6.0.1, openpyxl 3.1.0, pypdfium2 5.0.0, pypdf 5.0.0) and with current ones. pypdfium2
 4.x is not supported (it marks hyphens at line ends differently). To
 repeat our development runs exactly, install the versions in
-`requirements-lock.txt` instead.
+`requirements-lock.txt` instead. It has the versions behind the numbers in [pdf_vs_xml.md](../pdf_vs_xml.md) and
+[pdf_tools.md](../pdf_tools.md), and changes with them. pypdf is held below 8, as an error inside it only leaves signs out (`PdfDoc._font_tables`):
+allow a new major version after the tests pass with it and the development PDFs give the same signs.
 
 Run the tests:
 
@@ -160,6 +162,8 @@ each `annotation/items*.yaml` names an item or use that is in its profile.
 GitHub Actions runs the same tests on every pull request (Python
 3.9-3.13, the exact and the lowest dependency versions, and the
 installed command on Linux and Windows; macOS on main).
+`tests/installed_command.sh` runs the installed command outside the repository, one command after the other, so that a file missing from the
+package is seen. publish.yml runs it on the wheel and the source archive before they go to PyPI.
 
 `test_r_page.py` runs the R code of [docs/r.md](../r.md) on made-up papers. It needs R with the package
 jsonlite and is skipped without them; GitHub Actions has a job with both (`REQUIRE_R=1`).

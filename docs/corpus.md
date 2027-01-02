@@ -12,10 +12,11 @@ connection (`corpus/web.py`).
 
 ## Draw a sample from OpenAlex
 
-Draw a random sample of papers that cite Thomas & Harden (2008) from
-OpenAlex (needs network access to api.openalex.org; standard library only):
+Draw a random sample of the papers that cite a certain work, such as a guideline or the paper of a method, from
+OpenAlex (needs network access to api.openalex.org; standard library only). Name the work with `--doi`; without it, the work is
+Thomas & Harden (2008), on thematic synthesis:
 
-    python corpus/sample_openalex.py --n 20 --seed 1 --pmc-only --out corpus_data/sample1.csv
+    python corpus/sample_openalex.py --doi 10.1186/1471-2288-8-45 --n 20 --seed 1 --pmc-only --out corpus_data/sample1.csv
 
 The same seed gives the same sample while OpenAlex's data stay the same.
 The script also writes `sample1.meta.json` with the query, the date and

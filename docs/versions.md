@@ -11,7 +11,7 @@ study with the same version, and name it in your paper ([how to cite](../README.
     pip install "methodtrace==0.10.0"
 
 The same version, with the same versions of the packages it uses and the same files, gives the same output on every run. The output
-says what made it: `batch_run.json` has the options, the versions and the SHA-256 of the profile and the items file, and
+says what made it: `batch_run.json` has the options, the versions of the tool, the profile and the items file, and the SHA-256 of these two, and
 `papers.csv` that of every paper.
 
 ## What the numbers of a version mean
@@ -31,7 +31,7 @@ These change only with a new middle number (0.10 to 0.11), and the changelog the
 
 - the names of the commands and their options;
 - the ids of the items of the bundled profile: `coi`, `fund`, `reg`, `data`, `code`, `reporting`;
-- the names of the files of a batch, and these columns:
+- the names of the files of `batch` and `map`, and these columns:
 
 | File | Columns |
 |---|---|
@@ -39,6 +39,8 @@ These change only with a new middle number (0.10 to 0.11), and the changelog the
 | `paper_items.csv` | `paper_id`, `item_id`, `mode`, `found`, `evidence`, `tool_version`, `profile_version`, `items_version` |
 | `papers.csv` | `paper_id`, `file`, `input_type`, `error`, `reading`, `reading_notes`, `tool_version`, `profile_version`, `items_file`, `file_sha256`, `doi`, `year`, `journal` |
 | `hits/PAPER_ID.csv` | `paper_id`, `page`, `part`, `section`, `dimension`, `item`, `match`, `sentence`, `negation_suspected` |
+| `rates_ppi.csv` of `map` | `column`, `item_id`, `mode`, `group_by`, `group`, `judged`, `tool_only`, `ppi_rate`, `ppi_ci_low`, `ppi_ci_high`, `sample_rate`, `sample_ci_low`, `sample_ci_high` |
+| `differences_ppi.csv` of `map` | `column`, `item_id`, `group_by`, `group`, `compared_with`, `rate`, `rate_compared_with`, `difference`, `ci_low`, `ci_high` |
 | `rates.csv` of `map` | `item_id`, `mode`, `group_by`, `group`, `papers`, `found`, `raw_rate`, `corrected_rate`, `corrected_ci_low`, `corrected_ci_high` |
 
 New columns can come at any time and in any place, so take a column **by its name, not by its position**. The JSON of `parse` and `export` has a

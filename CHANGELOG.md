@@ -32,6 +32,17 @@ versions.
 - New command `methodtrace check my_profile.yaml` (January 2027): tries examples on the rules, for people who do not read regular expressions. An item of an
   items file can have `examples`, sentences that must count and sentences that must not, and the quoted examples in the comments of a profile are
   tried on the pattern below them. The rule book shows the examples of the items.
+- The items of the transparency profile have examples (January 2027), made-up sentences that count and that do not. They stand in the
+  [rule book](docs/rulebook_transparency.md), and `methodtrace check transparency` tries them on the rules.
+- pypdf is held below version 8 (January 2027): an error inside it leaves signs out without a message, so a new major version is tried first.
+  `requirements-lock.txt` has the versions of the published measurements of 0.10.0 again.
+- `methodtrace compare judged.xlsx results/hits/` takes the folder in place of its files (January 2027). `results/hits/*.csv` works as before, where the
+  shell expands it; on Windows a long list of files is too long a command.
+- `batch_run.json` has the versions of the profile and the items file too (January 2027).
+- Profiles (January 2027), corrected:
+  - the rule book left out the comments in a list that stands as far left as its key, as many programs write YAML;
+  - an empty list as a pattern (`unless: []`) is refused, and not read as no condition;
+  - `items: my_items` finds `my_items.yaml` beside the profile.
 - New page [docs/rules_with_ai.md](docs/rules_with_ai.md) (January 2027): instructions to give to an AI that writes the rules of a profile, and how to check
   what it wrote. MethodTrace itself still contains no AI.
 - New page [docs/r.md](docs/r.md) (January 2027): MethodTrace from R, with the sentences, table cells and items as data frames.
@@ -45,20 +56,20 @@ versions.
     UK Biobank, TCGA and NHANES;
   - in a data availability statement, a sentence on code alone;
   - a registration, a protocol or a checklist, also one with the DOI of a repository.
-
   - data promised for later ("will be made available after publication"), when the deposit is not named. With its name
     ("will be deposited in Dryad") they count;
   - in a data availability statement, data said to be "publicly available" with no place named. The question is
-    now whether the paper tells the reader where the data are. "In a public repository" still counts without the name, which often stands in another sentence.
+    now whether the paper tells the reader where the data are. "The data supporting this article are available" names none. "In a public repository" still counts without the name, which often stands in another sentence.
 
   Data said to be at GitHub or GitLab count anywhere in the paper.
 - Transparency profile, the other items (January 2027), each change tried on its own:
   - funding: a university that the XML metadata name only as the payer of the open-access fee no longer counts
     (the fee alone never did, and the item's description for people who judge now says so), so XML and PDF agree better. Nor do words of funding in the results (the funders of
     included studies, a family's "financial support"), or "with the support of" a program or a helper.
-    "Funded in whole, or in part, by" counts. So does a study paid for by its authors ("self-funded"), also beside "no external funding":
+    "Funded in whole, or in part, by" counts. So does a study paid for by its authors ("self-funded"), also beside "no external funding"
+    in one sentence, but not "was not self-funded":
     the question is now whether the paper says who paid for the study;
-  - registration: "registered to PROSPERO", "we registered this review in PROSPERO" and a number beside "PROSPERO" count.
+  - registration: "registered to PROSPERO", "which was registered via ClinicalTrials.gov", "we registered this review in PROSPERO" and a number beside "PROSPERO" count.
     A trial number in the discussion (a trial of others), "pre-registration programme" (education), and scans or people
     that "were registered" do not;
   - reporting guideline: "PRISMA diagram" and "CONSORT diagram" count like "flow diagram". The CRUI-CARE agreement, a "CARE model"

@@ -29,7 +29,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .errors import reported
     from .phrases import to_regex
     from .profile_options import PROFILE_PATTERNS, SCOPE_PATTERNS, use_vocabularies
-    from .shared_patterns import NAME, SHARED, top_level
+    from .shared_patterns import NAME, SHARED, outside_classes, top_level
     from .matcher import load_profile
     from .judge import NUMBER, examples_of
     from .paper_values import DEFAULT_ORDER, numbers_too
@@ -40,7 +40,7 @@ else:                           # run as a script: python src/rulebook.py
     from errors import reported  # noqa: E402
     from phrases import to_regex  # noqa: E402
     from profile_options import PROFILE_PATTERNS, SCOPE_PATTERNS, use_vocabularies  # noqa: E402
-    from shared_patterns import NAME, SHARED, top_level  # noqa: E402
+    from shared_patterns import NAME, SHARED, outside_classes, top_level  # noqa: E402
     from matcher import load_profile  # noqa: E402
     from judge import NUMBER, examples_of  # noqa: E402
     from paper_values import DEFAULT_ORDER, numbers_too  # noqa: E402
@@ -86,17 +86,21 @@ def profile_notes(text):
         if not stripped:
             continue
         indent = len(line) - len(line.lstrip(" "))
-        while stack and stack[-1][0] >= indent:
+        member = stripped.startswith("- ") or stripped == "-"
+        # (a list may stand as far left as its key: "pattern:" and "- x" below it)
+        while stack and (stack[-1][0] > indent or stack[-1][0] == indent
+                         and not (member and isinstance(stack[-1][1], str))):
             stack.pop()
         parent = tuple(element for _, element in stack)
-        if stripped.startswith("- ") or stripped == "-":
+        if member:
             index = counters.get(parent, -1) + 1
             counters[parent] = index
             stack.append((indent, index))
             path = parent + (index,)
-            m = KEY.match(stripped[2:])
-            if m:   # "- name: X": the keys after it are two spaces further in
-                stack.append((indent + 2, m.group(1)))
+            inner = stripped[1:].lstrip(" ")
+            m = KEY.match(inner)
+            if m:   # "- name: X": the keys after it stand below "name"
+                stack.append((indent + len(stripped) - len(inner), m.group(1)))
         else:
             m = KEY.match(stripped)
             if not m:
@@ -135,17 +139,9 @@ def alternatives(pattern):
 
 
 def _balanced(text):
-    depth, in_class, escape = 0, False, False
-    for ch in text:
-        if escape:
-            escape = False
-        elif ch == "\\":
-            escape = True
-        elif in_class:
-            in_class = ch != "]"
-        elif ch == "[":
-            in_class = True
-        elif ch == "(":
+    depth = 0
+    for _, ch in outside_classes(text):
+        if ch == "(":
             depth += 1
         elif ch == ")":
             depth -= 1

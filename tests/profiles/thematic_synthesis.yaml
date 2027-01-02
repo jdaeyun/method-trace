@@ -2,7 +2,7 @@ profile_name: "Thematic Synthesis (Thomas & Harden 2008)"
 # 0.1.0 is the first release; before it the profile was numbered up to
 # 0.12.0 (see CHANGELOG.md)
 version: "0.3.0"
-# the items file made for this profile (annotation/items_ts.yaml); batch and
+# the items file made for this profile (items_ts.yaml); batch and
 # rulebook use it when --items is not given
 items: items_ts.yaml
 
@@ -709,7 +709,7 @@ dimensions:
   # What was synthesised (draft, profile 0.1.0): evidence for a person first. Categories:
   # all results / findings text; participant quotes only; authors'
   # interpretations only; quotes and interpretations; not stated (see
-  # annotation/items_ts.yaml, group synthesised_data).
+  # items_ts.yaml, group synthesised_data).
   synthesised_data:
     - name: All results / findings text
       pattern: '\b(text|data)\s+(labell?ed\s+as|headed|under)\s+(the\s+)?(heading\s+|headings\s+)?[\x27\u2018\u201c"]?(results?|findings)\b|\b(all|any|whole|entire|full)\b[^.;]{0,40}?\b(text|data|sections?|content|material)\b[^.;]{0,50}?\b(labell?ed|headed|under|in|within|from|reported\s+(in|as))\b[^.;]{0,30}?\b(results?|findings)\b|\b(results|findings)\s+sections?\b[^.;]{0,80}?\b(extracted|imported|entered|copied|uploaded|coded|transferred)\b|\b(extracted|imported|entered|copied|uploaded|coded|transferred)\b[^.;]{0,80}?\b(results|findings)\s+sections?\b|\b(results|findings)\b[^.;]{0,40}?\b(were|was)\s+(\w+\s+){0,3}(extracted|imported|entered|copied|uploaded|transferred)\s+verbatim\b|\bverbatim\b[^.;]{0,40}?\b(results|findings)\b'

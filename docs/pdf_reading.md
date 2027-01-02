@@ -45,7 +45,7 @@ table rows). Use
 The profile key `pdf_reading` changes how PDFs are read.
 `captionless_tables`
 ([tables.md](tables.md#tables-without-a-caption)) and `heading_numbers`
-are on by default; the others are off by default and in every bundled
+are on by default; the others are off by default and in the bundled
 profile, because they did not make the results better on the PDF check
 sets.
 

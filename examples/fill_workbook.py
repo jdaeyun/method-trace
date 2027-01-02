@@ -1,10 +1,14 @@
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["openpyxl"]
+# ///
 """Fill a workbook of the worked example with the truth about the made-up
 papers, as a person would who had read each of them without a mistake.
 
-    python fill_workbook.py WORKBOOK.xlsx truth.csv
+    pipx run fill_workbook.py WORKBOOK.xlsx truth.csv
 
 Only for the example: with real papers, a person fills in the workbook.
-Needs openpyxl (the `annotation` extra).
+Needs openpyxl, which `pipx run` (1.4.2 or newer) installs for it, as the lines above say.
 """
 import csv
 import sys

@@ -62,6 +62,7 @@ items:
     - The small sample size is a limitation.
     - No sample size calculation was performed.
     - A power analysis was not done.
+    - {text: No sample size calculation was made for this small pilot study., section: Sample size}
     - {text: Earlier trials gave a power calculation., part: introduction}
 # an item that asks for a number, and not for yes or no
 - id: participants
@@ -120,7 +121,7 @@ dimensions:
     # a section of this name, whatever its words
     - name: Section on the sample size
       sections: '\bsample\s+size\b'
-      pattern: '\w'
+      pattern: '.+'             # the sentence as a whole
       unless:
         # "the sample size was 120"
         - '\b({{size}})\s+(was|were)\s+\d'
@@ -196,6 +197,7 @@ acknowledgements), `references`, `tables_figures`, `other` and `unknown`.
 
 - Write them in single quotes, so that YAML leaves the `\` alone. Use `\b` at the edge of a word and `\s+` for a space: a line can break there.
 - Let a gap stop at the end of the sentence and limit its length: `[^.]{0,80}`, and not `.*`.
+- To count every sentence of a section, write `sections` and `pattern: '.+'`. With `'\w'` each letter is a match of its own, and a negation stops only those near it.
 - Do not nest repeats, as in `(\w+\s*)+`: they can take for ever on a long sentence. `(\w+\s+){0,3}` is fine.
 - Do not copy patterns from other tools. Their licenses may not allow it.
 
@@ -206,7 +208,7 @@ number after these words in the same clause, with at most `window` words between
 - A number that stands before its name ("a 45% response rate") is not found. Say so to the user.
 - There is no `unless` and no negation here. Leave out other meanings by the words of the name, or with `parts` and `not_parts`.
 - Cut-offs ("at least 50", "above 50", "> 50") and ranges ("20 to 60") do not count, whatever the pattern.
-- `per_paper` chooses one number for each paper: `take` is `first`, `median`, `smallest` or `largest`; `order` lists the parts that count, the first
+- An item with `kind: number` needs `per_paper` in its entry: it chooses one number for each paper: `take` is `first`, `median`, `smallest` or `largest`; `order` lists the parts that count, the first
   one first; `within: [0, 100]` leaves out numbers outside a range.
 
 More on numbers: [tables.md](tables.md#values-valuescsv).

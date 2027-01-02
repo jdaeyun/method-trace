@@ -2,6 +2,7 @@
 they are written, and compares the numbers on both pages with the run; what the
 four papers report, and the truth about the 600, are checked by themselves."""
 import csv
+import json
 import os
 import re
 import shlex
@@ -43,8 +44,9 @@ def commands(text):
     """The commands of a page, in order: its lines set in by four spaces,
     with the lines that go on after a backslash."""
     text = re.sub(r" \\\n\s+", " ", text)
-    return [line.strip() for line in re.findall(r"^ {4}(\S.*)$", text, re.M)
-            if line.split()[0] in ("methodtrace", "python", "cd")]
+    # ("pipx run SCRIPT" is run with this Python, which has the packages)
+    return [line.strip().replace("pipx run ", "python ") for line in re.findall(r"^ {4}(\S.*)$", text, re.M)
+            if line.split()[0] in ("methodtrace", "python", "cd") or line.startswith("pipx run ")]
 
 
 page = (ROOT / "docs" / "worked_example.md").read_text(encoding="utf-8")
@@ -135,6 +137,19 @@ with tempfile.TemporaryDirectory() as tmp:
     check("page: the judged papers", f"| **The tool: 1** | {count['1', '1']} | {count['1', '0']} |" in page
           and f"| **The tool: 0** | {count['0', '1']} | {count['0', '0']} |" in page
           and f"wrong on {count['1', '0'] + count['0', '1']} of 200 papers" in flat, count)
+
+    # what `pipx run` needs to know: the packages a script imports
+    script = (EX / "fill_workbook.py").read_text(encoding="utf-8")
+    head = re.search(r"^# /// script\n((?:# .*\n)+)# ///$", script, re.M)
+    check("the script that `pipx run` starts names its package", "pipx run ../fill_workbook.py" in page and head is not None
+          and '# dependencies = ["openpyxl"]' in head.group(1).splitlines(), script[:200])
+    alone = re.findall(r"^(?:from|import) (\w+)", (EX / "make_papers.py").read_text(encoding="utf-8"), re.M)
+    check("the script started with any Python needs no package", alone and all(m in sys.stdlib_module_names for m in alone)
+          if sys.version_info >= (3, 10) else True, alone)
+    check("batch_run.json has the versions that the page tells to report",
+          {k: json.loads((here / "results" / "batch_run.json").read_text(encoding="utf-8")).get(k)
+           for k in ("tool_version", "profile_version", "items_version")}
+          == {k: rows(here / "results" / "papers.csv")[0][k] for k in ("tool_version", "profile_version", "items_version")})
 
     # refused: a folder that is not empty, and a paper without a truth
     code, out = run(work, work / "make_papers.py", "example")

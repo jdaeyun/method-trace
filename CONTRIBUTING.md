@@ -5,7 +5,7 @@ answer can take some time.
 
 ## Ask a question
 
-Open an [issue](https://github.com/jdaeyun/method-trace/issues/new/choose) and choose "Question". The
+Open an [issue](https://github.com/jdaeyun/method-trace/issues/new/choose) and choose "Question or idea". The
 [documentation](README.md#documentation) lists a page for each task, and you can ask about anything it leaves unclear.
 
 ## Report a wrong result
@@ -13,7 +13,7 @@ Open an [issue](https://github.com/jdaeyun/method-trace/issues/new/choose) and c
 A report needs no code. Choose one of these forms:
 
 - **Wrong judgement**: the tool says a paper reports something it does not, or misses something it does.
-- **Wrong reading**: text, a table or a number of a PDF or XML file comes out wrong, or the tool stops with an error.
+- **Wrong reading, or an error**: text, a table or a number of a PDF or XML file comes out wrong, or a command stops.
 
 Two things help most: the DOI or PMC id of the paper, and the place in it (the section, the page or the table).
 
@@ -34,7 +34,7 @@ For more than a small correction, open an issue first, so that no work is lost. 
        python tests/run_all.py
 
 2. Make the change. [docs/architecture/](docs/architecture/README.md) says which module does what.
-3. Add a test, and a line under "Unreleased" in [CHANGELOG.md](CHANGELOG.md). If a page of `docs/` describes what you changed, change it too.
+3. Add a test (a change to an old one needs a line in [tests/CHANGED_TESTS.md](tests/CHANGED_TESTS.md)), and a line under "Unreleased" in [CHANGELOG.md](CHANGELOG.md). If a page of `docs/` describes what you changed, change it too.
 4. Open a pull request against `main`. GitHub runs the tests on Linux and Windows and in three browsers.
 
 Some rules hold for every change:
@@ -49,5 +49,6 @@ Some rules hold for every change:
 changed: [how to check a rule change](docs/architecture/development.md#check-a-rule-change-on-your-check-sets). For the definitions
 of the items (`annotation/items_transparency.yaml`) please open an issue first: the evaluation rests on them.
 
-**A profile for other items** can stay in a repository of your own: [write your own profile](docs/profiles.md). Tell us about it in
+**A profile for other items** can stay in a repository of your own: [write your own profile](docs/profiles.md), or [let an AI write the rules and check them by
+examples](docs/rules_with_ai.md). Tell us about it in
 an issue, if you like.

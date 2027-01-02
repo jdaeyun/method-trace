@@ -190,5 +190,21 @@ with tempfile.TemporaryDirectory() as tmp:
                        ("a list for a dimension's sections", "- `^({{hall}})`")):
         check(f"rule book: {name}", line in [x.strip() for x in book.splitlines()], book)
 
+check("a closing bracket that comes first in a class is a member of it",
+      [top_level(p) for p in ("[]a|b]", "[^]a|b]", "[]]|a", "[^]]|a", "[a]|b", "(a|[])|])|c")] == [[], [], [3], [4], [3], [9]],
+      [top_level(p) for p in ("[]a|b]", "[^]a|b]", "[]]|a", "[^]]|a", "[a]|b", "(a|[])|])|c")])
+for where, holder in (("negation_pattern", lambda p: p), ("unless", lambda p: p["dimensions"]["size"][0]),
+                      ("pattern", lambda p: p["values"][0]), ("agent_breaks", lambda p: p["scope_rules"]),
+                      ("object_lead", lambda p: p["tool_uses"][0])):
+    profile = {"dimensions": {"size": [{"name": "Hall", "pattern": "hall"}]}, "scope_rules": {},
+               "values": [{"name": "rows", "pattern": "rows"}], "tool_uses": [{"id": "x", "patterns": ["a"]}]}
+    holder(profile)[where] = []
+    try:
+        join_patterns(profile)
+        said = "not refused"
+    except ValueError as e:
+        said = str(e)
+    check(f"an empty list is refused, and not left out: {where}", where in said and "an empty list" in said, said)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

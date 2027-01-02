@@ -1,9 +1,11 @@
 # Items for the transparency profile (draft), for a comparison with rtransparency on a
 # blind sample: each indicator is about the paper's own study, and the
 # whole paper is read (back matter and front-matter notes included).
-# Fields as in docs/profiles.md and tests/profiles/items_ts.yaml. The word lists are in
-# config/profiles/transparency.yaml.
-version: "0.10.1.dev0"
+# Fields as in docs/profiles.md. The word lists are in
+# config/profiles/transparency.yaml. The examples are made up. They show the
+# definitions, and `methodtrace check transparency` tries them on the rules;
+# kinds of sentences that the rules get wrong are in docs/architecture/known-limits.md.
+version: "0.11.0.dev0"
 
 group_titles:
   disclosure: Disclosures
@@ -32,6 +34,19 @@ items:
   reported_if: The paper has a statement on competing or conflicting interests,
     whether interests are declared or denied ("none declared" counts).
   not_if: No such statement anywhere in the paper.
+  examples:
+    counted:
+    - The authors declare no competing interests.
+    - {text: None., section: Conflicts of interest}
+    - {text: "A.B. has received speaker fees from Example Pharma.", section: Competing interests}
+    - {text: The authors have no conflicts of interest to disclose., section: Acknowledgements}
+    - Both authors own shares in the company that makes the device; they report no other potential conflict of interest.
+    - {text: Nothing to declare., section: Declaration of interests}
+    not_counted:
+    - {text: The interest of the patients came first., part: discussion}
+    - {text: Conflicts between nurses and families were rare., part: results}
+    - {text: This study was funded by the Example Trust., section: Funding}
+    - {text: Competing risks were handled with the Fine and Gray model., part: methods}
   tool_output: dimension coi
   match:
     dimension: coi
@@ -44,6 +59,22 @@ items:
     themselves, as in "self-funded").
   not_if: '"No specific funding", "unfunded", only the open-access fee was paid
     ("Open access funding provided by ..."), or no statement.'
+  examples:
+    counted:
+    - This study was funded by the Example Trust (grant 1234).
+    - {text: "Example Research Council, grant number AB-123.", section: Funding}
+    - {text: This work was supported by a scholarship of the University of Example to A.B., section: Acknowledgements}
+    - {text: "The authors received no external funding, and the study was self-funded.", section: Funding}
+    - {text: This trial was sponsored by Example Pharma., part: methods}
+    - {text: "The Example Trust paid for the study. The funder had no role in its design.", section: Funding}
+    not_counted:
+    - {text: This research received no specific grant from any funding agency., section: Funding}
+    - {text: None., section: Funding}
+    - {text: Open access funding provided by the University of Example., section: Funding}
+    - {text: The authors confirm that this study was not self-funded., section: Funding}
+    - {text: Most of the included trials were funded by industry., part: results}
+    - {text: "We thank our colleagues, who supported us with their advice.", section: Acknowledgements}
+    - {text: Families received financial support from the city., part: results}
   tool_output: dimension funding
   match:
     dimension: funding
@@ -55,6 +86,20 @@ items:
     registry id, PROSPERO, OSF registration), or gives the registry id of the
     trial it analyses.
   not_if: Only citing a registered trial of others as background.
+  examples:
+    counted:
+    - The trial was registered at ClinicalTrials.gov (NCT01234567).
+    - The protocol of this review was registered in PROSPERO (CRD42020123456).
+    - {text: We preregistered the hypotheses and the analysis plan on the Open Science Framework., part: methods}
+    - {text: NCT01234567., section: Trial registration}
+    - {text: "The trial, which was registered via ClinicalTrials.gov, enrolled 50 adults.", part: methods}
+    not_counted:
+    - {text: The protocol of this review was not registered., part: methods}
+    - {text: Patients were registered at the clinic by a nurse., part: methods}
+    - {text: The images were registered to a standard brain., part: methods}
+    - {text: A trial of another group (NCT07654321) is still under way., part: discussion}
+    - {text: All participants were registered nurses., part: methods}
+    - {text: We searched ClinicalTrials.gov and PROSPERO for ongoing studies., part: methods}
   tool_output: dimension registration
   match:
     dimension: registration
@@ -70,6 +115,22 @@ items:
     named, "on reasonable request", "available from the authors", only after an
     approval or an application (with no deposit named), only the data of others
     (a public database, the cited studies), or no statement.'
+  examples:
+    counted:
+    - {text: The data of this study are available in Dryad at https://doi.org/10.5061/dryad.example., section: Data availability}
+    - {text: All data are included in this article and its supplementary files., section: Data availability}
+    - {text: The sequences were deposited in GenBank under accession number AB123456., part: methods}
+    - {text: The data will be deposited in Zenodo after publication., section: Data availability}
+    - {text: The dataset is available on GitHub (https://github.com/example/halls)., part: methods}
+    not_counted:
+    - {text: The data are available from the corresponding author on reasonable request., section: Data availability}
+    - {text: The data supporting the findings of this study are publicly available., section: Data availability}
+    - {text: The data will be made available after publication., section: Data availability}
+    - {text: The data are available after approval by the ethics board., section: Data availability}
+    - {text: The data cannot be shared because of the privacy of the participants., section: Data availability}
+    - {text: Not applicable., section: Data availability}
+    - {text: No new data were created in this study., section: Data availability}
+    - {text: We used publicly available data from the UK Biobank., part: methods}
   tool_output: dimension data_sharing
   match:
     dimension: data_sharing
@@ -80,6 +141,20 @@ items:
   reported_if: The authors' own analysis code is available (a repository or a
     supplement).
   not_if: '"On request", or only naming the software used.'
+  examples:
+    counted:
+    - {text: The analysis code is available at https://github.com/example/halls., section: Code availability}
+    - {text: All analysis code is provided in the supplementary material., section: Code availability}
+    - {text: All code used in this study has been deposited in Zenodo., section: Data availability}
+    - {text: Our Stata code can be found on the Open Science Framework (https://osf.io/ab12c)., part: methods}
+    - {text: "Data and code are available at https://osf.io/ab12c.", section: Data availability}
+    not_counted:
+    - {text: The code is available from the authors on request., section: Code availability}
+    - {text: The analyses were done in R 4.3 with the package lme4., part: methods}
+    - {text: Two researchers developed the codes and the code book., part: methods}
+    - {text: Diagnoses were identified with ICD-10 codes (Supplementary Table 1)., part: methods}
+    - {text: This paper does not report original code., section: Code availability}
+    - {text: Not applicable., section: Code availability}
   tool_output: dimension code_sharing
   match:
     dimension: code_sharing
@@ -91,6 +166,17 @@ items:
     guideline (CONSORT, PRISMA, STROBE, COREQ, ARRIVE, ...).
   not_if: A guideline only cited or discussed, or used to assess the reporting
     of other studies.
+  examples:
+    counted:
+    - {text: This review is reported according to the PRISMA statement., part: methods}
+    - {text: We followed the CONSORT guideline., part: methods}
+    - {text: The study was conducted and reported in line with the STROBE checklist., part: methods}
+    - {text: Figure 1 shows the PRISMA flow diagram., part: results}
+    - {text: The COREQ checklist is given in Supplementary File 1., part: methods}
+    not_counted:
+    - {text: Journals should ask authors to follow CONSORT., part: discussion}
+    - {text: The review was done with the methods of the Cochrane Handbook., part: methods}
+    - {text: The nurses agreed on a care pathway before the study., part: methods}
   tool_output: dimension reporting_guideline
   match:
     dimension: reporting_guideline

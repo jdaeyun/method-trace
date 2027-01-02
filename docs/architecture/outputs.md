@@ -7,8 +7,8 @@ rates, corrections and intervals, with their assumptions, are in
 
 The CSV files hold the text of papers as written. A spreadsheet may
 read a cell that starts with "=", "+", "-" or "@" as a formula: import
-them as text, or open them only from papers you trust. The workbooks
-the corpus scripts write store such text as text, not as a formula.
+them as text, or open them only from papers you trust. The workbook
+of `annotation/make_workbook.py` stores such text as text, not as a formula.
 
 ## Title, DOI, year and journal; papers that are there twice
 - papers.csv of batch and of parse ends with title, doi, year and journal (`about.ABOUT`) and
@@ -224,7 +224,7 @@ the corpus scripts write store such text as text, not as a formula.
 - `methodtrace parse`: papers -> JSON or Markdown, for other programs. The
   fields and the use with an LLM: [docs/parsed_papers.md](../parsed_papers.md).
   It reads with `run.read_paper` and without a profile, which is the reading
-  of `batch` with every bundled profile (none sets `pdf_reading`), and takes
+  of `batch` with the bundled profile (it does not set `pdf_reading`), and takes
   `find_papers`, `paper_ids`, `in_parallel`, `quality` and `reading_error`
   from batch.py. No record is judged or changed: a section
   starts at a heading record, or where part or section changes without one

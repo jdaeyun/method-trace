@@ -71,8 +71,9 @@ jobs:
           for kind in whl tar.gz; do
             python -m venv "/tmp/try-$kind"
             "/tmp/try-$kind/bin/pip" install dist/*."$kind"
-            "/tmp/try-$kind/bin/methodtrace" --version
-            "/tmp/try-$kind/bin/methodtrace" profiles
+            NO_WORKBOOK=1 bash tests/installed_command.sh "/tmp/try-$kind/bin/methodtrace"
+            "/tmp/try-$kind/bin/pip" install openpyxl
+            bash tests/installed_command.sh "/tmp/try-$kind/bin/methodtrace"
           done
       - uses: actions/upload-artifact@v4
         with:

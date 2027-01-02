@@ -63,6 +63,19 @@ def resolve_profile(name):
     raise MethodTraceError(f"Profile not found: {name}. Give a YAML file or one of: "
                            f"{', '.join(bundled_profiles()) or 'none'}.")
 
+def read_items(path):
+    """The items of an items file. MethodTraceError if it has none, or is not
+    YAML."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            items = (yaml.safe_load(f) or {}).get("items")
+    except (yaml.YAMLError, UnicodeDecodeError, AttributeError) as e:
+        raise MethodTraceError(f"{path}: not a readable items file: {e}") from None
+    if not isinstance(items, list) or not all(isinstance(i, dict) and i.get("id") for i in items):
+        raise MethodTraceError(f"{path}: an items file needs `items`, a list of items with an id each")
+    return items
+
+
 def choose_items(given, profile, profile_name="the profile", folder=None):
     """The items file for a run: the one given (a path or a bundled name,
     e.g. "items_transparency"), else the one the profile names (key `items`; looked
@@ -71,13 +84,13 @@ def choose_items(given, profile, profile_name="the profile", folder=None):
     or when an active item's match is not in the profile, so that a
     profile is not run with another method's items by mistake."""
     name = given or profile.get("items")
-    beside = Path(folder) / str(name) if folder and name and not given else None
-    path = beside if beside and beside.is_file() else resolve_items(name) if name else DEFAULT_ITEMS
+    # beside the profile: "my_items.yaml", or "my_items" alone as for a bundled name
+    beside = [Path(folder) / f"{name}{ending}" for ending in ("", ".yaml", ".yml")] if folder and name and not given else []
+    path = next((p for p in beside if p.is_file()), None) or (resolve_items(name) if name else DEFAULT_ITEMS)
     if path is None or not Path(path).is_file():
         raise MethodTraceError(f"Items file not found: {name or path}. Give a YAML file or "
                                f"one of: {', '.join(bundled_items()) or 'none'}.")
-    with open(path, encoding="utf-8") as f:
-        items = (yaml.safe_load(f) or {}).get("items") or []
+    items = read_items(path)
     active = [i for i in items if i.get("status") == "active"]
     problems = match_problems(profile, active)
     if problems:

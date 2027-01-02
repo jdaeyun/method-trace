@@ -42,7 +42,7 @@ the corpus scripts write store such text as text, not as a formula.
   (paper x item, 1/0; ITEM_strict for tool items; empty if the paper
   could not be read). The items and their `match` come from
   the items file: `--items` (a YAML file or a bundled name, e.g.
-  items_tte), else the one the profile names (key `items`), else
+  items_transparency), else the one the profile names (key `items`), else
   annotation/items_transparency.yaml, the default profile's (`run.choose_items`). An items file whose active
   matches name dimensions, items or uses the profile does not have is
   refused (`judge.match_problems`), so a profile is not run with another
@@ -68,8 +68,7 @@ the corpus scripts write store such text as text, not as a formula.
   has no parts) and supplement_evidence; supplement_hits/PAPER_ID.csv;
   papers.csv supplement_files / supplement_sentences /
   supplement_not_read. found and paper_item_table.csv are not changed,
-  except for items with `supplements: true` (judge.counts_supplements;
-  PRISMA and ENTREQ, the CERQual levels and tables): their supplement hits
+  except for items with `supplements: true` (judge.counts_supplements): their supplement hits
   with supplement_cue "yes" (judge.supplement_rows) count as found and
   are in the evidence. supplements.mark_cues sets supplement_cue from
   the profile entry's `supplement_pattern` (of each entry with the
@@ -112,7 +111,7 @@ the corpus scripts write store such text as text, not as a formula.
   "tables not rebuilt" is a reason only when the profile reads table
   cells (`table_text: cells`) or values are asked for, because on the
   check sets 23 of 194 PDFs have such tables (mostly "continued"
-  parts) that do not matter to the thematic-synthesis profile. On the
+  parts) that do not matter to a profile that reads only the text. On the
   194 check-set PDFs no PDF has a note (largest odd share 0.9%,
   unmapped 0.3%, picture pages 4%, fewest characters a page 2139);
   the limits (2%, 2%, half the pages, 300 a page) were set above that
@@ -462,7 +461,7 @@ files. Formulas, reasons and simulations:
 
 - `src/rulebook.py` (`methodtrace rulebook`): profile + its items file
   (chosen as in batch) ->
-  a Markdown rule book for people (docs/rulebook_ts.md for the thematic synthesis
+  a Markdown rule book for people (docs/rulebook_transparency.md for the bundled
   profile). Per item: label, reported_if / not_if, and what the tool
   counts (patterns split into top-level alternatives, unless / near /
   reference_pattern / unless_list, negation), with the comments of the
@@ -478,12 +477,9 @@ files. Formulas, reasons and simulations:
   are in their own section, never there). Group
   headings come from the items file's `group_titles`, else from
   GROUP_TITLES. A single phrase written as a string is shown whole.
-  tests/test_rulebook.py fails if a rule book in docs/ is not up to
-  date: after changing a profile or its items file, run
-  `python src/rulebook.py thematic_synthesis --out docs/rulebook_ts.md` (and
-  `python src/rulebook.py target_trial_emulation --out docs/rulebook_tte.md`,
-  `python src/rulebook.py transparency --out docs/rulebook_transparency.md`,
-  `python src/rulebook.py cerqual --out docs/rulebook_cerqual.md`). A
+  tests/test_rulebook.py fails if the rule book in docs/ is not up to
+  date: after changing the profile or its items file, run
+  `python src/rulebook.py transparency --out docs/rulebook_transparency.md`. A
   profile with no negation (`negation_pattern: '(?!)'`) says so for
   each entry.
 - export_json, make_map, compare, make_workbook and upgrade_workbook
@@ -493,8 +489,7 @@ files. Formulas, reasons and simulations:
   (`paths.items_for_output`; a given file other than the recorded one
   gets a warning); without a record, and always for make_workbook (but `--from-batch`) and
   upgrade_workbook, the default is items_transparency.yaml (the default
-  profile): give `--items items_ts`, `--items items_tte` or
-  `--items items_cerqual` for the other profiles.
+  profile): give `--items FILE` for another profile.
 
 ## Reference-standard workbook
 

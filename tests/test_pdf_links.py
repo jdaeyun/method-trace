@@ -86,7 +86,7 @@ NUMBERED += ["3. Tong A, Sainsbury P, Craig J. Consolidated criteria for reporti
              "qualitative research. Int J Qual Health Care 2007;19:349-57."]
 NUMBERED += [f"{k}. Roe R{k}. Another study number {k}. Med J 2018;{k}:3-4." for k in (4, 5, 6)]
 
-profile = load_profile(ROOT / "config/profiles/thematic_synthesis.yaml")
+profile = load_profile(ROOT / "tests/profiles/thematic_synthesis.yaml")
 on = dict(profile, pdf_reading={"link_citations": True})
 
 

@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("no page numbers", all(x["page"] == "" for x in items))
 
     # The whole run: only hits in the methods (and unknown) parts are kept
-    profile = ROOT / "config/profiles/thematic_synthesis.yaml"
+    profile = ROOT / "tests/profiles/thematic_synthesis.yaml"
     _, rows = run(profile, path)
     tools = sorted((r["item"], r["use"], r["use_basis"]) for r in rows if r["dimension"] == "tools")
     check("tool hits from methods only", tools == [
@@ -192,7 +192,7 @@ with tempfile.TemporaryDirectory() as tmp:
     refs = [x["sentence"] for x in extract_sentences_xml(path) if x["part"] == "references"]
     check("XML references get their number", "3. Thomas J, Harden A. Methods for the thematic "
           "synthesis of qualitative research in systematic reviews. 2008." in refs, refs)
-    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    _, rows = run(ROOT / "tests/profiles/thematic_synthesis.yaml", path)
     cites = [(r["sentence"], r["rule"]) for r in rows if r["dimension"] == "citations"]
     check("XML: citation by number found in Methods",
           cites == [("We used thematic synthesis [3].", "numbered_reference:3")], cites)
@@ -229,7 +229,7 @@ with tempfile.TemporaryDirectory() as tmp:
     refs = [x["sentence"] for x in items if x["part"] == "references" and not x["is_heading"]]
     check("references without id numbered by position",
           [r[:3] for r in refs] == ["1. ", "2. ", "3. ", "4. ", "5. "], refs)
-    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    _, rows = run(ROOT / "tests/profiles/thematic_synthesis.yaml", path)
     cites = [(r["sentence"], r["rule"], r["stage"] != "", r["negation_suspected"])
              for r in rows if r["dimension"] == "citations"]
     check("superscript after a space found as [3]",
@@ -269,7 +269,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("back-matter subsection does not end the Methods",
           parts.get("Coding was done in software (e.g. NVivo).") == "methods"
           and parts.get("A checklist.") == "back_matter", parts)
-    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    _, rows = run(ROOT / "tests/profiles/thematic_synthesis.yaml", path)
     cites = [r["sentence"] for r in rows if r["dimension"] == "citations"]
     check("Thomas & Harden found inside a range [1–5]",
           cites == ["We used thematic synthesis [1–5]."], cites)
@@ -310,7 +310,7 @@ AUTHOR_YEAR = """<article><front><article-meta><title-group><article-title>T</ar
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "author_year.xml"
     path.write_text(AUTHOR_YEAR, encoding="utf-8")
-    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    _, rows = run(ROOT / "tests/profiles/thematic_synthesis.yaml", path)
     th = [(r["sentence"], r["rule"]) for r in rows if r["item"] == "Thomas & Harden"]
     check("author-year citation found by xref id",
           th == [("We followed the approach of the EPPI team (2008).", "xml_reference:b1")], th)
@@ -327,7 +327,7 @@ YEAR_ONLY = AUTHOR_YEAR.replace(
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "year_only.xml"
     path.write_text(YEAR_ONLY, encoding="utf-8")
-    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    _, rows = run(ROOT / "tests/profiles/thematic_synthesis.yaml", path)
     th = sorted((r["sentence"], r["negation_suspected"]) for r in rows if r["item"] == "Thomas & Harden")
     check("year-only xref: the citing sentences, not the search date",
           th == [("Two authors coded (2008).", False), ("We followed the EPPI team (2008).", False)], th)
@@ -341,7 +341,7 @@ CONTRIB = """<article><front><article-meta><title-group><article-title>T</articl
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "contrib.xml"
     path.write_text(CONTRIB, encoding="utf-8")
-    _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+    _, rows = run(ROOT / "tests/profiles/thematic_synthesis.yaml", path)
     got = sorted((r["dimension"], r["item"], r["use"]) for r in rows)
     check("contributions: checking hit kept, tool hit and acknowledgements left out",
           got == [("checking", "Independent", "selection")], got)
@@ -364,7 +364,7 @@ for name, back, front in [
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "contrib2.xml"
         path.write_text(doc, encoding="utf-8")
-        _, rows = run(ROOT / "config/profiles/thematic_synthesis.yaml", path)
+        _, rows = run(ROOT / "tests/profiles/thematic_synthesis.yaml", path)
         got = sorted((r["item"], r["use"]) for r in rows if r["dimension"] == "checking")
         check(f"contributions read: {name}", got == [("Independent", "selection")], got)
 

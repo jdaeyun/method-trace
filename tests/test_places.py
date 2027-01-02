@@ -170,7 +170,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # a row of a supplement has a page of the supplement, not of the paper
     make_layout_pdf(tmp / "three.pdf", [[("text", 72, 700, 14, "Methods"),
                                          text(72, 680, "S1 Table. PRISMA 2020 checklist of the review.")]])
-    code, out = run(cli, "batch", "thematic_synthesis", "three.pdf", "--out", "out3", cwd=tmp)
+    code, out = run(cli, "batch", ROOT / "tests/profiles/thematic_synthesis.yaml", "three.pdf", "--out", "out3", cwd=tmp)
     with open(tmp / "out3" / "hits" / "three.csv", encoding="utf-8-sig", newline="") as f:
         rows = [dict(r, file="s1.pdf", supplement_cue="yes", part="supplement") for r in csv.DictReader(f)]
     (tmp / "out3" / "supplement_hits").mkdir()
@@ -187,7 +187,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (tmp / "mixed").mkdir()
     (tmp / "mixed" / "broken.pdf").write_bytes(b"%PDF-1.4 not really")
     (tmp / "three.pdf").rename(tmp / "mixed" / "three.pdf")
-    code, out = run(cli, "batch", "thematic_synthesis", "mixed", "--out", "out4", cwd=tmp)
+    code, out = run(cli, "batch", ROOT / "tests/profiles/thematic_synthesis.yaml", "mixed", "--out", "out4", cwd=tmp)
     code, out = run(cli, "export", "out4", "--out", "m.json", cwd=tmp)
     mixed = {p["id"]: p for p in json.loads((tmp / "m.json").read_text(encoding="utf-8"))["papers"]} if code == 0 else {}
     check("export: a PDF that batch could not read does not stop the others", code == 0 and mixed["broken"]["error"] != ""

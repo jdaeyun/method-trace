@@ -5,14 +5,14 @@
 
 # a profile YAML or a bundled name; default: transparency (the bundled one).
 # compare uses the items file the profile names.
-profile: thematic_synthesis
+profile: transparency
 
 sets:
   # annotated sets: papers + the filled reference-standard workbook
   round2:
     input: check_sets/r2                 # folder of .xml / .nxml / .pdf files
     workbook: eval_round2/reference_standard_round2.xlsx
-    supplements: supplements             # optional: one folder per paper id
+    supplements: supplements             # optional, for items with `supplements: true`: one folder per paper id
   round2_pdf:
     input: check_sets/r2_pdf
     workbook: eval_round2/reference_standard_round2.xlsx

@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from matcher import keep_parts, load_profile, search  # noqa: E402
 from supplements import mark_cues  # noqa: E402
 
-profile = load_profile(ROOT / "config/profiles/cerqual.yaml")
+profile = load_profile(ROOT / "tests/profiles/cerqual.yaml")
 
 CERQ = {("naming", "CERQual named")}
 FULL = CERQ | {("naming", "GRADE-CERQual named")}

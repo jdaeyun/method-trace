@@ -146,7 +146,7 @@ decisions behind these rules are in [scope.md](scope.md).
   changed. `scope_rules.bracket_isolates_negation: false` lets the
   clause around the brackets reach in, for profiles that name a measure
   in brackets after a negated sentence ("Heterogeneity was not assessed
-  (I2)"). The thematic synthesis profile keeps true: false wrongly
+  (I2)"). The thematic synthesis profile (tests/profiles/) keeps true: false wrongly
   negated 8 citation rows on the check sets (3 cells). Per dimension:
   `scope_rules.bracket_isolates_negation_dimensions: {dimension: bool}`
   overrides it for those dimensions ("stages" for stage items);
@@ -197,7 +197,7 @@ any fn-group, text in paragraphs or not) as back_matter section "Author
 contributions", and a `<notes>` / `<app>` with its own title as a
 section of that title. Other checking / q items stay draft.
 check_analysis_checked and q_reflexivity have `person_decides: true` in
-items_ts.yaml: whatever their accuracy, a person decides them (named in
+tests/profiles/items_ts.yaml: whatever their accuracy, a person decides them (named in
 the notes of make_map, marked in item_accuracy.csv and the viewer).
 
 ## Citations

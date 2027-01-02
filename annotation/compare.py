@@ -552,7 +552,7 @@ def main(argv=None):
     ap.add_argument("workbook", help="the filled workbook (.xlsx), or the CSV of methodtrace annotate")
     ap.add_argument("hits", nargs="*", help="the hits files of the batch run; none when only numbers are compared (--values)")
     ap.add_argument("--items",
-                    help="items file: a YAML file or a bundled name, e.g. items_ts "
+                    help="items file: a YAML file or a bundled name, e.g. items_transparency "
                          "(default: the one the batch recorded in --papers, else "
                          "items_transparency)")
     ap.add_argument("--out", help="write the disagreements (FP and FN) to this CSV")

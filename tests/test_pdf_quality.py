@@ -13,7 +13,7 @@ from make_pdf import _write, make_layout_pdf, make_pdf  # noqa: E402
 from pdf_quality import (READING_COLUMNS, _lost_signs, _odd, reading_notes, reading_row,  # noqa: E402
                          table_quality, text_quality)
 
-PROFILE = ROOT / "config/profiles/thematic_synthesis.yaml"
+PROFILE = ROOT / "tests/profiles/thematic_synthesis.yaml"
 checks = []
 
 

@@ -14,7 +14,7 @@ def citation_rows(sentences, parts, profile, **kw):
     return paper_citation_rows(Paper(sentences, parts=parts), profile, **kw)
 from matcher import load_profile, rx  # noqa: E402
 
-profile = load_profile(ROOT / "config/profiles/thematic_synthesis.yaml")
+profile = load_profile(ROOT / "tests/profiles/thematic_synthesis.yaml")
 checks = []
 
 

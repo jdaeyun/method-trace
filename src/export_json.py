@@ -329,7 +329,7 @@ def main(argv=None):
                         help="also (or instead) write the viewer with the data inside, as one HTML file")
     parser.add_argument("--items",
                         help="items file of the batch run: a YAML file or a bundled name "
-                             "(e.g. items_ts; default: the one the batch recorded in "
+                             "(e.g. items_transparency; default: the one the batch recorded in "
                              "papers.csv, else items_transparency)")
     parser.add_argument("--pdfs", type=Path, metavar="FOLDER",
                         help="where the PDFs are now, if they are not where the batch read them (subfolders too)")

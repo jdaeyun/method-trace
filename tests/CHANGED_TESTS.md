@@ -24,9 +24,145 @@ A reason says one of these, and what it rests on:
   `annotation/items_transparency.yaml`; the check now asks for exactly this one.
 - `test_examples.py: check`: same meaning: the four papers for thematic synthesis, their reference values and `fill_workbook.py` were moved from `examples/` to
   `tests/ts_example/`; every step and every expected value is as before. The new examples have `test_worked_example.py`.
-- `test_export.py: batch on the examples`: same meaning: the same papers at their new place.
+- `test_export.py: batch on the examples`: same meaning: the same papers and the same profile, both at their new place.
 - `test_transparency_profile.py: how the cases are judged`: same meaning: the sentences of two new lists (words that are, or are not, a place for the
   data) are counted in the total too. The cases are judged as before.
+- `compare.py: main`: same meaning: only the example in the help text of `--items` is another.
+- `run_sets.py: items_of`: behaviour: the items file a profile names is looked for beside the profile first (docs/profiles.md).
+- `test_annotate.py: tool items ask for the tool and the basis`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_annotate.py: another items file is refused`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_annotation.py: item ids are unique`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_annotation.py: TTE workbook: scope names the protocol table`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_annotation.py: upgrade copies filled rows`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_annotation.py: renamed item: not dropped, not new`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_annotation.py: renamed from two old ids: the filled one moves`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_annotation.py: items file without a version: a workbook can be made and upgraded`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_annotation.py: retired item in the old workbook kept, other retired items not`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_annotation.py: workbook: unknown items name lists the bundled ones`: behaviour: `items_transparency` is the only bundled items file now (CHANGELOG.md).
+- `test_batch.py: check`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_batch.py: batch summary: the Methods-only warning only for a Methods-only profile`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_cerqual_profile.py: how the cases are judged`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_citations.py: check`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_cli.py: bundled profiles listed`: behaviour: the list is exactly `transparency` (CHANGELOG.md); stricter.
+- `test_cli.py: bundled profile found by name in package mode`: behaviour: asked with `transparency`, the only bundled profile (CHANGELOG.md).
+- `test_cli.py: f'no Methods part, profile {_name}'`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_consistency.py: config/profiles/thematic_synthesis.yaml`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_consistency.py: config/profiles/target_trial_emulation.yaml`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_consistency.py: config/profiles/cerqual.yaml`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_corpus.py: hint: not in title/abstract`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: part`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: hint: one Methods sentence`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: hint: references not counted`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: hint: first sentence shown`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: hint without full text`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: full text page with marks`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: pmcid`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: methods text with heading`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: sentences naming the method, with their part`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: Methods sentences with a material hint`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: link to the page, or a note when there is no XML`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: PMC link for every paper`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: columns for the full-text decisions`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: material hint column after ts_sentences`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: light check: two questions only`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: light check: computed main_analysis`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: light check: dropdowns only for its own columns`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: light check: its own guide`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: full workbook kept`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: f'material hint: {text}'`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: reason list fits in a dropdown`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: too long a dropdown list stops`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: a long list goes to a hidden Lists sheet`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: a second long list gets the next column`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: inclusion basis values`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: new reasons in the criteria`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: split: first ranks are tuning`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: from_split: one set, without papers excluded later`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: split saved by Excel (BOM) read`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: _ids`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: split workbook: thematic synthesis items by default, --items for another`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: auto: protocol title`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: auto: protocol adherence is not a protocol`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: auto: scoping review title`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: auto: no thematic synthesis anywhere`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: auto: named only in the abstract keeps the paper`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: auto: unread full text is not excluded`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: auto: short text is not excluded`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: auto: a reference title does not count`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: empty screening workbook`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: empty full-text screening workbook`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: full-text screening: a broken XML file is a paper without full text`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: full-text screening: ids in capitals, as the files are named`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: screening: full text by the PMC id only`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: full-text screening: an id that would leave the folder is refused`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_corpus.py: refused`: behaviour: the script was taken out with the profile it was for (CHANGELOG.md).
+- `test_evaluation.py: sets file read relative to its folder`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_evaluation.py: profile: transparency when the sets file names none`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_evaluation.py: profile: a bundled name or a file next to the sets file`: behaviour: asked with `transparency`, the only bundled profile (CHANGELOG.md).
+- `test_evaluation.py: sets file: supplements folder read relative to its folder`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_examples.py: batch on the examples`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_examples.py: workbook made`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_examples.py: map ran`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_examples.py: export wrote the viewer page`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_export.py: export without --out or --html refused`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_export.py: export of a folder without papers.csv refused`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_export.py: export writes JSON and HTML (making a new folder)`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_export.py: papers.csv records the items file by its bundled name`: behaviour: asked with the bundled profile on the examples. That a file which is not bundled is recorded by its path is a check of its own.
+- `test_export.py: export with another items file than the recorded one warns`: behaviour: the recorded file is not bundled any more, so the warning names its path.
+- `test_export.py: items_label: a bundled file by name, another file by its path`: behaviour: asked with `items_transparency`, the only bundled items file (CHANGELOG.md).
+- `test_export.py: values.csv rows go to their paper`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_map.py: items file: check_analysis_checked and q_reflexivity are person_decides`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_map.py: a wrong --items name: a clear error`: behaviour: `items_transparency` is the only bundled items file now (CHANGELOG.md).
+- `test_matcher.py: how the cases are judged`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_numbers.py: no paper_values.csv without per_paper`: same meaning: the same profile or items file, now in `tests/profiles/`. Its items file is copied beside the changed profile.
+- `test_pdf.py: running header removed`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_pdf.py: numbered list in Methods stays Methods`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_pdf.py: f'contributions section: {title}'`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_pdf.py: table caption and rows leave the Methods`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_pdf_links.py: coreq_rows`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_pdf_quality.py: check`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_phrases.py: check`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_phrases.py: f'phrase --profile {name}: the hits and negations of the search'`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_places.py: evidence of a supplement has no place in the paper`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_places.py: export: a PDF that batch could not read does not stop the others`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_profile_options.py: the bundled profile passes`: same meaning: renamed `the thematic synthesis profile passes`; the same profile, now in `tests/profiles/`.
+- `test_profile_options.py: load_profile refuses it with the file and the key named`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_rulebook.py: check`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_rulebook.py: docs/rulebook_ts.md is up to date (python src/rulebook.py thematic_synthesis --out docs/rulebook_ts.md)`: behaviour: the profile is not part of the package any more, and its rule book in docs/ was taken out (CHANGELOG.md).
+- `test_rulebook.py: TTE: every active item finds its rules`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_rulebook.py: docs/rulebook_tte.md is up to date`: behaviour: the profile is not part of the package any more, and its rule book in docs/ was taken out (CHANGELOG.md).
+- `test_rulebook.py: cerqual: every active item finds its rules`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_rulebook.py: docs/rulebook_cerqual.md is up to date`: behaviour: the profile is not part of the package any more, and its rule book in docs/ was taken out (CHANGELOG.md).
+- `test_rulebook.py: methodtrace rulebook writes the same rule book`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_rulebook.py: TTE rule book without --items uses items_tte.yaml`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_rulebook.py: TTE profile with the thematic synthesis items is refused`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_supplements.py: check`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_supplements.py: export judges as the batch: PRISMA found from the supplement`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_tables.py: batch --tables writes one row per cell`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_tables.py: without --tables no tables.csv`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_tables.py: run with table_text cells matches in the cell unit`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_tables.py: a profile with another table_text is refused`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_tables.py: hits name the unlabelled table; the section stays the section`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_tables.py: tables.csv has the group of a row`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_tte_pipeline.py: check`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_tte_pipeline.py: batch: the TTE items, without --items`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_tte_pipeline.py: f'batch: the thematic synthesis items are refused ({given!s:.30})'`: same meaning: renamed; the items of thematic synthesis by path, and the bundled ones by name.
+- `test_tte_pipeline.py: batch: --items by bundled name`: behaviour: asked with `transparency` and its items, the only bundled ones (CHANGELOG.md).
+- `test_tte_pipeline.py: batch: an unknown items name is refused with the bundled names`: behaviour: `items_transparency` is the only bundled items file now (CHANGELOG.md).
+- `test_tte_pipeline.py: resolve_items: a bundled name with or without .yaml`: behaviour: asked with `items_transparency`, the only bundled items file (CHANGELOG.md).
+- `test_tte_profile.py: how the cases are judged`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_values.py: run on XML with phrases: the Results sentence (with its interval after ';') and the table cell, not the Methods`: same meaning: the same profile or items file, now in `tests/profiles/`. Its items file is copied beside the changed profile.
+- `test_values.py: no values.csv without values in the profile`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_values.py: the rule book lists the values`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_values.py: a value entry without a pattern is refused`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_xml.py: tool hits from methods only`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_xml.py: XML: citation by number found in Methods`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_xml.py: superscript after a space found as [3]`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_xml.py: Thomas & Harden found inside a range [1–5]`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_xml.py: author-year citation found by xref id`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_xml.py: year-only xref: the citing sentences, not the search date`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_xml.py: contributions: checking hit kept, tool hit and acknowledgements left out`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_xml.py: f'contributions read: {name}'`: same meaning: the same profile or items file, now in `tests/profiles/`.
 
 ## 0.10.0
 

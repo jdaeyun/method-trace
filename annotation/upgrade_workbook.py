@@ -215,7 +215,7 @@ def main(argv=None):
     ap.add_argument("new", help="the new file to write (another one of the same kind)")
     ap.add_argument("--drop", action="store_true",
                     help="drop filled rows of items that are no longer in the items file")
-    ap.add_argument("--items", help="items file: a YAML file or a bundled name, e.g. items_ts "
+    ap.add_argument("--items", help="items file: a YAML file or a bundled name, e.g. items_transparency "
                                     "(default: items_transparency; for a CSV, the one it was started with)")
     args = ap.parse_args(argv)
     try:

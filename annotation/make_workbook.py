@@ -65,8 +65,8 @@ PAPER_SUFFIXES = (".pdf", ".xml", ".nxml")
 
 
 def items_file(name):
-    """An items file: the path given, or a bundled one by name ("items_tte"
-    or "items_tte.yaml"; paths.resolve_items). Stops with the bundled
+    """An items file: the path given, or a bundled one by name ("items_transparency"
+    or "items_transparency.yaml"; paths.resolve_items). Stops with the bundled
     names when there is neither."""
     path = resolve_items(name)
     if path is None:
@@ -319,7 +319,7 @@ def main(argv=None):
                     help="paper ids or file names (.pdf, .xml, .nxml; the id is the name "
                          "without the ending); or --from-batch and --sample")
     ap.add_argument("--items",
-                    help="items file: a YAML file or a bundled name, e.g. items_ts "
+                    help="items file: a YAML file or a bundled name, e.g. items_transparency "
                          "(default: items_transparency; with --from-batch the one the batch "
                          "used)")
     sampling_options(ap)

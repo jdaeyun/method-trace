@@ -21,9 +21,7 @@ an aid for code review.
 > `map --reference`, which corrects the tool's error.
 > The transparency profile (the default) was tuned on open access papers
 > of 2023 from PubMed Central (mostly biomedical and life sciences); a
-> blind sample of 2025 papers is being labelled. The profiles for
-> qualitative evidence syntheses and for target trial emulation are
-> drafts and on hold. Changes: [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
+> blind sample of 2025 papers is being labelled. Changes: [CHANGELOG.md](https://github.com/jdaeyun/method-trace/blob/main/CHANGELOG.md).
 
 ## What it does
 
@@ -158,15 +156,12 @@ look, [examples/](https://github.com/jdaeyun/method-trace/blob/main/examples/REA
 
 ## Profiles
 
-A profile holds the rules for a set of items. `methodtrace profiles` lists the
-bundled ones; your own is a YAML file.
+A profile holds the rules for a set of items. One comes with the tool:
+`transparency`, for statements on competing interests, funding, registration, data, code and
+reporting guidelines. Its [rule book](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md)
+has the definition of each item and the words it looks for. It is a draft until the blind sample is judged.
 
-| Profile | For | Status | Rule book |
-|---|---|---|---|
-| `transparency` | statements on competing interests, funding, registration, data, code and reporting guidelines | the default; draft, blind sample being labelled | [rulebook_transparency.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_transparency.md) |
-| `thematic_synthesis` | the methods of qualitative evidence syntheses that use thematic synthesis | on hold; not evaluated on new papers | [rulebook_ts.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_ts.md) |
-| `cerqual` | how GRADE-CERQual assessments are reported | draft, on hold; not evaluated | [rulebook_cerqual.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_cerqual.md) |
-| `target_trial_emulation` | the protocol of studies that emulate a target trial | draft, on hold; not evaluated | [rulebook_tte.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rulebook_tte.md) |
+For other items, write [your own profile](https://github.com/jdaeyun/method-trace/blob/main/docs/profiles.md): a YAML file with the words to look for.
 
 ## Documentation
 

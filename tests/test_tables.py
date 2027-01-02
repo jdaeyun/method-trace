@@ -259,14 +259,14 @@ with tempfile.TemporaryDirectory() as tmp:
     # 7. tables.csv from the batch
     from batch import batch  # noqa: E402
     out = Path(tmp) / "out"
-    batch("thematic_synthesis", [path], out, log=None, tables_too=True)
+    batch(ROOT / "tests/profiles/thematic_synthesis.yaml", [path], out, log=None, tables_too=True)
     with open(out / "tables.csv", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
     check("batch --tables writes one row per cell",
           len(rows) == len(cells) and rows[0]["paper_id"] == "made_up"
           and {"header", "row_label", "text", "file_sha256"} <= set(rows[0]), rows[:1])
     out2 = Path(tmp) / "out2"
-    batch("thematic_synthesis", [path], out2, log=None)
+    batch(ROOT / "tests/profiles/thematic_synthesis.yaml", [path], out2, log=None)
     check("without --tables no tables.csv", not (out2 / "tables.csv").exists())
 
     # 8. A PDF table, read from positions
@@ -333,7 +333,7 @@ with tempfile.TemporaryDirectory() as tmp:
           "Pain | Pooled estimate / I2: 25%" in texts and "Mood | Pooled estimate / OR: 0.9" in texts
           and "Pain | 1.4 | 30%" not in texts and "Pooled estimates." in texts, texts)
 
-    profile = load_profile(resolve_profile("thematic_synthesis"))
+    profile = load_profile(ROOT / "tests/profiles/thematic_synthesis.yaml")
     tool_xml = XML.replace("<th>OR</th>", "<th>Software</th>").replace("<td>1.2</td>", "<td>NVivo</td>")
     path.write_text(tool_xml, encoding="utf-8")
     _, rows_before = run(profile, path, all_parts=True)
@@ -357,7 +357,7 @@ with tempfile.TemporaryDirectory() as tmp:
           where and all(w == ("", "", "") for w in where), where)
 
     bad = Path(tmp) / "bad.yaml"
-    bad.write_text(Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")
+    bad.write_text((ROOT / "tests/profiles/thematic_synthesis.yaml").read_text(encoding="utf-8")
                    + "\ntable_text: words\n", encoding="utf-8")
     try:
         load_profile(bad)
@@ -389,7 +389,7 @@ with tempfile.TemporaryDirectory() as tmp:
           [t["table"] for t in found] == ["Table (no label: Search strategy)",
                                           "Table (no label 2: Search strategy)", "Table 1"],
           [t["table"] for t in found])
-    _, unl_rows = run(load_profile(resolve_profile("thematic_synthesis")), path, all_parts=True)
+    _, unl_rows = run(load_profile(ROOT / "tests/profiles/thematic_synthesis.yaml"), path, all_parts=True)
     where = [(r["table"], r["row"], r["section"]) for r in unl_rows if r["item"] == "NVivo"]
     check("hits name the unlabelled table; the section stays the section",
           where == [("Table (no label 2: Search strategy)", 1, "Search strategy")], where)
@@ -4656,7 +4656,7 @@ _XML_IN = XML.replace("<td>1.2</td><td>25%</td></tr>", '<td>1.2</td><td>25%</td>
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "made_up.xml"
     path.write_text(_XML_IN, encoding="utf-8")
-    batch("thematic_synthesis", [path], Path(tmp) / "out", log=None, tables_too=True)
+    batch(ROOT / "tests/profiles/thematic_synthesis.yaml", [path], Path(tmp) / "out", log=None, tables_too=True)
     with open(Path(tmp) / "out" / "tables.csv", encoding="utf-8-sig") as f:
         _got = {r["text"]: (r["row_group"], r["row_label"]) for r in csv.DictReader(f)}
     _want = {"25%": ("", "Pain"), "20%": ("Pain", "Night"), "12%": ("", "Mood")}

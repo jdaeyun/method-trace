@@ -19,6 +19,7 @@ from pdf_vs_xml import compare_pair, main as pair_main  # noqa: E402
 from run_sets import load_sets, main as run_main  # noqa: E402
 from structure_vs_xml import compare as structure_compare  # noqa: E402
 
+TS = (ROOT / "tests" / "profiles" / "thematic_synthesis.yaml").as_posix()
 checks = []
 
 
@@ -49,7 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                                    encoding="utf-8")
     book = tmp / "book.xlsx"
     make_workbook(book, ["paper_a", "paper_b"],
-                  items_path=ROOT / "annotation" / "items_ts.yaml")
+                  items_path=ROOT / "tests" / "profiles" / "items_ts.yaml")
     wb = load_workbook(book)
     ws = wb["Records"]
     filled = {("paper_a", "registration"): ("yes", None),
@@ -64,7 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
     wb.save(book)
     for version in ("v1", "v2"):
         (tmp / f"sets_{version}.yaml").write_text(
-            f"profile: thematic_synthesis\n"
+            f"profile: {TS}\n"
             f"sets:\n  annotated: {{input: {version}, workbook: book.xlsx}}\n"
             f"  plain: {{input: {version}}}\n"
             f"pdf_xml_pairs:\n  - [plain, annotated]\n", encoding="utf-8")
@@ -77,7 +78,7 @@ with tempfile.TemporaryDirectory() as tmp:
           and sets["plain"]["workbook"] is None
           and pairs == [("plain", "annotated")] and profile.name == "thematic_synthesis.yaml",
           (sets, pairs, profile))
-    (tmp / "named.yaml").write_text("profile: thematic_synthesis\nsets:\n  x: {input: v1}\n",
+    (tmp / "named.yaml").write_text("profile: transparency\nsets:\n  x: {input: v1}\n",
                                     encoding="utf-8")
     (tmp / "plain.yaml").write_text("sets:\n  x: {input: v1}\n", encoding="utf-8")
     check("profile: transparency when the sets file names none",
@@ -85,7 +86,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (tmp / "mine.yaml").write_text("x: 1\n", encoding="utf-8")
     (tmp / "file.yaml").write_text("profile: mine.yaml\nsets:\n  x: {input: v1}\n", encoding="utf-8")
     check("profile: a bundled name or a file next to the sets file",
-          load_sets(tmp / "named.yaml")[2].name == "thematic_synthesis.yaml"
+          load_sets(tmp / "named.yaml")[2].name == "transparency.yaml"
           and load_sets(tmp / "named.yaml")[2].is_file()
           and load_sets(tmp / "file.yaml")[2].resolve() == (tmp / "mine.yaml").resolve())
     (tmp / "bad.yaml").write_text("sets:\n  x: {workbook: a.xlsx}\n", encoding="utf-8")
@@ -140,7 +141,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "The flow of studies is shown in the PRISMA flow diagram in the main text.\n",
         encoding="utf-8")
     (tmp / "sets_supp.yaml").write_text(
-        "profile: thematic_synthesis\n"
+        f"profile: {TS}\n"
         "sets:\n  annotated: {input: v1, workbook: book_supp.xlsx, supplements: supp}\n"
         "  text_alone: {input: v1, workbook: book_supp.xlsx}\n",
         encoding="utf-8")

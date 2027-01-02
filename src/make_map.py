@@ -1382,7 +1382,7 @@ def main(argv=None):
     ap.add_argument("--strict", action="store_true",
                     help="tool items: use the strict columns (use stated in the sentence)")
     ap.add_argument("--items",
-                    help="items file (a YAML file or a bundled name, e.g. items_ts); items "
+                    help="items file (a YAML file or a bundled name, e.g. items_transparency); items "
                          "marked person_decides are named in the notes (default: "
                          "the one the batch recorded in the papers.csv next to the table, "
                          "else items_transparency)")

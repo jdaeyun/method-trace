@@ -52,7 +52,7 @@ else:                           # run as a script: python src/run.py
 
 def resolve_profile(name):
     """A profile file: the path given, or the name of a bundled profile
-    ("thematic_synthesis")."""
+    ("transparency")."""
     path = Path(name)
     if path.is_file():
         return path
@@ -63,14 +63,16 @@ def resolve_profile(name):
     raise MethodTraceError(f"Profile not found: {name}. Give a YAML file or one of: "
                            f"{', '.join(bundled_profiles()) or 'none'}.")
 
-def choose_items(given, profile, profile_name="the profile"):
+def choose_items(given, profile, profile_name="the profile", folder=None):
     """The items file for a run: the one given (a path or a bundled name,
-    e.g. "items_tte"), else the one the profile names (key `items`), else
+    e.g. "items_transparency"), else the one the profile names (key `items`; looked
+    for in the profile's own folder first, when given), else
     annotation/items_transparency.yaml (the default profile's). Refused (MethodTraceError) when it is missing
     or when an active item's match is not in the profile, so that a
     profile is not run with another method's items by mistake."""
     name = given or profile.get("items")
-    path = resolve_items(name) if name else DEFAULT_ITEMS
+    beside = Path(folder) / str(name) if folder and name and not given else None
+    path = beside if beside and beside.is_file() else resolve_items(name) if name else DEFAULT_ITEMS
     if path is None or not Path(path).is_file():
         raise MethodTraceError(f"Items file not found: {name or path}. Give a YAML file or "
                                f"one of: {', '.join(bundled_items()) or 'none'}.")

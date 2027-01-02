@@ -35,7 +35,7 @@ def rows(path):
 CLI = ROOT / "src" / "cli.py"
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    code, out = run(tmp, CLI, "batch", "thematic_synthesis", EX / "papers", "--out", "out")
+    code, out = run(tmp, CLI, "batch", ROOT / "tests/profiles/thematic_synthesis.yaml", EX / "papers", "--out", "out")
     check("batch on the examples", code == 0, out)
     papers = {r["paper_id"]: r for r in rows(tmp / "out" / "papers.csv")}
     check("four papers read", sorted(papers) == PAPERS and not any(r["error"] for r in papers.values()),
@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("example_d: no hits", table["example_d"]["stage_1"] == "0"
           and papers["example_d"]["hits"] == "0", papers["example_d"])
 
-    code, out = run(tmp, CLI, "workbook", "reference.xlsx", *PAPERS, "--items", "items_ts")
+    code, out = run(tmp, CLI, "workbook", "reference.xlsx", *PAPERS, "--items", ROOT / "tests/profiles/items_ts.yaml")
     check("workbook made", code == 0, out)
     code, out = run(tmp, EX / "fill_workbook.py", "reference.xlsx")
     check("workbook filled", code == 0 and "Filled 4 papers" in out, out)
@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("only the example_d misses disagree with the reference", dis == expected, dis)
 
     code, out = run(tmp, CLI, "map", "out/paper_item_table.csv", "--papers", "out/papers.csv",
-                    "--out", "map", "--items", "items_ts")
+                    "--out", "map", "--items", ROOT / "tests/profiles/items_ts.yaml")
     check("map ran", code == 0, out)
     rates = {r["item_id"]: r for r in rows(tmp / "map" / "rates.csv")
              if r["group_by"] == "all" and r["column"] == r["item_id"]}
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as tmp:
           rates["tool_screening"]["found"] == "2" and rates["tool_screening"]["papers"] == "4",
           rates.get("tool_screening"))
 
-    code, out = run(tmp, CLI, "export", "out", "--html", "review.html", "--items", "items_ts")
+    code, out = run(tmp, CLI, "export", "out", "--html", "review.html", "--items", ROOT / "tests/profiles/items_ts.yaml")
     check("export wrote the viewer page", code == 0 and (tmp / "review.html").is_file(), out)
 
     # a reference file naming a paper that is not in the workbook is refused

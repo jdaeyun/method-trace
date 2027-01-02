@@ -34,7 +34,7 @@ __version__ = re.search(r'__version__ = "([^"]+)"',
 code, out = cli("--version")
 check("--version", code == 0 and __version__ in out, out)
 code, out = cli("profiles")
-check("bundled profiles listed", code == 0 and "thematic_synthesis" in out, out)
+check("bundled profiles listed", code == 0 and out.split() == ["transparency"], out)
 code, out = cli("items")
 check("bundled items files listed", code == 0 and "items_transparency" in out, out)
 code, out = cli()
@@ -126,7 +126,7 @@ check("annotate finds papers in the package", [p for p, _ in _got] == sorted(
 run_mod = sys.modules.get("methodtrace.run")
 check("bundled profile found by name in package mode",
       run_mod is not None
-      and run_mod.resolve_profile("thematic_synthesis").name == "thematic_synthesis.yaml")
+      and run_mod.resolve_profile("transparency").name == "transparency.yaml")
 
 import contextlib as _cl  # noqa: E402
 import io as _io  # noqa: E402
@@ -176,7 +176,8 @@ with _tf.TemporaryDirectory() as _d:
     _paper.write_text("<article><body><sec><title>Results</title><p>The oaks were counted.</p></sec></body></article>", encoding="utf-8")
     for _name, _want, _not in (("transparency", "Note: no Methods part found.", "were kept"),
                                ("thematic_synthesis", "Only hits before the first heading", "Note: ")):
-        code, out = cli("run", _name, str(_paper), str(Path(_d) / "hits.csv"))
+        _given = str(ROOT / "tests" / "profiles" / f"{_name}.yaml") if _name == "thematic_synthesis" else _name
+        code, out = cli("run", _given, str(_paper), str(Path(_d) / "hits.csv"))
         check(f"no Methods part, profile {_name}", code == 0 and _want in out and _not not in out, out)
 
 print(f"{sum(checks)}/{len(checks)} passed")

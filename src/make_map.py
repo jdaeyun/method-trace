@@ -152,7 +152,7 @@ which clusters happen to be in the table. For the rate among the mapped
 papers themselves, the ppi_ columns are enough. It needs many clusters
 (see ppi.MIN_CLUSTERS and MIN_RARE; the note says when there are few,
 or few with the rarer value). A paper with an empty value is a cluster of its own. The
-co-occurrence files do not use it.
+co-occurrence files and screening.csv do not use it.
 
 --dsl (with --reference): dsl_input.csv, one row per paper with the
 reference value of each item (empty where nobody judged it or the
@@ -188,9 +188,9 @@ if __package__:                 # installed (pipx / pip): methodtrace.make_map
                            known_draw, load_accuracy, measures, not_corrected, pair_measures,
                            read_csv, wilson)
     from .map_svg import heatmap_svg
-    from .ppi import (MIN_CLUSTERS, MIN_LABELLED, MIN_RARE, dsl_rows, ppi_among, ppi_cluster,
+    from .ppi import (MIN_CLUSTERS, MIN_LABELLED, MIN_RARE, dsl_rows, ppi_among, ppi_cluster, ppi_cluster_among,
                       ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair, ppi_stratified,
-                      screening, split_among, split_clusters, split_pairs, split_values, tool_value)
+                      screening, split_among, split_clusters, split_pairs, split_values, tool_value, uneven)
     from .paths import DEFAULT_ITEMS as _ITEMS, items_for_output
     from .rates_svg import rate_figures
     from .run_record import FLOW_COLUMNS, paper_flow, tee_errors, write_record
@@ -204,9 +204,9 @@ else:                           # run as a script: python src/make_map.py
                           pair_measures, read_csv, wilson)
     from map_svg import heatmap_svg  # noqa: E402
     from ppi import (MIN_CLUSTERS, MIN_LABELLED, MIN_RARE, dsl_rows, ppi_among,  # noqa: E402
-                     ppi_cluster, ppi_cluster_difference, ppi_difference, ppi_mean, ppi_pair,
-                     ppi_stratified, screening, split_among, split_clusters, split_pairs,
-                     split_values, tool_value)
+                     ppi_cluster, ppi_cluster_among, ppi_cluster_difference, ppi_difference, ppi_mean,
+                     ppi_pair, ppi_stratified, screening, split_among, split_clusters, split_pairs,
+                     split_values, tool_value, uneven)
     from paths import DEFAULT_ITEMS as _ITEMS, items_for_output  # noqa: E402
     from rates_svg import rate_figures  # noqa: E402
     from run_record import FLOW_COLUMNS, paper_flow, tee_errors, write_record  # noqa: E402
@@ -658,13 +658,15 @@ def ppi_estimate(pids, rows_by_id, column, reference, strata=None, among=None):
     return est, "" if est else f"fewer than {MIN_LABELLED} judged papers: no PPI rate"
 
 
-def cluster_estimate(pids, rows_by_id, column, reference, clusters, strata=None):
-    """ppi_cluster of one column in one group (None as for ppi_estimate)."""
+def cluster_estimate(pids, rows_by_id, column, reference, clusters, strata=None, among=None):
+    """ppi_cluster of one column in one group, with among ppi_cluster_among
+    (None as for ppi_estimate)."""
     by_stratum = {}
     for p in pids:
         by_stratum.setdefault(strata[p] if strata else "", []).append(p)
-    return ppi_cluster([split_clusters(ps, rows_by_id, column, reference, clusters)
-                        for _, ps in sorted(by_stratum.items())])
+    estimate = ppi_cluster_among if among else ppi_cluster
+    return estimate([split_clusters(ps, rows_by_id, column, reference, clusters, among)
+                     for _, ps in sorted(by_stratum.items())])
 
 
 def cluster_note(*estimates):
@@ -696,7 +698,7 @@ def ppi_differences(table, columns, groups, reference, strata=None, clusters=Non
         for column in columns:
             ests = [ppi_estimate(pids, rows_by_id, column, reference, strata, among)
                     for _, pids in values]
-            by_cluster = [cluster_estimate(pids, rows_by_id, column, reference, clusters, strata)
+            by_cluster = [cluster_estimate(pids, rows_by_id, column, reference, clusters, strata, among)
                           if clusters else None for _, pids in values]
             base, base_note = ests[0]
             for (value, _), (est, note), robust in zip(values[1:], ests[1:], by_cluster[1:]):
@@ -788,7 +790,7 @@ def ppi_rates(table, columns, groups, reference, person=frozenset(), strata=None
                     notes.append("gain below 1: the judged papers alone give a narrower "
                                  "interval (sample_ci)")
                 if clusters:
-                    robust = cluster_estimate(pids, rows_by_id, column, reference, clusters, strata)
+                    robust = cluster_estimate(pids, rows_by_id, column, reference, clusters, strata, among)
                     row.update(clusters=robust["clusters"],
                                clusters_effective=f"{robust['effective']:.1f}",
                                cluster_rate=fmt(robust["rate"]),
@@ -1128,6 +1130,22 @@ def check_sampling(table, meta, columns, papers_path, reference, dsl, sample_pro
                                "not both (each sets sample_prob)")
 
 
+def tell_uneven(groups, judged):
+    """Without --strata: say so when the judged papers look drawn by a
+    column of --by. judged: their ids."""
+    counts = {}
+    for (column, _), pids in groups.items():
+        if column != "all":
+            counts.setdefault(column, []).append((sum(p in judged for p in pids), len(pids)))
+    for column, found in counts.items():
+        if uneven(found):
+            shares = [k / n for k, n in found if n]
+            _tell(f"Warning: the judged papers are not spread over the groups of {column} as all papers are (judged: "
+                  f"{min(shares):.0%} to {max(shares):.0%} of a group), more than chance gives. If they were drawn by "
+                  f"{column}, give --strata {column}: without it the rates and means of all papers together are off, and only those "
+                  "within one group are right")
+
+
 def write_ppi(out, table, columns, groups, reference, person, strata, clusters, scored, by, cluster_column,
               among=None):
     """rates_ppi.csv and differences_ppi.csv with their figures, and with a
@@ -1163,6 +1181,7 @@ def write_ppi(out, table, columns, groups, reference, person, strata, clusters, 
               "sample of the table's papers, not papers the tool was tuned on; give "
               "--strata COLUMN if they were drawn by strata (e.g. the same number per "
               "year)")
+        tell_uneven(groups, reference)
 
 
 def write_dsl(out, table, columns, reference, meta, sample_prob, prob_column, strata):
@@ -1239,7 +1258,7 @@ def make_map(table_path, out, accuracy_path=None, papers_path=None, by=(), stric
     if draws < 1:
         raise MethodTraceError(f"draws must be at least 1 (got {draws})")
     if eligible:
-        check_eligible(eligible, reference_path, accuracy=accuracy_path, cluster=cluster_column, dsl=dsl)
+        check_eligible(eligible, reference_path, accuracy=accuracy_path, dsl=dsl)
     table = read_table(table_path)
     same = same_note_of(Path(table_path).parent / "papers.csv", {r["paper_id"] for r in table})
     if same:
@@ -1330,7 +1349,7 @@ def main(argv=None):
     ap.add_argument("--cluster",
                     help="with --reference: the column (of --papers or of the table) whose "
                          "values group papers that resemble each other, e.g. journal: adds "
-                         "Cluster-Robust PPI++ rates and differences (the cluster_ columns), "
+                         "Cluster-Robust PPI++ rates or means, and differences (the cluster_ columns), "
                          "with intervals for the broader literature; needs many clusters")
     ap.add_argument("--eligible", metavar="COLUMN",
                     help="with --reference: the rates among the eligible papers only. COLUMN of --reference "
@@ -1341,7 +1360,7 @@ def main(argv=None):
                     help="the table holds numbers (the paper_values.csv of a batch run: one number per "
                          "paper, such as its I2; `none` for a paper that gives none), not 1 / 0: means "
                          "and their differences between groups. Goes with --reference, --papers, "
-                         "--by and --strata only")
+                         "--by, --strata and --cluster only")
     ap.add_argument("--accuracy",
                     help="results of `methodtrace compare` on an evaluation sample: rates "
                          "corrected with the measured Se and Sp (Rogan-Gladen), for maps "
@@ -1392,14 +1411,15 @@ def _run(args):
         else:
             from map_numbers import map_numbers
         given = [o for o, x in (("--accuracy", args.accuracy), ("--known", args.known),
-                                ("--cluster", args.cluster), ("--eligible", args.eligible), ("--dsl", args.dsl),
+                                ("--eligible", args.eligible), ("--dsl", args.dsl),
                                 ("--strict", args.strict), ("--items", args.items),
                                 ("--cooccurrence-by", args.cooccurrence_by),
                                 ("--sample-prob", args.sample_prob),
                                 ("--sample-prob-column", args.sample_prob_column)) if x]
         if given:
             raise MethodTraceError(f"--numbers cannot be used with {', '.join(given)}")
-        n = map_numbers(args.table, args.out, args.reference, args.papers, args.by, args.strata, args.id_column)
+        n = map_numbers(args.table, args.out, args.reference, args.papers, args.by, args.strata, args.id_column,
+                        args.cluster)
         print(f"{n} means. Output in {args.out}."
               + (" Means to report: means_ppi.csv (means.csv has the tool's own)." if args.reference else ""))
         return None

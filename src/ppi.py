@@ -321,6 +321,23 @@ def ppi_stratified(strata):
                 gain=_gain(alone, ends), strata=len(ests))
 
 
+UNEVEN = 3.09           # standard normal quantile of 0.999
+
+
+def uneven(groups):
+    """Whether the judged papers are not spread over the groups as all
+    papers are, more than a simple random draw would give (p < 0.001,
+    chi-square test; its tail by Wilson and Hilferty): a sign that they were
+    drawn by these groups. groups: [(judged papers, papers)]."""
+    groups = [(k, n) for k, n in groups if n]
+    judged, papers = (sum(x) for x in zip(*groups)) if groups else (0, 0)
+    if len(groups) < 2 or not 0 < judged < papers:
+        return False
+    share, df = judged / papers, len(groups) - 1
+    x2 = sum((k - n * share) ** 2 / (n * share * (1 - share)) for k, n in groups)
+    return (x2 / df) ** (1 / 3) > 1 - 2 / (9 * df) + UNEVEN * math.sqrt(2 / (9 * df))
+
+
 def ppi_difference(est, base):
     """(difference, ci_low, ci_high) of two groups' PPI++ estimates (est
     minus base; dicts of ppi_mean or ppi_stratified). The groups have no
@@ -355,7 +372,7 @@ def _cluster_interval(estimate, sums, small, effective, low, minus=()):
     """(variance, ci_low, ci_high) of an estimate whose error is the sum
     of the clusters' errors, sums = {cluster: error}: G / (G - 1) x sum of
     squares + small, with the t quantile of effective - 1 degrees of
-    freedom; the ends kept within low and 1. For a difference, minus has
+    freedom; the ends kept within low and 1 (low None: no limits). For a difference, minus has
     the errors of the other group: each group's errors are multiplied by
     the root of its own G / (G - 1) before they are subtracted. (None,
     None, None) with fewer than MIN_CLUSTERS effective clusters."""
@@ -367,6 +384,8 @@ def _cluster_interval(estimate, sums, small, effective, low, minus=()):
             errors[c] = errors.get(c, 0.0) + sign * math.sqrt(len(part) / (len(part) - 1)) * part[c]
     var = sum(s * s for s in errors.values()) + small
     half = _t_quantile(effective - 1) * math.sqrt(var)
+    if low is None:
+        return var, estimate - half, estimate + half
     return var, max(low, min(1.0, estimate - half)), max(low, min(1.0, estimate + half))
 
 
@@ -472,6 +491,169 @@ def ppi_cluster_difference(est, base):
     _, low, high = _cluster_interval(d, est["sums"], est["small"] + base["small"],
                                      min(est["effective"], base["effective"]), -1.0, base["sums"])
     return min(1.0, max(-1.0, d)), low, high
+
+
+def _cluster_ratio(strata, small, limits=True):
+    """_among for papers in clusters: the ratio of two PPI++ means with
+    Cluster-Robust PPI++ (ppi_cluster) for both. strata: [(labelled,
+    unlabelled)], labelled: [((bottom, top), (tool's bottom, tool's top),
+    cluster)], with None for a top that is not known (an eligible paper with an
+    unclear item), unlabelled: [((tool's bottom, tool's top), cluster)]. small
+    and limits: as in _among.
+
+    Each of the two means has the cluster sums e - lam z of ppi_cluster, with
+    the same lam: the one that makes the variance of top - ratio x bottom
+    smallest, the ratio of the judged papers alone taken for it. Fieller's
+    interval has the covariance matrix of the two sums over the clusters,
+    times G / (G - 1), and the t quantile for the effective number of
+    clusters: the smallest of those of all papers, of the judged ones and of
+    those with a known top whose bottom is not 0, which are what the ratio is
+    about.
+
+    Judged papers without a top: the others with a bottom stand for them, in
+    the mean and in its error. A paper's part of the error of a mean over m
+    judged papers, k with a known top and u without one, is for the value x
+
+        (x - centre) / m                                  bottom 0
+        (x_k - centre) / m + (k + u) / m (x - x_k) / k    top known
+        (x_k - centre) / m                                top not known
+
+    with x_k the mean of the k papers."""
+    strata = [(lab, unlab) for lab, unlab in strata if lab or unlab]
+    total = sum(len(lab) + len(unlab) for lab, unlab in strata)
+    parts = []
+    for lab, unlab in strata:
+        known = [x for x in lab if x[0][0] and x[0][1] is not None]
+        rest = [x for x in lab if not x[0][0]]
+        m, share = len(lab), 1 - len(rest) / len(lab)
+
+        def mean(value):
+            """(of the judged papers, of those with a known top)"""
+            of_known = _mean([value(x) for x in known]) if known else 0.0
+            return sum(value(x) for x in rest) / m + share * of_known, of_known
+        # bottom and top of the reference, then of the tool
+        values = [lambda x, j=j: x[0][j] if x[0][0] else 0.0 for j in (0, 1)] + [lambda x, j=j: x[1][j] for j in (0, 1)]
+        means = [mean(v) for v in values]
+        every = [x[1] for x in lab] + [x[0] for x in unlab]
+        parts.append(dict(lab=lab, unlab=unlab, w=(m + len(unlab)) / total, m=m, k=len(known), share=share, values=values,
+                          means=means, centre=[_mean([f[j] for f in every]) for j in (0, 1)],
+                          shift=[_mean([f[j] for f, _ in unlab]) - means[2 + j][0] if unlab else 0.0 for j in (0, 1)]))
+
+    def sums_at(lam):
+        """([bottom, top], {cluster: [e and z of the bottom, e and z of the top]}) for this lam."""
+        rates = [[p["means"][j][0] + lam * p["shift"][j] for j in (0, 1)] for p in parts]
+        rate = [sum(p["w"] * r[j] for p, r in zip(parts, rates)) for j in (0, 1)]
+        sums = {}
+        for p, r in zip(parts, rates):
+            between = [(r[j] - rate[j]) / total for j in (0, 1)]
+            for x in p["lab"]:
+                s = sums.setdefault(x[2], [0.0] * 4)
+                for j in (0, 1):
+                    for at, v, centre in ((2 * j, j, r[j]), (2 * j + 1, 2 + j, p["centre"][j])):
+                        if at % 2 and not p["unlab"]:
+                            continue        # nothing to correct with where every paper is judged
+                        of_known = p["means"][v][1]
+                        if not x[0][0]:
+                            part = (p["values"][v](x) - centre) / p["m"]
+                        else:
+                            part = (of_known - centre) / p["m"]
+                            if x[0][1] is not None:
+                                part += p["share"] * (p["values"][v](x) - of_known) / p["k"]
+                        s[at] += p["w"] * part
+                    s[2 * j] += between[j]
+            for f, c in p["unlab"]:
+                s = sums.setdefault(c, [0.0] * 4)
+                for j in (0, 1):
+                    s[2 * j] += between[j]
+                    s[2 * j + 1] -= p["w"] * (f[j] - p["centre"][j]) / len(p["unlab"])
+        return rate, sums
+    (bottom, top), _ = sums_at(0.0)
+    r = top / bottom
+    tool = [f for lab, unlab in strata for f in [x[1] for x in lab] + [x[0] for x in unlab]]
+    values = [f[1] - r * f[0] for f in tool]
+    limit = _limit(min(values), max(values))
+    if len({f[0] for f in tool}) > 1:       # as in _among
+        limit = min(1.0, limit)
+    _, sums = sums_at(limit)
+    along = [(s[2] - r * s[0], s[3] - r * s[1]) for s in sums.values()]
+    square = sum(z * z for _, z in along)
+    lam = _clip(sum(e * z for e, z in along) / square, limit) if square > 0 else 0.0
+    rate, sums = sums_at(lam)
+    if rate[0] <= 0:
+        lam, (rate, sums) = 0.0, sums_at(0.0)
+    bottom, top = rate
+    sums = {c: (s[0] - lam * s[1], s[2] - lam * s[3]) for c, s in sums.items()}
+    papers, judged, used = dict.fromkeys(sums, 0), {}, {}
+    for p in parts:
+        for x in p["lab"]:
+            papers[x[2]] += 1
+            judged[x[2]] = judged.get(x[2], 0.0) + p["w"] / p["m"]
+            if x[0][0] and x[0][1] is not None:
+                used[x[2]] = used.get(x[2], 0.0) + p["w"] * p["share"] / p["k"]
+        for _, c in p["unlab"]:
+            papers[c] += 1
+    judged = _effective(judged.values())
+    effective = round(min(_effective(papers.values()), judged, _effective(used.values())), 6)
+    per_cluster = 1 / sum(p["w"] ** 2 / p["m"] for p in parts) / judged
+    # relative to the papers with a known top, as "add" in _with_unclear
+    weight = per_cluster * sum(p["w"] ** 3 * ((p["share"] / p["k"]) if p["k"] else 1 / p["m"]) ** 2 for p in parts)
+    small = [[weight * x for x in row] for row in small]
+    value = top / bottom
+    out = dict(raw_rate=value, rate=_clip(value) if limits else value, clamped=limits and not 0.0 <= value <= 1.0, lam=lam,
+               eligible=_clip(bottom), n=sum(p["m"] for p in parts), N=sum(len(p["unlab"]) for p in parts), clusters=len(sums),
+               effective=effective, var=None, ci_low=None, ci_high=None,
+               # for a difference: the errors of the ratio itself
+               small=(small[1][1] - 2 * value * small[0][1] + value * value * small[0][0]) / bottom ** 2,
+               sums={c: (t - value * b) / bottom for c, (b, t) in sums.items()})
+    if effective < MIN_CLUSTERS:
+        return out
+    more = len(sums) / (len(sums) - 1)
+    cov = [[more * sum(s[j] * s[k] for s in sums.values()) + small[j][k] for k in (0, 1)] for j in (0, 1)]
+    low, high = _ratio_interval(top, bottom, cov[1][1], cov[0][0], cov[0][1], 0.0 if limits else None, _t_quantile(effective - 1))
+    if limits:
+        low, high = min(low, out["rate"]), max(high, out["rate"])
+    return dict(out, ci_low=low, ci_high=high, var=(cov[1][1] - 2 * value * cov[0][1] + value * value * cov[0][0]) / bottom ** 2)
+
+
+def ppi_cluster_among(strata):
+    """ppi_among for papers in clusters: the same rate among the eligible
+    papers, with Cluster-Robust PPI++ (_cluster_ratio). strata as there, each
+    judged paper (eligible, item, tool eligible, tool item, cluster) and each
+    other one (tool eligible, tool item, cluster). Returns the dict of
+    ppi_cluster plus eligible; None where ppi_among gives None."""
+    if ppi_among([([x[:4] for x in lab], [x[:2] for x in unlab]) for lab, unlab in strata]) is None:
+        return None
+    return _cluster_ratio([([((x[0], None if x[1] is None else x[0] * x[1]), (x[2], x[2] * x[3]), x[4]) for x in lab],
+                            [((fa, fa * fb), c) for fa, fb, c in unlab]) for lab, unlab in strata],
+                          ((PSEUDO, PSEUDO / 2), (PSEUDO / 2, PSEUDO)))
+
+
+def ppi_cluster_number(strata):
+    """ppi_number for papers in clusters (_cluster_ratio). strata as there,
+    each judged paper (reference, tool, cluster) and each other one (tool,
+    cluster). Returns dict(mean, ci_low, ci_high, lam, clusters, effective,
+    small, sums); None where ppi_number gives None."""
+    strata = [(lab, unlab) for lab, unlab in strata if lab or unlab]
+    if ppi_number([([x[:2] for x in lab], [x[0] for x in unlab]) for lab, unlab in strata]) is None:
+        return None
+    low, width, small, varied = _number_scale([([x[:2] for x in lab], [x[0] for x in unlab]) for lab, unlab in strata])
+
+    def scaled(x):
+        return (0, 0.0) if x is None else (1, (x - low) / width)
+    est = _cluster_ratio([([(scaled(y), scaled(f), c) for y, f, c in lab], [(scaled(f), c) for f, c in unlab])
+                          for lab, unlab in strata], small, limits=False)
+    ends = {k: low + width * est[k] if varied and est[k] is not None else None for k in ("ci_low", "ci_high")}
+    return dict(mean=low + width * est["raw_rate"], **ends, small=est["small"] * width ** 2,
+                sums={c: width * s for c, s in est["sums"].items()}, **{k: est[k] for k in ("lam", "clusters", "effective")})
+
+
+def ppi_cluster_number_difference(est, base):
+    """ppi_cluster_difference of two ppi_cluster_number estimates."""
+    d = est["mean"] - base["mean"]
+    if est["ci_low"] is None or base["ci_low"] is None:
+        return d, None, None
+    return (d, *_cluster_interval(d, est["sums"], est["small"] + base["small"], min(est["effective"], base["effective"]),
+                                  None, base["sums"])[1:])
 
 
 def _cov_counts(cells, xs, ys, size=3):
@@ -800,6 +982,24 @@ def _square_difference(xs):
     return 2 * _var(xs) * n * (n - 1) / pairs if pairs else 0.0
 
 
+def _number_scale(strata):
+    """(smallest number, largest - smallest, small-sample term of _among,
+    whether the numbers differ) for ppi_number."""
+    judged = [y for lab, _ in strata for y, _ in lab if y is not None]
+    tool = [f for lab, unlab in strata for f in [f for _, f in lab] + list(unlab) if f is not None]
+    low = min(judged + tool)
+    width = max(judged + tool) - low or 1.0
+    # a paper wrongly taken as one with a number adds a number like the mean
+    # (that of the judged papers alone, with the strata weighted)
+    weights = [((len(lab) + len(unlab)) / len(lab), [y for y, _ in lab if y is not None]) for lab, unlab in strata]
+    r = (sum(w * (y - low) for w, ys in weights for y in ys)
+         / sum(w * len(ys) for w, ys in weights) / width)
+    # the tool's numbers only when the judged ones are all alike: one that it
+    # misread by far must not widen the interval
+    size = (_square_difference(judged) or _square_difference(judged + tool)) / width ** 2
+    return low, width, ((PSEUDO, PSEUDO * r), (PSEUDO * r, PSEUDO * (size + r * r))), bool(size)
+
+
 def ppi_number(strata):
     """PPI++ mean of a number (such as I2) among the papers that give one.
     strata: [(labelled, unlabelled)] as in ppi_stratified; labelled:
@@ -830,24 +1030,13 @@ def ppi_number(strata):
     if (not strata or any(len(lab) < MIN_LABELLED for lab, _ in strata)
             or len(judged) < MIN_LABELLED):
         return None
-    tool = [f for lab, unlab in strata for f in [f for _, f in lab] + list(unlab) if f is not None]
-    low, high = min(judged + tool), max(judged + tool)
-    width = high - low or 1.0
+    low, width, small, varied = _number_scale(strata)
 
     def scaled(x):
         return (0, 0.0) if x is None else (1, (x - low) / width)
     parts = [(len(lab), sum(y is not None for y, _ in lab), len(lab) + len(unlab),
               Counter(scaled(y) + scaled(f) for y, f in lab), Counter(map(scaled, unlab)), 0)
              for lab, unlab in strata]
-    # a paper wrongly taken as one with a number adds a number like the mean
-    # (that of the judged papers alone, with the strata weighted)
-    weights = [(p[2] / p[0], [y for y, _ in lab if y is not None]) for p, (lab, _) in zip(parts, strata)]
-    r = (sum(w * (y - low) for w, ys in weights for y in ys)
-         / sum(w * len(ys) for w, ys in weights) / width)
-    # the tool's numbers only when the judged ones are all alike: one that it
-    # misread by far must not widen the interval
-    size = (_square_difference(judged) or _square_difference(judged + tool)) / width ** 2
-    small = ((PSEUDO, PSEUDO * r), (PSEUDO * r, PSEUDO * (size + r * r)))
     t = _t_quantile(len(judged) - 1)
 
     def alone(e):
@@ -861,7 +1050,7 @@ def ppi_number(strata):
     if not _var(judged):    # all alike: no interval from them alone, not one without a width
         back.update(sample_ci_low=None, sample_ci_high=None)
         est["gain"] = None
-    if not size:            # the tool's numbers too: none at all
+    if not varied:          # the tool's numbers too: none at all
         back.update(ci_low=None, ci_high=None)
     return dict(mean=back["rate"], ci_low=back["ci_low"], ci_high=back["ci_high"],
                 var=est["var"] * width ** 2, lam=est["lam"], n=est["n"], N=est["N"], n_number=len(judged),
@@ -975,14 +1164,19 @@ def split_values(pids, rows_by_id, column, reference):
     return labelled, unlabelled
 
 
-def split_clusters(pids, rows_by_id, column, reference, clusters):
-    """split_values for ppi_cluster: each value with the paper's cluster
-    (clusters: {paper id: cluster})."""
+def split_clusters(pids, rows_by_id, column, reference, clusters, among=None):
+    """split_values for ppi_cluster, or split_among for ppi_cluster_among
+    (among: its eligible column and the tool's answers), with each paper's
+    cluster (clusters: {paper id: cluster})."""
     labelled, unlabelled = [], []
     for p in pids:
-        lab, unlab = split_values([p], rows_by_id, column, reference)
-        labelled += [v + (clusters[p],) for v in lab]
-        unlabelled += [(v, clusters[p]) for v in unlab]
+        if among:
+            lab, unlab = split_among([p], rows_by_id, among["column"], column, reference, among["tool"])
+        else:
+            lab, unlab = split_values([p], rows_by_id, column, reference)
+            unlab = [(v,) for v in unlab]
+        labelled += [(*v, clusters[p]) for v in lab]
+        unlabelled += [(*v, clusters[p]) for v in unlab]
     return labelled, unlabelled
 
 

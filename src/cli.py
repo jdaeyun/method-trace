@@ -4,10 +4,12 @@
     methodtrace batch PROFILE INPUT [INPUT ...] --out FOLDER [...]
     methodtrace parse PAPER --out PAPER.json   (or .md; the text of a paper, by section)
     methodtrace parse INPUT [INPUT ...] --out FOLDER [--parts methods] [--format md] [...]
+    methodtrace parse INPUT [INPUT ...] --out PAPERS.jsonl   (all in one file, a paper on each line)
     methodtrace map TABLE.csv --out FOLDER [...]
     methodtrace export BATCH_FOLDER --out REVIEW.json [--html REVIEW.html]
     methodtrace rulebook [PROFILE] [--out RULEBOOK.md]
     methodtrace phrase PHRASE [PHRASE ...] [--try SENTENCE]   (phrases -> patterns)
+    methodtrace phrase --profile PROFILE --try SENTENCE   (what a profile makes of a sentence, and why)
     methodtrace workbook OUT.xlsx PAPER [PAPER ...]   (reference standard)
     methodtrace workbook OUT.xlsx --from-batch RESULTS --sample N [--strata COLUMN]
     methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]   (or OLD.csv NEW.csv)

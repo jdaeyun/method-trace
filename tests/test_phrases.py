@@ -186,5 +186,86 @@ for bad in (None, 5, ["a", None]):
     except PhraseError as e:
         check(f"stage phrases {bad!r} refused", "list of phrases" in str(e), e)
 
+# methodtrace phrase --profile: why an entry of a profile gives a hit or none
+from explain import as_text, explain  # noqa: E402
+OWN = """
+negation_pattern: '\\b(not|no)\\b'
+include_parts: [methods, results]
+scope_rules: {clause_delimiters: [';'], lookback_sentences: 0, lookahead_sentences: 0}
+tool_definition_pattern: 'is a software'
+use_dimensions: [tools]
+stages:
+  - {id: sorting, name: Sorting, phrases: [card sorting]}
+dimensions:
+  tools:
+    - {name: Sieve, phrases: [sieve]}
+    - {name: Lamp, phrases: [lamp], unless_phrases: [lamp oil]}
+    - {name: Cup, phrases: [cup], near_phrases: [water], not_parts: [results]}
+  notes:
+    - {name: Funder, phrases: [town], sections: 'Funding'}
+    - {name: Old cup, phrases: [cup], ignore_negation: true, unless_list: {pattern: 'cup|sieve|lamp', min: 3}}
+    - {name: Guide, phrases: [Reader guide], pattern_if_listed: 'Reader 2019', reference_pattern: 'Reader'}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    (Path(tmp) / "own.yaml").write_text(OWN, encoding="utf-8")
+    own = load_profile(Path(tmp) / "own.yaml")
+    shown = subprocess.run([sys.executable, str(ROOT / "src" / "phrases.py"), "--profile", str(Path(tmp) / "own.yaml"), "--part", "methods",
+                            "--try", "We had no sieve.", "--try", "It rained."], capture_output=True, text=True, encoding="utf-8")
+    refused = [subprocess.run([sys.executable, str(ROOT / "src" / "phrases.py"), *more], capture_output=True, text=True).returncode
+               for more in (["cod*", "--profile", "x"], [], ["--profile", str(Path(tmp) / "own.yaml")], ["cod*", "--part", "methods"],
+                            ["--profile", "no_such_profile", "--try", "x"])]
+
+
+def why(sentence, **place):
+    """{entry: (hit, negation word, the option that stops it)}"""
+    return {x["item"]: (x["hit"], x["negation"], [re.search(r"\((\w+)[^()]*\)$", w)[1] if w.endswith(")") else w for w in x["why"]])
+            for x in explain(own, sentence, **place)}
+
+
+for label, sentence, place, want in (
+        ("a hit, and the word that negates another", "We had a lamp; it was not a sieve.", {}, {"Lamp": (True, "", []), "Sieve": (True, "not", [])}),
+        ("unless", "We bought lamp oil.", {}, {"Lamp": (False, "", ["unless"])}),
+        ("near", "We had a cup.", {}, {"Cup": (False, "", ["near"]), "Old cup": (True, "", [])}),
+        ("near, with the word", "We had no cup of water.", {}, {"Cup": (True, "no", []), "Old cup": (True, "", [])}),
+        ("a list of names", "We had a cup, a sieve, a lamp and water.", {},
+         {"Cup": (True, "", []), "Sieve": (True, "", []), "Lamp": (True, "", []), "Old cup": (False, "", ["unless_list"])}),
+        ("a part of the paper", "We had a cup of water.", dict(part="results"),
+         {"Cup": (False, "", ["not looked for in the part results"]), "Old cup": (True, "", [])}),
+        ("a part without hits", "We had a sieve.", dict(part="references"), {"Sieve": (False, "", ["include_parts"])}),
+        ("a section not named", "The town paid.", {}, {"Funder": (False, "", ["only in sections with certain titles (sections); give --section"])}),
+        ("another section", "The town paid.", dict(section="Halls"), {"Funder": (False, "", ["sections"])}),
+        ("its section", "The town paid.", dict(section="Funding"), {"Funder": (True, "", [])}),
+        ("a work of the reference list", "We followed Reader 2019.", {}, {"Guide": (False, "", ["pattern_if_listed"])}),
+        ("what a tool is", "Sieve is a software.", {}, {"Sieve": (False, "", ["tool_definition_pattern"])}),
+        ("a stage that is no item", "We did card sorting.", {}, {"Sorting": (False, "", ["says where in the method a hit stands, and is no hit itself"])})):
+    got = why(sentence, **place)
+    check(f"phrase --profile, {label}", got == want, got)
+check("phrase --profile on the screen", shown.stdout.splitlines() == [
+    "We had no sieve.  (part methods)", '    tools > Sieve: "sieve" - hit, negated by "no"', "It rained.  (part methods)", "    no entry of the profile matches"],
+    shown.stdout + shown.stderr)
+check("... refused: with phrases, without --try, without either, --part without it, an unknown profile", all(refused), refused)
+many = as_text(own, "We had a cup, a Cup, a CUP and a cUp, no water.")
+check("... of more than three forms of a match, three are written out", '"cup"; "Cup"; "CUP" ... - ' in many and "cUp" not in many.split("\n", 1)[1], many)
+twice = {**own, "dimensions": {"tools": own["dimensions"]["tools"][:1] * 2}}
+check("... an entry that a profile has twice is there once", [x["item"] for x in explain(twice, "We had a sieve.")] == ["Sieve"], explain(twice, "We had a sieve."))
+# the same hits as the search, for every entry of the bundled profiles
+for name in ("transparency", "thematic_synthesis"):
+    bundled, differ = load_profile(ROOT / "config" / "profiles" / f"{name}.yaml"), []
+    for sentence in ("The authors declare no competing interests.", "The data are available on Zenodo (https://doi.org/10.5281/zenodo.1234567).",
+                     "The protocol was not registered in PROSPERO, and NVivo 12 was used for line by line coding.",
+                     "First, two reviewers coded the text; then analytical themes were made in EPPI-Reviewer.", "Funded by the Example Trust (grant 12).",
+                     "NVivo is software designed for the analysis of texts."):
+        for section in ("", "Funding", "Competing interests", "Data availability"):
+            rows = {(r["dimension"], r["item"]): bool(r["negation_suspected"]) for r in search([sentence], bundled, sections=[section])}
+            found = {}
+            for x in explain(bundled, sentence, section=section):
+                if x["hit"]:
+                    found.setdefault((x["dimension"], x["item"]), []).append(bool(x["negation"]))
+            if {k: all(v) for k, v in found.items()} != rows:
+                differ.append((sentence, section, found, rows))
+    check(f"phrase --profile {name}: the hits and negations of the search", not differ, differ)
+check("... entries of whole sections are shown once", as_text(load_profile(ROOT / "config" / "profiles" / "transparency.yaml"), "Rain fell.").count("any text") == 2,
+      as_text(load_profile(ROOT / "config" / "profiles" / "transparency.yaml"), "Rain fell."))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

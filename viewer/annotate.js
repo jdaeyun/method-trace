@@ -50,6 +50,12 @@ function onePage(data) {
   const tidy = (value) => value.replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();      // one line, as records.py
   const chooser = () => el("button", { type: "button", onclick: () => $("folder").click() }, "Choose the folder…");
   const unsent = () => [...rows.values()].filter((r) => r.at > last).length;
+  // the button stands out when many answers are in no CSV yet, or any when all papers are done; whether it does
+  const remind = () => {
+    const n = unsent(), due = n >= MANY_UNSENT || n > 0 && data.papers.every((p) => answered(p.id) >= needed(p.id).length);
+    $("write").classList.toggle("due", due);
+    return due;
+  };
   const hold = (k, row) => {
     rows.set(k, row);
     unkept.add(k);
@@ -162,6 +168,7 @@ function onePage(data) {
     last = Date.now();
     keep("csv", String(last));
     unkept.clear();
+    remind();
     const open = data.papers.reduce((n, p) => n + unexplained(p.id), 0);
     tell("CSV saved: look in your downloads" + (open ? ` · ${open} “unclear” without a comment` : ""));
   });
@@ -177,6 +184,7 @@ function onePage(data) {
         if (row) put(p.id, i.id, JSON.parse(row));
       }
       name(kept("who") || "");
+      remind();
       return data;
     },
     async paper(n) {
@@ -199,12 +207,13 @@ function onePage(data) {
     unkept: () => unkept.size,
     saved() {
       if (unkept.size) return tell(`Not saved: this browser does not keep the answers (${unkept.size} so far). Save the CSV before you close the page.`, null, true);
-      const n = unsent();
-      tell("Kept in this browser" + (n ? ` · ${n} new since the last CSV` : ""));
+      const n = unsent(), due = remind();
+      tell("Kept in this browser" + (n ? ` · ${n} new since the last CSV` : "") + (due ? ": save it now" : ""));
     },
   };
 }
 
+const MANY_UNSENT = 20;      // so many answers in no CSV yet: the page asks to save one
 const browserKeep = (what, value) => { try { localStorage.setItem("methodtrace-annotation:" + what, value); return true; } catch (err) { return false; } };
 const browserKept = (what) => { try { return localStorage.getItem("methodtrace-annotation:" + what); } catch (err) { return null; } };
 

@@ -214,6 +214,9 @@ with tempfile.TemporaryDirectory() as tmp:
     for p in ("p1", "p2"):
         (tmp / f"{p}.csv").write_text("paper_id\n", encoding="utf-8")
     said, stop = run(compare.main, tmp / "out" / "final.csv", tmp / "p1.csv", "--items", tmp / "own.yaml", "--reference-table", tmp / "ref.csv")
+    check("compare writes no reference while answers are not settled", "5 answers in 3 papers are not settled yet" in (stop or "")
+          and "--allow-unsettled" in stop and not (tmp / "ref.csv").exists(), (said, stop))
+    said, stop = run(compare.main, tmp / "out" / "final.csv", tmp / "p1.csv", "--items", tmp / "own.yaml", "--reference-table", tmp / "ref.csv", "--allow-unsettled")
     check("compare takes the final file and says what is not settled (eligibility first)", stop is None
           and "5 answers in 3 papers are not settled yet" in said, (said, stop))
     check("... and the reference values are the final ones", [(r["paper_id"], r["target"], r["cup"]) for r in read(tmp / "ref.csv")][:3]

@@ -588,6 +588,12 @@ check("ppi strata: weighted before clipping",
 _one = _ps([_b, ([], [])])
 check("ppi strata: an empty stratum is left out (one left: the plain estimate)",
       _one is not None and _one["rate"] == _eb["rate"] and "strata" not in _one, _one)
+# chi-square of 100 + 100 papers with 30 + d and 30 - d judged: 2 d^2 / 21, 9.5 for 10 and 13.7 for 12; p = 0.001 at 10.8
+from ppi import uneven  # noqa: E402
+check("judged papers spread as chance may give, or not", [uneven([(30 + d, 100), (30 - d, 100)]) for d in (0, 10, 12)] == [False, False, True])
+# ... and of five groups of 100 with 20 judged, one with 20 + 4 d and the others 20 - d: 1.25 d^2, 11.25 for 3 and 20 for 4; at 18.5
+check("... of five groups", [uneven([(20 + 4 * d, 100)] + [(20 - d, 100)] * 4) for d in (3, 4)] == [False, True])
+check("... one group, no judged paper, or all", [uneven(x) for x in ([(5, 10)], [(0, 10), (0, 20)], [(10, 10), (20, 20)], [], [(5, 10), (0, 0)])] == [False] * 5)
 # the small-sample term does not grow with the number of strata: two
 # equal strata of 50 judged papers get that of one sample of 100
 _z = ([(0, 0)] * 50, [0] * 900)
@@ -869,6 +875,17 @@ with tempfile.TemporaryDirectory() as _d:
     _ppi4 = {r["group"]: r for r in csv.DictReader(open(_d / "o4" / "rates_ppi.csv",
                                                         encoding="utf-8-sig"))}
     _dsl4 = list(csv.DictReader(open(_d / "o4" / "dsl_input.csv", encoding="utf-8-sig")))
+    _write(_d / "r4.csv", [dict(paper_id=f"P{i}", a="0") for i in range(0, 60, 2)], ["paper_id", "a"])   # one of the two years in full
+    _said = []
+    for _more in (dict(by=["year"]), dict(by=["year"], strata_column="year"), {}):
+        _err = io.StringIO()
+        with contextlib.redirect_stderr(_err):
+            try:
+                make_map(_d / "t.csv", _d / "o5", papers_path=_d / "p.csv", reference_path=_d / "r4.csv", items_path=None, **_more)
+            except MethodTraceError as _e:
+                _err.write(str(_e))
+        _said.append("give --strata year" in _err.getvalue())
+    check("ppi: judged papers drawn by year without --strata year are said to be", _said == [True, False, False], _said)
     check("ppi --strata: two strata, rate given, note says so",
           _ppi4["all"]["strata"] == "2" and _ppi4["all"]["ppi_rate"] != ""
           and "2 strata" in _ppi4["all"]["note"] and _ppi4["all"]["lambda"] != "", _ppi4["all"])
@@ -1133,6 +1150,109 @@ check("ppi_cluster: covers the rate of all journals where PPI++ does not",
 # for the papers not judged, with t of 99 degrees of freedom: 2 x 1.984 x 0.00234 ** 0.5
 check("... with intervals narrower than those of the judged papers alone", 0 < _wide < 0.192, _wide)
 
+# ppi_cluster_among: 20 journals, each with an eligible paper (half of them with the item) and one that is not.
+# The share 0.5 is the ratio 0.25 / 0.5; item - 0.5 x eligible is 0.5 or -0.5 for the eligible papers and 0 for the
+# others, so each journal's part of the error is 0.5 / 40 / 0.5 = 0.025
+_pairs = [x for c in range(20) for x in ((1, int(c < 10), 1, int(c < 10), c), (0, None, 0, 0, c))]
+_est = ppi.ppi_cluster_among([(_pairs, [])])
+check("ppi_cluster_among: the rate, the journals and the variance, by hand",
+      close(_est["rate"], 0.5, 1e-12) and close(_est["eligible"], 0.5, 1e-12) and (_est["clusters"], _est["effective"]) == (20, 20)
+      and all(close(abs(s), 0.025, 1e-12) for s in _est["sums"].values())
+      and close(_est["var"] - _est["small"], 20 / 19 * 20 * 0.025 ** 2, 1e-9), _est)
+_four = ppi.ppi_cluster_among([(_pairs * 4, [])])
+_plain = [ppi.ppi_among([([x[:4] for x in _pairs * n], [])]) for n in (1, 4)]
+check("... four papers alike say as much as one, where ppi_among takes them for four",
+      all(close(_four["sums"][c], s, 1e-12) for c, s in _est["sums"].items()) and _four["effective"] == 20
+      and close((_four["var"] - _four["small"]) / (_est["var"] - _est["small"]), 1, 1e-9)
+      and _plain[1]["ci_high"] - _plain[1]["ci_low"] < 0.6 * (_plain[0]["ci_high"] - _plain[0]["ci_low"]), (_four, _plain))
+# the small-sample term of one stratum: (2 - 2 r + 2 r^2) / (share eligible)^2 / (judged papers x judged journals), r = 0.5
+check("... the small-sample term, by hand", close(_est["small"], 1.5 / 0.25 / (40 * 20), 1e-12) and close(_four["small"], 1.5 / 0.25 / (160 * 20), 1e-12), (_est, _four))
+_unclear = ppi.ppi_cluster_among([(_pairs + [(1, None, 1, 1, 20 + k) for k in range(3)], [])])
+check("... an eligible paper with an unclear item: the others stand for it",
+      close(_unclear["rate"], 0.5, 1e-12) and _unclear["clusters"] == 23 and close(_unclear["eligible"], 23 / 43, 1e-12), _unclear)
+_rng = random.Random(5)
+_lab2 = [[(int(_rng.random() < 0.4), _rng.random(), _rng.randrange(30)) for _ in range(60)] for _ in (0, 1)]
+_unl2 = [[(_rng.random(), _rng.randrange(40)) for _ in range(150 * n)] for n in (1, 3)]
+_all_in = ppi.ppi_cluster_among([([(1, y, 1, f, c) for y, f, c in a], [(1, f, c) for f, c in b]) for a, b in zip(_lab2, _unl2)])
+_of_all = ppi.ppi_cluster(list(zip(_lab2, _unl2)))
+check("... every paper eligible: ppi_cluster, with strata too",
+      all(close(_all_in[k], _of_all[k], 1e-9) for k in ("raw_rate", "lam", "effective"))
+      and all(close(_all_in["sums"][c], s, 1e-9) for c, s in _of_all["sums"].items()), (_all_in, _of_all))
+check("... nothing where ppi_among gives nothing, no interval with few journals",
+      ppi.ppi_cluster_among([(_pairs[:9], [])]) is None
+      and ppi.ppi_cluster_among([([(*x[:4], x[4] % 5) for x in _pairs], [])])["ci_low"] is None)
+# A journal's part of the error is the change of the rate when its papers count a little more: here from the definition, as a
+# weighted rate. In each stratum the tool has the same means in the judged papers as in the others.
+def _weighted(strata, lam, more, journal):
+    def weight(c):
+        return 1 + more * (c == journal)
+
+    def mean(pairs):
+        return sum(w * v for w, v in pairs) / sum(w for w, _ in pairs)
+    size = [sum(weight(x[-1]) for x in (*a, *b)) for a, b in strata]
+    top = bottom = 0
+    for (a, b), s in zip(strata, size):
+        known = [x for x in a if x[0] and x[1] is not None]
+        for which in (0, 1):
+            def judged(reference):      # an unclear paper has the mean of the known ones
+                def of(x):
+                    return (x[0] and (1, x[1])[which]) if reference else (x[2], x[2] * x[3])[which]
+                stand_in = mean([(weight(x[4]), of(x)) for x in known])
+                return mean([(weight(x[4]), stand_in if x[0] and x[1] is None else of(x)) for x in a])
+            share = judged(True) + lam * (mean([(weight(x[2]), (x[0], x[0] * x[1])[which]) for x in b]) - judged(False))
+            bottom, top = bottom + (s / sum(size) * share if not which else 0), top + (s / sum(size) * share if which else 0)
+    return top / bottom
+
+
+# 12 judged: 8 eligible, 2 of them unclear; the tool has the item in 3 of the 6 known: 8 x 1/2 / 12 = 1/3. Others: 24 with 16 and 8.
+# 10 judged: 5 eligible, the tool has the item in 2 and misses one paper: 4/10 and 2/10. Others: 20 with 8 and 4.
+_two = [([(1, y, 1, f, c) for y, f, c in ((1, 1, 0), (1, 1, 0), (0, 1, 1), (0, 0, 2), (1, 0, 3), (0, 0, 4))]
+         + [(1, None, 1, 0, 1), (1, None, 1, 1, 5)] + [(0, None, 0, 0, c) for c in (0, 6, 7, 7)],
+         [(1, 1, c % 9) for c in range(8)] + [(1, 0, c % 5) for c in range(8)] + [(0, 0, c + 3) for c in range(8)]),
+        ([(1, y, e, f, c) for y, e, f, c in ((1, 1, 1, 8), (1, 1, 1, 9), (0, 1, 0, 10), (1, 0, 0, 11), (0, 1, 0, 2))]
+         + [(0, None, 0, 0, c) for c in (12, 13, 14, 14, 3)],
+         [(1, 1, c) for c in range(4)] + [(1, 0, c + 10) for c in range(4)] + [(0, 0, c + 4) for c in range(12)])]
+_est = ppi.ppi_cluster_among(_two)
+_journals = sorted(_est["sums"])
+_change = {c: (_weighted(_two, _est["lam"], 1e-5, c) - _weighted(_two, _est["lam"], -1e-5, c)) / 2e-5 for c in _journals}
+check("... the parts of the error are how the weight of each journal moves the rate (strata, unclear items)",
+      close(_est["raw_rate"], _weighted(_two, _est["lam"], 0, 0), 1e-12) and all(close(_est["sums"][c], _change[c], 1e-7) for c in _journals),
+      [(c, _est["sums"][c], _change[c]) for c in _journals])
+# the weight of the tool makes the sum of the squared parts smallest (nearly: it is set before the rate is known)
+_squares = [sum(((_weighted(_two, lam, 1e-5, c) - _weighted(_two, lam, -1e-5, c)) / 2e-5) ** 2 for c in _journals)
+            for lam in [k / 50 for k in range(51)]]
+check("... and lambda is the best one for the ratio", 0.1 < _est["lam"] < 0.9
+      and sum(s * s for s in _est["sums"].values()) < 1.01 * min(_squares), (_est["lam"], _squares.index(min(_squares)) / 50))
+# 19 of 20 eligible papers have the item, the tool finds it in all it takes for eligible, and misses the paper without it:
+# the best weight for the ratio would be near 2
+_narrow = ppi.ppi_cluster_among([([(1, 1, 1, 1, c) for c in range(19)] + [(1, 0, 0, 0, 19)] + [(0, None, 0, 0, c) for c in range(20, 40)],
+                                  [(c % 2, c % 2, c) for c in range(40, 440)])])
+check("... which is at most 1 when the tool leaves papers out", _narrow["lam"] == 1, _narrow["lam"])
+# effective journals: 12 eligible papers in 12 journals, 28 others in 28 more; and 200 others in one journal, 400 unjudged ones apart
+_few = [(1, c % 2, 1, c % 2, c) for c in range(12)]
+check("... the effective journals are the fewest of all papers, the judged and the eligible ones",
+      [ppi.ppi_cluster_among([(_few + [(0, None, 0, 0, 20 + k * apart) for k in range(n)], [(0, 0, 500 + k) for k in range(400)])])["effective"]
+       for n, apart in ((28, 1), (200, 0))] == [12, round(212 ** 2 / (200 ** 2 + 12), 6)])
+# 90 journals of 6 papers, with their own share of eligible papers and of the item among these (0.5 over all journals)
+_rng, _hit, _hit_plain = random.Random(12), 0, 0
+for _ in range(200):
+    _papers = []
+    for _c in range(90):
+        _e, _p = _rng.betavariate(3, 3), _rng.betavariate(0.7, 0.7)
+        for _k in range(6):
+            _ok = int(_rng.random() < _e)
+            _y = int(_rng.random() < _p) if _ok else None
+            _fe = _ok if _rng.random() < 0.95 else 1 - _ok
+            _papers.append((_ok, _y, _fe, (_y or 0) if _rng.random() < 0.95 else 1 - (_y or 0), _c))
+    _rng.shuffle(_papers)
+    _lab, _unl = _papers[:200], [x[2:] for x in _papers[200:]]
+    _est = ppi.ppi_cluster_among([(_lab, _unl)])
+    _plain = ppi.ppi_among([([x[:4] for x in _lab], [x[:2] for x in _unl])])
+    _hit += _est["ci_low"] <= 0.5 <= _est["ci_high"]
+    _hit_plain += _plain["ci_low"] <= 0.5 <= _plain["ci_high"]
+check("ppi_cluster_among: covers the rate of all journals where ppi_among does not",
+      _hit / 200 > 0.91 and _hit_plain / 200 < 0.88, (_hit / 200, _hit_plain / 200))
+
 # --cluster: 60 papers of 2 years in 30 journals of 2 (one paper of each
 # year), one paper without a journal; 40 judged
 with tempfile.TemporaryDirectory() as _d:
@@ -1190,6 +1310,19 @@ with tempfile.TemporaryDirectory() as _d:
           _all["strata"] == "2" and _all["clusters"] == "31" and _all["cluster_ci_low"] != ""
           and close(float(_all["cluster_rate"]),
                     (4 + 50 * (1 / 3 - float(_all["cluster_lambda"]) / 30)) / 60, 2e-4), _all)
+    # among the eligible papers: those of the first 24 journals
+    (_d / "ok.csv").write_text("paper_id,item,ok\n" + "".join(
+        f"{p},{int(k // 2 % 3 == 0)},{int(k < 36)}\n" for k, p in enumerate(_ids[:40])))
+    _cluster_map(reference_path=_d / "ok.csv", by=["year"], cluster_column="journal", eligible="ok")
+    _all, _diff = _read("rates_ppi.csv")[0], _read("differences_ppi.csv")[0]
+    _pc_among = ppi.ppi_cluster_among([([(int(k < 36), int(k // 2 % 3 == 0), 1, int(k // 2 % 3 == 0), k // 2) for k in range(40)],
+                                        [(1, int(k // 2 % 3 == 0), k // 2 if k < 59 else "alone") for k in range(40, 60)])])
+    check("--cluster with --eligible: the rate among the eligible papers, by journal",
+          [_all[c] for c in ("cluster_rate", "cluster_ci_low", "cluster_ci_high", "cluster_lambda", "clusters")]
+          == [fmt(_pc_among[c]) for c in ("rate", "ci_low", "ci_high", "lam")] + ["31"] and _all["judged_eligible"] == "36", (_all, _pc_among))
+    check("... and the difference, where the journals cancel", close(float(_diff["cluster_difference"]), 0, 0.03)
+          and float(_diff["cluster_ci_high"]) - float(_diff["cluster_ci_low"])
+          < float(_diff["ci_high"]) - float(_diff["ci_low"]), _diff)
     # an item of every sixth journal: 0.2 of the 20 judged ones, 0.1 of the others
     for _name, _n in (("t.csv", 60), ("ref.csv", 40)):
         (_d / _name).write_text("paper_id,item\n" + "".join(
@@ -1572,7 +1705,7 @@ with tempfile.TemporaryDirectory() as _t:
             check(name, all(w in str(err) for w in words), str(err))
     _refuse("--eligible needs --reference", ["--reference"], reference_path=None)
     _refuse("--eligible needs the person's word on eligibility", ["not a column of --reference"], eligible="year")
-    for _option in (dict(dsl=True), dict(cluster_column="year"), dict(accuracy_path=_refs)):
+    for _option in (dict(dsl=True), dict(accuracy_path=_refs)):
         _refuse(f"--eligible is refused with {next(iter(_option)).split('_')[0]}", ["cannot be used with --" + next(iter(_option)).split("_")[0]], **_option)
     _alone = _csv("alone.csv", [{k: r[k] for k in ("paper_id", "ok")} for r in _judged])
     _refuse("--eligible is refused when --reference has no item of the table beside it", ["alone.csv", "none of its columns is an item", "x, z"],

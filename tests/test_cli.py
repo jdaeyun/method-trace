@@ -62,7 +62,7 @@ modules = ["version", "matcher", "pdf_text", "pdf_layout", "pdf_links", "xml_tex
            "values", "paper", "profile_options", "accuracy", "map_svg", "make_map", "pdf_quality",
            "supplements", "about", "paper_values", "map_numbers", "rates_svg", "run_record", "errors", "pdf_doc", "pdf_signs", "pdf_shapes", "cli", "ppi", "section_names", "sampling",
            "parse", "sentences", "pdf_boxes", "pdf_equations", "letter_marks", "pdf_places", "pdf_lines", "pdf_captions", "pdf_tags", "pdf_tables", "pdf_headings", "pdf_front",
-           "pdf_sections", "table_columns", "table_rows", "table_heads"]
+           "pdf_sections", "table_columns", "table_rows", "table_heads", "explain"]
 assert sorted([*modules, "__init__"]) == sorted(p.stem for p in (ROOT / "src").glob("*.py")), "list every module"
 failed = []
 for m in modules:

@@ -200,8 +200,13 @@ WORD = re.compile(r"\w+")
 
 
 def negated(sent, spans, start, end, profile, dimension=None):
-    """True if a negation word is in the clause of the match at start..end
-    and near it: at most scope_rules.negation_window words between them
+    """Whether the match at start..end is negated (negation_word)."""
+    return bool(negation_word(sent, spans, start, end, profile, dimension))
+
+
+def negation_word(sent, spans, start, end, profile, dimension=None):
+    """The first negation word in the clause of the match at start..end
+    and near it, or "": at most scope_rules.negation_window words between them
     (no window: anywhere in the clause). Words that match
     negation_following_only ("rather than", "instead of") negate only what
     comes after them: "coded on paper rather than in software" does not
@@ -237,7 +242,7 @@ def negated(sent, spans, start, end, profile, dimension=None):
         if after_needs and m.start() >= end and not rx(after_needs).search(sent[cs:m.start()]):
             continue
         if window is None:
-            return True
+            return m.group(0)
         if m.end() <= start:
             gap = len(WORD.findall(sent[m.end():start]))
         elif m.start() >= end:
@@ -245,8 +250,8 @@ def negated(sent, spans, start, end, profile, dimension=None):
         else:
             gap = 0
         if gap <= window:
-            return True
-    return False
+            return m.group(0)
+    return ""
 
 
 def negation_part(sent, cs, ce, start, end, profile):

@@ -588,6 +588,9 @@ def main(argv=None):
                     help="CSV with paper_id and the --by column (e.g. the map's --papers)")
     ap.add_argument("--group-results",
                     help="write the Se and Sp per group (--by) to this CSV")
+    ap.add_argument("--allow-unsettled", action="store_true",
+                    help="write --reference-table and --reference-numbers also when answers of the people are not settled "
+                         "yet; these are left out, and they are the papers on which the people disagree")
     args = ap.parse_args(argv)
     if bool(args.by) != bool(args.groups) or bool(args.by) != bool(args.group_results):
         ap.error("--by, --groups and --group-results go together")
@@ -624,8 +627,12 @@ def main(argv=None):
     left = [p for (p, i), r in records.items() if r.get("settled_by") == "discussion" and not r["reported"]
             and (i == eligible or (records.get((p, eligible)) or {}).get("reported") != "no")]
     if left:
-        warnings.append(f"{len(left)} answers in {len(set(left))} papers are not settled yet (left out): methodtrace annotate "
-                        f"{args.workbook}")
+        unsettled = f"{len(left)} answers in {len(set(left))} papers are not settled yet"
+        if (args.reference_table or args.reference_numbers) and not args.allow_unsettled:
+            raise SystemExit(f"{unsettled}. A reference without them is of the papers on which the people agree, and the rates "
+                             f"corrected with it are off. Settle them (methodtrace annotate {args.workbook}), or give "
+                             "--allow-unsettled. Nothing was written.")
+        warnings.append(f"{unsettled} (left out): methodtrace annotate {args.workbook}")
     texts, wrong = [], []
     if args.values:
         try:

@@ -245,6 +245,8 @@ the corpus scripts write store such text as text, not as a formula.
   run and Markdown do not look for the boxes of figures and captions; those of tables are
   always found, since tables.csv has them ([pdf.md](pdf.md#where-they-stand-srcpdf_boxespy)). The schema version is still 1:
   fields were added, none changed.
+- `--out PAPERS.jsonl` (`parse_lines`) writes the same JSON, one paper on each line, in the order of the input; the rows of papers.csv go
+  to `PAPERS_papers.csv`, since several such files can stand in one folder.
 - Sentence ids count through the running text of the whole paper before
   `--parts` is applied, so they are the same in every output of one version.
 - Nothing is left empty without a word: a paper without a Methods part has
@@ -331,9 +333,9 @@ files. Formulas, reasons and simulations:
 |---|---|
 | rates_ppi.csv | `ppi_mean`; `ppi_stratified` with `--strata`; `ppi_cluster` for the `cluster_` columns |
 | differences_ppi.csv | `ppi_difference`, `ppi_cluster_difference` |
-| rates_ppi.csv, differences_ppi.csv with `--eligible` | `ppi_among`, fed by `split_among` |
+| rates_ppi.csv, differences_ppi.csv with `--eligible` | `ppi_among`, fed by `split_among`; `ppi_cluster_among` for the `cluster_` columns |
 | screening.csv | `screening` |
-| means_ppi.csv, mean_differences_ppi.csv with `--numbers` (`map_numbers.py`) | `ppi_number`, `ppi_number_difference` |
+| means_ppi.csv, mean_differences_ppi.csv with `--numbers` (`map_numbers.py`) | `ppi_number`, `ppi_number_difference`; `ppi_stratified` for `share_with_number`; `ppi_cluster_number`, `ppi_cluster_number_difference` for the `cluster_` columns |
 | cooccurrence_ppi.csv, cooccurrence_by_ppi.csv | `ppi_pair`; the heat maps come from the same `heatmap_svg` through `with_ppi` |
 | dsl_input.csv | `dsl_rows` |
 
@@ -537,6 +539,7 @@ files. Formulas, reasons and simulations:
 - In annotate.js only `source` (load, paper, save) knows where the papers and answers are: the server,
   or `onePage` for `--html`. `write_page` puts the code, PDF.js and the list of papers and items into
   annotate.html, with a CSP that lets no request out. It leaves out answers, annotators and folders.
+  The button for the CSV is coloured (`remind`) when `MANY_UNSENT` (20) answers are in no CSV, or any when all papers are done.
   The page keeps each answer in localStorage under its own `page_id` and writes a CSV with the columns of
   records.py, which `annotate` and `compare` read. What localStorage does not take (`unkept`) is in the CSV all the same;
   the page says so and asks before it is closed. A CSV that is opened gives the answers that are

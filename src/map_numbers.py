@@ -17,10 +17,15 @@ Output:
 - means.csv: the tool's own numbers of each column (and group, --by):
   papers, papers with a number, mean, sd, median, smallest, largest;
 - means_ppi.csv (--reference): the PPI++ mean (ppi.ppi_number) with a 95%
-  interval, next to the mean of the judged papers alone;
+  interval, next to the mean of the judged papers alone; and the PPI++ rate
+  of the papers that give the number (share_with_number), also where too
+  few of them were judged for a mean;
 - means_ppi_by_COLUMN.svg (--reference and --by): their figure;
 - mean_differences_ppi.csv (--reference and --by): each group's PPI++
   mean minus that of the first group;
+- with --cluster COLUMN (e.g. journal), both have a second estimate by
+  Cluster-Robust PPI++ (ppi.ppi_cluster_number; the cluster_ columns) for
+  statements about the broader literature, as in make_map.py;
 - number_errors.csv (--reference): the judged papers for which the tool
   and the person do not give the same;
 - paper_flow.csv: how many papers there are at each step (run_record.py).
@@ -37,21 +42,23 @@ from statistics import mean, median, stdev
 if __package__:
     from .about import same_note_of
     from .errors import MethodTraceError
-    from .make_map import (NO_JUDGEMENT, compared_groups, groups_of, link_reference, read_meta,
-                           read_table, strata_of, too_few, write)
+    from .make_map import (NO_JUDGEMENT, clusters_of, compared_groups, groups_of, link_reference, read_meta,
+                           read_table, strata_of, tell_uneven, too_few, write)
     from .accuracy import read_csv
     from .paper_values import NONE
-    from .ppi import MIN_LABELLED, exact, ppi_number, ppi_number_difference
+    from .ppi import (MIN_CLUSTERS, MIN_LABELLED, exact, ppi_cluster_number, ppi_cluster_number_difference, ppi_number,
+                      ppi_number_difference, ppi_stratified)
     from .rates_svg import group_figures, number
     from .run_record import FLOW_COLUMNS, paper_flow
 else:
     from about import same_note_of
     from accuracy import read_csv
     from errors import MethodTraceError
-    from make_map import (NO_JUDGEMENT, compared_groups, groups_of, link_reference, read_meta,
-                          read_table, strata_of, too_few, write)
+    from make_map import (NO_JUDGEMENT, clusters_of, compared_groups, groups_of, link_reference, read_meta,
+                          read_table, strata_of, tell_uneven, too_few, write)
     from paper_values import NONE
-    from ppi import MIN_LABELLED, exact, ppi_number, ppi_number_difference
+    from ppi import (MIN_CLUSTERS, MIN_LABELLED, exact, ppi_cluster_number, ppi_cluster_number_difference, ppi_number,
+                     ppi_number_difference, ppi_stratified)
     from rates_svg import group_figures, number
     from run_record import FLOW_COLUMNS, paper_flow
 
@@ -59,12 +66,12 @@ MEAN_COLUMNS = ["column", "group_by", "group", "papers", "with_number", "mean", 
                 "largest"]
 PPI_MEAN_COLUMNS = ["column", "group_by", "group", "judged", "judged_with_number", "tool_only",
                     "judged_no_value", "strata", "ppi_mean", "ppi_ci_low", "ppi_ci_high", "lambda",
-                    "share_with_number", "sample_mean", "sample_ci_low", "sample_ci_high", "sample_sd",
-                    "gain", "note"]
+                    "share_with_number", "share_ci_low", "share_ci_high", "sample_mean", "sample_ci_low",
+                    "sample_ci_high", "sample_sd", "gain", "clusters", "clusters_effective", "cluster_mean",
+                    "cluster_ci_low", "cluster_ci_high", "cluster_lambda", "note"]
 DIFFERENCE_COLUMNS = ["column", "group_by", "group", "compared_with", "mean", "mean_compared_with",
-                      "difference", "ci_low", "ci_high", "note"]
-
-
+                      "difference", "ci_low", "ci_high", "cluster_difference", "cluster_ci_low",
+                      "cluster_ci_high", "note"]
 ERROR_COLUMNS = ["column", "paper_id", "kind", "reference", "tool", "difference", "page", "part", "sentence"]
 KINDS = ["another number", "missed", "not in the paper"]
 NO_INTERVAL = ("no interval: the share of papers with a number is not clearly above 0, or all numbers are the same; "
@@ -117,7 +124,8 @@ def _only_none(cells):
 
 
 def _estimate(pids, tool, judged, strata):
-    """(ppi_number or None, why not, judged, unjudged) of one column in one group."""
+    """(ppi_number or None, why not, judged, unjudged, PPI++ rate of the
+    papers with a number or None) of one column in one group."""
     parts = {}
     for p in pids:
         if p in tool:
@@ -129,11 +137,33 @@ def _estimate(pids, tool, judged, strata):
     parts = [x for _, x in sorted(parts.items())]
     lab, unlab = [x for a, _ in parts for x in a], [x for _, b in parts for x in b]
     est = ppi_number(parts)
+    share = ppi_stratified([([(float(y is not None), float(f is not None)) for y, f in a], [float(f is not None) for f in b])
+                            for a, b in parts])
     if est:
-        return est, "", lab, unlab
+        return est, "", lab, unlab, share
     if not parts or any(len(a) < MIN_LABELLED for a, _ in parts):
-        return None, too_few(parts, "judged papers") + ": no PPI mean", lab, unlab
-    return None, f"fewer than {MIN_LABELLED} judged papers with a number: no PPI mean", lab, unlab
+        return None, too_few(parts, "judged papers") + ": no PPI mean", lab, unlab, share
+    return None, f"fewer than {MIN_LABELLED} judged papers with a number: no PPI mean", lab, unlab, share
+
+
+def _by_cluster(pids, tool, judged, strata, clusters):
+    """ppi_cluster_number of one column in one group."""
+    parts = {}
+    for p in pids:
+        if p in tool:
+            lab, unlab = parts.setdefault(strata[p] if strata else "", ([], []))
+            if p in judged:
+                lab.append((judged[p], tool[p], clusters[p]))
+            else:
+                unlab.append((tool[p], clusters[p]))
+    return ppi_cluster_number([x for _, x in sorted(parts.items())])
+
+
+def _few_clusters(*estimates):
+    """What to say when there are too few clusters for an interval, or ""."""
+    effective = min(e["effective"] for e in estimates)
+    return (f"no cluster_ interval: {effective:.0f} effective clusters, fewer than {MIN_CLUSTERS}" if effective < MIN_CLUSTERS
+            else "")
 
 
 def number_errors(columns, tool, judged, values_path):
@@ -178,21 +208,24 @@ def in_short(column, tool, judged, errors):
 
 
 def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), strata_column=None,
-                id_column="paper_id"):
+                id_column="paper_id", cluster_column=None):
     """Write the files into the folder out; returns the number of means."""
     if strata_column and not reference_path:
         raise MethodTraceError("--strata is used with --reference")
+    if cluster_column and not reference_path:
+        raise MethodTraceError("--cluster is used with --reference")
     table = read_table(table_path)
     same = same_note_of(Path(table_path).parent / "papers.csv", {r["paper_id"] for r in table})
     if same:
         print(same, file=sys.stderr)
     meta = read_meta(papers_path, id_column, False) if papers_path else {}
-    columns = [c for c in table[0] if c not in ("paper_id", None, *by, strata_column)
+    columns = [c for c in table[0] if c not in ("paper_id", None, *by, strata_column, cluster_column)
                and (any(_is_number(r[c]) for r in table) or _only_none([(r[c] or "").strip().lower() for r in table]))]
     if not columns:
         raise MethodTraceError(f"{table_path} has no column with numbers")
     tool = answers({r["paper_id"]: r for r in table}, columns, table_path)
     groups, strata = groups_of(table, meta, by), strata_of(table, meta, strata_column)
+    clusters = clusters_of(table, meta, cluster_column)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -225,15 +258,18 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
         text = in_short(c, tool, judged, errors)
         if text:
             print(text + " (number_errors.csv)", file=sys.stderr)
-    ests, rows = {}, []
+    ests, robust, rows = {}, {}, []
     for (column_by, group), pids in groups.items():
         for c in columns:
-            est, why, lab, unlab = _estimate(pids, tool[c], judged[c], strata)
+            est, why, lab, unlab, share = _estimate(pids, tool[c], judged[c], strata)
             ests[c, column_by, group] = est, why
             no_value = sum(p in linked and p in tool[c] and p not in judged[c] for p in pids)
             row = dict(column=c, group_by=column_by, group=group, judged=len(lab),
                        judged_with_number=sum(y is not None for y, _ in lab), tool_only=len(unlab),
                        judged_no_value=no_value, note=why)
+            if share:
+                row.update(share_with_number=_show(share["rate"]), share_ci_low=_show(share["ci_low"]),
+                           share_ci_high=_show(share["ci_high"]))
             if est:
                 notes = ["mean of the papers that give a number",
                          "assumes the judged papers are a random sample of these papers"
@@ -247,10 +283,16 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                     notes.append("gain below 1: the judged papers alone give a narrower interval (sample_ci)")
                 row.update(strata=est["strata"] if est["strata"] > 1 else "", ppi_mean=_show(est["mean"]),
                            ppi_ci_low=_show(est["ci_low"]), ppi_ci_high=_show(est["ci_high"]),
-                           share_with_number=_show(est["share"]), sample_mean=_show(est["sample_mean"]),
+                           sample_mean=_show(est["sample_mean"]),
                            sample_ci_low=_show(est["sample_ci_low"]), sample_ci_high=_show(est["sample_ci_high"]),
                            sample_sd=_show(est["sd"]), gain=_show(est["gain"]), note="; ".join(notes),
                            **{"lambda": _show(est["lam"])})
+                if clusters:
+                    of = robust[c, column_by, group] = _by_cluster(pids, tool[c], judged[c], strata, clusters)
+                    row.update(clusters=of["clusters"], clusters_effective=f"{of['effective']:.1f}",
+                               cluster_mean=_show(of["mean"]), cluster_ci_low=_show(of["ci_low"]),
+                               cluster_ci_high=_show(of["ci_high"]), cluster_lambda=_show(of["lam"]))
+                    row["note"] += f"; {_few_clusters(of)}" if _few_clusters(of) else ""
             rows.append(row)
     write(out / "means_ppi.csv", rows, PPI_MEAN_COLUMNS)
     figures, told = group_figures(rows, "means_ppi", "ppi_mean", "Mean among the papers that give a number",
@@ -259,6 +301,8 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
         (out / name).write_text(svg, encoding="utf-8")
     for text in told:
         print(text, file=sys.stderr)
+    if strata is None:
+        tell_uneven(groups, linked)
     if by:
         differences = []
         for column_by, values in compared_groups(groups):
@@ -274,6 +318,11 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                         row.update(difference=_show(d), ci_low=_show(low), ci_high=_show(high),
                                    note="each group corrected by its own judged papers"
                                         + ("" if low is not None else "; no interval: a group has none"))
+                        if clusters:
+                            pair = robust[c, column_by, group], robust[c, column_by, first]
+                            d, low, high = ppi_cluster_number_difference(*pair)
+                            row.update(cluster_difference=_show(d), cluster_ci_low=_show(low), cluster_ci_high=_show(high))
+                            row["note"] += f"; {_few_clusters(*pair)}" if _few_clusters(*pair) else ""
                     else:
                         row["note"] = "; ".join(f"group {g}: {w}" for g, w in ((first, base_why), (group, why)) if w)
                     differences.append(row)

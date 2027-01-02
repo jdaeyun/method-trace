@@ -375,6 +375,50 @@ async function alone(browser) {
     && /two places/.test(all["one data"].comment) && all["one data"].comment.includes("!"), [all["one coi"], all["one data"]]);
   check("one file: ... after which it says so and may be closed", /^CSV saved/.test(await full.textContent("#saved")) && !(await asks(full)), await full.textContent("#saved"));
 
+  // the button for the CSV stands out when 20 answers are in none yet, or when all papers are done
+  const due = (p) => p.evaluate(() => document.getElementById("write").classList.contains("due"));
+  const items = ["coi", "fund", "reg", "data"], copies = async (ids) => {
+    const csvFile = path.join(DIR, `${ids.join("")}.csv`), html = path.join(DIR, `${ids.join("")}.html`);
+    execFileSync(PYTHON, ["-c", `import csv, sys
+rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8-sig", newline="")))
+with open(sys.argv[2], "w", encoding="utf-8", newline="") as f:
+    out = csv.DictWriter(f, rows[0])
+    out.writeheader()
+    out.writerows(dict(r, paper_id=p) for p in sys.argv[3] for r in rows if r["paper_id"] == "two")`, RECORDS, csvFile, ids.join("")]);
+    execFileSync(PYTHON, [cli, "annotate", csvFile, "--html", html], { stdio: "ignore" });
+    return open(html);
+  };
+  const many = await copies(["a", "b", "c", "d", "e", "f"]), seen = [];
+  await many.fill("#who", "MN");
+  for (const id of ["a", "b", "c", "d", "e"]) {
+    await many.click(`#papers button:text-matches("^${id}")`);
+    for (const item of items) {
+      await answer(many, item, "no");
+      await many.waitForFunction((n) => document.getElementById("saved").textContent.includes(` ${n} new `), seen.length + 1);
+      seen.push(await due(many));
+    }
+  }
+  check("one file: with 20 answers in no CSV yet the button for it stands out", seen.length === 20 && seen.indexOf(true) === 19
+    && /20 new since the last CSV: save it now/.test(await many.textContent("#saved")), [seen, await many.textContent("#saved")]);
+  await many.reload();
+  await many.waitForSelector(".item");
+  const still = await due(many);
+  await csv(many);
+  check("one file: ... also when it is opened again, until the CSV is saved", still && !(await due(many)), still);
+  await many.context().close();
+  const single = await copies(["a"]);
+  await single.fill("#who", "MN");
+  await single.click("#papers button");
+  seen.length = 0;
+  const every = await single.evaluate(() => state.data.items.map((i) => i.id));
+  for (const item of every) {
+    await answer(single, item, "no");
+    await single.waitForFunction((n) => document.getElementById("saved").textContent.includes(` ${n} new `), seen.length + 1);
+    seen.push(await due(single));
+  }
+  check("one file: ... and when all papers are done", every.length > 3 && seen.indexOf(true) === every.length - 1, [every, seen]);
+  await single.context().close();
+
   // the CSV sent back is a file of records like that of the server
   execFileSync(PYTHON, [cli, "annotate", back, "--folder", path.join(DIR, "files", "papers"), "--html", path.join(DIR, "again.html")]);
   check("one file: nothing was asked for on the network", sent.length === 0, sent);

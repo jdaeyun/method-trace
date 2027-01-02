@@ -165,6 +165,22 @@ jobs:
         env:
           REQUIRE_WEBSITE: "1"      # nothing may be skipped here
 
+  # the R code in docs/r.md runs
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends r-base-core r-cran-jsonlite
+      - run: python tests/test_r_page.py
+        env:
+          REQUIRE_R: "1"      # nothing may be skipped here
+
   # CITATION.cff is valid (Zenodo reads it for each release)
   citation:
     runs-on: ubuntu-latest

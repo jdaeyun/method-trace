@@ -645,7 +645,8 @@ async function evidence(browser) {
   const told = await page.textContent("#saved");
   await page.click('#papers button:has-text("two")');
   const comments = [await value("reporting-comment"), await value("coi-comment")];
-  check("answers to a definition that has changed are marked", /the definition of 1 has changed/.test(told) && /^Definition changed \(items [\d.]+\): please check this row\. two guidelines$/.test(comments[0])
+  const itemsVersion = /^version: "(.+)"$/m.exec(fs.readFileSync(path.join(__dirname, "..", "annotation", "items_transparency.yaml"), "utf8"))[1];
+  check("answers to a definition that has changed are marked", /the definition of 1 has changed/.test(told) && comments[0] === `Definition changed (items ${itemsVersion}): please check this row. two guidelines`
     && comments[1] === "", [told, comments]);
   check("evidence: no errors on the page", errors.length === 0, errors);
   await context.close();

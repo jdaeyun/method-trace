@@ -22,7 +22,8 @@ papers (a blind sample) are not yet available.
 - Papers: the 2023 sample labelled for rtransparency
   (https://github.com/choxos/rtransparency, `data-raw/benchmark/`:
   `labels_2023_sample.csv` for coi, fund, reg, data, code and
-  `labels_oa_reporting.csv` for the reporting guideline), English papers
+  `labels_oa_reporting.csv` for the reporting guideline; version 1.2.0,
+  commit 7197498), English papers
   only (954 of 1000 by the article's declared language; 911 with a PDF).
   The labels were made by that package's maintainer; those for coi, fund
   and data were reconciled against that package's detector. Its

@@ -1,6 +1,6 @@
 # Rule book: Transparency indicators (whole paper)
 
-Profile version 0.10.1.dev0, items version 0.2.0. Made with `methodtrace rulebook` from `transparency.yaml` and `items_transparency.yaml`; do not edit by hand (change the profile or the items and make it again).
+Profile version 0.10.1.dev0, items version 0.10.1.dev0. Made with `methodtrace rulebook` from `transparency.yaml` and `items_transparency.yaml`; do not edit by hand (change the profile or the items and make it again).
 
 How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in no cited figures or tables (`include_cited_floats` is empty) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for any profile entries that no active item uses (such as entries kept for draft or retired items); the paper x item table counts active items only.
 
@@ -24,7 +24,7 @@ Id `fund`; status active.
 
 **Reported if:** The paper says the work received funding (a grant, a funder, a sponsor, or support from the authors' own institution).
 
-**Not if:** "No specific funding", "unfunded", or no statement.
+**Not if:** "No specific funding", "unfunded", only the open-access fee was paid ("Open access funding provided by ..."), or no statement.
 
 **What the tool counts** (dimension `funding`):
 

@@ -177,6 +177,7 @@ bundled ones; your own is a YAML file.
 | check the statistics behind the rates | [docs/statistics.md](https://github.com/jdaeyun/method-trace/blob/main/docs/statistics.md), [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md) (simulations) |
 | choose a profile, write your own rules | [docs/profiles.md](https://github.com/jdaeyun/method-trace/blob/main/docs/profiles.md) |
 | give the text to an LLM or another program, and correct its answers | [docs/parsed_papers.md](https://github.com/jdaeyun/method-trace/blob/main/docs/parsed_papers.md) |
+| use it from R | [docs/r.md](https://github.com/jdaeyun/method-trace/blob/main/docs/r.md) |
 | know how PDFs are read, and change it | [docs/pdf_reading.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_reading.md) |
 | see how well PDFs are read, and compare with GROBID, Docling and PyMuPDF4LLM | [docs/pdf_vs_xml.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_vs_xml.md), [docs/pdf_tools.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_tools.md); on arXiv papers: [docs/pdf_tools_arxiv.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_tools_arxiv.md) |
 | read how the PDF reader was made: written by an AI, with no AI in it | [docs/pdf_parser_no_ai.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_parser_no_ai.md) |

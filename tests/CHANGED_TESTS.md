@@ -17,6 +17,12 @@ A reason says one of these, and what it rests on:
   formula, a definition).
 - **same meaning**: renamed, moved into a helper, stricter.
 
+## Unreleased
+
+- `annotate_browser.js: answers to a definition that has changed are marked`: wrong test: it took a version to be digits and points only, but the items file has
+  a development version when its text changes between releases (CLAUDE.md, "Versions"). The right value is the `version` that stands in
+  `annotation/items_transparency.yaml`; the check now asks for exactly this one.
+
 ## 0.10.0
 
 - `test_map.py: ppi_cluster: lam and variance by the paper's equations`: behaviour: for the weight, the error of a judged paper is taken from the

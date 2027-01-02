@@ -3,7 +3,7 @@
 # whole paper is read (back matter and front-matter notes included).
 # Fields as in annotation/items_ts.yaml. The word lists are in
 # config/profiles/transparency.yaml.
-version: "0.2.0"
+version: "0.10.1.dev0"
 
 group_titles:
   disclosure: Disclosures
@@ -41,7 +41,8 @@ items:
   label: Funding received
   reported_if: The paper says the work received funding (a grant, a funder, a
     sponsor, or support from the authors' own institution).
-  not_if: '"No specific funding", "unfunded", or no statement.'
+  not_if: '"No specific funding", "unfunded", only the open-access fee was paid
+    ("Open access funding provided by ..."), or no statement.'
   tool_output: dimension funding
   match:
     dimension: funding

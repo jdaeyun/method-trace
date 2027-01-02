@@ -19,7 +19,7 @@ def check(name, ok, detail=""):
         print(f"NG {name} {detail}")
 
 
-TS_ITEMS = ROOT / "annotation/items_ts.yaml"
+TS_ITEMS = ROOT / "tests/profiles/items_ts.yaml"
 items = yaml.safe_load((TS_ITEMS).read_text(encoding="utf-8"))["items"]
 ids = [i["id"] for i in items]
 check("item ids are unique", len(ids) == len(set(ids)), ids)
@@ -128,7 +128,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
 # the TTE items file has a guide of its own
 with tempfile.TemporaryDirectory() as tmp:
-    make_workbook(Path(tmp) / "tte.xlsx", ["paper-a"], items_path=ROOT / "annotation/items_tte.yaml")
+    make_workbook(Path(tmp) / "tte.xlsx", ["paper-a"], items_path=ROOT / "tests/profiles/items_tte.yaml")
     guide = {r[0]: r[1] for r in load_workbook(Path(tmp) / "tte.xlsx")["How to use"]
              .iter_rows(values_only=True) if r[0]}
     check("TTE workbook: scope names the protocol table", "protocol" in guide.get("Scope", ""))
@@ -335,7 +335,7 @@ with tempfile.TemporaryDirectory() as tmp:
           "guideline_prisma,all,2,1,0,0,1" in _out.getvalue(), _out.getvalue()[:400])
 
     # upgrade: change one definition and add one item
-    spec = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
+    spec = yaml.safe_load((ROOT / "tests/profiles/items_ts.yaml").read_text(encoding="utf-8"))
     spec["items"][0]["reported_if"] = "Changed wording."
     spec["items"].append(dict(id="new_item", group="flags", label="New", reported_if="x",
                               not_if="", tool_output="none", status="draft"))
@@ -369,7 +369,7 @@ with tempfile.TemporaryDirectory() as tmp:
     *_, dropped = upgrade(book, tmp / "x.xlsx", items_path=fewer, drop=True)
     check("--drop drops them", len(dropped) == 2)
     # rename an item that has filled rows: rows move, with a note
-    spec3 = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
+    spec3 = yaml.safe_load((ROOT / "tests/profiles/items_ts.yaml").read_text(encoding="utf-8"))
     for i in spec3["items"]:
         if i["id"] == "stage_1":
             i["id"], i["renamed_from"] = "stage_one", ["stage_1"]
@@ -394,7 +394,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if any(old_rr.cell(row=r, column=c).value not in (None, "") for c in range(5, 12)):
             filled.add(iid)
     empty_first = next(i for i in order[:order.index("stage_1")] if i not in filled)
-    spec4 = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
+    spec4 = yaml.safe_load((ROOT / "tests/profiles/items_ts.yaml").read_text(encoding="utf-8"))
     spec4["items"] = [i for i in spec4["items"] if i["id"] != empty_first]
     for i in spec4["items"]:
         if i["id"] == "stage_1":
@@ -408,7 +408,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("renamed from two old ids: the filled one moves", all(moved) and len(moved) == 2,
           (empty_first, moved))
     # an items file of one's own without a version
-    own = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
+    own = yaml.safe_load((ROOT / "tests/profiles/items_ts.yaml").read_text(encoding="utf-8"))
     del own["version"]
     for i in own["items"]:
         if i["id"] == "stage_1":
@@ -421,7 +421,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("items file without a version: a workbook can be made and upgraded", ("Items version", "not given") in guide
           and len(notes) == 2 and all("Moved from stage_1 (new items file): " in n for n in notes), (guide[:4], notes))
     # retired items: only those the old workbook has are kept
-    spec5 = yaml.safe_load((ROOT / "annotation/items_ts.yaml").read_text(encoding="utf-8"))
+    spec5 = yaml.safe_load((ROOT / "tests/profiles/items_ts.yaml").read_text(encoding="utf-8"))
     for i in spec5["items"]:
         if i["id"] == "stage_1":
             i["status"] = "retired"
@@ -531,7 +531,7 @@ try:
     _msg = ""
 except SystemExit as _e:
     _msg = str(_e)
-check("workbook: unknown items name lists the bundled ones", "items_ts" in _msg, _msg)
+check("workbook: unknown items name lists the bundled ones", "items_transparency" in _msg, _msg)
 
 # ids: an exact id first, then a suffix (as read_hits), review 15
 import tempfile as _tf  # noqa: E402

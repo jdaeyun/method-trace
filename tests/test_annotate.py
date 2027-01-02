@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("no item of the bundled file is on eligibility", data["eligibility"] == "")
     check("a paper is its name and its kind", data["papers"] == [
         {"id": "cup", "type": "xml", "file": "cup.xml"}, {"id": "tea", "type": "pdf", "file": "tea.pdf"}], data["papers"])
-    ts = annotate.start(options(tmp / "ts.csv", [papers], items="items_ts")).data()
+    ts = annotate.start(options(tmp / "ts.csv", [papers], items=ROOT / "tests/profiles/items_ts.yaml")).data()
     fields = {i["id"]: i["fields"] for i in ts["items"]}
     check("tool items ask for the tool and the basis", fields["tool_screening"] == ["tool_names", "use_basis"], fields)
     check("a tool without a known use has no basis to give", fields["tool_use_unspecified"] == ["tool_names"], fields)
@@ -245,7 +245,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a paper that moved is found in --folder",
           [p["type"] for p in annotate.go_on(options(book, folder=str(tmp))).data()["papers"]] == ["xml", "pdf"])
     check("another items file is refused", "are not those of the items file"
-          in (refused(annotate.go_on, options(book, items="items_ts")) or ""))
+          in (refused(annotate.go_on, options(book, items=ROOT / "tests/profiles/items_ts.yaml")) or ""))
     (tmp / "other.csv").write_text("paper_id,item_id,reported\na,coi,yes\n", encoding="utf-8")
     check("a CSV of another kind is refused", "not a file of methodtrace annotate"
           in (refused(RecordsFile, tmp / "other.csv") or ""))

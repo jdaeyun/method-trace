@@ -51,8 +51,8 @@ except KeyError:
 check("reading an unknown rule is an error in the code", unknown_read)
 
 # checks
-bundled = load_profile(resolve_profile("thematic_synthesis"))
-check("the bundled profile passes", not refused(bundled))
+bundled = load_profile(ROOT / "tests/profiles/thematic_synthesis.yaml")
+check("the thematic synthesis profile passes", not refused(bundled))
 check("its scope_rules are all known", set(bundled["scope_rules"]) <= set(SCOPE_RULES),
       set(bundled["scope_rules"]) - set(SCOPE_RULES))
 check("an unknown scope_rules key is refused (a typo would be ignored otherwise)",
@@ -70,7 +70,7 @@ check("bracket_isolates_negation_dimensions: stages and known dimensions pass",
 
 with tempfile.TemporaryDirectory() as tmp:
     bad = Path(tmp) / "bad.yaml"
-    bad.write_text(Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")
+    bad.write_text((ROOT / "tests/profiles/thematic_synthesis.yaml").read_text(encoding="utf-8")
                    .replace("scope_rules:\n", "scope_rules:\n  lookback_sentence: 1\n", 1),
                    encoding="utf-8")
     try:
@@ -201,6 +201,34 @@ check("a profile without a version gives hits, with an empty profile_version",
 for _parts, _want in ((["methods", "unknown"], True), (["methods"], True), (["methods", "results"], False),
                       (["methods", "back_matter"], False), (["results"], False), (None, False)):
     check(f"reads only the Methods: {_parts}", reads_only_methods({"include_parts": _parts}) is _want)
+
+# the items file a profile names: beside the profile first, then a bundled one
+from batch import batch as _batch  # noqa: E402
+from run import choose_items  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    for folder in ("own", "plain"):
+        (tmp / folder).mkdir()
+        (tmp / folder / "lamps.yaml").write_text(
+            "profile_name: Lamps\nversion: '1'\nitems: items_transparency.yaml\ninclude_parts: [methods]\n"
+            "scope_rules: {lookback_sentences: 0, lookahead_sentences: 0}\n"
+            "negation_pattern: '\\bno\\b'\ndimensions:\n  lamps:\n    - name: Lantern\n      phrases: [lantern]\n", encoding="utf-8")
+    own = tmp / "own" / "items_transparency.yaml"
+    own.write_text("version: '1'\nitems:\n- id: lantern\n  label: Lantern\n  match: {dimension: lamps}\n  status: active\n", encoding="utf-8")
+    (tmp / "a.xml").write_text("<article><body><sec sec-type='methods'><title>Methods</title><p>A lantern was lit.</p></sec></body></article>",
+                               encoding="utf-8")
+    _batch(tmp / "own" / "lamps.yaml", [tmp / "a.xml"], tmp / "out", log=None)
+    table = (tmp / "out" / "paper_item_table.csv").read_text(encoding="utf-8-sig").split()
+    check("items file: the one beside the profile, before a bundled one of the same name", table == ["paper_id,lantern", "a,1"], table)
+    lamps = load_profile(tmp / "plain" / "lamps.yaml")
+    try:
+        choose_items(None, lamps, folder=tmp / "plain")
+        said = ""
+    except MethodTraceError as e:
+        said = str(e)
+    check("items file: none beside the profile, the bundled one (which does not fit this profile)", "does not fit" in said, said)
+    check("items file: one that is given comes before the one beside the profile",
+          choose_items(str(own), lamps, folder=tmp / "plain") == own)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

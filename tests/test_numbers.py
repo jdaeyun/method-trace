@@ -272,9 +272,9 @@ def save(path, header, rows):
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    from run import resolve_profile  # noqa: E402
-    text = Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")
+    text = (ROOT / "tests/profiles/thematic_synthesis.yaml").read_text(encoding="utf-8")
     (tmp / "p.yaml").write_text(text + PROFILE, encoding="utf-8")
+    (tmp / "items_ts.yaml").write_text((ROOT / "tests/profiles/items_ts.yaml").read_text(encoding="utf-8"), encoding="utf-8")
     (tmp / "a.xml").write_text(XML % " (I2 = 12%)", encoding="utf-8")
     (tmp / "b.xml").write_text(XML % "", encoding="utf-8")
     (tmp / "c.xml").write_text((XML % "").replace("(I2 = 48%)", ""), encoding="utf-8")

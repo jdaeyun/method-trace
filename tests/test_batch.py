@@ -12,7 +12,7 @@ from errors import MethodTraceError  # noqa: E402
 from batch import batch, find_papers, methods_words, paper_ids  # noqa: E402
 from judge import column_name, found_rows, judge, judged_items  # noqa: E402
 
-PROFILE = ROOT / "config/profiles/thematic_synthesis.yaml"
+PROFILE = ROOT / "tests/profiles/thematic_synthesis.yaml"
 checks = []
 
 
@@ -211,10 +211,10 @@ with tempfile.TemporaryDirectory() as d:
     tmp = Path(d)
     (tmp / "paper_b.nxml").write_text(NO_METHODS, encoding="utf-8")
     said = {}
-    for prof in ("thematic_synthesis", "transparency"):
+    for prof, given in (("thematic_synthesis", str(PROFILE)), ("transparency", "transparency")):
         buf = _io.StringIO()
         with _cl.redirect_stdout(buf), _cl.redirect_stderr(_io.StringIO()):
-            batch_main([prof, str(tmp / "paper_b.nxml"), "--out",
+            batch_main([given, str(tmp / "paper_b.nxml"), "--out",
                         str(tmp / ("out_" + prof))])
         said[prof] = buf.getvalue()
 check("batch summary: the Methods-only warning only for a Methods-only profile",

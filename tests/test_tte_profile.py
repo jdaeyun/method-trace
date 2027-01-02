@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from matcher import keep_parts, load_profile, search  # noqa: E402
 
-profile = load_profile(ROOT / "config/profiles/target_trial_emulation.yaml")
+profile = load_profile(ROOT / "tests/profiles/target_trial_emulation.yaml")
 
 CASES = [
     ("The protocol of the target trial and its emulation are summarised in Table 1.",

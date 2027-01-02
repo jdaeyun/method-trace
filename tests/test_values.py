@@ -159,9 +159,10 @@ with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "made_up.xml"
     path.write_text(XML, encoding="utf-8")
     prof = Path(tmp) / "meta.yaml"
-    prof.write_text(Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")
+    prof.write_text((ROOT / "tests/profiles/thematic_synthesis.yaml").read_text(encoding="utf-8")
                     + "\nvalues:\n  - name: I2\n    phrases: [I2, I-squared]\n"
                     "    parts: [results, tables_figures]\n", encoding="utf-8")
+    (Path(tmp) / "items_ts.yaml").write_text((ROOT / "tests/profiles/items_ts.yaml").read_text(encoding="utf-8"), encoding="utf-8")
     found = []
     run(load_profile(prof), path, values=found)
     got = sorted((r["source"], r["value"], r["lower"], r["upper"]) for r in found)
@@ -179,11 +180,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the tables of XML papers have no check and no level",
           {(r["source"], r["table_check"], r["table_level"]) for r in rows} == {("table", "", ""), ("text", "", "")}, rows)
     out2 = Path(tmp) / "out2"
-    batch("thematic_synthesis", [path], out2, log=None)
+    batch(ROOT / "tests/profiles/thematic_synthesis.yaml", [path], out2, log=None)
     check("no values.csv without values in the profile", not (out2 / "values.csv").exists())
 
     from rulebook import rulebook  # noqa: E402
-    book = rulebook(prof, ROOT / "annotation" / "items_ts.yaml")
+    book = rulebook(prof, ROOT / "tests" / "profiles" / "items_ts.yaml")
     check("the rule book lists the values", "## Values taken out" in book and "### I2" in book)
 
     from rulebook import value_lines  # noqa: E402
@@ -195,7 +196,7 @@ with tempfile.TemporaryDirectory() as tmp:
                   ["- Parts: `results`", "- Never in the parts: `abstract`"]], got)
 
     bad = Path(tmp) / "bad.yaml"
-    bad.write_text(Path(resolve_profile("thematic_synthesis")).read_text(encoding="utf-8")
+    bad.write_text((ROOT / "tests/profiles/thematic_synthesis.yaml").read_text(encoding="utf-8")
                    + "\nvalues:\n  - name: I2\n", encoding="utf-8")
     try:
         load_profile(bad)

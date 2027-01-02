@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from matcher import load_profile, search  # noqa: E402
 
-profile = load_profile(ROOT / "config/profiles/thematic_synthesis.yaml")
+profile = load_profile(ROOT / "tests/profiles/thematic_synthesis.yaml")
 cases = yaml.safe_load((ROOT / "tests/cases.yaml").read_text(encoding="utf-8"))
 failed = 0
 for n, case in enumerate(cases, 1):

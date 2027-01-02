@@ -6,10 +6,8 @@ Write all project files in plain English.
 A rule-based tool for meta-research on how papers report their methods.
 The default profile is `transparency` (transparency indicators in any
 field: competing interests, funding, registration, data and code
-shared, reporting guideline). Other profiles: `thematic_synthesis`
-(qualitative evidence syntheses that use thematic synthesis, Thomas &
-Harden 2008; items in `annotation/items_ts.yaml`), `cerqual`
-(GRADE-CERQual reporting) and `target_trial_emulation` (on hold).
+shared, reporting guideline). It is the only one in the package. Three
+more, never evaluated, are in `tests/profiles/` for the tests.
 Each profile names its own items file. For each paper and item, the
 tool says whether the item is reported and shows where (the evidence
 sentences with context). Each item needs a measured error rate (recall
@@ -59,8 +57,8 @@ paper x item table that others can analyse in their own way.
 CLAUDE.md holds the aims, principles and working rules. How the code
 works is in `docs/architecture/` (start at its README.md: the pipeline
 and a table of every module):
-- `scope.md`: decisions on what counts (stages, tools and their uses,
-  vague reports, Methods only, what was synthesised, cited figures).
+- `scope.md`: decisions on what the bundled profile counts (for the three
+  of the tests: `tests/profiles/README.md`).
 - `pdf.md`, `xml.md`: the two readers.
 - `tables-and-values.md`: table cells, matching in tables, values.
 - `matching.md`: Paper, profile options, matcher, citations, phrases,
@@ -91,7 +89,7 @@ only, as does the month of a change. A new module goes in the module table of
 
 ## Versions
 - The code version is in `src/version.py` (one place). Each profile,
-  its items file (`annotation/items*.yaml`) and `corpus/screening.yaml` carry their own
+  its items file (`annotation/items*.yaml`) carry their own
   `version`. Every output row has `tool_version` and `profile_version`.
 - List changes in CHANGELOG.md.
 - Between releases: the code and

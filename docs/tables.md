@@ -86,11 +86,9 @@ cell, "row label | column heading: cell" ("Pain | I2: 30%"), so an
 item named in the row label or the heading and its value in the
 cell are seen together; the PDF units come from the rebuilt cells of `tables.csv`. Header rows and notes are units of their own, and a
 first-column cell is a unit only when the rest of its row is empty
-(a group row). The thematic synthesis and transparency profiles do
-not count hits in tables; the GRADE-CERQual profile reads the tables
-of the whole paper (the Summary of Qualitative Findings and the
-Evidence Profile), and the target trial emulation profile counts
-hits in tables cited from the Methods (`include_cited_floats:
+(a group row). The transparency profile does
+not count hits in tables. A profile can count them in the tables
+of the whole paper (`tables_figures` in `include_parts`), or only in those cited from the Methods (`include_cited_floats:
 [figure, table]`). Hits
 have the columns `table`, `row` and `col`: the table's label and,
 for a cell, its row and column (with `rows`, the row of an XML table

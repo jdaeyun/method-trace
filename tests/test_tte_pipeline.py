@@ -22,8 +22,8 @@ from compare import compare, read_hits, read_records  # noqa: E402
 from make_workbook import make_workbook  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 
-PROFILE = ROOT / "config/profiles/target_trial_emulation.yaml"
-TTE_ITEMS = ROOT / "annotation/items_tte.yaml"
+PROFILE = ROOT / "tests/profiles/target_trial_emulation.yaml"
+TTE_ITEMS = ROOT / "tests/profiles/items_tte.yaml"
 checks = []
 
 
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
     papers = sorted((tmp / "in").glob("*.xml"))
 
     # batch without --items: the profile names items_tte.yaml
-    batch("target_trial_emulation", papers, tmp / "out", log=None)
+    batch(ROOT / "tests/profiles/target_trial_emulation.yaml", papers, tmp / "out", log=None)
     with open(tmp / "out" / "paper_item_table.csv", encoding="utf-8-sig") as f:
         table = list(csv.DictReader(f))
     ids = [i["id"] for i in yaml.safe_load(TTE_ITEMS.read_text(encoding="utf-8"))["items"]
@@ -87,15 +87,15 @@ with tempfile.TemporaryDirectory() as tmp:
           and by["tte_b"]["protocol_time_zero"] == "0", by["tte_b"])
 
     # another method's items file is refused, by path or by bundled name
-    for given in (ROOT / "annotation/items_ts.yaml", "items_ts"):
+    for given in (ROOT / "tests/profiles/items_ts.yaml", "items_transparency"):
         try:
             batch(PROFILE, papers, tmp / "refused", items_path=given, log=None)
             said = ""
         except MethodTraceError as e:
             said = str(e)
-        check(f"batch: the thematic synthesis items are refused ({given!s:.30})",
+        check(f"batch: the items of another profile are refused ({Path(given).name})",
               "does not fit" in said, said)
-    batch(PROFILE, papers, tmp / "named", items_path="items_tte", log=None)
+    batch("transparency", papers, tmp / "named", items_path="items_transparency", log=None)
     check("batch: --items by bundled name", (tmp / "named" / "paper_item_table.csv").exists())
     try:
         batch(PROFILE, papers, tmp / "missing", items_path="items_none", log=None)
@@ -103,9 +103,9 @@ with tempfile.TemporaryDirectory() as tmp:
     except MethodTraceError as e:
         said = str(e)
     check("batch: an unknown items name is refused with the bundled names",
-          "not found" in said and "items_tte" in said, said)
+          "not found" in said and "items_transparency" in said, said)
     check("resolve_items: a bundled name with or without .yaml",
-          resolve_items("items_tte") == resolve_items("items_tte.yaml") is not None)
+          resolve_items("items_transparency") == resolve_items("items_transparency.yaml") is not None)
 
     # export for the viewer, and the map
     data = export(tmp / "out", TTE_ITEMS)

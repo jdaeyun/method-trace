@@ -21,14 +21,14 @@ DEFAULT_ITEMS_NAME = "items_transparency.yaml"
 DEFAULT_ITEMS = next((p for p in (HERE / "annotation" / DEFAULT_ITEMS_NAME,
                                   HERE.parent / "annotation" / DEFAULT_ITEMS_NAME) if p.exists()),
                      HERE.parent / "annotation" / DEFAULT_ITEMS_NAME)
-# bundled items files (items_transparency.yaml, items_ts.yaml, ...): the installed folder
+# bundled items files (items_transparency.yaml): the installed folder
 # first, as for profiles
 ITEM_FOLDERS = (HERE / "annotation", HERE.parent / "annotation")
 
 
 def resolve_items(name):
     """An items file: the path given, or the name of a bundled items file
-    ("items_tte" or "items_tte.yaml"). None if neither exists."""
+    ("items_transparency" or "items_transparency.yaml"). None if neither exists."""
     path = Path(name)
     if path.is_file():
         return path
@@ -69,7 +69,7 @@ def bundled_items():
 
 def items_label(path):
     """How batch records an items file in papers.csv (items_file): the
-    bundled name ("items_ts") for a bundled file, else the path given."""
+    bundled name ("items_transparency") for a bundled file, else the path given."""
     path = Path(path)
     for folder in ITEM_FOLDERS:
         candidate = folder / path.name

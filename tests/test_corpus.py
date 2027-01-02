@@ -10,7 +10,6 @@ sys.path.insert(0, str(ROOT / "corpus"))
 from sample_openalex import (abstract_text, pmcid_of, row_of, sample,  # noqa: E402
                              without_key)
 import fetch_xml  # noqa: E402
-from make_screening import hints_for, list_formula, load_config  # noqa: E402
 import tempfile  # noqa: E402
 import urllib.error  # noqa: E402
 from unittest import mock  # noqa: E402
@@ -153,151 +152,6 @@ with tempfile.TemporaryDirectory() as tmp:
           (tmp / "out" / "PMC7" / "PMC7.1.xml").read_bytes() == b"abc" and "PMC7,PMC7.1,1," in log,
           log)
 
-# Screening hints
-config = load_config()
-sentences = [
-    {"part": "title", "sentence": "Living with X: a systematic review"},
-    {"part": "abstract", "sentence": "We reviewed qualitative studies."},
-    {"part": "methods", "sentence": "Findings were analysed using thematic synthesis."},
-    {"part": "references", "sentence": "Thomas J. Methods for the thematic synthesis."}]
-hints = hints_for({"title": "Living with X: a systematic review", "abstract": ""},
-                  sentences, config["hints"])
-check("hint: not in title/abstract", hints["hint_ts_title_abstract"] == "no", hints)
-check("hint: one Methods sentence", hints["hint_ts_methods"] == 1, hints)
-check("hint: references not counted", hints["hint_ts_anywhere"] == 1, hints)
-check("hint: first sentence shown",
-      hints["first_methods_sentence_ts"].startswith("Findings were"), hints)
-nofull = hints_for({"title": "A scoping review protocol", "abstract": "thematic synthesis"},
-                   None, config["hints"])
-check("hint without full text",
-      (nofull["full_text"], nofull["hint_ts_title_abstract"], nofull["hint_scoping"],
-       nofull["hint_protocol"], nofull["hint_ts_methods"]) == ("no", "yes", "yes", "yes", ""),
-      nofull)
-
-# Full-text screening: pages and workbook (made-up paper)
-from make_fulltext_screening import build as build_stage2  # noqa: E402
-from openpyxl import load_workbook  # noqa: E402
-
-PAPER = b"""<article><front><article-meta><title-group><article-title>A review</article-title>
-</title-group><abstract><p>We used thematic synthesis.</p></abstract></article-meta></front>
-<body><sec><title>Methods</title><p>Data were coded in NVivo. A thematic synthesis followed.
-Quantitative studies were not eligible.</p></sec>
-<sec><title>Results</title><p>Three themes.</p></sec></body></article>"""
-with tempfile.TemporaryDirectory() as tmp:
-    tmp = Path(tmp)
-    (tmp / "xml").mkdir()
-    (tmp / "xml" / "PMC9.xml").write_bytes(PAPER)
-    stage1 = [{"pmcid": "PMC9", "rank": 1, "year": 2012, "title": "A review", "include": "Yes"},
-              {"pmcid": "PMC8", "rank": 2, "year": 2013, "title": "No XML", "include": "unclear"}]
-    rows = build_stage2(stage1, tmp / "xml", tmp / "out", config)
-    page = (tmp / "out" / "fulltext" / "PMC9.html").read_text(encoding="utf-8")
-    check("full text page with marks", page.count("<mark>") == 2 and "<h2>methods</h2>" in page)
-    check("methods text with heading",
-          rows[0]["methods_text"].startswith("[Methods]") and "NVivo" in rows[0]["methods_text"],
-          rows[0]["methods_text"])
-    check("sentences naming the method, with their part",
-          rows[0]["ts_sentences"].splitlines() == ["(abstract) We used thematic synthesis.",
-                                                   "(methods) A thematic synthesis followed."],
-          rows[0]["ts_sentences"])
-    check("Methods sentences with a material hint",
-          rows[0]["material_sentences"] == "Quantitative studies were not eligible.",
-          rows[0]["material_sentences"])
-    ws = load_workbook(tmp / "out" / "fulltext_screening.xlsx")["Full text"]
-    links = [ws.cell(row=r, column=7).value for r in (2, 3)]
-    check("link to the page, or a note when there is no XML",
-          links == ["open full text", "no open access XML"], links)
-    check("PMC link for every paper",
-          all(ws.cell(row=r, column=8).hyperlink is not None for r in (2, 3)))
-    headers = [c.value for c in ws[1]]
-    check("columns for the full-text decisions",
-          headers[-5:] == ["synthesised_data", "name_strength", "main_analysis", "body_check",
-                           "inclusion_basis"], headers[-5:])
-    check("material hint column after ts_sentences",
-          headers.index("material_sentences") == headers.index("ts_sentences") + 1, headers)
-    build_stage2(stage1, tmp / "xml", tmp / "out", config, light=True)
-    book = load_workbook(tmp / "out" / "light_screening.xlsx")
-    ws = book["Full text"]
-    headers = [c.value for c in ws[1]]
-    check("light check: two questions only",
-          headers[11:] == ["include", "exclude_reason", "name_where", "synthesised_data",
-                           "main_analysis", "notes"], headers)
-    check("light check: computed main_analysis",
-          str(ws.cell(row=2, column=headers.index("main_analysis") + 1).value).startswith("=IF("))
-    check("light check: dropdowns only for its own columns",
-          len(ws.data_validations.dataValidation) == 4, len(ws.data_validations.dataValidation))
-    check("light check: its own guide",
-          book["How to screen"]["A1"].value.startswith("Light full-text check"))
-    check("full workbook kept", (tmp / "out" / "fulltext_screening.xlsx").exists())
-
-# Material hint (pattern D, decision by the user)
-material = re.compile(config["hints"]["material"], re.IGNORECASE)
-for text, want in [("Mixed-methods studies were included.", True),
-                   ("We searched grey literature.", True),
-                   ("Eligibility was assessed by two reviewers.", True),
-                   ("All study designs were considered.", True),
-                   ("Types of evidence: qualitative studies.", True),
-                   ("We included qualitative studies only.", False),
-                   ("Themes were quantified.", False)]:
-    check(f"material hint: {text}", bool(material.search(text)) == want)
-
-# Dropdown lists: Excel allows 255 characters
-check("reason list fits in a dropdown", len(list_formula(config["exclude_reasons"])) <= 255)
-try:
-    list_formula(["x" * 300])
-    check("too long a dropdown list stops", False)
-except ValueError:
-    check("too long a dropdown list stops", True)
-from openpyxl import Workbook  # noqa: E402
-book = Workbook()
-ref = list_formula(["x" * 30] * 10, book)
-check("a long list goes to a hidden Lists sheet",
-      ref == "Lists!$A$1:$A$10" and book["Lists"].sheet_state == "hidden"
-      and book["Lists"]["A10"].value == "x" * 30, ref)
-check("a second long list gets the next column", list_formula(["y" * 30] * 10, book)
-      == "Lists!$B$1:$B$10")
-check("inclusion basis values", "outside_methods_citation" in config["inclusion_basis"])
-check("new reasons in the criteria",
-      {"ts_on_non_qualitative_material", "combined_with_primary_data",
-       "framework_thematic_synthesis", "not_english"} <= set(config["exclude_reasons"]))
-
-# Tuning / evaluation split
-from make_split import split  # noqa: E402
-made = split([{"rank": r} for r in (2, 5, 9, 11)], 2)
-check("split: first ranks are tuning",
-      [m["set"] for m in made] == ["tuning", "tuning", "evaluation", "evaluation"], made)
-import tempfile  # noqa: E402
-from make_split import from_split  # noqa: E402
-with tempfile.TemporaryDirectory() as d:
-    path = Path(d) / "split.csv"
-    path.write_text("rank,pmcid,set,excluded_after_split\n2,PMC1,tuning,\n5,PMC2,evaluation,\n"
-                    "9,PMC3,evaluation,criteria 0.4.0\n11,PMC4,evaluation,\n", encoding="utf-8")
-    got = [r["pmcid"] for r in from_split(path, "evaluation")]
-check("from_split: one set, without papers excluded later", got == ["PMC2", "PMC4"], got)
-with tempfile.TemporaryDirectory() as d:
-    path = Path(d) / "split.csv"
-    path.write_text("rank,pmcid,set\n2,PMC1,evaluation\n", encoding="utf-8-sig")
-    rows = from_split(path, "evaluation")
-from make_split import note_of  # noqa: E402
-check("split saved by Excel (BOM) read", rows and note_of(rows[0]).startswith("Rank 2"), rows)
-# the workbook has the thematic synthesis items unless --items says otherwise
-# (the default items file of make_workbook is the transparency one)
-from make_split import write_workbook  # noqa: E402
-from openpyxl import load_workbook as _load  # noqa: E402
-import contextlib as _cl  # noqa: E402
-import io as _io  # noqa: E402
-with tempfile.TemporaryDirectory() as d:
-    with _cl.redirect_stdout(_io.StringIO()):
-        write_workbook(Path(d) / "ts.xlsx", rows)
-        write_workbook(Path(d) / "tr.xlsx", rows, "items_transparency")
-    def _ids(name):
-        ws = _load(Path(d) / name)["Records"]
-        head = [c.value for c in ws[1]]
-        col = head.index("item_id")
-        return {r[col] for r in ws.iter_rows(min_row=2, values_only=True) if r[col]}
-    ts_ids, tr_ids = _ids("ts.xlsx"), _ids("tr.xlsx")
-check("split workbook: thematic synthesis items by default, --items for another",
-      "stage_1" in ts_ids and "stage_1" not in tr_ids and ts_ids != tr_ids, (len(ts_ids), len(tr_ids)))
-
 # Fixed random order within each year
 from order_frame import order  # noqa: E402
 frame = [{"openalex_id": f"W{i}", "year": str(2016 + i % 2)} for i in range(10)]
@@ -306,50 +160,6 @@ check("order does not depend on input order", [r["openalex_id"] for r in a] == [
 check("rank restarts each year", [r["rank"] for r in a] == [1, 2, 3, 4, 5] * 2
       and [r["year"] for r in a] == ["2016"] * 5 + ["2017"] * 5)
 check("another seed, another order", [r["openalex_id"] for r in order(frame, "8")] != [r["openalex_id"] for r in a])
-
-# Automatic exclusion: rules only exclude
-from make_screening import auto_exclude  # noqa: E402
-cfg = load_config()
-body = [{"part": "methods", "sentence": "We screened studies and coded them."}] * 40
-ts = [{"part": "methods", "sentence": "We used thematic synthesis."}]
-check("auto: protocol title", auto_exclude({"title": "Patient views: a systematic review protocol"}, None, cfg) == "protocol")
-check("auto: protocol adherence is not a protocol",
-      auto_exclude({"title": "Adherence to treatment protocols in care homes: a review"}, body + ts, cfg) == "")
-check("auto: scoping review title", "scoping_review" in auto_exclude({"title": "A scoping review of X"}, None, cfg))
-check("auto: no thematic synthesis anywhere", auto_exclude({"title": "A review"}, body, cfg) == "no_thematic_synthesis")
-check("auto: named only in the abstract keeps the paper",
-      auto_exclude({"title": "A review", "abstract": "A thematic synthesis was done."}, body, cfg) == "")
-check("auto: unread full text is not excluded", auto_exclude({"title": "A review"}, None, cfg) == "")
-check("auto: short text is not excluded", auto_exclude({"title": "A review"}, body[:5], cfg) == "")
-check("auto: a reference title does not count",
-      auto_exclude({"title": "A review"}, body + [{"part": "references", "sentence": "Thomas J. Thematic synthesis."}], cfg)
-      == "no_thematic_synthesis")
-
-# An empty sample still makes a workbook
-from make_screening import build  # noqa: E402
-with tempfile.TemporaryDirectory() as d:
-    try:
-        build([], Path(d), load_config(), Path(d) / "empty.xlsx")
-        ok = (Path(d) / "empty.xlsx").exists()
-    except Exception as error:  # noqa: BLE001
-        ok = error
-check("empty screening workbook", ok is True, ok)
-with tempfile.TemporaryDirectory() as d:
-    try:
-        build_stage2([], Path(d), Path(d) / "out", load_config())
-        ok = True
-    except Exception as error:  # noqa: BLE001
-        ok = error
-check("empty full-text screening workbook", ok is True, ok)
-
-# a file that cannot be read does not stop the full-text workbook
-with tempfile.TemporaryDirectory() as d:
-    d = Path(d)
-    (d / "PMC7.xml").write_text("<article><body>")
-    rows = build_stage2([{"pmcid": "PMC7", "rank": 1, "year": 2020, "title": "Broken",
-                          "include": "yes"}], d, d / "out", load_config())
-check("full-text screening: a broken XML file is a paper without full text",
-      len(rows) == 1 and rows[0]["full_text_file"] == "", rows)
 
 # a connection lost while the answer is read is tried again
 import sample_openalex  # noqa: E402
@@ -444,33 +254,6 @@ check("a key in a URL is quoted",
 ids = [sample_openalex.pmcid_of({"pmcid": x}) for x in
        ("https://www.ncbi.nlm.nih.gov/pmc/articles/12", "https://pmc.ncbi.nlm.nih.gov/articles/pmc12/", "PMC1x", "..", None)]
 check("only a PMC id is taken from OpenAlex", ids == ["PMC12", "PMC12", "", "", ""], ids)
-with tempfile.TemporaryDirectory() as d:
-    from make_fulltext_screening import read_stage1  # noqa: E402
-    book = Workbook()
-    book.active.title = "Screening"
-    for row in (("pmcid", "include"), ("../PMC5", "yes")):
-        book.active.append(row)
-    book.save(Path(d) / "s.xlsx")
-    try:
-        said = read_stage1(Path(d) / "s.xlsx")
-    except SystemExit as error:
-        said = str(error)
-    book.active["A2"] = " pmc5 "
-    book.save(Path(d) / "s.xlsx")
-    _ids = [r["pmcid"] for r in read_stage1(Path(d) / "s.xlsx")]
-    # stage 1: the XML of a paper is found by its id, whatever its case, and never outside the folder
-    import make_screening  # noqa: E402
-    (Path(d) / "xml").mkdir()
-    for _name in ("xml/PMC7.xml", "PMC8.xml"):
-        (Path(d) / _name).write_text("<article><body><sec><title>Methods</title><p>The oaks were counted.</p></sec></body></article>",
-                                     encoding="utf-8")
-    (Path(d) / "sample.csv").write_text("pmcid,title\npmc7,A\n../PMC8,B\n,C\n", encoding="utf-8")
-    make_screening.main([str(Path(d) / "sample.csv"), str(Path(d) / "xml"), str(Path(d) / "out.xlsx")])
-    _sheet = list(load_workbook(Path(d) / "out.xlsx")["Screening"].iter_rows(values_only=True))
-    _full = [r[_sheet[0].index("full_text")] for r in _sheet[1:]]
-check("full-text screening: ids in capitals, as the files are named", _ids == ["PMC5"], _ids)
-check("screening: full text by the PMC id only", _full == ["yes", "no", "no"], _full)
-check("full-text screening: an id that would leave the folder is refused", "not a PMC id: '../PMC5'" in said, said)
 no_front = b"<article xml:lang='en' article-type='x'><body><journal-title>Cited</journal-title></body></article>"
 got = draw_years.check(dict(xml=no_front, pdf_key="a.pdf"), {})
 check("draw_years: a journal named in the text of an XML without a front is not its journal", got["journal"] == "", got)

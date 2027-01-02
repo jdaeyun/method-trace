@@ -226,7 +226,7 @@ with tempfile.TemporaryDirectory() as tmp:
           s3["corrected_rate"] == by[("stage_3", "all", "all")]["corrected_rate"]
           and "person_decides" in s3["note"], s3)
     import make_map as mm
-    ids = mm.person_items(ROOT / "annotation" / "items_ts.yaml")
+    ids = mm.person_items(ROOT / "tests" / "profiles" / "items_ts.yaml")
     check("items file: check_analysis_checked and q_reflexivity are person_decides",
           {"check_analysis_checked", "q_reflexivity"} <= ids, ids)
 
@@ -947,7 +947,7 @@ with tempfile.TemporaryDirectory() as _d:
         items_file("items_nonexistent")
         check("a wrong --items name: a clear error", False)
     except MethodTraceError as _e:
-        check("a wrong --items name: a clear error", "items_tte" in str(_e), str(_e))
+        check("a wrong --items name: a clear error", "items_transparency" in str(_e), str(_e))
     try:
         make_map(_d / "t.csv", _d / "o2", dsl=True, items_path=None)
         check("dsl: refused without --reference", False)

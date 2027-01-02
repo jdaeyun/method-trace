@@ -73,12 +73,13 @@ def load_sets(path):
 
 
 def items_of(profile):
-    """The items file the profile names (key `items`, a file in
-    annotation/), else the default profile's."""
+    """The items file the profile names (key `items`, a file beside the
+    profile or in annotation/), else the default profile's."""
     name = (yaml.safe_load(Path(profile).read_text(encoding="utf-8")) or {}).get("items")
-    path = ROOT / "annotation" / (name or "items_transparency.yaml")
+    beside = Path(profile).parent / name if name else None
+    path = beside if beside and beside.is_file() else ROOT / "annotation" / (name or "items_transparency.yaml")
     if not path.is_file():
-        raise SystemExit(f"{profile}: items file {path.name} not found in annotation/")
+        raise SystemExit(f"{profile}: items file {path.name} not found beside it or in annotation/")
     return path
 
 

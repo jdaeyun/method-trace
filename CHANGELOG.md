@@ -7,6 +7,15 @@ versions.
 
 ## Unreleased
 
+- The package has one profile, `transparency` (January 2027). `thematic_synthesis`, `cerqual` and
+  `target_trial_emulation`, drafts on hold that were never evaluated on new papers, are no longer in it, nor their rule books in docs/:
+  - `methodtrace batch cerqual ...` and `--items items_ts`, `items_cerqual` or `items_tte` no longer work by name. Use release 0.10.0, or
+    the YAML files, which are now in [tests/profiles/](tests/profiles/README.md) for the tests.
+  - Removed: the scripts that screened papers for thematic synthesis (`corpus/make_screening.py`, `make_fulltext_screening.py`,
+    `make_split.py`, `screening.yaml`).
+  - Writing your own profile works as before, and is described in [docs/profiles.md](docs/profiles.md).
+- The items file that a profile names (`items:`) is looked for beside the profile first (January 2027). Before, it had to be in the folder the
+  command was run from.
 - PDFs (January 2027):
   - Corrected: in some PDFs (many of BMJ journals) the size of a heading hung on the letters of its word, so "Discussion" was taken for a smaller
     heading than "Methods" and its text stayed in the Results.

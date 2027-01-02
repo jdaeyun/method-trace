@@ -10,17 +10,8 @@ checked.
   of src/supplements.py), order_frame.py
   (fixed random order per year), draw_years.py (a random sample of open
   access papers for each year, with quotas by JATS article type, their XML
-  and PDF, weights, sha256 and a log; for pdf_xml_report.py),
-  make_screening.py (with automatic
-  exclusion rules that only exclude), make_fulltext_screening.py
-  (full screening, or `--light`: the light full-text check of a whole
-  frame, two questions; column
-  material_sentences from hint `material`), make_split.py (its
-  workbook has the thematic synthesis items unless `--items` names
-  another). Usage in docs/corpus.md. fetch_aws.py skips a
-  bucket file whose name would land outside the article's folder; the
-  screening workbooks store text starting with "=" as text, and the
-  full-text pages escape every value from the sample file.
+  and PDF, weights, sha256 and a log; for pdf_xml_report.py). Usage in docs/corpus.md. fetch_aws.py skips a
+  bucket file whose name would land outside the article's folder.
 - Packaging (pipx / pip): pyproject.toml maps src/ to the package
   `methodtrace`, config/profiles/ to methodtrace.profiles and
   annotation/ to methodtrace.annotation (the items files as data) and
@@ -72,11 +63,11 @@ checked.
   above is site-packages); `resolve_items` finds an items file by path
   or bundled name. Standard library only, so any module can import it.
   pyproject.toml packages every `annotation/items*.yaml`.
-- `config/profiles/`: the bundled profiles: thematic_synthesis.yaml
-  (items in annotation/items_ts.yaml), target_trial_emulation.yaml (draft,
-  annotation/items_tte.yaml), transparency.yaml (draft,
-  annotation/items_transparency.yaml) and cerqual.yaml (draft,
-  annotation/items_cerqual.yaml); changes in CHANGELOG.md.
+- `config/profiles/`: the bundled profile, transparency.yaml (draft; items in
+  annotation/items_transparency.yaml); changes in CHANGELOG.md. The items file that a profile names is
+  looked for beside the profile first, then among the bundled ones (`run.choose_items`).
+- `tests/profiles/`: three profiles with their items files that only the tests use, because they have
+  options the bundled one does not ([README](../../tests/profiles/README.md)). Not in the package.
 - `evaluation/` (not packaged): run_sets.py (batch + compare.py on the
   sets of a YAML file; a set may name a `supplements` folder: batch
   --supplements and compare --supplement-hits, so the supplement hits
@@ -137,8 +128,7 @@ checked.
   `python tests/run_all.py`: the matcher (`test_matcher.py`, about 300
   made-up sentences in `cases.yaml`), phrases, profile options, the
   readers (XML, PDF, PDF links and quality, tables, values), citations,
-  supplements, each bundled profile (transparency, CERQual, target trial
-  emulation, with its pipeline), batch, map, export, the command line,
+  supplements, the bundled profile and those of `tests/profiles/`, batch, map, export, the command line,
   the rule books, annotation, the sample to judge, corpus and evaluation
   scripts, examples
   and consistency. The test PDF is made at run time by
@@ -186,7 +176,7 @@ A check says what the viewer promises, not how one browser does it.
 
 Search a text file with one sentence per line:
 
-    python src/matcher.py config/profiles/thematic_synthesis.yaml sentences.txt hits.csv
+    python src/matcher.py config/profiles/transparency.yaml sentences.txt hits.csv
 
 The test sentences were written by us. The test PDF and the test XML are
 made-up papers, made when the tests run. Please do not add papers, or text

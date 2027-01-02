@@ -120,7 +120,7 @@ It is for judging; to look at the tool's results use the
 | Option | Use |
 |---|---|
 | papers or folders in place of `--from-batch` | judge papers you name |
-| `--items items_ts` | the items of another profile (with `--from-batch`: the ones the batch used) |
+| `--items my_items.yaml` | the items of another profile (with `--from-batch`: the ones the batch used) |
 | `--annotator NAME` | written beside each answer. For a second person use [another file](#two-or-more-people-agree) |
 | `--folder FOLDER` | look here for papers that have moved since the start, by their names, or by their ids when the file names none (the final answers of two workbooks) |
 | `--no-browser`, `--port N` | only print the address; use this port |
@@ -654,7 +654,7 @@ Filled workbooks hold your judgements and notes about papers. Keep them in
     methodtrace workbook annotation_data/standard.xlsx paper1.pdf paper2.pdf
 
 It has the items of `annotation/items_transparency.yaml`. For another profile give
-`--items items_ts`, `--items items_cerqual` or `--items items_tte`, and the same to
+`--items my_items.yaml`, and the same to
 `upgrade-workbook`; `compare` takes the one the batch recorded when given `--papers`.
 
 **See where the tool was wrong**:
@@ -675,7 +675,7 @@ yes; other values are listed as warnings.
 | `--results FILE` | the table of results, for `batch --accuracy` and `map --accuracy` (the disagreements file is refused there) |
 | `--out FILE` | the disagreements, one by one (column `mode`: lenient or strict) |
 | `--keep-negated` | count rows marked `negation_suspected` as found |
-| `--supplement-hits RUN/supplement_hits` | from `batch --supplements`: hits in supplements count for items with `supplements: true`, as in the batch's table (a PRISMA or ENTREQ checklist given as a file, a CERQual level in an Evidence Profile file) |
+| `--supplement-hits RUN/supplement_hits` | from `batch --supplements`: hits in supplements count for items with `supplements: true`, as in the batch's table (a PRISMA checklist given as a file, for example) |
 | `--by`, `--groups`, `--group-results` | Se and Sp in each group ([above](#without-a-random-sample)) |
 | `--pair-errors FILE`, `--strict` | errors on two items together ([above](#without-a-random-sample)) |
 

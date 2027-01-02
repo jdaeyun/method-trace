@@ -432,7 +432,7 @@ def main(argv=None):
                     help="start the file of the final answers: what all agree on is filled in, the rest is for "
                          "methodtrace annotate FINAL.csv")
     ap.add_argument("--folder", help="with --final: the folder with the papers, if they are not where the files say")
-    ap.add_argument("--items", help="items file: a YAML file or a bundled name, e.g. items_ts (default: the one the files were started with, "
+    ap.add_argument("--items", help="items file: a YAML file or a bundled name, e.g. items_transparency (default: the one the files were started with, "
                                     f"else {DEFAULT_ITEMS})")
     args = ap.parse_args(argv)
     if len({Path(f).resolve() for f in args.files}) < len(args.files):

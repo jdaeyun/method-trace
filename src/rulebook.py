@@ -14,9 +14,8 @@ near, the reference list) and the notes written above them in the
 profile. The patterns stay regular expressions; the notes say in words
 what they are for.
 
-docs/rulebook_transparency.md, rulebook_ts.md, rulebook_cerqual.md and
-rulebook_tte.md are this output for the bundled profiles;
-tests/test_rulebook.py checks that they are up to date.
+docs/rulebook_transparency.md is this output for the bundled profile;
+tests/test_rulebook.py checks that it is up to date.
 """
 import argparse
 import re
@@ -530,7 +529,7 @@ def rulebook(profile_path, items_path=None):
     the one the profile names; see run.choose_items)."""
     # load_profile first: it says what is wrong with a file that cannot be used
     items_path = choose_items(items_path, load_profile(profile_path),
-                              f"the profile {Path(profile_path).stem}")
+                              f"the profile {Path(profile_path).stem}", Path(profile_path).parent)
     text = Path(profile_path).read_text(encoding="utf-8")
     profile = yaml.safe_load(text)
     notes = profile_notes(text)
@@ -586,7 +585,7 @@ def main(argv=None):
     ap.add_argument("profile", nargs="?", default=DEFAULT_PROFILE,
                     help=f"profile YAML or bundled profile name (default: {DEFAULT_PROFILE})")
     ap.add_argument("--items", help="items file: a YAML file or a bundled name (e.g. "
-                    "items_tte); default: the one the profile names")
+                    "items_transparency); default: the one the profile names")
     ap.add_argument("--out", help="write the rule book here (Markdown); default: print it")
     args = ap.parse_args(argv)
     book = rulebook(resolve_profile(args.profile), args.items)

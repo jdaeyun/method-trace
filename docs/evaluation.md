@@ -28,10 +28,7 @@ often each item's 1 / 0 agrees with a person who read the paper.
   meaning as ours), so the numbers on those papers are optimistic. The evaluation is on a
   blind sample of 2025 papers, being labelled now: the tool is not run on
   them before the labels are complete. The results will be published with
-  that evaluation; until then no accuracy is claimed. The thematic synthesis rules were written
-  on 145 annotated papers from 2010-2020 (two rounds with a frozen tool,
-  after which the rules were revised on those papers too), so there is no
-  accuracy to report for them either.
+  that evaluation; until then no accuracy is claimed.
 - **PDF reading is compared with XML.** Papers in PubMed Central's
   open access subset come as both XML (with tagged sections) and PDF. On
   such papers the XML stands in for the answer: the PDF reader's text, parts and sentences are compared with the

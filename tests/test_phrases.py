@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILE = ROOT / "config" / "profiles" / "thematic_synthesis.yaml"
+PROFILE = ROOT / "tests" / "profiles" / "thematic_synthesis.yaml"
 checks = []
 
 
@@ -264,9 +264,9 @@ many = as_text(own, "We had a cup, a Cup, a CUP and a cUp, no water.")
 check("... of more than three forms of a match, three are written out", '"cup"; "Cup"; "CUP" ... - ' in many and "cUp" not in many.split("\n", 1)[1], many)
 twice = {**own, "dimensions": {"tools": own["dimensions"]["tools"][:1] * 2}}
 check("... an entry that a profile has twice is there once", [x["item"] for x in explain(twice, "We had a sieve.")] == ["Sieve"], explain(twice, "We had a sieve."))
-# the same hits as the search, for every entry of the bundled profiles
-for name in ("transparency", "thematic_synthesis"):
-    bundled, differ = load_profile(ROOT / "config" / "profiles" / f"{name}.yaml"), []
+# the same hits as the search, for every entry of two profiles
+for name, folder in (("transparency", "config"), ("thematic_synthesis", "tests")):
+    bundled, differ = load_profile(ROOT / folder / "profiles" / f"{name}.yaml"), []
     for sentence in ("The authors declare no competing interests.", "The data are available on Zenodo (https://doi.org/10.5281/zenodo.1234567).",
                      "The protocol was not registered in PROSPERO, and NVivo 12 was used for line by line coding.",
                      "First, two reviewers coded the text; then analytical themes were made in EPPI-Reviewer.", "Funded by the Example Trust (grant 12).",

@@ -10,8 +10,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILE = ROOT / "config" / "profiles" / "thematic_synthesis.yaml"
-ITEMS = ROOT / "annotation" / "items_ts.yaml"
+PROFILE = ROOT / "tests" / "profiles" / "thematic_synthesis.yaml"
+ITEMS = ROOT / "tests" / "profiles" / "items_ts.yaml"
 checks = []
 
 
@@ -120,20 +120,14 @@ check("every active item finds its rules", "Nothing in the profile matches" not 
       and "No word list" not in book and "No stage named" not in book)
 check("retired items are left out", "cites_thomas_harden" not in book)
 
-saved = (ROOT / "docs" / "rulebook_ts.md").read_text(encoding="utf-8")
-check("docs/rulebook_ts.md is up to date (python src/rulebook.py thematic_synthesis --out docs/rulebook_ts.md)",
-      saved == book)
-
 # the target trial emulation profile (draft): every item finds its rules,
-# the rule book says tables are read, and docs/rulebook_tte.md is up to date
-TTE_ITEMS = ROOT / "annotation" / "items_tte.yaml"
-tte = rulebook(ROOT / "config" / "profiles" / "target_trial_emulation.yaml", TTE_ITEMS)
+# and the rule book says tables are read
+TTE_ITEMS = ROOT / "tests" / "profiles" / "items_tte.yaml"
+tte = rulebook(ROOT / "tests" / "profiles" / "target_trial_emulation.yaml", TTE_ITEMS)
 check("TTE: every active item finds its rules", "Nothing in the profile matches" not in tte
       and "No word list" not in tte and "No stage named" not in tte)
 check("TTE: the rule book says cited tables are read",
       "figures and tables those parts cite" in tte and "tables are left out" not in tte)
-check("docs/rulebook_tte.md is up to date",
-      (ROOT / "docs" / "rulebook_tte.md").read_text(encoding="utf-8") == tte)
 
 # the transparency profile (draft): every item finds its rules, the
 # section conditions are shown, and docs/rulebook_transparency.md is up to date
@@ -146,21 +140,18 @@ check("transparency: section conditions shown",
 check("docs/rulebook_transparency.md is up to date",
       (ROOT / "docs" / "rulebook_transparency.md").read_text(encoding="utf-8") == tr)
 
-# the GRADE-CERQual profile (draft): every item finds its rules, and
-# docs/rulebook_cerqual.md is up to date
-CQ_ITEMS = ROOT / "annotation" / "items_cerqual.yaml"
-cq = rulebook(ROOT / "config" / "profiles" / "cerqual.yaml", CQ_ITEMS)
+# the GRADE-CERQual profile (draft): every item finds its rules
+CQ_ITEMS = ROOT / "tests" / "profiles" / "items_cerqual.yaml"
+cq = rulebook(ROOT / "tests" / "profiles" / "cerqual.yaml", CQ_ITEMS)
 check("cerqual: every active item finds its rules", "Nothing in the profile matches" not in cq
       and "No word list" not in cq)
 check("cerqual: no negation shown as none",
       "none in this profile" in cq and "leaves the row out" not in cq)
-check("docs/rulebook_cerqual.md is up to date",
-      (ROOT / "docs" / "rulebook_cerqual.md").read_text(encoding="utf-8") == cq)
 
 with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp) / "new" / "book.md"     # a folder that is not there yet
     r = subprocess.run([sys.executable, str(ROOT / "src" / "cli.py"), "rulebook",
-                        "thematic_synthesis", "--out", str(out)], capture_output=True,
+                        str(PROFILE), "--out", str(out)], capture_output=True,
                        text=True, encoding="utf-8", errors="replace",
                        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     check("methodtrace rulebook writes the same rule book",
@@ -197,13 +188,13 @@ check("a phrase given as a string is shown whole",
 # without --items the profile's own items file is used; another method's
 # items file is refused
 from errors import MethodTraceError  # noqa: E402
-tte_default = rulebook(ROOT / "config" / "profiles" / "target_trial_emulation.yaml")
+tte_default = rulebook(ROOT / "tests" / "profiles" / "target_trial_emulation.yaml")
 check("TTE rule book without --items uses items_tte.yaml", tte_default == tte)
 check("TTE rule book has no empty Tools or Other use words sections",
       "## Tools" not in tte and "## Other use words" not in tte)
 check("TTE rule book: group titles from the items file", "## Target trial protocol" in tte)
 try:
-    rulebook(ROOT / "config" / "profiles" / "target_trial_emulation.yaml", ITEMS)
+    rulebook(ROOT / "tests" / "profiles" / "target_trial_emulation.yaml", ITEMS)
     refused = False
 except MethodTraceError as e:
     refused = "does not fit" in str(e)

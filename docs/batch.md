@@ -11,9 +11,10 @@ same options.
 
 The examples below use the default profile, `transparency`. For another
 profile write its name in its place; `workbook` and `upgrade-workbook`
-then also need its `--items` name (the other commands find the items file
+then also need its `--items` file (the other commands find the items file
 the batch recorded). What is said of tool uses, stages, `ITEM_strict` and the
-citation of Thomas & Harden concerns the thematic synthesis profile.
+citation of Thomas & Harden concerns profiles with such items
+([an example](../tests/profiles/README.md)).
 
 ## One paper
 
@@ -145,31 +146,21 @@ subfolder per paper, named by the paper id, holding its supplementary
 files (a folder from `corpus/fetch_aws.py` works as it is; the
 article's own files in it are left out):
 
-    methodtrace batch thematic_synthesis papers/ --out results/ --supplements supplements/
+    methodtrace batch my_profile.yaml papers/ --out results/ --supplements supplements/
 
 Each file is searched with the profile (all of it: a supplement has no
 Methods part). The results are a flag for a person, not a count: an
 item found only in a supplement is still `found` = no and 0 in
 `paper_item_table.csv` (such an
 item is not reported in the paper, as other text outside the Methods).
-The exceptions are the items with `supplements: true` in the items
-file: PRISMA and ENTREQ in the thematic synthesis profile, and the
-concern and confidence levels and the two tables (Summary of
-Qualitative Findings, Evidence Profile) in the GRADE-CERQual profile.
+The exceptions are items with `supplements: true` in the items
+file (the bundled profile has none).
 For these, a supplement hit counts as `found` and in the table when
-its sentence matches the profile entry's `supplement_pattern`: a
-PRISMA checklist or flow diagram, or an ENTREQ checklist, given as a
-supplement counts as reported (for CERQual, every match in a
-supplement counts: an Evidence Profile given as a file). For PRISMA
-and ENTREQ only the checklist or
-diagram itself counts: a sentence that is its title or caption ("S1
-Table. PRISMA 2009 Checklist", "Figure S1 PRISMA flow diagram") or the
-source line printed under the checklist ("From: Moher D, ..."), as set
-by `supplement_pattern` in the profile; a supplement that only names
-PRISMA, or points to the paper's own flow diagram, does not count;
-the same for an ENTREQ checklist title ("S1 Table - ENTREQ
-Checklist") against a protocol's plan or a reference to the ENTREQ
-paper.
+its sentence matches the profile entry's `supplement_pattern`. So a
+PRISMA checklist given as a file can count as reported: by its title or caption ("S1
+Table. PRISMA 2009 Checklist") or the
+source line printed under it ("From: Moher D, ..."), while a supplement that only names
+PRISMA does not count.
 `supplement_hits/` has a column `supplement_cue` (yes / no) for this. Without `--supplements`,
 these items are judged on the text alone.
 

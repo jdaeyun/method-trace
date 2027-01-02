@@ -1,18 +1,13 @@
 # Profiles: which rules are used, and how to write them
 
-A profile is a YAML file with the rules for a set of items. A profile can be named
-(`transparency`, `thematic_synthesis`, `cerqual`, `target_trial_emulation`: the bundled
-ones; `methodtrace profiles` lists them, `methodtrace items` the items files) or given
-as a YAML file.
+A profile is a YAML file with the rules for a set of items. Name the bundled one (`transparency`;
+`methodtrace profiles` lists what is bundled, `methodtrace items` the items files), or give a YAML file of your own.
 
-## The bundled profiles
+## The bundled profile
 
 | Profile | `--items` name | Status | Parts read | Rule book |
 |---|---|---|---|---|
-| `transparency` | `items_transparency` (default) | the default profile; draft, tuned on a development sample, blind sample being labelled | the whole paper but title, keywords and references, back matter and front-matter statements included; figure captions (guidelines only) | [rulebook_transparency.md](rulebook_transparency.md) |
-| `thematic_synthesis` | `items_ts` | on hold; tuned on 145 papers, not evaluated on new ones | Methods; authors' contributions (checking by several people); figures cited from the Methods | [rulebook_ts.md](rulebook_ts.md) |
-| `cerqual` | `items_cerqual` | draft, on hold; not evaluated | the whole paper but the references, tables included; supplements with `--supplements` (levels and table names) | [rulebook_cerqual.md](rulebook_cerqual.md) |
-| `target_trial_emulation` | `items_tte` | draft, on hold | Methods; figures and tables cited from the Methods; data / code availability sections | [rulebook_tte.md](rulebook_tte.md) |
+| `transparency` | `items_transparency` | the default profile; draft, tuned on a development sample, blind sample being labelled | the whole paper but title, keywords and references, back matter and front-matter statements included; figure captions (guidelines only) | [rulebook_transparency.md](rulebook_transparency.md) |
 
 **Transparency** (the default profile; draft): indicators in the whole
 paper, not tied to one method or field (though tuned on papers from
@@ -25,61 +20,31 @@ have not been evaluated:
 
     methodtrace batch transparency papers/ --out results/
 
-Its rule book is [rulebook_transparency.md](rulebook_transparency.md).
-
-The two profiles for qualitative evidence syntheses that follow are **on
-hold**. Whether their items are the right ones, and what counts as
-reporting them, is a question for qualitative methodologists; until it is
-settled their items may change and their counts should not be read as
-measures of good reporting. They stay in the
-package because they can still be run, and as examples of how a profile is
-written.
-
-**Thematic synthesis** (Thomas & Harden 2008; on hold): how qualitative evidence
-syntheses that use thematic synthesis report their methods (tools and
-what they were used for, the three stages, checking by several people,
-citations, markers of the analysis approach). The rules are in a YAML
-profile and `annotation/items_ts.yaml` (bundled name `items_ts`, which
-`batch` and `rulebook` use for this profile); to read them, see the
-[rule book](rulebook_ts.md): for each item, the definition a person
+Its rule book is [rulebook_transparency.md](rulebook_transparency.md): for each item, the definition a person
 uses next to what the tool counts (its patterns split into their
-alternatives, its conditions, and the notes on why). It is made from the
-two files (`methodtrace rulebook`), so it always shows the rules in use;
-make it again after changing them:
+alternatives, its conditions, and the notes on why). It is made from the profile and its items file, so it
+always shows the rules in use.
 
-    methodtrace rulebook thematic_synthesis --out docs/rulebook_ts.md
+## Your own profile
 
-**GRADE-CERQual** (draft, on hold): how a qualitative evidence synthesis
-reports its GRADE-CERQual assessments, mostly in the exact words of the
-guidance (Lewin et al. 2015; the Implementation Science series, 2018).
-The items follow the reporting questions of Wainwright et al. (2023,
-Health Research Policy and Systems 21:77): the approach named (and in
-the title or abstract), the guidance cited, "confidence" used, the four
-components, the four levels of concern and of confidence, and the
-Summary of Qualitative Findings and Evidence Profile tables named; two
-signals for a person (CERQual named under quality appraisal; coherence
-described as consistency across studies). It reads the whole paper but
-the references, tables included, and counts a word also in a negative
-sentence ("no or very minor concerns" is a level). Not evaluated:
+You need two YAML files: the profile, with the words to look for, and an items file, with the definition
+a person uses for each item and the hits that count for it.
 
-    methodtrace batch cerqual papers/ --out results/ --supplements supplements/
+1. Copy [transparency.yaml](../config/profiles/transparency.yaml) and
+   [items_transparency.yaml](../annotation/items_transparency.yaml) into one folder, under other names.
+2. Write the name of the items file in the profile (`items: my_items.yaml`). It is looked for beside the profile
+   first, then among the bundled ones.
+3. Write the definitions first, then the words ([as phrases](#writing-rules-as-phrases), if you can).
+4. Run it, and make its rule book:
 
-Its rule book is [rulebook_cerqual.md](rulebook_cerqual.md).
+       methodtrace batch my_profile.yaml papers/ --out results/
+       methodtrace rulebook my_profile.yaml --out my_rulebook.md
 
-**Target trial emulation** (draft), for observational
-studies that emulate a target trial. It counts what the Methods report
-of the trial protocol (eligibility, treatment strategies, assignment,
-start and end of follow-up, outcomes, causal contrast, analysis) and a
-few design and transparency items, and it also reads tables that the
-Methods cite (the protocol is often given as a table). Its word lists
-have not been evaluated. The profile names its own items file
-(`annotation/items_tte.yaml`), which `batch` and `rulebook` use when
-`--items` is not given:
+5. Write the words on some papers and measure on others, and correct the rates with a judged sample
+   ([rates.md](rates.md)).
 
-    methodtrace batch target_trial_emulation papers/ --out results/
-
-Its rule book is [rulebook_tte.md](rulebook_tte.md).
-This profile is on hold: its evaluation waits.
+Three larger profiles, which the tests use, show the options for tools, stages, citations and tables:
+[tests/profiles/](../tests/profiles/README.md). They are drafts that were never evaluated.
 
 ## Which items file a command uses
 
@@ -89,9 +54,8 @@ items file the profile names, and `batch` records it in `papers.csv`
 table) and `compare` (with `--papers`) then use the recorded one when
 `--items` is not given, and warn when `--items` names another.
 So do `workbook` and `annotate` with `--from-batch`. With papers named they know of no
-batch run, nor does `upgrade-workbook` with a workbook: for a
-profile other than transparency give them `--items items_ts`,
-`--items items_cerqual` or `--items items_tte` (see the table above).
+batch run, nor does `upgrade-workbook` with a workbook: for your own
+profile give them `--items my_items.yaml`.
 A file of `annotate` says which items file it was started with, and `annotate`, `agree` and
 `upgrade-workbook` use that one.
 Without a recorded file and without `--items`, every command uses
@@ -101,8 +65,7 @@ Without a recorded file and without `--items`, every command uses
 
 The items and the hits that count for each are in the profile's items
 file (`match`; `annotation/items_transparency.yaml` for the default
-profile, `annotation/items_ts.yaml` for thematic synthesis; `--items`
-takes another file or a bundled name such as `items_tte`; an items file that
+profile; `--items` takes another file; an items file that
 does not fit the profile is refused). An item is found if at least
 one hit matches it and is not marked as a possible negation. This is the
 rule used to compare the tool with the reference standard
@@ -142,8 +105,7 @@ a missing word near it, the part of the paper), or which word negates it:
 
 `--part` and `--section` say where the sentence stands; some entries look only there.
 
-The thematic synthesis profile writes its plain names, stage words and use words
-as phrases; rules with context, look-behinds or versions stay regular
+Plain names and words can be phrases; rules with context, look-behinds or versions are better written as regular
 expressions. A rule rewritten as phrases is a change to the rules,
 checked like any other.
 
@@ -151,8 +113,8 @@ checked like any other.
 
 What they try to do; each step can go wrong, and
 how often has not been measured on new papers. The examples of words (tools,
-stages, checking) come from the thematic synthesis profile, which uses
-most of these options.
+stages, checking) come from a profile for qualitative evidence syntheses
+([tests/profiles/](../tests/profiles/README.md)), which uses most of these options.
 
 - Read the text of one paper and split it into sentences: a PDF (with page
   numbers) or a JATS XML file (as from PubMed Central; sections come from
@@ -175,7 +137,7 @@ most of these options.
   inductive analysis, going beyond the primary studies, reflexivity)
 - Keep only hits in the Methods part of the paper (change this with
   `include_parts` in the profile, or keep all with `--all-parts`); the
-  thematic synthesis profile also reads the authors' contributions for
+  same profile also reads the authors' contributions for
   checking by several people (`dimension_sections`)
 - Suggest the analysis stage for each hit, or `unassigned` when it cannot decide
 - Mark hits that may be negated (for example, "NVivo was not used")

@@ -83,7 +83,7 @@ for left, right, keep in [("Qual", "itative", False), ("esti", "mates", False),
 with tempfile.TemporaryDirectory() as tmp:
     pdf = Path(tmp) / "test-paper.pdf"
     make_pdf(pdf, PAGES)
-    profile_path = ROOT / "config/profiles/thematic_synthesis.yaml"
+    profile_path = ROOT / "tests/profiles/thematic_synthesis.yaml"
     items, rows = run(profile_path, pdf)
     _, all_rows = run(profile_path, pdf, all_parts=True)
 
@@ -176,7 +176,7 @@ PAGES2 = [
 with tempfile.TemporaryDirectory() as tmp:
     pdf2 = Path(tmp) / "list-paper.pdf"
     make_pdf(pdf2, PAGES2)
-    items2, rows2 = run(ROOT / "config/profiles/thematic_synthesis.yaml", pdf2)
+    items2, rows2 = run(ROOT / "tests/profiles/thematic_synthesis.yaml", pdf2)
 part2 = {x["sentence"]: x["part"] for x in items2}
 check("numbered list in Methods stays Methods",
       part2.get("We coded the findings in NVivo 12.") == "methods"
@@ -377,7 +377,7 @@ check("a table row read as a heading is moved, and the text after it gets the se
 # Review (December 2026): other names of the contributions section
 import yaml  # noqa: E402
 from matcher import rx  # noqa: E402
-contrib = yaml.safe_load((Path(__file__).resolve().parent.parent / "config/profiles/thematic_synthesis.yaml")
+contrib = yaml.safe_load((Path(__file__).resolve().parent.parent / "tests/profiles/thematic_synthesis.yaml")
                          .read_text(encoding="utf-8"))["dimension_sections"]["checking"]
 for title in ("5. Authors' contributions", "6 | AUTHOR CONTRIBUTIONS", "CRediT author statement",
               "CRediT authorship contribution statement", "Author roles",
@@ -415,7 +415,7 @@ with tempfile.TemporaryDirectory() as tmp:
     make_layout_pdf(lpdf, LAYOUT)
     from pdf_text import extract_sentences  # noqa: E402
     lrows = extract_sentences(lpdf)
-    litems, lhits = run(ROOT / "config/profiles/thematic_synthesis.yaml", lpdf)
+    litems, lhits = run(ROOT / "tests/profiles/thematic_synthesis.yaml", lpdf)
 where = {r["sentence"]: (r["part"], r["section"]) for r in lrows}
 check("table caption and rows leave the Methods",
       where.get("Doe 2019 UK Grounded theory", ("",))[0] == "tables_figures"

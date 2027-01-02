@@ -7,7 +7,7 @@ Usage:
 
 INPUT is a paper (.pdf, .xml, .nxml) or a folder of papers (with
 --recursive, also its subfolders). --items is a YAML file or a bundled
-name (items, items_tte); without it, the items file the profile names
+name (items_transparency); without it, the items file the profile names
 (key `items`) is used. An items file whose matches are not in the profile
 is refused. The output folder gets:
 
@@ -377,7 +377,7 @@ def batch(profile_path, papers, out, items_path=None, all_parts=False,
     profile_file = resolve_profile(profile_path)
     profile = load_profile(profile_file)
     # the items file given, or the one the profile names (key items)
-    items_path = choose_items(items_path, profile, f"the profile {Path(str(profile_path)).stem}")
+    items_path = choose_items(items_path, profile, f"the profile {Path(str(profile_path)).stem}", Path(profile_file).parent)
     with open(items_path, encoding="utf-8") as f:
         items_file = yaml.safe_load(f)
     settings = (items_file, items_label(items_path), all_parts, sentences_too, stop_on_error,
@@ -579,12 +579,12 @@ def main(argv=None):
         description="Run the tool on many papers and write a paper x item table.")
     ap.add_argument("--version", action="version", version=f"MethodTrace {__version__}")
     ap.add_argument("profile", help="profile YAML file, or the name of a bundled profile "
-                    "(e.g. transparency, thematic_synthesis)")
+                    "(e.g. transparency)")
     ap.add_argument("inputs", nargs="+", help="paper files (.pdf, .xml, .nxml) or folders")
     ap.add_argument("--out", required=True, help="output folder")
     ap.add_argument("--items",
                     help="items file with the match of each item: a YAML file or a bundled "
-                         "name (e.g. items_tte); default: the one the profile names, else "
+                         "name (e.g. items_transparency); default: the one the profile names, else "
                          "items_transparency.yaml")
     ap.add_argument("--accuracy",
                     help="annotation/compare.py results on an evaluation sample: each "
@@ -631,7 +631,7 @@ def main(argv=None):
     if note:
         print(note, file=sys.stderr)
     profile = resolve_profile(args.profile)
-    options = dict(vars(args), profile=profile, items=choose_items(args.items, load_profile(profile)), inputs=None,
+    options = dict(vars(args), profile=profile, items=choose_items(args.items, load_profile(profile), folder=Path(profile).parent), inputs=None,
                    supplements=args.supplements and Path(args.supplements))
     write_record(args.out, "batch", options, files=("profile", "items", "accuracy"), messages=[note] if note else [],
                  more=dict(papers=len(paper_rows), papers_not_read=errors))

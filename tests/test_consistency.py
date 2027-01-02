@@ -1,7 +1,7 @@
-"""Check that each items file and its profile agree (annotation/items_ts.yaml
-with thematic_synthesis, annotation/items_tte.yaml with
+"""Check that each items file and its profile agree (tests/profiles/items_ts.yaml
+with thematic_synthesis, tests/profiles/items_tte.yaml with
 target_trial_emulation, annotation/items_transparency.yaml with
-transparency, annotation/items_cerqual.yaml with cerqual): every `match` must name a dimension, item or use
+transparency, tests/profiles/items_cerqual.yaml with cerqual): every `match` must name a dimension, item or use
 that exists in the profile, and an item with `supplements: true` needs an
 entry with a supplement_pattern. Run after changing either file."""
 import sys
@@ -15,10 +15,10 @@ from matcher import load_profile  # noqa: E402
 from judge import NUMBER, match_problems, supplement_problems  # noqa: E402
 from paper_values import numbers_too  # noqa: E402
 
-PAIRS = [("config/profiles/thematic_synthesis.yaml", "annotation/items_ts.yaml"),
-         ("config/profiles/target_trial_emulation.yaml", "annotation/items_tte.yaml"),
+PAIRS = [("tests/profiles/thematic_synthesis.yaml", "tests/profiles/items_ts.yaml"),
+         ("tests/profiles/target_trial_emulation.yaml", "tests/profiles/items_tte.yaml"),
          ("config/profiles/transparency.yaml", "annotation/items_transparency.yaml"),
-         ("config/profiles/cerqual.yaml", "annotation/items_cerqual.yaml")]
+         ("tests/profiles/cerqual.yaml", "tests/profiles/items_cerqual.yaml")]
 checks = []
 
 

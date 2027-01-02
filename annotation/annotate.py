@@ -424,7 +424,7 @@ def main(argv=None):
                                     "no papers then")
     ap.add_argument("papers", nargs="*", help="for a new file: papers (.pdf, .xml, .nxml) or folders with them; "
                                               "or --from-batch and --sample")
-    ap.add_argument("--items", help="items file: a YAML file or a bundled name, e.g. items_ts (default: "
+    ap.add_argument("--items", help="items file: a YAML file or a bundled name, e.g. items_transparency (default: "
                                     f"{DEFAULT_ITEMS}; with --from-batch the one the batch used; for a file "
                                     "started before, its own)")
     ap.add_argument("--annotator", default="", metavar="NAME", help="who judges: written beside each answer")

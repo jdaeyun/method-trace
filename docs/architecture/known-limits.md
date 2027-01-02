@@ -38,12 +38,6 @@ when a paper looks wrong.
 - A back-matter heading set in the running text's font, without a stop
   ("Funding This study ..." all in one font), is not found: the
   statement stays in the section before it.
-- GRADE-CERQual profile (draft): exact words only, by design, so a
-  paper that reports the assessments in other words scores no on those
-  items; a table whose contents match a Summary of Qualitative Findings
-  or an Evidence Profile under another name is not counted (the
-  tables' columns are not checked); a supplementary file is read only
-  with `--supplements`, and a table given as a picture is missed.
 - Transparency profile (draft): English words only (a statement in
   Spanish or Portuguese is missed, and a "no funding" statement in
   those languages under a "Funding" section is counted as funding); a
@@ -63,16 +57,13 @@ when a paper looks wrong.
   images (only corpus/media_text.py, for checking; on hold).
 - Supplements (batch --supplements): for most items a supplement hit
   is only a flag for a person (in_supplement, supplement_evidence);
-  only the items with `supplements: true` (PRISMA and ENTREQ in the
-  thematic synthesis profile; the levels and the two tables in the
-  GRADE-CERQual profile) count it, and only these show
+  only the items with `supplements: true` count it, and only these show
   supplement hits in the browser viewer. They count only with a
   checklist title, a printed source line or a figure caption
   (supplement_pattern): a checklist whose title is only in a picture
   or in a page header that was not read is missed. XML supplements
   (Elsevier mmc1.xml) and images are not read (a PRISMA flow diagram
-  given only as an image is missed). The measured accuracy of PRISMA
-  and ENTREQ is from the text alone.
+  given only as an image is missed).
 - In some PDFs a minus, plus-minus or comparison sign has no usable
   Unicode value. It is read from its glyph name where the font is known
   (`src/pdf_signs.py`), and else by its shape (`src/pdf_shapes.py`: minus,

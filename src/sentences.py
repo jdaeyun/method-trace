@@ -140,10 +140,7 @@ def repeated_lines(split, heights=None):
         yield from ln.split(BREAK)[1:]
     norms = [{_norm(c) for ln in edge(lines) for c in candidates(ln)} for lines in split]
     counts = Counter(w for page in norms for w in {words_of(n) for n in page})
-    # Odd and even pages often have different headers, and the first
-    # page often has none: a 10-page paper may show each header on only
-    # 4 pages (3, 5, 7, 9). So a little under half the pages is enough.
-    least = max(3, (len(split) - 1) // 2)
+    least = enough_pages(len(split))
     found = {n for page in norms for n in page if counts[words_of(n)] >= least and not BARE_LABEL.fullmatch(n)}
     more = found if heights else None
     while more:
@@ -154,6 +151,40 @@ def repeated_lines(split, heights=None):
         counts = Counter(n for n, h in above if abs(h - usual[n]) <= SAME_PLACE)
         more = {n for n, c in counts.items() if c >= least and not BARE_LABEL.fullmatch(n)} - found
         found |= more
+    return found
+
+
+def enough_pages(pages):
+    """On how many pages a running header or footer stands at least. Odd and
+    even pages often have different headers, and the first page often has none:
+    a 10-page paper may show each header on only 4 pages (3, 5, 7, 9). So a
+    little under half the pages is enough."""
+    return max(3, (pages - 1) // 2)
+
+
+def running_by_place(pages):
+    """For each page, the numbers of its lines that are running headers or
+    footers by their place: among the EDGE_LINES highest or lowest lines of the
+    page, and with the same words (words_of) at the same height on enough
+    pages. The file can have such a line in the middle of the text, where
+    repeated_lines does not look. pages: for each page, the
+    (text, top, bottom) of its lines; None for a line that does not count."""
+    found = [set() for _ in pages]
+    if len(pages) < 3:
+        return found
+    places = {}
+    for n, lines in enumerate(pages):
+        flat = [k for k, ln in enumerate(lines) if ln and ln[0].strip()]
+        highest = sorted(flat, key=lambda k: -lines[k][1])[:EDGE_LINES]
+        lowest = sorted(flat, key=lambda k: lines[k][2])[:EDGE_LINES]
+        for k in {*highest, *lowest}:
+            text = _norm(lines[k][0])
+            if text != "#" and not BARE_LABEL.fullmatch(text):
+                places.setdefault(words_of(text), []).append((n, k, lines[k][2]))
+    for stands in places.values():
+        for n, k, height in stands:
+            if len({m for m, _, other in stands if abs(other - height) <= SAME_PLACE}) >= enough_pages(len(pages)):
+                found[n].add(k)
     return found
 
 

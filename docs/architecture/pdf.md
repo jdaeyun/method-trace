@@ -150,6 +150,12 @@ parts and sections in `src/pdf_sections.py`, and words and sentence ends in
   the same way and stands at the same height (`SAME_PLACE`: 2 points) on
   those pages, as the last row of a table does not (`repeated_lines`,
   `footers`).
+  The file can also have such a line in the middle of the text. So lines are looked at by their
+  place too (`running_by_place`): among the three highest or lowest lines of the page, with the same words at the
+  same height on as many pages. They are taken out of the running text in pdf_layout, after the notes in
+  the margin. A header as large as the text made the notes inside it look like a part of the text, so these are
+  looked for once more, now only those that say so themselves (`SURE_NOTE`: a copyright, a licence, the dates of the
+  paper), since a small line of the text with a word like "corresponding" can stand there.
 - `BREAK` is written as the escape "\ufffe" in the source, so an editor
   cannot silently change the character.
 - Each line is tidied before lines are joined (sentences `_tidy`, also
@@ -790,8 +796,10 @@ also near the edge of a page, unless that line is left out as a header or footer
   order (left <= right, bottom <= top), and a character without a
   box takes the one before it; running-text
   style = most characters in long lines of running-text size.
-  Used only if >= 2 lines named like a body part are in another
-  style (`heading_style`). Then a running-text-style line is not
+  Used only if >= 2 headings known for another reason (`STYLED_HEADINGS`) are in another
+  style (`heading_style`): lines named like a body part, or titles of the outline, or
+  top-level headings of the numbering (`numbered_chain`), for papers whose sections have names
+  of their own. Then a running-text-style line is not
   a heading if it is a top-level numbered line that is not a part
   name (a list item) or a guessed heading of >= 6 words
   (`PLAIN_HEADING_WORDS`); shorter lines keep the old rules (some
@@ -939,6 +947,9 @@ also near the edge of a page, unless that line is left out as a header or footer
 - Part names after a number that does not fit the count ("7.
   Discussion") or a Roman number ("IV. Discussion") are headings too
   (`COUNTED`).
+- The words before a formula ("We can write", then "V(t) = 2a + b" alone on the next line:
+  `before_formula`) are no heading, unless they have a number, a name that headings have, or letters
+  larger than the running text. They stay in the sentence.
 - Lines set like headings that are none (`no_heading`); each becomes a
   row of its own, without a section. By what they say: an ORCID, web or
   e-mail address (`ADDRESS`), and the dates of the paper (`DATE_LINE`:
@@ -1145,6 +1156,12 @@ about as many papers better as worse).
   lines or more, and at most `ACROSS` (10%) of the lines of the page
   stand across the middle: title pages, pages of three columns and
   pages with formulas between the columns keep their order.
+  On other pages one block may be moved (`late_block_first`): many first pages have the abstract, over
+  both columns, after the text of the columns in the file. A run of lines that all stand above those
+  before it, `STORED_LATE` (3) or more of them over the middle of the page, goes before the lines under it, when these
+  are in both columns (`OVER_LINES`, 4, in each) and fewer than 3 of them over the middle; if the right column
+  is first there, the two are put in order too. To read all pages with jumps in the order of the file by
+  XY-cut was tried and dropped: it mixed side notes ("Received ...") into the abstract.
 - Powers of ten (pdf_lines `with_powers`, always on; text and tables): pdfium gives
   "5 × 10⁵" as "5 × 105". After a 10 (sentences `TEN`: not "110", "0.10",
   "CD10" or "IL-10") one to three digits, with or without a sign, are an

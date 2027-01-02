@@ -308,6 +308,25 @@ with tempfile.TemporaryDirectory() as d:
     check("PDF table: the note under it is a note and no row",
           md.endswith("| West | 58 | 37 |\n\nNote. Counted in May by two people.\n"), md)
 
+    def lead(y, head, text):
+        return ("raw", f"BT 1 0 0 1 72 {y} Tm /F2 10 Tf ({head}) Tj /F1 10 Tf ( {text}) Tj ET")
+    make_layout_pdf(d / "lead.pdf", [
+        [("text", 72, 780, 12, "Methods", "bold"),
+         ("text", 72, 760, 10, "The keepers were asked about the halls in which they work all year."),
+         lead(738, "Lamps.", "We counted the lamps of each hall in the north and the south."),
+         ("text", 72, 724, 10, "The lamps were counted again after a year by the same two people."),
+         ("text", 72, 700, 12, "Results", "bold"),
+         ("text", 72, 680, 10, "Most of the halls had more lamps after the year than they had before.")]])
+    run_main(d / "lead.pdf", "--out", d / "lead.json")
+    run_main(d / "lead.pdf", "--out", d / "lead.md")
+    got = [(s["heading"], s["run_in"]) for s in json.loads((d / "lead.json").read_text(encoding="utf-8"))["sections"]]
+    check("run_in: the heading at the start of a line of text, not one on a line of its own",
+          got == [("Methods", False), ("Lamps.", True), ("Results", False)], got)
+    got = re.findall(r"^#+ .*", (d / "lead.md").read_text(encoding="utf-8"), re.M)
+    check("... a heading of a lower level in Markdown",
+          got == ["# lead", "## Methods (methods)", "### Lamps. (methods)", "## Results (results)"], got)
+    check("... false for XML", {s["run_in"] for s in p["sections"]} == {False}, p["sections"])
+
     # --- the example in docs/parsed_papers.md, a made-up page ---
     make_layout_pdf(d / "lamps.pdf", [LAMPS])
     lamps = parse.parse_paper(d / "lamps.pdf")

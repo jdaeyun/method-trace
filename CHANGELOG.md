@@ -38,6 +38,13 @@ versions.
   - Smaller ones: a raised letter kept when its cell is cut in two, a row of headings under a bare "Table 2" that became the title, and
     the letter of a note under a table of two lines.
 - Reading of PDFs (January 2027):
+  - Changed: an abstract that a file has after the text of the two columns under it, as many journals do on the first page, is read
+    before them. The sentences of the introduction were in the wrong part, or the abstract in the middle of them.
+  - Changed: running headers and footers are found by their place on the page too. Those that a file has in the middle of the text
+    stayed in it before, and so did small licence lines under a header as large as the text.
+  - Changed: the letters of headings count also in papers whose sections are not named Introduction, Methods and so on, when the
+    numbers of the headings or the bookmarks of the PDF show which lines they are. Fewer lines in the letters of the text are taken for headings.
+  - Corrected: the words before a formula on a line of its own ("We can write") were taken for a heading.
   - Corrected: a DOI that is broken at a hyphen at the end of a line lost what comes after it.
   - Corrected: `reading_image_pages` counts a scanned page also when its picture is in a form (a page within the page), and not a
     small logo in one.
@@ -49,6 +56,8 @@ versions.
   - Corrected: a text after the word "Abstract" that is too long for an abstract is left as it was; before, it lost the word.
   - Smaller ones: `reading_order` keeps the first heading of a right column that starts a little higher in its column; "10^+5" is not marked
     twice; joined letters that the reader knows do not count as garbled.
+- New: `parse` marks headings that stand at the start of a line of text ("Theorem 2. Let ...", "Interviews. Two authors ..."):
+  `run_in` in the JSON, `###` in Markdown, where the other headings have `##` (January 2027).
 - Corrected: in XML papers, a section on supplementary files inside the Introduction made the rest of the Introduction, and sections after it
   whose names say nothing, back matter (January 2027).
 - Corrected: `values.csv` had a row without a number for a power too large for one ("10^500"). There is no such row now (January 2027).

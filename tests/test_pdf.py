@@ -1985,6 +1985,49 @@ check("a line's font: a Greek or lowered last letter in another font does not co
 check("... nor does the mark of a font's subset",
       font_of([("Data ", "ABCDEF+Lato-Bold", 10), ("library", "Lato-Bold", 10)]) == "Lato-Bold")
 
+
+def size_of(*letters, font="Bold"):
+    """line_size of a line made of (letter, height pdfium gives, height of its ink, size it is set in)."""
+    chars = [(ch, 5.0 * k, 0.0, 5.0 * k + 5, height, k) for k, (ch, height, _, _) in enumerate(letters)]
+    line = pdf_lines.Line(chars)
+    line.font = font
+
+    class Page:
+        @staticmethod
+        def get_charbox(k):
+            return 5.0 * k, 0.0, 5.0 * k + 5, letters[k][2]
+
+    kept, pdf_lines.char_size = pdf_lines.char_size, lambda textpage, k: letters[k][3]
+    try:
+        return pdf_lines.line_size(Page, line)
+    finally:
+        pdf_lines.char_size = kept
+
+
+# "Discussion": the font is 12 high, and for i, s, c and o the height of the ink is given
+_ink = {ch: (ch, 7.4, 7.4, 10) for ch in "isco"}
+_word = [_ink.get(ch, (ch, 12.0, 7.0, 10)) for ch in "Discussion"]
+check("the size of a line does not hang on letters whose height is that of their ink", size_of(*_word) == 12.0, size_of(*_word))
+_other = [("D", 12.0, 7.0, 16)] + _word[1:]
+check("... not where the larger letters are set larger", size_of(*_other) == 7.4, size_of(*_other))
+_other = [("D", 14.0, 7.0, 10)] + _word[1:]
+check("... nor where they have several heights", size_of(*_other) == 7.4, size_of(*_other))
+_other = [_ink["s"]] * 4 + [("D", 12.0, 7.0, 10)]
+check("... nor for one letter alone", size_of(*_other) == 7.4, size_of(*_other))
+_other = [(ch, height, 5.0, size) for ch, height, _, size in _word]
+check("... nor where no height is that of the ink", size_of(*_other) == 7.4, size_of(*_other))
+check("... nor in a line of several fonts", size_of(*_word, font=None) == 7.4, size_of(*_word, font=None))
+import pypdfium2 as pdfium  # noqa: E402
+with tempfile.TemporaryDirectory() as _tmp:
+    make_pdf(Path(_tmp) / "a.pdf", [["Discussion"]], font_size=12)
+    with pdfium.PdfDocument(Path(_tmp) / "a.pdf") as _pdf:
+        _page = _pdf[0].get_textpage()
+        _chars = [(ch, *_page.get_charbox(k, loose=ch not in "isco"), k) for k, ch in enumerate("Discussion")]
+        _high = round(_chars[0][4] - _chars[0][2], 1)
+        _got = [(ln.text, ln.size) for ln in pdf_lines.run_in_lines(_page, _chars, None)]
+        check("... a line of a page gets this size", _got == [("Discussion", _high)], (_got, _high))
+        check("char_size: the size that the letters are set in", round(pdf_lines.char_size(_page, 0), 2) == 12.0, pdf_lines.char_size(_page, 0))
+
 # "OPEN ACCESS" over the column beside the text of page 1
 _side = ["OPEN ACCESS", "Edited by Jane Doe, University of Alpha"]
 _rows = read(page(("A made-up title", 16), ("Introduction", 12, "bold"), _text, (_side[0], 8, "bold"), (_side[1], 8)),

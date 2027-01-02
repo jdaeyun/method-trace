@@ -48,7 +48,9 @@ their own ("0.8e1.2" for "0.8–1.2"; "=" given as unknown, U+FFFD).
 `MISREAD` gives the printed sign for each, by font and character, for
 characters whose sign is the same in the XML of the same papers. A
 character that stands for several signs is left as it is (U+FFFD in
-TeX_CM_Maths_Symbols: a degree sign, a star, a circle).
+TeX_CM_Maths_Symbols: a degree sign, a star, a circle). TeX's own symbol
+fonts (CMSY10 and the bold CMBSY10) mostly name their signs; where they do
+not, the prime is given as a zero ("600" for "60′"). They have no digits.
 Fonts of Greek letters have the same fault: "5 μm" is read as "5 mm" and
 "χ²" as "c²". `GREEK` gives the Greek letter by font and letter. There are
 two orders and some exceptions ("m" is a mu in most of these fonts, "l" in
@@ -799,7 +801,13 @@ also near the edge of a page, unless that line is left out as a header or footer
   (first and last letter, pdfium font name, read at its full length;
   unknown if pdfium has none) and size; character boxes are put in
   order (left <= right, bottom <= top), and a character without a
-  box takes the one before it; running-text
+  box takes the one before it. The size is the middle height of the
+  letters. For some letters of a font pdfium gives the height of their ink, not
+  that of the font (i, s, c and o in a heading font of BMJ journals): "Discussion",
+  with many of them, was 7.4 high and "Results" 11.9. In a line of one
+  font and one size they are left out if all its other letters, two or more, have
+  one larger height (`line_size`). Without these conditions lines with
+  formulas changed too. Running-text
   style = most characters in long lines of running-text size.
   Used only if >= 2 headings known for another reason (`STYLED_HEADINGS`) are in another
   style (`heading_style`): lines named like a body part, or titles of the outline, or

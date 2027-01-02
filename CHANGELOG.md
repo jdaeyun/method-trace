@@ -5,6 +5,13 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
+## Unreleased
+
+- PDFs (January 2027):
+  - Corrected: in some PDFs (many of BMJ journals) the size of a heading hung on the letters of its word, so "Discussion" was taken for a smaller
+    heading than "Methods" and its text stayed in the Results.
+  - Corrected: in some PDFs made with LaTeX a prime was read as a zero ("600" or "60^0" for "60′").
+
 ## 0.10.0 - 2027-01-02
 
 A release for the reading of PDFs and tables, and for rates with `--cluster`, `--eligible` and `--numbers`. What to change in your own work:

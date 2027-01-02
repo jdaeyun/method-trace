@@ -52,6 +52,15 @@ decisions behind these rules are in [scope.md](scope.md).
   Rewriting an existing regex as phrases is a rule change: test it on
   the check sets like any other. The rule book shows phrases as written
   with their pattern.
+- `src/shared_patterns.py`: patterns written as lists of alternatives, and `shared_patterns`, pieces that patterns name as `{{name}}`.
+  `join_patterns`, called by matcher.load_profile after check_shape and before check_options, puts them together and removes
+  `shared_patterns`, so everything after it sees one pattern in one line, as it always did. It goes through the same keys as
+  `profile_options.patterns`: ENTRY_PATTERNS, PROFILE_PATTERNS, SCOPE_PATTERNS, dimension_sections, unless_list, values, stages
+  and use word lists (object_lead and object_stop too). A new key with a pattern goes into both. Refused, with the place: an unknown name, a piece
+  that names itself, an empty list, a member that is not text (YAML reads a bare `NO` as false), `{{ name }}` with spaces, and a piece
+  with several alternatives that is not in brackets, or any piece with `*`, `+`, `?` or `{` after it.
+  A comment in `config/profiles/transparency.yaml` that begins with a quoted example, or has one after a colon, is checked:
+  `tests/test_transparency_profile.py` tries the examples on the pattern below it (those after "(not" must not match).
 - `src/explain.py` (`phrase --profile NAME --try SENTENCE`): what a profile makes of one sentence. Whether there
   is a hit is what `matcher.search` says; the reasons for none are asked with the matcher's own functions (`in_parts`,
   `in_scope`, `excluded`, `near_ok`, `negation_word`, and `keep_parts` for each dimension), so there is no second set of rules.

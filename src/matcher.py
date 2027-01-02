@@ -12,6 +12,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.matcher
     from .paper import Paper
     from .profile_options import check_options, check_shape, patterns, scope_rule
     from .phrases import PhraseError, expand_phrases
+    from .shared_patterns import join_patterns
     from .version import __version__
 else:                           # run as a script from src/
     from pathlib import Path
@@ -20,6 +21,7 @@ else:                           # run as a script from src/
     from paper import Paper
     from profile_options import check_options, check_shape, patterns, scope_rule
     from phrases import PhraseError, expand_phrases
+    from shared_patterns import join_patterns
     from version import __version__
 
 COLUMNS = ["paper_id", "file", "page", "part", "section", "dimension", "item", "match", "use",
@@ -51,6 +53,7 @@ def load_profile(path):
         with open(path, encoding="utf-8") as f:
             profile = yaml.safe_load(f)
         check_shape(profile)
+        profile = join_patterns(profile)        # lists of alternatives, shared pieces
         # table_text, pdf_reading, scope_rules (src/profile_options.py)
         check_options(profile)
         profile = expand_phrases(profile)

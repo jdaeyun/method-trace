@@ -231,52 +231,54 @@ def cases(source):
 
 
 JS_TOKEN = re.compile(r"""(?P<gap>\s+|//[^\n]*|/\*.*?\*/)|(?P<text>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')
-    |(?P<word>[\w$]+)|(?P<sign>=>|[=!]==?|[-+*/%]=|&&|\|\||.)""", re.S | re.X)
+    |(?P<word>[\w$]+)|(?P<sign>=>|\+\+|--|[=!]==?|[-+*/%]=|&&|\|\||.)""", re.S | re.X)
 JS_REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/\w*")
 JS_OPEN, JS_CLOSE = {"(", "[", "{"}, {")", "]", "}"}
 
 
 def template_end(source, at):
     """Where the template string that starts at this place ends, over each
-    ${...} with the strings in it."""
-    at, depth = at + 1, 0
-    while depth or source[at] != "`":
-        if source[at] == "\\":
-            at += 1
-        elif not depth:
-            if source.startswith("${", at):
-                depth, at = 1, at + 1
-        elif source[at] == "`":
-            at = template_end(source, at)
-        elif source[at] in "\"'":
-            at = JS_TOKEN.match(source, at).end() - 1
+    ${...} with what is in it."""
+    at += 1
+    while source[at] != "`":
+        if source.startswith("${", at):
+            at = js_piece(source, at + 2, True)[1]
         else:
-            depth += {"{": 1, "}": -1}.get(source[at], 0)
-        at += 1
+            at += 2 if source[at] == "\\" else 1
     return at
 
 
 def js_tokens(source):
     """The tokens of a JavaScript file, without comments and spaces. A
     string, a regular expression and a template string are one token."""
-    out, at = [], 0
+    return js_piece(source, 0, False)[0]
+
+
+def js_piece(source, at, inside):
+    """(tokens, the place after them) from a place to the end; inside: to
+    the "}" that closes the ${ before this place."""
+    out, depth = [], 0
     while at < len(source):
         if source[at] == "`":
             end = template_end(source, at)
             out.append(source[at:end + 1])
             at = end + 1
             continue
+        if inside and source[at] in "{}":
+            depth += 1 if source[at] == "{" else -1
+            if depth < 0:
+                return out, at + 1
         # a "/" after a value divides; else it starts a regular expression
         if source[at] == "/" and source[at:at + 2] not in ("//", "/*") and not (
-                out and (re.fullmatch(r"[\w$]+|[)\]}]", out[-1]) or out[-1][0] in "\"'`")
+                out and (re.fullmatch(r"[\w$]+|[)\]}]|\+\+|--", out[-1]) or out[-1][0] in "\"'`")
                 and out[-1] not in ("return", "typeof", "case")):
-            m = JS_REGEX.match(source, at)
+            m = JS_REGEX.match(source, at) or JS_TOKEN.match(source, at)
         else:
             m = JS_TOKEN.match(source, at)
         if m.lastgroup != "gap":
             out.append(m.group())
         at = m.end()
-    return out
+    return out, at
 
 
 def js_checks(source):
@@ -327,6 +329,26 @@ def read(path, source):
     return cases(source) if path.endswith(".yaml") else statements(source)
 
 
+def in_order(before, after):
+    """The places in before of the longest row of texts that stand in both
+    lists in the same order."""
+    size = [[0] * (len(after) + 1) for _ in range(len(before) + 1)]
+    for i in range(len(before) - 1, -1, -1):
+        for j in range(len(after) - 1, -1, -1):
+            size[i][j] = (size[i + 1][j + 1] + 1 if before[i] == after[j]
+                          else max(size[i + 1][j], size[i][j + 1]))
+    out, i, j = set(), 0, 0
+    while i < len(before) and j < len(after):
+        if before[i] == after[j]:
+            out.add(i)
+            i, j = i + 1, j + 1
+        elif size[i + 1][j] >= size[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
 def changed(path, old, new):
     """{label: (gone, added)}: statements of old that new does not have,
     by label, with the statements that are new under the same label."""
@@ -347,19 +369,16 @@ def changed(path, old, new):
         out[label] = (texts, added)
     if new and path.endswith(".js"):
         # the steps of a browser test follow each other: one at another place is a change too
-        both = [[], []]
-        for side, here, there in ((0, before, after), (1, after, before)):
-            pairs = Counter(t for t, _ in there)
-            for text, label in here:
-                if pairs[text] > 0:
-                    pairs[text] -= 1
-                    both[side].append((text, label))
-        steps = difflib.SequenceMatcher(None, *([t for t, _ in side] for side in both), autojunk=False)
-        for kind, a, b, _, _ in steps.get_opcodes():
-            for text, label in both[0][a:b] if kind != "equal" else ():
-                texts, added = out.setdefault(label, ([], []))
-                texts.append(text)
-                added.append(text + "    (at another place)")
+        kept, missing = in_order([t for t, _ in before], [t for t, _ in after]), Counter(t for texts in gone.values() for t in texts)
+        for k, (text, label) in enumerate(before):
+            if k in kept:
+                continue
+            if missing[text] > 0:       # gone, and in the list above
+                missing[text] -= 1
+                continue
+            texts, added = out.setdefault(label, ([], []))
+            texts.append(text)
+            added.append(text + "    (at another place)")
     if not new or not path.endswith(".py"):
         return out
     # checks with the same text and another input

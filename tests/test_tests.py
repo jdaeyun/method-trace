@@ -26,7 +26,7 @@ def either(node):
     """Whether a condition accepts one thing or another (A or B)."""
     if isinstance(node, ast.BoolOp):
         return isinstance(node.op, ast.Or) or any(either(v) for v in node.values)
-    return isinstance(node, ast.UnaryOp) and either(node.operand)
+    return isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not) and both(node.operand)    # not (A and B)
 
 
 def both(node):
@@ -34,7 +34,7 @@ def both(node):
     that needs two faults accepts one of them."""
     if isinstance(node, ast.BoolOp):
         return isinstance(node.op, ast.And) or any(both(v) for v in node.values)
-    return isinstance(node, ast.UnaryOp) and either(node.operand)
+    return isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not) and either(node.operand)
 
 
 def counts_failure(node):
@@ -46,19 +46,34 @@ def weak(source):
     """Checks that cannot fail, or that accept two results: [(line, why)].
     check(name, True) is right in an except block (the error is what is
     expected), when check(name, False) ends the try block. Where there is no
-    check(): "if WRONG: failed += 1"."""
+    check(): "if WRONG: failed += 1", or checks.append(ok) outside of a function
+    after "ok = ..."."""
     tree, out = ast.parse(source), []
     expected = {id(n) for h in ast.walk(tree) if isinstance(h, ast.ExceptHandler) for n in ast.walk(h)}
+    within = {id(n) for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) for n in ast.walk(f)}
+    given = {}      # name -> [(line, value)]
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+            given.setdefault(node.targets[0].id, []).append((node.lineno, node.value))
     for node in ast.walk(tree):
         if isinstance(node, ast.If) and any(map(counts_failure, node.body)):
             if both(node.test):
                 out.append((node.lineno, "accepts one thing or another"))
             if isinstance(node.test, ast.Constant) and not node.test.value:
                 out.append((node.lineno, "cannot fail"))
-        if not (isinstance(node, ast.Call) and getattr(node.func, "id", "") == "check"
-                and len(node.args) > 1):
+        if not isinstance(node, ast.Call):
             continue
-        ok = node.args[1]
+        if getattr(node.func, "id", "") == "check" and len(node.args) > 1:
+            ok = node.args[1]
+        elif (isinstance(node.func, ast.Attribute) and node.func.attr == "append" and getattr(node.func.value, "id", "") == "checks"
+                and id(node) not in within):
+            ok = node.args[0]
+            if isinstance(ok, ast.Call) and getattr(ok.func, "id", "") == "bool":
+                ok = ok.args[0]
+            if isinstance(ok, ast.Name):
+                ok = max((x for x in given.get(ok.id, []) if x[0] < node.lineno), key=lambda x: x[0], default=(0, ok))[1]
+        else:
+            continue
         if either(ok):
             out.append((node.lineno, "accepts one thing or another"))
         if isinstance(ok, ast.Constant) and ok.value and id(node) not in expected:
@@ -66,16 +81,41 @@ def weak(source):
     return out
 
 
+def either_js(tokens, negated=False):
+    """either() for the tokens of a JavaScript condition; negated: both().
+    Brackets count when they hold a part of the condition, not when
+    something is done with what is in them: (a || b) === 1."""
+    parts, signs, depth = [[]], set(), 0
+    for token in tokens:
+        depth += (token in ct.JS_OPEN) - (token in ct.JS_CLOSE)
+        if token in ("||", "&&") and not depth:
+            parts.append([])
+            signs.add(token)
+        else:
+            parts[-1].append(token)
+    if ("&&" if negated else "||") in signs:
+        return True
+    if signs:
+        return any(either_js(p, negated) for p in parts)
+    turned = negated
+    while tokens[:1] == ["!"]:
+        tokens, turned = tokens[1:], not turned
+    if tokens[:1] != ["("]:
+        return False
+    depth = 0
+    for k, token in enumerate(tokens):
+        depth += (token in ct.JS_OPEN) - (token in ct.JS_CLOSE)
+        if not depth:
+            return k == len(tokens) - 1 and either_js(tokens[1:-1], turned)
+    return False
+
+
 def weak_js(source):
     """The same for a JavaScript file: [(name of the check, why)]."""
     out = []
     for name, ok in ct.js_checks(source):
-        depth = 0
-        for token in ok:
-            depth += (token in ct.JS_OPEN) - (token in ct.JS_CLOSE)
-            if token == "||" and not depth:
-                out.append((" ".join(name), "accepts one thing or another"))
-                break
+        if either_js(ok):
+            out.append((" ".join(name), "accepts one thing or another"))
         if "".join(ok) in ("true", "!0", "!false", "1", ""):
             out.append((" ".join(name), "cannot fail"))
     return out
@@ -88,13 +128,45 @@ check("... also where failures are counted without check()", weak(
     "if got != want:\n    failed += 1\nif a != 1 and b != 1:\n    failed += 1\nif not (a == 1 or a == 2):\n    failed += 1\n"
     "if a != 1 or b != 1:\n    failed += 1\nif False:\n    failed += 1\nif a and b:\n    x = 1\n")
       == [(3, "accepts one thing or another"), (5, "accepts one thing or another"), (9, "cannot fail")])
+check("... also within a not, which turns the two around", sorted(weak(
+    'check("a", not (x == 1 and x == 2))\ncheck("b", not (x == 1 or x == 2))\ncheck("c", not not (x == 1 or x == 2))\n'
+    "if not (a and b):\n    failed += 1\nif not (a == 1 or a == 2):\n    failed += 1\n"))
+      == [(1, "accepts one thing or another"), (3, "accepts one thing or another"), (6, "accepts one thing or another")])
+check("... also where the results are added to checks at once", weak(
+    "def check(ok):\n    checks.append(bool(ok))\nok = a == 1 or a == 2\nchecks.append(ok)\nok = a == 1\nchecks.append(bool(ok))\nchecks.append(True)\n")
+      == [(4, "accepts one thing or another"), (7, "cannot fail")])
 check("... and in the browser tests", weak_js(
     'check("a", x === 1 || x === 2);\ncheck("b", true);\ncheck("c", /a||b/.test(x) && (await f(1, 2) || "||") === "a,b", x);\n'
     '// check("d", true)\nawait page.check("#box"); check("e, f", true, x); const s = `check("g", true)`;\n')
       == [('"a"', "accepts one thing or another"), ('"b"', "cannot fail"), ('"e, f"', "cannot fail")])
+check("... there too with brackets and not, but not within a comparison", [name for name, _ in weak_js(
+    'check("a", (x === 1 || x === 2));\ncheck("b", y && (x === 1 || x === 2));\ncheck("c", !(x === 1 && y));\ncheck("d", !(x === 1 || y));\n'
+    'check("e", (x || y) === 1);\ncheck("f", !(!(x && y)));\ncheck("g", (x || 1).a);\ncheck("h", !(x && !(y && z)));\ncheck("i", y && !(x && z));\n')]
+      == ['"a"', '"b"', '"c"', '"h"', '"i"'])
+
+
+def after_exit(source):
+    """What is wrong with the end of a browser test: its exits but the last
+    must fail, and nothing but brackets comes after the last."""
+    tokens = ct.js_tokens(source)
+    exits = [tokens[k + 4:tokens.index(")", k)] for k in range(len(tokens)) if tokens[k:k + 4] == ["process", ".", "exit", "("]]
+    last = max((k for k in range(len(tokens)) if tokens[k:k + 3] == ["process", ".", "exit"]), default=len(tokens))
+    rest = tokens[tokens.index(")", last) + 1:] if exits else tokens
+    return [x for x in exits[:-1] if x not in (["1"], ["2"])] + [rest] * bool(set(rest) - {")", "}", ";"}) + (
+        [exits[-1:]] if exits[-1:] != [["failed", "?", "1", ":", "0"]] else [])
+
+
+_end = "if (!x) process.exit(2);\nmain().finally(() => {\n  process.exit(failed ? 1 : 0);\n});\n"
+check("what stands after the exit of a browser test is found, and an exit without an error before it",
+      [bool(after_exit(s)) for s in (_end, _end + "// the end\n", _end + 'check("late", x);\n', "process.exit(0);\n" + _end,
+                                     _end.replace("failed ? 1 : 0", "0"), "main();\n")] == [False, False, True, True, True, True])
 for path in sorted(HERE.glob("*.js")):
-    found = weak_js(path.read_text(encoding="utf-8"))
+    source = path.read_text(encoding="utf-8")
+    found = weak_js(source)
     check(f"{path.name}: every check can fail and accepts one result", not found, found)
+    if path.name.endswith("_browser.js"):
+        found = after_exit(source)
+        check(f"{path.name}: ends with its exit, 1 when a check failed", not found, found)
 for path in sorted(HERE.glob("test_*.py")):
     source = path.read_text(encoding="utf-8")
     found = weak(source)
@@ -167,6 +239,17 @@ check("... a step before it taken out", script('  await page.click("#next");\n',
 check("... a step put after it", names(SCRIPT.replace('  await page.click("#next");\n', "").replace("  check(`all", '  await page.click("#next");\n  check(`all'),
                                          SCRIPT, "tests/x.js") == ["the next row"])
 check("... a check taken out", script("  check(`all ${rows.length}`, total === 6);\n", "") == ["all ${rows.length}"])
+
+check("... a new check before it, with the same step", script('  await page.click("#next");\n', '  await page.click("#next");\n  check("new", x === 2);\n  await page.click("#next");\n') == [])
+_got = ct.changed("tests/x.js", SCRIPT, SCRIPT.replace("#next", "#last"))
+check("... a step changed in its place is listed once", [(len(a), len(b)) for a, b in _got.values()] == [(1, 1)], _got)
+_steps = 'await go(1);\ncheck("one", a);\nawait go(2);\ncheck("two", b);\n'
+check("... two steps that change places", len(ct.changed("tests/x.js", _steps, 'await go(2);\ncheck("one", a);\nawait go(1);\ncheck("two", b);\n')) > 0)
+check("the words of a script: one more or less, and a division after it", ct.js_tokens("const y = a++ / 2; --b;") == ["const", "y", "=", "a", "++", "/", "2", ";", "--", "b", ";"],
+      ct.js_tokens("const y = a++ / 2; --b;"))
+_inside = ["`${ /* } ` */ 1 }`", '`${ /[}"`]/.test(x) }`', "`${ x // } `\n }`", "`${ {a: `}${1}`}.a } \\` $ {`", "`${ {a: 1}[`a`] }`"]
+check("... and a template string with a comment, a regular expression and another string in it", [ct.js_tokens(f"f({t});") for t in _inside]
+      == [["f", "(", t, ")", ";"] for t in _inside], [ct.js_tokens(f"f({t});") for t in _inside])
 
 # the same check with another input, although every old statement is still there
 SHARED = '''rows = [1, 2]

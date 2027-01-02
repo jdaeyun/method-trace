@@ -135,8 +135,8 @@ before adding them:
 
     methodtrace phrase "card sort*" "[the] pile sort*" --try "We used card sorting."
 
-To see what a whole profile makes of a sentence, and why an entry whose words are there gives no hit (a negation,
-`unless`, a missing word near it, the part of the paper):
+To see what a whole profile makes of a sentence, and why an entry whose words are there gives no hit (`unless`,
+a missing word near it, the part of the paper), or which word negates it:
 
     methodtrace phrase --profile my_profile.yaml --try "No card sorting was done." --part methods
 

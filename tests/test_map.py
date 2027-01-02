@@ -593,6 +593,14 @@ from ppi import uneven  # noqa: E402
 check("judged papers spread as chance may give, or not", [uneven([(30 + d, 100), (30 - d, 100)]) for d in (0, 10, 12)] == [False, False, True])
 # ... and of five groups of 100 with 20 judged, one with 20 + 4 d and the others 20 - d: 1.25 d^2, 11.25 for 3 and 20 for 4; at 18.5
 check("... of five groups", [uneven([(20 + 4 * d, 100)] + [(20 - d, 100)] * 4) for d in (3, 4)] == [False, True])
+# 50 judged of 1000: in a group of one paper 0.05 are expected, which is no base for a chi-square
+check("... a judged paper in a group of one paper is no sign", [uneven(x) for x in ([(1, 1), (49, 999)], [(1, 1), (1, 1), (1, 1), (47, 997)])] == [False, False])
+# 100 judged of 1000, and all 60 papers that are a group of their own among them, where 6 are expected
+check("... groups too small alone are put together", uneven([(1, 1)] * 60 + [(40, 940)]))
+# 20 judged of 200, so 50 papers make a group: 100; 45 and 45 and the 10 left. 9^2 / (100 x 0.1 x 0.9) is 9 for both
+check("... from the largest on", uneven([(1, 10), (0, 45), (0, 45), (19, 100)]))
+# 22 judged of 200: 80, 80 and 40, for which 4.4 are expected, go to 80 and 120: 6.8^2 / 7.832 + 6.8^2 / 11.748 = 9.8, where 80 and 80 alone give 11.8
+check("... what is left goes to the last ones", not uneven([(1, 40)] * 4 + [(18, 40)]))
 check("... one group, no judged paper, or all", [uneven(x) for x in ([(5, 10)], [(0, 10), (0, 20)], [(10, 10), (20, 20)], [], [(5, 10), (0, 0)])] == [False] * 5)
 # the small-sample term does not grow with the number of strata: two
 # equal strata of 50 judged papers get that of one sample of 100
@@ -886,6 +894,17 @@ with tempfile.TemporaryDirectory() as _d:
                 _err.write(str(_e))
         _said.append("give --strata year" in _err.getvalue())
     check("ppi: judged papers drawn by year without --strata year are said to be", _said == [True, False, False], _said)
+    # 27 of the 30 papers of 2020 could not be read: 1 of the 3 others and 14 of 30 are judged as chance may give; 1 of 30 and 14 of 30 are not
+    _said = []
+    for _read in (3, 30):
+        _write(_d / "t6.csv", [dict(paper_id=f"R{i}", a="" if _read <= i < 30 else i % 2) for i in range(60)], ["paper_id", "a"])
+        _write(_d / "p6.csv", [dict(paper_id=f"R{i}", year=2020 + i // 30) for i in range(60)], ["paper_id", "year"])
+        _write(_d / "r6.csv", [dict(paper_id=f"R{i}", a=i % 2) for i in [0, *range(30, 44)]], ["paper_id", "a"])
+        _err = io.StringIO()
+        with contextlib.redirect_stderr(_err):
+            make_map(_d / "t6.csv", _d / "o6", papers_path=_d / "p6.csv", reference_path=_d / "r6.csv", items_path=None, by=["year"])
+        _said.append("the judged papers are not spread" in _err.getvalue())
+    check("... papers that the tool could not read are not counted for it", _said == [False, True], _said)
     check("ppi --strata: two strata, rate given, note says so",
           _ppi4["all"]["strata"] == "2" and _ppi4["all"]["ppi_rate"] != ""
           and "2 strata" in _ppi4["all"]["note"] and _ppi4["all"]["lambda"] != "", _ppi4["all"])
@@ -1041,9 +1060,10 @@ check("ppi_cluster: the rate is the PPI++ estimate for its lam",
       0 < _est["lam"] < 1 and close(_est["rate"], 0.5 + _est["lam"] * 0.05, 1e-9)
       and (_est["n"], _est["N"], _est["clusters"]) == (20, 40, 60), _est)
 # equations 6, 7, 9 and 12 for it: the mean of the tool is 17 / 60; the 20
-# judged papers are 5 (1, 1), 5 (1, 0) and 10 (0, 0), the others 12 and 28
+# judged papers are 5 (1, 1), 5 (1, 0) and 10 (0, 0), the others 12 and 28.
+# For lam, the rate is that of the judged papers alone, 0.5
 _m = 17 / 60
-_ez = (5 * 0.45 * (1 - _m) - 5 * 0.45 * _m + 10 * 0.55 * _m) / 400
+_ez = (5 * 0.5 * (1 - _m) - 5 * 0.5 * _m + 10 * 0.5 * _m) / 400
 _zz = (5 * (1 - _m) ** 2 + 15 * _m ** 2) / 400 + (12 * (1 - _m) ** 2 + 28 * _m ** 2) / 1600
 _lam = _ez / _zz
 _r = 0.5 + _lam * 0.05
@@ -1053,11 +1073,21 @@ _ss = ((5 * (1 - _r - _lam * (1 - _m)) ** 2 + 5 * (1 - _r + _lam * _m) ** 2
 check("ppi_cluster: lam and variance by the paper's equations",
       close(_est["lam"], _lam, 1e-9) and close(_est["var"], 60 / 59 * _ss + 0.005, 1e-9),
       (_est["lam"], _lam, _est["var"]))
+# a tool that is not related to the item, and finds 0.1 in the judged and 0.9 in the other papers, each of its own journal: lam is near 0, as for
+# ppi_mean. (With the rate at lam = 1, each judged paper's e has -0.8 in it, and its z -0.7, so lam would be high.)
+_lab = [(int(c % 20 in (0, 1, 2, 3, 4, 5, 6, 7)), int(c % 20 in (0, 19)), c) for c in range(40)]
+_unl = [(int(c % 10 > 0), 100 + c) for c in range(400)]
+_est, _plain = ppi.ppi_cluster([(_lab, _unl)]), ppi_mean([x[:2] for x in _lab], [f for f, _ in _unl])
+check("ppi_cluster: a tool that finds more in the papers not judged does not raise lam by itself",
+      close(_est["lam"], _plain["lam"], 0.05) and close(_est["raw_rate"], _plain["raw_rate"], 0.04), (_est["lam"], _plain["lam"], _est["raw_rate"], _plain["raw_rate"]))
 _est = ppi.ppi_cluster([([(k % 2, 1 - k % 2, k) for k in range(20)],
                          [(k % 2, 50 + k) for k in range(20)])])
 check("ppi_cluster: a tool that is wrong more often than right gets no weight", _est["lam"] == 0)
-# a rate past 1 is kept at 1: judged 19 of 20 (the tool 18), all others found
-_est = ppi.ppi_cluster([([(int(c > 0), int(c > 1), c) for c in range(20)],
+# a rate past 1 is kept at 1: judged 18 of 20 (the tool 17), all others found.
+# The two papers without the item are of one journal: its sums are -1.8 and
+# -1.986, those of the paper that the tool missed 0.1 and -0.993, of the other
+# 17 0.1 and 0.007; lam is 3.487 / 4.930 = 0.707, the rate 0.9 + 0.15 lam = 1.006
+_est = ppi.ppi_cluster([([(int(c > 1), int(c > 2), max(c, 1)) for c in range(20)],
                          [(1, 100 + c) for c in range(400)])])
 check("ppi_cluster: a rate above 1 is set to 1, raw_rate keeps it",
       _est["rate"] == 1 and _est["raw_rate"] > 1 and _est["clamped"] and _est["ci_high"] == 1, _est)

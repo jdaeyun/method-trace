@@ -240,7 +240,8 @@ where the code happens to land.
 - Every changed test goes in `tests/CHANGED_TESTS.md`, under
   "Unreleased", with its reason.
   `tests/compare_tests.py BASE` lists them, also a check whose text is
-  the same but whose input now comes from another statement; the job
+  the same but whose input now comes from another statement (in the Python tests only: in
+  the browser tests and in `evaluation/` it compares statements, and does not follow where a value comes from); the job
   `changed-tests` fails a pull request that lacks one, and shows the old
   and the new text in the summary of its run. It cannot tell a good reason from a
   bad one: that is for the person who merges, so the description of the

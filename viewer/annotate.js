@@ -130,10 +130,11 @@ function onePage(data) {
         r.comment = `Definition changed (items ${data.items_version}): please check this row.` + (r.comment ? " " + r.comment : "");
         changed++;
       }
-      put(r.paper_id, r.item_id, { values: Object.fromEntries(FILLED.map((c) => [c, c === "value" ? tidyNumber(r[c] || "") : r[c] || ""])), annotator: r.annotator, saved_at: r.saved_at, at: Date.now() });
+      put(r.paper_id, r.item_id, { values: Object.fromEntries(FILLED.map((c) => [c, c === "value" ? tidyNumber(r[c] || "") : r[c] || ""])), annotator: r.annotator, saved_at: r.saved_at, at: 0 });      // at 0: it is in a CSV
       taken++;
     }
     if (!data.annotator && body.some((r) => r.annotator)) name(body.find((r) => r.annotator).annotator);
+    remind();
     showPaper(state.paper);
     return `${taken} answers taken from ${file.name}` + (changed ? `; the definition of ${changed} has changed: see their comments` : "") + (unknown ? `; ${unknown} rows left out: not of this page, or not one of the answers` : "");
   }
@@ -206,8 +207,8 @@ function onePage(data) {
     },
     unkept: () => unkept.size,
     saved() {
-      if (unkept.size) return tell(`Not saved: this browser does not keep the answers (${unkept.size} so far). Save the CSV before you close the page.`, null, true);
       const n = unsent(), due = remind();
+      if (unkept.size) return tell(`Not saved: this browser does not keep the answers (${unkept.size} so far). Save the CSV before you close the page.`, null, true);
       tell("Kept in this browser" + (n ? ` · ${n} new since the last CSV` : "") + (due ? ": save it now" : ""));
     },
   };

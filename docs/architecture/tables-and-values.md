@@ -687,7 +687,9 @@ of the text and tables.
     (`continue_table`). Its first rows also take what stands on the page before
     (`under_last_names`, when the column count matches): the last row label, up to the first
     row with a label of its own, and the row group of the last row with values (or the first
-    names of it), for the rows that no other name stands over. A name that stands alone at the end of a page is not taken, as it is often
+    names of it), for the rows that no other name stands over. A name of the page itself comes after the first
+    names of that row when it takes the place of a later one ("A / B" before, then C as far right as B: "A / C"). One that stands further right than all
+    of them gets none: two pages do not start equally far left, and in the development PDFs this joined names that do not belong together. A name that stands alone at the end of a page is not taken, as it is often
     the first line of a longer label. Parts of one table have the same number, with its letter, its part and the "e"
     before it (`table_number`: "Table 1a", "Table 1.2" and "eTable 1" are tables of their own), and no
     two different titles (`other_title`: a second Table 1, of a supplement in the same file, is another table). Measured on the 44 PDF / XML pairs

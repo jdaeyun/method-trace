@@ -177,6 +177,23 @@ _blocks = ((0, "Lamps", None), (0, "Red", "1"))      # a title of a block, no ro
 check("... of the title of a block, until the next title",
       over_page(_blocks, (0, "Blue", "2"), (0, "Paint", "3"), (1, "Dry", "4"), (0, "Green", "5"), (0, "Roofs", None), (0, "Flat", "6"))
       == [("Lamps", "Blue"), ("Lamps", "Paint"), ("Paint", "Dry"), ("Lamps", "Green"), ("Roofs", "Flat")])
+_deep = ((0, "Lamps", None), (1, "Red", None), (2, "Small", "1"))
+check("... under the first of two names, before a name of the same level of its own",
+      over_page(_deep, (2, "Large", "2"), (1, "Blue", None), (2, "Flat", "3"), (0, "Roofs", None), (1, "Dry", "4"))
+      == [("Lamps / Red", "Large"), ("Lamps / Blue", "Flat"), ("Roofs", "Dry")])
+check("... a name of its own after a page that ends under no name keeps its own",
+      over_page(((0, "Town", "9"),), (0, "Lamps", None), (1, "Red", "1"), (0, "Walls", "2")) == [("Lamps", "Red"), ("", "Walls")])
+check("... not under all names of the page before, when its own name stands further right than they do there",
+      over_page(_deep, (2, "Blue", None), (3, "Flat", "2")) == [("Blue", "Flat")])
+check("... a title of a block, which stands no further left, is not put before a name of its own",
+      over_page((*_blocks, (0, "Paint", None), (1, "Dry", "2")), (0, "Glass", None), (1, "Clear", "3")) == [("Glass", "Clear")])
+_pages = []
+for _rows in (_deep, ((1, "Blue", None), (2, "Flat", "2")), ((2, "Large", "3"), (1, "Green", "4"), (0, "Walls", "5"))):
+    _page = under_last_names(_pages, part_of(*_rows))
+    _pages = rows_after(_pages, _page)
+check("... over three pages, where the second one opens with a name of its own",
+      [(c["row_group"], c["row_label"]) for c in _pages if c["col"] == 2]
+      == [("Lamps / Red", "Small"), ("Lamps / Blue", "Flat"), ("Lamps / Blue", "Large"), ("Lamps", "Green"), ("", "Walls")], _pages)
 _wide = part_of((1, "Blue", "2"))
 _wide[1:] = [dict(_wide[1], col=3)]
 check("... not when the part has another number of columns",

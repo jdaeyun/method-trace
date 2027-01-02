@@ -90,9 +90,9 @@ def numbers(v):
 
 dev = re.fullmatch(r"(\d+\.\d+\.\d+)\.dev\d+", code_version)
 cited = str(citation.get("version"))
-ok = (cited == code_version or (dev is not None and re.fullmatch(r"\d+\.\d+\.\d+", cited)
-                                 and numbers(dev.group(1)) > numbers(cited))) \
-    and citation.get("license") == "MIT"
+# the version of a release, or the one before it: what has to be in CITATION.cff is another thing in each case
+fits = (re.fullmatch(r"\d+\.\d+\.\d+", cited) is not None and numbers(dev.group(1)) > numbers(cited)) if dev else cited == code_version
+ok = fits and citation.get("license") == "MIT"
 checks.append(bool(ok))
 print(("ok  " if ok else "NG  ") + "CITATION.cff version and license"
       + ("" if ok else f"\n    CITATION.cff {citation.get('version')!r}, "

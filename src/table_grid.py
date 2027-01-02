@@ -569,13 +569,14 @@ def label_cells(cells):
 REFERENCE_LEVEL = re.compile(r"^[^A-Za-z]*\d[^A-Za-z]*[a-z]?$|(?:^|[(\[,:]\s*)(?:ref|reference|referent|rc)\.?(?:\s(?:group|category|level))?[)\]]?\W{0,3}$", re.I)
 
 
-def row_groups(cells):
+def row_groups(cells, titles=True):
     """{row: the names it stands under}, of the body rows of a table, joined
     with " / ". A row label stands under the last one above it that starts
     further left ("Sex" over the indented "Male" and "Female"), and under
     the last title of a block: a row with nothing but a label, and no
     indented row below it. The level that others are compared with
-    ("Never (ref)", "<40") is no title."""
+    ("Never (ref)", "<40") is no title. titles=False: without those titles,
+    only the names that a row stands further right than."""
     labels = {}
     filled = {c["row"] for c in cells if c["role"] == "body" and c["col"] > 1 and c["text"]}
     for c in cells:
@@ -600,7 +601,7 @@ def row_groups(cells):
             continue
         while over and over[-1][1] >= indent - GROUP_INDENT:
             over.pop()
-        out[r] = " / ".join([title] * bool(title) + [name for name, _ in over])
+        out[r] = " / ".join([title] * bool(title and titles) + [name for name, _ in over])
         if opens:
             over.append((text, indent))
     return out
@@ -717,9 +718,13 @@ def under_last_names(before, cells):
     """The cells of a later part of a table with the names of its first rows
     that stand on a page before. before: the body cells of the parts before
     it (rows_after). label_cells names the rows of all parts together: from
-    there, a row takes its label, and its row group when that is the one of
-    the last row with values on the page before, or the first names of it
-    (then no other name came between). Not when the part has another number of columns. Changes the cells."""
+    there, a row takes its label, and the names that stand on a page before.
+    These are the names of the last row with values on that page, or the first
+    of them (then no other name came between). Names that the part itself has
+    come after the first ones, when they stand further right than these and so
+    take the place of the last ("A / B", then C as far right as B); after all
+    of them a name further right is none of theirs: two pages do not start
+    equally far left. Not when the part has another number of columns. Changes the cells."""
     def width(cs):
         return max((c["col"] + c["col_span"] - 1 for c in cs), default=0)
     body = [c for c in cells if c["role"] == "body"]
@@ -727,10 +732,16 @@ def under_last_names(before, cells):
         return cells
     above = [c for c in before if c["col"] > 1 and c["text"]]
     names = max(above, key=lambda c: c["row"])["row_group"] if above else ""
-    for c, found in zip(body, label_cells([dict(c) for c in rows_after(before, body)])[len(before):]):
+    together = label_cells([dict(c) for c in rows_after(before, body)])
+    indented = row_groups(together, titles=False)
+    for c, found in zip(body, together[len(before):]):
         c["row_label"] = found["row_label"] or c["row_label"]
-        if f"{names} / ".startswith(found["row_group"] + " / "):
-            c["row_group"] = found["row_group"]
+        own, group = c["row_group"], found["row_group"]
+        earlier = group[:-len(" / " + own)] if own else group
+        if own and (earlier == names or not indented.get(found["row"], "").endswith(" / " + own)):
+            continue
+        if f"{names} / ".startswith(earlier + " / "):
+            c["row_group"] = group
     return cells
 
 

@@ -240,6 +240,22 @@ for label, sentence, place, want in (
         ("a stage that is no item", "We did card sorting.", {}, {"Sorting": (False, "", ["says where in the method a hit stands, and is no hit itself"])})):
     got = why(sentence, **place)
     check(f"phrase --profile, {label}", got == want, got)
+from matcher import keep_parts  # noqa: E402
+# sections of one dimension that is looked for in other parts: nothing of the other dimensions is kept there
+staged = {**own, "include_parts": ["methods"], "dimension_sections": {"notes": "^Funding"}}
+check("phrase --profile: a part kept for one dimension only", [(x["item"], x["hit"]) for x in explain(staged, "The town had a sieve.", part="back_matter", section="Funding")]
+      == [("Sieve", False), ("Funder", True)], explain(staged, "The town had a sieve.", part="back_matter", section="Funding"))
+kept = keep_parts(search(["The town had a sieve."], staged, parts=["back_matter"], sections=["Funding"]), staged)
+check("... and as the search keeps them", [r["item"] for r in kept] == ["Funder"], kept)
+# a stage number: words that make it no stage of the analysis, and a number without a word for a stage
+stage = {**own, "stages_as_items": True, "stages": [dict(id="second", name="Second", exact_patterns=[], ordinal_patterns=[r"\bstep 2\b"])],
+         "ordinal_context": r"\bcoded\b", "ordinal_unless": r"\bincluded in step\b"}
+told = [explain(stage, s)[0]["why"] for s in ("In step 2 we coded.", "Texts included in step 2 were coded.", "In step 2 we ate.")]
+check("phrase --profile: why a stage number is no stage", told == [
+    [], ['left out by "included in step" (ordinal_unless)'], ["a number word alone, without a word for a stage (ordinal_patterns)"]], told)
+letter = {**own, "dimensions": {"signs": [dict(name="Kappa", pattern="κ"), dict(name="All", pattern="[^ ]")]}}
+check("phrase --profile: one letter that is looked for is shown, any letter is any text", as_text(letter, "So κ was 1.").splitlines()[1:]
+      == ['    signs > Kappa: "κ" - hit', "    signs > All: any text - hit"], as_text(letter, "So κ was 1."))
 check("phrase --profile on the screen", shown.stdout.splitlines() == [
     "We had no sieve.  (part methods)", '    tools > Sieve: "sieve" - hit, negated by "no"', "It rained.  (part methods)", "    no entry of the profile matches"],
     shown.stdout + shown.stderr)

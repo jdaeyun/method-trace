@@ -176,6 +176,9 @@ def findall(el, name):
 
 CONTRIB_SECTION = "Author contributions"
 FUNDING_SECTION = "Funding"
+# Springer's metadata names the university that pays the open-access fee as
+# a funder, without a number, beside the statement <open-access>
+OPEN_ACCESS_SECTION = "Open access"
 # a <custom-meta> value with at least this many words is a statement
 # ("Data Availability: All relevant data are within the paper"), not a
 # flag ("OPEN-ACCESS: TRUE")
@@ -776,12 +779,15 @@ class XmlReader:
         groups = findall(meta, "funding-group") + [
             g for sg in findall(meta, "support-group") for g in findall(sg, "funding-group")]
         for group in groups:
+            fee = find(group, "open-access") is not None and find(group, "funding-statement") is None
             for child in group:
                 name = local(child.tag)
                 if name in ("funding-statement", "award-group"):
                     text = text_of(child)
                     if text:
-                        self.add(text, "back_matter", FUNDING_SECTION)
+                        payer = fee and name == "award-group" and find(child, "award-id") is None
+                        self.add(text, "back_matter",
+                                 OPEN_ACCESS_SECTION if payer else FUNDING_SECTION)
         # <front><notes> (beside the article-meta): read like <back><notes>
         front = find_deep(self.root, "front")
         notes_text = ""

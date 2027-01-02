@@ -1,6 +1,6 @@
 # Rule book: Transparency indicators (whole paper)
 
-Profile version 0.3.0, items version 0.2.0. Made with `methodtrace rulebook` from `transparency.yaml` and `items_transparency.yaml`; do not edit by hand (change the profile or the items and make it again).
+Profile version 0.10.1.dev0, items version 0.2.0. Made with `methodtrace rulebook` from `transparency.yaml` and `items_transparency.yaml`; do not edit by hand (change the profile or the items and make it again).
 
 How to read it: for each item, *Reported if* and *Not if* are the definition a person uses; *What the tool counts* is the rule the tool follows. Patterns are regular expressions, split into their alternatives: `\b` is a word edge, `\s+` one or more spaces, `\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` up to 60 characters within the sentence. Phrases (`phrases:` in the profile, see `methodtrace phrase --help`) are shown as written, with the pattern they become. A row is counted only in the parts of the paper listed in `include_parts`, in no cited figures or tables (`include_cited_floats` is empty) and, for the dimensions in `dimension_sections`, in those sections (see General rules). The tool also writes rows for any profile entries that no active item uses (such as entries kept for draft or retired items); the paper x item table counts active items only.
 
@@ -50,7 +50,7 @@ Id `data`; status active.
 
 **Reported if:** The data of this study are available in a repository or under an accession number, in a supplement, or stated to be in the article or its supplements.
 
-**Not if:** "On reasonable request", "available from the authors", or no statement.
+**Not if:** "On reasonable request", "available from the authors", only after an approval or an application (with no deposit named), only the data of others (a public database, the cited studies), or no statement.
 
 **What the tool counts** (dimension `data_sharing`):
 
@@ -123,14 +123,15 @@ The work received funding: a funder, a grant, support from the authors' institut
 
 - Matches (case ignored):
   - Any of:
-    - `\b(funded|sponsored|financed|co-?funded)\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b`
+    - `\b(funded|sponsored|financed|co-?funded)\s+((in\s+part|partly|partially|financially|generously|jointly|in\s+whole,?\s+or\s+in\s+part,?)\s+)?(by|through|from|under)\b`
     - `\bsupported\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b(?=(?:[^.]|\b\w\.){0,150}\b(grants?|fund\w*|foundation|council|ministry|institutes?|agency|programm?e?s?|fellowships?|awards?|trust|scholarships?|NIH|NSF|NSFC|ERC|NIHR|national|university|department|government|commission|society|charity|projects?|office|DoD|DOE)\b)`
     - `\b(grants?|awards?|fellowships?|scholarships?)\s+(no\.?|number|numbers|nos\.?|#|ID|IDs)\s*[:.]?\s*\w*\d`
     - `\breceived\s+((a|an|the)\s+)?(financial\s+|research\s+)?(support|funding|grants?)\s+from\b`
     - `\bfunding\s+(was\s+|is\s+)?(provided|received|obtained)\s+(by|from)\b`
     - `\bthanks?\s+[^.]{0,80}\bfor\s+(the\s+)?(financial|funding)\s+support\b`
     - `\bfinancial\s+support\s+(of|from)\b`
-    - `\bwith\s+the\s+(financial\s+)?support\s+of\b`
+    - `\bwith\s+the\s+financial\s+support\s+of\b`
+    - `\bwith\s+the\s+support\s+of\b(?=(?:[^.]|\b\w\.){0,150}\b(grants?|fund\w*|foundation|council|ministry|institutes?|agency|programm?e?s?|fellowships?|awards?|trust|scholarships?|commission|government)\b)`
     - `\b(supported|funded|sponsored|financed)\s+(this|the|our)\s+(work|study|research|project|trial)\b`
     - `\b(this|the|our)\s+(work|study|research|project|trial)\s+(was|is|has\s+been)\s+((in\s+part|partly|partially|financially|jointly)\s+)?(supported|funded)\s+by\b`
     - `\b(provided|provides|gave)\s+(the\s+)?(financial|funding)\s+support\b`
@@ -151,14 +152,14 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\b(competing|conflicts?|conflicting|dualit(y|ies))\b`
     - `\bdisclosures?\b`
     - `\binterests?\b`
-- Never in the parts: introduction, discussion.
+- Never in the parts: introduction, results, discussion.
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Study funded by**: the study itself as the subject: counted in every part (a funding statement printed at the end of the discussion)
 
 - Matches (case ignored):
   - Any of:
-    - `\b(this|the\s+present|our)\s+(work|study|research|project|trial|review|analysis)\s+(was|is|has\s+been)\s+((in\s+part|partly|partially|financially|jointly)\s+)?(supported|funded|sponsored|financed)\s+((in\s+part|partly|partially)\s+)?(by|through|from|under)\b`
+    - `\b(this|the\s+present|our)\s+(work|study|research|project|trial|review|analysis)\s+(was|is|has\s+been)\s+((in\s+part|partly|partially|financially|jointly)\s+)?(supported|funded|sponsored|financed)\s+((in\s+part|partly|partially|in\s+whole,?\s+or\s+in\s+part,?)\s+)?(by|through|from|under)\b`
     - `\b(financial|research|funding)\s+support\s+for\s+(the|this|our)\s+[^.]{0,60}\b(was|is|were)\s+(provided|supplied|received|obtained|given)\s+(by|from)\b`
     - `(?-i:\b[A-Z]\.\s?(-?[A-Z]\.\s?-?){1,3})\s*(was|is|were|are)\s+((in\s+part|partly|partially|financially)\s+)?(funded|supported)\s+by\b(?=(?:[^.]|\b\w\.){0,150}\b(grants?|funds?|foundation|council|ministry|agency|fellowships?|awards?|trust|scholarships?|NIH|NSF|NSFC|ERC|NIHR|commission|programm?e)\b)`
 - Not counted when the sentence has:
@@ -266,9 +267,11 @@ The study itself (or the trial it analyses) was registered
     - `\bINPLASY\s?\d{6,}`
 - Counted only if the sentence, the sentences around it or the heading have:
   - Any of:
+    - `\bPROSPERO\b`
     - `\bregist\w*`
     - `\b(this|our|the\s+(present|current))\s+(\w+\s+)?(study|trial|review|protocol|analysis)\b`
     - `\bidentifier\b`
+- Never in the parts: discussion.
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Registered**
@@ -278,7 +281,7 @@ The study itself (or the trial it analyses) was registered
     - `\b(study|studies|trial|protocol|review|analys[ie]s|hypothes[ie]s|predictions?|experiments?|design|plan)\b[^.]{0,80}\b(was|were|is|has\s+been|have\s+been)\s+(prospectively\s+|retrospectively\s+|pre-?)?registered\b`
     - `\bpre-?registered\b`
     - `\bpre-?registration\b`
-    - `\bregistered\s+(prospectively\s+|retrospectively\s+)?(with|in|at|on)\s+(the\s+)?(ClinicalTrials\.gov|PROSPERO|OSF|Open\s+Science\s+Framework|AsPredicted|INPLASY|(\w+\s+){0,3}(Clinical\s+)?Trials?\s+Regist\w+|International\s+Prospective\s+Register)`
+    - `\bregistered\s+(prospectively\s+|retrospectively\s+|(this|our|the)\s+(\w+\s+){1,3})?(prospectively\s+)?(with|in|at|on|to|by|via|through|under)\s+(the\s+)?(ClinicalTrials\.gov|PROSPERO|OSF|Open\s+Science\s+Framework|AsPredicted|INPLASY|(\w+\s+){0,3}(Clinical\s+)?Trials?\s+Regist\w+|International\s+Prospective\s+Register)`
     - `\b(trial|study|protocol|review)\s+registration\s*(number|no\.?|ID|identifier)?\s*[:.]?\s*\w`
     - `\bregistration\s+(number|no\.?|ID|identifier)\b`
 - Not counted when the sentence has:
@@ -289,17 +292,20 @@ The study itself (or the trial it analyses) was registered
     - `\bethic\w*`
     - `\b(review\s+)?board\b`
     - `\bIRB\b`
+    - `\bpre-?registration\s+(\w+\s+){0,4}(programm?es?|education|courses?|students?|training|curricul\w+|nurs\w+|midwi\w+|degrees?|level)\b`
+    - `\b(women|men|children|people|individuals|residents|who|which|results?|images?|scans?|volumes?|data)\s+(was|were|are|is)\s+(\w+\s+)?registered\b(?!\s+(with|in|at|on|to)\s+(the\s+)?(ClinicalTrials|PROSPERO|OSF|Open))`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 ### `data_sharing`
 
-The data of this study are available: a repository or accession, a supplement, or "the data are in the article"; "on request" is not
+The data of this study are available: a repository or accession, a supplement, or "the data are in the article"; "on request" is not Not counted: data that will not be public; a request or an approval in other words ("through the corresponding author", "after approval by the ethics board"), unless the sentence names a deposit or the paper itself; the data of others (cited studies, named public databases); a sentence on code alone, or on a registration, protocol or checklist
 
 **Data in a repository or accession**
 
 - Matches (case ignored):
   - Any of:
     - `\b(data(\s*sets?)?|raw\s+data|sequenc\w+|reads|datasets?|maps?|models?|structures?|images?)\b[^.]{0,120}\b(deposited|available|accessible|uploaded|archived|submitted|shared|released|found|posted|hosted|stored|downloaded|obtained|accessed)\b[^.]{0,120}\b(osf\.io|Dryad|Zenodo|figshare|Figshare|OSF|Open\s+Science\s+Framework|GEO|Gene\s+Expression\s+Omnibus|SRA|Sequence\s+Read\s+Archive|ENA|European\s+Nucleotide\s+Archive|ArrayExpress|PRIDE|ProteomeXchange|MetaboLights|GenBank|DDBJ|BioProject|PDB|Protein\s+Data\s*Bank|EMDB|Electron\s+Microscopy\s+Data\s*Bank|Mendeley\s+Data|Harvard\s+Dataverse|Dataverse|ICPSR|UK\s+Data\s+Service|Synapse|OpenNeuro|repository|database\s+under|accession)\b`
+    - `\bdata(\s*sets?)?\s+(are|is|were|was|can\s+be|have\s+been|has\s+been)\b[^.]{0,60}\b(GitHub|GitLab)\b`
     - `\b(we|authors?)\s+(have\s+)?(deposited|uploaded|archived|submitted|shared|released)\s+(\w+\s+){0,4}(data(\s*sets?)?|datasets?|sequences|reads)\b[^.]{0,80}\b(in|to|on|at|with)\b[^.]{0,40}\b(Dryad|Zenodo|figshare|OSF|GEO|SRA|ENA|ArrayExpress|PRIDE|GenBank|repository|Dataverse|Mendeley\s+Data)\b`
 - Not counted when the sentence has:
   - Any of:
@@ -308,6 +314,10 @@ The data of this study are available: a repository or accession, a supplement, o
     - `(?<!\bbe\s)\b(obtained|downloaded|retrieved|collected|acquired|extracted|derived|integrated|reanaly[sz]ed|re-analy[sz]ed|sourced)\s+(from|via|through|using)\b`
     - `\b(were|was)\s+from\b`
     - `\bpublicly\s+available\s+(data|datasets?|databases?)\b`
+    - `\b(not|cannot|never)\s+((be|been|made|publicly|publically|openly|freely|anticipated|expected|planned|to|currently|yet|readily)\s+){1,5}(available|accessible|shared)\b`
+    - `\bnot\s+include\s+any\s+data\b`
+    - `^(?!.*\b(accession|PRJ\w+\d|GSE\d+|Zenodo|figshare|Dryad|osf|deposited|uploaded|our)\b).*\b(TCGA|The\s+Cancer\s+Genome\s+Atlas|GTEx|NHANES|MIMIC-?(II|III|IV)|mimic\.mit\.edu|UK\s*Biobank|SEER|Surveillance,\s+Epidemiology,?\s+and\s+End\s+Results|Demographic\s+and\s+Health\s+Surveys?|FinnGen|FDA\s+Adverse\s+Event\s+Reporting|FAERS|Open\s*GWAS|Global\s+Burden\s+of\s+Disease|Human\s+Connectome\s+Project|Alzheimer.s\s+Disease\s+Neuroimaging)\b`
+    - `^(?!.*\b(data(\s*sets?)?|datasets?|materials?|files?)\b).*\b((pre-?)?regist(ered|ration)|protocols?|checklists?)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Data in a repository or accession**: a DOI of a data repository (Dryad, Zenodo, figshare, ...) given with no data words; not when the sentence names code and no data, or in a section on code alone ("Code availability"): such DOIs often share only the analysis code
@@ -322,6 +332,9 @@ The data of this study are available: a repository or accession, a supplement, o
     - `\b(were|was)\s+from\b`
     - `\bpublicly\s+available\s+(data|datasets?|databases?)\b`
     - `^(?!.*\b(data(\s*sets?)?|datasets?|raw|sequenc\w+|reads|maps?|models?|structures?|images?|materials?|files?|supplement\w*|supporting\s+information|checklists?)\b).*\b(codes?|scripts?|source\s+code|software|notebooks?|pipelines?|packages?|syntax)\b`
+    - `\b(not|cannot|never)\s+((be|been|made|publicly|publically|openly|freely|anticipated|expected|planned|to|currently|yet|readily)\s+){1,5}(available|accessible|shared)\b`
+    - `\bnot\s+include\s+any\s+data\b`
+    - `^(?!.*\b(data(\s*sets?)?|datasets?|materials?|files?)\b).*\b((pre-?)?regist(ered|ration)|protocols?|checklists?)\b`
 - Never in a section whose title has:
   - `^(?!.*\b(data|materials?)\b).*\b(code|software)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
@@ -399,6 +412,16 @@ The data of this study are available: a repository or accession, a supplement, o
     - `\balready\s+publicly\s+available\b`
     - `\b(obtained|downloaded|retrieved|integrated|derived)\s+from\b`
     - `\bpublicly\s+available\s+(data|datasets?|databases?)\b`
+    - `\b(not|cannot|never)\s+((be|been|made|publicly|publically|openly|freely|anticipated|expected|planned|to|currently|yet|readily)\s+){1,5}(available|accessible|shared)\b`
+    - `\bnot\s+include\s+any\s+data\b`
+    - `^(?!.*(https?://|doi\.org/|osf\.io/|\b(article|paper|manuscript|text)\b|supplement|supporting|additional\s+file)).*(\brequests?\b|\b(with|through|contact\w*|e-?mail\w*(\s+to)?)\s+(the\s+)?(\w+\s+)?(corresponding\s+|lead\s+)?(authors?|contact)\b)`
+    - `^(?!.*(\b(article|paper|manuscript|text|deposited|accession|repositor\w+)\b|doi\.org/|osf\.io/|supplement|supporting|additional\s+file)).*(\b(upon|after|on|with|subject\s+to|requir\w+|following|contingent\s+on|obtain\w*)\s+(\w+\s+){0,3}(approv\w+|permission|consent|agreement)\b|\bqualified\s+researchers\b|\bavailable\s+(only\s+)?(for|to)\s+(\w+\s+)?(staff|members|employees)\b)`
+    - `^(?!.*(\b(article|paper|manuscript|text|deposited|accession|repositor\w+)\b|doi\.org/|osf\.io/|supplement|supporting|additional\s+file)).*(\b(in|from|at|within)\s+(the\s+)?(\w+\s+)?(cited|included|corresponding|original|primary|referenced)\s+(\w+\s+)?(references|publications|papers|articles|studies|sources)\b|\breferences\s+(section|list|to\s+open)\b)`
+    - `\bpublicly\s+accessible\s+(data|datasets?|databases?)\b`
+    - `\b(publicly|openly)\s+(accessible|available)\s+data\s+sets?\b`
+    - `^(?!.*\b(accession|PRJ\w+\d|GSE\d+|Zenodo|figshare|Dryad|osf|deposited|uploaded|our)\b).*\b(TCGA|The\s+Cancer\s+Genome\s+Atlas|GTEx|NHANES|MIMIC-?(II|III|IV)|mimic\.mit\.edu|UK\s*Biobank|SEER|Surveillance,\s+Epidemiology,?\s+and\s+End\s+Results|Demographic\s+and\s+Health\s+Surveys?|FinnGen|FDA\s+Adverse\s+Event\s+Reporting|FAERS|Open\s*GWAS|Global\s+Burden\s+of\s+Disease|Human\s+Connectome\s+Project|Alzheimer.s\s+Disease\s+Neuroimaging)\b`
+    - `^(?!.*\b(data\w*|raw|sequenc\w+|materials?|files?|supplement\w*|images?|information|resources?)\b).*\b(codes?|scripts?|software|packages?|algorithms?|docker|github)\b`
+    - `^(?!.*\b(data(\s*sets?)?|datasets?|materials?|files?)\b).*\b((pre-?)?regist(ered|ration)|protocols?|checklists?)\b`
 - Only in a section whose title has (not its heading line):
   - Any of:
     - `\b(data|materials?)\b[^|]{0,40}\b(availability|sharing|access)\b`
@@ -420,6 +443,11 @@ The authors' own analysis code is available; "on request" and naming the softwar
     - `^(?!.*(https?://|doi\.org/|github\.com))(.*?\b(up)?on\s+(reasonable\s+)?request\b|.*?\bfrom\s+the\s+(corresponding\s+)?authors?\b)`
     - `\b(does|do|did)\s+not\s+report\s+(any\s+)?(original|custom|new)\s+code\b`
     - `^(?!.*\b(custom|our|own|analysis|analytic)\s+(code|scripts?)\b|.*\b(code|scripts?)\s+(that|which)\s+(was|were)\s+used\b).*\b(was|were)\s+(used|performed)\b`
+    - `\bICD\b`
+    - `\bICD-?\d`
+    - `\bInternational\s+Classification\s+of\s+Diseases\b`
+    - `\b(diagnos\w+|diagnostic|procedure|billing|CPT|ATC|drug|claims?)\s+codes?\b`
+    - `\bcode\s+(tree|book|descriptions?)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Code availability section**
@@ -492,7 +520,9 @@ The paper says it followed a reporting guideline
     - `\bSTREAM\b`
     - `\bSWiM\b`
 - Not counted when the sentence has:
-  - `\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b` (a guideline used to judge the reporting of other studies)
+  - Any of (a guideline used to judge the reporting of other studies):
+    - `\b(assess\w*|evaluat\w*|apprais\w*|rat(ed|ing))\b[^.]{0,60}\b(quality\s+of\s+(the\s+)?reporting|reporting\s+quality|adherence|compliance)\b`
+    - `(?-i:\bCRUI-CARE\b|\b[A-Z]{4,}\s+CARE\b|\bCARE\)?\s+(AND|OF|FOR|IN|model)\b|\bPROCESS\s+(macro|model|Model)\b)`
 - Counted only if the sentence, the sentences around it or the heading have:
   - Any of:
     - `\bguidelines?\b`
@@ -510,8 +540,9 @@ The paper says it followed a reporting guideline
     - `\brecommendations?\b`
     - `\bguided\b`
     - `\bbased\s+on\b`
-    - `\bflow\s*(chart|diagram)s?\b`
+    - `\bflow\s*charts?\b`
     - `\bflowcharts?\b`
+    - `\b(flow\s*)?diagrams?\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Reporting guideline named in full**: the full name of a guideline, without its acronym

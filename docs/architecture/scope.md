@@ -143,14 +143,15 @@ MethodTrace with another rule-based tool on a blind sample
   does), registration (also the registry id of the trial a secondary
   analysis uses), data shared (a repository or accession, a supplement,
   or a statement that the data are in the article; "on request" does
-  not count), code shared (not "on request", not naming the software
+  not count, nor do access after an approval without a deposit and the data of others, such as a
+  public database), code shared (not "on request", not naming the software
   used), a reporting guideline followed.
 - The whole paper is read except the title, keywords, references and
   floats (`include_parts`), since these statements are mostly in the
   back matter and the front-matter notes. Figure captions are read for
   the reporting guideline only (`dimension_sections`).
-- A flow diagram named after a guideline ("CONSORT flow diagram",
-  "PRISMA flowchart") counts as following the guideline, also when it
+- A diagram named after a guideline ("CONSORT flow diagram",
+  "PRISMA diagram", "PRISMA flowchart") counts as following the guideline, also when it
   is only in a figure caption.
 - English only: the word lists are not translated, so a statement in
   another language is missed. The development and evaluation samples

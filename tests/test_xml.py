@@ -470,6 +470,30 @@ with _tf.TemporaryDirectory() as d:
     check("funding group inside support-group", rows == [("Funding", "Funded by the Example Trust.")],
           rows)
 
+# the metadata name who pays the open-access fee as a funder without a number,
+# beside the statement on the fee: not under "Funding"; a funder with a
+# number is, and so is one without where there is no statement on the fee
+payer = "<award-group><funding-source>Example University</funding-source></award-group>"
+funder = ("<award-group><funding-source>Example Trust</funding-source><award-id>AB-12</award-id>"
+          "</award-group>")
+fee = "<open-access><p>Open access funding provided by Example University.</p></open-access>"
+stated = "<funding-statement>Funded by Example University.</funding-statement>"
+for name, group, want in [
+        ("payer of the open-access fee", payer + funder + fee,
+         [("Open access", "Example University"), ("Funding", "Example Trust AB-12")]),
+        ("funder without a number", payer, [("Funding", "Example University")]),
+        ("funder named in a statement too", payer + stated + fee,
+         [("Funding", "Example University"), ("Funding", "Funded by Example University.")])]:
+    with _tf.TemporaryDirectory() as d:
+        p = Path(d) / "fee.xml"
+        p.write_text("<article><front><article-meta><title-group><article-title>T</article-title>"
+                     f"</title-group><funding-group>{group}</funding-group></article-meta></front>"
+                     "<body><sec><title>Methods</title><p>Text.</p></sec></body></article>",
+                     encoding="utf-8")
+        fee_rows = [(r["section"], r["sentence"]) for r in extract_sentences_xml(p)
+                    if r["part"] == "back_matter"]
+        check(f"funding group: {name}", fee_rows == want, fee_rows)
+
 # review 10: back footnotes and notes without a title get the section
 # of their statement type; a two-word custom-meta statement is read
 types = ('<article><front><article-meta><title-group><article-title>T</article-title>'

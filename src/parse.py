@@ -6,6 +6,7 @@ Usage:
     python src/parse.py PAPER.pdf --out PAPER.json        (or PAPER.md)
     python src/parse.py INPUT [INPUT ...] --out FOLDER [--format md]
         [--parts methods,tables] [--marked] [--recursive] [--jobs N]
+    python src/parse.py INPUT [INPUT ...] --out PAPERS.jsonl [--parts ...]   (one paper on each line)
     python src/parse.py PAPER.pdf --out - [--format md]     (to standard output)
 
 Input: PDF or JATS XML files, or folders with them. The papers are read
@@ -53,6 +54,7 @@ import csv
 import json
 import re
 import sys
+import tempfile
 from functools import partial
 from pathlib import Path
 
@@ -83,6 +85,7 @@ TEXT_PARTS = ["title", "abstract", "keywords", "introduction", "methods", "resul
 PARTS = TEXT_PARTS + ["tables", "figures", "equations", "references"]
 STDOUT = "-"        # --out: standard output, for the next program
 FORMATS = {".json": "json", ".md": "md", ".markdown": "md"}
+LINES = ".jsonl"    # --out: all papers in one file, one on each line
 CELL_KEYS = ["row", "col", "row_span", "col_span", "role", "header", "row_group", "row_label", "text"]
 PAPER_COLUMNS = ["paper_id", "file", "output", "input_type", "methods_found", "sentences",
                  "tables", "reading", "reading_notes", "error", "file_sha256", "tool_version", *ABOUT, "same_as"]
@@ -340,6 +343,33 @@ def parse_to(path, pid, target, form, parts=None, marked=False):
                 file_sha256=paper["file_sha256"], **{k: v or "" for k, v in paper["about"].items()})
 
 
+def parse_lines(papers, out, parts=None, jobs=1, log=print):
+    """The papers as JSON Lines: the file out with one paper on each line, in
+    the order of papers (one that cannot be read has none), and its papers.csv
+    next to it, OUT_papers.csv. Returns the rows of this."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent, prefix=".parse_") as folder:
+        rows = parse_papers(papers, folder, "json", parts, jobs, log)
+        new = Path(folder) / "all"
+        with open(new, "w", encoding="utf-8", newline="\n") as f:
+            for r in rows:
+                if r["output"]:
+                    paper = json.loads((Path(folder) / r["output"]).read_text(encoding="utf-8"))
+                    f.write(json.dumps(paper, ensure_ascii=False, separators=(",", ":")) + "\n")
+                    r["output"] = out.name
+        new.replace(out)
+    _write_rows(out.with_name(out.stem + "_papers.csv"), rows)
+    return rows
+
+
+def _write_rows(path, rows):
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=PAPER_COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+
+
 def parse_papers(papers, out, form="json", parts=None, jobs=1, log=print, marked=False):
     """parse_to for each paper, into the folder out, with papers.csv.
     Returns the rows of papers.csv."""
@@ -360,10 +390,7 @@ def parse_papers(papers, out, form="json", parts=None, jobs=1, log=print, marked
             if log and (n % 25 == 0 or n == len(papers)):
                 log(f"{n}/{len(papers)} papers")
     mark_same(rows)
-    with open(out / "papers.csv", "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=PAPER_COLUMNS)
-        w.writeheader()
-        w.writerows(rows)
+    _write_rows(out / "papers.csv", rows)
     return rows
 
 
@@ -388,6 +415,20 @@ def _tell(rows, parts):
                   + " (methods_found is false)", file=sys.stderr)
 
 
+def _end(rows, parts, out):
+    """What is said after a run over several papers."""
+    _tell(rows, parts)
+    note = same_note(rows)
+    if note:
+        print(note, file=sys.stderr)
+    _count(rows, out)
+
+
+def _count(rows, out):
+    print(f"{len(rows)} papers, {sum(bool(r['error']) for r in rows)} not read, "
+          f"{sum(r['methods_found'] == 'no' for r in rows)} without a Methods part. Output in {out}.")
+
+
 @reported
 def main(argv=None):
     ap = argparse.ArgumentParser(
@@ -399,7 +440,8 @@ def main(argv=None):
     ap.add_argument("inputs", nargs="+", help="paper files (.pdf, .xml, .nxml) or folders")
     ap.add_argument("--out", required=True,
                     help="for one paper: the file to write (.json or .md), or - for standard "
-                         "output; else the output folder, with one file per paper and papers.csv")
+                         "output; for any number of papers: a .jsonl file (JSON Lines, one paper on each "
+                         "line), or the output folder, with one file per paper and papers.csv")
     ap.add_argument("--format", choices=["json", "md"],
                     help="with a folder or -: json (default) or md (Markdown)")
     ap.add_argument("--marked", action="store_true",
@@ -430,6 +472,12 @@ def main(argv=None):
             sys.exit(1)
         return
     out = Path(args.out)
+    if out.suffix.lower() == LINES and not out.is_dir():
+        if args.format == "md":
+            raise MethodTraceError(f"--out {out} and --format md do not agree")
+        rows = parse_lines(papers, out, parts, args.jobs)
+        _end(rows, parts, args.out)
+        return
     ending = FORMATS.get(out.suffix.lower())
     if ending and not out.is_dir():
         if len(papers) > 1 or Path(args.inputs[0]).is_dir():
@@ -441,20 +489,14 @@ def main(argv=None):
         _tell(rows, parts)
         if rows[0]["error"]:
             sys.exit(1)
+        _count(rows, args.out)
     else:
         if len(args.inputs) == 1 and Path(args.inputs[0]).is_file() and out.suffix \
                 and not out.is_dir():
-            raise MethodTraceError(f"--out {out}: end the name of the file in .json or .md, or "
+            raise MethodTraceError(f"--out {out}: end the name of the file in .json or .md (or .jsonl), or "
                                    "give a folder")
         rows = parse_papers(papers, out, form, parts, args.jobs, marked=args.marked)
-        _tell(rows, parts)
-        note = same_note(rows)
-        if note:
-            print(note, file=sys.stderr)
-    errors = sum(bool(r["error"]) for r in rows)
-    print(f"{len(rows)} papers, {errors} not read, "
-          f"{sum(r['methods_found'] == 'no' for r in rows)} without a Methods part. "
-          f"Output in {args.out}.")
+        _end(rows, parts, args.out)
 
 
 if __name__ == "__main__":

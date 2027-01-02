@@ -135,6 +135,13 @@ before adding them:
 
     methodtrace phrase "card sort*" "[the] pile sort*" --try "We used card sorting."
 
+To see what a whole profile makes of a sentence, and why an entry whose words are there gives no hit (a negation,
+`unless`, a missing word near it, the part of the paper):
+
+    methodtrace phrase --profile my_profile.yaml --try "No card sorting was done." --part methods
+
+`--part` and `--section` say where the sentence stands; some entries look only there.
+
 The thematic synthesis profile writes its plain names, stage words and use words
 as phrases; rules with context, look-behinds or versions stay regular
 expressions. A rule rewritten as phrases is a change to the rules,

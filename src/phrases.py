@@ -33,6 +33,11 @@ Where phrases can be used in a profile:
 Try phrases on a sentence:
 
     methodtrace phrase "free code*" "line by line" --try "We used free coding."
+
+or all entries of a profile, with the reason for each hit that is not
+counted (explain.py):
+
+    methodtrace phrase --profile transparency --try "No funding was received."
 """
 import argparse
 import copy
@@ -211,17 +216,50 @@ def expand_phrases(profile):
     return profile
 
 
+def _tried(args):
+    """The text for --profile, one piece per sentence."""
+    if __package__:
+        from .errors import MethodTraceError
+        from .explain import as_text
+        from .matcher import load_profile
+        from .run import resolve_profile
+    else:
+        from errors import MethodTraceError
+        from explain import as_text
+        from matcher import load_profile
+        from run import resolve_profile
+    try:
+        profile = load_profile(resolve_profile(args.profile))
+    except MethodTraceError as e:
+        sys.exit(str(e))
+    return [as_text(profile, x, args.part, args.section) for x in args.sentences]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="Show the regular expression of each phrase, and try it on sentences.")
-    ap.add_argument("phrase", nargs="+", help='a phrase, e.g. "free code*"')
+        description="Show the regular expression of each phrase, and try it on sentences. With --profile: "
+                    "try all entries of a profile on sentences, and say why an entry gives no hit.")
+    ap.add_argument("phrase", nargs="*", help='a phrase, e.g. "free code*"')
     ap.add_argument("--try", dest="sentences", action="append", default=[],
                     metavar="SENTENCE", help="a sentence to try the phrases on (repeatable)")
     ap.add_argument("--case-sensitive", action="store_true", help="do not ignore case")
+    ap.add_argument("--profile", help="try the entries of this profile (a YAML file or the name of a bundled "
+                                      "profile) in place of phrases; needs --try")
+    ap.add_argument("--part", default="", help="with --profile: the part of the paper the sentence stands in, e.g. methods")
+    ap.add_argument("--section", default="", metavar="TITLE", help="with --profile: the title of its section")
     args = ap.parse_args(argv)
+    if bool(args.phrase) == bool(args.profile):
+        ap.error("give phrases or --profile, one of them")
+    if args.profile and (not args.sentences or args.case_sensitive):
+        ap.error("--profile needs --try SENTENCE, and takes the case of letters from the profile")
+    if not args.profile and (args.part or args.section):
+        ap.error("--part and --section are used with --profile")
     flags = 0 if args.case_sensitive else re.IGNORECASE
     if hasattr(sys.stdout, "reconfigure"):   # a console that cannot show a character
         sys.stdout.reconfigure(errors="backslashreplace")
+    if args.profile:
+        print("\n".join(_tried(args)))
+        return
     for phrase in args.phrase:
         try:
             regex = to_regex(phrase)

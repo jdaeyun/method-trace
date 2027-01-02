@@ -103,6 +103,12 @@ A reason says one of these, and what it rests on:
 - `test_tests.py: run`: same meaning: can also put other files in the made-up repository; without them as before.
 - `viewer_browser.js: the page before`: wrong test: `true`, which cannot fail; now the page that is shown.
 - `viewer_browser.js: viewer/index.html with a JSON file shows PDFs too`: wrong test: when the PDF did not open, the test clicked for it; that it opens by itself is now a check.
+- `compare.py: main`: behaviour: it writes no reference from final answers that are not all settled, unless `--allow-unsettled` is given (CHANGELOG.md, docs/rates.md). What it counts is the same.
+- `test_agree.py: compare takes the final file and says what is not settled (eligibility first)`: behaviour: the same call, now with `--allow-unsettled`. That it stops without it, and writes nothing, is a check of its own.
+- `test_cli.py: all modules import as a package`: same meaning: also the new module `explain`.
+- `test_map.py: ... with a screening it is enough for screening.csv`: behaviour: `--cluster` is not among the options refused with `--eligible` any more: there is an estimate for it (docs/statistics.md, Eligible papers and numbers).
+- `test_numbers.py: MethodTraceError is a ValueError (refused above catches both)`: behaviour: `--cluster` is not refused with `--numbers` any more, as in the line above; `--dsl` still is.
+- `test_parse.py: f'refused: {words} ({Path(args[-1]).name})'`: same meaning: one more case, `--format md` with a .jsonl file; the others as before.
 
 ## 0.9.2
 

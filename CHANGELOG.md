@@ -61,6 +61,16 @@ versions.
   made from it (January 2027).
 - Corrected: supplementary workbooks in Japanese had the reading of each word in kana after it, and a .docx or .pptx whose parts are
   named in capitals was empty (January 2027).
+- New: `map --cluster` goes with `--eligible` and with `--numbers`: the rate among the eligible papers, and the mean of a number, for the
+  broader literature. The `cluster_` columns of `means_ppi.csv` and `mean_differences_ppi.csv` are new (January 2027).
+- New: `means_ppi.csv` has the share of the papers that give the number (`share_with_number`) also by PPI++, with its interval (January 2027).
+- New: `map` warns when the judged papers look drawn by a `--by` column and `--strata` is missing (January 2027).
+- Changed: `compare` stops before it writes `--reference-table` or `--reference-numbers` from a file of final answers in which some
+  are not settled. `--allow-unsettled` writes them without these answers, as before (January 2027).
+- New: `phrase --profile NAME --try SENTENCE` shows which entries of a profile find a sentence, and why an entry
+  whose words are there gives no hit (January 2027).
+- New: `parse --out PAPERS.jsonl` writes all papers to one file, one on each line (January 2027).
+- The page for judging marks the button for the CSV when 20 answers are in no CSV, and when all papers are done (January 2027).
 - Corrected: "Figures 3 and A1-3" lost Figure 3 (`include_cited_floats`; January 2027).
 
 ## 0.9.2 - 2027-01-01

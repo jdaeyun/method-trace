@@ -329,11 +329,21 @@ with tempfile.TemporaryDirectory() as tmp:
         [None if tool[p] == "none" else tool[p] for p in ps if p not in judged or p == "p13"])])
         for g, ps in (("early", [f"p{k}" for k in range(30)]), ("late", [f"p{k}" for k in range(30, 60)]))}
     near("the PPI++ mean is ppi_number's", float(got[1]["ppi_mean"]), everyone["early"]["mean"], 1e-3)
+    shares = {g: ppi.ppi_mean([(float(truth[p] != "none"), float(tool[p] != "none")) for p in ps if p in judged and p not in ("p9", "p13")],
+                              [float(tool[p] != "none") for p in ps if tool[p] != "" and (p not in judged or p == "p13")])
+              for g, ps in (("early", [f"p{k}" for k in range(30)]), ("late", [f"p{k}" for k in range(30, 60)]))}
+    for r, g in zip(got[1:], ("early", "late")):
+        near(f"the papers that give the number are a PPI++ rate, with its interval ({g})",
+             sum(abs(float(r[a]) - shares[g][b]) for a, b in (("share_with_number", "rate"), ("share_ci_low", "ci_low"), ("share_ci_high", "ci_high"))), 0, 1e-5)
     diff = read(tmp / "map" / "mean_differences_ppi.csv")
     equal("one difference, with the first group", [(r["group"], r["compared_with"]) for r in diff], [("late", "early")])
     near("... late minus early", float(diff[0]["difference"]), everyone["late"]["mean"] - everyone["early"]["mean"], 1e-3)
     map_numbers(tmp / "t.csv", tmp / "map2", ref, tmp / "papers.csv", ["half"], "period")
     got = read(tmp / "map2" / "means_ppi.csv")
+    half = [p for p in tool if tool[p] != ""]
+    by_period = [([(float(truth[p] != "none"), float(tool[p] != "none")) for p in half if (int(p[1:]) < 30) == early and p in judged and p != "p13"],
+                  [float(tool[p] != "none") for p in half if (int(p[1:]) < 30) == early and (p not in judged or p == "p13")]) for early in (True, False)]
+    near("... and with --strata the one by strata", float(got[0]["share_with_number"]), ppi.ppi_stratified(by_period)["rate"], 1e-5)
     equal("--strata: the number of strata, and why a group has no mean",
           [(r["strata"], bool(r["ppi_mean"]), r["note"][:47]) for r in got],
           [("2", True, "mean of the papers that give a number; assumes "),
@@ -352,8 +362,23 @@ with tempfile.TemporaryDirectory() as tmp:
     save(tmp / "wide_papers.csv", ["paper_id", "s"], [[f"q{k}", "x" if k < 10 else "y"] for k in range(60)])
     map_numbers(tmp / "wide.csv", tmp / "map6", tmp / "wide_ref.csv", tmp / "wide_papers.csv", (), "s")
     got = read(tmp / "map6" / "means_ppi.csv")[0]
+    save(tmp / "nine_ref.csv", ["paper_id", "I2"], [[f"q{k}", k if k < 9 else "none"] for k in range(20)])
+    map_numbers(tmp / "wide.csv", tmp / "map7", tmp / "nine_ref.csv")
+    nine = read(tmp / "map7" / "means_ppi.csv")[0]
+    equal("nine judged papers with a number: no mean, but the share of the papers that give it",
+          (nine["ppi_mean"], nine["share_with_number"] != "", float(nine["share_ci_low"]) < 9 / 20 < float(nine["share_ci_high"])), ("", True, True))
     equal("means_ppi.csv: a mean without an interval says why",
           (got["ppi_mean"] != "", got["ppi_ci_low"], got["ppi_ci_high"], NO_INTERVAL in got["note"]), (True, "", "", True))
+    # 20 judged of the 30 early papers and 10 of the 30 late ones: by chance at 1 draw of 100, not of 1000; 24 and 2 are not by chance
+    def drawn(early, late, *more):
+        kept = [f"p{k}" for k in [*range(early), *range(30, 30 + late)]]
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            map_numbers(tmp / "t.csv", tmp / "map8", save(tmp / "drawn.csv", ["paper_id", "I2"], [[p, truth[p]] for p in kept]), tmp / "papers.csv", *more)
+        return [x for x in err.getvalue().splitlines() if x.startswith("Warning: the judged")]
+    got = [drawn(24, 2, ["period"]), drawn(20, 10, ["period"]), drawn(24, 2, ["half"]), drawn(24, 2, ["period"], "period"), drawn(24, 2, [])]
+    equal("judged papers drawn by a column of --by, without --strata: said", ([len(x) for x in got], "period" in got[0][0], "7% to 80%" in got[0][0]),
+          ([1, 0, 0, 0, 0], True, True))
     equal("without --reference: no means_ppi.csv", sorted(p.name for p in (tmp / "map3").iterdir()), ["means.csv", "paper_flow.csv"])
 
     save(tmp / "bad.csv", ["paper_id", "I2"], [["p1", "12"], ["p2", "about 30"]])
@@ -378,7 +403,113 @@ with tempfile.TemporaryDirectory() as tmp:
     code, text = command("--numbers", "--reference", ref)
     check("methodtrace map --numbers", code == 0 and "1 means" in text and "means_ppi.csv" in text, (code, text))
     code, text = command("--numbers", "--reference", ref, "--cluster", "title", "--dsl")
-    equal("... refuses what is for rates only", code, "--numbers cannot be used with --cluster, --dsl")
+    equal("... refuses what is for rates only", code, "--numbers cannot be used with --dsl")
+    equal("... and --cluster without judged papers", command("--numbers", "--cluster", "title")[0], "--cluster is used with --reference")
+
+# Papers in journals (ppi.ppi_cluster_number, --cluster). 10 journals of two papers that give the same number, 40 or 60:
+# a journal's part of the error of the mean is 2 x 10 / 20 = 1
+alike = [(40.0 + 20 * (c % 2),) * 2 + (c,) for c in range(10) for _ in (0, 1)]
+est = ppi.ppi_cluster_number([(alike, [])])
+near("papers of a journal alike: the mean", est["mean"], 50)
+equal("... the journals count", (est["clusters"], est["effective"]), (10, 10))
+check("... each with its part of the error", all(abs(abs(s) - 1) < 1e-9 for s in est["sums"].values()), est)
+# 2 x (20^2, the squared difference of two that differ) / (20 judged papers x 10 judged journals)
+near("... the small-sample term", est["small"], 2 * 400 / (20 * 10))
+# Fieller's interval has the values x with (mean - x)^2 = t^2 x (variance of the top - 2 x cov + x^2 x that of the bottom), here with
+# x = 40 + 20 r, top 0.5 and bottom 1; the top's variance is 10 / 9 x 10 x 0.05^2, and the small-sample terms are 2.5, 1 and 2 over 200
+for end in ("ci_low", "ci_high"):
+    r = (est[end] - 40) / 20
+    near(f"... {end}, with the t quantile for 9 degrees of freedom",
+         abs(0.5 - r) / (10 / 9 * 10 * 0.05 ** 2 + (2.5 - 2 * r + 2 * r * r) / 200) ** 0.5, 2.262, 0.001)
+equal("... no interval when all numbers are the same", ppi.ppi_cluster_number([([(50.0, 50.0, c) for c in range(12)], [])])["ci_low"], None)
+low, high = ppi.ppi_cluster_number_difference(est, est)[1:]
+near("the same journals in two groups cancel: only the small-sample terms are left", high, ppi._t_quantile(9) * (2 * est["small"]) ** 0.5)
+near("... on both sides", low, -high)
+other = ppi.ppi_cluster_number([([(y, f, c + 50) for y, f, c in alike], [])])
+near("other journals: the variances add", ppi.ppi_cluster_number_difference(est, other)[2],
+     ppi._t_quantile(9) * (10 / 9 * 20 + 2 * est["small"]) ** 0.5)
+few = ppi.ppi_cluster_number([([(y, f, c % 4) for y, f, c in alike], [(50.0, 1)] * 9)])
+equal("few journals: no interval, nor for a difference", (few["ci_low"], ppi.ppi_cluster_number_difference(few, est)[1:]), (None, (None, None)))
+equal("fewer than 10 judged papers: nothing", ppi.ppi_cluster_number([(alike[:9], [])]), None)
+rng = random.Random(3)
+mixed = [([(None if rng.random() < 0.3 else rng.gauss(50, 9), None if rng.random() < 0.3 else rng.gauss(50, 9), rng.randrange(25)) for _ in range(60)],
+          [(None if rng.random() < 0.3 else rng.gauss(50, 9), rng.randrange(40)) for _ in range(200)]) for _ in (0, 1)]
+a, b = (ppi.ppi_cluster_number([([(y and m * y + 7, f and m * f + 7, c) for y, f, c in lab], [(f and m * f + 7, c) for f, c in unlab])
+                                for lab, unlab in mixed]) for m in (1, 4))
+check("another unit gives the same interval in that unit", all(abs(4 * (a[k] - 7) + 7 - b[k]) < 1e-6 for k in ("mean", "ci_low", "ci_high"))
+      and abs(a["lam"] - b["lam"]) < 1e-9 and a["ci_low"] < a["mean"] < a["ci_high"], (a, b))
+single = [([(y, f, (s, k)) for k, (y, f, _) in enumerate(lab)], [(f, (s, 100 + k)) for k, (f, _) in enumerate(unlab)]) for s, (lab, unlab) in enumerate(mixed)]
+a, b = ppi.ppi_cluster_number(single), ppi.ppi_number([([x[:2] for x in lab], [f for f, _ in unlab]) for lab, unlab in mixed])
+check("every paper a journal of its own: nearly ppi_number", abs(a["mean"] - b["mean"]) < 0.1
+      and abs((a["ci_high"] - a["ci_low"]) / (b["ci_high"] - b["ci_low"]) - 1) < 0.05, (a, b))
+# 90 journals of 6 papers, each with its own mean (50 over all journals); some papers give no number
+rng, hit, hit_plain = random.Random(8), 0, 0
+for _ in range(200):
+    papers = []
+    for c in range(90):
+        centre = rng.gauss(50, 12)
+        for _k in range(6):
+            y = rng.gauss(centre, 6) if rng.random() < 0.7 else None
+            papers.append((y, None if y is None or rng.random() < 0.1 else y + rng.gauss(0, 1), c))
+    rng.shuffle(papers)
+    lab, unlab = papers[:200], [x[1:] for x in papers[200:]]
+    a, b = ppi.ppi_cluster_number([(lab, unlab)]), ppi.ppi_number([([x[:2] for x in lab], [f for f, _ in unlab])])
+    hit, hit_plain = hit + (a["ci_low"] <= 50 <= a["ci_high"]), hit_plain + (b["ci_low"] <= 50 <= b["ci_high"])
+check("the interval covers the mean of all journals where ppi_number's does not", hit / 200 > 0.91 and hit_plain / 200 < 0.85, (hit / 200, hit_plain / 200))
+
+# --cluster: 60 papers of two years in 30 journals of two, the last paper without a journal; 40 judged
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    ids, number = [f"p{k:02d}" for k in range(60)], [40 + k // 2 for k in range(60)]
+
+    def write(name, header, rows):
+        (tmp / name).write_text("\n".join([header] + [",".join(map(str, r)) for r in rows]) + "\n", encoding="utf-8")
+        return tmp / name
+    table = write("t.csv", "paper_id,Q", zip(ids, number))
+    person = write("r.csv", "paper_id,Q", list(zip(ids, number))[:40])
+    about = write("p.csv", "paper_id,year,journal,big", [(p, 2020 + k % 2, "" if k == 59 else f"J{k // 2}", "AB"[k > 50]) for k, p in enumerate(ids)])
+
+    def by_cluster(column):
+        with contextlib.redirect_stderr(io.StringIO()):
+            map_numbers(table, tmp / "m", person, about, ["year"], cluster_column=column)
+        found = []
+        for name in ("means_ppi.csv", "mean_differences_ppi.csv"):
+            with open(tmp / "m" / name, encoding="utf-8-sig", newline="") as f:
+                found.append(next(csv.DictReader(f)))
+        return found
+    got, difference = by_cluster("journal")
+    want = ppi.ppi_cluster_number([([(y, y, k // 2) for k, y in enumerate(number[:40])], [(y, k // 2 if k < 59 else "") for k, y in enumerate(number) if k >= 40])])
+    equal("--cluster: means_ppi.csv has the mean by journal", [got[c] for c in ("cluster_mean", "cluster_ci_low", "cluster_ci_high", "cluster_lambda", "clusters")],
+          [f"{want[c]:.6g}" for c in ("mean", "ci_low", "ci_high", "lam")] + ["31"])
+    check("... with a wider interval than that of the papers in the table, and no warning",
+          float(got["cluster_ci_high"]) - float(got["cluster_ci_low"]) > float(got["ppi_ci_high"]) - float(got["ppi_ci_low"])
+          and "clusters" not in got["note"], got)
+    check("... and the difference of the years, in which the journals cancel", abs(float(difference["cluster_difference"])) < 1
+          and float(difference["cluster_ci_high"]) - float(difference["cluster_ci_low"])
+          < float(difference["ci_high"]) - float(difference["ci_low"]), difference)
+    got, difference = by_cluster("big")
+    check("... too few clusters: no interval, and the notes say so",
+          all(r["cluster_ci_low"] == "" and "no cluster_ interval: 1 effective clusters, fewer than 10" in r["note"] for r in (got, difference))
+          and got["cluster_mean"] != "" and got["ppi_ci_low"] != "", (got, difference))
+    # the columns are in the table itself; strata by year, and all papers of 2021 in one journal
+    table = write("t.csv", "paper_id,Q,hall", [(p, n, 99 if k % 2 else k) for k, (p, n) in enumerate(zip(ids, number))])
+    got, difference = by_cluster("hall")
+    with open(tmp / "m" / "means.csv", encoding="utf-8-sig", newline="") as f:
+        listed = {r["column"] for r in csv.DictReader(f)}
+    check("... the column of the journals is no number of its own, and one group with few journals is enough for the note",
+          listed == {"Q"} and "no cluster_ interval: 1 effective" in difference["note"], (got, difference))
+    table = write("t.csv", "paper_id,Q", zip(ids, number))
+    person = write("r.csv", "paper_id,Q", [(p, n + 9 * (k % 2)) for k, (p, n) in enumerate(zip(ids, number)) if k < 20 or k < 50 and k % 2])
+    with contextlib.redirect_stderr(io.StringIO()):
+        map_numbers(table, tmp / "m", person, about, [], "year", cluster_column="journal")
+    with open(tmp / "m" / "means_ppi.csv", encoding="utf-8-sig", newline="") as f:
+        got = next(csv.DictReader(f))
+    parts = [([(n + 9 * (k % 2), n, k // 2) for k, n in enumerate(number) if k % 2 == year and (k < 20 or k < 50 and k % 2)],
+              [(n, k // 2 if k < 59 else "") for k, n in enumerate(number) if k % 2 == year and not (k < 20 or k < 50 and k % 2)]) for year in (0, 1)]
+    want = ppi.ppi_cluster_number(parts)
+    equal("... with --strata, by stratum", [got[c] for c in ("cluster_mean", "cluster_ci_low", "cluster_ci_high")], [f"{want[c]:.6g}" for c in ("mean", "ci_low", "ci_high")])
+    got, difference = by_cluster(None)
+    equal("without --cluster these columns are empty", {r[c] for r in (got, difference) for c in r if c.startswith("cluster")}, {""})
 
 check("MethodTraceError is a ValueError (refused above catches both)", issubclass(MethodTraceError, ValueError))
 print(f"{sum(checks)}/{len(checks)} passed")

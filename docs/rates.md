@@ -177,7 +177,8 @@ definition is not clear.
 3. **Settle the rest together**: `methodtrace annotate annotation_data/final.csv --annotator "AB + CD"`. The page shows
    only the papers and items still to settle, with what each had said. Give the final answer, or
    take one over with its evidence. With `--html` it is one file again, for people without Python.
-4. **Give `final.csv` to `compare`** in place of a workbook. It warns of what is not settled yet.
+4. **Give `final.csv` to `compare`** in place of a workbook. It warns of what is not settled yet, and writes no reference
+   table until all is: an answer left out because two people differ on it is not missing at random. To leave these out all the same, add `--allow-unsettled`.
 
 `agreement.csv` has a row for each item and each two people:
 
@@ -334,7 +335,8 @@ that do not.
 - **If the sample was drawn within groups** (say 20 papers of each year, from
   years of different sizes), add `--strata COLUMN`. Each group is then estimated on
   its own and weighted by its size. The interval takes into account that another
-  sample of papers would have other shares of each group. Without it a simple random sample is assumed.
+  sample of papers would have other shares of each group. Without it a simple random sample is assumed. If the judged
+  papers are spread over the groups of a `--by` column much more unevenly than a random draw gives, a warning says so.
 - **`--strata` with `--by`** needs 10 judged papers in every stratum of every
   group: `--strata year --by journal` needs them for every year of every journal.
   For many small groups use [`--dsl`](#regressions---dsl).
@@ -398,7 +400,8 @@ precise: each eligible paper found among those left out stands for many.
 - The filter should not use the items you measure. If it keeps papers *because* they
   name their funding, it mostly finds eligible papers that do, and the judged ones among the rest have to
   carry the correction.
-- It cannot be used with `--cluster`, `--dsl` or `--accuracy`.
+- With `--cluster` there is also the rate among the eligible papers of the
+  [broader literature](#the-broader-literature---cluster). It cannot be used with `--dsl` or `--accuracy`.
 
 The formulas are in [statistics.md](statistics.md#rates-among-the-eligible-papers-ppi_among---eligible).
 
@@ -409,7 +412,8 @@ wider interval in the `cluster_` columns (Cluster-Robust PPI++, Broska & Howes
 2026), because papers of one journal resemble each other. It needs enough
 journals: below 10 effective ones (a journal with many papers counts for more
 than its share) there is no interval, and the note warns when too few of them
-have the item, or lack it.
+have the item, or lack it. It goes with `--eligible` and `--numbers` too; `screening.csv`, `share_with_number` and
+the co-occurrence are for the papers in the table only.
 
 ### Items reported together
 
@@ -458,7 +462,8 @@ papers, a person writes the number by the same rule as the tool, or
   sd, median, smallest, largest), without a correction.
 - `means_ppi.csv` (with `--reference`): the mean by PPI++ with a 95%
   interval, next to that of the judged papers alone (`sample_mean`).
-  Report this one.
+  Report this one. `share_with_number` is the share of the papers that give the number, by PPI++ with its interval.
+  With `--cluster`, the `cluster_` columns have the mean for the [broader literature](#the-broader-literature---cluster).
 - `mean_differences_ppi.csv` (with `--by`): each group's mean minus that of
   the first group.
 - `means_ppi_by_COLUMN.svg` (with `--by`): the means as a [figure](#figures). Each
@@ -476,7 +481,7 @@ sample.
 Each mean is that of the papers that give a number. At least 10 judged
 papers with a number are needed in every group, and 10 judged papers in
 every stratum (`--strata`). An interval can reach beyond the possible values
-(an I² below 0), as the usual interval of a mean can. `--papers`, `--by` and `--strata` work as for
+(an I² below 0), as the usual interval of a mean can. `--papers`, `--by`, `--strata` and `--cluster` work as for
 rates; the other options do not go with `--numbers`.
 
 Do not use it for numbers with a few very large values, such as sample
@@ -609,7 +614,7 @@ intervals.
 | `--papers FILE`, `--id-column NAME` | a table with one row per paper and the columns for groups; the name of its id column if it is not `paper_id` |
 | `--by COLUMN` | rates in each group; can be repeated |
 | `--cooccurrence-by COLUMN` | co-occurrence in each group; can be repeated |
-| `--numbers` | the table holds numbers, not 1 / 0: [means](#means-of-numbers---numbers). Goes with `--reference`, `--strata`, `--papers`, `--id-column` and `--by` only |
+| `--numbers` | the table holds numbers, not 1 / 0: [means](#means-of-numbers---numbers). Goes with `--reference`, `--strata`, `--cluster`, `--papers`, `--id-column` and `--by` only |
 | `--strict` | tool items count only when the use is stated in the same sentence. Without it they are counted leniently |
 | `--items FILE` | another items file than the one the batch used. Items marked `person_decides: true` in it are named in the notes |
 | `--seed`, `--draws` | the seed and number of Monte Carlo draws (`--accuracy`) |

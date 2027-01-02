@@ -19,7 +19,8 @@ MethodTrace itself contains no LLM and calls none.
 `parse` (from version 0.5.0) needs no profile and judges nothing. The papers (PDF
 or JATS XML) are read as `methodtrace batch` reads them.
 For one paper `--out` is a file ending in `.json` or `.md`; for several, or a
-folder, it is a folder with one file per paper and `papers.csv`. `--out -`
+folder, it is a folder with one file per paper and `papers.csv`, or a file ending in `.jsonl`
+(JSON Lines: each line is the JSON of one paper, with `NAME_papers.csv` beside it for `NAME.jsonl`). `--out -`
 writes one paper to standard output, as JSON or with `--format md` as Markdown; messages go to the error output.
 
 This is what comes out, here for a made-up page with a formula and a table

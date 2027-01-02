@@ -77,7 +77,8 @@ In the list, "done" is a paper with all its answers. "why?" is one with an "uncl
 Your answers are kept in this browser only, on this computer. A browser can lose them: when its data are cleared, or
 in a private window.
 
-- Press **"Save CSV"** at the end of each day. The file goes to your downloads.
+- Press **"Save CSV"** at the end of each day. The file goes to your downloads. The button is coloured when 20 answers are in no
+  CSV yet, and when all papers are done.
 - When all papers are done, save it once more and send that file back. Do not change it in Excel, which can alter
   what is in it.
 - Keep the file until you hear that it has arrived.

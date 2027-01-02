@@ -379,6 +379,20 @@ with tempfile.TemporaryDirectory() as d:
     check("--format md for several papers",
           sorted(x.name for x in (d / "mds").iterdir()) == ["halls.md", "letter.md", "papers.csv"])
 
+    # --- JSON Lines ---
+    code, said, told = run_main(d / "in", "--out", d / "lines" / "all.jsonl")
+    lines = (d / "lines" / "all.jsonl").read_text(encoding="utf-8").split("\n")
+    check("--out .jsonl: one paper on each line, the same as in its own file",
+          code == 0 and lines[-1] == "" and [json.loads(x) for x in lines[:-1]]
+          == [json.loads((d / "out" / f"{n}.json").read_text(encoding="utf-8")) for n in ("halls", "keepers", "letter")], (code, told, len(lines)))
+    rows = list(csv.DictReader(open(d / "lines" / "all_papers.csv", encoding="utf-8-sig")))
+    check("... and the table of the papers next to it, nothing else", sorted(x.name for x in (d / "lines").iterdir()) == ["all.jsonl", "all_papers.csv"]
+          and [(r["paper_id"], r["output"], bool(r["error"])) for r in rows]
+          == [("broken", "", True), ("halls", "all.jsonl", False), ("keepers", "all.jsonl", False), ("letter", "all.jsonl", False), ("scan", "", True)], rows)
+    check("... what the person has to know is said", "scan.pdf: no text found" in told and "5 papers, 2 not read, 1 without a Methods part" in said, (said, told))
+    run_main(d / "in" / "halls.xml", "--out", d / "one.jsonl", "--parts", "methods")
+    check("... also for one paper, and with --parts", json.loads((d / "one.jsonl").read_text(encoding="utf-8"))["parts"] == ["methods"])
+
     # --- one paper that cannot be read, and wrong options ---
     code, _, told = run_main(d / "in" / "scan.pdf", "--out", d / "scan.json")
     check("one paper without text: exit status 1, no empty file",
@@ -388,6 +402,7 @@ with tempfile.TemporaryDirectory() as d:
             ((d / "in", "--out", d / "all.json"), "one file is for one paper"),
             ((d / "in" / "halls.xml", "--out", d / "a.md", "--format", "json"), "do not agree"),
             ((d / "in" / "halls.xml", "--out", d / "a.txt"), "in .json or .md"),
+            ((d / "in", "--format", "md", "--out", d / "a.jsonl"), "do not agree"),
             ((d / "in", "--out", d / "z", "--jobs", "0"), "give 1 or more"),
             ((d / "in", "--out", d / "plain"), "is a file")):
         code, _, told = run_main(*args)

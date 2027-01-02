@@ -267,6 +267,8 @@ When judged papers were sampled independently within strata $`h = 1, \dots, H`$ 
 
   (strata with $`N_h = 0`$ are left out of the sums and keep their sample rate). With $`H = 1`$ all of this is `ppi_mean`.
 
+*A warning when `--strata` is missing* (`uneven`): papers drawn by year but given without `--strata year` make the rate of all papers together wrong, and nothing in the files says how they were drawn. So for each `--by` column the judged papers $`k_g`$ of the $`m_g`$ papers in a group are compared with the share $`s = \sum_g k_g / \sum_g m_g`$ by $`\sum_g (k_g - m_g s)^2 / (m_g s(1 - s))`$, which is about chi-square distributed with (groups $`- 1`$) degrees of freedom for a simple random sample. Above its 99.9% point (by the approximation of Wilson and Hilferty, 1931) there is a warning. The estimates do not change.
+
 **MethodTrace finite-sample adjustments for stratified PPI++:**
 - *Small-sample term that does not grow with the number of strata*: a term of $`2/n_h^2`$ in every stratum adds up to $`2\sum_h W_h^2/n_h^2`$, which is $`2H/n^2`$ for $`n`$ judged papers in $`H`$ equal strata: the same $`n`$ papers would be charged $`H`$ times for the same uncertainty. The idea of the term is about two more disagreements in the whole sample. One that falls in stratum $`h`$ moves the estimate by $`W_h/n_h`$ and so adds $`(W_h/n_h)^2`$ to the variance; two of them, falling in the strata in proportion to $`W_h`$, add $`2\sum_h W_h (W_h/n_h)^2`$. This is exactly $`2/n^2`$ when the judged papers are spread as the papers are ($`n_h = W_h n`$), whatever $`H`$ is, and more when a large stratum has few judged papers. It is never less than the term of one sample: with $`x_h = W_h / n_h`$ and the weights $`W_h`$, Jensen's inequality gives
 
@@ -359,6 +361,8 @@ In a simulation over 640 settings (20 to 160 judged and 200 or 1,000 unjudged pa
 
 The difference between two groups (`ppi_number_difference`) adds the variances, with the $`t`$ quantile of the group with fewer judged numbers.
 
+`share_with_number` in `means_ppi.csv` is the share of the papers that give the number, $`E[E]`$, as a PPI++ rate of its own (`ppi_mean`, `ppi_stratified` with strata): with its own $`\hat{\lambda}`$, the best one for this share and not for the mean.
+
 ### How well a filter found the eligible papers (`screening`, `screening.csv`)
 With $`M_1`$ papers kept by the filter and $`M_0`$ left out, $`n_1`$ and $`n_0`$ of them judged and $`k_1`$ and $`k_0`$ of these eligible:
 
@@ -416,6 +420,28 @@ These are equations 6, 7, 9 and 12 of the paper (there without the factor $`1/n`
 - *Strata* (`--strata`): in $`\varepsilon_g`$ and $`Z_g`$ each paper is compared with its stratum's rate and mean and has the weight $`W_h/n_h`$ or $`W_h/N_h`$; every paper also adds $`(\hat{\theta}_h - \hat{\theta}) / \sum_h (n_h + N_h)`$ to $`\varepsilon_g`$, since other journals would fill the strata in other shares. This is the Taylor linearization of $`\sum_h \widehat{W}_h \theta_h`$ with $`\widehat{W}_h = M_h / M`$, a ratio of two counts (Binder, 1981, derives such terms from the equation that defines the estimate): one more paper of stratum $`h`$ moves it by $`(\theta_h - \theta)/M`$ to first order. In a simulation with 150 journals, each with papers in one stratum, and rates of 0.1, 0.5 and 0.9 in three strata, the variance without it was 0.12 times the true one, and with it 1.01 times. The small-sample term is that of `ppi_stratified` times $`n_w / G_L`$, with $`n_w = 1 / \sum_h W_h^2 / n_h`$, the effective number of judged papers. A judged paper counts in $`G_L`$ with its weight.
 - *Differences*: a journal can have papers in both groups (two years). Its error in the difference is its sum in the one group minus that in the other, so what the journal does the same way in both cancels; the squares of these differences are added up. Before that, each group's sums are multiplied by the root of its own $`G / (G - 1)`$, so that for groups without a common journal the variance is the sum of the two groups' variances. The smaller $`G_{\text{eff}}`$ of the two groups is used (`ppi_cluster_difference`).
 - *Papers without a value* in the column are each a cluster of their own.
+
+**Eligible papers and numbers** (`ppi_cluster_among` with `--eligible`, `ppi_cluster_number` with `--numbers`; ours, not in the paper). Both are a ratio of two means over all papers, as in [`ppi_among`](#rates-among-the-eligible-papers-ppi_among---eligible) and [`ppi_number`](#means-of-numbers-ppi_number---numbers). Each of the two means, with $`k = E`$ for the bottom and $`k = EY`$ for the top, has sums $`\varepsilon_{g,k}`$ and $`Z_{g,k}`$ over the clusters as above. What is different:
+
+```math
+\hat{\lambda} = \mathrm{clip}\!\left(\frac{\sum_g (\varepsilon_{g,EY} - \hat{R}_0\,\varepsilon_{g,E})(Z_{g,EY} - \hat{R}_0\,Z_{g,E})}{\sum_g (Z_{g,EY} - \hat{R}_0\,Z_{g,E})^2}\right), \qquad
+\widehat{\mathrm{Cov}}_{kl} = \frac{G}{G-1}\sum_g (\varepsilon_{g,k} - \hat{\lambda} Z_{g,k})(\varepsilon_{g,l} - \hat{\lambda} Z_{g,l}) + \text{small-sample term}.
+```
+
+- *One weight* for both means, the best one for the ratio, with the limits of `ppi_among`. $`\hat{R}_0`$ is the ratio of the judged papers alone.
+- *Interval*: Fieller's, from this covariance matrix, with the $`t`$ quantile for $`G_{\text{eff}} - 1`$ degrees of freedom. The effective number of clusters is the smallest of three: of all papers, of the judged ones, and of the judged papers that are eligible and have a value, or give a number.
+- *Small-sample term*: that of `ppi_among` or `ppi_number`, multiplied by the judged papers per judged cluster as above.
+- *An eligible paper without a value* is represented by the others of its stratum. Its part of the error is theirs; each paper with a value has a larger part for it.
+- *Checks*: when every paper is eligible, the estimate, $`\hat{\lambda}`$ and the clusters' parts are those of `ppi_cluster`. When every paper is a cluster of its own, the results are close to those of `ppi_among` and `ppi_number`.
+
+In a simulation with made-up journals of very unequal size (60 or 150 journals of about 16 or 10 papers, on average 15 to 58 effective ones; about 1% of the samples had fewer than 10 and so no interval), each with its own share of eligible papers, of the item and of the tool's errors (intraclass correlation 0.06 or 0.25) and its own mean of the numbers (0.13 or 0.43), with 150 or 400 judged papers, 30% or 70% of the papers eligible, rates of 0.1, 0.5 and 0.8, and a good and a poor tool (96 settings, 1,000 samples each), coverage of the 95% interval:
+
+| | Plain, lowest (median) | Cluster-robust, lowest (median) | Mean width, cluster-robust / plain (median) |
+|---|---|---|---|
+| Rate among the eligible papers | 0.62 (0.91) | 0.94 (0.98) | 1.5 |
+| Mean of a number | 0.53 (0.86) | 0.92 (0.96) | 1.5 |
+
+The plain interval is not wrong here: it is for the papers in the table and not for all journals. The warning for rare values and the limits below are those of `ppi_cluster`. There is no such warning for means.
 
 **How well it works.** Simulations with made-up journals: each has its own reporting rate (intraclass correlation 0.05 to 0.4) and its own tool error; the target is the rate over all possible journals. In 960 settings (20 to 1,000 journals of 3 or 10 papers on average, equal or very unequal; rates 0.05 to 0.9; a good and a poor tool; 100 or 200 judged papers drawn at random; 1,000 samples each), coverage of the 95% interval:
 
@@ -799,5 +825,6 @@ An item that asks for a number (`number_row`, `number_alpha`) is first an item a
 - Tenenbein, A. (1970). A double sampling scheme for estimating from binomial data with misclassifications. *Journal of the American Statistical Association*, 65(331), 1350–1361.
 - Tenenbein, A. (1972). A double sampling scheme for estimating from misclassified multinomial data with applications to sampling inspection. *Technometrics*, 14(1), 187–202.
 - Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association*, 22(158), 209–212.
+- Wilson, E. B., & Hilferty, M. M. (1931). The distribution of chi-square. *Proceedings of the National Academy of Sciences*, 17(12), 684–688.
 - Zou, G. Y., & Donner, A. (2008). Construction of confidence limits about effect measures: A general approach. *Statistics in Medicine*, 27(10), 1693–1702.
 - Zrnic, T. (2024). A note on the prediction-powered bootstrap. *arXiv:2405.18379*.

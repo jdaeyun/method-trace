@@ -52,6 +52,9 @@ decisions behind these rules are in [scope.md](scope.md).
   Rewriting an existing regex as phrases is a rule change: test it on
   the check sets like any other. The rule book shows phrases as written
   with their pattern.
+- `src/explain.py` (`phrase --profile NAME --try SENTENCE`): what a profile makes of one sentence. Whether there
+  is a hit is what `matcher.search` says; the reasons for none are asked with the matcher's own functions (`in_parts`,
+  `in_scope`, `excluded`, `near_ok`, `negation_word`), so there is no second set of rules.
 - `src/citations.py`: citations found through the reference list; see
   Citations below. It uses only public matcher functions: `excluded`
   (unless / unless_list), `near_ok`, `match_fields` (clause,

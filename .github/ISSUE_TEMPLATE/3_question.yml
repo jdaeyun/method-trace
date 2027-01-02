@@ -1,0 +1,16 @@
+name: Question or idea
+description: How to do something, what a result means, or what is missing
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question or idea
+      description: What you want to find out with the tool helps to answer it
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version, if it matters
+      description: What `methodtrace --version` prints

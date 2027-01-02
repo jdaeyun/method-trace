@@ -23,6 +23,9 @@ versions.
 - New page [docs/worked_example.md](docs/worked_example.md) (January 2027): a small study from the question to the corrected rate, on 600 papers made up by
   `examples/make_papers.py`, of which the truth is known.
 - The four papers in `examples/` are now for the default profile. The ones for thematic synthesis are in `tests/ts_example/`.
+- New page [docs/versions.md](docs/versions.md) (January 2027): what a new version may change, and the names of commands, files and columns that
+  stay as they are until the next middle number.
+- New: [CONTRIBUTING.md](CONTRIBUTING.md), with how to report a wrong result without sending a paper, and forms for issues and pull requests (January 2027).
 - New page [docs/r.md](docs/r.md) (January 2027): MethodTrace from R, with the sentences, table cells and items as data frames.
 - Transparency profile, data shared (January 2027). These no longer count:
   - data that will not be public, in more wordings;

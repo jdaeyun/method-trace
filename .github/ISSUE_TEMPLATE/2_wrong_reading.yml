@@ -1,0 +1,40 @@
+name: Wrong reading, or an error
+description: Text, a table or a number comes out wrong, or a command stops
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please do not attach the paper, and quote no more than the one sentence or cell it is about.
+  - type: input
+    id: paper
+    attributes:
+      label: The paper, if it is about one
+      description: Its DOI or PMC id, and whether you used the PDF or the XML
+  - type: textarea
+    id: command
+    attributes:
+      label: The command you ran
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: What came out
+      description: The message, or the place in the paper (page, table, row) and what the tool made of it
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: What `methodtrace --version` prints, and Windows, macOS or Linux
+    validations:
+      required: true

@@ -134,6 +134,9 @@ checked.
   and consistency. The test PDF is made at run time by
   `tests/make_pdf.py`, so no PDF is stored in the repository.
 
+- `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` and `CONTRIBUTING.md`: for people who report or change something.
+  `tests/test_versions.py` checks the forms, and the names that `docs/versions.md` promises to keep against a run on the examples.
+
 ## Run from the repository
 
     python -m pip install -r requirements.txt

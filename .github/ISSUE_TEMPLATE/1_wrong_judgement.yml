@@ -1,0 +1,55 @@
+name: Wrong judgement
+description: The tool finds something that the paper does not report, or misses something that it does
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please do not attach the paper, and quote no more than the one sentence it is about.
+  - type: input
+    id: paper
+    attributes:
+      label: The paper
+      description: Its DOI or PMC id
+      placeholder: 10.1234/example.5678
+    validations:
+      required: true
+  - type: input
+    id: item
+    attributes:
+      label: The item
+      description: As in the column of paper_item_table.csv, such as fund or data
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong?
+      options:
+        - The tool says yes, but the paper does not report it
+        - The tool says no, but the paper reports it
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where in the paper, and why do you read it otherwise?
+      description: The section or the page, and the one sentence if it is needed
+    validations:
+      required: true
+  - type: dropdown
+    id: file
+    attributes:
+      label: The file you gave to the tool
+      options:
+        - PDF
+        - JATS XML
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `methodtrace --version` prints
+    validations:
+      required: true

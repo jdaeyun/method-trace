@@ -181,7 +181,14 @@ For other items, write [your own profile](https://github.com/jdaeyun/method-trac
 | read how the PDF reader was made: written by an AI, with no AI in it | [docs/pdf_parser_no_ai.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_parser_no_ai.md) |
 | see how the tool is evaluated | [docs/evaluation.md](https://github.com/jdaeyun/method-trace/blob/main/docs/evaluation.md) |
 | draw a random sample of papers and download them | [docs/corpus.md](https://github.com/jdaeyun/method-trace/blob/main/docs/corpus.md) |
+| know what can change with a new version, and what stays | [docs/versions.md](https://github.com/jdaeyun/method-trace/blob/main/docs/versions.md) |
 | run the code from the repository, change it or check a change | [docs/architecture](https://github.com/jdaeyun/method-trace/blob/main/docs/architecture/README.md), [development.md](https://github.com/jdaeyun/method-trace/blob/main/docs/architecture/development.md) |
+
+## Questions, errors, changes
+
+Found a wrong result, or have a question? Open an [issue](https://github.com/jdaeyun/method-trace/issues/new/choose): the
+DOI of the paper and the place in it are enough. [CONTRIBUTING.md](https://github.com/jdaeyun/method-trace/blob/main/CONTRIBUTING.md) says how to report
+without sending a paper, and how to change the code.
 
 ## How to cite
 

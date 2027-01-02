@@ -27,6 +27,8 @@ versions.
   stay as they are until the next middle number.
 - New: [CONTRIBUTING.md](CONTRIBUTING.md), with how to report a wrong result without sending a paper, and forms for issues and pull requests (January 2027).
 - New page [docs/r.md](docs/r.md) (January 2027): MethodTrace from R, with the sentences, table cells and items as data frames.
+- New example [examples/i2/](examples/i2/README.md) (January 2027): how to write a profile of your own, with the I² of made-up meta-analyses. It is not in the package
+  and was never evaluated.
 - Transparency profile, data shared (January 2027). These no longer count:
   - data that will not be public, in more wordings;
   - a request in other words ("through the corresponding author", "available to request");

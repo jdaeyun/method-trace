@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up paper written for the MethodTrace example (not a real study). -->
+<article article-type="research-article" xml:lang="en">
+  <front><article-meta>
+    <title-group><article-title>Plants in the office: a made-up meta-analysis</article-title></title-group>
+    <abstract><p>Seven studies were pooled. Offices with plants had fewer days of sick leave.</p></abstract>
+  </article-meta></front>
+  <body>
+    <sec sec-type="methods"><title>Methods</title>
+      <p>Random-effects models were used for both outcomes. We planned subgroups if the I<sup>2</sup> was more than 50%.</p>
+    </sec>
+    <sec sec-type="results"><title>Results</title>
+      <p>The results of both outcomes are in Table 1.</p>
+      <table-wrap id="t1"><label>Table 1</label><caption><p>Results of the meta-analyses</p></caption>
+        <table>
+          <thead><tr><th>Outcome</th><th>Studies</th><th>Difference</th><th>I<sup>2</sup> (%)</th></tr></thead>
+          <tbody>
+            <tr><td>Sick leave, days</td><td>7</td><td>-0.8</td><td>30</td></tr>
+            <tr><td>Headache, days</td><td>4</td><td>-0.1</td><td>55</td></tr>
+          </tbody>
+        </table>
+      </table-wrap>
+    </sec>
+    <sec sec-type="discussion"><title>Discussion</title>
+      <p>We do not know which plants help.</p>
+    </sec>
+  </body>
+</article>

@@ -121,6 +121,8 @@ checked.
   about them. `tests/test_worked_example.py` runs both and compares every number of
   the page and the README with the run. A rule change that alters them needs the page, its
   figure (`map/rates_ppi_by_year.svg`, as PNG) and the README updated.
+- `examples/i2/`: a small profile with its items file and five made-up papers, to show how a profile is written.
+  `tests/test_i2_example.py` compares the tables of its README with a run.
 - `tests/ts_example/`: four made-up papers for the thematic synthesis profile, with reference
   values. `tests/test_examples.py` runs all steps on them. These and the papers in
   `examples/` are the only XML files not ignored by .gitignore.

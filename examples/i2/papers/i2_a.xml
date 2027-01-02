@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up paper written for the MethodTrace example (not a real study). -->
+<article article-type="research-article" xml:lang="en">
+  <front><article-meta>
+    <title-group><article-title>Warm milk and falling asleep: a made-up meta-analysis</article-title></title-group>
+    <abstract><p>Nine studies were pooled. People who drank warm milk fell asleep 4 minutes earlier (95% CI 1 to 7; I<sup>2</sup> = 62%).</p></abstract>
+  </article-meta></front>
+  <body>
+    <sec sec-type="methods"><title>Methods</title>
+      <p>We pooled the studies with a random-effects model. An I<sup>2</sup> above 50% was called high.</p>
+    </sec>
+    <sec sec-type="results"><title>Results</title>
+      <p>Over the nine studies the difference was 4 minutes (I<sup>2</sup> = 62%). In the six studies of adults it was 3 minutes (I<sup>2</sup> = 35%).</p>
+    </sec>
+    <sec sec-type="discussion"><title>Discussion</title>
+      <p>The studies differ in how they measured sleep.</p>
+    </sec>
+  </body>
+</article>

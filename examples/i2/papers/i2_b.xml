@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up paper written for the MethodTrace example (not a real study). -->
+<article article-type="research-article" xml:lang="en">
+  <front><article-meta>
+    <title-group><article-title>Songs at work: a made-up meta-analysis</article-title></title-group>
+    <abstract><p>Five studies were pooled. People who sang at work were a little less tired.</p></abstract>
+  </article-meta></front>
+  <body>
+    <sec sec-type="methods"><title>Methods</title>
+      <p>We used a fixed-effect model. No random-effects model was fitted, as the studies were alike.</p>
+    </sec>
+    <sec sec-type="results"><title>Results</title>
+      <p>The mean difference in tiredness was 0.3 points. The I<sup>2</sup> was 48.5%.</p>
+    </sec>
+    <sec sec-type="discussion"><title>Discussion</title>
+      <p>Few people sing at work.</p>
+    </sec>
+  </body>
+</article>

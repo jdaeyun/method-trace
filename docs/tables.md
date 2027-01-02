@@ -125,7 +125,8 @@ column, row group and row label. "Between 60% and 85%" is a range. A P
 value after the name ("I2 (p = 0.02)") is not its value; for a name such
 as "significant", `p_values: true` takes it. Which analysis a value belongs to is not
 guessed: use these columns as clues. `run.py --values FILE` does the
-same for one paper. No bundled profile has values.
+same for one paper. The bundled profile has no values; [examples/i2/](../examples/i2/README.md) is a small
+profile that has.
 
 ### One number per paper: paper_values.csv
 

@@ -32,3 +32,7 @@ Mistakes like these are why rates over many papers are corrected with a sample t
 
 [docs/worked_example.md](../docs/worked_example.md) goes through a whole study, with papers made by
 `make_papers.py` and a workbook filled in by `fill_workbook.py`.
+
+## A profile of your own
+
+[i2/](i2/README.md) has a small profile for the I² of meta-analyses, with five papers. It shows how a profile is written, and was never evaluated.

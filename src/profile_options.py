@@ -67,6 +67,10 @@ ENTRY_PATTERNS = ("pattern", "unless", "near", "sections", "not_sections", "refe
                   "pattern_if_listed", "supplement_pattern")
 
 
+# keys with one pattern, of scope_rules
+SCOPE_PATTERNS = ("agent_breaks", "negation_break_clause")
+
+
 def use_vocabularies(profile):
     """The profile keys of its use word lists: tool_uses and every list
     a dimension names in use_vocabularies (checking_stages ...), each
@@ -130,7 +134,7 @@ def patterns(profile):
     out = [(key, profile[key], False) for key in PROFILE_PATTERNS if profile.get(key)]
     out += [(f"dimension_sections, {name}", p, False)
             for name, p in (profile.get("dimension_sections") or {}).items()]
-    for key in ("agent_breaks", "negation_break_clause"):
+    for key in SCOPE_PATTERNS:
         if scope_rule(profile, key):
             out.append((f"scope_rules.{key}", scope_rule(profile, key), False))
     for key in ("clause_delimiters", "negation_breaks", "use_coordinators"):

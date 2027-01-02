@@ -28,7 +28,8 @@ HERE = Path(__file__).resolve().parent
 if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .errors import reported
     from .phrases import to_regex
-    from .profile_options import use_vocabularies
+    from .profile_options import PROFILE_PATTERNS, SCOPE_PATTERNS, use_vocabularies
+    from .shared_patterns import NAME, SHARED, top_level
     from .matcher import load_profile
     from .judge import NUMBER
     from .paper_values import DEFAULT_ORDER, numbers_too
@@ -38,7 +39,8 @@ else:                           # run as a script: python src/rulebook.py
     sys.path.insert(0, str(HERE))
     from errors import reported  # noqa: E402
     from phrases import to_regex  # noqa: E402
-    from profile_options import use_vocabularies  # noqa: E402
+    from profile_options import PROFILE_PATTERNS, SCOPE_PATTERNS, use_vocabularies  # noqa: E402
+    from shared_patterns import NAME, SHARED, top_level  # noqa: E402
     from matcher import load_profile  # noqa: E402
     from judge import NUMBER  # noqa: E402
     from paper_values import DEFAULT_ORDER, numbers_too  # noqa: E402
@@ -118,25 +120,8 @@ def joined(lines):
 def alternatives(pattern):
     """The top-level alternatives of a regular expression (split at "|"
     outside brackets and groups), so a long pattern reads as a list."""
-    parts, depth, in_class, escape, start = [], 0, False, False, 0
-    for i, ch in enumerate(pattern):
-        if escape:
-            escape = False
-        elif ch == "\\":
-            escape = True
-        elif in_class:
-            if ch == "]":
-                in_class = False
-        elif ch == "[":
-            in_class = True
-        elif ch == "(":
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-        elif ch == "|" and depth == 0:
-            parts.append(pattern[start:i])
-            start = i + 1
-    parts.append(pattern[start:])
+    cuts = top_level(pattern)
+    parts = [pattern[a:b] for a, b in zip([0] + [i + 1 for i in cuts], cuts + [len(pattern)])]
     # a pattern that is one group "\b(a|b|c)\b" or "\b(?:a|b|c)\b":
     # split inside it
     if len(parts) == 1:
@@ -179,14 +164,30 @@ def code(text):
     return f"{fence}{pad}{text}{pad}{fence}"
 
 
-def pattern_block(pattern, note=None, indent=""):
+def noted(pattern, note, notes):
+    """A pattern with its note; for a shared piece alone ("{{name}}") without
+    a note of its own, the note of the piece."""
+    name = NAME.fullmatch(pattern)
+    note = note or (notes.get((SHARED, name.group(1))) if name else None)
+    return code(pattern) + (f" ({joined(note)})" if note else "")
+
+
+def members(pattern, notes, path):
+    """The alternatives of a pattern, each with its note: the members of a
+    list as written, or the pattern split at "|"."""
+    if isinstance(pattern, list):
+        return [noted(p, notes.get(path + (k,)), notes) for k, p in enumerate(pattern)]
+    return [noted(a, None, notes) for a in alternatives(pattern)]
+
+
+def pattern_block(pattern, notes, path, indent=""):
     """A pattern as a list: one line, or its alternatives under "Any of",
-    with the note written above it in the profile."""
-    alts = alternatives(pattern)
-    tail = f" ({joined(note)})" if note else ""
-    if len(alts) == 1:
-        return [f"{indent}- {code(alts[0])}{tail}"]
-    return [f"{indent}- Any of{tail}:"] + [f"{indent}  - {code(a)}" for a in alts]
+    with the notes written above it and its alternatives in the profile."""
+    found = members(pattern, notes, path)
+    tail = f" ({joined(notes[path])})" if notes.get(path) else ""
+    if len(found) == 1:
+        return [f"{indent}- {found[0]}{tail}"]
+    return [f"{indent}- Any of{tail}:"] + [f"{indent}  - {m}" for m in found]
 
 
 def phrases_block(phrases, notes, path, indent=""):
@@ -205,7 +206,7 @@ def phrases_block(phrases, notes, path, indent=""):
 def patterns_block(patterns, notes, path, indent=""):
     out = []
     for k, pattern in enumerate(patterns or []):
-        out += pattern_block(pattern, notes.get(path + (k,)), indent)
+        out += pattern_block(pattern, notes, path + (k,), indent)
     return out
 
 
@@ -236,14 +237,14 @@ def entry_lines(entry, notes, path, indent="  ", negation=True):
     case = "case matters" if entry.get("case_sensitive") else "case ignored"
     out = [f"{indent}- Matches ({case}):"]
     if entry.get("pattern"):
-        out += pattern_block(entry["pattern"], notes.get(path + ("pattern",)), indent + "  ")
+        out += pattern_block(entry["pattern"], notes, path + ("pattern",), indent + "  ")
     out += phrases_block(entry.get("phrases"), notes, path + ("phrases",), indent + "  ")
     for key, text in CONDITIONS:
         phrase_key = {"unless": "unless_phrases", "near": "near_phrases"}.get(key)
         if entry.get(key) or entry.get(phrase_key):
             out.append(f"{indent}- {text}:")
             if entry.get(key):
-                out += pattern_block(entry[key], notes.get(path + (key,)), indent + "  ")
+                out += pattern_block(entry[key], notes, path + (key,), indent + "  ")
             if phrase_key:
                 out += phrases_block(entry.get(phrase_key), notes, path + (phrase_key,),
                                      indent + "  ")
@@ -255,7 +256,7 @@ def entry_lines(entry, notes, path, indent="  ", negation=True):
         rule = entry["unless_list"]
         out.append(f"{indent}- Not counted in a list that names "
                    f"{rule.get('min', 3)} or more of:")
-        out += pattern_block(rule["pattern"], None, indent + "  ")
+        out += pattern_block(rule["pattern"], notes, path + ("unless_list", "pattern"), indent + "  ")
     out.append(f"{indent}- Negation: " + (
         "none in this profile (`negation_pattern` never matches)." if not negation else
         "not checked (the negation is part of the item)."
@@ -379,7 +380,7 @@ def value_lines(profile, notes):
             out += [joined(notes[("values", n)]), ""]
         out += ["- Name, any of:"]
         if entry.get("pattern"):
-            out += [f"  - {code(a)}" for a in alternatives(entry["pattern"])]
+            out += [f"  - {m}" for m in members(entry["pattern"], notes, ("values", n, "pattern"))]
         out += phrases_block(entry.get("phrases"), notes, ("values", n, "phrases"), "  ")
         out += [f"- Parts: {', '.join(code(p) for p in entry['parts'])}"
                 if entry.get("parts") else "- Parts: all but `references`",
@@ -411,15 +412,22 @@ def general_lines(profile, notes):
            "These apply to every item.", ""]
     vocabularies = use_vocabularies(profile)
     for key in profile:
-        if key in ("profile_name", "version", "dimensions", "stages", "values", *vocabularies):
+        if key in ("profile_name", "version", "dimensions", "stages", "values", SHARED, *vocabularies):
             continue
         out += [f"### {code(key)}", ""]
         if notes.get((key,)):
             out += [joined(notes[(key,)]), ""]
         value = profile[key]
-        if isinstance(value, dict):
+        if key in PROFILE_PATTERNS and isinstance(value, list):
+            out += ["Any of:", ""] + [f"- {m}" for m in members(value, notes, (key,))]
+        elif isinstance(value, dict):
             for k, v in value.items():
-                out += _value_lines(k, v, notes.get((key, k)))
+                if isinstance(v, list) and (key == "dimension_sections" or k in SCOPE_PATTERNS):
+                    note = f" ({joined(notes[(key, k)])})" if notes.get((key, k)) else ""
+                    out += [f"- {code(k)}{note}, any of:"]
+                    out += [f"  - {m}" for m in members(v, notes, (key, k))]
+                else:
+                    out += _value_lines(k, v, notes.get((key, k)))
         else:
             out += _value_lines(None, value, None)
         out.append("")
@@ -448,6 +456,22 @@ def _value_lines(name, value, note):
     return [f"{head}{tail}: {code(value)}"]
 
 
+def shared_lines(profile, notes):
+    """The pieces that the patterns name as {{name}}."""
+    pieces = profile.get(SHARED) or {}
+    if not pieces:
+        return []
+    out = ["## Shared patterns", "",
+           "Pieces that the patterns name as `{{name}}`: the piece stands in the place "
+           "of its name. A piece with several alternatives means any of them.", ""]
+    for name, value in pieces.items():
+        out += [f"### {code('{{' + name + '}}')}", ""]
+        if notes.get((SHARED, name)):
+            out += [joined(notes[(SHARED, name)]), ""]
+        out += [f"- {m}" for m in members(value, notes, (SHARED, name))] + [""]
+    return out
+
+
 def tool_lines(profile, notes):
     if not (profile.get("dimensions") or {}).get("tools"):
         return []           # a profile without tools (e.g. target trial emulation)
@@ -461,7 +485,8 @@ def tool_lines(profile, notes):
         case = " (case matters)" if entry.get("case_sensitive") else ""
         out.append(f"- **{entry['name']}**{case}" + (f": {joined(note)}" if note else ""))
         if entry.get("pattern"):
-            out += [f"  - {code(a)}" for a in alternatives(entry["pattern"])]
+            out += [f"  - {m}" for m in members(entry["pattern"], notes,
+                                                ("dimensions", "tools", i, "pattern"))]
         out += phrases_block(entry.get("phrases"), notes, ("dimensions", "tools", i, "phrases"), "  ")
     return out + [""]
 
@@ -549,7 +574,9 @@ def rulebook(profile_path, items_path=None):
            "`\\w*` any letters, `(a|b)` a or b, `?` optional, `[^.;]{0,60}?` "
            "up to 60 characters within the sentence. Phrases (`phrases:` in the "
            "profile, see `methodtrace phrase --help`) are shown as written, with "
-           "the pattern they become. A row is counted only in "
+           "the pattern they become. "
+           + ("`{{name}}` is a piece that several patterns share (see Shared patterns). "
+              if profile.get(SHARED) else "") + "A row is counted only in "
            "the parts of the paper listed in `include_parts`, in "
            + cited_floats_text(profile) + " and, for the dimensions in "
            "`dimension_sections`, in those sections (see General rules). The "
@@ -573,6 +600,7 @@ def rulebook(profile_path, items_path=None):
     out += other_dimensions(profile, notes, items)
     out += other_uses(profile, notes, items)
     out += value_lines(profile, notes)
+    out += shared_lines(profile, notes)
     out += general_lines(profile, notes)
     while out and not out[-1]:
         out.pop()

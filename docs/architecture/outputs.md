@@ -469,7 +469,10 @@ files. Formulas, reasons and simulations:
   below them (`profile_notes`): keep the profile's two-space layout and
   write a comment right above the entry, key or pattern it explains.
   A pattern that is one group, capturing or not (`\b(?:a|b)\b`), is
-  split inside it. The word lists are tool_uses and those named in
+  split inside it. A pattern written as a list is shown by its members,
+  each with its comment; `{{name}}` stays as written, with the comment of
+  the piece, and the pieces have a chapter of their own ("Shared
+  patterns"). The word lists are tool_uses and those named in
   use_vocabularies; "Other dimensions" lists each dimension once and
   leaves out retired items. A profile without tools or without use words
   outside the items gets no "Tools" or "Other use words" section, and one

@@ -26,7 +26,7 @@ A reason says one of these, and what it rests on:
   `tests/ts_example/`; every step and every expected value is as before. The new examples have `test_worked_example.py`.
 - `test_export.py: batch on the examples`: same meaning: the same papers and the same profile, both at their new place.
 - `test_transparency_profile.py: how the cases are judged`: same meaning: the sentences of two new lists (words that are, or are not, a place for the
-  data) are counted in the total too. The cases are judged as before.
+  data) are counted in the total too. The cases are judged as before. Since January 2027 the quoted examples in the comments of the profile are tried as well, each one a case more; the cases from before are unchanged.
 - `compare.py: main`: same meaning: only the example in the help text of `--items` is another.
 - `run_sets.py: items_of`: behaviour: the items file a profile names is looked for beside the profile first (docs/profiles.md).
 - `test_annotate.py: tool items ask for the tool and the basis`: same meaning: the same profile or items file, now in `tests/profiles/`.
@@ -43,6 +43,7 @@ A reason says one of these, and what it rests on:
 - `test_batch.py: batch summary: the Methods-only warning only for a Methods-only profile`: same meaning: the same profile or items file, now in `tests/profiles/`.
 - `test_cerqual_profile.py: how the cases are judged`: same meaning: the same profile or items file, now in `tests/profiles/`.
 - `test_citations.py: check`: same meaning: the same profile or items file, now in `tests/profiles/`.
+- `test_cli.py: all modules import as a package`: behaviour: the new module `shared_patterns` is in the list of modules.
 - `test_cli.py: bundled profiles listed`: behaviour: the list is exactly `transparency` (CHANGELOG.md); stricter.
 - `test_cli.py: bundled profile found by name in package mode`: behaviour: asked with `transparency`, the only bundled profile (CHANGELOG.md).
 - `test_cli.py: f'no Methods part, profile {_name}'`: same meaning: the same profile or items file, now in `tests/profiles/`.

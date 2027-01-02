@@ -110,6 +110,35 @@ Plain names and words can be phrases; rules with context, look-behinds or versio
 expressions. A rule rewritten as phrases is a change to the rules,
 checked like any other.
 
+## Long patterns
+
+A long regular expression can be written as a list of its alternatives, one on a line, each with a comment above it. A piece that
+stands in several patterns is written once under `shared_patterns`, and named in them as `{{name}}`:
+
+    shared_patterns:
+      # "on request", "upon reasonable request"
+      on_request: '\b(up)?on\s+(reasonable\s+)?request\b'
+      repositories: [Dryad, Zenodo, figshare]
+
+    dimensions:
+      data:
+        - name: Data shared
+          pattern: '\bdata\b.*\b({{repositories}})\b'
+          unless:
+            - '{{on_request}}'
+            # "no data were made"
+            - '\bno\s+data\b'
+
+When the profile is read, a list becomes one pattern with `|` between its members and a name becomes its piece, so rewriting a pattern
+in this way does not change what it finds. Every key that holds one pattern can be a list (`pattern`, `unless`, `near`, `sections`,
+`not_sections`, `negation_pattern` ...); members of `patterns` lists, as in `tool_uses`, can name pieces. A piece can be a pattern
+or a list, and can name other pieces.
+
+Put a piece with several alternatives in brackets when something stands beside it, as `({{repositories}})` above. Without them the `|`
+would cut the whole pattern in two, so the profile is refused with a message.
+
+The comments go into the rule book (`methodtrace rulebook`). `config/profiles/transparency.yaml` is written in this way.
+
 ## What the reader and the matcher do in detail
 
 What they try to do; each step can go wrong, and

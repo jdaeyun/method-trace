@@ -26,6 +26,9 @@ versions.
 - New page [docs/versions.md](docs/versions.md) (January 2027): what a new version may change, and the names of commands, files and columns that
   stay as they are until the next middle number.
 - New: [CONTRIBUTING.md](CONTRIBUTING.md), with how to report a wrong result without sending a paper, and forms for issues and pull requests (January 2027).
+- Profiles (January 2027): a long pattern can be written as a list of its alternatives, one on a line with a comment, and a piece that
+  several patterns share is written once, under `shared_patterns`, and named as `{{name}}`. See "Long patterns" in
+  [docs/profiles.md](docs/profiles.md). The transparency profile is written in this way now. Its rules are the same.
 - New page [docs/r.md](docs/r.md) (January 2027): MethodTrace from R, with the sentences, table cells and items as data frames.
 - New example [examples/i2/](examples/i2/README.md) (January 2027): how to write a profile of your own, with the I² of made-up meta-analyses. It is not in the package
   and was never evaluated.

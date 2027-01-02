@@ -57,6 +57,7 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/matcher.py` | items -> hit rows; stages, uses, negation | [matching.md](matching.md) |
 | `src/citations.py` | citations through the reference list | [matching.md](matching.md) |
 | `src/phrases.py` | phrases as a simpler way to write patterns | [matching.md](matching.md) |
+| `src/shared_patterns.py` | patterns written as lists, and pieces that patterns share | [matching.md](matching.md) |
 | `src/explain.py` | why the entries of a profile find, or do not find, a sentence (`phrase --profile`) | [matching.md](matching.md) |
 | `src/paper_values.py` | one number per paper from its values | [tables-and-values.md](tables-and-values.md) |
 | `src/run.py` | one paper -> hits | [outputs.md](outputs.md) |

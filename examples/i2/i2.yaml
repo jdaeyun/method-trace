@@ -14,6 +14,8 @@ scope_rules:
   negation_window: 5            # words between "no" and the phrase
 
 negation_pattern: '\b(no|not|never|without)\b'
+# after the phrase, a negation counts only behind such a word ("was not used"); in "a random-effects model, not a fixed-effect model" it does not
+negation_after_needs: '\b(was|were|is|are|been|did|does|had|has|have|could)\s+$'
 
 dimensions:
   model:
@@ -23,7 +25,7 @@ dimensions:
 # numbers: every I2 goes to values.csv, and one for each paper to paper_values.csv
 values:
   - name: I2
-    phrases: [I2, I², I-squared]
+    phrases: [I2, I², I squared]        # a space is a hyphen or a dash too: "I-squared"
     window: 6
     per_paper:
       take: first

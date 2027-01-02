@@ -5,7 +5,7 @@ profile_name: "Transparency indicators (whole paper)"
 # study. Our own word lists, written from those definitions on a
 # development sample; no pattern is taken from another tool. Not
 # evaluated yet.
-version: "0.10.1.dev0"
+version: "0.11.0.dev0"
 items: items_transparency.yaml
 
 # The whole paper except the title, keywords, references and floats:
@@ -89,6 +89,15 @@ shared_patterns:
   no_data_made: '\bnot\s+include\s+any\s+data\b'
   # a registration, protocol or checklist is shared, not data
   registration_only: '^(?!.*\b(data(\s*sets?)?|datasets?|materials?|files?)\b).*\b((pre-?)?regist(ered|ration)|protocols?|checklists?)\b'
+  # the paper itself, or a part of it, as the place ("the data of this article" is not one)
+  in_the_paper:
+    # "in this article", "included in article", "within the main text", "part of this paper"
+    - '\b(in|within|into|with|inside|part\s+of|accompany\w*|throughout)\s+((the|this|our|its|their)\s+)?((main|present|current|published|full|final|body\s+of\s+the)\s+)*(articles?|papers?|manuscripts?|text)\b'
+    - '\b(main|full)\s+text\b'
+    # "supporting information" (not "data supporting this study")
+    - '\bsupporting\s+(\w+\s+)?(information|files?|materials?|documents?|documentation|tables?|figures?|appendi\w+)\b'
+    # "the ESI", "S1 Data"
+    - '(?-i:\bESI\b|\bS\d+\s+(Data|File|Dataset|Table))'
   # a place where the data are, or can be: an address, an identifier, the
   # paper itself, a name after "in" or "from"
   place_named:
@@ -98,8 +107,9 @@ shared_patterns:
     - '\b10\.\d{4}'
     # a reference, "[12]"
     - '\[\d'
-    # the paper and its parts, repositories, a web site
-    - '\b(articles?|papers?|manuscript|text|tables?|figures?|appendi\w+|supplement\w*|supporting|additional\s+(files?|materials?)|accessions?|PRJ\w+\d|GSE\d+|GitHub|GitLab|osf|Zenodo|figshare|Dryad|Dataverse|Mendeley|web\s*(site|page)s?|address|below|urls?|portal|homepage|archives?|links?|(available|found)\s+here)\b'
+    - '{{in_the_paper}}'
+    # the parts of a paper, repositories, a web site
+    - '\b(tables?|figures?|appendi\w+|supplement\w*|additional\s+(files?|materials?)|accessions?|PRJ\w+\d|GSE\d+|GitHub|GitLab|osf|Zenodo|figshare|Dryad|Dataverse|Mendeley|web\s*(site|page)s?|address|below|urls?|portal|homepage|archives?|links?|(available|found)\s+here)\b'
     # "in this report"
     - '\b(in|within)\s+(this|the)\s+(published\s+)?(review|publication|report)\b'
     # "our institutional repository"
@@ -109,9 +119,9 @@ shared_patterns:
   # "The data will be made available." (a whole sentence that names no place)
   promised_later: '^(?!.*({{place_named}}))(?=.*[.;)]\W*$).*\b((will|shall|would)\s+be|to\s+be)\s+((made|publicly|freely|openly|fully)\s+){0,3}(available|accessible|shared|released|deposited|uploaded|published|open)\b'
   # "The data can be made available after the trial has ended." (the same)
-  promised_after: '^(?!.*({{place_named}}))(?=.*[.;)]\W*$).*\bbe\s+((made|publicly|freely|openly|fully)\s+){1,3}(available|accessible|shared|released|deposited|uploaded|published|open)\b[^.]{0,60}\b(when|once|after|upon|following)\b'
+  promised_after: '^(?!.*({{place_named}}))(?=.*[.;)]\W*$).*\bbe\s+((made|publicly|freely|openly|fully)\s+){0,3}(available|accessible|shared|released|deposited|uploaded|published|open)\b[^.]{0,60}\b(when|once|after|upon|following)\b'
   # a sentence that names neither the paper, its supplement nor a deposit
-  outside_the_paper: '^(?!.*(\b(article|paper|manuscript|text|deposited|accession|repositor\w+)\b|doi\.org/|osf\.io/|supplement|supporting|additional\s+file))'
+  outside_the_paper: '^(?!.*({{in_the_paper}}|\b(deposited|accession|repositor\w+)\b|doi\.org/|osf\.io/|supplement|additional\s+file))'
   # "does not report original code"
   no_own_code: '\b(does|do|did)\s+not\s+report\s+(any\s+)?(original|custom|new)\s+code\b'
   # reporting guidelines by their acronyms
@@ -244,6 +254,9 @@ dimensions:
     # the authors paid; counted also beside "no external funding" (not
     # a self-funded insurance plan, or participants who paid themselves)
     - name: Self-funded
+      ignore_negation: true
+      # "was not self-funded"
+      unless: '\b(not|neither|never)\s+(\w+\s+){0,3}self[\s-]?(funded|financed|sponsored)\b'
       not_parts: [introduction, results, discussion]
       pattern:
         # "the study was self-funded" (not "self-funded plans", "self-funded patients")
@@ -271,7 +284,8 @@ dimensions:
         - '\bauthors?\b[^.]{0,30}\b(is|are|was|were)\s+(an?\s+)?employees?\b'
         # as in {{no_funding}}, and "no support", "no sources"
         - '\bno\s+(\w+\s+){0,2}(funds?|funding|funders?|grants?|support|sources?)\b'
-        - '\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared|receive)\b'
+        # "has not received", "was not self-funded"
+        - '\bnot\s+(\w+\s+){0,3}(self[\s-])?(funded|supported|received|declared|receive)\b'
         # "None.", "Not applicable" at the end of the sentence
         - '\b(none|nil|n/?a|not\s+applicable)\.?\s*$'
         - '^\W*none\b'
@@ -363,8 +377,8 @@ dimensions:
         - '\bIRB\b'
         # "pre-registration nursing students"
         - '\bpre-?registration\s+(\w+\s+){0,4}(programm?es?|education|courses?|students?|training|curricul\w+|nurs\w+|midwi\w+|degrees?|level)\b'
-        # "images were registered", "women were registered"
-        - '\b(women|men|children|people|individuals|residents|who|which|results?|images?|scans?|volumes?|data)\s+(was|were|are|is)\s+(\w+\s+)?registered\b(?!\s+(with|in|at|on|to)\s+(the\s+)?(ClinicalTrials|PROSPERO|OSF|Open))'
+        # "images were registered", "women were registered" (not "which was registered in PROSPERO")
+        - '\b(women|men|children|people|individuals|residents|who|which|results?|images?|scans?|volumes?|data)\s+(was|were|are|is)\s+(\w+\s+)?registered\b(?!\s+(\w+ly\s+)?(with|in|at|on|to|by|via|through|under)\s+(the\s+)?(ClinicalTrials|PROSPERO|OSF|Open|AsPredicted|INPLASY))'
 
   # The data of this study are available: a repository or accession,
   # a supplement, or "the data are in the article"; "on request" is not
@@ -471,11 +485,11 @@ dimensions:
         - '{{will_not_be_public}}'
         - '{{no_data_made}}'
         # a request in other words: "through the corresponding author"
-        - '^(?!.*(https?://|doi\.org/|osf\.io/|\b(article|paper|manuscript|text)\b|supplement|supporting|additional\s+file)).*(\brequests?\b|\b(with|through|contact\w*|e-?mail\w*(\s+to)?)\s+(the\s+)?(\w+\s+)?(corresponding\s+|lead\s+)?(authors?|contact)\b)'
+        - '^(?!.*({{in_the_paper}}|https?://|doi\.org/|osf\.io/|supplement|additional\s+file)).*(\brequests?\b|\b(with|through|contact\w*|e-?mail\w*(\s+to)?)\s+(the\s+)?(\w+\s+)?(corresponding\s+|lead\s+)?(authors?|contact)\b)'
         # an approval is needed: "after approval by the ethics board"
         - '{{outside_the_paper}}.*(\b(upon|after|on|with|subject\s+to|requir\w+|following|contingent\s+on|obtain\w*)\s+(\w+\s+){0,3}(approv\w+|permission|consent|agreement)\b|\bqualified\s+researchers\b|\bavailable\s+(only\s+)?(for|to)\s+(\w+\s+)?(staff|members|employees)\b)'
-        # the data are in the studies cited: "in the original publications"
-        - '{{outside_the_paper}}.*(\b(in|from|at|within)\s+(the\s+)?(\w+\s+)?(cited|included|corresponding|original|primary|referenced)\s+(\w+\s+)?(references|publications|papers|articles|studies|sources)\b|\breferences\s+(section|list|to\s+open)\b)'
+        # the data are in the studies cited: "in the original publications" (with an address they are somewhere else)
+        - '^(?!.*https?://){{outside_the_paper}}.*(\b(in|from|at|within)\s+(the\s+)?(\w+\s+)?(cited|included|corresponding|original|primary|referenced)\s+(\w+\s+)?(references|publications|papers|articles|studies|sources)\b|\breferences\s+(section|list|to\s+open)\b)'
         - '\bpublicly\s+accessible\s+(data|datasets?|databases?)\b'
         - '\b(publicly|openly)\s+(accessible|available)\s+data\s+sets?\b'
         - '{{public_database_used}}'

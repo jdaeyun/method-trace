@@ -327,6 +327,33 @@ CASES = [
     # cut at the end of a column: the place may follow
     ("The data of this survey are available", "Data availability", "back_matter",
      {("data_sharing", "Data availability section")}),
+    # the words "paper", "article" and "supporting" name a place only as "in this paper", "supporting information"
+    ("The data supporting the findings of this study are publicly available.", "Data availability", "back_matter", set()),
+    ("The data of this article will be made available after publication.", "Data availability", "back_matter", set()),
+    ("The data supporting this study are available by contacting the corresponding author.", "Data availability", "back_matter", set()),
+    ("The data are available in the original article.", "Data availability", "back_matter", set()),
+    ("The data can be deposited in a public repository once the trial ends.", "Data availability", "back_matter", set()),
+    ("The data are found in the main text.", "Data availability", "back_matter", {("data_sharing", "Data availability section")}),
+    ("The data are made publicly available (main text, and the web).", "Data availability", "back_matter",
+     {("data_sharing", "Data availability section")}),
+    ("Data included in article.", "Data availability", "back_matter", {("data_sharing", "Data availability section")}),
+    ("The data supporting this article have been included as part of the ESI.", "Data availability", "back_matter",
+     {("data_sharing", "Data availability section")}),
+    ("The counts can be found in the supporting information files.", "Data availability", "back_matter",
+     {("data_sharing", "Data availability section")}),
+    ("The data from the included studies are available at https://example.org/halls.", "Data availability", "back_matter",
+     {("data_sharing", "Data availability section")}),
+    # an address of the office that decides is no place for the data
+    ("Data are available after approval by the lamp office; see https://example.org/halls for the form.", "Data availability", "back_matter", set()),
+    # "which was registered" with the name of a registry
+    ("The trial, which was registered prospectively at ClinicalTrials.gov, took a year.", "Trial", "methods", {("registration", "Registered")}),
+    ("The trial, which was registered via ClinicalTrials.gov, took a year.", "Trial", "methods", {("registration", "Registered")}),
+    ("This review, which was registered in INPLASY, took a year.", "Trial", "methods", {("registration", "Registered")}),
+    ("The adults who were registered by the nurses came twice.", "Trial", "methods", set()),
+    # self-funded beside "no external funding" in one clause, and denied
+    ("This study received no external funding and was self-funded.", "Notes", "back_matter", {("funding", "Self-funded")}),
+    ("The authors confirm that this study was not self-funded.", "Funding", "back_matter", set()),
+    ("The authors confirm that this study was not self-funded.", "Notes", "back_matter", set()),
 ]
 
 # words of a place, each on its own after "the data are available": the

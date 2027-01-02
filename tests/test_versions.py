@@ -30,8 +30,9 @@ def columns(path):
 page = (ROOT / "docs" / "versions.md").read_text(encoding="utf-8")
 promised = {re.search(r"[\w/]+\.csv", first).group(): re.findall(r"`(\w+)`", rest)
             for first, rest in re.findall(r"^\| (`[\w/]+\.csv`[^|]*) \| (.*) \|$", page, re.M)}
-check("the page names the columns of five files", sorted(promised) ==
-      ["hits/PAPER_ID.csv", "paper_item_table.csv", "paper_items.csv", "papers.csv", "rates.csv"], sorted(promised))
+check("the page names the columns of seven files", sorted(promised) ==
+      ["differences_ppi.csv", "hits/PAPER_ID.csv", "paper_item_table.csv", "paper_items.csv", "papers.csv", "rates.csv", "rates_ppi.csv"],
+      sorted(promised))
 
 items = [item["id"] for item in yaml.safe_load(
     (ROOT / "annotation" / "items_transparency.yaml").read_text(encoding="utf-8"))["items"]]
@@ -40,11 +41,18 @@ check("the ids of the items on the page are those of the items file", named == i
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
+    # a judged sample and groups, for the corrected rates and their differences
+    ids = [f"p{n:02}" for n in range(60)]
+    for name, rows in (("table", [[p, n % 3 == 0, n % 2] for n, p in enumerate(ids)]), ("judged", [[p, n % 4 == 0] for n, p in enumerate(ids[:40])])):
+        (tmp / f"{name}.csv").write_text("\n".join([",".join(["paper_id", "fund", "group"][:len(rows[0])])] + [
+            ",".join([row[0], *(str(int(v)) for v in row[1:])]) for row in rows]) + "\n", encoding="utf-8")
     for command in (["batch", "transparency", ROOT / "examples" / "papers", "--out", tmp / "out"],
-                    ["map", tmp / "out" / "paper_item_table.csv", "--out", tmp / "map"]):
+                    ["map", tmp / "out" / "paper_item_table.csv", "--out", tmp / "map"],
+                    ["map", tmp / "table.csv", "--reference", tmp / "judged.csv", "--by", "group", "--out", tmp / "ppi"]):
         done = subprocess.run([sys.executable, str(CLI), *map(str, command)], capture_output=True, text=True, encoding="utf-8")
         check(f"{command[0]} runs", done.returncode == 0, done.stderr)
-    written = {"hits/PAPER_ID.csv": sorted((tmp / "out" / "hits").glob("*.csv"))[0], "rates.csv": tmp / "map" / "rates.csv"}
+    written = {"hits/PAPER_ID.csv": sorted((tmp / "out" / "hits").glob("*.csv"))[0], "rates.csv": tmp / "map" / "rates.csv",
+               **{name: tmp / "ppi" / name for name in ("rates_ppi.csv", "differences_ppi.csv")}}
     for name, wanted in promised.items():
         has = columns(written.get(name, tmp / "out" / name))
         check(f"{name} has the columns that the page promises", wanted and not set(wanted) - set(has), set(wanted) - set(has))

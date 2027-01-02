@@ -88,9 +88,9 @@ only, as does the month of a change. A new module goes in the module table of
 `docs/architecture/README.md`.
 
 ## Versions
-- The code version is in `src/version.py` (one place). Each profile,
-  its items file (`annotation/items*.yaml`) carry their own
-  `version`. Every output row has `tool_version` and `profile_version`.
+- The code version is in `src/version.py` (one place). Each profile
+  and its items file (`annotation/items*.yaml`) carry their own
+  `version`. `papers.csv`, `paper_items.csv`, `hits/` and `values.csv` have `tool_version` and `profile_version` in every row.
 - List changes in CHANGELOG.md.
 - `docs/versions.md` says what each number of a version may change, and which
   names of commands, files and columns stay until the next middle number.

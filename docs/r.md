@@ -104,7 +104,7 @@ To see one table as it was printed (a cell over several columns or rows stands i
 
 ```r
 as_grid <- function(x) {
-  grid <- matrix("", max(x$row), max(x$col))
+  grid <- matrix("", max(x$row + x$row_span - 1), max(x$col + x$col_span - 1))
   grid[cbind(x$row, x$col)] <- x$text
   grid
 }
@@ -153,8 +153,12 @@ With a random sample judged by a person in `judged.csv`, in the same form:
 
 ```text
 system2("methodtrace", c("map", "answers.csv", "--reference", "judged.csv", "--out", "map"))
-rates <- read_mt("map/rates_ppi.csv")
+rates <- type.convert(read_mt("map/rates_ppi.csv"), as.is = TRUE)
+rates[c("item_id", "group", "ppi_rate", "ppi_ci_low", "ppi_ci_high")]
 ```
+
+`type.convert` makes numbers of the columns that hold only numbers. To use the answers in a regression, see
+[`--dsl`](rates.md#regressions---dsl).
 
 ## Without files: reticulate
 
@@ -171,6 +175,6 @@ paper <- mt$parse_paper("paper.pdf")
 
 ## For your Methods section
 
-Note the version, which is in every file (`tool_version`), and cite it
+Note the version (`methodtrace --version`; it is also in `parsed_papers.csv` and in `results/papers.csv`, as `tool_version`), and cite it
 ([how](../README.md#how-to-cite)). Files read with different versions should not be mixed. Whether you may share the text of
 the papers depends on their licences.

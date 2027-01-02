@@ -97,9 +97,7 @@ What they count, and why, is below. Release 0.10.0 is the last one that has them
 
 ## Target trial emulation profile
 
-For
-(`target_trial_emulation.yaml`, items in
-`items_tte.yaml`):
+`target_trial_emulation.yaml`, items in `items_tte.yaml`:
 
 - Papers: original studies that call themselves an emulation of a
   target trial.

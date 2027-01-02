@@ -2,11 +2,13 @@
 STANDARD is the workbook, or the CSV file of `methodtrace annotate`.
 
 Usage:
-    python annotation/compare.py STANDARD.xlsx HITS.csv [HITS.csv ...] [--out DISAGREEMENTS.csv]
+    python annotation/compare.py STANDARD.xlsx HITS [HITS ...] [--out DISAGREEMENTS.csv]
         [--values RUN/paper_values.csv] [--reference-numbers NUMBERS.csv]
         [--results RESULTS.csv] [--reference-table REFERENCE.csv]
         [--supplement-hits RUN/supplement_hits]
         [--pair-errors PAIRS.csv [--strict]] [--by COLUMN --groups GROUPS.csv --group-results OUT.csv]
+
+HITS is the hits/ folder of a batch run, or a hits file.
 
 For each item with a `match` field in the items file (--items), a paper counts as
 "found by the tool" if hits.csv has at least one row that matches. This is
@@ -150,6 +152,18 @@ def run_ids(papers_csv):
     """The paper ids of a batch run (its papers.csv)."""
     with open(papers_csv, encoding="utf-8-sig", newline="") as f:
         return {r.get("paper_id") for r in csv.DictReader(f)}
+
+
+def hits_files(given):
+    """The hits files named, and those of a folder that is named (hits/ of a
+    batch run)."""
+    out = []
+    for path in map(Path, given):
+        found = sorted(path.glob("*.csv")) if path.is_dir() else [path]
+        if not found:
+            raise SystemExit(f"{path}: a folder without hits files (.csv).")
+        out += found
+    return out
 
 
 def read_hits(paths, paper_ids, run=()):
@@ -550,7 +564,7 @@ def write_rows(path, rows, columns):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Compare a filled workbook with hits.csv files.")
     ap.add_argument("workbook", help="the filled workbook (.xlsx), or the CSV of methodtrace annotate")
-    ap.add_argument("hits", nargs="*", help="the hits files of the batch run; none when only numbers are compared (--values)")
+    ap.add_argument("hits", nargs="*", help="the hits/ folder of the batch run, or hits files; none when only numbers are compared (--values)")
     ap.add_argument("--items",
                     help="items file: a YAML file or a bundled name, e.g. items_transparency "
                          "(default: the one the batch recorded in --papers, else "
@@ -622,6 +636,7 @@ def main(argv=None):
         ap.error("give the hits files of the batch run, or --values for items that ask for a number")
     if not args.hits and yes_no:
         ap.error(f"--{yes_no[0].replace('_', '-')} needs the hits files")
+    args.hits = hits_files(args.hits)
     warnings += tidy_numbers(records, items)
     warnings += missing_use_basis(records, items)
     papers = sorted({p for p, _ in records})

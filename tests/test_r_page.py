@@ -60,7 +60,9 @@ jsonlite::write_json(list(
   about = keep(about), sentences = keep(sentences), items = keep(items), ids = all_ids,
   cells = if (is.null(cells)) list() else keep(cells[c("paper_id", "table", "level", "row", "col", "header", "row_label", "text")]),
   grid = if (is.null(cells)) list() else as_grid(subset(cells, paper_id == "halls")),
-  evidence = names(evidence)), "after.json", auto_unbox = TRUE)
+  evidence = names(evidence),
+  spans = if (exists("as_grid")) as_grid(data.frame(
+    row = c(1, 2), col = c(1, 1), row_span = c(1, 2), col_span = c(3, 1), text = c("All", "North"))) else list()), "after.json", auto_unbox = TRUE)
 """
 
 
@@ -108,6 +110,8 @@ with tempfile.TemporaryDirectory() as tmp:
         check("cells of a PDF table, with its level", ("doors", "clear", "3", "3", "Night", "South", "25") in cells, cells)
         check("a table as it was printed", got["grid"] == [
             ["Hall", "Keepers", ""], ["", "Day", "Night"], ["North", "1.10", "NA"]], got["grid"])
+        check("... also when the last row and column are only in cells that span them",
+              got["spans"] == [["All", "", ""], ["North", "", ""], ["", "", ""]], got["spans"])
         check("items: numbers, and none for the paper not read",
               rows(got["items"], "paper_id", "fund") == [("0123", "0"), ("broken", "<NA>"), ("doors", "0"), ("halls", "0")],
               got["items"])
@@ -121,6 +125,15 @@ with tempfile.TemporaryDirectory() as tmp:
         mapped = subprocess.run([d / "bin" / "methodtrace", "map", "answers.csv", "--reference", "judged.csv", "--out", "map"],
                                 cwd=d, capture_output=True, text=True)
         check("map takes the answers written by R", mapped.returncode == 0 and (d / "map" / "rates_ppi.csv").exists(), mapped.stderr)
+        # the block that calls map, which needs the judged papers
+        later = [b for b in re.findall(r"^```text\n(.*?)^```", page, re.S | re.M) if "answers.csv" in b]
+        read_mt = next(b for b in blocks if "read_mt <- function" in b).split("about <-")[0]
+        (d / "map.R").write_text(read_mt + "\n".join(later) + "\nstopifnot(is.numeric(rates$ppi_rate) || all(is.na(rates$ppi_rate)), "
+                                 "is.character(rates$item_id))\nwrite(nrow(rates), 'rates.txt')\n", encoding="utf-8")
+        ran = subprocess.run([RSCRIPT, "map.R"], cwd=d, capture_output=True, text=True, encoding="utf-8", timeout=100,
+                             env=dict(os.environ, PATH=f"{d / 'bin'}{os.pathsep}{os.environ['PATH']}", LC_ALL="C.UTF-8"))
+        check("the block that calls map runs", len(later) == 1 and ran.returncode == 0
+              and (d / "rates.txt").read_text().strip() == "1", ran.stderr[-2000:])
 
     # papers from XML alone, none with a table: `cells` is NULL, as the page says,
     # so the two blocks that look into it are left out

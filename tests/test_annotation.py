@@ -137,7 +137,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # compare.py and upgrade_workbook.py, with made-up records and hits
 import csv  # noqa: E402
 
-from compare import compare, read_hits, read_records  # noqa: E402
+from compare import compare, hits_files, read_hits, read_records  # noqa: E402
 from upgrade_workbook import DroppedRows, upgrade  # noqa: E402
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -189,6 +189,19 @@ with tempfile.TemporaryDirectory() as tmp:
           records[("paper-b", "guideline_entreq")]["reported"] is None and len(warnings) == 1,
           warnings)
     hits = read_hits([a, b], ["paper-a", "paper-b"])
+    # the hits/ folder of a run in place of its files (a long list of files is too long a command on Windows)
+    runs = Path(tmp) / "run_hits"
+    (runs / "empty").mkdir(parents=True)
+    for name in ("b.csv", "a.csv", "notes.txt"):
+        (runs / name).write_text("paper_id\n", encoding="utf-8")
+    check("a folder stands for its hits files, a file for itself", hits_files([str(runs), a]) == [runs / "a.csv", runs / "b.csv", Path(a)],
+          hits_files([str(runs), a]))
+    try:
+        hits_files([runs / "empty"])
+        said = "not refused"
+    except SystemExit as e:
+        said = str(e)
+    check("a folder without hits files is refused", "without hits files" in said, said)
     try:
         read_hits([a, b, hits_file("y-paper-b", [])], ["paper-a", "paper-b"])
         check("two hits files for one paper refused", False)

@@ -74,7 +74,7 @@ Corpus scripts, packaging, evaluation and tests:
 | `src/rates_svg.py` | figures of rates, means and differences with their intervals | [outputs.md](outputs.md) |
 | `src/run_record.py` | the record of a run, and the numbers of papers at each step | [outputs.md](outputs.md) |
 | `src/export_json.py`, `src/pdf_places.py`, `viewer/` | JSON export, places of the evidence in the PDF, browser viewer | [outputs.md](outputs.md) |
-| `annotation/make_workbook.py`, `annotate.py`, `records.py`, `agree.py`, `compare.py` | the reference standard: a workbook, or a page beside the paper (`viewer/annotate.html`), the agreement between people, and the comparison with the hits | [outputs.md](outputs.md) |
+| `annotation/make_workbook.py`, `upgrade_workbook.py`, `annotate.py`, `records.py`, `agree.py`, `compare.py` | the reference standard: a workbook, or a page beside the paper (`viewer/annotate.html`), the agreement between people, and the comparison with the hits | [outputs.md](outputs.md) |
 | `src/rulebook.py` | the rule book for people | [outputs.md](outputs.md) |
 | `src/__init__.py` | the names for Python programs (`import methodtrace`); each module is loaded when its name is first used | [parsed_papers.md](../parsed_papers.md#from-python) |
 | `src/cli.py`, `src/paths.py`, `src/version.py`, `src/errors.py` | the `methodtrace` command, bundled files, version, errors for wrong input | [development.md](development.md) |

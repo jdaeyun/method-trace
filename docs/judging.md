@@ -63,7 +63,7 @@ In the list, "done" is a paper with all its answers. "why?" is one with an "uncl
 
 ## Four rules
 
-1. **Do not look at what the program found** in a paper before you have judged it, nor at its rules (the rule books on
+1. **Do not look at what the program found** in a paper before you have judged it, nor at its rules (the rule book on
    this site). You would soon see what it sees and miss what it misses.
 2. **Go in the order of the list**, and leave no paper out. The order is random; easy papers first would spoil that.
    If you have to stop early, the papers done so far are still a random sample.

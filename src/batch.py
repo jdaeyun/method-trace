@@ -634,7 +634,8 @@ def main(argv=None):
     options = dict(vars(args), profile=profile, items=choose_items(args.items, load_profile(profile), folder=Path(profile).parent), inputs=None,
                    supplements=args.supplements and Path(args.supplements))
     write_record(args.out, "batch", options, files=("profile", "items", "accuracy"), messages=[note] if note else [],
-                 more=dict(papers=len(paper_rows), papers_not_read=errors))
+                 more=dict(papers=len(paper_rows), papers_not_read=errors,
+                           **{k: paper_rows[0][k] for k in ("profile_version", "items_version") if paper_rows}))
 
 
 if __name__ == "__main__":

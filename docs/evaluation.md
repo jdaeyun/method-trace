@@ -25,7 +25,8 @@ often each item's 1 / 0 agrees with a person who read the paper.
 - **Tuning and evaluation papers are kept apart.** The transparency
   rules were developed on a sample of 1000 open access papers of 2023
   (labels made for another tool, rtransparency, with definitions of the same
-  meaning as ours), so the numbers on those papers are optimistic. The evaluation is on a
+  meaning as ours had up to 0.10.0; since then a self-funded study counts for `fund`, and for
+  `data` the paper has to name a place), so the numbers on those papers are optimistic. The evaluation is on a
   blind sample of 2025 papers, being labelled now: the tool is not run on
   them before the labels are complete. The results will be published with
   that evaluation; until then no accuracy is claimed.

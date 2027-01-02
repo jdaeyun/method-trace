@@ -206,6 +206,31 @@ with tempfile.TemporaryDirectory() as tmp:
             said = str(e)
         check(f"refused: {name}", all(w in said for w in [*wanted, "items.yaml"]), said)
 
+    # an active item with examples that nobody looks for is a slip, and not "nothing to report"
+    for name, profile, items, wanted in (
+            ("a number without per_paper", changed("    per_paper: {take: first, order: [results, methods], within: [1, 100]}\n", "", PROFILE), ITEMS,
+             ["rows: 0 of 4 examples as wanted", "  NG  not tried: the profile needs an entry of `values` with this name and `per_paper`"]),
+            ("an item without match", PROFILE, changed("  match: {dimension: size}\n", "", ITEMS),
+             ["size: 0 of 10 examples as wanted", "  NG  not tried: the item has no `match`"])):
+        lines, wrong = tried(profile, items)
+        check(f"{name}: each example is wrong", wrong == (4 if "rows" in wanted[0] else 10)
+              and "\n".join(wanted) in "\n".join(lines), lines)
+
+    # an items file that cannot be read: a message, no traceback
+    for name, text, word in (("no items", "version: '1'\n", "needs `items`"), ("a list", "- a\n", "not a readable items file"),
+                             ("no YAML", "items: [a: b: c\n", "not a readable items file"), ("an item without an id", "items: [{label: A}]\n", "needs `items`")):
+        try:
+            tried(items=text)
+            said = "not refused"
+        except MethodTraceError as e:
+            said = str(e)
+        check(f"refused: an items file with {name}", "items.yaml" in said and word in said, said)
+
+    # the items file beside the profile, named without its ending
+    (folder / "halls.yaml").write_text(changed("items: items.yaml", "items: items", PROFILE), encoding="utf-8")
+    (folder / "items.yaml").write_text(ITEMS, encoding="utf-8")
+    check("`items: items` is items.yaml beside the profile", check_rules(folder / "halls.yaml")[0][0] == "halls.yaml with items.yaml")
+
     # the rule book shows the examples of the items
     tried()
     book = rulebook(folder / "halls.yaml").splitlines()
@@ -220,7 +245,9 @@ with tempfile.TemporaryDirectory() as tmp:
 for comment, finds, leaves in (
         ('"a b", "c" and more', ["a b", "c"], []), ('"a" (not "b", "c")', ["a"], ["b", "c"]),
         ('only this: "a"', ["a"], []), ('a word such as "a"', [], []), ("no quotes: at all", [], []),
-        ("\u201ca b\u201d (not \u201cc\u201d)", ["a b"], ["c"])):
+        ("\u201ca b\u201d (not \u201cc\u201d)", ["a b"], ["c"]),
+        ('"a" (not "b"); like "c"', ["a", "c"], ["b"]), ('"a" (not "b (c)", "d"), "e" (not "f")', ["a", "e"], ["b (c)", "d", "f"]),
+        ('"a" (not "b"', ["a"], ["b"])):
     check(f"comment {comment!r}", tuple(map(list, in_comment(comment))) == (finds, leaves), in_comment(comment))
 CASE = r"""
 dimensions:
@@ -235,6 +262,42 @@ dimensions:
 """
 check("the case of letters counts as in the matcher", [x[1:] for x in comment_examples(CASE)] == [
     ("CARE", True, True), ("care", False, False), ("Process", True, True)], comment_examples(CASE))
+
+# lists that stand as far left as their key, as PyYAML writes them
+LEFT = r"""
+dimensions:
+  d:
+  - name: Hall
+    pattern:
+    # "hall"
+    - hall
+    # "room" (not "broom")
+    - \broom
+    unless:
+    # "shallow"
+    - shallow
+  -   name: Door
+      # "door"
+      pattern: door
+"""
+check("lists that are not set in: the same places", [x[0] for x in comment_examples(LEFT)] == [
+    "dimensions > d > 1 > pattern > 1", "dimensions > d > 1 > pattern > 2", "dimensions > d > 1 > pattern > 2", "dimensions > d > 1 > unless > 1",
+    "dimensions > d > 2 > pattern"] and all(want == found for _, _, want, found in comment_examples(LEFT)), comment_examples(LEFT))
+# names that are also names of keys
+NAMES = r"""
+shared_patterns:
+  # "a1"
+  phrases: 'a\d'
+dimensions:
+  # "no pattern stands here"
+  pattern:
+    - name: Care
+      case_sensitive: true
+      # "CARE" (not "care")
+      pattern: CARE
+"""
+check("a piece or a dimension with the name of a key", [x[1:] for x in comment_examples(NAMES)] == [
+    ("a1", True, True), ("CARE", True, True), ("care", False, False)], comment_examples(NAMES))
 
 # the two files printed in docs/rules_with_ai.md, and the example of a profile of one's own
 page = (ROOT / "docs" / "rules_with_ai.md").read_text(encoding="utf-8")

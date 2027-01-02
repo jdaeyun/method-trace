@@ -14,9 +14,9 @@ when a paper looks wrong.
   not change this: it helps find a heading, but the part still follows
   the heading's name (a methods-like name starts the Methods part; see
   pdf.md). Check with `--all-parts`.
-- Known dictionary issue: "free codes were grouped into descriptive themes"
+- Known dictionary issue (the draft `tests/profiles/thematic_synthesis.yaml`): "free codes were grouped into descriptive themes"
   gives stage 1 and stage 2 rows, and tool hits in it are `unassigned`.
-- Known use error: "exported to EndNote, and duplicates were removed and
+- Known use error (the same draft): "exported to EndNote, and duplicates were removed and
   then imported into Covidence" gives Covidence `reference_management`
   (it was the screening tool; the section heading says Screening): its
   own clause has no use word, so the nearest one in the sentence is

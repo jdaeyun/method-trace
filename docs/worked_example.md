@@ -60,11 +60,13 @@ Now a person reads these 200 papers and fills in the workbook, without looking a
 what the tool found. In a real study this is most of the work
 ([how to judge](judging.md)). Here a script fills in the truth:
 
-    python ../fill_workbook.py judged.xlsx truth.csv
+    pipx run ../fill_workbook.py judged.xlsx truth.csv
+
+(`pipx run` gets the package that the script needs, openpyxl. With a pipx before 1.4.2, use `python` of an environment that has it.)
 
 ## 4. Compare
 
-    methodtrace compare judged.xlsx results/hits/*.csv \
+    methodtrace compare judged.xlsx results/hits/ \
         --papers results/papers.csv --reference-table judged_reference.csv
 
 It prints how often the tool was right on the judged papers. For `data`:
@@ -120,7 +122,7 @@ all 600:
 > The share of papers that say where their data are rose from 20.0% (95% CI 12.7
 > to 27.3) to 54.2% (45.5 to 63.0), a difference of 34.2 percentage points (22.8 to 45.6).
 
-Add how the papers were found, and report the versions, which are in `map/map_run.json`.
+Add how the papers were found, and report the versions, which are in `results/batch_run.json`.
 `map/paper_flow.csv` has the number of papers at each step.
 
 To see the sentences behind the numbers, open `review.html` after
@@ -137,5 +139,4 @@ To see the sentences behind the numbers, open `review.html` after
 - If the papers come from a few journals, read about [the broader
   literature](rates.md#the-broader-literature---cluster) first.
 
-On Windows, write each command on one line, without the `\`. The shell there does not expand
-`results/hits/*.csv`: in PowerShell, write `(Get-Item results/hits/*.csv).FullName` in its place.
+On Windows, write each command on one line, without the `\`.

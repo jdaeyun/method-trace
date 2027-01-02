@@ -26,8 +26,8 @@ For people who write the definitions and do not read regular expressions
 
 2. Examples in the comments of the profile, above a pattern or a phrase: the
    quoted texts of a comment that begins with a quote, or has one after a
-   colon. That one pattern must find them, and must not find those after
-   "(not":
+   colon. That one pattern must find them, and must not find those in a
+   bracket that begins with "not":
 
        # "supported by a grant" (not "supported by our colleagues")
 
@@ -52,7 +52,7 @@ if __package__:
     from .phrases import to_regex
     from .profile_options import ENTRY_PATTERNS, PART_NAMES, PROFILE_PATTERNS, SCOPE_PATTERNS
     from .rulebook import profile_notes
-    from .run import choose_items, resolve_profile
+    from .run import choose_items, read_items, resolve_profile
     from .section_names import common_part
     from .sentences import split_sentences
     from .shared_patterns import SHARED, one_pattern
@@ -68,7 +68,7 @@ else:
     from phrases import to_regex  # noqa: E402
     from profile_options import ENTRY_PATTERNS, PART_NAMES, PROFILE_PATTERNS, SCOPE_PATTERNS  # noqa: E402
     from rulebook import profile_notes  # noqa: E402
-    from run import choose_items, resolve_profile  # noqa: E402
+    from run import choose_items, read_items, resolve_profile  # noqa: E402
     from section_names import common_part  # noqa: E402
     from sentences import split_sentences  # noqa: E402
     from shared_patterns import SHARED, one_pattern  # noqa: E402
@@ -81,6 +81,9 @@ PHRASE_KEYS = {"phrases", "unless_phrases", "near_phrases"}
 # patterns that mind the case of letters when the entry is case_sensitive
 CASE_KEYS = {"pattern", "phrases", "pattern_if_listed", "reference_pattern"}
 QUOTED = re.compile(r'"([^"]+)"|\u201c([^\u201c\u201d]+)\u201d')
+
+# "(not "x", "y")": to the bracket that closes it, which is not one in quotes
+NOT_THESE = re.compile(r'\(not (?:"[^"]*"|\u201c[^\u201d]*\u201d|[^")\u201c])*\)?')
 
 
 # --- 1. the examples of the items ---
@@ -137,25 +140,32 @@ def in_comment(note):
     start = re.match(r'["\u201c]', note) or re.search(r':\s+(?=["\u201c])', note)
     if not start:
         return [], []
-    finds, _, leaves = note[start.start():].partition("(not ")
-    return tuple(["".join(m) for m in QUOTED.findall(part)] for part in (finds, leaves))
+    note = note[start.start():]
+    leaves = "".join(m.group() for m in NOT_THESE.finditer(note))
+    return tuple(["".join(m) for m in QUOTED.findall(part)] for part in (NOT_THESE.sub(" ", note), leaves))
 
 
 def pattern_at(path, written):
     """The regular expression at a path of the profile as written, compiled;
     None where no pattern or phrase stands."""
-    named = [p for p in path if isinstance(p, str)]
-    key = named[-1]
+    at = max(n for n, p in enumerate(path) if isinstance(p, str))       # where the key stands
+    key = path[at]
     value = reduce(lambda v, k: v[k], path, written)
     pieces = written.get(SHARED) or {}
+    # names that the writer of the profile chose, and not keys: they may be
+    # "pattern" or "phrases" too
+    if path[0] in (SHARED, "dimension_sections") and at == 1:
+        return rx(one_pattern(value, pieces), False)
+    if not value or path[0] == "dimensions" and at < 2:
+        return None
     if key in PHRASE_KEYS:
         phrases = [value] if isinstance(value, str) else value
         source = "|".join(to_regex(p) for p in phrases)
-    elif key in PATTERN_KEYS or path[0] in (SHARED, "dimension_sections") and len(named) == 2:
+    elif key in PATTERN_KEYS:
         source = one_pattern(value, pieces)
     else:
         return None
-    entry = reduce(lambda v, k: v[k], path[:path.index(key)], written) if key in CASE_KEYS else {}
+    entry = reduce(lambda v, k: v[k], path[:at], written) if key in CASE_KEYS else {}
     return rx(source, bool(isinstance(entry, dict) and entry.get("case_sensitive")))
 
 
@@ -183,8 +193,7 @@ def check_rules(profile_path, items_path=None):
     profile_path = Path(profile_path)
     profile = load_profile(profile_path)
     items_path = choose_items(items_path, profile, f"the profile {profile_path.stem}", profile_path.parent)
-    with open(items_path, encoding="utf-8") as f:
-        items = [i for i in yaml.safe_load(f)["items"] if i.get("status") != "retired"]
+    items = [i for i in read_items(items_path) if i.get("status") != "retired"]
     lines, wrong, without = [f"{profile_path.name} with {items_path.name}", ""], 0, []
     try:
         looked_for = {i["id"] for i in judged_items(items)} | {
@@ -192,7 +201,13 @@ def check_rules(profile_path, items_path=None):
         for item in items:
             examples = examples_of(item)
             if item["id"] not in looked_for:
-                if examples:
+                if examples and item.get("status") == "active":
+                    # (a slip: without this line, examples that nobody tried would look right)
+                    lines.append(f"{item['id']}: 0 of {len(examples)} examples as wanted\n  NG  not tried: "
+                                 + ("the profile needs an entry of `values` with this name and `per_paper`"
+                                    if item.get("kind") == NUMBER else "the item has no `match`"))
+                    wrong += len(examples)
+                elif examples:
                     lines.append(f"{item['id']}: examples not tried, as the tool does not look for this item yet")
                 continue
             if not examples:

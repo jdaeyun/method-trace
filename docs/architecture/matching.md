@@ -1,7 +1,8 @@
 # Matching
 
 From sentences to hits: `src/paper.py`, `src/profile_options.py`,
-`src/matcher.py`, `src/citations.py` and `src/phrases.py`. The
+`src/matcher.py`, `src/citations.py`, and how rules are written and tried:
+`src/phrases.py`, `src/shared_patterns.py`, `src/explain.py` and `src/check_rules.py`. The
 decisions behind these rules are in [scope.md](scope.md).
 
 ## Modules
@@ -68,8 +69,8 @@ decisions behind these rules are in [scope.md](scope.md).
   `counted`, `not_counted`; read by judge.examples_of) are split into sentences and go through `search`, `keep_parts` and `found_rows`, or
   `extract_values` and `paper_line` for a number, as in a run; so there is no second set of rules. The part comes from `part`, or from `section` by
   section_names.common_part; without either the example is tried in every part the profile reads (for a number: of its `order`), and counts if it counts in
-  one. Those in comments (`in_comment`: a comment that begins with a quote, or has one after a colon) are tried on the one pattern below
-  (`pattern_at`, with the paths of rulebook.profile_notes). Exit status 1 if one does not come out as wanted. `batch` and `run` do not look at examples;
+  one. Those in comments (`in_comment`: a comment that begins with a quote, or has one after a colon; those in "(not ...)", up to its closing bracket, must not be found) are tried on the one pattern below
+  (`pattern_at`, with the paths of rulebook.profile_notes). Exit status 1 if one does not come out as wanted, or if an active item has examples and the tool does not look for it (a number without `per_paper`). `batch` and `run` do not look at examples;
   the rule book shows them. `docs/rules_with_ai.md` has instructions to give to an AI; `tests/test_check_rules.py` takes the two files out of that page
   and tries them.
 - `src/citations.py`: citations found through the reference list; see

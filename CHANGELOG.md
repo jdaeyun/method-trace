@@ -11,6 +11,27 @@ versions.
   - Corrected: in some PDFs (many of BMJ journals) the size of a heading hung on the letters of its word, so "Discussion" was taken for a smaller
     heading than "Methods" and its text stayed in the Results.
   - Corrected: in some PDFs made with LaTeX a prime was read as a zero ("600" or "60^0" for "60′").
+- Transparency profile, data shared (January 2027). These no longer count:
+  - data that will not be public, in more wordings;
+  - a request in other words ("through the corresponding author", "available to request");
+  - access after an approval or an application, when no deposit is named;
+  - the data of others: "in the cited publications", "publicly accessible datasets", and some large public databases by name, such as
+    UK Biobank, TCGA and NHANES;
+  - in a data availability statement, a sentence on code alone;
+  - a registration, a protocol or a checklist, also one with the DOI of a repository.
+
+  Data said to be at GitHub or GitLab count anywhere in the paper.
+- Transparency profile, the other items (January 2027), each change tried on its own:
+  - funding: a university that the XML metadata name only as the payer of the open-access fee no longer counts
+    (the fee alone never did), so XML and PDF agree better. Nor do words of funding in the results (the funders of
+    included studies, a family's "financial support"), or "with the support of" a program or a helper.
+    "Funded in whole, or in part, by" counts;
+  - registration: "registered to PROSPERO", "we registered this review in PROSPERO" and a number beside "PROSPERO" count.
+    A trial number in the discussion (a trial of others), "pre-registration programme" (education), and scans or people
+    that "were registered" do not;
+  - reporting guideline: "PRISMA diagram" and "CONSORT diagram" count like "flow diagram". The CRUI-CARE agreement, a "CARE model"
+    and the PROCESS macro do not;
+  - code: diagnosis codes (ICD) and the code tree of interviews do not count.
 
 ## 0.10.0 - 2027-01-02
 

@@ -56,7 +56,9 @@ scripts in [development.md](development.md)).
     of its statement type, else its fn-type);
   - the `<funding-group>`, also inside a JATS 1.3 `<support-group>`
     (section "Funding": the funding statement and each award group's
-    funder and award id, with spaces between them);
+    funder and award id, with spaces between them; a funder without an
+    award id beside an `<open-access>` statement, with no funding
+    statement, pays the fee: section "Open access");
   - a `<custom-meta>` whose value has at least two words (PLOS "Data
     Availability", "None declared."; flags such as "OPEN-ACCESS: TRUE"
     are left out);

@@ -51,10 +51,14 @@ when a paper looks wrong.
   "supported by" or "thanks ... for a grant", outside a "Funding"
   section, is missed; a funder that the publisher's XML names in its
   metadata only (`award-group`) is found in the XML and not in the PDF,
-  whose text does not say it; a guideline whose name is misspelt ("PRIMSA") is
+  whose text does not say it; a registry number given only in the discussion, without words of
+  registration, is missed; a guideline whose name is misspelt ("PRIMSA") is
   missed; a Zenodo or figshare DOI given alone, with no words on what
   it holds and outside a section on code, is counted as data shared
-  even when it holds only code.
+  even when it holds only code; the data of others are told by words such
+  as "in the cited publications" and by the names of some large public databases
+  (UK Biobank, TCGA, NHANES, MIMIC, SEER, ...), so those of another database count as
+  data shared when they stand in a data availability statement.
 - Not done yet in the tool: OCR of scanned PDFs, figures and table
   images (only corpus/media_text.py, for checking; on hold).
 - Supplements (batch --supplements): for most items a supplement hit

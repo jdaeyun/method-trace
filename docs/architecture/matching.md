@@ -103,12 +103,14 @@ decisions behind these rules are in [scope.md](scope.md).
   mean every part). An entry outside its parts (or its sections) is
   also not counted as another tool named in the sentence (`named`, for
   tool uses).
-  Transparency: "Funded by" is not counted in the introduction or
+  Transparency: "Funded by" is not counted in the introduction, results or
   discussion (other studies' funding), while "Study funded by" ("This
   work was supported by", or an author's initials: "A.B. was funded by
   the ... Foundation") counts in every part, and also under
   "Disclosures". Funding of the open-access fee alone does not count; a
   sentence that names the study's own funding beside the fee does.
+  A registry number is not counted in the discussion (trials of others);
+  "Registered" ("the trial was registered at ...") is.
   Money to an author's institution or an author's employer is a
   competing interest (`coi`), also under a "Funding" heading.
 - `ignore_negation: true` turns the negation check off where the

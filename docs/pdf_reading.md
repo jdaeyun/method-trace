@@ -58,7 +58,8 @@ without such a chain, and in every paper with
 line: a number must follow the one before.
 
 The running text of a PDF page is read in the order pdfium gives,
-which is usually right. With `pdf_reading: {reading_order: true}`, the
+which is usually right. Two things are put in order without an option: a right column
+stored before the left one, and an abstract over both columns stored after them. With `pdf_reading: {reading_order: true}`, the
 tool orders it by recursive XY-cut instead: a page is cut down at the
 gap between columns (left column first) and, where no such gap runs
 through, across at a gap between rows of lines (preferring one next

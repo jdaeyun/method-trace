@@ -27,7 +27,7 @@ This is what comes out, here for a made-up page with a formula and a table
 
 <!-- tests/test_parse.py compares this with what the tool gives -->
 ```text
-"sections": [... {"part": "methods", "heading": "2 Methods", "sentences": [...
+"sections": [... {"part": "methods", "heading": "2 Methods", "run_in": false, "sentences": [...
     {"id": "s4", "page": 1, "text": "The fit was good (R2 = 0.82), and the air held little CO2.",
      "marked": "The fit was good (R^2 = 0.82), and the air held little CO_2."}]}, ...],
 "tables": [{"id": "t1", "label": "Table 1. Lamps by hall", "page": 1, "bbox": [71.5, 278.0, 372.5, 338.0], ...
@@ -71,7 +71,7 @@ computer avoids the second question.
 | `parts` | the parts asked for, or `all` |
 | `reading` | `status`: `ok`, `note` (see `notes`) or, for XML, `not checked` |
 | `pages` | for a PDF `page` (from 1), `width` and `height` in points, of every page; empty for XML |
-| `sections` | in the order of the text: `part`, `heading` (empty if there is none), `sentences` |
+| `sections` | in the order of the text: `part`, `heading` (empty if there is none), `run_in` (the heading starts the first line of its text, as "Interviews. Two authors ..." or "Theorem 2. Let ...", and stands for a section of a lower level; false for XML, which does not say so), `sentences` |
 | `sections[].sentences` | `id` (`s1`, `s2` ... through the whole paper), `page` (null for XML), `text`; and `marked` if the sentence has [raised or lowered letters](#raised-and-lowered-letters) |
 | `tables` | `id` (`t1` ...), `label`, `page`, `bbox`, `caption_bbox` ([where it stands](#where-tables-and-figures-stand)), `caption`, `notes`, `check` (a doubt about the table, or `no cells`), `level` ([how plain its layout is](#which-tables-to-look-at): `clear`, `ordinary`, `doubtful`; empty for XML), `cells` |
 | `tables[].cells` | `row`, `col` (from 1), `row_span`, `col_span`, `role` (`header` or `body`), `header` (the headings over the cell), `row_group` (the names the row stands under: "Sex" for "Male"), `row_label`, `text` |
@@ -183,7 +183,8 @@ the pictures before you use them. For XML the list is empty: XML has no pages.
 
 ### Markdown
 
-The same content to read: a heading for each section with its part, each
+The same content to read: a heading for each section with its part (`##`, or `###` for a
+heading at the start of a line of text, `run_in` in the JSON), each
 sentence after its id, and the tables as Markdown tables. The header rows of
 a table are one line ("Keepers / Night"), and a row label over several rows is
 repeated in each. Pages, boxes, `level` and `equations` are in the JSON only.

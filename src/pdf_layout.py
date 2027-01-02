@@ -20,6 +20,7 @@ if __package__:
         beside, body_font, body_size, char_origin, drop_line_numbers, is_prose, join_lines, line_room,
         line_style, PROSE_LENGTH, PROSE_SIZE, raised_number, SIDEWAYS, space_above, superscript_text, upright)
     from .pdf_tables import captions_below, find_floats, GOES_ON, is_grid
+    from .sentences import running_by_place
 else:
     from letter_marks import page_letters
     from pdf_boxes import on_page, page_size
@@ -30,6 +31,7 @@ else:
         beside, body_font, body_size, char_origin, drop_line_numbers, is_prose, join_lines, line_room,
         line_style, PROSE_LENGTH, PROSE_SIZE, raised_number, SIDEWAYS, space_above, superscript_text, upright)
     from pdf_tables import captions_below, find_floats, GOES_ON, is_grid
+    from sentences import running_by_place
 
 
 # "Table 2", "TABLE A1" at the start of a table's label (for continuations)
@@ -58,9 +60,10 @@ MARGIN_NOTE = re.compile(
 # available at https://osf.io/...", "from the corresponding author upon
 # request"): only a link, DOI, e-mail or "corresponding" in it is not
 # enough to drop it (review 10, December 2026)
-STRONG_NOTE = re.compile(
-    r"\u00a9|\bcopyright\b|\bcreative\s+commons\b|\blicen[cs]\w*|"
-    r"\b(received|accepted|published|revised)\b\s*:?\s*\d|\bpage\s+\d+", re.IGNORECASE)
+SURE_NOTE = re.compile(
+    r"\u00a9|\bcopyright\b|\bcreative\s+commons\b|\blicen[cs]es?\b|"
+    r"\b(received|accepted|published|revised)\b\s*:?\s*\d", re.IGNORECASE)
+STRONG_NOTE = re.compile(SURE_NOTE.pattern + r"|\blicen[cs]\w*|\bpage\s+\d+", re.IGNORECASE)
 STATEMENT_WORDS = re.compile(
     r"\b(available|availability|request|deposited|repository|archived|code|scripts?|data(set)?s?|"
     r"fund(ed|ing)|supported|grants?|registered|registration)\b", re.IGNORECASE)
@@ -111,11 +114,12 @@ def drop_artifacts(lines, body):
                     and (ln.bottom >= top or ln.top <= bottom or ln.right <= left or ln.left >= right))]
 
 
-def drop_margin_notes(lines, body):
+def drop_margin_notes(lines, body, sure=False):
     """lines without the page notes: lines smaller than the running text,
     wholly above or below the running text of the page (its lines of
     running-text size and PROSE_LENGTH characters), that are page notes
-    (is_page_note)."""
+    (is_page_note). sure: only those that can hardly be anything else
+    (SURE_NOTE)."""
     prose = [ln for ln in lines if ln.size >= PROSE_SIZE * body and len(ln.text) >= PROSE_LENGTH]
     if len(prose) < 3:
         return lines
@@ -123,7 +127,7 @@ def drop_margin_notes(lines, body):
     bottom = min(ln.bottom for ln in prose)
     return [ln for ln in lines
             if not (ln.size < PROSE_SIZE * body and (ln.bottom >= top or ln.top <= bottom)
-                    and is_page_note(ln.text))]
+                    and is_page_note(ln.text) and (not sure or SURE_NOTE.search(ln.text)))]
 
 
 def starts_column(order, n, size):
@@ -216,6 +220,18 @@ RIGHT_FIRST = 0.9       # share of the text pairs of two columns in which the ri
 COLUMN_LINES = 8        # so many lines in each column
 OVER_MIDDLE = 3.0       # points: a line of one column reaches at most this far over the middle
 ACROSS = 0.1            # ... and at most this share of the page's lines across both
+HIGHER_UP = 2.0         # points: a line stands wholly above another one by more than this
+
+
+def page_columns(lines):
+    """(level lines, [(whether in the left column, line), ...]) of the lines
+    of a page that do not reach over its middle."""
+    flat = [ln for ln in lines if not ln.angle]
+    if not flat:
+        return [], []
+    middle = (min(ln.left for ln in flat) + max(ln.right for ln in flat)) / 2
+    return flat, [(ln.right <= middle + OVER_MIDDLE, ln) for ln in flat
+                  if ln.right <= middle + OVER_MIDDLE or ln.left >= middle - OVER_MIDDLE]
 
 
 def right_first(lines):
@@ -224,12 +240,10 @@ def right_first(lines):
     with each one of the right column, weighted by their letters,
     RIGHT_FIRST are the wrong way round. Only on a page that has two columns
     and little else: a title page or one with formulas has its own order."""
-    flat = [ln for ln in lines if not ln.angle]
+    flat, sides = page_columns(lines)
     if not flat:
         return False
-    middle = (min(ln.left for ln in flat) + max(ln.right for ln in flat)) / 2
-    sides = [(ln.right <= middle + OVER_MIDDLE, len(ln.text)) for ln in flat
-             if ln.right <= middle + OVER_MIDDLE or ln.left >= middle - OVER_MIDDLE]
+    sides = [(at_left, len(ln.text)) for at_left, ln in sides]
     of_left = [n for at_left, n in sides if at_left]
     of_right = [n for at_left, n in sides if not at_left]
     if min(len(of_left), len(of_right)) < COLUMN_LINES or len(flat) - len(sides) > ACROSS * len(flat):
@@ -241,6 +255,48 @@ def right_first(lines):
         else:
             right_so_far += n
     return turned >= RIGHT_FIRST * sum(of_left) * sum(of_right)
+
+
+STORED_LATE = 3         # so many lines over both columns make a block of their own
+OVER_LINES = 4          # ... over so many lines in each column
+
+
+def late_block_first(lines):
+    """The lines of a page with a block over both columns put before the
+    text of the columns under it, where the file has it after them (many
+    first pages store the abstract after the text). The block is a run of
+    lines that all stand above those before it in the file, STORED_LATE of
+    them over the middle of the page; the lines under it are in both
+    columns, and fewer than STORED_LATE over the middle. Once on a page,
+    and not when more of the columns comes even before them (the block
+    then does not stand over all of their text). If the file has the right
+    column first, these two are put in order too (right_first)."""
+    sides = dict((id(ln), at_left) for at_left, ln in page_columns(lines)[1])
+
+    def count(part):
+        """(lines of the left column, of the right one, over the middle)"""
+        found = [sides.get(id(ln)) for ln in part]
+        return found.count(True), found.count(False), found.count(None)
+    for start in range(1, len(lines)):
+        if lines[start].angle or lines[start].bottom <= lines[start - 1].top + HIGHER_UP:
+            continue
+
+        def under(ln, start=start):
+            return not ln.angle and ln.top <= lines[start].bottom + HIGHER_UP
+        first = start
+        while first and under(lines[first - 1]):
+            first -= 1
+        below = lines[first:start]
+        left, right, over = count(below)
+        if min(left, right) < OVER_LINES or over >= STORED_LATE:
+            continue
+        top, end = max(ln.top for ln in below), start
+        while end < len(lines) and not lines[end].angle and lines[end].bottom >= top - HIGHER_UP:
+            end += 1
+        if count(lines[start:end])[2] < STORED_LATE or sum(count(ln for ln in lines[:first] if under(ln))[:2]) >= OVER_LINES:
+            continue
+        return lines[:first] + lines[start:end] + (xy_order(below) if right_first(below) else below) + lines[end:]
+    return lines
 
 
 def text_after(fl, kept, body, is_heading_text):
@@ -342,6 +398,8 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
         repeated = repeated_of([["" if turned and ln.angle in SIDEWAYS else ln.text for ln in lines]
                                 for lines, turned in zip(all_lines, map(turned_page, all_lines))],
                                [[ln.bottom for ln in lines] for lines in all_lines])
+        at_edge = running_by_place([[(ln.text, ln.top, ln.bottom) if not ln.angle else None for ln in lines]
+                                    for lines in all_lines])
         font = body_font(all_lines, body) if body else None
         use_artifacts = 0 < artifact_share(all_lines) <= ARTIFACT_DOC
         texts, floats, styles = [], [], []
@@ -376,8 +434,12 @@ def read_layout(path, repeated_of, is_heading_text, captionless=False, reading_o
             if body and use_artifacts:
                 kept = drop_artifacts(kept, body)
             kept = drop_margin_notes(kept, body) if body else kept
-            if reading_order or right_first(kept):
-                kept = xy_order(kept)
+            if at_edge[n - 1]:
+                headers = {id(lines[k]) for k in at_edge[n - 1]}
+                kept = [ln for ln in kept if id(ln) not in headers]
+                # a header as large as the text hid the notes inside it
+                kept = drop_margin_notes(kept, body, sure=True) if body else kept
+            kept = xy_order(kept) if reading_order or right_first(kept) else late_block_first(kept)
             running.append(kept)
             if boxes is not None and "letter_error" not in boxes:
                 try:

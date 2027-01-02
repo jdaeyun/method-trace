@@ -791,6 +791,31 @@ with tempfile.TemporaryDirectory() as tmp:
     _got = [ln.split()[0] for ln in read_pages_and_floats(Path(tmp) / "p.pdf")[0][0].split("\n")]
 check("... such a page is read left column first", _got == ["Left"] * 10 + ["Right"] * 10, _got)
 
+# A block over both columns (an abstract) that the file has after the text under it
+from pdf_layout import late_block_first  # noqa: E402
+_block = [text_line("A line of the abstract that stands across both of the columns of this made-up page", 72, 780 - 14 * k)
+          for k in range(3)]
+_head = [text_line("Running head", 72, 810)]
+check("a late block comes before the columns under it", late_block_first(_left + _right + _block) == _block + _left + _right)
+check("... and after a line over it that the file has first",
+      late_block_first(_head + _left + _right + _block) == _head + _block + _left + _right)
+check("... and the columns are put in order too", late_block_first(_right + _left + _block) == _block + _left + _right)
+check("... text that follows the block in the file follows the columns",
+      late_block_first(_left + _right + _block + _over) == _block + _left + _right + _over)
+for _what, _lines in (("a block in its place", _block + _left + _right), ("two lines over both columns", _left + _right + _block[:2]),
+                      ("three lines in a column", _left[:3] + _right + _block), ("text in one column only", _left + _block),
+                      ("a part of the columns even before", _left[:5] + _head + _left[5:] + _right + _block),
+                      ("a block under the columns", _left + _right + _over),
+                      ("a block after another one", _left + _right + _over + _block), ("an empty page", [])):
+    check(f"no late block: {_what}", late_block_first(_lines) == _lines)
+with tempfile.TemporaryDirectory() as tmp:
+    make_layout_pdf(Path(tmp) / "p.pdf", [[("text", x, 640 - 14 * k, 9, f"{word} line {k} goes on with the words of the text")
+                                           for x, word in ((72, "Left"), (320, "Right")) for k in range(10)]
+                                          + [("text", 72, 740 - 14 * k, 9, f"Abstract line {k} goes on over both of the columns of "
+                                              "this made-up page to its right edge, as it does in many journals") for k in range(4)]])
+    _got = [ln.split()[0] for ln in read_pages_and_floats(Path(tmp) / "p.pdf")[0][0].split("\n")]
+check("... a page with one is read from the block on", _got == ["Abstract"] * 4 + ["Left"] * 10 + ["Right"] * 10, _got)
+
 # Run-in headings: a bold "Data sources." at the start of a line of
 # running text is split off as a heading; a bold "Table 2." is not
 def run_in(x, y, head, text):
@@ -1702,6 +1727,51 @@ _got = [r["sentence"] for r in read(*(
     page(*((f"The {what} of town {letter} is open to all who live there.", 10) for what in ("hall", "school", "garden", "library")))
     + page(*((text, 8) for text in _feet), y=100) for letter in "ABCDEF")) if any(text in r["sentence"] for text in _feet)]
 check("... in a file too", _got == [], _got)
+
+# A running header that the file has in the middle of the text, by its place on the page
+from sentences import running_by_place  # noqa: E402
+
+
+def places(head="Doe et al. Care homes {}", height=lambda n: 780, pages=6, body="line {} of page {}", first=None):
+    """The lines of each page found to be headers: eight lines of text, and the header as the fifth in the file."""
+    made = []
+    for n in range(pages):
+        lines = [(body.format("abcdefgh"[k], "abcdefgh"[n]), 710 - 14 * k, 700 - 14 * k) for k in range(8)]
+        made.append(lines[:4] + [(head.format(n), height(n) + 10, height(n))] + lines[4:])
+    return running_by_place(made if first is None else [first] + made[1:])
+
+
+check("a header in the middle of the file is found by its place", places() == [{4}] * 6, places())
+check("... also a footer", places(height=lambda n: 20) == [{4}] * 6)
+check("... not one page's own line at that place", places(first=[("A title", 790, 780)] + [("text", 300, 290)] * 8)
+      == [set()] + [{4}] * 5)
+check("... when it stands on half of the pages", places(height=lambda n: 780 if n % 2 else 740 - 9 * n, pages=8)[1::2] == [{4}] * 4)
+check("... not on fewer", places(height=lambda n: 780 - 20 * n) == [set()] * 6)
+check("... the height may differ by two points", [places(height=lambda n: 780 + d * (n == 5))[5] for d in (1.5, 4)] == [{4}, set()])
+check("... not among the lines within the text", places(height=lambda n: 640) == [set()] * 6)
+check("... no page number, label of a table, or paper of two pages",
+      places(head="{}") == places(head="Table {} (continued)") == [set()] * 6 and places(pages=2) == [set()] * 2)
+check("... no lines, and turned ones, do not stop it", running_by_place([[], [None, (" ", 9, 1)], []]) == [set()] * 3)
+
+
+def with_header(header, size, note=None):
+    """The sentences of a paper whose pages have a header after the fourth line of the text, and a small note over the text."""
+    pages = []
+    for letter in "ABCDEF":
+        text = [("text", 72, 700 - 14 * k, 10, f"The {what} of town {letter} is open to all who live there.")
+                for k, what in enumerate(("hall", "school", "garden", "library", "market", "bridge", "river", "forest"))]
+        pages.append(text[:4] + [("text", 72, 780, size, header)] + text[4:] + [("text", 72, 740, 7, f"{note} {letter}.")] * bool(note))
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "p.pdf", pages)
+        return [r["sentence"] for r in extract_sentences(Path(tmp) / "p.pdf")]
+
+
+_got = with_header("Doe et al. The homes of the north and south", 10)
+check("... nor stands in the text of a file", len(_got) == 48 and not any("Doe" in s for s in _got), _got)
+_got = with_header("Doe et al. The homes of the north and south", 10, "Published under the terms of a Creative Commons licence, part")
+check("a small licence under such a header is dropped too", len(_got) == 48 and not any("terms" in s for s in _got), _got)
+_got = with_header("Doe et al. The homes of the north and south", 10, "The corresponding words are in the list of town")
+check("... a small line that only could be a note is not", sum("corresponding" in s for s in _got) == 6, _got)
 from pdf_sections import page_lines  # noqa: E402
 _page = ["The town is old.", "Rooms too.", "The homes of the north", "Home studies", "Doe et al.", "4", "Printed by hand"]
 _got = page_lines(["\n".join(_page)], repeated=_five)
@@ -3764,6 +3834,55 @@ def with_outline(*outline):
 _got = [with_outline(*marks) for marks in ([], [("The halls in the past", 0)], [("The halls in the past", 1)], [("The halls in the past", None)])]
 check("a heading between two lines of a sentence is found by the bookmarks of the PDF, on the page they name",
       _got == [[(False, False)], [(True, True)], [(False, False)], [(True, True)]], _got)
+
+# a paper whose sections have names of their own: its numbers, or the bookmarks, show that its headings have a look of their own,
+# so a line in the look of the text that ends without a stop is none
+def own_names(titles, outline=()):
+    """The headings of a paper of two pages with these headings in bold, and a plain line after the first text."""
+    plain = ("Anna Reader of the Town Library of Oslo", 10)
+    with tempfile.TemporaryDirectory() as tmp:
+        make_layout_pdf(Path(tmp) / "p.pdf", [page(("A made-up title", 16), (titles[0], 10, "bold"), _text, plain, _text),
+                                              page((titles[1], 10, "bold"), _text)], outline=outline)
+        return [r["sentence"] for r in extract_sentences(Path(tmp) / "p.pdf") if r["is_heading"] and r["sentence"] != "A made-up title"]
+
+
+_got = own_names(["1 Introduction", "2 Lamps of the town"])
+check("headings known by their numbers show the look of headings: a plain line is none", _got == ["1 Introduction", "2 Lamps of the town"], _got)
+_got = own_names(["Rooms of the town", "Lamps of the town"], [("Rooms of the town", 0), ("Lamps of the town", 1)])
+check("... and those known by the bookmarks", _got == ["Rooms of the town", "Lamps of the town"], _got)
+from pdf_headings import heading_style  # noqa: E402
+
+
+def known_headings(lines, outline=None):
+    """heading_style of lines [(page, text, set in bold)]."""
+    return heading_style([(pg, text) for pg, text, _ in lines],
+                         [dict(key=("Bold" if bold else "Roman", 10), size=10, body=10, styled=bold) for _, _, bold in lines], outline)
+
+
+_marks = {outline_key("Rooms"): {1}, outline_key("Lamps"): {2}, outline_key("Doors"): {2}}
+_got = [known_headings([(1, "Rooms", True), (2, "Lamps", True)], _marks), known_headings([(1, "Rooms", True), (2, "Lamps", False)], _marks),
+        known_headings([(1, "Rooms", True), (1, "Lamps", True)], _marks), known_headings([(1, "Rooms", True), (2, "Lamps", True)])]
+check("heading_style: two titles of the bookmarks in letters of their own, each on its page", _got == [True, False, False, False], _got)
+_got = [known_headings([(1, "1 Introduction", False), (1, "2 Lamps", True), (2, "3 Doors", True)]), known_headings([(1, "1 Introduction", False), (1, "2 Lamps", False), (2, "3 Doors", True)]),
+        known_headings([(1, "1 Introduction", False), (1, "1.1 Lamps", True), (2, "1.2 Doors", True)])]
+check("... or two numbered sections; not subsections", _got == [True, False, False], _got)
+
+# the words before a formula on a line of its own
+def before_formula(words, formula, size=10):
+    rows = read(page(("A made-up title", 16), ("Methods", 12, "bold"), _text, (words, size, "bold"), (formula, 10), _text), page(("Results", 12, "bold"), _text))
+    return any(r["is_heading"] and r["sentence"] == words for r in rows)
+
+
+_rows = read(page(("A made-up title", 16), ("1 Methods", 12, "bold"), _text, ("2 We now write", 10, "bold"), ("V(t) = 2a + b", 10), _text),
+             page(("3 Results", 12, "bold"), _text))
+check("... a numbered one is", any(r["is_heading"] and r["sentence"].endswith("We now write") for r in _rows), _rows)
+_line = "The rooms of the town were open to all of the people who live there."
+_rows = read([("text", 72, 780, 16, "A made-up title"), ("text", 72, 750, 12, "Methods", "bold"), ("text", 72, 730, 10, _line),
+              ("text", 72, 716, 10, _line), run_in(72, 690, "Lamps and doors.", " V(t) = 2a + b"), ("text", 72, 676, 10, _line)],
+             page(("Results", 12, "bold"), _text))
+check("... and one at the start of a line of text", any(r["is_heading"] and r["sentence"].startswith("Lamps and doors") for r in _rows), _rows)
+_got = [before_formula(*x) for x in (("We now write", "V(t) = 2a + b"), ("We now write", "The value of a room is V(t) = 2a + b"), ("Discussion", "V(t) = 2a + b"), ("We now write", "V(t) = 2a + b", 12))]
+check("the words before a formula are no heading; before text, with a known name or in larger letters they are", _got == [False, True, True, True], _got)
 
 # letters set one by one with the space between them (TJ): a small move is none, a large one is a space
 _rows = read([("raw", "BT /F1 10 Tf 1 0 0 1 72 700 Tm [(The) -278 (to) 20 (wn) -278 (rea) 15 (ds)] TJ ET"),

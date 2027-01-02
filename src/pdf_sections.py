@@ -9,7 +9,8 @@ if __package__:
         FOOT_NOTE, INTERESTS_NOTE, KEYWORDS_LINE, SIZED_LINE, text_after_abstract, title_page_end)
     from .pdf_headings import (
         AWARD, BODY_PARTS, CAPTION, chain_candidate, close_size, FINISHED, HEADING_LENGTH, heading_look,
-        in_capitals, in_heading_look, in_small_print, is_entry, is_heading, lettered_headings, LONG_HEADING,
+        in_capitals, in_heading_look, in_small_print, is_entry, is_heading, larger_letters, lettered_headings,
+        LONG_HEADING,
         nested_looks,
         NOT_HEADING_END, numbered_chain, numbered_heading, numbered_with_stop, outline_heading,
         part_heading_lines, same_look, same_style, small_start, spaced_line, stands_alone, text_follows,
@@ -24,7 +25,8 @@ else:
         FOOT_NOTE, INTERESTS_NOTE, KEYWORDS_LINE, SIZED_LINE, text_after_abstract, title_page_end)
     from pdf_headings import (
         AWARD, BODY_PARTS, CAPTION, chain_candidate, close_size, FINISHED, HEADING_LENGTH, heading_look,
-        in_capitals, in_heading_look, in_small_print, is_entry, is_heading, lettered_headings, LONG_HEADING,
+        in_capitals, in_heading_look, in_small_print, is_entry, is_heading, larger_letters, lettered_headings,
+        LONG_HEADING,
         nested_looks,
         NOT_HEADING_END, numbered_chain, numbered_heading, numbered_with_stop, outline_heading,
         part_heading_lines, same_look, same_style, small_start, spaced_line, stands_alone, text_follows,
@@ -945,6 +947,8 @@ class SectionReader:
         numbered, list_heading = numbered_line(run_in_title(line, st), i, self.chain,
                                                self.top, self.list_top, self.part)
         next_line = self.flat[i + 1][1] if i + 1 < len(self.flat) else None
+        if not st.get("run_in") and not larger_letters(st) and self.before_formula(line, next_line):
+            return False, False
         heading, is_refs = starts_section(line, next_line, page, st, numbered,
                                           self.buffer, self.styled, self.n_pages, self.outline,
                                           goes_on=(i + 1 < len(self.flat) and
@@ -989,6 +993,13 @@ class SectionReader:
         else:
             self.start_section(i, numbered, list_heading, is_refs)
         return True, False
+
+    def before_formula(self, line, next_line):
+        """Whether the line has the words before a formula ("We can write"):
+        no heading, unless it has a number or a name that headings have
+        (or letters larger than the running text: see read_heading)."""
+        return (bool(next_line) and is_formula(next_line) and not LONG_WORD.search(next_line) and not chain_candidate(line)
+                and not common_part(line.rstrip(".:\u2014 ")) and not REFERENCE_TITLES.match(unspace_heading(line)))
 
     def in_look_of_headings(self, i):
         """A line in the look of the paper's headings."""
@@ -1070,6 +1081,7 @@ class SectionReader:
             self.aside = self.aside or (self.styles[i]["size"], before, section_before)
             self.part = "back_matter"
         self.add_heading(page)
+        self.out[-1]["run_in"] = True
 
     def start_section(self, i, numbered, list_heading, is_refs):
         """A heading on a line of its own."""

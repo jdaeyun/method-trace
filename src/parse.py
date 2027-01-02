@@ -21,7 +21,7 @@ JSON, one file per paper (docs/parsed_papers.md describes each field):
      "methods_found": true, "parts": "all",
      "reading": {"status": "ok", "notes": []},
      "pages": [{"page": 1, "width": 595.3, "height": 841.9}],
-     "sections": [{"part": "methods", "heading": "2.1 Interviews",
+     "sections": [{"part": "methods", "heading": "2.1 Interviews", "run_in": false,
                    "sentences": [{"id": "s41", "page": 3,
                                   "text": "We used R2.", "marked": "We used R^2."}]}],
      "tables": [{"id": "t1", "label": "Table 1", "page": 4,
@@ -106,7 +106,7 @@ def _sections(records):
         place = (x["part"], x["section"])
         if x["is_heading"] or place != last:
             out.append(dict(part=x["part"], heading=x["sentence"] if x["is_heading"]
-                            else x["section"] or "", sentences=[]))
+                            else x["section"] or "", run_in=bool(x.get("run_in")), sentences=[]))
             last = place
         if not x["is_heading"]:
             n += 1
@@ -283,7 +283,7 @@ def markdown(paper, marked=False):
            + ("" if paper["methods_found"] else " **No Methods part was found in this paper.**")
            + (f" Note on the reading: {notes}." if notes else "")]
     for s in paper["sections"]:
-        out += ["", f"## {s['heading'] or '(no heading)'} ({s['part']})"]
+        out += ["", f"{'###' if s['run_in'] else '##'} {s['heading'] or '(no heading)'} ({s['part']})"]
         if s["sentences"]:
             out += [""] + [f"[{x['id']}] {_words(marked and x.get('marked') or x['text'])}"
                            for x in s["sentences"]]

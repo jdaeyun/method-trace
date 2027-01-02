@@ -411,19 +411,27 @@ def outline_heading(line, page, outline):
 HEADING_LENGTH = 60  # characters: a longer line is not a part heading
 
 
-def heading_style(flat, styles):
-    """Whether fonts can be used for headings: at least two lines named
-    like a part of the body ("Methods", "2 | RESULTS") are set in a style
-    other than the running text (another font or size). Only then is a
+STYLED_HEADINGS = 2     # so many known headings in a style of their own show that the paper's headings have one
+
+
+def heading_style(flat, styles, outline=None):
+    """Whether fonts can be used for headings: STYLED_HEADINGS lines that
+    are headings for another reason than their font are set in a style
+    other than the running text (another font or size). These are lines named
+    like a part of the body ("Methods", "2 | RESULTS"); or, for a paper whose
+    sections have other names, titles of the PDF's outline (outline_titles), or
+    the top-level headings of its numbering (numbered_chain). Only then is a
     line in the running-text style never taken as a heading."""
-    count = 0
-    for (_, line), st in zip(flat, styles):
+    def enough(known):
+        return sum(bool(styles[k]["styled"]) for k in known) >= STYLED_HEADINGS
+
+    def part_name(line):
         m = NUMBERED.match(line)
-        title = m.group("title") if m else line
-        if (len(line) <= HEADING_LENGTH and st["styled"]
-                and common_part(title) in BODY_PARTS):
-            count += 1
-    return count >= 2
+        return len(line) <= HEADING_LENGTH and common_part(m.group("title") if m else line) in BODY_PARTS
+    return (enough(k for k, (_, line) in enumerate(flat) if part_name(line))
+            or bool(outline) and enough(k for k, (page, line) in enumerate(flat) if outline_heading(line, page, outline))
+            or enough(k for k in numbered_chain(flat, styles, False, len(flat))
+                      if len(chain_candidate(flat[k][1])[0]) == 1))
 
 
 def drop_colons(flat, styles):

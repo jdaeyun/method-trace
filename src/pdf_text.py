@@ -114,11 +114,11 @@ def _extract_sentences(path, tables, table_text, pdf_reading, errors, boxes=None
     outline = outline_titles(path)
     vocab = Vocabulary(pages)
     flat, flat_styles = flat_lines(pages, repeated, styles, vocab)
-    styled = heading_style(flat, flat_styles)
+    styled = heading_style(flat, flat_styles, outline)
     if styled:
         flat, flat_styles = join_heading_lines(flat, flat_styles)
     flat = drop_colons(flat, flat_styles)
-    styled = heading_style(flat, flat_styles)
+    styled = heading_style(flat, flat_styles, outline)
     looks = heading_looks(flat, flat_styles)
     flat, flat_styles = join_wrapped_headings(*join_heading_blocks(flat, flat_styles), looks)
     flat, flat_styles = notes_to_title_page(flat, mark_first_heading(flat, flat_styles))

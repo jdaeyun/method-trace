@@ -60,10 +60,18 @@ decisions behind these rules are in [scope.md](scope.md).
   that names itself, an empty list, a member that is not text (YAML reads a bare `NO` as false), `{{ name }}` with spaces, and a piece
   with several alternatives that is not in brackets, or any piece with `*`, `+`, `?` or `{` after it.
   A comment in `config/profiles/transparency.yaml` that begins with a quoted example, or has one after a colon, is checked:
-  `tests/test_transparency_profile.py` tries the examples on the pattern below it (those after "(not" must not match).
+  `methodtrace check`, and `tests/test_transparency_profile.py`, try the examples on the pattern below it (those after "(not" must not match).
 - `src/explain.py` (`phrase --profile NAME --try SENTENCE`): what a profile makes of one sentence. Whether there
   is a hit is what `matcher.search` says; the reasons for none are asked with the matcher's own functions (`in_parts`,
   `in_scope`, `excluded`, `near_ok`, `negation_word`, and `keep_parts` for each dimension), so there is no second set of rules.
+- `src/check_rules.py` (`methodtrace check PROFILE`): tries the examples a person wrote. Those of an item (`examples` in the items file:
+  `counted`, `not_counted`; read by judge.examples_of) are split into sentences and go through `search`, `keep_parts` and `found_rows`, or
+  `extract_values` and `paper_line` for a number, as in a run; so there is no second set of rules. The part comes from `part`, or from `section` by
+  section_names.common_part; without either the example is tried in every part the profile reads (for a number: of its `order`), and counts if it counts in
+  one. Those in comments (`in_comment`: a comment that begins with a quote, or has one after a colon) are tried on the one pattern below
+  (`pattern_at`, with the paths of rulebook.profile_notes). Exit status 1 if one does not come out as wanted. `batch` and `run` do not look at examples;
+  the rule book shows them. `docs/rules_with_ai.md` has instructions to give to an AI; `tests/test_check_rules.py` takes the two files out of that page
+  and tries them.
 - `src/citations.py`: citations found through the reference list; see
   Citations below. It uses only public matcher functions: `excluded`
   (unless / unless_list), `near_ok`, `match_fields` (clause,

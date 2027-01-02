@@ -73,7 +73,7 @@ The README is short: what the tool does, a quick start and a table that
 names a page of `docs/` for each task. How to use it is on those pages:
 `batch.md` (run, batch, output files, supplements, viewer), `tables.md`
 (tables.csv, values.csv), `rates.md` (map, workbook, compare),
-`profiles.md`, `pdf_reading.md`, `parsed_papers.md`, `corpus.md`,
+`profiles.md`, `rules_with_ai.md`, `pdf_reading.md`, `parsed_papers.md`, `corpus.md`,
 `evaluation.md`. Add new options there, not in the README.
 
 `docs/statistics.md` gives the formulas of the rates, corrections,

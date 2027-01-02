@@ -36,6 +36,8 @@ The definition asks for the I² of the main meta-analysis. The tool cannot know 
 abstract, then of the results, then of the tables. That is often the same number, and sometimes not, as in i2_e. So write
 the definition first, without thinking of the tool, and then find out how often the rule is right.
 
+The examples in `items_i2.yaml` are sentences that must count, and sentences that must not. `methodtrace check i2.yaml` tries them on the rules.
+
 `results/values.csv` has every I² with its sentence, and in `used` which one was taken.
 
 ## Before you use a profile of your own

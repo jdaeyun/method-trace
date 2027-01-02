@@ -31,7 +31,7 @@ if __package__:                 # installed (pipx / pip): methodtrace.rulebook
     from .profile_options import PROFILE_PATTERNS, SCOPE_PATTERNS, use_vocabularies
     from .shared_patterns import NAME, SHARED, top_level
     from .matcher import load_profile
-    from .judge import NUMBER
+    from .judge import NUMBER, examples_of
     from .paper_values import DEFAULT_ORDER, numbers_too
     from .paths import DEFAULT_PROFILE
     from .run import choose_items, resolve_profile
@@ -42,7 +42,7 @@ else:                           # run as a script: python src/rulebook.py
     from profile_options import PROFILE_PATTERNS, SCOPE_PATTERNS, use_vocabularies  # noqa: E402
     from shared_patterns import NAME, SHARED, top_level  # noqa: E402
     from matcher import load_profile  # noqa: E402
-    from judge import NUMBER  # noqa: E402
+    from judge import NUMBER, examples_of  # noqa: E402
     from paper_values import DEFAULT_ORDER, numbers_too  # noqa: E402
     from paths import DEFAULT_PROFILE  # noqa: E402
     from run import choose_items, resolve_profile  # noqa: E402
@@ -312,6 +312,21 @@ def stage_lines(profile, notes, name):
     return [f"No stage named {code(name)} in the profile."]
 
 
+def example_lines(item):
+    """The examples of an item (`examples` in the items file), if it has any."""
+    out = []
+    for wanted, title in ((True, "Counts, for example"), (False, "Does not count, for example")):
+        lines = []
+        for counted, example in examples_of(item):
+            if counted == wanted:
+                about = [f"section \"{example['section']}\""] if example.get("section") else []
+                about += [f"part {example['part']}"] if example.get("part") else []
+                about += [f"the number is {example['value']:g}"] if "value" in example else []
+                lines.append(f"- {code(example['text'])}" + (f" ({', '.join(about)})" if about else ""))
+        out += [f"**{title}:**", ""] + lines + [""] if lines else []
+    return out
+
+
 def item_lines(item, profile, notes):
     out = [f"### {item['label']}", "",
            f"Id {code(item['id'])}; status {item.get('status', '')}"
@@ -320,6 +335,7 @@ def item_lines(item, profile, notes):
     for key, title in (("reported_if", "Reported if"), ("not_if", "Not if")):
         if item.get(key):
             out += [f"**{title}:** {item[key]}", ""]
+    out += example_lines(item)
     match = item.get("match")
     if item.get("eligibility") and not match:
         return out + ["The tool does not look for this: a person decides which papers are eligible.", ""]

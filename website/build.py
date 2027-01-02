@@ -42,7 +42,7 @@ SITE = "https://jdaeyun.github.io/method-trace/"
 # people who change the code, and stays on GitHub
 PAGES = [
     ("", [("README.md", "MethodTrace")]),
-    ("Use", [("docs/batch.md", "Read papers and find items"), ("docs/tables.md", "Tables and values"),
+    ("Use", [("docs/worked_example.md", "A worked example"), ("docs/batch.md", "Read papers and find items"), ("docs/tables.md", "Tables and values"),
              ("docs/rates.md", "Rates over many papers"), ("docs/judging.md", "For people who judge papers"),
              ("docs/profiles.md", "Profiles"),
              ("docs/pdf_reading.md", "How PDFs are read"), ("docs/parsed_papers.md", "Texts for other programs"),

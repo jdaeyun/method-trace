@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up paper written for the MethodTrace example (not a real study). -->
+<article>
+  <front><article-meta>
+    <title-group><article-title>Caring for a parent at home: a made-up meta-ethnography</article-title></title-group>
+  </article-meta></front>
+  <body>
+    <sec sec-type="intro"><title>Introduction</title>
+      <p>Family carers provide most care at home.</p>
+    </sec>
+    <sec sec-type="methods"><title>Methods</title>
+      <p>The synthesis followed the seven phases of meta-ethnography (<xref ref-type="bibr" rid="nh">Noblit and Hare, 1988</xref>), with reciprocal translation of the studies' second-order constructs. Two reviewers checked the translations, and differences were discussed until agreement was reached.</p>
+      <p>Reflexivity: the team discussed how their own clinical backgrounds might shape the interpretation.</p>
+    </sec>
+    <sec sec-type="results"><title>Results</title>
+      <p>Seven studies were included.</p>
+    </sec>
+  </body>
+  <back><ref-list>
+    <ref id="nh"><mixed-citation>Noblit GW, Hare RD. Meta-ethnography: synthesizing qualitative studies. Newbury Park: Sage; 1988.</mixed-citation></ref>
+  </ref-list></back>
+</article>

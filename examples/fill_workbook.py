@@ -1,55 +1,39 @@
-"""Fill a reference-standard workbook with the made-up values of
-examples/reference.yaml, as if a person had read the example papers.
+"""Fill a workbook of the worked example with the truth about the made-up
+papers, as a person would who had read each of them without a mistake.
 
-    python examples/fill_workbook.py WORKBOOK.xlsx [REFERENCE.yaml]
+    python fill_workbook.py WORKBOOK.xlsx truth.csv
 
-The workbook must have been made by `methodtrace workbook` (or
-annotation/make_workbook.py) for the papers named in the YAML file.
-Items not listed for a paper are set to "no". Only for the example: with
-real papers, a person fills in the workbook.
+Only for the example: with real papers, a person fills in the workbook.
+Needs openpyxl (the `annotation` extra).
 """
-import argparse
-from pathlib import Path
+import csv
+import sys
 
-import yaml
 from openpyxl import load_workbook
 
-HERE = Path(__file__).resolve().parent
 
-
-def fill(workbook, reference):
-    values = yaml.safe_load(Path(reference).read_text(encoding="utf-8"))
+def fill(workbook, truth):
+    """Write yes or no in every row of the workbook; the number of papers."""
+    with open(truth, encoding="utf-8-sig", newline="") as f:
+        values = {row["paper_id"]: row for row in csv.DictReader(f)}
     wb = load_workbook(workbook)
     ws = wb["Records"]
     col = {c.value: c.column for c in ws[1]}
-    seen = set()
+    papers = set()
     for r in range(2, ws.max_row + 1):
         paper = ws.cell(row=r, column=col["paper_id"]).value
         item = ws.cell(row=r, column=col["item_id"]).value
-        if paper not in values:
+        if not paper:
             continue
-        seen.add(paper)
-        value = (values[paper] or {}).get(item, "no")
-        if value in ("stated", "context"):
-            ws.cell(row=r, column=col["reported"], value="yes")
-            ws.cell(row=r, column=col["use_basis"], value=value)
-        else:
-            ws.cell(row=r, column=col["reported"], value="yes" if value in (True, "yes") else "no")
-    missing = sorted(set(values) - seen)
-    if missing:
-        raise SystemExit(f"Not in the workbook: {', '.join(missing)}")
+        if paper not in values or item not in values[paper]:
+            raise SystemExit(f"Not in {truth}: {paper}, {item}")
+        ws.cell(row=r, column=col["reported"], value="yes" if values[paper][item] == "1" else "no")
+        papers.add(paper)
     wb.save(workbook)
-    return len(seen)
-
-
-def main(argv=None):
-    ap = argparse.ArgumentParser(description="Fill the example workbook with made-up values.")
-    ap.add_argument("workbook")
-    ap.add_argument("reference", nargs="?", default=HERE / "reference.yaml")
-    args = ap.parse_args(argv)
-    n = fill(args.workbook, args.reference)
-    print(f"Filled {n} papers in {args.workbook}.")
+    return len(papers)
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) != 3:
+        raise SystemExit(__doc__)
+    print(f"Filled {fill(*sys.argv[1:])} papers in {sys.argv[1]}.")

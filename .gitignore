@@ -16,6 +16,8 @@ corpus_data/
 # made-up example papers (written for the example, not real studies)
 !examples/papers/
 !examples/papers/*.xml
+!tests/ts_example/papers/
+!tests/ts_example/papers/*.xml
 *.nxml
 CLAUDE.local.md
 docs/notes/

@@ -150,9 +150,11 @@ another program:
     methodtrace parse papers/ --out parsed/ --parts methods,tables --format md
 
 `methodtrace --help` lists all commands, `methodtrace COMMAND --help` the
-options of one. To try the whole flow first, [examples/](https://github.com/jdaeyun/method-trace/blob/main/examples/README.md)
-has four made-up papers (written for the example, not real studies) and made-up
-reference values.
+options of one.
+
+To see it all at work first, follow [a worked example](https://github.com/jdaeyun/method-trace/blob/main/docs/worked_example.md):
+a small study from the question to the corrected rate, on made-up papers of which the truth is known. For a first
+look, [examples/](https://github.com/jdaeyun/method-trace/blob/main/examples/README.md) has four short ones.
 
 ## Profiles
 
@@ -170,6 +172,7 @@ bundled ones; your own is a YAML file.
 
 | To ... | Read |
 |---|---|
+| follow a small study from the question to the rate | [docs/worked_example.md](https://github.com/jdaeyun/method-trace/blob/main/docs/worked_example.md) |
 | run the rules on papers, understand the output files, read the evidence in a browser | [docs/batch.md](https://github.com/jdaeyun/method-trace/blob/main/docs/batch.md) |
 | get numbers out of tables and text | [docs/tables.md](https://github.com/jdaeyun/method-trace/blob/main/docs/tables.md) |
 | judge a sample, and get rates, differences and co-occurrence | [docs/rates.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rates.md) |

@@ -1,5 +1,6 @@
-"""Run the steps of examples/README.md on the made-up example papers and
-check the results: batch, workbook, fill_workbook.py, compare, map."""
+"""Run batch, workbook, compare, map and export one after the other on four
+made-up papers for the thematic synthesis profile (tests/ts_example/), and check
+the results. The examples for users: test_worked_example.py."""
 import csv
 import os
 import subprocess
@@ -8,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EX = ROOT / "examples"
+EX = ROOT / "tests" / "ts_example"
 PAPERS = ["example_a", "example_b", "example_c", "example_d"]
 checks = []
 

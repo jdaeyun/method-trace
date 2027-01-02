@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up paper written for the MethodTrace example (not a real study). -->
+<article>
+  <front><article-meta>
+    <title-group><article-title>Moving into residential care: a made-up review</article-title></title-group>
+  </article-meta></front>
+  <body>
+    <sec><title>Introduction</title>
+      <p>Moving into residential care is a large change in later life.</p>
+    </sec>
+    <sec><title>Our way of working</title>
+      <p>Line-by-line coding of the included studies was done in ATLAS.ti, and the codes were grouped into descriptive themes.</p>
+    </sec>
+    <sec><title>Results</title>
+      <p>Eleven studies were included.</p>
+    </sec>
+  </body>
+</article>

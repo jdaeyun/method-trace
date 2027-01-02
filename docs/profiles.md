@@ -28,10 +28,11 @@ always shows the rules in use.
 ## Your own profile
 
 You need two YAML files: the profile, with the words to look for, and an items file, with the definition
-a person uses for each item and the hits that count for it.
+a person uses for each item and the hits that count for it. [examples/i2/](../examples/i2/README.md) is a small profile to begin
+with: one yes / no item and one number (the I² of meta-analyses), with five made-up papers. It is an example, and was never evaluated.
 
-1. Copy [transparency.yaml](../config/profiles/transparency.yaml) and
-   [items_transparency.yaml](../annotation/items_transparency.yaml) into one folder, under other names.
+1. Copy the two YAML files of the example, or [transparency.yaml](../config/profiles/transparency.yaml) and
+   [items_transparency.yaml](../annotation/items_transparency.yaml), into one folder, under other names.
 2. Write the name of the items file in the profile (`items: my_items.yaml`). It is looked for beside the profile
    first, then among the bundled ones.
 3. Write the definitions first, then the words ([as phrases](#writing-rules-as-phrases), if you can).

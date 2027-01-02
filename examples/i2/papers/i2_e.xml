@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up paper written for the MethodTrace example (not a real study). -->
+<article article-type="research-article" xml:lang="en">
+  <front><article-meta>
+    <title-group><article-title>Stairs and breath: a made-up meta-analysis</article-title></title-group>
+    <abstract><p>Twelve studies were pooled. In the four studies of people over 80 the I<sup>2</sup> was 12%, and over all twelve studies it was 71%.</p></abstract>
+  </article-meta></front>
+  <body>
+    <sec sec-type="methods"><title>Methods</title>
+      <p>The studies were combined in a random effects model.</p>
+    </sec>
+    <sec sec-type="results"><title>Results</title>
+      <p>Over all twelve studies, people who took the stairs could hold their breath 2 seconds longer (I<sup>2</sup> = 71%).</p>
+    </sec>
+    <sec sec-type="discussion"><title>Discussion</title>
+      <p>Lifts were not studied.</p>
+    </sec>
+  </body>
+</article>

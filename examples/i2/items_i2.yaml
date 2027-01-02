@@ -1,0 +1,15 @@
+# The definitions for the example profile i2.yaml: what a person looks for.
+version: "1"
+items:
+- id: random_effects
+  label: Random-effects model used
+  reported_if: The paper says that its studies were combined with a random-effects model.
+  not_if: Another model was used, or the studies were not combined.
+  match: {dimension: model, item: Random-effects model}
+  status: active
+- id: I2                        # the name of the number in the profile
+  kind: number
+  label: I2 of the main meta-analysis
+  reported_if: The paper gives the I2 of its first outcome over all studies. Write it in percent.
+  not_if: The paper gives only a cut-off ("an I2 above 50% was called high"), or only the I2 of some of the studies.
+  status: active

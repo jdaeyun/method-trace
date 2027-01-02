@@ -1,0 +1,32 @@
+# An EXAMPLE of a profile of your own: the I2 of meta-analyses, and whether a
+# random-effects model was used. It shows how a profile is written. It was never
+# evaluated: do not use it for a study without doing so first.
+profile_name: "I2 of meta-analyses (example)"
+version: "1"
+items: items_i2.yaml            # in the same folder
+
+# for the yes / no items: the parts of the paper that count
+include_parts: [abstract, methods, results]
+
+scope_rules:
+  lookback_sentences: 0
+  lookahead_sentences: 0
+  negation_window: 5            # words between "no" and the phrase
+
+negation_pattern: '\b(no|not|never|without)\b'
+
+dimensions:
+  model:
+    - name: Random-effects model
+      phrases: [random effects model*]     # also "random-effects models"
+
+# numbers: every I2 goes to values.csv, and one for each paper to paper_values.csv
+values:
+  - name: I2
+    phrases: [I2, I², I-squared]
+    window: 6
+    per_paper:
+      take: first
+      order: [abstract, results, tables_figures]    # not the methods: their numbers are cut-offs
+      within: [0, 100]
+      shares_as_percent: true                       # 0.45 is 45

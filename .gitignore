@@ -16,6 +16,7 @@ corpus_data/
 # made-up example papers (written for the example, not real studies)
 !examples/papers/
 !examples/papers/*.xml
+!examples/i2/papers/*.xml
 !tests/ts_example/papers/
 !tests/ts_example/papers/*.xml
 *.nxml

@@ -17,7 +17,7 @@ A reason says one of these, and what it rests on:
   formula, a definition).
 - **same meaning**: renamed, moved into a helper, stricter.
 
-## Unreleased
+## 0.10.0
 
 - `test_map.py: ppi_cluster: lam and variance by the paper's equations`: behaviour: for the weight, the error of a judged paper is taken from the
   rate of the judged papers, 0.5 here, not from the rate at lam = 1, 0.55 (docs/statistics.md, Cluster-Robust PPI++, "Rate for the weight"). The

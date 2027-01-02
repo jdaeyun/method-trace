@@ -187,7 +187,7 @@ fuller one. The reason has not been looked into. So the second form is a little 
   in the measures with_uncaptioned.
 - pdf-parse-bench: revision d63f48a6. One of 237 tables is left out, because no page could be made of it.
 - MethodTrace: development versions of 0.9.2 (commit d524b89 for the 100 papers, 2902ec1 for the single tables);
-  release 0.9.2 reads papers with the code of d524b89. GROBID 0.9.1,
+  release 0.9.2 reads papers with the code of d524b89. 0.10.0 reads some papers differently and was not run on these. GROBID 0.9.1,
   Docling 2.159.2 and PyMuPDF4LLM 2.3, with the same settings as in [Other PDF tools](pdf_tools.md#data-and-method): no OCR, no GPU. All tools read all
   files without an error.
 - 95% intervals: the papers (or PDFs) drawn again, 2,000 times for GroundTeX and 1,000 times for pdf-parse-bench, the same ones for all tools.

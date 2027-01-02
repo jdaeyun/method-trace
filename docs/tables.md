@@ -49,7 +49,7 @@ compare tables with their pages, use the [viewer](batch.md#compare-the-tables-wi
 How well PDF tables are rebuilt was compared with the XML of the same
 papers, on 2000 research articles that no rule was written with
 ([pdf_vs_xml.md](pdf_vs_xml.md)): 99% of the tables were found; of the XML body
-cells in them, 97% have a PDF cell with the same text and 85.6% also have
+cells in them, 97% have a PDF cell with the same text and 85.9% also have
 the same column heading and row label. A few papers lose signs (minus,
 less than) in their table cells; check values taken from a
 PDF against the PDF. Tables whose text is a picture are not read.

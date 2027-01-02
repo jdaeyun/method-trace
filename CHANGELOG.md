@@ -5,8 +5,31 @@ follow [Semantic Versioning](https://semver.org/): while the version
 starts with 0, rules and output columns may still change between
 versions.
 
-## Unreleased
+## 0.10.0 - 2027-01-02
 
+A release for the reading of PDFs and tables, and for rates with `--cluster`, `--eligible` and `--numbers`. What to change in your own work:
+
+- **If you use tables, parts or sections of PDFs**, read the papers again, and do not mix output of this release with output of 0.9.2.
+  Abstracts, running headers, headings and tables over several pages are read differently.
+- **If you made rates with `map --cluster`**, run `map` again: they change a little in random samples. They can change much when the
+  tool found far more in the papers that were not judged.
+- **If you made rates or means with `map --eligible` or `map --numbers`**, run `map` again too. For very rare and nearly universal items, and for numbers
+  that lie close together, earlier results could be wrong.
+- **If a script runs `compare` on final answers**: it now stops when some are not settled and a file is to be made from them. Settle them, or
+  add `--allow-unsettled` to go on without them, as before.
+- **If a script runs `map --eligible` with a reference without any item**: it is refused now.
+- New: `phrase --profile NAME --try SENTENCE`, `parse --out PAPERS.jsonl`, `map --cluster` together with `--eligible` and `--numbers`, and a warning
+  when the judged papers look drawn by a `--by` column and `--strata` is missing.
+- The rules of the bundled profiles are the same. An item can still come out differently where the text of a PDF is read differently.
+
+How this release reads PDFs, against the XML of the same papers and against earlier releases, is in
+[docs/pdf_vs_xml.md](docs/pdf_vs_xml.md), and next to other tools in [docs/pdf_tools.md](docs/pdf_tools.md). Accuracy of the judgements on
+new papers has not been measured yet.
+
+All changes:
+
+- Docs: [docs/pdf_vs_xml.md](docs/pdf_vs_xml.md) and [docs/pdf_tools.md](docs/pdf_tools.md) have the results of this release, measured
+  on the same papers as before (January 2027).
 - Docs: [docs/statistics.md](docs/statistics.md) gives the reasons for choices that it had only stated (January 2027): why the estimate of
   PPI++ is not moved, why the term for pairs of items does not follow the estimated rates, how the term for clusters belongs
   together with the warning for rare values, and why some simulated settings are not counted. New there: the bootstrap, tried and left
@@ -32,10 +55,13 @@ versions.
   - Corrected: "Table 1a" and "Table 1b", "Table 1" and "eTable 1", "Table 1.1" and "Table 1.2", and two tables with the same number and
     different titles were taken for parts of one table, so the second one could get the headings of the first.
   - Corrected: a column with few texts after a column with few texts was lost, and its texts went to the next column.
-  - Corrected: a caption that a page has at two places ("Table 1 (Continued)" in both columns) gave one table, not two.
+  - Corrected: a caption that a page has at two places ("Table 1 (Continued)" in both columns) gave one table, not two. A copy of a
+    table, as in PDFs that hold the page of the manuscript unseen under the printed one, still counts once.
   - Corrected: in tagged PDFs, a short heading over two columns could stand over one, an empty heading cell could push the next
     heading one column to the right, a cell over an empty row was one row too high, and a tagged cell could claim rows that the table does
     not have. The cells come in the order of their places, so the viewer does not show one such table as two.
+  - Corrected: text in small print between two rules, such as the funding and the interests of the authors on the last page,
+    could be taken for a table without a caption. Its items were then not found.
   - Smaller ones: a raised letter kept when its cell is cut in two, a row of headings under a bare "Table 2" that became the title, and
     the letter of a note under a table of two lines.
 - Reading of PDFs (January 2027):

@@ -2233,7 +2233,7 @@ check("a note of the table above, after the caption in the file, goes to that ta
 _got, _ = table_page(caption="Table 1. Readers of the towns", rest=[("text", 214, 704, 10, "(mean).")])
 check("the end of a line of the caption, set as a line of its own, belongs to it",
       _got[0]["caption"] == "Table 1. Readers of the towns (mean)." and firsts(_got[0]) == ["Town", *_towns], _got)
-from pdf_tables import lines_by_place  # noqa: E402
+from pdf_tables import is_copy, lines_by_place, words_in_any_order  # noqa: E402
 
 
 def by_place(*extra, body=10.0):
@@ -5040,6 +5040,25 @@ _got = [_ruled(_next, _over, size=10.0), _ruled(over=_over)]
 check("... nor over a table in letters as large as the text, or one that says nothing of the kind", _got == [[_towns5], [_towns5]], _got)
 
 
+def _tables_between(*rows, gaps=()):
+    """How many tables two rules with these rows between them make: small print, the pieces of a row from x = 50, 90 and 350
+    on; a wide gap before the words gaps of a piece."""
+    lines = [text_line(text, x, 694 - 12 * k, 8, gaps) for k, row in enumerate(rows) for text, x in zip(row, (50, 90, 350)) if text]
+    bottom = 694 - 12 * len(rows) + 6
+    return len(ruled_tables(None, lines, 10.0, set(), _no,
+                            page_rules=[(50, 706, 400, 706.5), (50, bottom, 400, bottom + 0.5)]))
+
+
+_oaks = [("Town", "", "Oaks"), ("Ayton", "", "12"), ("Beford", "", "14"), ("Cewick", "", "16"), ("Deham", "", "18")]
+_long = "The halls of the town are paid for by all who live there or come to see the old oaks"
+_got = [_tables_between(*_oaks, *[(_long,)] * n) for n in (0, 6, 20)]     # 0, 6 of 16 and 20 of 30 lines
+check("small print between rules is text when most lines run from side to side", _got == [1, 1, 0], _got)
+_got = [_tables_between(*_oaks, *[row] * 20) for row in ((_long[:40],), ("", _long[:70]), ("Ayton " + "12 14 16 18 20 22 24 26 28 30 " * 3,))]
+check("... not when they are short, stand in the second column or are numbers", _got == [1, 1, 1], _got)
+_got = _tables_between(*_oaks, *[(_long[:70],)] * 20, gaps=(8,))
+check("... nor when they are in two pieces", _got == 1, _got)
+
+
 def _numbered(*rows):
     """The cells of the tables on a page with two rules, where the numbers 5 and 7 stand on page after page."""
     lines = [text_line("Journal of Trees", 50, 760, 8)] + [text_line("The trees are old.", 50, 748 - 10 * k, 8) for k in range(2)]
@@ -5628,6 +5647,28 @@ _same_name = "Table 1. Readers of the towns"
 _got = [len(table_page(*[("text", 72, y, 10, _same_name)] + [("text", x, y - 16 - 12 * k, 8, t) for k in range(rows) for x, t in ((72, f"Hall {k}"), (172, f"{k}5"), (272, f"{k}6"))],
                        caption=_same_name)[0]) for y, rows in ((790, 4), (700.5, 0))]
 check("a caption that stands at two places of a page has two tables, one printed over itself has one", _got == [2, 1], _got)
+
+# the page of the manuscript under the printed one: the same rows, a little higher, lower or wider
+def _copied(shift_x, shift_y, rows):
+    above = [("text", 72 + shift_x, 700 + shift_y, 10, _same_name)]
+    above += [("text", x + shift_x, 680 + shift_y - 13 * k, 8, t) for k, row in enumerate(rows) for x, t in zip((72, 172, 272), row)]
+    return [len(fl["cells"]) for fl in table_page(*above, caption=_same_name)[0]]
+
+
+_its_rows = [("Town", "Readers", "Books")] + [(name, f"{k}1", f"{k}2") for k, name in enumerate(_towns, 1)]
+_other_rows = [("Town", "Readers", "Books")] + [(f"Village {k}", f"{k}5", f"{k}6") for k in range(1, 6)]
+_got = [_copied(5, 14, _its_rows), _copied(-6, -30, _its_rows)]
+check("a caption with the same rows a little higher or lower is a copy of the table: its rows are there once", _got == [[18], [18]], _got)
+_got = len(_copied(0, 110, _other_rows))
+check("... with other rows under the same column headings it is another part", _got == 2, _got)
+_got = len(_copied(0, 60, _other_rows[:2]))
+check("... also when it is short: the rows after the next caption are not its own", _got == 2, _got)
+_got = len(_copied(280, 0, _its_rows))
+check("... and beside the table it is no copy, whatever its rows", _got == 2, _got)
+_got = [is_copy(words_in_any_order([text_line("Oak 3 elm 4", 50, 700, 8)]), words_in_any_order([text_line(t, 50, 600, 8)]))
+        for t in ("elm 4 OAK 3", "Oak 3 elm 5 ash", "Oak 3 ash 5")]
+_got.append(is_copy(words_in_any_order([]), words_in_any_order([])))
+check("is_copy: more than half of the words, in any order", _got == [True, True, False, False], _got)
 
 # a value that stands beside its column makes no column of no width
 _far = [[dict(left=0, right=30 + k, text=f"Town {k}"), dict(left=104, right=114, text=f"{k}.5")] for k in range(6)]

@@ -24,8 +24,8 @@ often each item's 1 / 0 agrees with a person who read the paper.
   the measured Se and Sp (Rogan-Gladen). Details: [rates.md](rates.md).
 - **Tuning and evaluation papers are kept apart.** The transparency
   rules were developed on a sample of 1000 open access papers of 2023
-  (labels made for another tool, rtransparency, whose definitions differ
-  from ours in places), so the numbers on those papers are optimistic. The evaluation is on a
+  (labels made for another tool, rtransparency, with definitions of the same
+  meaning as ours), so the numbers on those papers are optimistic. The evaluation is on a
   blind sample of 2025 papers, being labelled now: the tool is not run on
   them before the labels are complete. The results will be published with
   that evaluation; until then no accuracy is claimed. The thematic synthesis rules were written

@@ -32,6 +32,10 @@ versions.
 - New command `methodtrace check my_profile.yaml` (January 2027): tries examples on the rules, for people who do not read regular expressions. An item of an
   items file can have `examples`, sentences that must count and sentences that must not, and the quoted examples in the comments of a profile are
   tried on the pattern below them. The rule book shows the examples of the items.
+- The items of the transparency profile have examples (January 2027), made-up sentences that count and that do not. They stand in the
+  [rule book](docs/rulebook_transparency.md), and `methodtrace check transparency` tries them on the rules.
+- pypdf is held below version 8 (January 2027): an error inside it leaves signs out without a message, so a new major version is tried first.
+  `requirements-lock.txt` has the versions of the published measurements of 0.10.0 again.
 - `methodtrace compare judged.xlsx results/hits/` takes the folder in place of its files (January 2027). `results/hits/*.csv` works as before, where the
   shell expands it; on Windows a long list of files is too long a command.
 - `batch_run.json` has the versions of the profile and the items file too (January 2027).

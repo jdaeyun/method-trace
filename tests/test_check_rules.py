@@ -319,5 +319,13 @@ check("the examples of examples/i2 come out as wanted", wrong == 0 and "I2: 4 of
 code, said = run("check", "transparency")
 check("a bundled profile by its name", code == 0 and said.startswith("transparency.yaml with items_transparency.yaml"), (code, said))
 
+# the bundled profile: every item has examples of both kinds, and all come out as wanted
+import yaml as _yaml  # noqa: E402
+bundled = _yaml.safe_load((ROOT / "annotation" / "items_transparency.yaml").read_text(encoding="utf-8"))["items"]
+few = [i["id"] for i in bundled if min(len(i.get("examples", {}).get(k, [])) for k in ("counted", "not_counted")) < 3]
+check("each item of the transparency profile has three examples or more of each kind", len(bundled) == 6 and not few, few)
+lines, wrong = check_rules(ROOT / "config" / "profiles" / "transparency.yaml")
+check("the examples of the transparency profile come out as wanted", wrong == 0 and "without examples" not in "\n".join(lines), lines)
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

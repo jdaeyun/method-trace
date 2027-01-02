@@ -150,5 +150,32 @@ checks.append(bool(ok))
 print(("ok  " if ok else "NG  ") + "links to a heading lead to a heading of that page"
       + ("" if ok else "\n    " + "\n    ".join(missing or ["no link found"])))
 
+# the versions of the packages: the same limits for pip install methodtrace and for the repository, and the exact ones within them
+import re as _re  # noqa: E402
+
+
+def check(name, ok, got=""):
+    checks.append(bool(ok))
+    print(("ok  " if ok else "NG  ") + name + ("" if ok else f"\n    {got}"))
+
+
+def limits(text):
+    return {name.lower(): (low, high) for name, low, high in _re.findall(r"^[ \"]*([A-Za-z]\w*)>=([\d.]+)(?:,<([\d.]+))?", text, _re.M)}
+
+
+def number(version):
+    return tuple(int(x) for x in version.split("."))
+
+
+wanted = limits((ROOT / "requirements.txt").read_text(encoding="utf-8"))
+project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+project = {**limits(project), **limits("\n".join(_re.findall(r'annotation = \["(.*)"\]', project)))}
+check("requirements.txt and pyproject.toml ask for the same versions", len(wanted) == 4 and wanted == project, (wanted, project))
+exact = {n.lower(): v for n, v in _re.findall(r"^(\w+)==([\d.]+)$", (ROOT / "requirements-lock.txt").read_text(encoding="utf-8"), _re.M)}
+check("the exact versions are within these limits", set(exact) == set(wanted) and all(
+    number(low) <= number(exact[n]) < number(high or "999") for n, (low, high) in wanted.items() if n in exact), exact)
+measured = dict(_re.findall(r"(pypdfium2|pypdf) ([\d.]+\d)", (ROOT / "docs" / "pdf_vs_xml.md").read_text(encoding="utf-8")))
+check("the exact versions are those of docs/pdf_vs_xml.md", len(measured) == 2 and all(exact[n] == v for n, v in measured.items()), (measured, exact))
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

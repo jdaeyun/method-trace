@@ -1,7 +1,8 @@
-# Exact versions used for the evaluations (round 1, round 2) and the
-# reference-standard comparisons, Python 3.13. Install these to repeat
-# the reported numbers: python -m pip install -r requirements-lock.txt
-PyYAML==6.0.3
+# The exact versions behind the numbers in docs/pdf_vs_xml.md and docs/pdf_tools.md
+# (MethodTrace 0.10.0, Python 3.13). To repeat them, install that release with
+# these: python -m pip install -r requirements-lock.txt
+# When the numbers are measured again with other versions, change them here too.
+PyYAML==6.0.5
 openpyxl==3.1.5
-pypdfium2==5.14.0
-pypdf==6.17.0
+pypdfium2==5.16.1
+pypdf==7.4.2

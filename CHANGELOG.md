@@ -23,9 +23,9 @@ versions.
 - New page [docs/worked_example.md](docs/worked_example.md) (January 2027): a small study from the question to the corrected rate, on 600 papers made up by
   `examples/make_papers.py`, of which the truth is known.
 - The four papers in `examples/` are now for the default profile. The ones for thematic synthesis are in `tests/ts_example/`.
+- New page [docs/r.md](docs/r.md) (January 2027): MethodTrace from R, with the sentences, table cells and items as data frames.
 - New example [examples/i2/](examples/i2/README.md) (January 2027): how to write a profile of your own, with the I² of made-up meta-analyses. It is not in the package
   and was never evaluated.
-- New page [docs/r.md](docs/r.md) (January 2027): MethodTrace from R, with the sentences, table cells and items as data frames.
 - Transparency profile, data shared (January 2027). These no longer count:
   - data that will not be public, in more wordings;
   - a request in other words ("through the corresponding author", "available to request");

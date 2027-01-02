@@ -1,18 +1,13 @@
 """The transparency profile (draft): made-up sentences, each with the
 (dimension, item) rows it should give, and the section it stands in.
 And the examples in the comments of the profile."""
-import functools
-import re
 import sys
 from pathlib import Path
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from check_rules import comment_examples  # noqa: E402
 from matcher import keep_parts, load_profile, search  # noqa: E402
-from rulebook import profile_notes  # noqa: E402
-from shared_patterns import SHARED, one_pattern  # noqa: E402
 
 PROFILE = ROOT / "config/profiles/transparency.yaml"
 profile = load_profile(PROFILE)
@@ -379,26 +374,14 @@ for sentence, section, part, want in CASES:
         print(f"NG {sentence} -> {sorted(got)} (want {sorted(want)})")
 
 # the quoted examples in the comments of the profile: the pattern below the comment finds them, and not those after "(not"
-text = PROFILE.read_text(encoding="utf-8")
-written, notes, tried = yaml.safe_load(text), profile_notes(text), 0
-for path, lines in notes.items():
-    value = functools.reduce(lambda v, key: v[key], path, written)
-    note = " ".join(lines)
-    start = 0 if note.startswith('"') else note.find(': "')
-    if start < 0 or not isinstance(value, str) and not (len(path) == 2 and path[0] == SHARED):
-        continue            # no example, or the comment of a whole entry
-    entry = written["dimensions"][path[1]][path[2]] if path[0] == "dimensions" else {}
-    pattern = re.compile(one_pattern(value, written[SHARED]), 0 if entry.get("case_sensitive") and path[3] == "pattern" else re.I)
-    finds, _, leaves = note[start:].partition("(not ")
-    for want, quoted in ((True, finds), (False, leaves)):
-        for example in re.findall(r'"([^"]+)"', quoted):
-            tried += 1
-            if bool(pattern.search(example)) != want:
-                failed += 1
-                print(f"NG example in the comment of {path}: {example!r} (want {want})")
-if tried < 50:      # the comments or their examples are not found
+tried = comment_examples(PROFILE.read_text(encoding="utf-8"))
+for place, example, want, found in tried:
+    if found != want:
+        failed += 1
+        print(f"NG example in the comment of {place}: {example!r} (want {want})")
+if len(tried) < 50:      # the comments or their examples are not found
     failed += 1
-    print(f"NG only {tried} examples in the comments of the profile")
-total = 1 + len(CASES) + len(PLACES) + len(LATER) + len(NO_PLACES) + 2 + tried
+    print(f"NG only {len(tried)} examples in the comments of the profile")
+total = 1 + len(CASES) + len(PLACES) + len(LATER) + len(NO_PLACES) + 2 + len(tried)
 print(f"{total - failed}/{total} passed")
 sys.exit(1 if failed else 0)

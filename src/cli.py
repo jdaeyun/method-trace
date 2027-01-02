@@ -10,6 +10,7 @@
     methodtrace rulebook [PROFILE] [--out RULEBOOK.md]
     methodtrace phrase PHRASE [PHRASE ...] [--try SENTENCE]   (phrases -> patterns)
     methodtrace phrase --profile PROFILE --try SENTENCE   (what a profile makes of a sentence, and why)
+    methodtrace check PROFILE [--items ITEMS.yaml]   (try the examples written beside the rules)
     methodtrace workbook OUT.xlsx PAPER [PAPER ...]   (reference standard)
     methodtrace workbook OUT.xlsx --from-batch RESULTS --sample N [--strata COLUMN]
     methodtrace upgrade-workbook OLD.xlsx NEW.xlsx [--drop]   (or OLD.csv NEW.csv)
@@ -23,7 +24,7 @@
 
 Each subcommand takes the same options as src/run.py, src/batch.py,
 src/parse.py, src/make_map.py, src/export_json.py, src/rulebook.py,
-src/phrases.py and the annotation/ scripts (see `methodtrace COMMAND
+src/phrases.py, src/check_rules.py and the annotation/ scripts (see `methodtrace COMMAND
 --help`). The workbook commands need openpyxl: install with
 `pipx install "methodtrace[annotation]"` or `pip install openpyxl`. PROFILE is a YAML
 file or the name of a bundled profile, e.g. transparency.
@@ -45,7 +46,7 @@ else:                                   # python src/cli.py
 
 # the module of each command: only the one that is used is imported
 COMMANDS = {"run": "run", "batch": "batch", "parse": "parse", "map": "make_map",
-            "export": "export_json", "rulebook": "rulebook", "phrase": "phrases"}
+            "export": "export_json", "rulebook": "rulebook", "phrase": "phrases", "check": "check_rules"}
 # annotation scripts (imported only when used; those for workbooks need openpyxl)
 ANNOTATION = {"annotate": ("annotate", lambda m, a: m.main(a)),
               "agree": ("agree", lambda m, a: m.main(a)),
@@ -112,7 +113,7 @@ def main(argv=None):
         return
     if argv[0] not in COMMANDS:
         sys.exit(f"Unknown command {argv[0]!r}. Use one of: run, batch, parse, map, export, rulebook, "
-                 "phrase, workbook, upgrade-workbook, annotate, agree, compare, profiles, items (methodtrace --help).")
+                 "phrase, check, workbook, upgrade-workbook, annotate, agree, compare, profiles, items (methodtrace --help).")
     with _program_name(f"methodtrace {argv[0]}", argv[1:]):
         command_module(COMMANDS[argv[0]]).main(argv[1:])
 

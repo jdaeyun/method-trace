@@ -174,6 +174,7 @@ For other items, write [your own profile](https://github.com/jdaeyun/method-trac
 | explain the judging to the people you ask | [docs/judging.md](https://github.com/jdaeyun/method-trace/blob/main/docs/judging.md) |
 | check the statistics behind the rates | [docs/statistics.md](https://github.com/jdaeyun/method-trace/blob/main/docs/statistics.md), [docs/ppi_coverage.md](https://github.com/jdaeyun/method-trace/blob/main/docs/ppi_coverage.md) (simulations) |
 | choose a profile, write your own rules | [docs/profiles.md](https://github.com/jdaeyun/method-trace/blob/main/docs/profiles.md) |
+| write rules without regular expressions, with the help of an AI | [docs/rules_with_ai.md](https://github.com/jdaeyun/method-trace/blob/main/docs/rules_with_ai.md) |
 | give the text to an LLM or another program, and correct its answers | [docs/parsed_papers.md](https://github.com/jdaeyun/method-trace/blob/main/docs/parsed_papers.md) |
 | use it from R | [docs/r.md](https://github.com/jdaeyun/method-trace/blob/main/docs/r.md) |
 | know how PDFs are read, and change it | [docs/pdf_reading.md](https://github.com/jdaeyun/method-trace/blob/main/docs/pdf_reading.md) |

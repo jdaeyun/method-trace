@@ -28,10 +28,15 @@ measured there apply to the judgements written here:
 
 LENIENT, STRICT, ALL = "lenient", "strict", "all"
 NUMBER = "number"       # kind of an item whose answer is a number
+# the examples of an item, and what one is made of
+COUNTED, NOT_COUNTED = "counted", "not_counted"
+EXAMPLE_FIELDS = ("text", "part", "section", "value")
 # The parts a sentence can be in (pdf_text / xml_text), for match.parts
 try:
+    from .errors import MethodTraceError
     from .profile_options import PART_NAMES  # noqa: F401
 except ImportError:
+    from errors import MethodTraceError
     from profile_options import PART_NAMES  # noqa: F401
 
 
@@ -126,6 +131,37 @@ def number_items(items):
         if item.get("match") or item.get("eligibility"):
             raise ValueError(f"item {item.get('id')}: a {NUMBER} item has no match and no eligibility")
         out.append(item)
+    return out
+
+
+def examples_of(item):
+    """[(whether it must count, example as a dict of EXAMPLE_FIELDS)] of the
+    `examples` of an item (check_rules.py says how they are written).
+    MethodTraceError if they are written in another way."""
+    at = f"item {item.get('id')}: examples"
+    given = item.get("examples") or {}
+    if not isinstance(given, dict) or set(given) - {COUNTED, NOT_COUNTED}:
+        raise MethodTraceError(f"{at} takes {COUNTED} and {NOT_COUNTED}, each a list of sentences")
+    out = []
+    for key in (COUNTED, NOT_COUNTED):
+        if not isinstance(given.get(key) or [], list):
+            raise MethodTraceError(f"{at}, {key}: must be a list of sentences")
+        for n, example in enumerate(given.get(key) or [], 1):
+            where = f"{at}, {key} {n}"
+            example = dict(text=example) if isinstance(example, str) else example
+            if (not isinstance(example, dict) or set(example) - set(EXAMPLE_FIELDS)
+                    or any(not isinstance(example.get(k, "x"), str) for k in ("text", "part", "section"))
+                    or not (example.get("text") or "").strip()):
+                raise MethodTraceError(f"{where}: must be a sentence, or {{text, part, section, value}}; a sentence with \": \" "
+                                       f"or \" #\" in it needs quotes (got {example!r})")
+            if "part" in example and example["part"] not in PART_NAMES:
+                raise MethodTraceError(f"{where}: part must be one of {', '.join(PART_NAMES)}")
+            number = item.get("kind") == NUMBER and key == COUNTED
+            if ("value" in example) != number or number and (
+                    isinstance(example["value"], bool) or not isinstance(example["value"], (int, float))):
+                raise MethodTraceError(f"{where}: " + ("needs value, the number to find" if number else
+                                                     "value is only for the counted examples of a number item"))
+            out.append((key == COUNTED, example))
     return out
 
 

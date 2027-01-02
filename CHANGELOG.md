@@ -29,6 +29,11 @@ versions.
 - Profiles (January 2027): a long pattern can be written as a list of its alternatives, one on a line with a comment, and a piece that
   several patterns share is written once, under `shared_patterns`, and named as `{{name}}`. See "Long patterns" in
   [docs/profiles.md](docs/profiles.md). The transparency profile is written in this way now. Its rules are the same.
+- New command `methodtrace check my_profile.yaml` (January 2027): tries examples on the rules, for people who do not read regular expressions. An item of an
+  items file can have `examples`, sentences that must count and sentences that must not, and the quoted examples in the comments of a profile are
+  tried on the pattern below them. The rule book shows the examples of the items.
+- New page [docs/rules_with_ai.md](docs/rules_with_ai.md) (January 2027): instructions to give to an AI that writes the rules of a profile, and how to check
+  what it wrote. MethodTrace itself still contains no AI.
 - New page [docs/r.md](docs/r.md) (January 2027): MethodTrace from R, with the sentences, table cells and items as data frames.
 - New example [examples/i2/](examples/i2/README.md) (January 2027): how to write a profile of your own, with the I² of made-up meta-analyses. It is not in the package
   and was never evaluated.

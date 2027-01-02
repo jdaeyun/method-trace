@@ -6,10 +6,24 @@ items:
   reported_if: The paper says that its studies were combined with a random-effects model.
   not_if: Another model was used, or the studies were not combined.
   match: {dimension: model, item: Random-effects model}
+  examples:                     # tried by `methodtrace check i2.yaml`
+    counted:
+    - We combined the studies with a random-effects model.
+    - Random effects models were fitted.
+    not_counted:
+    - No random-effects model was fitted.
+    - A fixed-effect model was used.
   status: active
 - id: I2                        # the name of the number in the profile
   kind: number
   label: I2 of the main meta-analysis
   reported_if: The paper gives the I2 of its first outcome over all studies. Write it in percent.
   not_if: The paper gives only a cut-off ("an I2 above 50% was called high"), or only the I2 of some of the studies.
+  examples:
+    counted:
+    - {text: The studies differed (I² = 62%)., value: 62}
+    - {text: "Heterogeneity was moderate, with an I-squared of 0.45.", value: 45}
+    not_counted:
+    - An I² above 50% was called high.
+    - {text: We expected an I² of 40%., part: methods}
   status: active

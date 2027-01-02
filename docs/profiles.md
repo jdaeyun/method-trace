@@ -35,9 +35,11 @@ with: one yes / no item and one number (the I² of meta-analyses), with five mad
    [items_transparency.yaml](../annotation/items_transparency.yaml), into one folder, under other names.
 2. Write the name of the items file in the profile (`items: my_items.yaml`). It is looked for beside the profile
    first, then among the bundled ones.
-3. Write the definitions first, then the words ([as phrases](#writing-rules-as-phrases), if you can).
-4. Run it, and make its rule book:
+3. Write the definitions first, then the words ([as phrases](#writing-rules-as-phrases), if you can). If you do not write regular
+   expressions, [an AI can write the rules](rules_with_ai.md), and you check them by their examples.
+4. Try [your examples](rules_with_ai.md#what-check-tries-and-what-it-does-not) on it, run it, and make its rule book:
 
+       methodtrace check my_profile.yaml
        methodtrace batch my_profile.yaml papers/ --out results/
        methodtrace rulebook my_profile.yaml --out my_rulebook.md
 
@@ -99,6 +101,10 @@ before adding them:
 
     methodtrace phrase "card sort*" "[the] pile sort*" --try "We used card sorting."
 
+If you know the search syntax of Embase or Ovid: the phrases of a list are joined as with OR, `*` is the same, `unless_phrases` is a NOT and
+`near_phrases` an AND. They look at one sentence and not at a whole record (`near_phrases` also at the title of the section and, if the
+profile says so, at the sentences around it).
+
 To see what a whole profile makes of a sentence, and why an entry whose words are there gives no hit (`unless`,
 a missing word near it, the part of the paper), or which word negates it:
 
@@ -137,7 +143,8 @@ or a list, and can name other pieces.
 Put a piece with several alternatives in brackets when something stands beside it, as `({{repositories}})` above. Without them the `|`
 would cut the whole pattern in two, so the profile is refused with a message.
 
-The comments go into the rule book (`methodtrace rulebook`). `config/profiles/transparency.yaml` is written in this way.
+The comments go into the rule book (`methodtrace rulebook`). When a comment begins with an example in quotes, `methodtrace check` tries it on the
+pattern below. `config/profiles/transparency.yaml` is written in this way.
 
 ## What the reader and the matcher do in detail
 

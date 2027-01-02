@@ -44,7 +44,7 @@ PAGES = [
     ("", [("README.md", "MethodTrace")]),
     ("Use", [("docs/worked_example.md", "A worked example"), ("docs/batch.md", "Read papers and find items"), ("docs/tables.md", "Tables and values"),
              ("docs/rates.md", "Rates over many papers"), ("docs/judging.md", "For people who judge papers"),
-             ("docs/profiles.md", "Profiles"),
+             ("docs/profiles.md", "Profiles"), ("docs/rules_with_ai.md", "Let an AI write the rules"),
              ("docs/pdf_reading.md", "How PDFs are read"), ("docs/parsed_papers.md", "Texts for other programs"),
              ("docs/r.md", "From R"),
              ("docs/corpus.md", "Build a set of papers"), ("docs/versions.md", "What a new version changes")]),

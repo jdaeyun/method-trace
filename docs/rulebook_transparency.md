@@ -22,13 +22,13 @@ Any entry of the dimension (see `coi` under Other dimensions): Competing interes
 
 Id `fund`; status active.
 
-**Reported if:** The paper says the work received funding (a grant, a funder, a sponsor, or support from the authors' own institution).
+**Reported if:** The paper says who paid for the study (a grant, a funder, a sponsor, a company, the authors' own institution, or the authors themselves, as in "self-funded").
 
 **Not if:** "No specific funding", "unfunded", only the open-access fee was paid ("Open access funding provided by ..."), or no statement.
 
 **What the tool counts** (dimension `funding`):
 
-Any entry of the dimension (see `funding` under Other dimensions): Funded by, Study funded by, Funding acknowledged, Funding section.
+Any entry of the dimension (see `funding` under Other dimensions): Funded by, Study funded by, Funding acknowledged, Self-funded, Funding section.
 
 ## Registration and sharing
 
@@ -48,9 +48,9 @@ Any entry of the dimension (see `registration` under Other dimensions): Registry
 
 Id `data`; status active.
 
-**Reported if:** The data of this study are available in a repository or under an accession number, in a supplement, or stated to be in the article or its supplements.
+**Reported if:** The paper tells the reader where the data of this study are, in any part of it (a repository by name, an accession number, a DOI, an address, a website that can be identified, the article or its supplements). Data promised for later count when the deposit is named.
 
-**Not if:** "On reasonable request", "available from the authors", only after an approval or an application (with no deposit named), only the data of others (a public database, the cited studies), or no statement.
+**Not if:** "Publicly available" or "will be made available" with no place named, "on reasonable request", "available from the authors", only after an approval or an application (with no deposit named), only the data of others (a public database, the cited studies), or no statement.
 
 **What the tool counts** (dimension `data_sharing`):
 
@@ -117,13 +117,13 @@ A statement on competing interests, declared or denied: "none" counts
 
 ### `funding`
 
-The work received funding: a funder, a grant, support from the authors' institution. "No funding" is not.
+Somebody paid for the study: a funder, a grant, the authors' institution, or the authors themselves ("self-funded"). "No funding" is not.
 
 **Funded by**
 
 - Matches (case ignored):
   - Any of:
-    - `\b(funded|sponsored|financed|co-?funded)\s+((in\s+part|partly|partially|financially|generously|jointly|in\s+whole,?\s+or\s+in\s+part,?)\s+)?(by|through|from|under)\b`
+    - `(?<!self[\s-])\b(funded|sponsored|financed|co-?funded)\s+((in\s+part|partly|partially|financially|generously|jointly|in\s+whole,?\s+or\s+in\s+part,?)\s+)?(by|through|from|under)\b`
     - `\bsupported\s+((in\s+part|partly|partially|financially|generously|jointly)\s+)?(by|through|from|under)\b(?=(?:[^.]|\b\w\.){0,150}\b(grants?|fund\w*|foundation|council|ministry|institutes?|agency|programm?e?s?|fellowships?|awards?|trust|scholarships?|NIH|NSF|NSFC|ERC|NIHR|national|university|department|government|commission|society|charity|projects?|office|DoD|DOE)\b)`
     - `\b(grants?|awards?|fellowships?|scholarships?)\s+(no\.?|number|numbers|nos\.?|#|ID|IDs)\s*[:.]?\s*\w*\d`
     - `\breceived\s+((a|an|the)\s+)?(financial\s+|research\s+)?(support|funding|grants?)\s+from\b`
@@ -142,7 +142,6 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\bnot\s+(\w+\s+){0,3}(funded|supported|received|declared)\b`
     - `\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b`
     - `\bunfunded\b`
-    - `\bself-funded\b`
     - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\bopen[\s-]+access\s+(funding|publication|fees?)\b`
     - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\barticle\s+processing\s+charges?\b`
     - `\bwithout\s+the\s+receipt\s+of\b`
@@ -200,6 +199,18 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\binterests?\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
+**Self-funded**: the authors paid; counted also beside "no external funding" (not a self-funded insurance plan, or participants who paid themselves)
+
+- Matches (case ignored):
+  - Any of:
+    - `\b(study|research|work|project|trial|review|paper|survey|investigation)\b[^.]{0,40}\b(was|is|has\s+been)\s+(\w+\s+){0,2}self[\s-]?(funded|financed|sponsored)\b(?!\s+(\w+\s+)?(insur\w+|plans?|employers?|patients?|care|students?|treatments?))`
+    - `^\W*(funding\W+)?self[\s-]?(funded|financed|sponsored)(?=\W*$|\s+(by|from|through|with)\b)`
+    - `\b(a|this|our)\s+(\w+\s+)?self[\s-]?(funded|financed|sponsored)\s+(study|research|project|work|trial|survey)\b`
+    - `\b(authors?|investigators?|researchers?)\b[^.]{0,60}\b(own|personal)\s+(funds|funding|money|savings)\b`
+    - `\bour\s+(own|personal)\s+(funds|funding|money|savings)\b`
+- Never in the parts: introduction, results, discussion.
+- Negation: a negation near the match leaves the row out (see `negation_pattern`).
+
 **Funding section**: the text of a section titled so: the funder and award number alone (money to an author's institution, or an author's employer, is a competing interest, not the study's funding)
 
 - Matches (case ignored):
@@ -213,7 +224,6 @@ The work received funding: a funder, a grant, support from the authors' institut
     - `\b(none|nil|n/?a|not\s+applicable)\.?\s*$`
     - `^\W*none\b`
     - `\bunfunded\b`
-    - `\bself-funded\b`
     - `\bwithout\s+(any\s+)?(specific\s+|external\s+)?(funding|financial\s+support)\b`
     - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\bopen[\s-]+access\s+(funding|publication|fees?)\b`
     - `^(?!.*\b(work|study|research|project|trial)(,\s[^.]{0,60},)?\s+(was|were|is|are|has\s+been)\s+(\w+\s+){0,3}(supported|funded|sponsored|financed)\s+(\w+\s+){0,2}(by|from|through)\b(?!\s+(\w+\s+){0,3}open[\s-]+access)).*\barticle\s+processing\s+charges?\b`
@@ -298,7 +308,7 @@ The study itself (or the trial it analyses) was registered
 
 ### `data_sharing`
 
-The data of this study are available: a repository or accession, a supplement, or "the data are in the article"; "on request" is not Not counted: data that will not be public; a request or an approval in other words ("through the corresponding author", "after approval by the ethics board"), unless the sentence names a deposit or the paper itself; the data of others (cited studies, named public databases); a sentence on code alone, or on a registration, protocol or checklist
+The data of this study are available: a repository or accession, a supplement, or "the data are in the article"; "on request" is not Not counted: data that will not be public; a request or an approval in other words ("through the corresponding author", "after approval by the ethics board"), unless the sentence names a deposit or the paper itself; data promised for later, and in a data availability section any whole sentence, that name no place (a sentence cut at the end of a column may go on with the place; "a public repository" counts, as its name often stands in the next sentence, but not in a promise); the data of others (cited studies, named public databases); a sentence on code alone, or on a registration, protocol or checklist
 
 **Data in a repository or accession**
 
@@ -318,6 +328,8 @@ The data of this study are available: a repository or accession, a supplement, o
     - `\bnot\s+include\s+any\s+data\b`
     - `^(?!.*\b(accession|PRJ\w+\d|GSE\d+|Zenodo|figshare|Dryad|osf|deposited|uploaded|our)\b).*\b(TCGA|The\s+Cancer\s+Genome\s+Atlas|GTEx|NHANES|MIMIC-?(II|III|IV)|mimic\.mit\.edu|UK\s*Biobank|SEER|Surveillance,\s+Epidemiology,?\s+and\s+End\s+Results|Demographic\s+and\s+Health\s+Surveys?|FinnGen|FDA\s+Adverse\s+Event\s+Reporting|FAERS|Open\s*GWAS|Global\s+Burden\s+of\s+Disease|Human\s+Connectome\s+Project|Alzheimer.s\s+Disease\s+Neuroimaging)\b`
     - `^(?!.*\b(data(\s*sets?)?|datasets?|materials?|files?)\b).*\b((pre-?)?regist(ered|ration)|protocols?|checklists?)\b`
+    - `^(?!.*(https?:|www\.|\bdoi\b|\b10\.\d{4}|\[\d|\b(articles?|papers?|manuscript|text|tables?|figures?|appendi\w+|supplement\w*|supporting|additional\s+(files?|materials?)|accessions?|PRJ\w+\d|GSE\d+|GitHub|GitLab|osf|Zenodo|figshare|Dryad|Dataverse|Mendeley|web\s*(site|page)s?|address|below|urls?|portal|homepage|archives?|links?|(available|found)\s+here)\b|\b(in|within)\s+(this|the)\s+(published\s+)?(review|publication|report)\b|\b(institutional|university|our|journal)\s+(\w+\s+)?repositor|(?-i:\b([Ii]n|[Aa]t|[Ff]rom|[Vv]ia|[Tt]hrough|[Uu]nder|[Oo]n|[Bb]y|[Tt]o|[Ww]ith|[Uu]sing)\s+(the\s+)?([a-z]+\s+){0,3}(?!January|February|March|April|May|June|July|August|September|October|November|December|COVID|Covid)[A-Z]|\([A-Z]{3,})))(?=.*[.;)]\W*$).*\b((will|shall|would)\s+be|to\s+be)\s+((made|publicly|freely|openly|fully)\s+){0,3}(available|accessible|shared|released|deposited|uploaded|published|open)\b`
+    - `^(?!.*(https?:|www\.|\bdoi\b|\b10\.\d{4}|\[\d|\b(articles?|papers?|manuscript|text|tables?|figures?|appendi\w+|supplement\w*|supporting|additional\s+(files?|materials?)|accessions?|PRJ\w+\d|GSE\d+|GitHub|GitLab|osf|Zenodo|figshare|Dryad|Dataverse|Mendeley|web\s*(site|page)s?|address|below|urls?|portal|homepage|archives?|links?|(available|found)\s+here)\b|\b(in|within)\s+(this|the)\s+(published\s+)?(review|publication|report)\b|\b(institutional|university|our|journal)\s+(\w+\s+)?repositor|(?-i:\b([Ii]n|[Aa]t|[Ff]rom|[Vv]ia|[Tt]hrough|[Uu]nder|[Oo]n|[Bb]y|[Tt]o|[Ww]ith|[Uu]sing)\s+(the\s+)?([a-z]+\s+){0,3}(?!January|February|March|April|May|June|July|August|September|October|November|December|COVID|Covid)[A-Z]|\([A-Z]{3,})))(?=.*[.;)]\W*$).*\bbe\s+((made|publicly|freely|openly|fully)\s+){1,3}(available|accessible|shared|released|deposited|uploaded|published|open)\b[^.]{0,60}\b(when|once|after|upon|following)\b`
 - Negation: a negation near the match leaves the row out (see `negation_pattern`).
 
 **Data in a repository or accession**: a DOI of a data repository (Dryad, Zenodo, figshare, ...) given with no data words; not when the sentence names code and no data, or in a section on code alone ("Code availability"): such DOIs often share only the analysis code
@@ -422,6 +434,9 @@ The data of this study are available: a repository or accession, a supplement, o
     - `^(?!.*\b(accession|PRJ\w+\d|GSE\d+|Zenodo|figshare|Dryad|osf|deposited|uploaded|our)\b).*\b(TCGA|The\s+Cancer\s+Genome\s+Atlas|GTEx|NHANES|MIMIC-?(II|III|IV)|mimic\.mit\.edu|UK\s*Biobank|SEER|Surveillance,\s+Epidemiology,?\s+and\s+End\s+Results|Demographic\s+and\s+Health\s+Surveys?|FinnGen|FDA\s+Adverse\s+Event\s+Reporting|FAERS|Open\s*GWAS|Global\s+Burden\s+of\s+Disease|Human\s+Connectome\s+Project|Alzheimer.s\s+Disease\s+Neuroimaging)\b`
     - `^(?!.*\b(data\w*|raw|sequenc\w+|materials?|files?|supplement\w*|images?|information|resources?)\b).*\b(codes?|scripts?|software|packages?|algorithms?|docker|github)\b`
     - `^(?!.*\b(data(\s*sets?)?|datasets?|materials?|files?)\b).*\b((pre-?)?regist(ered|ration)|protocols?|checklists?)\b`
+    - `^(?!.*(https?:|www\.|\bdoi\b|\b10\.\d{4}|\[\d|\b(articles?|papers?|manuscript|text|tables?|figures?|appendi\w+|supplement\w*|supporting|additional\s+(files?|materials?)|accessions?|PRJ\w+\d|GSE\d+|GitHub|GitLab|osf|Zenodo|figshare|Dryad|Dataverse|Mendeley|web\s*(site|page)s?|address|below|urls?|portal|homepage|archives?|links?|(available|found)\s+here)\b|\b(in|within)\s+(this|the)\s+(published\s+)?(review|publication|report)\b|\b(institutional|university|our|journal)\s+(\w+\s+)?repositor|(?-i:\b([Ii]n|[Aa]t|[Ff]rom|[Vv]ia|[Tt]hrough|[Uu]nder|[Oo]n|[Bb]y|[Tt]o|[Ww]ith|[Uu]sing)\s+(the\s+)?([a-z]+\s+){0,3}(?!January|February|March|April|May|June|July|August|September|October|November|December|COVID|Covid)[A-Z]|\([A-Z]{3,})))(?=.*[.;)]\W*$).*\b((will|shall|would)\s+be|to\s+be)\s+((made|publicly|freely|openly|fully)\s+){0,3}(available|accessible|shared|released|deposited|uploaded|published|open)\b`
+    - `^(?!.*(https?:|www\.|\bdoi\b|\b10\.\d{4}|\[\d|\b(articles?|papers?|manuscript|text|tables?|figures?|appendi\w+|supplement\w*|supporting|additional\s+(files?|materials?)|accessions?|PRJ\w+\d|GSE\d+|GitHub|GitLab|osf|Zenodo|figshare|Dryad|Dataverse|Mendeley|web\s*(site|page)s?|address|below|urls?|portal|homepage|archives?|links?|(available|found)\s+here)\b|\b(in|within)\s+(this|the)\s+(published\s+)?(review|publication|report)\b|\b(institutional|university|our|journal)\s+(\w+\s+)?repositor|(?-i:\b([Ii]n|[Aa]t|[Ff]rom|[Vv]ia|[Tt]hrough|[Uu]nder|[Oo]n|[Bb]y|[Tt]o|[Ww]ith|[Uu]sing)\s+(the\s+)?([a-z]+\s+){0,3}(?!January|February|March|April|May|June|July|August|September|October|November|December|COVID|Covid)[A-Z]|\([A-Z]{3,})))(?=.*[.;)]\W*$).*\bbe\s+((made|publicly|freely|openly|fully)\s+){1,3}(available|accessible|shared|released|deposited|uploaded|published|open)\b[^.]{0,60}\b(when|once|after|upon|following)\b`
+    - `^(?!.*(https?:|www\.|\bdoi\b|\b10\.\d{4}|\[\d|\b(articles?|papers?|manuscript|text|tables?|figures?|appendi\w+|supplement\w*|supporting|additional\s+(files?|materials?)|accessions?|PRJ\w+\d|GSE\d+|GitHub|GitLab|osf|Zenodo|figshare|Dryad|Dataverse|Mendeley|web\s*(site|page)s?|address|below|urls?|portal|homepage|archives?|links?|(available|found)\s+here)\b|\b(in|within)\s+(this|the)\s+(published\s+)?(review|publication|report)\b|\b(institutional|university|our|journal)\s+(\w+\s+)?repositor|(?-i:\b([Ii]n|[Aa]t|[Ff]rom|[Vv]ia|[Tt]hrough|[Uu]nder|[Oo]n|[Bb]y|[Tt]o|[Ww]ith|[Uu]sing)\s+(the\s+)?([a-z]+\s+){0,3}(?!January|February|March|April|May|June|July|August|September|October|November|December|COVID|Covid)[A-Z]|\([A-Z]{3,})|repositor|\bservers?\b))(?=.*[.;)]\W*$)`
 - Only in a section whose title has (not its heading line):
   - Any of:
     - `\b(data|materials?)\b[^|]{0,40}\b(availability|sharing|access)\b`

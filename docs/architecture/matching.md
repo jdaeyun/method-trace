@@ -109,6 +109,10 @@ decisions behind these rules are in [scope.md](scope.md).
   the ... Foundation") counts in every part, and also under
   "Disclosures". Funding of the open-access fee alone does not count; a
   sentence that names the study's own funding beside the fee does.
+  "Self-funded" is an entry of its own, so that it counts beside "no external funding".
+  In a data availability section, a whole sentence that names no place for the data does not count. One that is cut (no full stop, as at
+  the end of a column of a PDF) does, and so does "in a public repository": the rules look at one sentence at a time, and the name
+  often stands in the next one. A paper that never names the repository is then counted wrongly.
   A registry number is not counted in the discussion (trials of others);
   "Registered" ("the trial was registered at ...") is.
   Money to an author's institution or an author's employer is a

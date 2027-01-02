@@ -139,11 +139,11 @@ MethodTrace with another rule-based tool on a blind sample
 
 - Six items about the paper's own study: a competing-interests
   statement (a denial counts), funding received (a statement of no
-  funding does not count; support from the authors' own institution
-  does), registration (also the registry id of the trial a secondary
+  funding does not count; support from the authors' own institution, or
+  from the authors themselves, does), registration (also the registry id of the trial a secondary
   analysis uses), data shared (a repository or accession, a supplement,
   or a statement that the data are in the article; "on request" does
-  not count, nor do access after an approval without a deposit and the data of others, such as a
+  not count, nor do data that are "available", or promised for later, with no place named, nor do access after an approval without a deposit and the data of others, such as a
   public database), code shared (not "on request", not naming the software
   used), a reporting guideline followed.
 - The whole paper is read except the title, keywords, references and

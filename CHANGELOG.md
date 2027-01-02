@@ -21,12 +21,18 @@ versions.
   - in a data availability statement, a sentence on code alone;
   - a registration, a protocol or a checklist, also one with the DOI of a repository.
 
+  - data promised for later ("will be made available after publication"), when the deposit is not named. With its name
+    ("will be deposited in Dryad") they count;
+  - in a data availability statement, data said to be "publicly available" with no place named. The question is
+    now whether the paper tells the reader where the data are. "In a public repository" still counts without the name, which often stands in another sentence.
+
   Data said to be at GitHub or GitLab count anywhere in the paper.
 - Transparency profile, the other items (January 2027), each change tried on its own:
   - funding: a university that the XML metadata name only as the payer of the open-access fee no longer counts
     (the fee alone never did, and the item's description for people who judge now says so), so XML and PDF agree better. Nor do words of funding in the results (the funders of
     included studies, a family's "financial support"), or "with the support of" a program or a helper.
-    "Funded in whole, or in part, by" counts;
+    "Funded in whole, or in part, by" counts. So does a study paid for by its authors ("self-funded"), also beside "no external funding":
+    the question is now whether the paper says who paid for the study;
   - registration: "registered to PROSPERO", "we registered this review in PROSPERO" and a number beside "PROSPERO" count.
     A trial number in the discussion (a trial of others), "pre-registration programme" (education), and scans or people
     that "were registered" do not;

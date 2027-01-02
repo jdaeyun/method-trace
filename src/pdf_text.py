@@ -26,7 +26,8 @@ if __package__:
     from .sentences import (
         _tidy, BREAK, normalise_hyphens, NUMBERED, repeated_lines, repeated_test, resolve_breaks,
         split_sentences, Vocabulary)
-    from .table_grid import TABLE_FAULT, cell_units, common_columns, continue_table, table_doubts, table_level
+    from .table_grid import (
+        TABLE_FAULT, cell_units, common_columns, continue_table, rows_after, table_doubts, table_level, under_last_names)
 else:
     from about import about_pdf
     from citations import numbered_entries
@@ -46,7 +47,8 @@ else:
     from sentences import (
         _tidy, BREAK, normalise_hyphens, NUMBERED, repeated_lines, repeated_test, resolve_breaks,
         split_sentences, Vocabulary)
-    from table_grid import TABLE_FAULT, cell_units, common_columns, continue_table, table_doubts, table_level
+    from table_grid import (
+        TABLE_FAULT, cell_units, common_columns, continue_table, rows_after, table_doubts, table_level, under_last_names)
 
 
 def file_sha256(path):
@@ -232,6 +234,7 @@ def table_rows(floats, vocab, errors=None):
             same.update(zip(places, attempt(floats[places[0] - 1]["page"], parts, common_columns, parts)[0]))
     out = []
     first_parts = {}  # place among the floats -> cells, of the first parts
+    so_far = {}       # the same -> the body cells of the parts read so far
     for number, fl in enumerate(floats, 1):
         if fl["kind"] != "table":
             continue
@@ -242,8 +245,12 @@ def table_rows(floats, vocab, errors=None):
         key, fault = first_of.get(number), ""
         if key in first_parts:
             cells, fault = attempt(fl["page"], cells, continue_table, first_parts[key], cells)
+            cells, unnamed = attempt(fl["page"], cells, under_last_names, so_far[key], cells)
+            fault = fault or unnamed
         elif key:
             first_parts[key] = cells
+        if key:
+            so_far[key] = rows_after(so_far.get(key, []), cells)
         doubts, unchecked = attempt(fl["page"], [], table_doubts, cells)
         if cells and fl.get("cut"):
             doubts = doubts + ["one row, but the rules of the table go on below (rows missing?)"]

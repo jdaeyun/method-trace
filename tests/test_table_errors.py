@@ -161,7 +161,7 @@ with tempfile.TemporaryDirectory() as tmp:
           "West" in texts(r for r in rows if r["page"] == 2 and r["part"] != "tables_figures"), rows)
 
     # --- after the pages ------------------------------------------------------------
-    for name in ("continue_table", "table_doubts"):
+    for name in ("continue_table", "under_last_names", "table_doubts"):
         with mock.patch.object(pdf_text, name, fails):
             rows, tables, quality = read(two)
         check(f"{name} fails: the cells are kept, and the table says so",

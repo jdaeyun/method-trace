@@ -713,6 +713,38 @@ def continue_table(first, cells):
     return [c for c in out if c["row"] > -500]
 
 
+def under_last_names(before, cells):
+    """The cells of a later part of a table with the names of its first rows
+    that stand on a page before. before: the body cells of the parts before
+    it (rows_after). label_cells names the rows of all parts together: from
+    there, a row takes its label, and its row group when that is the one of
+    the last row with values on the page before, or the first names of it
+    (then no other name came between). Not when the part has another number of columns. Changes the cells."""
+    def width(cs):
+        return max((c["col"] + c["col_span"] - 1 for c in cs), default=0)
+    body = [c for c in cells if c["role"] == "body"]
+    if not before or width(before) != width(body):
+        return cells
+    above = [c for c in before if c["col"] > 1 and c["text"]]
+    names = max(above, key=lambda c: c["row"])["row_group"] if above else ""
+    for c, found in zip(body, label_cells([dict(c) for c in rows_after(before, body)])[len(before):]):
+        c["row_label"] = found["row_label"] or c["row_label"]
+        if f"{names} / ".startswith(found["row_group"] + " / "):
+            c["row_group"] = found["row_group"]
+    return cells
+
+
+def last_row(cells):
+    """The last row in which one of the cells stands, 0 without cells."""
+    return max((c["row"] + c["row_span"] - 1 for c in cells), default=0)
+
+
+def rows_after(before, cells):
+    """The body cells of the parts of a table before the next one, their
+    rows counted on: those of before with those of cells."""
+    return before + [dict(c, row=c["row"] + last_row(before)) for c in cells if c["role"] == "body"]
+
+
 def cell_units(cells):
     """The texts a profile with `table_text: cells` matches in a table, so
     that an item and its value are seen together even when they sit in

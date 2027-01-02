@@ -19,6 +19,7 @@ A reason says one of these, and what it rests on:
 
 ## Unreleased
 
+- `test_table_errors.py: f'{name} fails: the cells are kept, and the table says so'`: same meaning: also for the new step `under_last_names`; the two others as before.
 - `test_map.py: ppi_cluster_difference: other journals: the variances add`: wrong test: for two groups of 10 other journals
   each it expected 20 / 19, the G / (G - 1) of all 20. The variance of each group has 10 / 9, and for groups without a common
   journal the variance of the difference is the sum of the two (docs/statistics.md, Cluster-Robust PPI++, Differences).

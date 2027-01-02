@@ -684,7 +684,11 @@ of the text and tables.
     they fit: no text of the part may lie across the gap between two of them
     (`fitted_columns`). A later part ("Table 2 (continued)") without its own header
     gets the first part's header if the column count matches
-    (`continue_table`). Parts of one table have the same number, with its letter, its part and the "e"
+    (`continue_table`). Its first rows also take what stands on the page before
+    (`under_last_names`, when the column count matches): the last row label, up to the first
+    row with a label of its own, and the row group of the last row with values (or the first
+    names of it), for the rows that no other name stands over. A name that stands alone at the end of a page is not taken, as it is often
+    the first line of a longer label. Parts of one table have the same number, with its letter, its part and the "e"
     before it (`table_number`: "Table 1a", "Table 1.2" and "eTable 1" are tables of their own), and no
     two different titles (`other_title`: a second Table 1, of a supplement in the same file, is another table). Measured on the 44 PDF / XML pairs
     (evaluation/tables_vs_xml.py): 131 of 131 tables; XML body cells

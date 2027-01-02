@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from make_pdf import _write  # noqa: E402
 from pdf_doc import PdfDoc  # noqa: E402
 from pdf_quality import text_quality  # noqa: E402
+from pdf_lines import char_size  # noqa: E402
 from pdf_signs import code_names, given_chars  # noqa: E402
 
 # a font made for this test (CFF, as hex): a box for each of the names C0,
@@ -153,6 +154,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("signs at the places of Mathematical Pi One", got == ["12 is \u22125, +3 or \u2264 9"], got)
     got = in_font("AdvP7DA6", ("F1", "12 is "), ("F2", "2"), ("F1", "5, not 2"))
     check("... in each font of this kind, and a 2 of the text stays", got == ["12 is \u22125, not 2"], got)
+    got = [in_font(base, ("F1", "60"), ("F2", "0"), ("F1", " and 10"), names="48 /zero") for base in ("CMSY10", "CMBSY10", "CMR10")]
+    check("a zero of TeX's symbol font is a prime, one of its text font is not", got == [["60\u2032 and 10"]] * 2 + [["600 and 10"]], got)
     got = in_font("AdvMacMthSyN", ("F1", "K "), ("F2", "["), ("F1", "Na"), ("F2", "\x02"), ("F1", " up"), names="2 /C138 91 /onehalf")
     check("a closing bracket by its glyph name", got == ["K [Na] up"], got)
     # Greek letters that their font gives as Latin ones; Helvetica's own stay
@@ -610,6 +613,15 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the letters of a joined glyph share its box",
           "".join(c[0] for c in line.chars[:2]) == "Th" and abs(line.chars[0][3] - line.chars[1][1]) < 0.01
           and line.chars[0][1] < line.chars[0][3] < line.chars[1][3], line.chars[:3])
+
+# the size of a letter, also where the matrix of its text makes it larger, or turns it
+with tempfile.TemporaryDirectory() as _tmp:
+    _sizes = Path(_tmp) / "sizes.pdf"
+    sign_pdf(_sizes, [[("F1", "text")]], {}, first="BT /F1 1 Tf 12 0 0 12 72 800 Tm (A) Tj 0 9 -9 0 300 800 Tm (B) Tj ET")
+    with PdfDoc(_sizes) as _doc:
+        _page = _doc.chars(0)
+        _got = {ch: round(char_size(_page.textpage, _page.text.index(ch)), 2) for ch in "ABt"}
+check("char_size: as set on the page", _got == {"A": 12.0, "B": 9.0, "t": 10.0}, _got)
 
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

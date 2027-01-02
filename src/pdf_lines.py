@@ -33,6 +33,8 @@ BULLET = re.compile(r"^[\u2022\u25cf\u25aa\u2023\u2013\u2014*-]\s")
 # "2.1 Search"); table rows numbered "1 Job requirements" have no dot
 SECTION_NUMBER = re.compile(r"^\d{1,2}(\.\d{1,2})*\.\s*[A-Z]|^\d{1,2}(\.\d{1,2})+\s+[A-Z]|^\d{1,2}(\.\d{1,2})*\s*\|\s*[A-Z]")
 WIDE_GAP = 3.0      # a gap wider than this many heights is always a cell break
+MIXED_HEIGHTS = 1.1     # a letter over this many times the size of its line: look at the heights (line_size)
+INK_HEIGHT = 0.05   # points: a letter's height is that of its ink
 TALL = 1.3          # a character box over this many times the usual height of its block
 GAP = 1.0           # a gap wider than this many character heights splits a line into blocks
 PROSE_SIZE = 0.93   # a line at least this share of the running-text size is running text
@@ -476,6 +478,7 @@ def run_in_lines(textpage, chars, before, artifacts=(), body=None):
         ln.run_in_head = len(pieces) > 1 and k == 0   # a run-in heading
         ln.run_in_rest = k > 0      # the text after it
         ln.font = line_font(textpage, ln)
+        ln.size = line_size(textpage, ln)
         ln.angle = line_angle(textpage, ln)
         if ln.angle in SIDEWAYS:
             ln.size = upright(ln).size
@@ -987,6 +990,35 @@ def line_font(textpage, line):
         if plain and len(plain) < len(letters):
             first, last = ends(plain[0], plain[-1])
     return first if first is not None and first == last else None
+
+
+def char_size(textpage, k):
+    """The size in which character k is set, in points of the page."""
+    import pypdfium2.raw as raw
+    turn = raw.FS_MATRIX()
+    if not raw.FPDFText_GetMatrix(textpage.raw, k, turn):
+        return 0.0
+    return raw.FPDFText_GetFontSize(textpage.raw, k) * math.hypot(turn.a, turn.b)
+
+
+def line_size(textpage, line):
+    """The size of a line: the middle height of its letters. For some letters
+    of a font pdfium gives the height of their ink in place of that of the
+    font: these are left out where all others of the line have one larger
+    height and all letters one size, or the size of a heading would hang on
+    its word ("Discussion" has many of them, "Results" few)."""
+    letters = [c for c in line.chars if not c[0].isspace() and c[5] >= 0]
+    if line.font is None or max((c[4] - c[2] for c in letters), default=0) <= MIXED_HEIGHTS * line.size:
+        return line.size
+
+    def of_font(c):
+        _, bottom, _, top = textpage.get_charbox(c[5])
+        return abs((c[4] - c[2]) - (top - bottom)) > INK_HEIGHT
+    heights = [c[4] - c[2] for c in letters if of_font(c)]
+    one_height = len(heights) > 1 and max(heights) - min(heights) <= 2 * INK_HEIGHT
+    if not one_height or len({round(char_size(textpage, c[5]), 1) for c in letters}) > 1:
+        return line.size
+    return round(max(heights), 1)
 
 
 def body_size(pages):

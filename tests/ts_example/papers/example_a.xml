@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up paper written for the MethodTrace example (not a real study). -->
+<article>
+  <front><article-meta>
+    <title-group><article-title>Living with a long-term condition: a made-up thematic synthesis</article-title></title-group>
+    <abstract><p>We reviewed qualitative studies of daily life with a long-term condition.</p></abstract>
+  </article-meta></front>
+  <body>
+    <sec sec-type="intro"><title>Introduction</title>
+      <p>Qualitative evidence syntheses are common in health research. Some reviews use NVivo, others code by hand.</p>
+    </sec>
+    <sec sec-type="methods"><title>Methods</title>
+      <sec><title>Protocol and reporting</title>
+        <p>The review was registered in PROSPERO before the searches began. It is reported following the ENTREQ statement.</p>
+      </sec>
+      <sec><title>Selection of studies</title>
+        <p>Records were imported into EndNote X9 and duplicates were removed. Titles and abstracts were screened in Rayyan by two reviewers independently, and disagreements were resolved by discussion with a third reviewer.</p>
+      </sec>
+      <sec><title>Quality appraisal</title>
+        <p>Study quality was appraised with the CASP checklist. No study was excluded on the basis of quality.</p>
+      </sec>
+      <sec><title>Synthesis</title>
+        <p>We followed the three stages of thematic synthesis described by Thomas and Harden [<xref ref-type="bibr" rid="r1">1</xref>]. All text under the headings results or findings was extracted into NVivo 12 for coding. Two authors coded the findings line by line independently. Free codes were grouped into descriptive themes, and analytical themes were then developed to go beyond the findings of the primary studies. Confidence in each review finding was assessed with GRADE-CERQual.</p>
+      </sec>
+    </sec>
+    <sec sec-type="results"><title>Results</title>
+      <p>Twelve studies were included. Three analytical themes were developed.</p>
+    </sec>
+  </body>
+  <back><ref-list>
+    <ref id="r1"><label>1</label><mixed-citation>Thomas J, Harden A. Methods for the thematic synthesis of qualitative research in systematic reviews. BMC Med Res Methodol. 2008;8:45.</mixed-citation></ref>
+  </ref-list></back>
+</article>

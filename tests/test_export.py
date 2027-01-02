@@ -40,7 +40,7 @@ check("a short name is not marked inside a longer word",
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
     code, out = run(ROOT / "src" / "cli.py", "batch", "thematic_synthesis",
-                    ROOT / "examples" / "papers", "--out", tmp / "out")
+                    ROOT / "tests" / "ts_example" / "papers", "--out", tmp / "out")
     check("batch on the examples", code == 0, out)
     code, out = run(ROOT / "src" / "cli.py", "export", tmp / "out", "--items", "items_ts")
     check("export without --out or --html refused", code != 0, out)

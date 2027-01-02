@@ -1,18 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- A made-up paper written for the MethodTrace example (not a real study). -->
-<article>
+<article article-type="research-article" xml:lang="en">
   <front><article-meta>
-    <title-group><article-title>Moving into residential care: a made-up review</article-title></title-group>
+    <title-group><article-title>Noise in open offices: a made-up survey</article-title></title-group>
   </article-meta></front>
   <body>
-    <sec><title>Introduction</title>
-      <p>Moving into residential care is a large change in later life.</p>
+    <sec sec-type="intro"><title>Introduction</title>
+      <p>Open offices are loud.</p>
     </sec>
-    <sec><title>Our way of working</title>
-      <p>Line-by-line coding of the included studies was done in ATLAS.ti, and the codes were grouped into descriptive themes.</p>
+    <sec sec-type="methods"><title>Methods</title>
+      <p>We sent a questionnaire to 77 clerks.</p>
     </sec>
-    <sec><title>Results</title>
-      <p>Eleven studies were included.</p>
+    <sec sec-type="results"><title>Results</title>
+      <p>Of the 77 clerks, 50 answered.</p>
+    </sec>
+    <sec sec-type="discussion"><title>Discussion</title>
+      <p>We measured no sound levels.</p>
     </sec>
   </body>
+  <back>
+    <sec><title>Competing interests</title>
+      <p>The authors declare no competing interests.</p>
+    </sec>
+    <sec><title>Data availability</title>
+      <p>The data are available in a public repository.</p>
+    </sec>
+  </back>
 </article>

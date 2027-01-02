@@ -1,22 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- A made-up paper written for the MethodTrace example (not a real study). -->
-<article>
+<article article-type="research-article" xml:lang="en">
   <front><article-meta>
-    <title-group><article-title>Caring for a parent at home: a made-up meta-ethnography</article-title></title-group>
+    <title-group><article-title>Walking to school: a made-up survey</article-title></title-group>
   </article-meta></front>
   <body>
     <sec sec-type="intro"><title>Introduction</title>
-      <p>Family carers provide most care at home.</p>
+      <p>Fewer children walk to school than before.</p>
     </sec>
     <sec sec-type="methods"><title>Methods</title>
-      <p>The synthesis followed the seven phases of meta-ethnography (<xref ref-type="bibr" rid="nh">Noblit and Hare, 1988</xref>), with reciprocal translation of the studies' second-order constructs. Two reviewers checked the translations, and differences were discussed until agreement was reached.</p>
-      <p>Reflexivity: the team discussed how their own clinical backgrounds might shape the interpretation.</p>
+      <p>We sent a questionnaire to 180 parents.</p>
     </sec>
     <sec sec-type="results"><title>Results</title>
-      <p>Seven studies were included.</p>
+      <p>Of the 180 parents, 99 answered.</p>
+    </sec>
+    <sec sec-type="discussion"><title>Discussion</title>
+      <p>The answers come from two villages.</p>
     </sec>
   </body>
-  <back><ref-list>
-    <ref id="nh"><mixed-citation>Noblit GW, Hare RD. Meta-ethnography: synthesizing qualitative studies. Newbury Park: Sage; 1988.</mixed-citation></ref>
-  </ref-list></back>
+  <back>
+    <sec><title>Competing interests</title>
+      <p>The authors declare no competing interests.</p>
+    </sec>
+    <sec><title>Funding</title>
+      <p>This work was supported by a grant from the Ministry of Small Things.</p>
+    </sec>
+    <sec><title>Data availability</title>
+      <p>Every answer we were given can be read in Table S1.</p>
+    </sec>
+  </back>
 </article>

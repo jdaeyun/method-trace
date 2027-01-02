@@ -124,12 +124,15 @@ checked.
   Its papers marked "final" in docs/pdf_tools_arxiv/papers.csv are for measuring, as the 2600 are. The sets file with real paths stays outside the
   repository. This is how rule changes are checked: one change at a
   time, on the annotated and the unannotated sets (CLAUDE.md, Tests).
-- `examples/`: four made-up papers (XML, written for the example; the
-  only XML files not ignored by .gitignore), made-up reference values
-  (`reference.yaml`), `fill_workbook.py` (fills a workbook with them)
-  and a walk-through (`examples/README.md`). `tests/test_examples.py`
-  runs it and checks the expected hits and the example_d misses; a rule
-  change that alters these needs the test and README updated.
+- `examples/`: four made-up papers for the default profile (XML, written for the example), and
+  `make_papers.py` and `fill_workbook.py` of the worked example
+  (`docs/worked_example.md`), which make 600 more and fill a workbook with the truth
+  about them. `tests/test_worked_example.py` runs both and compares every number of
+  the page and the README with the run. A rule change that alters them needs the page, its
+  figure (`map/rates_ppi_by_year.svg`, as PNG) and the README updated.
+- `tests/ts_example/`: four made-up papers for the thematic synthesis profile, with reference
+  values. `tests/test_examples.py` runs all steps on them. These and the papers in
+  `examples/` are the only XML files not ignored by .gitignore.
 - `tests/`: one `test_*.py` per area, run all with
   `python tests/run_all.py`: the matcher (`test_matcher.py`, about 300
   made-up sentences in `cases.yaml`), phrases, profile options, the

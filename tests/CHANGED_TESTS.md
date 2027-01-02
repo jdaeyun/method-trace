@@ -22,6 +22,9 @@ A reason says one of these, and what it rests on:
 - `annotate_browser.js: answers to a definition that has changed are marked`: wrong test: it took a version to be digits and points only, but the items file has
   a development version when its text changes between releases (CLAUDE.md, "Versions"). The right value is the `version` that stands in
   `annotation/items_transparency.yaml`; the check now asks for exactly this one.
+- `test_examples.py: check`: same meaning: the four papers for thematic synthesis, their reference values and `fill_workbook.py` were moved from `examples/` to
+  `tests/ts_example/`; every step and every expected value is as before. The new examples have `test_worked_example.py`.
+- `test_export.py: batch on the examples`: same meaning: the same papers at their new place.
 - `test_transparency_profile.py: how the cases are judged`: same meaning: the sentences of two new lists (words that are, or are not, a place for the
   data) are counted in the total too. The cases are judged as before.
 

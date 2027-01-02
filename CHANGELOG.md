@@ -11,6 +11,9 @@ versions.
   - Corrected: in some PDFs (many of BMJ journals) the size of a heading hung on the letters of its word, so "Discussion" was taken for a smaller
     heading than "Methods" and its text stayed in the Results.
   - Corrected: in some PDFs made with LaTeX a prime was read as a zero ("600" or "60^0" for "60′").
+- New page [docs/worked_example.md](docs/worked_example.md) (January 2027): a small study from the question to the corrected rate, on 600 papers made up by
+  `examples/make_papers.py`, of which the truth is known.
+- The four papers in `examples/` are now for the default profile. The ones for thematic synthesis are in `tests/ts_example/`.
 - New page [docs/r.md](docs/r.md) (January 2027): MethodTrace from R, with the sentences, table cells and items as data frames.
 - Transparency profile, data shared (January 2027). These no longer count:
   - data that will not be public, in more wordings;

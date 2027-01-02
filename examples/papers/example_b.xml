@@ -1,18 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- A made-up paper written for the MethodTrace example (not a real study). -->
-<article>
+<article article-type="research-article" xml:lang="en">
   <front><article-meta>
-    <title-group><article-title>Experiences of shift work: a made-up qualitative review</article-title></title-group>
+    <title-group><article-title>Meals eaten alone: a made-up survey</article-title></title-group>
   </article-meta></front>
   <body>
-    <sec sec-type="intro"><title>Background</title>
-      <p>Shift work affects sleep and family life.</p>
+    <sec sec-type="intro"><title>Introduction</title>
+      <p>Many adults eat alone.</p>
     </sec>
     <sec sec-type="methods"><title>Methods</title>
-      <p>We searched four databases. One author screened all records using Covidence. Data were extracted into a Microsoft Excel spreadsheet. Coding was done by hand. Themes were identified following Braun and Clarke (2006). We did not use GRADE-CERQual.</p>
+      <p>We sent a questionnaire to 95 adults. The study was not registered.</p>
     </sec>
     <sec sec-type="results"><title>Results</title>
-      <p>Nine studies were included.</p>
+      <p>Of the 95 adults, 61 answered.</p>
+    </sec>
+    <sec sec-type="discussion"><title>Discussion</title>
+      <p>We did not ask why people eat alone.</p>
     </sec>
   </body>
+  <back>
+    <sec><title>Competing interests</title>
+      <p>CD has received fees from a maker of soup.</p>
+    </sec>
+    <sec><title>Funding</title>
+      <p>This research received no external funding.</p>
+    </sec>
+    <sec><title>Data availability</title>
+      <p>The data are available from the corresponding author on reasonable request.</p>
+    </sec>
+  </back>
 </article>

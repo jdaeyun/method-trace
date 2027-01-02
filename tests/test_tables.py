@@ -141,6 +141,60 @@ again = build([piece("Study", 50, 700), piece("Year", 150, 700),
 check("a continued part that repeats the header is kept",
       continue_table(first, again) == again)
 
+# ... its first rows under the names of the page before
+from table_grid import rows_after, under_last_names  # noqa: E402
+
+
+def part_of(*rows):
+    """The cells of a part of a table: (indent of the label, label or None, value or None) of each row."""
+    return label_cells([dict(body_cell(r, col, text), indent=indent if col == 1 else 0) for r, (indent, label, value) in enumerate(rows, 1)
+                        for col, text in ((1, label), (2, value)) if text])
+
+
+def over_page(before, *rows):
+    """[(row group, row label)] of the values of a later part, after these rows before it."""
+    done = under_last_names(rows_after([], part_of(*before)), part_of(*rows))
+    return [(c["row_group"], c["row_label"]) for c in done if c["col"] == 2]
+
+
+_sizes = ((0, "Town", "9"), (0, "Lamps", None), (1, "Red", "1"))
+check("the first rows of a later part stand under the name of the page before",
+      over_page(_sizes, (1, "Blue", "2"), (1, "Green", "3"), (0, "Roofs", None), (1, "Flat", "4"), (0, "Walls", "5"))
+      == [("Lamps", "Blue"), ("Lamps", "Green"), ("Roofs", "Flat"), ("", "Walls")])
+check("... not after a row that stands as far left as the name", over_page(_sizes, (1, "Blue", "2"), (0, "Roofs", "3"), (1, "Flat", "4"))
+      == [("Lamps", "Blue"), ("", "Roofs"), ("Roofs", "Flat")])
+check("... under the first of two names, when the second has no more rows",
+      over_page(((0, "Lamps", None), (1, "Red", "1"), (2, "Small", "2")), (2, "Large", "3"), (1, "Blue", "4"))
+      == [("Lamps / Red", "Large"), ("Lamps", "Blue")])
+check("... not when no row stands under a name at the end of that page",
+      over_page(((0, "Lamps", None), (1, "Red", "1"), (0, "Roofs", "3")), (1, "Flat", "2")) == [("", "Flat")])
+check("... a name alone at the end of that page is none of theirs", over_page(((0, "Town", "9"), (0, "Lamps", None)), (1, "Red", "1")) == [("", "Red")])
+check("... not when the last name has another one under it, without rows yet",
+      over_page(((0, "Lamps", None), (1, "Red", "1"), (0, "Roofs", None)), (1, "Flat", "2")) == [("", "Flat")])
+check("... but the rows after those of the name alone stand under the names before it",
+      over_page(((0, "Lamps", None), (1, "Red", "1"), (1, "Blue", None)), (2, "Small", "2"), (1, "Green", "3")) == [("", "Small"), ("Lamps", "Green")])
+_blocks = ((0, "Lamps", None), (0, "Red", "1"))      # a title of a block, no row indented under it
+check("... of the title of a block, until the next title",
+      over_page(_blocks, (0, "Blue", "2"), (0, "Paint", "3"), (1, "Dry", "4"), (0, "Green", "5"), (0, "Roofs", None), (0, "Flat", "6"))
+      == [("Lamps", "Blue"), ("Lamps", "Paint"), ("Paint", "Dry"), ("Lamps", "Green"), ("Roofs", "Flat")])
+_wide = part_of((1, "Blue", "2"))
+_wide[1:] = [dict(_wide[1], col=3)]
+check("... not when the part has another number of columns",
+      [c["row_group"] for c in under_last_names(rows_after([], part_of(*_sizes)), _wide)] == ["", ""])
+
+
+def three(r, *texts):
+    return [body_cell(r, col, text) for col, text in enumerate(texts, 1) if text]
+
+
+_before = rows_after([], label_cells(three(1, "Alpha", "May", "12") + three(2, "Beta", "May", "15")))
+_later = under_last_names(_before, label_cells(three(1, "", "June", "18") + three(2, "Gamma", "May", "21") + three(3, "", "June", "24")))
+check("the first rows of a later part without a label take the last one of the page before",
+      [(c["text"], c["row_label"]) for c in _later if c["col"] == 3] == [("18", "Beta"), ("21", "Gamma"), ("24", "Gamma")], _later)
+check("rows_after: the rows are counted on, without the headings and notes",
+      [(c["row"], c["text"]) for c in rows_after(_before, label_cells([dict(body_cell(1, 1, "Town"), role="header"), body_cell(2, 1, "Gamma"), dict(body_cell(3, 1, "A note."), role="note")]))]
+      == [(1, "Alpha"), (1, "May"), (1, "12"), (2, "Beta"), (2, "May"), (2, "15"), (4, "Gamma")])
+
 # 6. XML tables: thead, colspan and rowspan
 from xml_text import extract_sentences_xml  # noqa: E402
 

@@ -23,6 +23,8 @@ versions.
   `--strata`: it is when the papers kept, or those left out, are in more than one stratum. Also more exact: which judged papers
   count with `--eligible`, and the interval of the judged numbers alone with `--strata` (January 2027).
 - Tables of PDFs (January 2027):
+  - New: in a table over several pages, the first rows of a page stand under the names of the page before: `row_group` ("Lamps" over
+    "Red" on one page and "Blue" on the next) and, for rows without a label of their own, `row_label`. They had none.
   - Corrected: a table in one column of a page with two columns was missed or mixed with the other column when
     it has no caption that the reader knows, as in many papers that are not in English. Lines beside the rules of a table are not its
     rows now, and two tables side by side are two.

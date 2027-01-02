@@ -274,14 +274,101 @@ CASES = [
     ("The simulated data are on GitHub (https://github.com/example/sim).", "Methods", "methods",
      {("data_sharing", "Data in a repository or accession")}),
     ("The model is available on GitHub.", "Methods", "methods", set()),
+    # the authors paid: somebody paid for the study; also beside "no external funding"
+    ("This survey was self-funded.", "Funding", "back_matter",
+     {("funding", "Self-funded"), ("funding", "Funding section")}),
+    ("Self-funded by the two authors.", "Notes", "back_matter", {("funding", "Self-funded")}),
+    ("No external funding was received; the study was self-funded.", "Funding", "back_matter",
+     {("funding", "Self-funded")}),
+    ("The authors paid for the postage with their own money.", "Notes", "back_matter",
+     {("funding", "Self-funded")}),
+    ("We used our own savings for the postage.", "Notes", "back_matter", {("funding", "Self-funded")}),
+    ("No external funding was received.", "Funding", "back_matter", set()),
+    ("The study was not self-funded.", "Notes", "back_matter", set()),
+    ("This study was self-funded insurance research.", "Notes", "back_matter", set()),
+    ("The study was self-funded in most of the included reports.", "Results", "results", set()),
+    ("The survey participants were self-funded.", "Methods", "methods", set()),
+    ("The patients paid for the drug with their own money.", "Methods", "methods", set()),
+    ("Self-funded insurance plans were included.", "Methods", "methods", set()),
+    # data promised for later: only with a deposit named
+    ("The data will be made available after publication.", "Data availability", "back_matter", set()),
+    ("The data can be made publicly available once the trial has ended.", "Data availability",
+     "back_matter", set()),
+    ("The data will be shared in a public repository once all analyses are complete.",
+     "Data availability", "back_matter", set()),
+    ("The data can be made publicly available in a repository after the last visit.", "Methods",
+     "methods", set()),
+    ("After the last visit the data will be deposited in a repository.", "Methods", "methods", set()),
+    ("The data will be deposited in Dryad upon publication.", "Data availability", "back_matter",
+     {("data_sharing", "Data in a repository or accession"),
+      ("data_sharing", "Data availability section")}),
+    ("The data will be made available at https://example.org/data after publication.",
+     "Data availability", "back_matter", {("data_sharing", "Data availability section")}),
+    # available, and no place named
+    ("The data are publicly available.", "Data availability", "back_matter", set()),
+    ("All data are available online.", "Data availability", "back_matter", set()),
+    ("The data are freely available to everyone without restriction.", "Data availability",
+     "back_matter", set()),
+    ("The data are available on the website of our institute.", "Data availability", "back_matter",
+     {("data_sharing", "Data availability section")}),
+    ("The data are available in the supplement.", "Data availability", "back_matter",
+     {("data_sharing", "Data availability section")}),
+    ("Anonymised data of the COVID-19 survey are publicly available.", "Data availability",
+     "back_matter", set()),
+    ("The data will be made available in June.", "Data availability", "back_matter", set()),
+    ("The staff had no special access to any available data.", "Data availability", "back_matter",
+     set()),
+    # a deposit without its name: the name is often in the next sentence
+    ("The data of this survey can be found in online repositories.", "Data availability",
+     "back_matter", {("data_sharing", "Data availability section")}),
+    # cut at the end of a column: the place may follow
+    ("The data of this survey are available", "Data availability", "back_matter",
+     {("data_sharing", "Data availability section")}),
+]
+
+# words of a place, each on its own after "the data are available": the
+# data availability section counts
+PLACES = [
+    "at https://example.org/data", "at www.example.org", "(doi: 11.2222/x)", "(10.5555/12345678)", "[17]",
+    "in this article", "in the paper", "in the manuscript", "in the main text", "in the tables", "in the figures",
+    "in the appendix", "in the supplement", "as supporting information", "in the additional file",
+    "as additional material", "by accession", "as PRJNA000000", "as GSE000000", "on github", "on gitlab", "on osf",
+    "on zenodo", "on figshare", "on dryad", "on dataverse", "on mendeley", "on the website of the group",
+    "on our web pages", "at the address given", "see below", "at this url", "in the portal of the group",
+    "on the homepage of the group", "in the national archives", "under this link", "here", "as in the review", "as in this review",
+    "within the publication", "in the published report",
+    "in our data repository", "in the university repository", "in the institutional repository", "in the journal repository",
+    "in Example Bank", "at Example Bank", "from the Example Bank", "via Example Bank", "through Example Bank",
+    "under the Example Licence", "on Example Bank", "by Example Bank", "with Example Bank", "using Example Bank",
+    "to Example Bank", "(EXDB)",
+]
+# the same for data promised for later: whose repository it is names it
+LATER = ["in our repository", "in the university repository", "in the institutional repository", "in the journal data repository"]
+# not a place
+NO_PLACES = [
+    "", "online", "in January", "in February", "in March", "in April", "in May", "in June", "in July", "in August",
+    "in September", "in October", "in November", "in December", "to COVID-19 researchers", "to Covid researchers",
+    "for (re)use", "now [sic]",
 ]
 
 failed = 0
+for start, places, want in (("are available", PLACES, True), ("will be made available", LATER, True),
+                            ("can be found", ["here"], True), ("are available", NO_PLACES, False),
+                            ("will be made available", ["in a public repository"], False)):
+    for place in places:
+        sentence = f"The data {start} {place}".strip() + "."
+        rows = search([sentence], profile, sections=["Data availability"], parts=["back_matter"])
+        got = "Data availability section" in {r["item"] for r in keep_parts(rows, profile)
+                                              if not r.get("negation_suspected")}
+        if got != want:
+            failed += 1
+            print(f"NG {sentence} -> {got} (want {want})")
 for sentence, section, part, want in CASES:
     rows = search([sentence], profile, sections=[section], parts=[part])
     got = {(r["dimension"], r["item"]) for r in keep_parts(rows, profile) if not r.get("negation_suspected")}
     if got != want:
         failed += 1
         print(f"NG {sentence} -> {sorted(got)} (want {sorted(want)})")
-print(f"{len(CASES) - failed}/{len(CASES)} passed")
+total = len(CASES) + len(PLACES) + len(LATER) + len(NO_PLACES) + 2
+print(f"{total - failed}/{total} passed")
 sys.exit(1 if failed else 0)

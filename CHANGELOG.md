@@ -24,7 +24,8 @@ versions.
   count with `--eligible`, and the interval of the judged numbers alone with `--strata` (January 2027).
 - Tables of PDFs (January 2027):
   - New: in a table over several pages, the first rows of a page stand under the names of the page before: `row_group` ("Lamps" over
-    "Red" on one page and "Blue" on the next) and, for rows without a label of their own, `row_label`. They had none.
+    "Red" on one page and "Blue" on the next) and, for rows without a label of their own, `row_label`. They had none. The same over three and more pages, and for a second
+    level of names.
   - Corrected: a table in one column of a page with two columns was missed or mixed with the other column when
     it has no caption that the reader knows, as in many papers that are not in English. Lines beside the rules of a table are not its
     rows now, and two tables side by side are two.
@@ -48,7 +49,8 @@ versions.
   - Corrected: a DOI that is broken at a hyphen at the end of a line lost what comes after it.
   - Corrected: `reading_image_pages` counts a scanned page also when its picture is in a form (a page within the page), and not a
     small logo in one.
-  - Corrected: the viewer marks sentences also in fonts that do not say their letters, and with mathematical letters.
+  - Corrected: the viewer marks sentences also in fonts that do not say their letters, and with mathematical letters. A word right beside
+    such a letter does not count as a whole word.
   - Corrected: words with the hyphen U+2010, or with a soft hyphen in them, count when a word broken at a line end is joined.
   - Corrected: after two captions side by side, rows of a table further down the page were cut in two at the same place.
   - Corrected: a link to a reference after a word with joined letters ("fi") was not found in its sentence.
@@ -73,13 +75,22 @@ versions.
 - New: `map --cluster` goes with `--eligible` and with `--numbers`: the rate among the eligible papers, and the mean of a number, for the
   broader literature. The `cluster_` columns of `means_ppi.csv` and `mean_differences_ppi.csv` are new (January 2027).
 - New: `means_ppi.csv` has the share of the papers that give the number (`share_with_number`) also by PPI++, with its interval (January 2027).
-- New: `map` warns when the judged papers look drawn by a `--by` column and `--strata` is missing (January 2027).
-- Changed: `compare` stops before it writes `--reference-table` or `--reference-numbers` from a file of final answers in which some
-  are not settled. `--allow-unsettled` writes them without these answers, as before (January 2027).
+- New: `map` warns when the judged papers look drawn by a `--by` column and `--strata` is missing. Groups with few papers are put
+  together for this, and papers that the tool could not read are not counted (January 2027).
+- Changed: with `--cluster`, the weight of the tool (`cluster_lambda`) is computed with the rate of the judged papers, not with the corrected
+  rate. When the tool found far more in the papers not judged, the weight grew by itself: a little for
+  rates, without limit for scores and numbers that lie close together. In random samples the results hardly change
+  (January 2027; docs/statistics.md, Cluster-Robust PPI++, "Rate for the weight").
+- `means_ppi.csv` and `mean_differences_ppi.csv`: when only the `cluster_` interval is missing, the note says why; and `strata` is filled in also when there are
+  too few numbers for a mean (January 2027).
+- Changed: `compare` stops before it writes `--reference-table`, `--reference-numbers`, `--results`, `--pair-errors` or `--group-results` from
+  a file of final answers in which some are not settled. `--allow-unsettled` writes them without these answers, as before. The
+  word "discussion" in `settled_by` may have capitals and spaces around it (January 2027).
 - New: `phrase --profile NAME --try SENTENCE` shows which entries of a profile find a sentence, and why an entry
-  whose words are there gives no hit (January 2027).
+  whose words are there gives no hit, or which word negates it (January 2027).
 - New: `parse --out PAPERS.jsonl` writes all papers to one file, one on each line (January 2027).
-- The page for judging marks the button for the CSV when 20 answers are in no CSV, and when all papers are done (January 2027).
+- The page for judging marks the button for the CSV when 20 answers are in no CSV, and when all papers are done, also in a browser that keeps
+  no answers. Answers taken from a CSV are not counted as new (January 2027).
 - Corrected: "Figures 3 and A1-3" lost Figure 3 (`include_cited_floats`; January 2027).
 
 ## 0.9.2 - 2027-01-01

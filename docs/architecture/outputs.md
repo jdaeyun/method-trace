@@ -346,7 +346,9 @@ files. Formulas, reasons and simulations:
   packages, which are no dependencies. The point estimate of `ppi_mean` was
   checked against ppi_python: the same within 0.001 (it estimates lambda
   slightly differently). `ppi_cluster` was checked against ppi_py: the same but
-  for how it centres the values, which matters in small samples only.
+  for how it centres the values, which matters in small samples only. Its lambda takes
+  the rate of the judged papers (lambda 0), not that at 1 as the paper does: with the latter it can
+  grow by itself when the tool finds more in the papers not judged.
 - Ours, not part of the published methods: the small-sample term 2/n^2
   (`PSEUDO`; `_PAIR_PSEUDO` for pairs), and in `_cluster_interval` G / (G - 1),
   that term by effective clusters and the t quantile (`_t_quantile`, a series,

@@ -405,7 +405,32 @@ with open(sys.argv[2], "w", encoding="utf-8", newline="") as f:
   const still = await due(many);
   await csv(many);
   check("one file: ... also when it is opened again, until the CSV is saved", still && !(await due(many)), still);
+  // the same answers in another browser, from a CSV: they are in a CSV, and the button does not ask for one
+  const given = await copies(["a", "b", "c", "d", "e", "f"]);
+  await given.setInputFiles("#csv", await csv(many));
+  await given.waitForFunction(() => /answers taken/.test(document.getElementById("saved").textContent));
+  check("one file: answers taken from a CSV are not new", /^20 answers taken/.test(await given.textContent("#saved")) && !(await due(given)), await given.textContent("#saved"));
+  await given.fill("#who", "MN");
+  await given.click(`#papers button:text-matches("^f")`);
+  await answer(given, "coi", "no");
+  await given.waitForFunction(() => document.getElementById("saved").textContent.includes(" 1 new "));
+  check("one file: ... the next one is the first new one", !(await due(given)), await given.textContent("#saved"));
+  await given.context().close();
   await many.context().close();
+  // a browser that keeps nothing: the button stands out as well
+  const lost = await copies(["a", "b", "c", "d", "e", "f"]), lit = [];
+  await lost.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
+  await lost.fill("#who", "MN");
+  for (const id of ["a", "b", "c", "d", "e"]) {
+    await lost.click(`#papers button:text-matches("^${id}")`);
+    for (const item of items) {
+      await answer(lost, item, "no");
+      await lost.waitForFunction((n) => document.getElementById("saved").textContent.includes(`(${n} so far)`), lit.length + 1);
+      lit.push(await due(lost));
+    }
+  }
+  check("one file: ... and in a browser that does not keep the answers", lit.length === 20 && lit.indexOf(true) === 19, lit);
+  await lost.context().close();
   const single = await copies(["a"]);
   await single.fill("#who", "MN");
   await single.click("#papers button");
@@ -417,6 +442,18 @@ with open(sys.argv[2], "w", encoding="utf-8", newline="") as f:
     seen.push(await due(single));
   }
   check("one file: ... and when all papers are done", every.length > 3 && seen.indexOf(true) === every.length - 1, [every, seen]);
+  // a CSV brings all other answers: the paper is done, and the one newer answer is in no CSV yet
+  const rest = await copies(["a"]);
+  await rest.fill("#who", "MN");
+  await rest.waitForTimeout(1100);         // times are in seconds
+  await rest.click("#papers button");
+  await answer(rest, every[0], "yes");
+  await rest.waitForFunction(() => document.getElementById("saved").textContent.includes(" 1 new "));
+  const early = await due(rest);
+  await rest.setInputFiles("#csv", await csv(single));
+  await rest.waitForFunction(() => /answers taken/.test(document.getElementById("saved").textContent));
+  check("one file: ... also when a CSV fills in the rest", !early && await due(rest), [early, await rest.textContent("#saved")]);
+  await rest.context().close();
   await single.context().close();
 
   // the CSV sent back is a file of records like that of the server

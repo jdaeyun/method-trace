@@ -322,18 +322,31 @@ def ppi_stratified(strata):
 
 
 UNEVEN = 3.09           # standard normal quantile of 0.999
+MIN_EXPECTED = 5        # papers in each cell of the test, as usual for chi-square
 
 
 def uneven(groups):
     """Whether the judged papers are not spread over the groups as all
     papers are, more than a simple random draw would give (p < 0.001,
     chi-square test; its tail by Wilson and Hilferty): a sign that they were
-    drawn by these groups. groups: [(judged papers, papers)]."""
+    drawn by these groups. groups: [(judged papers, papers)]. Groups are put
+    together, from the largest on, until MIN_EXPECTED papers are expected
+    among the judged and among the others: with fewer the test finds too much."""
     groups = [(k, n) for k, n in groups if n]
     judged, papers = (sum(x) for x in zip(*groups)) if groups else (0, 0)
-    if len(groups) < 2 or not 0 < judged < papers:
+    if not 0 < judged < papers:
         return False
-    share, df = judged / papers, len(groups) - 1
+    share, joined, now = judged / papers, [], (0, 0)
+    for k, n in sorted(groups, key=lambda g: -g[1]):
+        now = now[0] + k, now[1] + n
+        if now[1] * min(share, 1 - share) >= MIN_EXPECTED:
+            joined.append(now)
+            now = (0, 0)
+    if joined:      # what is left goes to the last one
+        joined[-1] = joined[-1][0] + now[0], joined[-1][1] + now[1]
+    groups, df = joined, len(joined) - 1
+    if df < 1:
+        return False
     x2 = sum((k - n * share) ** 2 / (n * share * (1 - share)) for k, n in groups)
     return (x2 / df) ** (1 / 3) > 1 - 2 / (9 * df) + UNEVEN * math.sqrt(2 / (9 * df))
 
@@ -408,7 +421,8 @@ def ppi_cluster(strata):
     of the squares of the clusters' sums. Papers of one cluster may so
     depend on each other in any way.
 
-    Not in the paper: lam is kept within 0 and 1 (_limit); the small-sample
+    Not in the paper: for lam, e has the rate at lam = 0, not at 1; lam is
+    kept within 0 and 1 (_limit); the small-sample
     term (PSEUDO), here PSEUDO / (n x effective number of judged clusters):
     what the judged papers have not shown may come a cluster at a time, not
     a paper at a time. It is PSEUDO / n^2 when every judged paper has a
@@ -451,9 +465,11 @@ def ppi_cluster(strata):
                 s[1] -= w * (f - mean) / len(unlab)
         return rate, sums
     tool = [f for lab, unlab in strata for f in [f for _, f, _ in lab] + [f for f, _ in unlab]]
-    # e with the rate at the largest lam (1 for 0 / 1 values)
     limit = _limit(min(tool), max(tool))
-    _, sums = cluster_sums(limit)
+    # e with the rate of the judged papers alone (lam 0), as for ppi_mean. With
+    # the rate at a large lam, every e has the same part in it when the tool finds
+    # more in the others than in the judged papers, and lam grows by itself
+    _, sums = cluster_sums(0.0)
     square = sum(z * z for _, z in sums.values())
     lam = _clip(sum(e * z for e, z in sums.values()) / square, limit) if square > 0 else 0.0
     rate, sums = cluster_sums(lam)
@@ -567,14 +583,13 @@ def _cluster_ratio(strata, small, limits=True):
                     s[2 * j] += between[j]
                     s[2 * j + 1] -= p["w"] * (f[j] - p["centre"][j]) / len(p["unlab"])
         return rate, sums
-    (bottom, top), _ = sums_at(0.0)
+    (bottom, top), sums = sums_at(0.0)      # as in ppi_cluster
     r = top / bottom
     tool = [f for lab, unlab in strata for f in [x[1] for x in lab] + [x[0] for x in unlab]]
     values = [f[1] - r * f[0] for f in tool]
     limit = _limit(min(values), max(values))
     if len({f[0] for f in tool}) > 1:       # as in _among
         limit = min(1.0, limit)
-    _, sums = sums_at(limit)
     along = [(s[2] - r * s[0], s[3] - r * s[1]) for s in sums.values()]
     square = sum(z * z for _, z in along)
     lam = _clip(sum(e * z for e, z in along) / square, limit) if square > 0 else 0.0

@@ -177,8 +177,8 @@ definition is not clear.
 3. **Settle the rest together**: `methodtrace annotate annotation_data/final.csv --annotator "AB + CD"`. The page shows
    only the papers and items still to settle, with what each had said. Give the final answer, or
    take one over with its evidence. With `--html` it is one file again, for people without Python.
-4. **Give `final.csv` to `compare`** in place of a workbook. It warns of what is not settled yet, and writes no reference
-   table until all is: an answer left out because two people differ on it is not missing at random. To leave these out all the same, add `--allow-unsettled`.
+4. **Give `final.csv` to `compare`** in place of a workbook. It warns of what is not settled yet, and until all is, it writes no reference
+   table and no file with the errors of the tool (`--results`, `--pair-errors`, `--group-results`): an answer left out because two people differ on it is not missing at random. To leave these out all the same, add `--allow-unsettled`.
 
 `agreement.csv` has a row for each item and each two people:
 
@@ -336,7 +336,7 @@ that do not.
   years of different sizes), add `--strata COLUMN`. Each group is then estimated on
   its own and weighted by its size. The interval takes into account that another
   sample of papers would have other shares of each group. Without it a simple random sample is assumed. If the judged
-  papers are spread over the groups of a `--by` column much more unevenly than a random draw gives, a warning says so.
+  papers are spread over the groups of a `--by` column much more unevenly than a random draw gives, a warning says so (papers that the tool could not read are not counted).
 - **`--strata` with `--by`** needs 10 judged papers in every stratum of every
   group: `--strata year --by journal` needs them for every year of every journal.
   For many small groups use [`--dsl`](#regressions---dsl).

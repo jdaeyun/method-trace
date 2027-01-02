@@ -279,7 +279,11 @@ class RecordsFile:
         if "settled_by" in rows.fieldnames:
             people = sum(c.startswith("person") and c.endswith("_annotator") for c in rows.fieldnames)
             self.columns = CSV_COLUMNS + decision_columns(people)
-        return [{c: r.get(c) or "" for c in self.columns} for r in rows]
+        found = [{c: r.get(c) or "" for c in self.columns} for r in rows]
+        for r in found:
+            if "settled_by" in r:       # as compare.py reads it, when a spreadsheet changed it
+                r["settled_by"] = r["settled_by"].strip().lower()
+        return found
 
     def _write(self):
         out = io.StringIO(newline="")

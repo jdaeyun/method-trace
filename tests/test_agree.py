@@ -216,6 +216,19 @@ with tempfile.TemporaryDirectory() as tmp:
     said, stop = run(compare.main, tmp / "out" / "final.csv", tmp / "p1.csv", "--items", tmp / "own.yaml", "--reference-table", tmp / "ref.csv")
     check("compare writes no reference while answers are not settled", "5 answers in 3 papers are not settled yet" in (stop or "")
           and "--allow-unsettled" in stop and not (tmp / "ref.csv").exists(), (said, stop))
+    stops = {}
+    for option in ("--results", "--pair-errors", "--group-results"):
+        more = ["--by", "year", "--groups", tmp / "years.csv"] if option == "--group-results" else []
+        (tmp / "years.csv").write_text("paper_id,year\np1,2020\np2,2021\np3,2021\np4,2020\n", encoding="utf-8")
+        stops[option] = [run(compare.main, tmp / "out" / "final.csv", tmp / "p1.csv", "--items", tmp / "own.yaml", option, tmp / "no.csv", *more)[1] or "", (tmp / "no.csv").exists()]
+    check("... nor the errors of the tool that map corrects rates with", all("not settled yet" in s and not there for s, there in stops.values()), stops)
+    # "discussion" as a spreadsheet or a person may have changed it
+    changed = (tmp / "out" / "final.csv").read_text(encoding="utf-8-sig").replace(",discussion,", ", Discussion ,")
+    (tmp / "changed.csv").write_text(changed, encoding="utf-8-sig")
+    _, stop = run(compare.main, tmp / "changed.csv", tmp / "p1.csv", "--items", tmp / "own.yaml", "--reference-table", tmp / "ref.csv")
+    check("... nor when the word is written otherwise", " Discussion " in changed and "5 answers in 3 papers are not settled yet" in (stop or ""), stop)
+    check("... and the page knows it", "cup" not in annotate.task(annotate.go_on(type("Options", (), dict(
+        records=str(tmp / "changed.csv"), items=None, annotator="AB + CD", folder=None))()), "x.csv")["final"]["p2"])
     said, stop = run(compare.main, tmp / "out" / "final.csv", tmp / "p1.csv", "--items", tmp / "own.yaml", "--reference-table", tmp / "ref.csv", "--allow-unsettled")
     check("compare takes the final file and says what is not settled (eligibility first)", stop is None
           and "5 answers in 3 papers are not settled yet" in said, (said, stop))

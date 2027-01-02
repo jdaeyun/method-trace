@@ -57,9 +57,11 @@ class _Page:
         self.letters, self.index = letters(self.text)
 
     def whole_word(self, start, end):
-        """Whether no letter stands right before or after the letters start to end."""
-        first, last = self.index[start], self.index[end - 1]
-        return not any(text.isalpha() for text in self.text[max(first - 1, 0):first] + self.text[last + 1:last + 2])
+        """Whether no letter stands right before or after the letters start to end.
+        (A character of two parts has "" for the second one.)"""
+        before = next(filter(None, reversed(self.text[:self.index[start]])), "")
+        after = next(filter(None, self.text[self.index[end - 1] + 1:]), "")
+        return not (before[-1:].isalpha() or after[:1].isalpha())
 
     def boxes(self, start, end):
         """A box for each line of the letters start to end."""

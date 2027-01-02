@@ -9,7 +9,7 @@ Usage:
          [--eligible COLUMN]
          [--dsl [--sample-prob P | --sample-prob-column NAME]]]
         [--accuracy RESULTS.csv [--known KNOWN.csv] [--seed N] [--draws N]]
-    python src/make_map.py VALUES.csv --out MAP_FOLDER --numbers [--reference ...]
+    python src/make_map.py VALUES.csv --out MAP_FOLDER --numbers [--reference ... [--cluster COLUMN]]
         [--papers ...] [--by COLUMN ...] [--strata COLUMN]
         (means of numbers such as I2 instead of rates: map_numbers.py)
 
@@ -1130,13 +1130,14 @@ def check_sampling(table, meta, columns, papers_path, reference, dsl, sample_pro
                                "not both (each sets sample_prob)")
 
 
-def tell_uneven(groups, judged):
+def tell_uneven(groups, judged, read):
     """Without --strata: say so when the judged papers look drawn by a
-    column of --by. judged: their ids."""
+    column of --by. judged: their ids; read: the ids of the papers that have
+    an answer of the tool, from which they are drawn."""
     counts = {}
     for (column, _), pids in groups.items():
         if column != "all":
-            counts.setdefault(column, []).append((sum(p in judged for p in pids), len(pids)))
+            counts.setdefault(column, []).append((sum(p in judged and p in read for p in pids), sum(p in read for p in pids)))
     for column, found in counts.items():
         if uneven(found):
             shares = [k / n for k, n in found if n]
@@ -1181,7 +1182,7 @@ def write_ppi(out, table, columns, groups, reference, person, strata, clusters, 
               "sample of the table's papers, not papers the tool was tuned on; give "
               "--strata COLUMN if they were drawn by strata (e.g. the same number per "
               "year)")
-        tell_uneven(groups, reference)
+        tell_uneven(groups, reference, {r["paper_id"] for r in table if any(r[c] != "" for c in columns)})
 
 
 def write_dsl(out, table, columns, reference, meta, sample_prob, prob_column, strata):

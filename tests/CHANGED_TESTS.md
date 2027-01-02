@@ -19,6 +19,26 @@ A reason says one of these, and what it rests on:
 
 ## Unreleased
 
+- `test_map.py: ppi_cluster: lam and variance by the paper's equations`: behaviour: for the weight, the error of a judged paper is taken from the
+  rate of the judged papers, 0.5 here, not from the rate at lam = 1, 0.55 (docs/statistics.md, Cluster-Robust PPI++, "Rate for the weight"). The
+  equations are the same.
+- `test_map.py: ppi_cluster: a rate above 1 is set to 1, raw_rate keeps it`: behaviour: with that weight the old sample gives 0.995, which is not
+  past 1. The new one does by the sums written out above it (1.006).
+- `test_numbers.py: command`: behaviour: in "judged papers drawn by a column of --by", the paper that the tool could not read is not counted any more: 23 of
+  29 early papers are 79%, where 24 of 30 were 80% (docs/rates.md, CHANGELOG.md).
+- `compare.py: read_records`: same meaning: `settled_by` is read without regard to capitals and spaces, as `reported` is. No number of a file that `agree` wrote changes.
+- `compare.py: main`: behaviour: it stops for more of the files it writes when answers are not settled (docs/rates.md, CHANGELOG.md). What it counts is the same.
+- `compare_tests.py: template_end`: wrong test: it stopped with an error, or at the wrong place, at a comment or a regular expression in a `${...}`, and "++" was two signs.
+- `compare_tests.py: js_tokens`: wrong test: the same; its loop is in `js_piece` now.
+- `compare_tests.py: []`: wrong test: see the next line.
+- `compare_tests.py: changed`: wrong test: a new check with the same step before an old one was listed as "at another place". The steps are
+  paired by the longest row of steps that both versions have in the same order; a step that changes places is still listed.
+- `test_consistency.py: headings`: same meaning: the check of CITATION.cff accepts one result for a release and one for a development version, no longer either of them.
+- `test_tests.py: either`: wrong test: "not (A and B)" accepts one thing or another, and "not (A or B)" does not (De Morgan).
+- `test_tests.py: both`: wrong test: the same.
+- `test_tests.py: weak`: wrong test: the results that test_consistency.py adds to `checks` were not looked at.
+- `test_tests.py: weak_js`: wrong test: "||" within brackets or a "!" was not seen.
+- `test_tests.py: f'{path.name}: every check can fail and accepts one result'`: same meaning: the text of the file is read once, for the new check of its end too.
 - `test_table_errors.py: f'{name} fails: the cells are kept, and the table says so'`: same meaning: also for the new step `under_last_names`; the two others as before.
 - `test_map.py: ppi_cluster_difference: other journals: the variances add`: wrong test: for two groups of 10 other journals
   each it expected 20 / 19, the G / (G - 1) of all 20. The variance of each group has 10 / 9, and for groups without a common

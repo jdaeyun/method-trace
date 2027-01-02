@@ -159,11 +159,15 @@ def _by_cluster(pids, tool, judged, strata, clusters):
     return ppi_cluster_number([x for _, x in sorted(parts.items())])
 
 
-def _few_clusters(*estimates):
-    """What to say when there are too few clusters for an interval, or ""."""
+def _no_cluster_interval(*estimates):
+    """Why there is no cluster_ interval of a mean, or of the difference of two, or ""."""
     effective = min(e["effective"] for e in estimates)
-    return (f"no cluster_ interval: {effective:.0f} effective clusters, fewer than {MIN_CLUSTERS}" if effective < MIN_CLUSTERS
-            else "")
+    if effective < MIN_CLUSTERS:
+        return f"no cluster_ interval: {effective:.0f} effective clusters, fewer than {MIN_CLUSTERS}"
+    if any(e["ci_low"] is None for e in estimates):
+        return ("no cluster_ interval: with the clusters, the share of papers with a number is not clearly above 0, "
+                "or all numbers are the same")
+    return ""
 
 
 def number_errors(columns, tool, judged, values_path):
@@ -269,7 +273,7 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                        judged_no_value=no_value, note=why)
             if share:
                 row.update(share_with_number=_show(share["rate"]), share_ci_low=_show(share["ci_low"]),
-                           share_ci_high=_show(share["ci_high"]))
+                           share_ci_high=_show(share["ci_high"]), strata=share.get("strata", ""))
             if est:
                 notes = ["mean of the papers that give a number",
                          "assumes the judged papers are a random sample of these papers"
@@ -281,7 +285,7 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                     notes.append(NO_INTERVAL)
                 if est["gain"] is not None and est["gain"] < 1 and unlab:
                     notes.append("gain below 1: the judged papers alone give a narrower interval (sample_ci)")
-                row.update(strata=est["strata"] if est["strata"] > 1 else "", ppi_mean=_show(est["mean"]),
+                row.update(ppi_mean=_show(est["mean"]),
                            ppi_ci_low=_show(est["ci_low"]), ppi_ci_high=_show(est["ci_high"]),
                            sample_mean=_show(est["sample_mean"]),
                            sample_ci_low=_show(est["sample_ci_low"]), sample_ci_high=_show(est["sample_ci_high"]),
@@ -292,7 +296,7 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                     row.update(clusters=of["clusters"], clusters_effective=f"{of['effective']:.1f}",
                                cluster_mean=_show(of["mean"]), cluster_ci_low=_show(of["ci_low"]),
                                cluster_ci_high=_show(of["ci_high"]), cluster_lambda=_show(of["lam"]))
-                    row["note"] += f"; {_few_clusters(of)}" if _few_clusters(of) else ""
+                    row["note"] += f"; {_no_cluster_interval(of)}" if _no_cluster_interval(of) else ""
             rows.append(row)
     write(out / "means_ppi.csv", rows, PPI_MEAN_COLUMNS)
     figures, told = group_figures(rows, "means_ppi", "ppi_mean", "Mean among the papers that give a number",
@@ -302,7 +306,7 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
     for text in told:
         print(text, file=sys.stderr)
     if strata is None:
-        tell_uneven(groups, linked)
+        tell_uneven(groups, linked, set().union(*tool.values()))
     if by:
         differences = []
         for column_by, values in compared_groups(groups):
@@ -322,7 +326,7 @@ def map_numbers(table_path, out, reference_path=None, papers_path=None, by=(), s
                             pair = robust[c, column_by, group], robust[c, column_by, first]
                             d, low, high = ppi_cluster_number_difference(*pair)
                             row.update(cluster_difference=_show(d), cluster_ci_low=_show(low), cluster_ci_high=_show(high))
-                            row["note"] += f"; {_few_clusters(*pair)}" if _few_clusters(*pair) else ""
+                            row["note"] += f"; {_no_cluster_interval(*pair)}" if _no_cluster_interval(*pair) else ""
                     else:
                         row["note"] = "; ".join(f"group {g}: {w}" for g, w in ((first, base_why), (group, why)) if w)
                     differences.append(row)

@@ -325,5 +325,20 @@ check("a font whose codes are glyph numbers: the letters that the reader makes o
 _pairs = [int.from_bytes("\U0001d45b is 7".encode("utf-16-be")[k:k + 2], "big") for k in range(0, 14, 2)]
 check("a mathematical letter in two parts of the list is one letter", found(_pairs, "n is 7") == (0, 6), found(_pairs, "n is 7"))
 
+
+def whole(text, word):
+    """Whether the word is a word of its own on a page with this text."""
+    from pdf_places import _Page
+    units = text.encode("utf-16-be")
+    doc = _Doc([int.from_bytes(units[k:k + 2], "big") for k in range(0, len(units), 2)], ())
+    doc.page = lambda n: None
+    page = _Page(doc, 0)
+    at = page.letters.find(word)
+    return page.whole_word(at, at + len(word))
+
+
+check("a word right beside a letter in two parts is no whole word", [whole(t, "tea") for t in ("\U0001d45btea is", "a tea\U0001d45b", "\U0001d45b tea \U0001d45b", "tea", "(tea)")]
+      == [False, False, True, True, True])
+
 print(f"{sum(checks)}/{len(checks)} passed")
 sys.exit(0 if all(checks) else 1)

@@ -57,16 +57,16 @@ Percentages with 95% intervals:
 |---|---|---|---|---|---|
 | text_found | 99.6 (99.6 to 99.7) | 98.9 (98.6 to 99.1) | 99.6 (99.5 to 99.7) | 99.6 (99.5 to 99.7) | 99.6 (99.5 to 99.7) |
 | text_in_xml | 95.4 (94.9 to 95.8) | 98.7 (98.4 to 99.0) | 95.0 (94.5 to 95.4) | 95.2 (94.7 to 95.6) | 93.3 (92.8 to 93.8) |
-| in_order | 98.7 (98.4 to 98.9) | 97.8 (97.3 to 98.2) | 98.8 (98.5 to 99.0) | 97.9 (97.5 to 98.3) | 98.7 (98.4 to 98.9) |
+| in_order | 98.8 (98.5 to 99.0) | 97.8 (97.3 to 98.2) | 98.8 (98.5 to 99.0) | 97.9 (97.5 to 98.3) | 98.7 (98.4 to 98.9) |
 | headings_found | 95.0 (93.4 to 96.2) | 80.4 (78.0 to 82.6) | 82.1 (77.1 to 86.2) | 79.6 (74.5 to 83.9) | 0.0 (0.0 to 2.4) |
-| headings_right | 87.5 (85.0 to 89.7) | 92.1 (89.9 to 93.8) | 88.0 (85.9 to 89.9) | 87.1 (83.9 to 89.7) | - |
-| headings_right_all | 81.5 (79.2 to 83.6) | 88.2 (85.4 to 90.4) | 82.1 (80.2 to 83.9) | 81.7 (78.5 to 84.4) | - |
+| headings_right | 87.9 (85.4 to 90.0) | 92.1 (89.9 to 93.8) | 88.0 (85.9 to 89.9) | 87.1 (83.9 to 89.7) | - |
+| headings_right_all | 81.8 (79.5 to 83.9) | 88.2 (85.4 to 90.4) | 82.1 (80.2 to 83.9) | 81.7 (78.5 to 84.4) | - |
 | tables_found | 95.8 (91.2 to 98.1) | 66.6 (58.4 to 73.8) | 97.8 (95.6 to 98.9) | 97.9 (95.4 to 99.1) | 0.0 (0.0 to 3.3) |
-| tables_right | 93.9 (90.0 to 96.3) | 95.0 (90.7 to 97.3) | 92.8 (88.7 to 95.5) | 93.1 (89.4 to 95.7) | - |
+| tables_right | 93.8 (90.1 to 96.2) | 95.0 (90.7 to 97.3) | 92.8 (88.7 to 95.5) | 93.1 (89.4 to 95.7) | - |
 | cells_found | 96.1 (94.0 to 97.5) | 47.3 (39.3 to 55.4) | 84.8 (77.1 to 90.2) | 90.2 (86.4 to 93.0) | 0.0 (0.0 to 3.3) |
 | cells_found_signs | 95.9 (93.8 to 97.3) | 47.1 (39.1 to 55.2) | 84.1 (76.3 to 89.7) | 88.9 (84.6 to 92.2) | 0.0 (0.0 to 3.3) |
-| cells_right | 93.6 (90.4 to 95.8) | 79.9 (74.8 to 84.2) | 87.4 (81.1 to 91.8) | 85.3 (80.9 to 88.9) | - |
-| cells_placed | 82.9 (75.7 to 88.3) | - | 65.3 (55.6 to 73.9) | - | - |
+| cells_right | 93.8 (90.6 to 95.9) | 79.9 (74.8 to 84.2) | 87.4 (81.1 to 91.8) | 85.3 (80.9 to 88.9) | - |
+| cells_placed | 83.1 (75.9 to 88.5) | - | 65.3 (55.6 to 73.9) | - | - |
 | grid_right | 81.2 (75.2 to 86.1) | 30.9 (24.4 to 38.3) | 73.5 (67.0 to 79.1) | 70.9 (64.7 to 76.4) | 0.0 (0.0 to 3.3) |
 
 Difference from MethodTrace on the same papers, in points:
@@ -75,16 +75,16 @@ Difference from MethodTrace on the same papers, in points:
 |---|---|---|---|---|
 | text_found | -0.8 (-1.0 to -0.6) | +0.0 (-0.0 to +0.0) | -0.0 (-0.1 to +0.0) | -0.0 (-0.0 to +0.0) |
 | text_in_xml | +3.3 (+3.0 to +3.7) | -0.4 (-0.7 to -0.0) | -0.2 (-0.6 to +0.2) | -2.1 (-2.4 to -1.7) |
-| in_order | -0.8 (-1.3 to -0.4) | +0.1 (-0.1 to +0.3) | -0.7 (-1.1 to -0.4) | +0.0 (-0.0 to +0.1) |
+| in_order | -0.9 (-1.4 to -0.5) | +0.0 (-0.2 to +0.2) | -0.8 (-1.1 to -0.5) | -0.0 (-0.2 to +0.1) |
 | headings_found | -14.6 (-16.6 to -12.6) | -12.9 (-16.9 to -9.0) | -15.4 (-19.6 to -11.2) | -95.0 (-96.4 to -93.6) |
-| headings_right | +4.6 (+2.6 to +6.5) | +0.5 (-1.4 to +2.4) | -0.4 (-3.2 to +2.4) | - |
-| headings_right_all | +6.6 (+5.2 to +8.1) | +0.6 (-1.4 to +2.7) | +0.1 (-2.6 to +2.9) | - |
+| headings_right | +4.2 (+2.3 to +6.1) | +0.2 (-1.7 to +2.0) | -0.8 (-3.6 to +2.0) | - |
+| headings_right_all | +6.3 (+4.9 to +7.8) | +0.3 (-1.8 to +2.4) | -0.2 (-2.9 to +2.6) | - |
 | tables_found | -29.3 (-37.6 to -20.9) | +1.9 (-1.8 to +5.7) | +2.1 (-1.4 to +5.6) | -95.8 (-99.1 to -92.6) |
-| tables_right | +1.1 (-2.5 to +4.7) | -1.1 (-4.3 to +2.2) | -0.7 (-3.5 to +2.1) | - |
-| cells_found | -48.8 (-57.3 to -40.2) | -11.3 (-17.7 to -4.8) | -5.9 (-8.9 to -2.9) | -96.1 (-97.8 to -94.3) |
+| tables_right | +1.1 (-2.3 to +4.6) | -1.1 (-4.5 to +2.4) | -0.7 (-3.7 to +2.3) | - |
+| cells_found | -48.8 (-57.3 to -40.2) | -11.3 (-17.7 to -4.8) | -5.9 (-8.9 to -2.9) | -96.1 (-97.8 to -94.4) |
 | cells_found_signs | -48.9 (-57.4 to -40.3) | -11.8 (-18.4 to -5.2) | -7.0 (-10.4 to -3.5) | -95.9 (-97.6 to -94.2) |
-| cells_right | -13.7 (-18.5 to -8.8) | -6.2 (-10.3 to -2.1) | -8.2 (-11.1 to -5.4) | - |
-| cells_placed | - | -17.6 (-25.4 to -9.7) | - | - |
+| cells_right | -13.8 (-18.6 to -9.0) | -6.4 (-10.5 to -2.3) | -8.4 (-11.2 to -5.6) | - |
+| cells_placed | - | -17.8 (-25.7 to -9.9) | - | - |
 | grid_right | -50.3 (-57.7 to -43.0) | -7.7 (-14.3 to -1.2) | -10.3 (-16.6 to -4.0) | -81.2 (-86.7 to -75.8) |
 
 "Plain text" is what pypdfium2 gives for each page, in the order of the
@@ -143,7 +143,7 @@ as 200 papers can tell. PyMuPDF4LLM kept the grid of 75% of the upright tables
 Seconds per paper on the same computer (Intel Xeon 2.10 GHz, 4 cores, no
 GPU), one paper after another with nothing else running, on 20 of the
 papers (two per year, 13 pages on average). MethodTrace was timed with
-release 0.3.0; 0.9.2 takes about as long as the releases between
+release 0.3.0; 0.10.0 takes about as long as the releases between
 ([pdf_vs_xml.md](pdf_vs_xml.md#speed)):
 
 | tool | cores | median | mean |
@@ -167,7 +167,7 @@ faster; that was not measured.
   written on them, but the new rules since 0.4.0 came after the
   results of the release before on them were known: 0.3.0 had found fewer
   cells (92%), and the grid of fewer tables was right (68%, Docling 73%).
-- MethodTrace 0.9.2 (pypdfium2 5.16.1),
+- MethodTrace 0.10.0 (pypdfium2 5.16.1),
   GROBID 0.9.1 (official image with
   the CRF models, `processFulltextDocument`, no lookup of references
   online), Docling 2.159.2 (default layout and table models, OCR off, CPU),

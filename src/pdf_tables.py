@@ -25,9 +25,10 @@ pypdfium2 is imported here, inside the functions.
 """
 import ctypes
 import re
+import unicodedata
 from collections import Counter
 from functools import cached_property
-from itertools import groupby
+from itertools import groupby, takewhile
 from statistics import median
 
 if __package__:
@@ -475,6 +476,13 @@ REFERENCE_LINE = re.compile(r"^\[?\d{1,3}[.\]]\s|\bdoi\b|https?://|\bet al\b.*\b
 # a share of lines in small print between these, the rules enclose running
 # text and a figure or a list
 RULED_MIXED = (0.12, 0.98)
+# Text in small print between rules, such as the funding and the interests of the authors:
+RULED_ACROSS = 2 / 3   # its lines are in one piece, from the left end over this share of the width of all lines
+ACROSS_WORDS = 4       # and have this many words of letters
+RULED_TEXT = 0.55      # with this share of such lines, the rules enclose text
+COPY_LINES = 10        # a caption that the page has twice is a copy when, in (at most) this many lines after it,
+COPY_WORDS = 0.5       # more than this share of the words are the same
+LETTER_WORD = re.compile(r"[^\W\d_]{2,}")
 ABSTRACT_LINE = re.compile(r"^(A ?B ?S ?T ?R ?A ?C ?T|Abstract)$")    # in a box with it
 
 
@@ -497,6 +505,17 @@ def is_statement(text):
     """A line that starts with a back-matter label ("Conflict of Interest: The author ...")."""
     label, colon, rest = text.partition(":")
     return bool(colon and rest.strip()) and common_part(label) == "back_matter"
+
+
+def is_text_between_rules(lines):
+    """Whether the lines between rules are text, in letters of any size:
+    most of them run in one piece from the left end over most of the width.
+    The lines of a table are in pieces, or stand in one of its columns."""
+    left = min(ln.left for ln in lines)
+    width = max(ln.right for ln in lines) - left
+    across = sum(ln.blocks == 1 and ln.left <= left + 2 * ln.size and ln.right - ln.left >= RULED_ACROSS * width
+                 and len(LETTER_WORD.findall(ln.text)) >= ACROSS_WORDS for ln in lines)
+    return across >= RULED_TEXT * len(lines)
 
 
 def part_heading_line(line, body):
@@ -534,7 +553,8 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
     lines are partly small print and partly running text (RULED_MIXED: a
     figure or a list and the text around it). Not a box with an abstract
     (ABSTRACT_LINE) or a statement (is_statement: "Conflict of Interest:
-    ..."). Not a box ("Box 1": boxes stay running text), and
+    ..."). Not text in small print, such as the statements of the authors
+    at the end of a paper (is_text_between_rules). Not a box ("Box 1": boxes stay running text), and
     not two columns of long cells (median >= RULED_LONG characters in
     both: a page of two-column text, such as the back matter, between
     rules). Not on the first page (title, authors and abstract
@@ -598,7 +618,8 @@ def ruled_tables(page, lines, body, taken, repeated, textpage=None, page_rules=N
                     and not RULED_MIXED[0] * len(ks) < small < RULED_MIXED[1] * len(ks)
                     and refs < RULED_REFERENCES * len(ks)
                     and not any(BOX_START.match(lines[k].text) or ABSTRACT_LINE.match(lines[k].text)
-                                or is_statement(lines[k].text) for k in ks)):
+                                or is_statement(lines[k].text) for k in ks)
+                    and not is_text_between_rules([lines[k] for k in ks])):
                 cells = table_cells([lines[k] for k in ks], page_rules, textpage, page_fills, close=False)
                 cols = sorted({c["col"] for c in cells})
                 body_rows = {c["row"] for c in cells if c["role"] == "body"}
@@ -1207,6 +1228,18 @@ class Sheet:
                 if tables else None) or cells
 
 
+def words_in_any_order(lines):
+    return Counter(re.findall(r"\w+", unicodedata.normalize("NFKC", " ".join(ln.text for ln in lines)).lower()))
+
+
+def is_copy(words, others):
+    """Are the words after a caption those after the same caption elsewhere on
+    the page? Some PDFs hold the page of the manuscript, unseen, under the
+    printed one, a few lines higher or lower. Another part of a table has
+    other rows."""
+    return sum((words & others).values()) > COPY_WORDS * min(sum(words.values()), sum(others.values()))
+
+
 class FloatFinder:
     """The tables and figures of one page (find_floats): taken holds the
     indices of the lines that leave the running text, floats what was found."""
@@ -1226,7 +1259,7 @@ class FloatFinder:
 
     def read_captions(self):
         """The captions of the page, each table with the lines after its caption."""
-        lines, k = self.lines, 0
+        lines, k, after = self.lines, 0, []
         while k < len(lines):
             kind = None if self.repeated(lines[k].text) else is_caption(self.up, k, self.body)
             if not kind:
@@ -1234,11 +1267,15 @@ class FloatFinder:
                 continue
             end = self.end_of_caption(k, kind)
             self.taken.update(range(k, end))
+            words = words_in_any_order(takewhile(lambda ln, name=lines[k].text: ln.text != name, lines[end:end + COPY_LINES]))
             if any(f["label"] == lines[k].text and f["left"] < lines[k].right and lines[k].left < f["right"]
-                   and f["bottom"] < lines[k].top and lines[k].bottom < f["top"] for f in self.floats):
-                # the same caption twice (a shadow or an overprint): one is enough
+                   and (f["bottom"] < lines[k].top and lines[k].bottom < f["top"] or is_copy(words, other))
+                   for f, other in zip(self.floats, after)):
+                # the same caption twice (a shadow, an overprint, or the
+                # manuscript under the printed page): one is enough
                 k = end
                 continue
+            after.append(words)
             fl = {"kind": kind, "label": lines[k].text, "at": k, "end": end,
                   "caption": join_lines(ln.text for ln in lines[k:end]), "lines": [],
                   "top": lines[k].top, "bottom": lines[end - 1].bottom,

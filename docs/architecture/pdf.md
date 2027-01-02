@@ -430,7 +430,12 @@ unknown before the first heading that sets a part (see `section_part`):
   is the first of its column) and the text right under the last one. A
   label right after a line cut
   into cells starts a caption, too: a table can end with a row right over
-  the caption of the next (`is_caption`). When these lines are no grid of two rows and two
+  the caption of the next (`is_caption`). The same caption twice on a page
+  is another part of the table ("Table 1 (Continued)" in both columns),
+  unless the second stands over or under the first one and is printed over it
+  or has the same words after it (`is_copy`: more than half of the words in
+  the next `COPY_LINES`, 10, lines): some PDFs hold the page of the
+  manuscript, unseen, under the printed one. When these lines are no grid of two rows and two
   columns, the table may stand above its caption (Scientific Reports):
   the lines from the caption up to running text, a heading, another
   caption or a gap of more than `ABOVE_GAP` (3) text heights are tried,
@@ -1040,6 +1045,10 @@ about as many papers better as worse).
   bounds of `RULED_MIXED` (rules around a figure or a list and the
   running text next to it). Not a box with "Abstract" on a line
   (`ABSTRACT_LINE`) or with a back-matter statement (`is_statement`).
+  Not text in small print, such as the funding and the interests of the authors on the
+  last page (`is_text_between_rules`): when 55% of the lines (`RULED_TEXT`) are in one piece,
+  start at the left end, cover two thirds of the width (`RULED_ACROSS`) and have four words of
+  letters (`ACROSS_WORDS`). The lines of a table are in pieces or stand in one of its columns.
   If the page also has one caption without a table, the two are one
   table ("(Continued)" printed as the last line of the file). Label: a first line that
   starts with "Table N" (a caption the caption rules missed, such as

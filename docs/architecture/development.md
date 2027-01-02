@@ -163,6 +163,9 @@ GitHub Actions runs the same tests on every pull request (Python
 3.9-3.13, the exact and the lowest dependency versions, and the
 installed command on Linux and Windows; macOS on main).
 
+`test_r_page.py` runs the R code of [docs/r.md](../r.md) on made-up papers. It needs R with the package
+jsonlite and is skipped without them; GitHub Actions has a job with both (`REQUIRE_R=1`).
+
 The viewer has a test of its own, in a real browser and opened from a
 file, on made-up papers (`tests/viewer_files.py`). It needs Node and
 Playwright, so `run_all.py` leaves it out; GitHub Actions runs it in

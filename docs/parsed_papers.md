@@ -197,6 +197,10 @@ With `--marked` the sentences have the [marks for raised and lowered letters](#r
     [s41] Two authors coded the interviews.
     [s42] They met every week.
 
+### From R
+
+The JSON as data frames of sentences and table cells: [r.md](r.md).
+
 ### From Python
 
 ```python
